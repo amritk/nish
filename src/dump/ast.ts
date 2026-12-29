@@ -16,7 +16,7 @@ import { astLines } from "../syntax/ast-text"
 import { SourceFile } from "../diagnostics/diagnostics"
 import { Parser } from "../syntax/parser"
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error("usage: dump_ast <file>")
     return 2

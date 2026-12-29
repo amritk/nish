@@ -28,6 +28,7 @@ open ([Findings](#findings)).
 | `runtime/gfx/nish-gfx.h` | Their declarations, which `nish c-import` binds |
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, hands the program the events of its input ring, and gives the loop a picture of the tree |
+| `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
@@ -1293,7 +1294,7 @@ The picture holds only what the program put in its tree, and `gfxPresentPixels`
 refuses a size its buffer does not fill. What it can get wrong is a frame: one that is never drawn, so a
 window stays stale, or one asked for with no change, so an idle window spends
 the processor. The checks below are in `tests/gfx/checks/ui.js`, over
-`examples/ui/todos.ts` and `examples/ui/hud.ts`, or in the three programs
+`examples/ui/todos.ts`, `examples/ui/hud.ts` and `examples/ui/controls.ts`, or in the three programs
 `tests/cases/ui_app_frame`, `tests/cases/ui_app_events` and
 `tests/cases/ui_app_present`.
 
@@ -1341,6 +1342,36 @@ a new `Camera2D` given to a new `SpriteBatch` in each frame keeps the camera's 4
 bytes, with or without a tree, while a new `SpriteBatch` on a camera that is
 already there keeps none (1000 of each, measured with `Arena.mark`). Both
 examples reuse one camera and one batch; no check holds that.
+
+## nish/ui/events, nish/ui/focus and nish/ui/controls (WP92 S9)
+
+These three route the events of the same ring to the nodes of a tree. They read
+nothing themselves and call no host function: `UiApp.draw` gives them each
+record `gfxReadInput` already holds. A record can hold any position, key code or
+order of events, because the window system, and in a page any script on it,
+decides them. What a record can get wrong is which handler runs. Every handler
+is the program's own, and none of them runs with a bound of its own: a handler
+that blocks holds the frame. The checks are in the five programs
+`tests/cases/ui_input_app`, `tests/cases/ui_input_pointer`,
+`tests/cases/ui_input_focus`, `tests/cases/ui_input_owners` and
+`tests/cases/ui_input_controls`, and in
+`tests/gfx/checks/ui.js` over `examples/ui/controls.ts`.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A press belongs to one node until the button is up, and a click needs both ends on it, so dragging off a button and letting go does not press it | `Input.press`, `Input.release` (`std/ui/events.ts`) | "a node keeps the pointer until the button is up" and "one that comes back clicks" (`ui_input_pointer`) |
+| A window that loses the focus with a button down ends the press with no click, so a release that never comes leaves nothing held. A platform that sends the release first, in the same frame as the lost focus, clicks nothing either. A cancelled press with no lost focus looks like a release, and does click | `Input.leave`, and `isCut` in `UiApp.route` (`std/ui/app.ts`) | "one that loses it ends the press and the hover" (`ui_input_pointer`) and "a window that loses the focus with a button down clicks nothing" (`ui_input_app`) |
+| A node that is not drawn, or that opts out, is not found under the pointer: a press goes to what the user sees. One that already holds the pointer keeps the moves and the release of that press | `Input.hit` | "a node with an opacity of 0 is not found" and "pointerEvents(false) lets the pointer through" (`ui_input_pointer`) |
+| A position is in device pixels and is divided by the tree's scale once, so at a ratio of 2 a click lands on the box under the pointer | `Input` | "at a ratio of 2 a box is twice as far" (`ui_input_pointer`) |
+| Finding the node of an event and calling its handler keep no memory. The frame that takes the event does, about 1 KB of it, which is GFX-34 | `Input.take` | "10,000 events allocate nothing" (`ui_input_pointer`) |
+| Only a node that is drawn, is in this tree, and has a click or key handler or a `tabIndex` can have the keyboard | `Focus.focus` (`std/ui/focus.ts`) | "one that is not drawn is refused", "so is one with nothing to press" and "and one of another tree" (`ui_input_focus`) |
+| A key does nothing to a node that has stopped being drawn since it got the keyboard | `Input.key` | "a node that is not drawn gets no key and no click" (`ui_input_focus`) |
+| A key that is held down clicks once, however often the window system repeats it | `Input.key` | "a held Enter clicks once" (`ui_input_focus`) |
+| The user can see where the keyboard is: the ring is drawn in the frame that moved the focus | `Focus.place`, `UiApp.draw` | "it follows the node in the same frame" (`ui_input_focus`), "the ring is where that frame put the node" (`ui_input_app`), and "gfx: in a page, a mutant of nish/ui/app that hides the ring draws none" |
+| An event reaches the nodes at all, in the frame that takes it | `UiApp.draw` | "gfx: in a page, a mutant of nish/ui/app that brings no event to the nodes leaves every control as it was" |
+
+An image control copies the program's own bytes and reads none past their end: a
+pixel that is missing is clear. It decodes no file format.
 
 ## Windows (WP89 S10)
 

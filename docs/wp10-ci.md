@@ -359,9 +359,12 @@ from `pr-title.yml`. Branch protection is not changed by this workflow.
 `tests/ci-scope/backtest-prs.json` (60 of them, each with the jobs that failed
 on its runs) and fails on a **miss**: a lane it would have skipped whose job
 failed on that pull request. A failure recorded as an infrastructure flake, with
-its log line, is printed as excused. On those 60 it skips 49.5 of the lanes'
-71.8 runner-minutes per pull request run, with no
-miss and one excused flake (#1666's `fuzz-smoke`). That no-miss result is
+its log line, is printed as excused. #1687 is there twice: two of its runs
+failed on heads that also edited `src/` and `runtime/runtime.c`, so those are
+replayed against the files those heads changed and not against the documents it
+merged. On those 61 entries it skips 63.9 of the lanes' 76.8 runner-minutes per
+pull request run, with no miss and one excused flake (#1666's `fuzz-smoke`).
+That no-miss result is
 evidence only for `nish_cmp`, `fuzz` and the jobs that always run: the 60 hold
 no failure of `bootstrap`, `nish-cmp-elision`, `simd-arm64`, `sha256-macos` or
 `postgres-live`, so for those five lanes the replay shows what they skip, not
@@ -428,7 +431,10 @@ files:
 
 | The changed file | What it selects |
 | --- | --- |
-| `docs/`, `.claude/`, top-level Markdown | the sections whose row in `tests/section-reads.json` names it |
+| `docs/`, `.claude/`, any other Markdown | the sections whose row in `tests/section-reads.json` names it, or none. A new one outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/`, `docs/reference/`) also runs the four sections that scan every file (`SCANNERS`) and those that list its directory; a new one inside them selects as an edited one does. A new one that a row names, there or elsewhere, runs every section that lists every file or its directory, as any new file does: a page of `docs/reference/diagnostics/` runs ten |
+| `.refcache/`, `rfcs/`, `specs/`, `tests/json-schema-suite/` | the sections whose row names it, else those that read its directory, or none. A new one also runs the sections that list its directory, and those that list every file when a row names it, `SCANNERS` when none does |
+| a file of a new `tests/link/<name>/` | that program, and `arrowCorpus` and `licences`, which check the text of every test file (a function no arrow spells, a copied notice); a section that reads every such program, as `selfHosting` and `jsonCoerceCorpus` do, meets it on the Release PR |
+| `tests/nish-cmp/*.js`, a declared difference | `selfHosting`, which checks the declarations, `ciScope`, which looks in every code file for the name of a document, and `arrowCorpus` and `licences`, which check its text, beside the `nish-cmp` job |
 | a golden case, a link program | that case or program, whatever imports it, and the sections whose row names it |
 | `tests/suite/<area>.js` | that area's sections, and every case for `cases.js` |
 | `tests/suite/link.js` | its own sections, and one link program in ten (`LINK_SAMPLE`) |
@@ -439,11 +445,11 @@ files:
 | `std/`, a module the compiler does not import | every case, link program and example that imports it, directly or not, and the sections whose row names it |
 | `std/`, a module the compiler imports | the same, and `selfHosting` |
 | `std/`, a module the compiler adds to programs that do not import it | the same, and what `src/` selects |
-| `tests/self/`, `tests/lexer/`, `tests/parser/`, `tests/nish-cmp/` and its scripts | `selfHosting`, and the sections whose row names it |
+| `tests/self/`, `tests/lexer/`, `tests/parser/`, `nish-cmp`'s scripts | `selfHosting`, and the sections whose row names it |
 | CI's own files | the sections [above](#scoped-lanes), beside what the other files select |
 | `src/` | every golden case, the 14 sections of `COMPILER_CORE`, the sections whose row names the file itself, and `examples` ([why](#what-a-change-to-the-compiler-runs)) |
 | `runtime/` | what `RUNTIME_AREAS` gives the file: for a C unit, every golden case, the sections of `RUNTIME_CORE`, and the sections and link programs of its own area. A C unit the table lacks runs every link program |
-| a file nothing names, a deleted or renamed file, a list GitHub cut short | everything |
+| any other file nothing names, a deleted or renamed file but for an unread one of `DOCUMENT_DIRS`, a list GitHub cut short | everything |
 
 **The two sources.** `tests/section-reads.json` holds what each section
 opened when `scripts/section-reads.mjs` recorded it, and `readsFile` from that
@@ -461,20 +467,30 @@ its own globs instead (`SELF_HOSTED`).
 
 **What it cannot place, it runs in full.** Whatever the script cannot read, parse,
 find or match runs the whole suite, and an error in the dealing fails `scope`, which
-turns `ci-gate` red. Nothing ends in an empty list by accident: the only files
-that select nothing are the ones a check proves unread (`SUITE_UNREAD`):
+turns `ci-gate` red. Two kinds of file may select nothing, and a pull request of
+such files alone has no `test` row and runs `lint`, which reads every Markdown
+file:
 
-- `.claude/plans/**` and the `.claude/*.md` guides;
-- `docs/reference/**` outside `docs/reference/diagnostics/`;
-- the top-level `docs/*.md` notes, less the ones `SUITE_READ` lists. An added,
-  copied or renamed note runs the suite (`SUITE_UNREAD_BY_NAME`), because its
-  name has not been checked against the code yet.
+- a document (`DOCUMENTS`) that no row names. The answer is computed from
+  `tests/section-reads.json` (`documentReaders`) and kept in no list, so a
+  section that starts to open a note is chosen for it by its row alone. A row
+  that is untraced, or that names everything, does not count;
+- a file of `REFERENCE_DIRS` in a directory no row reads, which today is
+  `.refcache/` and `rfcs/`.
 
-`node tests/run.js ci-scope` fails when a code file (scripts, sources, YAML,
-JSON, Dockerfiles, Makefiles) names one of those outside a comment and outside
-the check's short list of recorded non-readers, or when `docs/` is listed or the
-whole tree walked by a file that is not on that list. A pull request of such
-files alone has no `test` row and runs `lint`, which reads every Markdown file.
+A new document outside `DOCUMENT_DIRS` (the plans, the guides of `.claude/` and
+`docs/reference/`) runs `ciScope` among the scanners, because its name has not
+been checked against the code yet.
+
+`node tests/run.js ci-scope` holds the rows to the code. It collects every
+document that any code file names outside a comment (`CODE_FILE`: scripts,
+workflows, C, JSON and the rest), and fails when no row names it and the text is
+not one of the check's recorded mentions (a message, a file the script writes).
+A mention exempts its own text and not the file, so a read added beside one
+fails. It fails too when any code file lists
+`docs/` or walks the whole tree without being on its list of listings. It cannot
+see a path built at run time: a section that builds one has to be recorded as
+naming everything.
 
 **The deal.** `planTests` deals the selection by the seconds in
 `tests/shard-costs.json` over one to nine machines and writes `plan`, one entry
@@ -496,7 +512,8 @@ cannot move the compiler cannot make them differ except by a program of its own.
 They stay off when every changed path is outside `src/`, `runtime/`, the
 compiler's own `std/` modules and each job's harness (`COMPILER_FREE` and the
 lane's `harness`, which the suite checks against every file the job's commands
-open). What a new program shows there is met by the Release PR's run.
+open). What a new program shows there is met by the Release PR's run. A
+declaration in `tests/nish-cmp/` is in `nish-cmp`'s harness, so it starts that job.
 
 `fuzz-smoke` is the one with a cost to know. Its targets in
 `tests/fuzz/targets/` import `std/` parsers, so a pull request to one of those
@@ -569,10 +586,25 @@ to be careful with.
 whose files the API still lists in full, the shards go from 384 to 326, and a
 change to `src/` that ran nine runs three to seven. Ten of them change the
 `tests/run.js` that held every section before #4016 split it into files, so they
-still run all nine; the same change today is to one file of sections. Of the
-others that still run all nine, most name a file no row knows (a design note, a
-`.refcache/` file) or delete one; #4136 is the issue for those, and closing it
-takes the replay to 219.
+still run all nine; the same change today is to one file of sections. Most of the
+others that ran all nine named a file no row knows (a design note, a
+`.refcache/` file).
+
+On 2026-12-29 those stopped running the suite (#4136). Both rules, replayed
+against one tree, its reads and its costs:
+
+| Pull requests | Shards before | Shards after | Run everything |
+| --- | --- | --- | --- |
+| the last 47 merged before #4175 | 292 | 226 | 23 → 10 |
+| the last 46 merged before 2026-12-26 | 300 | 265 | 28 → 20 |
+| the 97 merged from #4175 to 2026-12-28 | 581 | 510 | 38 → 20 |
+| the 60 of `tests/ci-scope/backtest-prs.json`, as first recorded | 397 | 288 | 39 → 25 |
+| the same with #1687 there twice, as the file is now | 406 | 293 | 40 → 25 |
+
+The files come from git and not from the API, and commits of 300 files or more
+are left out, so none of these is the set of 49 above. The first is the nearest
+to the 219 that was expected of it. What still runs all nine changes the harness or
+deletes a file, but for a handful of files no row names that are not documents.
 
 **The replay.** The rule before this one was run over the 120 pull requests merged between
 2026-12-23 and 2026-12-25, against the reads and costs of the tree that
@@ -1574,7 +1606,7 @@ The band says which phase refused the program:
 | `NL2xxx` | the checker: signatures, bodies, types |
 | `NL3xxx` | the driver and module loading |
 | `NL4xxx` | the interop sidecar generators |
-| `NL7xxx` | a deprecation warning: a call that still compiles and that a later breaking release removes ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
+| `NL7xxx` | a deprecation warning: a form that still compiles, and that a later breaking release removes or that is kept only for ported code ([LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags)) |
 | `NL8xxx` | a WP33 portability warning, under `--warn-portability` ([wp33-round-trip.md](wp33-round-trip.md) §5.2) |
 | `NL9xxx` | a WP15 §8 performance warning |
 

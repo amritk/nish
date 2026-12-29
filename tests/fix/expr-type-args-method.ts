@@ -18,7 +18,7 @@ class Outer {
     return this.h.get<i32>(n)
   }
 }
-export const test = (): number => {
+export const test = (): i32 => {
   const h = new Holder()
   const o = new Outer()
   const b: boolean = true

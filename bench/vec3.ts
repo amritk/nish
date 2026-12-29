@@ -7,10 +7,10 @@
 // the same expression order so the doubles agree bit for bit.
 // Compile with --number-mode f64.
 class Vec3 {
-  x: number
-  y: number
-  z: number
-  constructor(x: number, y: number, z: number) {
+  x: f64
+  y: f64
+  z: f64
+  constructor(x: f64, y: f64, z: f64) {
     this.x = x
     this.y = y
     this.z = z
@@ -20,17 +20,17 @@ class Vec3 {
     this.y = this.y + o.y
     this.z = this.z + o.z
   }
-  addScaled(o: Vec3, s: number): void {
+  addScaled(o: Vec3, s: f64): void {
     this.x = this.x + o.x * s
     this.y = this.y + o.y * s
     this.z = this.z + o.z * s
   }
-  scale(s: number): void {
+  scale(s: f64): void {
     this.x = this.x * s
     this.y = this.y * s
     this.z = this.z * s
   }
-  dot(o: Vec3): number {
+  dot(o: Vec3): f64 {
     return this.x * o.x + this.y * o.y + this.z * o.z
   }
   crossInto(o: Vec3, out: Vec3): void {
@@ -38,7 +38,7 @@ class Vec3 {
     out.y = this.z * o.x - this.x * o.z
     out.z = this.x * o.y - this.y * o.x
   }
-  norm(): number {
+  norm(): f64 {
     return Math.sqrt(this.dot(this))
   }
 }

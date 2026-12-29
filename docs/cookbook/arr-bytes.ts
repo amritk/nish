@@ -1,6 +1,6 @@
 // WP34 N2: `set` between two fresh `const` arrays is a `memcpy`; through a
 // parameter it is a `memmove`. `fill` on a `u8[]` is a `memset`.
-export const copyInto = (dst: u8[], src: u8[], at: number): void => {
+export const copyInto = (dst: u8[], src: u8[], at: i32): void => {
   dst.set(src, at)
 }
 

@@ -5,14 +5,14 @@
 // Revised BSD licence; see bench/LICENSE-benchmarksgame.md.
 // smoke: args --number-mode f64
 class Body {
-  x: number
-  y: number
-  z: number
-  vx: number
-  vy: number
-  vz: number
-  mass: number
-  constructor(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number) {
+  x: f64
+  y: f64
+  z: f64
+  vx: f64
+  vy: f64
+  vz: f64
+  mass: f64
+  constructor(x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64, mass: f64) {
     this.x = x
     this.y = y
     this.z = z
@@ -23,10 +23,10 @@ class Body {
   }
 }
 
-// Under `--number-mode f64` a `number` is an f64, which cannot index an array.
+// Under `--number-mode f64` a bare literal is an f64, which cannot index an array.
 // The counters are `i32`s against `toI32(bodies.length)`, a bound the compiler
 // reads, so every `bodies[i]` below is proven in range and keeps no check.
-const advance = (bodies: Body[], dt: number): void => {
+const advance = (bodies: Body[], dt: f64): void => {
   const n: i32 = toI32(bodies.length)
   for (let i: i32 = 0; i < n; i++) {
     const bi = bodies[i]
@@ -53,7 +53,7 @@ const advance = (bodies: Body[], dt: number): void => {
   }
 }
 
-const energy = (bodies: Body[]): number => {
+const energy = (bodies: Body[]): f64 => {
   let e = 0
   const n: i32 = toI32(bodies.length)
   for (let i: i32 = 0; i < n; i++) {

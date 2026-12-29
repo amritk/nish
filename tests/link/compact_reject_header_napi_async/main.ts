@@ -21,4 +21,4 @@ export const push = (value: i32, head: Cell | null): Cell => new Cell(value, hea
 
 export const weigh = (n: i32): i32 => new Leaf(n).weight
 
-export const main = (): number => push(weigh(3), null).value
+export const main = (): i32 => push(weigh(3), null).value

@@ -176,4 +176,4 @@ const makeApp = (): App => {
  */
 export const start = (): i32 => runApp(makeApp())
 
-export const main = (): number => start()
+export const main = (): i32 => start()

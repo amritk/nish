@@ -2116,7 +2116,7 @@ export const releaseChecksSections = async () => {
           fs.mkdirSync(work, { recursive: true })
           fs.writeFileSync(
             path.join(work, "hello.ts"),
-            'export const main = (): number => {\n  console.log("hello from a global install");\n  return 0;\n};\n'
+            'export const main = (): i32 => {\n  console.log("hello from a global install");\n  return 0;\n};\n'
           )
 
           // ---- no platform package: the refusal ----------------------------------------
@@ -2395,7 +2395,7 @@ export const releaseChecksSections = async () => {
               fs.writeFileSync(
                 path.join(work, "std.ts"),
                 'import { trim } from "nish/text";\n' +
-                  "export const main = (): number => {\n" +
+                  "export const main = (): i32 => {\n" +
                   '  console.log(trim("  ok  "));\n' +
                   "  return 0;\n};\n"
               )
@@ -4540,7 +4540,7 @@ export const releaseChecksSections = async () => {
           fs.writeFileSync(
             path.join(work, "prog.ts"),
             // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-            'import { trim } from "nish/text";\n\nexport const main = (): number => {\n  write(`[${trim("  padded  ")}]\\n`);\n  return 0;\n};\n'
+            'import { trim } from "nish/text";\n\nexport const main = (): i32 => {\n  write(`[${trim("  padded  ")}]\\n`);\n  return 0;\n};\n'
           )
           const onPath = (args) =>
             // `trim` reaches a std/ panic site, so the program builds relaxed.
@@ -4626,7 +4626,7 @@ export const releaseChecksSections = async () => {
           // step's message, so it has to get there.
           fs.writeFileSync(
             path.join(work, "plain.ts"),
-            'export const main = (): number => {\n  write("plain\\n");\n  return 0;\n};\n'
+            'export const main = (): i32 => {\n  write("plain\\n");\n  return 0;\n};\n'
           )
           const lonely = path.join(buildDir, "argv0-path-lonely")
           fs.rmSync(lonely, { recursive: true, force: true })
@@ -4749,7 +4749,7 @@ export const releaseChecksSections = async () => {
         fs.writeFileSync(
           path.join(rp, "probe.ts"),
           [
-            "export const main = (): number => {",
+            "export const main = (): i32 => {",
             '  const resolved = realpathSync("target.txt");',
             "  if (resolved.isErr()) {",
             // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's

@@ -1814,10 +1814,9 @@ export const diagnosticsSections = async () => {
     // refusal for any other reason still fails, and a listed program that starts
     // compiling fails too, until it comes off the list and the gate holds it.
     const PERF_GATE_REFUSED = new Map([
-      ["examples/argv.ts f64", "NL2140"], // `main` answers `number`, which is f64 there
+      ["examples/argv.ts f64", "NL2236"], // `main` answers an i32, and `args.length - 1` is f64 there
       ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
-      ["examples/hello.ts f64", "NL2140"],
-      ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+      ["examples/nbody.ts i32", "NL2071"], // written for f64 (its `// smoke: args` line): `365.24` is no i32
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
       // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
@@ -2298,6 +2297,27 @@ export const diagnosticsSections = async () => {
   /** The keys of `closed` not in `open`, sorted: sites a `--link` build leaves open that the open-world build of the same program proves or never reaches. */
   const weakerUnderLink = (open, closed) => [...closed].filter((key) => !open.has(key)).sort()
   if (dealtHere("stdPanics")) {
+    /** How many `.ts` files git tracks under each of `dirs`, as the tree-scanning scripts report it. */
+    const trackedCounts = (dirs) =>
+      dirs.map(
+        (d) =>
+          `${
+            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
+              .stdout.split("\n")
+              .filter((f) => f.endsWith(".ts")).length
+          } ${d}/`
+      )
+    /** A copy of `dirs` under `build/<name>`, to plant in, and `script --root` run on it. */
+    const scannedCopy = (script, name, dirs) => {
+      const dir = path.join(buildDir, name)
+      fs.rmSync(dir, { recursive: true, force: true })
+      for (const d of dirs) {
+        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
+      }
+      const scanCopy = () =>
+        spawnSync(process.execPath, [script, "--root", dir], { cwd: root, encoding: "utf8" })
+      return { dir, scanCopy }
+    }
     // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
     //
     // CLAUDE.md's "A wrap is spelled, never cast": scripts/wrap-casts.mjs (in
@@ -2313,14 +2333,7 @@ export const diagnosticsSections = async () => {
       const live = spawnSync(process.execPath, [wrapCasts], { cwd: root, encoding: "utf8" })
       // The live run lists the tree with git, which no planted copy exercises: the count it reports per
       // directory must match git's own, so a listing that found nothing cannot pass the tree.
-      const tracked = ["std", "src", "examples"].map(
-        (d) =>
-          `${
-            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
-              .stdout.split("\n")
-              .filter((f) => f.endsWith(".ts")).length
-          } ${d}/`
-      )
+      const tracked = trackedCounts(["std", "src", "examples"])
       check(
         "std-panics: scripts/wrap-casts.mjs passes the tree, with no cast wrap in std/, src/ or examples/",
         live.status === 0 &&
@@ -2335,13 +2348,7 @@ export const diagnosticsSections = async () => {
         shown(update)
       )
       // One copy of the scanned tree under build/; each cast is planted in it, scanned and taken out again.
-      const dir = path.join(buildDir, "wrap_casts")
-      fs.rmSync(dir, { recursive: true, force: true })
-      for (const d of ["std", "src", "examples"]) {
-        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
-      }
-      const scanCopy = () =>
-        spawnSync(process.execPath, [wrapCasts, "--root", dir], { cwd: root, encoding: "utf8" })
+      const { dir, scanCopy } = scannedCopy(wrapCasts, "wrap_casts", ["std", "src", "examples"])
       const same = scanCopy()
       const plantedIn = [
         "std/compress/deflate.ts",
@@ -2367,6 +2374,52 @@ export const diagnosticsSections = async () => {
         "std-panics: scripts/wrap-casts.mjs --root fails on a cast wrap planted in std/compress/deflate.ts, src/ or examples/, and passes the unplanted copy",
         same.status === 0 && planted.every((r, at) => r.status === 1 && r.stderr.includes(plantedIn[at])),
         [same, ...planted].map(shown).join("\n")
+      )
+    }
+    // ---- std-panics: no unlisted `number` in std/ or src/ -------------------------
+    //
+    // scripts/bare-number.mjs (in `npm run lint`) refuses a `number` type in
+    // src/, one in std/ its `kept` list does not name, and a listed one that
+    // is gone. This runs it on the tree, then on a copy with one of each
+    // planted: it must fail and name all three.
+    {
+      const bareNumber = path.join(root, "scripts", "bare-number.mjs")
+      const live = spawnSync(process.execPath, [bareNumber], { cwd: root, encoding: "utf8" })
+      const tracked = trackedCounts(["std", "src"])
+      check(
+        "std-panics: scripts/bare-number.mjs passes the tree, with no unlisted `number` in std/ or src/",
+        live.status === 0 &&
+          live.stdout.includes(`in ${tracked.join(", ")} files`) &&
+          !tracked.some((t) => t.startsWith("0 ")),
+        shown(live)
+      )
+      const { dir, scanCopy } = scannedCopy(bareNumber, "bare_number", ["std", "src"])
+      const plant = (file, edit) => {
+        const at = path.join(dir, file)
+        fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")))
+      }
+      // The word where it is no type, then one of each refusal: a run reports them all.
+      plant("src/syntax/lexer.ts", (s) => `${s}\n// a number: number\nexport const kind = ": number"\n`)
+      const same = scanCopy()
+      plant("src/syntax/lexer.ts", (s) => `${s}\nexport const planted = (n: number): i32 => 0\n`)
+      plant("std/array.ts", (s) => `${s}\nexport const planted = (): number => 0\n`)
+      plant("std/map.ts", (s) => s.replace("_n: number", "_n: i32"))
+      const refused = scanCopy()
+      check(
+        "std-panics: scripts/bare-number.mjs --root fails on a `number` planted in src/ or unlisted in std/ and on a listed one that is gone, and passes a comment or a string",
+        same.status === 0 &&
+          refused.status === 1 &&
+          /^ {2}src\/syntax\/lexer\.ts:\d+: planted\.n$/m.test(refused.stderr) &&
+          /^ {2}std\/array\.ts:\d+: planted$/m.test(refused.stderr) &&
+          /^ {2}std\/map\.ts reserve\._n$/m.test(refused.stderr),
+        [same, refused].map(shown).join("\n")
+      )
+      fs.rmSync(path.join(dir, "src"), { recursive: true })
+      const partial = scanCopy()
+      check(
+        "std-panics: scripts/bare-number.mjs --root refuses a copy with no src/, rather than passing it unread",
+        partial.status === 2 && partial.stderr.includes("has no src/ directory"),
+        shown(partial)
       )
     }
     const baselineName = "tests/std-panics.json"
@@ -3177,7 +3230,7 @@ export const portabilitySections = () => {
     const bothSrc = path.join(buildDir, "port_class_both.ts")
     fs.writeFileSync(
       bothSrc,
-      'export const main = (): number => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
+      'export const main = (): i32 => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
     )
     const both = compile(bothSrc, "port_class_both.ll", ["--warn-portability"])
     const bothJson = compile(bothSrc, "port_class_both_json.ll", ["--warn-portability", "--json"])
@@ -3240,7 +3293,7 @@ export const portabilitySections = () => {
       "const half = (a: i32): i32 => a / 2;\n" +
         "const twice = (b: u8): u8 => b + b;\n" +
         "const shifted = (k: i32, n: i32): i32 => k >>> n;\n\n" +
-        "export const main = (): number => {\n" +
+        "export const main = (): i32 => {\n" +
         "  console.log(half(7) + toI32(twice(250)) + shifted(-8, 0));\n" +
         "  return 0;\n" +
         "};\n"
@@ -3574,6 +3627,7 @@ export const main = (): i32 => {
       ["NL4014", "refused/uncalled-wide-zero", 5],
       ["NL4017", "async/refused-readable", 8],
       ["NL4018", "async/refused-cancel", 7],
+      ["NL4018", "async/refused-outcome", 4],
     ]) {
       // A `refused/` or `async/` name is a program under tests/emit-ts, which
       // has no `.out` and so is no fixture.
@@ -5303,6 +5357,21 @@ export const selfHostingSections = async () => {
         ]
           .filter(Boolean)
           .join("\n") || "the run step does not run from the artifact's root"
+      )
+      // `actions/download-artifact` opens every entry's file at once, and Node on
+      // Windows holds at most 8,192 open files. The artifact has more entries
+      // than that, so the action must leave it zipped for tar (#4389).
+      const downloadStep = nativeJob
+        .split(/\n(?= {6}- )/)
+        .filter((step) => /uses: actions\/download-artifact@/.test(step))
+      check(
+        "ci.yml: the windows-native job unpacks the windows-exe artifact with tar, not in the download action",
+        downloadStep.length === 1 &&
+          /^ {10}skip-decompress: true$/m.test(downloadStep[0]) &&
+          /^ +"\$SYSTEMROOT\/System32\/tar\.exe" -xf windows-exe-zip\/windows-exe\.zip -C windows-exe$/m.test(
+            nativeJob
+          ),
+        "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
       )
     }
 

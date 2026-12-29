@@ -96,6 +96,9 @@ errors included. The one you are most likely to meet is `main`'s return type:
 the exit code is a 32-bit integer, so a `main` that returns a bare `number` is
 refused.
 
+In your own modules, a build whose `number` is `i32` warns about a bare one
+(`NL7003`). A compat build never does, whatever its number mode.
+
 <!-- nish:ok -->
 ```json package.json
 {

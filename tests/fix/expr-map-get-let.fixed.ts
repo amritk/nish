@@ -2,7 +2,7 @@
 // gives it the zero of the value type with `??`: `0` for an integer, `0.0`
 // for a float, `""` for a string and `false` for a boolean. An assignment to
 // a `let` is the same place and takes the same fix.
-export const test = (): number => {
+export const test = (): i32 => {
   const counts = new Map<string, i32>()
   const weights = new Map<string, f64>()
   const names = new Map<i32, string>()

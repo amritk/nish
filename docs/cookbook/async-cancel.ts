@@ -6,6 +6,7 @@ import {
   sleep,
   spawn,
   taskId,
+  WaitOutcome,
   writableWithin,
 } from "nish:async"
 import { netClose, udpBind } from "nish:net"
@@ -15,8 +16,10 @@ class Slot {
 }
 
 const quiet = async (fd: i32): Promise<void> => {
-  const ready = await readableWithin(fd, 5)
-  const open = await writableWithin(fd, 5)
+  const read = await readableWithin(fd, 5)
+  const write = await writableWithin(fd, 5)
+  const ready = read === WaitOutcome.Ready
+  const open = write === WaitOutcome.Ready
   console.log(`quiet: ready ${ready}, open ${open}, cancelled ${cancelled()}`)
 }
 
