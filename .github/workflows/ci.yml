@@ -2598,89 +2598,37 @@ jobs:
   # root, where those paths resolve as they do from the repository's.
   windows-native:
     name: windows (windows-latest, native)
-    # DIAGNOSIS ONLY (#4389), replaced before this merges: it reads two archives
-    # of earlier runs, so it answers without waiting for the `test` shards.
-    needs: [scope]
-    # An edit to this job alone leaves the lane off (docs/wp10-ci.md), so the
-    # diagnosis runs whatever the lane says, and ci-gate is red until it goes.
-    if: ${{ !cancelled() }}
+    needs: [scope, test]
+    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
     steps:
-      # Puts the pinned action on the disk, for the next step to run by hand.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+
+      # The action keeps the archive zipped, and still fails on a digest that
+      # does not match. Its own unpacking opens every entry's file at once, and
+      # Node on Windows can hold 8,192: past that it stops with EMFILE, which it
+      # does not print (#4389).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-exe
-          path: ${{ runner.temp }}/zip
-          run-id: 52404380472
-          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/windows-exe-zip
           skip-decompress: true
-
-      # The action's own bundle, under the runner's node24, unpacking from the
-      # network as the failing job does. The runner hides the reason of a failed
-      # attempt (`core.debug`); here its output is read directly, and the
-      # preload names the file and what became of the response.
-      - name: Unpack as the action does, and say why an attempt fails
-        if: ${{ !cancelled() }}
+      # Windows' own tar writes one file at a time, and names the entry and the
+      # error it stops on.
+      - name: Unpack the programs
         shell: bash
         working-directory: ${{ runner.temp }}
-        env:
-          TOKEN: ${{ github.token }}
         run: |
-          cat > why.cjs <<'EOF'
-          const fs = require("fs"), { syncBuiltinESMExports } = require("module"), zlib = require("zlib")
-          const t = Date.now()
-          const say = (s) => console.log(`WHY +${Date.now() - t}ms ${s}`)
-          let opened = 0, open = 0, peak = 0
-          const create = fs.createWriteStream
-          fs.createWriteStream = function (path, ...rest) {
-            const s = create.call(this, path, ...rest)
-            opened++
-            peak = Math.max(peak, ++open)
-            s.on("close", () => open--)
-            s.on("error", (e) => say(`file #${opened} open=${open} code=${e.code} errno=${e.errno} syscall=${e.syscall} path=${e.path || path}: ${e.message}`))
-            return s
-          }
-          const inflate = zlib.createInflateRaw
-          zlib.createInflateRaw = function (...rest) {
-            const s = inflate.apply(this, rest)
-            const n = opened
-            s.on("error", (e) => say(`inflate after file #${n} code=${e.code}: ${e.message}`))
-            return s
-          }
-          syncBuiltinESMExports()
-          require("diagnostics_channel").subscribe("http.client.response.finish", ({ request, response }) => {
-            if (!/blob\.core/.test(request.host)) return
-            const from = response.socket.bytesRead
-            say(`blob ${response.statusCode} length=${response.headers["content-length"]} type=${response.headers["content-type"]}`)
-            response.on("error", (e) => say(`response error code=${e.code}: ${e.message}`))
-            response.on("aborted", () => say("response aborted"))
-            response.on("end", () => say(`response end, files=${opened} open=${open}`))
-            response.on("close", () => say(`response close complete=${response.complete} files=${opened} open=${open} peak=${peak} from=${from}`))
-          })
-          process.on("exit", (c) => say(`exit ${c} files=${opened} open=${open} peak=${peak}`))
-          EOF
-          node24=$(ls -d /c/actions*/externals/node24/bin/node.exe /c/actions*/*/externals/node24/bin/node.exe /d/a/externals/node24/bin/node.exe 2> /dev/null | head -1 || true)
-          if [ -z "$node24" ]; then
-            worker=$(pwsh -NoProfile -Command '(Get-Process Runner.Worker).Path' | tr -d '\r')
-            node24="$(dirname "$(dirname "$(cygpath -u "$worker")")")/externals/node24/bin/node.exe"
-          fi
-          "$node24" --version
-          bundle=$(ls -d /d/a/_actions/actions/download-artifact/*/dist/index.js)
-          for i in 1 2 3 4 5 6; do
-            for run in 52404380472 52324696528; do
-              echo "=== run $run #$i"
-              env RUNNER_DEBUG=1 "INPUT_NAME=windows-exe" "INPUT_PATH=$RUNNER_TEMP/net-$run-$i" \
-                "INPUT_RUN-ID=$run" "INPUT_GITHUB-TOKEN=$TOKEN" "INPUT_REPOSITORY=$GITHUB_REPOSITORY" \
-                "INPUT_MERGE-MULTIPLE=false" "INPUT_SKIP-DECOMPRESS=false" "INPUT_DIGEST-MISMATCH=error" \
-                "$node24" --no-deprecation --require ./why.cjs "$bundle" > out.txt 2>&1 || echo "  status $?"
-              # `::` commands would be hidden again by the runner.
-              grep -E 'WHY|Failed|failed|SHA256|error' out.txt | sed 's/^::\([a-z]*\)::/\1 /' | cut -c1-400 | head -60
-            done
-          done
+          mkdir windows-exe
+          "$SYSTEMROOT/System32/tar.exe" -xf windows-exe-zip/windows-exe.zip -C windows-exe
+
+      - name: Run every program natively
+        shell: bash
+        working-directory: ${{ runner.temp }}/windows-exe
+        run: node tests/windows/run-manifest.mjs build/windows-exe
 
   # Every fuzz target in tests/fuzz/targets/ built under
   # -fsanitize=fuzzer,address,undefined, replayed over its seed corpus and
