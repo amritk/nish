@@ -37,11 +37,10 @@ import { shareList, withoutShare } from "./sections.js"
  * @param {ReturnType<typeof import("../link-groups.js").openLinkGroups>} options.rules
  * @param {Record<string, string[]>} options.groups
  * @param {Set<string>} options.names
- * @param {string} options.testDir where the tests are, as `rules` was opened on
  * @param {string} options.outDir where the shared programs go
  * @param {(name: string) => Promise<{ steps: object[] }>} options.alone
  */
-export const openSharing = async ({ rules, groups, names, testDir, outDir, alone }) => {
+export const openSharing = async ({ rules, groups, names, outDir, alone }) => {
   const homes = new Map()
   const programs = await pool(rules.plan(groups, names), LINK_JOBS, async ({ group, members }) => {
     const entry = rules.writeProgram(path.join(outDir, group), members)
@@ -55,7 +54,7 @@ export const openSharing = async ({ rules, groups, names, testDir, outDir, alone
   })
   const run = async (name) => {
     const { group, exe } = homes.get(name)
-    const shared = await runInSharedProgram(name, path.join(testDir, name), exe)
+    const shared = await runInSharedProgram(name, path.join(rules.linkDir, name), exe)
     const wrong = shared.steps.filter((step) => !step.ok)
     if (wrong.length === 0) {
       return shared
@@ -172,157 +171,131 @@ export const main = (): i32 => {
 
 /** What makes a test stay alone, each with a test that has it and nothing else, and the reason given. */
 const STAYS_ALONE = [
-  ["no_main", [{ "lib.ts": RETURNS_0 }, "it has no main.ts"]],
-  ["a-name", [RETURNS_0, "its name cannot end a function's"]],
+  ["no_main", { "lib.ts": RETURNS_0 }, "it has no main.ts"],
+  ["a-name", RETURNS_0, "its name cannot end a function's"],
   [
     "net_outbound",
-    [RETURNS_0, "it starts its own program again, which in a shared one would be another test's"],
+    RETURNS_0,
+    "it starts its own program again, which in a shared one would be another test's",
   ],
-  ["sqlite_link", [RETURNS_0, "it reports a setting of the build that a neighbour with threads changes"]],
+  ["sqlite_link", RETURNS_0, "it reports a setting of the build that a neighbour with threads changes"],
   [
     "net_relay_soak",
-    [
-      RETURNS_0,
-      "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
-    ],
+    RETURNS_0,
+    "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
   ],
-  ["par_dst_short", [RETURNS_0, "a section reads its output (SECTION_LINKS)"]],
-  ["crypto_x25519", [RETURNS_0, "it is on tests/speed-link.txt"]],
-  ["refused", [{ "main.ts": RETURNS_0, "expected.err": "NL0001\n" }, "it is refused"]],
-  ["has_flags", [{ "main.ts": RETURNS_0, flags: "--profile release\n" }, "it has a file flags"]],
-  ["has_ir", [{ "main.ts": RETURNS_0, "expected.ir": "ret\n" }, "it has a file expected.ir"]],
-  ["is_strict", [{ "main.ts": RETURNS_0, strict: "" }, "it has a file strict"]],
+  ["par_dst_short", RETURNS_0, "a section reads its output (SECTION_LINKS)"],
+  ["crypto_x25519", RETURNS_0, "it is on tests/speed-link.txt"],
+  ["refused", { "main.ts": RETURNS_0, "expected.err": "NL0001\n" }, "it is refused"],
+  ["has_flags", { "main.ts": RETURNS_0, flags: "--profile release\n" }, "it has a file flags"],
+  ["has_ir", { "main.ts": RETURNS_0, "expected.ir": "ret\n" }, "it has a file expected.ir"],
+  ["is_strict", { "main.ts": RETURNS_0, strict: "" }, "it has a file strict"],
   [
     "has_packages",
-    [{ "main.ts": RETURNS_0, "node_modules/p/package.json": "{}\n" }, "it has a file package.json"],
+    { "main.ts": RETURNS_0, "node_modules/p/package.json": "{}\n" },
+    "it has a file package.json",
   ],
   [
     "prints_its_path",
-    [
-      { "main.ts": RETURNS_0, "expected.stderr": "at /prints_its_path/main.ts:1\n" },
-      "it prints the path of its own source, which a shared program copies",
-    ],
+    { "main.ts": RETURNS_0, "expected.stderr": "at /prints_its_path/main.ts:1\n" },
+    "it prints the path of its own source, which a shared program copies",
   ],
   [
     "imports_a_package",
-    [
-      `import { a } from "left-pad"\n${RETURNS_0}`,
-      "it imports left-pad, which is no file of this repository",
-    ],
+    `import { a } from "left-pad"\n${RETURNS_0}`,
+    "it imports left-pad, which is no file of this repository",
   ],
   [
     "exits",
-    [
-      "export const main = (): i32 => {\n  process.exit(0)\n  return 0\n}\n",
-      "OWN/exits/main.ts names process.exit",
-    ],
+    "export const main = (): i32 => {\n  process.exit(0)\n  return 0\n}\n",
+    "OWN/exits/main.ts names process.exit",
   ],
   [
     "reads_argv",
-    ["export const main = (): i32 => process.argv.length\n", "OWN/reads_argv/main.ts names process.argv"],
+    "export const main = (): i32 => process.argv.length\n",
+    "OWN/reads_argv/main.ts names process.argv",
   ],
   [
     "imports_exit",
-    [
-      `import { exit as stop } from "nish:process"
+    `import { exit as stop } from "nish:process"
 
 export const main = (): i32 => {
   stop(0)
   return 0
 }
 `,
-      "OWN/imports_exit/main.ts names process.exit",
-    ],
+    "OWN/imports_exit/main.ts names process.exit",
   ],
   [
     "sets_raw_mode",
-    [
-      "export const main = (): i32 => {\n  setRawMode(true)\n  return 0\n}\n",
-      "OWN/sets_raw_mode/main.ts names setRawMode",
-    ],
+    "export const main = (): i32 => {\n  setRawMode(true)\n  return 0\n}\n",
+    "OWN/sets_raw_mode/main.ts names setRawMode",
   ],
   [
     "reads_stdin",
-    ["export const main = (): i32 => readStdin().length\n", "OWN/reads_stdin/main.ts names readStdin"],
+    "export const main = (): i32 => readStdin().length\n",
+    "OWN/reads_stdin/main.ts names readStdin",
   ],
   [
     "reads_itself",
-    [
-      `export const main = (): i32 => "/proc/self/exe".length\n`,
-      "OWN/reads_itself/main.ts names /proc/self/exe",
-    ],
+    `export const main = (): i32 => "/proc/self/exe".length\n`,
+    "OWN/reads_itself/main.ts names /proc/self/exe",
   ],
   [
     "reads_itself_in_a_template",
-    [
-      `export const main = (): i32 => {
+    `export const main = (): i32 => {
   const n = 1
   return \`\${n}/proc/self/exe\`.length
 }
 `,
-      "OWN/reads_itself_in_a_template/main.ts names /proc/self/exe",
-    ],
+    "OWN/reads_itself_in_a_template/main.ts names /proc/self/exe",
   ],
   [
     "reads_itself_at_the_head",
-    [
-      `export const main = (): i32 => {
+    `export const main = (): i32 => {
   const n = 1
   return \`/proc/self/exe\${n}\`.length
 }
 `,
-      "OWN/reads_itself_at_the_head/main.ts names /proc/self/exe",
-    ],
+    "OWN/reads_itself_at_the_head/main.ts names /proc/self/exe",
   ],
   // The rule holds for every file the test compiles, not only for its entry.
   [
     "exits_in_another",
-    [
-      {
-        "main.ts": `import { stop } from "./parts/stop"\n${RETURNS_0}`,
-        "parts/stop.ts": "export const stop = (): void => {\n  process.exit(0)\n}\n",
-      },
-      "OWN/exits_in_another/parts/stop.ts names process.exit",
-    ],
+    {
+      "main.ts": `import { stop } from "./parts/stop"\n${RETURNS_0}`,
+      "parts/stop.ts": "export const stop = (): void => {\n  process.exit(0)\n}\n",
+    },
+    "OWN/exits_in_another/parts/stop.ts names process.exit",
   ],
   [
     "runs_a_statement",
-    [
-      `console.log("first")\n${RETURNS_0}`,
-      "OWN/runs_a_statement/main.ts runs a statement outside every function",
-    ],
+    `console.log("first")\n${RETURNS_0}`,
+    "OWN/runs_a_statement/main.ts runs a statement outside every function",
   ],
   [
     "in_a_package",
-    [
-      `import { inside } from "../../package/inside"\n${RETURNS_0}`,
-      "OWN_PACKAGE/inside.ts is in a package of its own",
-    ],
+    `import { inside } from "../../package/inside"\n${RETURNS_0}`,
+    "OWN_PACKAGE/inside.ts is in a package of its own",
   ],
   [
     "imports_a_main",
-    [
-      `import { main as other } from "../returns_code/main"\n\nexport const main = (): i32 => other()\n`,
-      "OWN/returns_code/main.ts exports a main of its own",
-    ],
+    `import { main as other } from "../returns_code/main"\n\nexport const main = (): i32 => other()\n`,
+    "OWN/returns_code/main.ts exports a main of its own",
   ],
   [
     "calls_its_main",
-    [
-      "export const main = (): i32 => 0\nexport const again = (): i32 => main()\n",
-      "its main is not one exported function, named once",
-    ],
+    "export const main = (): i32 => 0\nexport const again = (): i32 => main()\n",
+    "its main is not one exported function, named once",
   ],
-  ["hides_its_main", ["const main = (): i32 => 0\n", "its main is not one exported function, named once"]],
-  ["is_async", ["export const main = async (): Promise<i32> => 0\n", "its main is async"]],
+  ["hides_its_main", "const main = (): i32 => 0\n", "its main is not one exported function, named once"],
+  ["is_async", "export const main = async (): Promise<i32> => 0\n", "its main is async"],
   [
     "takes_an_argument",
-    ["export const main = (n: i32): i32 => n\n", "its main is not () => i32, number or void"],
+    "export const main = (n: i32): i32 => n\n",
+    "its main is not () => i32, number or void",
   ],
-  [
-    "returns_a_string",
-    [`export const main = (): string => ""\n`, "its main is not () => i32, number or void"],
-  ],
+  ["returns_a_string", `export const main = (): string => ""\n`, "its main is not () => i32, number or void"],
 ]
 
 /** Tests that may each share, and not all with each other: what they export decides. */
@@ -342,17 +315,13 @@ const EXPORTERS = [
   ["two_kind", `export type Kind = u8\nexport const LIMIT = 2\nexport enum Way {\n  Down,\n}\n${RETURNS_0}`],
 ]
 
-/** The lines of `cases`, each `[name, got, wanted]`, whose answer is not the one wanted. */
-const wrongOf = (cases) =>
-  cases
-    .map(([name, got, want]) => [name, JSON.stringify(got), JSON.stringify(want)])
-    .filter(([, got, want]) => got !== want)
-    .map(([name, got, want]) => `${name}: ${got}, not ${want}`)
-    .join("\n")
-
+/** One check over `cases`, each `[name, got, wanted]`, that lists the ones whose answer is not the one wanted. */
 const checkCases = (label, cases) => {
-  const wrong = wrongOf(cases)
-  check(label, wrong === "", wrong)
+  const wrong = cases.flatMap(([name, got, want]) => {
+    const [is, should] = [JSON.stringify(got), JSON.stringify(want)]
+    return is === should ? [] : [`${name}: ${is}, not ${should}`]
+  })
+  check(label, wrong.length === 0, wrong.join("\n"))
 }
 
 const checkRules = (rules) => {
@@ -362,7 +331,7 @@ const checkRules = (rules) => {
       .replace(path.relative(root, path.join(OWN, "package")), "OWN_PACKAGE") ?? null
   checkCases(
     `link groups: ${STAYS_ALONE.length} kinds of test stay alone, each for its own reason`,
-    STAYS_ALONE.map(([name, [, why]]) => [name, say(rules.soloReason(name)), why])
+    STAYS_ALONE.map(([name, , why]) => [name, say(rules.soloReason(name)), why])
   )
   checkCases(
     "link groups: a plain test may share, whatever its main returns and wherever its imports are",
@@ -485,7 +454,6 @@ const checkSharing = async (rules) => {
     rules,
     groups: { good, bad },
     names: new Set([...good, ...bad]),
-    testDir: OWN_LINK,
     // As deep in the tree as no test is, so that an import kept as it was would find nothing.
     outDir: path.join(OWN, "out", "programs"),
     alone: (name) => {
@@ -586,11 +554,7 @@ export const linkGroupsSections = async () => {
       listed.join("\n")
     )
     fs.rmSync(OWN, { recursive: true, force: true })
-    for (const [name, files] of [
-      ...MAY_SHARE,
-      ...EXPORTERS,
-      ...STAYS_ALONE.map(([test, [its]]) => [test, its]),
-    ]) {
+    for (const [name, files] of [...MAY_SHARE, ...EXPORTERS, ...STAYS_ALONE]) {
       writeTest(name, files)
     }
     for (const [file, text] of [

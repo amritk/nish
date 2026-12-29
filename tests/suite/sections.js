@@ -297,6 +297,31 @@ export const withoutExact = (argv) => {
 }
 
 /**
+ * The names after `flag` in `argv`, as a set that is empty without the flag, or
+ * the `error` the run stops with. A name is taken whole and has to be one of
+ * `known`; `*` as the whole list is every one of them.
+ */
+const namesAfter = (argv, flag, known) => {
+  if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
+    return { error: `${flag} wants its names after a space, as \`${flag} a,b\`` }
+  }
+  const at = argv.indexOf(flag)
+  if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith("-"))) {
+    return { error: `${flag} wants a list of names after it, as \`${flag} a,b\`` }
+  }
+  if (argv.lastIndexOf(flag) !== at) {
+    return { error: `${flag} is given twice; name everything in one list` }
+  }
+  const given = at < 0 ? "" : argv[at + 1]
+  const listed = given === "" ? [] : given.split(",")
+  const names = given === "*" ? known : listed
+  const unknown = names.filter((name) => !known.includes(name))
+  return unknown.length > 0
+    ? { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
+    : { names: new Set(names) }
+}
+
+/**
  * What the exact flags in `argv` select: a set of names for each of
  * `sections`, `links` and `cases`, `null` when no flag is given, or the
  * `error` the run stops with. A name is taken whole and has to be one of
@@ -312,24 +337,11 @@ export const withoutExact = (argv) => {
 export const exactLists = (argv, known, filter) => {
   const exact = {}
   for (const [list, flag] of Object.entries(EXACT_FLAGS)) {
-    if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
-      return { error: `${flag} wants its names after a space, as \`${flag} a,b\`` }
+    const { names, error } = namesAfter(argv, flag, known[list])
+    if (error !== undefined) {
+      return { error }
     }
-    const at = argv.indexOf(flag)
-    if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith("-"))) {
-      return { error: `${flag} wants a list of names after it, as \`${flag} a,b\`` }
-    }
-    if (argv.lastIndexOf(flag) !== at) {
-      return { error: `${flag} is given twice; name everything in one list` }
-    }
-    const given = at < 0 ? "" : argv[at + 1]
-    const listed = given === "" ? [] : given.split(",")
-    const names = given === "*" ? known[list] : listed
-    const unknown = names.filter((name) => !known[list].includes(name))
-    if (unknown.length > 0) {
-      return { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
-    }
-    exact[list] = new Set(names)
+    exact[list] = names
   }
   if (exactFlagsAt(argv).length === 0) {
     return { exact: null }
@@ -366,26 +378,6 @@ export const withoutShare = (argv) => {
  * @param {string[]} known every link program there is
  */
 export const shareList = (argv, known) => {
-  if (argv.some((arg) => arg.startsWith(`${SHARE_FLAG}=`))) {
-    return { error: `${SHARE_FLAG} wants its names after a space, as \`${SHARE_FLAG} a,b\`` }
-  }
-  const at = shareFlagAt(argv)
-  if (at < 0) {
-    return { share: new Set() }
-  }
-  const given = argv[at + 1]
-  if (given === undefined || given.startsWith("-")) {
-    return { error: `${SHARE_FLAG} wants a list of names after it, as \`${SHARE_FLAG} a,b\`` }
-  }
-  if (argv.lastIndexOf(SHARE_FLAG) !== at) {
-    return { error: `${SHARE_FLAG} is given twice; name everything in one list` }
-  }
-  if (given === "*") {
-    return { share: new Set(known) }
-  }
-  const names = given === "" ? [] : given.split(",")
-  const unknown = names.filter((name) => !known.includes(name))
-  return unknown.length > 0
-    ? { error: `${SHARE_FLAG}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
-    : { share: new Set(names) }
+  const { names, error } = namesAfter(argv, SHARE_FLAG, known)
+  return error === undefined ? { share: names } : { error }
 }

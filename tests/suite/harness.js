@@ -1590,6 +1590,31 @@ const MODULE_JOBS = Math.max(1, Math.floor(defaultJobs() / LINK_JOBS))
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
 
+/** The steps of one record, with the `expect` that adds a check to them. */
+const openSteps = () => {
+  const steps = []
+  const expect = (label, ok, detail) => {
+    steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
+  }
+  return { steps, expect }
+}
+
+/**
+ * The modules a build wrote to `dir`, in name order, each with its IR and what
+ * the verifier says of it. A program that imports std/net is about a hundred
+ * modules, most of them the bytes another program emitted too, which
+ * `linkVerifier` reads once a run. llvm-as and opt read each module alone, so
+ * they run `MODULE_JOBS` modules at a time; the caller makes the checks in
+ * module order, so the output is the sequential loop's. One at a time they were
+ * a fifth of the runtime-net job's wall clock.
+ */
+const verifyModules = (dir) =>
+  pool(llFilesIn(dir), MODULE_JOBS, async (file) => ({
+    file,
+    ir: fs.readFileSync(path.join(dir, file), "utf8"),
+    verified: await linkVerifier.verify(path.join(dir, file)),
+  }))
+
 /** Cross-module attribute agreement: each importer's `declare` is the exporter's `define`. */
 const expectAgreement = (expect, name, modules) => {
   const defines = new Map()
@@ -1679,8 +1704,9 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
       ? await runNative(`link/${name}`, exe, args)
       : await runNative(`link/${name} (ulimit ${limits})`, "bash", [
           "-c",
-          `ulimit ${limits} && exec "$0"`,
+          `ulimit ${limits} && exec "$0" "$@"`,
           exe,
+          ...args,
         ])
   if (run.death !== null) {
     expect(run.death, false, `stdout so far:\n${run.stdout}${run.stderr}`)
@@ -1783,10 +1809,7 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
-  const steps = []
-  const expect = (label, ok, detail) => {
-    steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
-  }
+  const { steps, expect } = openSteps()
   const record = { steps, irDelegated: false }
   const dir = path.join(linkDir, name)
   const side = (f) => path.join(dir, f)
@@ -1928,19 +1951,8 @@ export const runLinkProgram = async (name) => {
     const closedWorld = fs.existsSync(side("closed-world")) ? ["--link", path.join(panicsDir, "exe")] : []
     const listing = startPanicListing(panicsDir, panicScope([side("main.ts"), ...closedWorld, ...linkArgs]))
 
-    const modules = fs
-      .readdirSync(outDir)
-      .filter((f) => f.endsWith(".ll"))
-      .sort()
-      .map((f) => ({ file: f, ir: fs.readFileSync(path.join(outDir, f), "utf8") }))
-    // A program that imports std/net is about a hundred modules, most of them
-    // the bytes another program emitted too, which `linkVerifier` reads once a
-    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS`
-    // modules at a time; the checks are still made in module order, so the
-    // output is the sequential loop's. One at a time they were a fifth of the
-    // runtime-net job's wall clock.
-    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
-    for (const [i, m] of modules.entries()) {
+    const modules = await verifyModules(outDir)
+    for (const m of modules) {
       if (fs.existsSync(side(m.file))) {
         const actual = stripHeader(m.ir)
         if (UPDATE_LINK_GOLDENS && read(m.file).trim() !== actual) {
@@ -1954,7 +1966,7 @@ export const runLinkProgram = async (name) => {
           `--- expected\n${expected}\n--- actual\n${actual}`
         )
       }
-      for (const [label, ok, detail] of moduleChecks(name, m.file, verified[i])) {
+      for (const [label, ok, detail] of moduleChecks(name, m.file, m.verified)) {
         expect(label, ok, detail)
       }
     }
@@ -2111,10 +2123,7 @@ export const runLinkProgram = async (name) => {
  * when it does not build. It writes only in directories named after `entry`'s.
  */
 export const buildSharedProgram = async (label, entry) => {
-  const steps = []
-  const expect = (what, ok, detail) => {
-    steps.push({ kind: "check", label: what, ok, detail: ok ? undefined : detail })
-  }
+  const { steps, expect } = openSteps()
   const outDir = `${path.dirname(entry)}.out${path.sep}`
   const exe = path.join(outDir, "app")
   fs.rmSync(outDir, { recursive: true, force: true })
@@ -2132,13 +2141,9 @@ export const buildSharedProgram = async (label, entry) => {
       `${path.dirname(entry)}.panics${path.sep}`,
       withAllowPanics(NISH, [entry])
     )
-    const modules = llFilesIn(outDir).map((file) => ({
-      file,
-      ir: fs.readFileSync(path.join(outDir, file), "utf8"),
-    }))
-    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
-    for (const [i, { file }] of modules.entries()) {
-      for (const [what, ok, detail] of moduleChecks(label, file, verified[i])) {
+    const modules = await verifyModules(outDir)
+    for (const { file, verified } of modules) {
+      for (const [what, ok, detail] of moduleChecks(label, file, verified)) {
         expect(what, ok, detail)
       }
     }
@@ -2150,10 +2155,7 @@ export const buildSharedProgram = async (label, entry) => {
 
 /** The run of the test `name`, whose directory is `dir`, in the shared program `exe`: a record like `runLinkProgram`'s. */
 export const runInSharedProgram = async (name, dir, exe) => {
-  const steps = []
-  const expect = (label, ok, detail) => {
-    steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
-  }
+  const { steps, expect } = openSteps()
   await expectRuns(expect, { name, dir, exe, args: [name] })
   return { steps, irDelegated: DELEGATE_IR_CHECKS }
 }

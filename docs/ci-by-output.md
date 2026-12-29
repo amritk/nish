@@ -85,8 +85,9 @@ The stage was to stop if more than 1% of the answers were wrong, or if sharing
 saved less than half the build time. Neither happened. The two tests the trial
 got wrong, `net_outbound` and `sqlite_link`, are listed as staying alone.
 
-Measured on 4 cores of an Intel Xeon at 2.30 GHz, with 4 builds at a time, on 2026-12-29 with the
-compiler of `f80e1701`. The suite ran at its default number of jobs.
+Measured on 4 cores of an Intel Xeon at 2.30 GHz, with 4 builds at a time, on
+2026-12-29 with the compiler of `f80e1701`. The suite ran at its default number
+of jobs.
 
 **What sharing does not test.** The compiler optimises across a whole program,
 so a library file can compile differently in a shared one. A test whose own

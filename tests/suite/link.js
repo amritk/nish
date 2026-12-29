@@ -309,7 +309,6 @@ export const poolLinkSelectedSections = async () => {
           rules: openLinkGroups(),
           groups: readGroups(),
           names: new Set(linkSelected.filter((name) => SHARE.has(name) && replayOf(name) === null)),
-          testDir: linkDir,
           outDir: path.join(buildDir, "link-groups"),
           alone: runLinkProgram,
         })

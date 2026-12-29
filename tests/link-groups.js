@@ -22,6 +22,7 @@ import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { linkPrograms } from "./self/corpus.js"
 import { LINK_SERIAL, SECTION_LINKS, speedLinks } from "./suite/sections.js"
 
 const require = createRequire(import.meta.url)
@@ -74,13 +75,8 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
     return base && [base, `${base}.ts`, path.join(base, "index.ts")].find((file) => isFile(file))
   }
 
-  const fileFacts = new Map()
   /** What one source file imports, exports and names. */
-  const factsOf = (file) => {
-    const known = fileFacts.get(file)
-    if (known !== undefined) {
-      return known
-    }
+  const factsOf = memo((file) => {
     ts ??= require("typescript")
     const text = fs.readFileSync(file, "utf8")
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
@@ -106,7 +102,12 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
           continue
         }
         const spec = node.moduleSpecifier
-        facts.imports.push({ spec: spec.text, start: spec.getStart() + 1, end: spec.getEnd() - 1 })
+        facts.imports.push({
+          spec: spec.text,
+          target: resolve(file, spec.text),
+          start: spec.getStart() + 1,
+          end: spec.getEnd() - 1,
+        })
         if (spec.text === "nish:process") {
           for (const { name, propertyName } of node.importClause?.namedBindings?.elements ?? []) {
             if (PROCESS_NAMES.has((propertyName ?? name).text)) {
@@ -154,45 +155,39 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
       ts.forEachChild(node, visit)
     }
     visit(source)
-    fileFacts.set(file, facts)
     return facts
-  }
+  })
 
   const entryOf = (name) => path.join(linkDir, name, "main.ts")
 
-  const closures = new Map()
   /** Every source file the test `name` compiles, its entry first, with the first package import met, if any. */
-  const closureOf = (name) => {
-    if (!closures.has(name)) {
-      const files = new Set([entryOf(name)])
-      let outside = null
-      for (const file of files) {
-        for (const { spec } of factsOf(file).imports) {
-          const target = resolve(file, spec)
-          if (target) {
-            files.add(target)
-          } else if (target === undefined) {
-            outside ??= spec
-          }
+  const closureOf = memo((name) => {
+    const files = new Set([entryOf(name)])
+    let outside = null
+    for (const file of files) {
+      for (const { spec, target } of factsOf(file).imports) {
+        if (target) {
+          files.add(target)
+        } else if (target === undefined) {
+          outside ??= spec
         }
       }
-      closures.set(name, { files: [...files], outside })
     }
-    return closures.get(name)
-  }
+    return { files: [...files], outside }
+  })
 
   /** The nearest package.json above `file` is the repository's own, so its names are the root package's. */
-  const inRootPackage = (file) => {
+  const inRootPackage = memo((file) => {
     let dir = path.dirname(file)
     while (dir !== root && !isFile(path.join(dir, "package.json"))) {
       dir = path.dirname(dir)
     }
     return dir === root
-  }
+  })
 
   const returns = (fn) => fn.type?.getText()
-  const soloReasons = new Map()
-  const findSoloReason = (name) => {
+  /** Why the test `name` cannot be built with others, or `null` when it can. */
+  const soloReason = memo((name) => {
     if (!isFile(entryOf(name))) {
       return "it has no main.ts"
     }
@@ -245,14 +240,7 @@ export const openLinkGroups = ({ root = repo, linkDir = path.join(root, "tests",
       return "its main is not () => i32, number or void"
     }
     return null
-  }
-  /** Why the test `name` cannot be built with others, or `null` when it can. */
-  const soloReason = (name) => {
-    if (!soloReasons.has(name)) {
-      soloReasons.set(name, findSoloReason(name))
-    }
-    return soloReasons.get(name)
-  }
+  })
 
   /**
    * The exported names a program holds once, each with the file it is from. A
@@ -428,7 +416,18 @@ ${cases.join("")}  console.log(\`no test \${test} in this program\`)
     return entry
   }
 
-  return { soloReason, problems, propose, plan, writeProgram }
+  return { linkDir, soloReason, problems, propose, plan, writeProgram }
+}
+
+/** `answer`, asked once for each argument. */
+const memo = (answer) => {
+  const known = new Map()
+  return (of) => {
+    if (!known.has(of)) {
+      known.set(of, answer(of))
+    }
+    return known.get(of)
+  }
 }
 
 const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false
@@ -437,11 +436,10 @@ const groupName = (number) => `g${String(number).padStart(2, "0")}`
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = openLinkGroups()
-  const linkDir = path.join(repo, "tests", "link")
-  const names = fs.readdirSync(linkDir).filter((name) => isFile(path.join(linkDir, name, "main.ts")))
+  const names = linkPrograms().map(({ name }) => name)
   let groups = isFile(GROUPS_FILE) ? readGroups() : {}
   if (process.argv.includes("--propose")) {
-    groups = rules.propose(groups, names.toSorted())
+    groups = rules.propose(groups, names)
     fs.writeFileSync(GROUPS_FILE, `${JSON.stringify(groups, null, 2)}\n`)
   }
   const wrong = rules.problems(groups)
