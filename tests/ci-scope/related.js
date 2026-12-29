@@ -17,26 +17,30 @@ const PLAIN = {
     files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
     lists: [],
   },
-  beta: { files: ["tests/cases/one.ts", "tests/data/seed.txt"], lists: ["docs/guide"] },
+  beta: {
+    files: ["tests/cases/one.ts", "tests/data/seed.txt", "tests/data/more/deep.txt"],
+    lists: ["docs/guide"],
+  },
   gamma: {
-    files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js"],
+    files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js", ".refcache/lib/a.c"],
     lists: ["tests/link", "tests/data"],
   },
   delta: {
     files: [
       ...["scripts/tool.mjs", "std/orphan.ts", "std/shown.ts", "tests/nish-cmp.js"],
       ...["docs/IR_COOKBOOK.md", "docs/cookbook/page.ts", "tests/smoke/run.js", "tests/allow-panics.js"],
+      "tests/nish-cmp/**",
     ],
     lists: ["**"],
   },
   selfHosting: { everything: true },
   // Sections the script names: a compiler's, a runtime's, a socket's, the emitter's and two that scan text.
   cliChecks: { files: ["src/**", "runtime/**"], lists: [] },
-  hardening: { files: ["runtime/**"], lists: [] },
+  hardening: { files: ["runtime/**", "docs/untraced.md"], lists: [], traced: false },
   netTcp: { files: ["runtime/**"], lists: [] },
   emitTs: { files: ["src/**"], lists: [] },
   ciScope: { files: ["tests/scanned.js"], lists: [] },
-  licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: [] },
+  licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: ["**"] },
 }
 
 /** A small checkout, whose every reader is known. */
@@ -50,11 +54,12 @@ const small = {
     ...["tests/link/refused/main.ts", "tests/link/refused/expected.err"],
     ...["tests/link/net_echo/main.ts", "tests/link/json_text/main.ts"],
     ...["tests/suite/first.js", "tests/suite/second.js", "tests/suite/cases.js", "tests/suite/link.js"],
-    ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
+    ...["tests/used.js", "tests/scanned.js", "tests/deep.js", "docs/unread.md", "docs/reference/old.md"],
+    ...[".refcache/lib/a.c", ".refcache/lib/b.c", "rfcs/rfc1.txt", ".claude/plans/old.plan.md"],
   ]),
   startup: {
     files: [
-      ...["tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"],
+      ...["docs/boot.md", "tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"],
       ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
     ],
     lists: [],
@@ -88,6 +93,12 @@ const small = {
   implicit: new Set(["std/math.ts"]),
 }
 
+/** The same checkout, once a section opens the plans. */
+const planned = {
+  ...small,
+  rows: { ...PLAIN, gamma: { ...PLAIN.gamma, files: [...PLAIN.gamma.files, ".claude/plans/**"] } },
+}
+
 /** The lanes that build or drive the compiler. */
 const COMPILER_LANES = ["nish_cmp", "elision", "fuzz", "bootstrap"]
 
@@ -95,7 +106,10 @@ const ONLY = (wanted) => ({ sections: "", links: "", cases: "", words: "", extra
 const EVERY_CASE = "one one.v2 two"
 const ALL = (extra) => ({ everything: true, extra })
 
-/** One case per row of the table, and one per rule the rows leave to the code. */
+const added = (...files) => files.map((f) => ({ path: f, status: "added" }))
+const moved = (previous, to) => [{ path: to, status: "renamed", previous }]
+
+/** One case per row of the table, and one per rule the rows leave to the code; over `small` unless it names a checkout. */
 const TABLE = {
   "a page of the guide: the sections that read it": [["docs/guide/a.md"], ONLY({ sections: "alpha" })],
   "a file only listed, edited: not the section that lists it": [
@@ -103,17 +117,68 @@ const TABLE = {
     ONLY({ sections: "alpha" }),
   ],
   "a file added beside others: the sections that list its directory too": [
-    [{ path: "docs/guide/a.md", status: "added" }],
-    ONLY({ sections: "alpha beta delta" }),
+    added("docs/guide/a.md"),
+    ONLY({ sections: "alpha beta delta licences" }),
   ],
   "a directory added: the sections that list its parent": [
-    [
-      { path: "tests/link/pair/main.ts", status: "added" },
-      { path: "tests/link/pair/part.ts", status: "added" },
-    ],
-    ONLY({ sections: "delta gamma", links: "pair" }),
+    added("tests/data/more/deep.txt"),
+    ONLY({ sections: "beta delta gamma licences" }),
   ],
-  "a note no section reads, though one lists every file": [["docs/guide/unread.md"], ALL("closed examples")],
+  "a new link program: itself, and no section that lists the programs": [
+    added("tests/link/pair/main.ts", "tests/link/pair/part.ts"),
+    ONLY({ links: "pair" }),
+  ],
+  "a new refused link program: itself": [
+    added("tests/link/refused/main.ts", "tests/link/refused/expected.err"),
+    ONLY({ links: "refused" }),
+  ],
+  "a file added to a link program: the sections that list every file too": [
+    added("tests/link/pair/part.ts"),
+    ONLY({ sections: "delta licences", links: "pair" }),
+  ],
+  "a document no section opens, though one lists every file": [["docs/unread.md"], ONLY({})],
+  "a document only an untraced row names": [["docs/untraced.md"], ONLY({})],
+  "a document the suite opens before its first section": [["docs/boot.md"], ALL("examples")],
+  "a document of a link program: the program": [["tests/link/pair/README.md"], ONLY({ links: "pair" })],
+  "a document of the cookbook no section opens: the examples job": [
+    ["docs/cookbook/README.md"],
+    ONLY({ extra: "examples" }),
+  ],
+  "a new document no section opens: those that scan every file's name": [
+    added("docs/new.md"),
+    ONLY({ sections: "licences" }),
+  ],
+  "a new document in a directory a section lists: that section too": [
+    added("docs/guide/new.md"),
+    ONLY({ sections: "beta licences" }),
+  ],
+  "a renamed document no section opens": [moved("docs/unread.md", "docs/new.md"), ALL("closed examples")],
+  "a new or renamed page of the reference: none": [
+    [...added("docs/reference/new.md"), ...moved("docs/reference/old.md", "docs/reference/other.md")],
+    ONLY({}),
+  ],
+  "a plan, while no row names one: none": [
+    [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
+    ONLY({}),
+  ],
+  "a plan, once a section's row names them: that section": [
+    [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
+    ONLY({ sections: "gamma" }),
+    planned,
+  ],
+  "a reference file a row names: its reader": [[".refcache/lib/a.c"], ONLY({ sections: "gamma" })],
+  "a reference file no row names: the readers of its directory": [
+    [".refcache/lib/b.c"],
+    ONLY({ sections: "gamma" }),
+  ],
+  "a new reference file: those that scan every file's name too": [
+    added(".refcache/lib/b.c"),
+    ONLY({ sections: "gamma licences" }),
+  ],
+  "a reference file of a directory no section reads: none": [
+    ["rfcs/rfc1.txt", "specs/new.txt", "tests/json-schema-suite/new.json"],
+    ONLY({}),
+  ],
   "a golden case: itself and its readers": [
     ["tests/cases/one.ts"],
     ONLY({ sections: "beta selfHosting", cases: "one" }),
@@ -240,7 +305,7 @@ const TABLE = {
     ONLY({ sections: "selfHosting" }),
   ],
   "the declared differences from the last release: the section that checks them": [
-    ["tests/nish-cmp/declared.js"],
+    ["tests/nish-cmp/declared.js", ...added("tests/nish-cmp/new.js")],
     ONLY({ sections: "selfHosting" }),
   ],
   "a workflow: the filters that read it": [
@@ -323,15 +388,15 @@ const dealtWrong = (suite, lanes, tree, planTests) => {
  * @returns {string[]} one line per failure
  */
 export const tableFailures = ({ decide, planTests }) =>
-  Object.entries(TABLE).flatMap(([name, [files, want]]) => {
-    const { suite, lanes } = decide({ event: "pull_request", files: asFiles(files), jobs: [], tree: small })
+  Object.entries(TABLE).flatMap(([name, [files, want, tree = small]]) => {
+    const { suite, lanes } = decide({ event: "pull_request", files: asFiles(files), jobs: [], tree })
     const got = summary(suite)
     const keys = Object.keys(want)
     const wrong = keys.every((k) => want[k] === got[k]) && keys.length === Object.keys(got).length
     return [
       ...(wrong ? [] : [`${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`]),
       ...(suite.everything === null
-        ? dealtWrong(suite, lanes, small, planTests).map((w) => `${name}: ${w}`)
+        ? dealtWrong(suite, lanes, tree, planTests).map((w) => `${name}: ${w}`)
         : []),
     ]
   })
@@ -357,6 +422,10 @@ export const laneFailures = ({ decide }) => {
     "src/analysis/bounds.ts": "nish_cmp elision fuzz",
     "runtime/runtime.c": "nish_cmp fuzz",
     "tests/nish-cmp.js": "nish_cmp",
+    "tests/nish-cmp/declared.js": "nish_cmp",
+    "docs/unread.md": "",
+    ".refcache/lib/a.c": "",
+    "rfcs/rfc1.txt": "",
     "scripts/bootstrap.sh": "nish_cmp fuzz bootstrap",
     "tests/nish/cli.ts": "fuzz bootstrap",
     "std/unnamed.ts": "nish_cmp fuzz",

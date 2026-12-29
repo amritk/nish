@@ -1241,7 +1241,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       })
     )
     // `suite`: the test shards and examples skip for a pull request whose
-    // every changed path is one the suite never reads, and for nothing else.
+    // every changed path is a document no section opens, and for nothing else.
     const unreadNote = "docs/wp2-classes.md"
     const suiteSkips = {
       "plans only": on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"]),
@@ -1265,7 +1265,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           previous: "docs/reference/diagnostics/nl2xxx.md",
         },
       ]),
-      "a note SUITE_READ lists": on(["docs/LANGUAGE.md"]),
+      "a note a section opens": on(["docs/LANGUAGE.md"]),
       "a guide page": on(["docs/guide/index.md"]),
       "a nested docs page": on(["docs/security/README.md"]),
       "a new note": on([{ path: "docs/x.md", status: "added" }]),
@@ -1292,19 +1292,18 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       .filter(([, r]) => kindOf(r.suite) !== "none" || r.suite.examples)
       .map(([n]) => n)
     check(
-      "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/, .claude/*.md, docs/reference/ less its diagnostics and docs/*.md notes SUITE_READ does not list, some shard runs for every other change, and an event that is no pull request runs the whole suite",
+      "ci-scope: the test shards and examples skip for a pull request that changes only documents no row of tests/section-reads.json names, some shard runs for every other change, and an event that is no pull request runs the whole suite",
       ranWrongly.length === 0 &&
         skippedWrongly.length === 0 &&
         fullCases.every(([, r]) => r.suite.everything !== null && r.suite.examples),
       `skipped: ${skippedWrongly.join(", ") || "none"}; ran: ${ranWrongly.join(", ") || "none"}`
     )
-    // What makes that skip honest: no code file names a path under
-    // .claude/plans/ or a docs/*.md note SUITE_READ leaves out, or lists docs/
-    // or the checkout's root except as the walks below do. Code is every
-    // tracked file of a code type, less the changelog's release notes and the
-    // three files that name notes as data: the recorded pull requests' file
-    // lists, the table of what each section reads, and ci-scope.mjs, which
-    // defines the list.
+    // What makes that skip honest: a document code names is one a row names, or
+    // a recorded mention, and no code lists docs/ or the checkout's root except
+    // as the walks below do. Code is every tracked file of a code type, less
+    // the changelog's release notes and the three files that name documents as
+    // data: the recorded pull requests' file lists, the table of what each
+    // section reads, and ci-scope.mjs, which holds the rules.
     const CODE_FILE =
       /\.(m?js|cjs|ts|sh|ya?ml|json|py|c|h|go|rs|toml)$|(^|\/)(Dockerfile[^/]*|Makefile|[^/]*\.dockerfile)$/
     const namesAsData = new Set([
@@ -1346,26 +1345,49 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
             fs.readFileSync(path.join(root, f), "utf8")
           )
       )
-    const notes = fs
-      .readdirSync(path.join(root, "docs"))
-      .filter((n) => n.endsWith(".md"))
-      .sort()
-    // A note's bare name is its read only when no other file shares it
-    // (README.md); otherwise it counts when written after `docs/` or as the
-    // next argument after "docs".
-    const elsewhere = new Set(
-      execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 1 << 28 })
-        .toString()
-        .split("\0")
-        .filter((f) => f && !/^docs\/[^/]+$/.test(f))
-        .map((f) => path.basename(f))
+    const tracked = [...tree.files]
+    const documents = tracked.filter((name) => ciScope.matches(name, ciScope.DOCUMENTS))
+    // A document is named by its path or by an end of it no other file shares,
+    // written whole or as the arguments of a join.
+    const endsOf = (name) => name.split("/").map((_, i, parts) => parts.slice(i).join("/"))
+    const endCounts = new Map()
+    for (const end of tracked.flatMap(endsOf)) {
+      endCounts.set(end, (endCounts.get(end) ?? 0) + 1)
+    }
+    const documentAt = new Map(
+      documents.flatMap((name) =>
+        endsOf(name)
+          .filter((end) => end === name || endCounts.get(end) === 1)
+          .map((end) => [end, name])
+      )
     )
-    const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    const noteRe = (n) =>
-      elsewhere.has(n)
-        ? new RegExp(`docs(/|["'\`],\\s*["'\`])${escaped(n)}`)
-        : new RegExp(`(^|[^\\w.+-])${escaped(n)}`)
-    const noteRes = notes.map((n) => [`docs/${n}`, noteRe(n)])
+    const documentsIn = (text) =>
+      new Set(
+        [text, text.replace(/["'`],\s*["'`]/g, "/")]
+          .flatMap((form) => form.match(/[\w.+/-]+/g) ?? [])
+          .map((word) => word.replace(/[.+/-]+$/, ""))
+          .filter((word) => /\.(md|txt)$/.test(word))
+          .flatMap(endsOf)
+          .flatMap((end) => documentAt.get(end) ?? [])
+      )
+    // The files that open what the suite reads: its own and the scripts it runs.
+    // A program in another language is read by the row of the section that runs it.
+    const opensDocuments = (f) => /^tests\/.*\.js$|^scripts\/[^/]+\.mjs$/.test(f)
+    // Each document one of them names and no section opens, and why that is no read.
+    const mentions = [
+      ["scripts/check-filenames.mjs", ".claude/linting.md", "a message"],
+      ["scripts/gen-reference.mjs", "docs/reference/command-line.md", "a page it writes, which lint checks"],
+      ["scripts/gen-reference.mjs", "docs/reference/diagnostics.md", "a page it writes, which lint checks"],
+      ["scripts/gen-reference.mjs", "docs/reference/language.md", "a page it writes, which lint checks"],
+      ["scripts/layout-survey.mjs", "docs/wp48-layout-survey.txt", "the file it writes"],
+      ["scripts/rfc-specs.mjs", "contracts/README.md", "a message"],
+      ["tests/differential/run.js", "docs/wp13-differential.md", "a line of the file it writes"],
+      ["tests/nish-cmp.js", "docs/wp49-async-server.md", "a comment in a program it writes"],
+      ["tests/suite/cli.js", "docs/wp7-runtime.md", "a message"],
+      ["tests/suite/release.js", "docs/MASTER_PLAN.md", "a name the package must not hold"],
+      ["tests/suite/runtime.js", "docs/wp7-runtime.md", "a message"],
+      ["tests/suite/selfhost.js", ".claude/testing.md", "a message"],
+    ]
     // Each listing that reads no note, by file and the text it is part of. One of
     // `tests/run.js` may stand in any of the suite's files.
     const suiteNames = new Set(SUITE.files.map(({ name }) => name))
@@ -1406,12 +1428,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [
         "scripts/check-filenames.mjs",
         '["ls-files", "-z"]',
-        "reads names, and a new note's name runs the suite",
+        "reads names, and a new note's name runs this section",
       ],
       [
         "scripts/section-reads.mjs",
         '["ls-files", "-z"]',
-        "reads names, and a new note's name runs the suite",
+        "reads names, and a new note's name runs this section",
       ],
       ["tests/run.js", 'walkSources("")', "keeps only source files, never .md"],
       ["scripts/changelog-gen.mjs", '["docs", "Documentation"]', "a commit type's heading"],
@@ -1451,13 +1473,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/gen-reference.mjs", "the generator, whose --check lint runs"],
       ["scripts/language-pages.mjs", "the generator's language half"],
       ["scalar.config.json", "the site's routes, which the generator writes"],
+      ["tests/ci-scope/related.js", "a fixture's file"],
     ]
+    // The one file that names a plan while no section opens any: its plans are a fixture's.
+    const namesPlans = ["tests/ci-scope/related.js"]
     const GUIDE_NAME = /\.claude\/([\w-]+|\*+(\/\*)?)\.md\b|readdirSync\([^)]*["'`]\.claude["'`]\s*\)/
     const REFERENCE_NAME =
       /docs\/reference(?!\/diagnostics)\b|["'`]docs["'`],\s*["'`]reference["'`](?!,\s*["'`]diagnostics)/
+    const PLAN_NAME = /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/
     const guideNamers = new Set()
     const referenceNamers = new Set()
-    const named = new Map()
+    const planNamers = new Set()
+    const unopened = []
+    const usedMentions = new Set()
     const listings = []
     const usedNotReads = new Set()
     for (const f of codeFiles) {
@@ -1468,9 +1496,18 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       if (REFERENCE_NAME.test(text)) {
         referenceNamers.add(f)
       }
-      for (const [note, re] of noteRes) {
-        if (re.test(text)) {
-          named.set(note, [...(named.get(note) ?? []), f])
+      if (PLAN_NAME.test(text)) {
+        planNamers.add(f)
+      }
+      for (const name of opensDocuments(f) ? documentsIn(text) : []) {
+        if (ciScope.documentReaders(name, tree).length > 0) {
+          continue
+        }
+        const known = mentions.findIndex(([file, document]) => file === f && document === name)
+        if (known === -1) {
+          unopened.push(`${f}: ${name}`)
+        } else {
+          usedMentions.add(known)
         }
       }
       for (const { shown, isIn } of f.startsWith("tests/link/") ? [] : listingsIn(text)) {
@@ -1484,27 +1521,27 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         }
       }
     }
-    const namedNotes = [...named.keys()].sort()
-    const missing = namedNotes.filter((n) => !ciScope.SUITE_READ.includes(n))
-    const stale = ciScope.SUITE_READ.filter((n) => !named.has(n))
     const staleNotReads = notReads.filter((_, i) => !usedNotReads.has(i)).map(([f, t]) => `${f}: ${t}`)
+    const staleMentions = mentions.filter((_, i) => !usedMentions.has(i)).map(([f, name]) => `${f}: ${name}`)
+    const plansOpened = tracked.some(
+      (name) => name.startsWith(".claude/plans/") && ciScope.documentReaders(name, tree).length > 0
+    )
     check(
-      `ci-scope: no code file names .claude/plans, names a docs/*.md note SUITE_READ does not list (${ciScope.SUITE_READ.length} listed), or lists docs/ or the root but as the ${notReads.length} recorded listings do, so the suite never reads SUITE_UNREAD`,
-      ciScope.SUITE_UNREAD.join() === ".claude/plans/**,.claude/*.md,docs/reference/**,docs/*.md" &&
-        ciScope.SUITE_UNREAD_BY_NAME.join() === "docs/*.md" &&
-        codeFiles.length > 5000 &&
-        notes.length > 50 &&
-        !codeFiles.some((f) => /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeIn(f))) &&
-        missing.length === 0 &&
-        stale.length === 0 &&
+      `ci-scope: a document the suite's code or a script names is named by a row of tests/section-reads.json or is one of the ${mentions.length} recorded mentions, .claude/plans is named by a fixture alone until a row names a plan, and docs/ or the root is listed only as the ${notReads.length} recorded listings do`,
+      codeFiles.length > 5000 &&
+        documents.length > 500 &&
+        (plansOpened || [...planNamers].join() === namesPlans.join()) &&
+        unopened.length === 0 &&
+        staleMentions.length === 0 &&
         listings.length === 0 &&
         staleNotReads.length === 0,
       [
-        `named, not in SUITE_READ: ${missing.map((n) => `${n} (${named.get(n).slice(0, 3).join(", ")})`).join("; ") || "none"}`,
-        `in SUITE_READ, named by no code: ${stale.join(", ") || "none"}`,
+        `named, but opened by no section: ${unopened.join("; ") || "none"}`,
+        `recorded mentions no longer there, or opened now: ${staleMentions.join("; ") || "none"}`,
+        `names of .claude/plans: ${[...planNamers].join("; ") || "none"}`,
         `listings of docs/ or the root: ${listings.join("; ") || "none"}`,
         `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
-        `of ${codeFiles.length} code files and ${notes.length} notes`,
+        `of ${codeFiles.length} code files and ${documents.length} documents`,
       ].join("\n")
     )
     const namers = (found) => [...found].sort().join()
@@ -1515,7 +1552,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "ci-scope: no code file but lint's own names a .claude/*.md guide or a docs/reference/ page outside its diagnostics, and no section's row does",
       namers(guideNamers) === namers(namesGuides.map(([f]) => f)) &&
         namers(referenceNamers) === namers(namesReference.map(([f]) => f)) &&
-        ciScope.SUITE_READ_DIRS.join() === "docs/reference/diagnostics/**" &&
+        ciScope.DOCUMENT_DIRS.join() === ".claude/plans/**,.claude/*.md,docs/reference/**" &&
         [...new Set(rowNames)].join() === "docs/reference/diagnostics/**",
       `guides: ${namers(guideNamers)}\nreference: ${namers(referenceNamers)}\nrows: ${[...new Set(rowNames)].join()}`
     )
@@ -2149,7 +2186,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     check(
       "ci-scope: the why= output of a change to an unread note names every lane as off, the rows it defers, then the suite's skip",
       whyOf(goodLabels) ===
-        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards skip: every changed path is one the suite never reads (.claude/plans/**, .claude/*.md, docs/reference/**, docs/*.md, less docs/reference/diagnostics/** and the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
+        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards skip: no row of tests/section-reads.json names a changed path`,
       JSON.stringify(goodLabels.lines)
     )
     check(
@@ -3927,7 +3964,7 @@ export const workflowPermissionsSections = async () => {
               laneJob(testJob, "needs.scope.outputs.shards != '[]'") &&
               ciScope.decide({
                 event: "workflow_dispatch",
-                files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }],
+                files: [{ path: ciScope.DOCUMENT_DIRS[0].replace("**", "x.md"), status: "modified" }],
               }).suite.everything !== null &&
               testStep !== "" &&
               !/^ {8}continue-on-error:/m.test(testStep) &&
