@@ -72,6 +72,7 @@ struct Theme (class) size=184 align=8 exported
   method spacing -> @nish.Theme.spacing
   method put -> @nish.Theme.put
   method take -> @nish.Theme.take
+  method give -> @nish.Theme.give
   method setColor -> @nish.Theme.setColor
   method setPixels -> @nish.Theme.setPixels
   method setShadow -> @nish.Theme.setShadow
@@ -168,46 +169,34 @@ function Theme.put(this: Theme, token: ThemeToken): string -> @nish.Theme.put [e
   callee -2:19 Theme.take -> @nish.Theme.take
 function Theme.take(this: Theme, token: ThemeToken): string -> @nish.Theme.take [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Theme.give
+  calls: nish.Theme.constructor nish.Theme.give nish.mistyped nish.outOfRange nish.wantedType nish_str_eq
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.Theme.give#0
+  pointer token: size=72 writesThrough=false captured=false passedTo=nish.outOfRange#0 nish.Theme.give#1 nish.Theme.give#1
+  stackSites=1 stackLocals=0
+  local +0:11 wants: ThemeTokenType (const)
+  callee +0:19 wantedType -> @nish.wantedType
+  local +1:11 wrong: string (const)
+  callee +1:42 outOfRange -> @nish.outOfRange
+  callee +1:62 mistyped -> @nish.mistyped
+  callee +3:14 Theme.give -> @nish.Theme.give
+  callee +3:14 new Theme -> @nish.Theme.constructor
+  callee +5:5 Theme.give -> @nish.Theme.give
+function Theme.give(this: Theme, token: ThemeToken): boolean -> @nish.Theme.give [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: llvm.fptosi.sat.i32.f64 nish.Theme.constructor nish.Theme.setColor nish.Theme.setDuration nish.Theme.setLineHeight nish.Theme.setPixels nish.Theme.setShadow nish.Theme.setWeight nish.mistyped nish_floor nish_str_at nish_str_eq
+  calls: llvm.fptosi.sat.i32.f64 nish.Theme.setColor nish.Theme.setDuration nish.Theme.setLineHeight nish.Theme.setPixels nish.Theme.setShadow nish.Theme.setWeight nish_floor nish_str_eq
   pointer this: size=184 writesThrough=true captured=false passedTo=nish.Theme.setColor#0 nish.Theme.setPixels#0 nish.Theme.setShadow#0 nish.Theme.setWeight#0 nish.Theme.setLineHeight#0 nish.Theme.setDuration#0
   pointer token: size=72 writesThrough=false captured=false
-  stackSites=9 stackLocals=0
-  local -51:11 path: string (const)
-  local -51:19 type: ThemeTokenType (const)
-  callee -48:9 Theme.setColor -> @nish.Theme.setColor
-  callee -45:44 Theme.setColor -> @nish.Theme.setColor
-  callee -45:44 new Theme -> @nish.Theme.constructor
-  callee -42:14 Theme.setColor -> @nish.Theme.setColor
-  callee -42:14 new Theme -> @nish.Theme.constructor
-  callee -42:46 mistyped -> @nish.mistyped
-  callee -38:16 Theme.setPixels -> @nish.Theme.setPixels
-  callee -38:16 new Theme -> @nish.Theme.constructor
-  callee -38:49 mistyped -> @nish.mistyped
-  local -36:13 value: f64 (const)
-  callee -34:9 Theme.setPixels -> @nish.Theme.setPixels
-  callee -31:14 Theme.setPixels -> @nish.Theme.setPixels
-  callee -31:14 new Theme -> @nish.Theme.constructor
-  callee -27:16 Theme.setShadow -> @nish.Theme.setShadow
-  callee -27:16 new Theme -> @nish.Theme.constructor
-  callee -27:50 mistyped -> @nish.mistyped
-  callee -25:7 Theme.setShadow -> @nish.Theme.setShadow
-  callee -20:16 Theme.setWeight -> @nish.Theme.setWeight
-  callee -20:16 new Theme -> @nish.Theme.constructor
-  callee -20:49 mistyped -> @nish.mistyped
-  local -18:13 weight: f64 (const)
-  callee -16:9 Theme.setWeight -> @nish.Theme.setWeight
-  callee -13:14 Theme.setWeight -> @nish.Theme.setWeight
-  callee -13:14 new Theme -> @nish.Theme.constructor
-  callee -9:16 Theme.setLineHeight -> @nish.Theme.setLineHeight
-  callee -9:16 new Theme -> @nish.Theme.constructor
-  callee -9:55 mistyped -> @nish.mistyped
-  callee -7:7 Theme.setLineHeight -> @nish.Theme.setLineHeight
-  callee -2:16 mistyped -> @nish.mistyped
-  callee +5:16 Theme.setDuration -> @nish.Theme.setDuration
-  callee +5:16 new Theme -> @nish.Theme.constructor
-  callee +5:53 mistyped -> @nish.mistyped
-  callee +7:7 Theme.setDuration -> @nish.Theme.setDuration
+  stackSites=0 stackLocals=0
+  local -2:11 path: string (const)
+  local -2:19 number: f64 (const)
+  callee +4:7 Theme.setColor -> @nish.Theme.setColor
+  callee +5:7 Theme.setPixels -> @nish.Theme.setPixels
+  callee +6:7 Theme.setShadow -> @nish.Theme.setShadow
+  callee +7:7 Theme.setWeight -> @nish.Theme.setWeight
+  callee +8:7 Theme.setLineHeight -> @nish.Theme.setLineHeight
+  callee +9:7 Theme.setDuration -> @nish.Theme.setDuration
 function Theme.setColor(this: Theme, path: string, v: i32): boolean -> @nish.Theme.setColor [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -219,7 +208,7 @@ function Theme.setPixels(this: Theme, path: string, v: i32): boolean -> @nish.Th
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: v
-  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_eq nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_str_eq nish_str_from_i32
   pointer this: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +12:13 spaces: i32[] (const)
@@ -253,6 +242,17 @@ function Theme.setDuration(this: Theme, path: string, v: f64): boolean -> @nish.
   calls: nish_str_eq
   pointer this: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function wantedType(path: string, type: ThemeTokenType): ThemeTokenType -> @nish.wantedType
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
+function outOfRange(token: ThemeToken): string -> @nish.outOfRange
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer token: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 type: ThemeTokenType (const)
+  local +0:17 number: f64 (const)
 function mistyped(type: ThemeTokenType, wants: ThemeTokenType): string -> @nish.mistyped
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type wants
@@ -279,6 +279,7 @@ function themeToken(theme: Theme, path: string): ThemeToken | null -> @nish.them
   local +0:9 tokens: ThemeToken[] (const)
   local +1:12 i: i32 (let)
 module std/ui/tokens.ts [package nish]
+import hexCodeValue from "../atoms/hex" -> function @nish.hexCodeValue
 import jsonPointerParse from "../json-pointer" -> function @nish.jsonPointerParse
 import JsonLimits from "../json-tokenizer" -> struct JsonLimits
 import JSON_VALUE_ARRAY from "../json-value" -> const JSON_VALUE_ARRAY
@@ -375,6 +376,7 @@ struct TokenReader (class) size=72 align=8
   method collect -> @nish.TokenReader.collect
   method find -> @nish.TokenReader.find
   method target -> @nish.TokenReader.target
+  method named -> @nish.TokenReader.named
   method pointer -> @nish.TokenReader.pointer
   method settle -> @nish.TokenReader.settle
   method enter -> @nish.TokenReader.enter
@@ -417,14 +419,11 @@ function TokenError.constructor(this: TokenError, path: string, reason: string):
   stackSites=0 stackLocals=0
   local +0:11 shown: string (const)
   callee +0:19 quotable -> @nish.quotable
-function hexDigit(c: i32): i32 -> @nish._________std_ui_tokens$.hexDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function hexAt(text: string, i: i32): i32 -> @nish.hexAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish._________std_ui_tokens$.hexDigit
+  calls: nish.hexCodeValue
   stackSites=0 stackLocals=0
-  callee +0:38 hexDigit -> @nish._________std_ui_tokens$.hexDigit
+  callee +0:38 hexCodeValue -> @nish.hexCodeValue
 function byteOf(part: f64): i32 -> @nish.byteOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish_floor
@@ -581,25 +580,32 @@ function TokenReader.find(this: TokenReader, path: string): TokenEntry | null ->
   callee +2:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function TokenReader.target(this: TokenReader, v: i32): TokenEntry | null -> @nish.TokenReader.target [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TokenReader.find
+  sharedWrite: via nish.TokenReader.named
   escaping: v
-  calls: nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.find nish.TokenReader.pointer nish.referenced nish_alloc_struct nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.find#0 nish.TokenReader.pointer#0 nish.TokenReader.find#0
+  calls: nish.JsonDocument.string nish.TokenReader.named nish.TokenReader.pointer
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.named#0 nish.TokenReader.pointer#0
   stackSites=0 stackLocals=0
-  callee +0:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  local +1:13 path: string (const)
-  callee +1:20 referenced -> @nish.referenced
-  callee +1:31 JsonDocument.string -> @nish.JsonDocument.string
-  callee +2:35 TokenReader.find -> @nish.TokenReader.find
-  local +4:11 parts: string[] | null (const)
-  callee +4:19 TokenReader.pointer -> @nish.TokenReader.pointer
-  callee +5:68 TokenReader.find -> @nish.TokenReader.find
+  callee +0:12 TokenReader.named -> @nish.TokenReader.named
+  callee +0:23 JsonDocument.string -> @nish.JsonDocument.string
+  callee +0:43 TokenReader.pointer -> @nish.TokenReader.pointer
+function TokenReader.named(this: TokenReader, text: string, parts: string[] | null): TokenEntry | null -> @nish.TokenReader.named [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TokenReader.find
+  escaping: text
+  calls: nish.TokenReader.find nish.referenced nish_alloc_struct nish_str_eq
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.find#0 nish.TokenReader.find#0
+  pointer parts: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:52 TokenReader.find -> @nish.TokenReader.find
+  local +2:11 path: string (const)
+  callee +2:18 referenced -> @nish.referenced
+  callee +3:33 TokenReader.find -> @nish.TokenReader.find
 function TokenReader.pointer(this: TokenReader, v: i32): string[] | null -> @nish.TokenReader.pointer [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: v
-  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.failShowing nish.jsonPointerParse nish_str_at nish_str_new
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.failShowing#0
+  calls: nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish.TokenReader.failShowing nish.jsonPointerParse nish_alloc_struct nish_str_at nish_str_index_of nish_str_new
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.failShowing#0 nish.TokenReader.failShowing#0
   stackSites=0 stackLocals=0
   local -5:11 ref: i32 (const)
   callee -5:17 JsonDocument.get -> @nish.JsonDocument.get
@@ -609,12 +615,13 @@ function TokenReader.pointer(this: TokenReader, v: i32): string[] | null -> @nis
   local +1:11 parts: string[] | null (const)
   callee +2:9 jsonPointerParse -> @nish.jsonPointerParse
   callee +5:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  callee +8:7 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function TokenReader.settle(this: TokenReader, v: i32): i32 -> @nish.TokenReader.settle [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: v
-  calls: nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.enter nish.TokenReader.fail nish.TokenReader.pointer nish.TokenReader.settle nish.TokenReader.target nish.referenced nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0 nish.TokenReader.pointer#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0 nish.TokenReader.target#0 nish.TokenReader.enter#0 nish.TokenReader.settle#0
+  calls: nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.TokenReader.enter nish.TokenReader.fail nish.TokenReader.named nish.TokenReader.pointer nish.TokenReader.settle nish.referenced nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.fail#0 nish.TokenReader.pointer#0 nish.TokenReader.fail#0 nish.TokenReader.fail#0 nish.TokenReader.named#0 nish.TokenReader.enter#0 nish.TokenReader.settle#0
   stackSites=0 stackLocals=0
   local -9:11 doc: JsonDocument (const)
   callee -5:9 JsonDocument.kind -> @nish.JsonDocument.kind
@@ -628,7 +635,7 @@ function TokenReader.settle(this: TokenReader, v: i32): i32 -> @nish.TokenReader
   callee +7:7 TokenReader.fail -> @nish.TokenReader.fail
   callee +9:7 TokenReader.fail -> @nish.TokenReader.fail
   local +15:11 entry: TokenEntry | null (const)
-  callee +15:19 TokenReader.target -> @nish.TokenReader.target
+  callee +15:19 TokenReader.named -> @nish.TokenReader.named
   local +16:11 held: i32 (const)
   local +17:11 next: i32 (const)
   callee +17:67 TokenReader.enter -> @nish.TokenReader.enter
@@ -990,6 +997,16 @@ function themeFromTokens(json: string): Result<Theme, TokenError> -> @nish.theme
   local +0:9 tokens: Result<ThemeToken[], TokenError> (const)
   callee +0:18 readTokens -> @nish.readTokens
   callee +4:10 themeOfTokens -> @nish.themeOfTokens
+module std/atoms/hex.ts [package nish]
+const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: byte
+  stackSites=0 stackLocals=0
+function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
 module std/json-pointer.ts [package nish]
 import JSON_VALUE_ARRAY from "nish/json-value" -> const JSON_VALUE_ARRAY
 import JSON_VALUE_NONE from "nish/json-value" -> const JSON_VALUE_NONE
@@ -3499,16 +3516,6 @@ function jsonStringifyString(s: string): string -> @nish.jsonStringifyString [ex
   callee +19:48 jsonHexByte -> @nish.jsonHexByte
   local +20:13 low: string (const)
   callee +20:47 jsonHexByte -> @nish.jsonHexByte
-module std/atoms/hex.ts [package nish]
-const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
-function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: byte
-  stackSites=0 stackLocals=0
-function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: code
-  stackSites=0 stackLocals=0
 module std/bytes.ts [package nish]
 import bitmask from "nish:simd" -> builtin bitmask
 import eq from "nish:simd" -> builtin eq
@@ -6699,14 +6706,14 @@ function failureHasCode(head: Error, code: string): boolean -> @nish.failureHasC
   callee +3:9 visited -> @nish.visited
   local +6:11 failure: Failure<string> | null (const)
   callee +6:21 failureLink -> @nish.failureLink
-function hexDigit(nibble: i32): i32 -> @nish._________std_failure$.hexDigit
+function hexDigit(nibble: i32): i32 -> @nish.hexDigit
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 digit: i32 (const)
 function escapeControls(text: string): string -> @nish.escapeControls
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
-  calls: nish._________std_failure$.hexDigit nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
+  calls: nish.hexDigit nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 n: i32 (const)
   local +1:9 parts: string[] (const)
@@ -6714,16 +6721,16 @@ function escapeControls(text: string): string -> @nish.escapeControls
   local +4:12 i: i32 (let)
   local +5:11 code: i32 (const)
   local +12:11 high: string (const)
-  callee +12:46 hexDigit -> @nish._________std_failure$.hexDigit
+  callee +12:46 hexDigit -> @nish.hexDigit
   local +13:11 low: string (const)
-  callee +13:45 hexDigit -> @nish._________std_failure$.hexDigit
+  callee +13:45 hexDigit -> @nish.hexDigit
 function jsonLetter(code: i32): i32 -> @nish.jsonLetter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
   stackSites=0 stackLocals=0
 function jsonQuote(text: string): string -> @nish.jsonQuote
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish._________std_failure$.hexDigit nish.jsonLetter nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
+  calls: nish.hexDigit nish.jsonLetter nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 n: i32 (const)
   local +1:9 parts: string[] (const)
@@ -6733,9 +6740,9 @@ function jsonQuote(text: string): string -> @nish.jsonQuote
   local +11:11 letter: i32 (const)
   callee +11:25 jsonLetter -> @nish.jsonLetter
   local +15:13 high: string (const)
-  callee +15:48 hexDigit -> @nish._________std_failure$.hexDigit
+  callee +15:48 hexDigit -> @nish.hexDigit
   local +16:13 low: string (const)
-  callee +16:47 hexDigit -> @nish._________std_failure$.hexDigit
+  callee +16:47 hexDigit -> @nish.hexDigit
 function padded(value: f64, width: i32): string -> @nish.padded
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish_str_from_i32 nish_str_new

@@ -13308,6 +13308,7 @@ struct Theme (class) size=184 align=8 exported
   method spacing -> @nish.Theme.spacing
   method put -> @nish.Theme.put
   method take -> @nish.Theme.take
+  method give -> @nish.Theme.give
   method setColor -> @nish.Theme.setColor
   method setPixels -> @nish.Theme.setPixels
   method setShadow -> @nish.Theme.setShadow
@@ -13404,46 +13405,34 @@ function Theme.put(this: Theme, token: ThemeToken): string -> @nish.Theme.put [e
   callee -2:19 Theme.take -> @nish.Theme.take
 function Theme.take(this: Theme, token: ThemeToken): string -> @nish.Theme.take [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Theme.give
+  calls: nish.Theme.constructor nish.Theme.give nish.mistyped nish.outOfRange nish.wantedType nish_str_eq
+  pointer this: size=184 writesThrough=true captured=false passedTo=nish.Theme.give#0
+  pointer token: size=72 writesThrough=false captured=false passedTo=nish.outOfRange#0 nish.Theme.give#1 nish.Theme.give#1
+  stackSites=1 stackLocals=0
+  local +0:11 wants: ThemeTokenType (const)
+  callee +0:19 wantedType -> @nish.wantedType
+  local +1:11 wrong: string (const)
+  callee +1:42 outOfRange -> @nish.outOfRange
+  callee +1:62 mistyped -> @nish.mistyped
+  callee +3:14 Theme.give -> @nish.Theme.give
+  callee +3:14 new Theme -> @nish.Theme.constructor
+  callee +5:5 Theme.give -> @nish.Theme.give
+function Theme.give(this: Theme, token: ThemeToken): boolean -> @nish.Theme.give [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: llvm.fptosi.sat.i32.f64 nish.Theme.constructor nish.Theme.setColor nish.Theme.setDuration nish.Theme.setLineHeight nish.Theme.setPixels nish.Theme.setShadow nish.Theme.setWeight nish.mistyped nish_floor nish_str_at nish_str_eq
+  calls: llvm.fptosi.sat.i32.f64 nish.Theme.setColor nish.Theme.setDuration nish.Theme.setLineHeight nish.Theme.setPixels nish.Theme.setShadow nish.Theme.setWeight nish_floor nish_str_eq
   pointer this: size=184 writesThrough=true captured=false passedTo=nish.Theme.setColor#0 nish.Theme.setPixels#0 nish.Theme.setShadow#0 nish.Theme.setWeight#0 nish.Theme.setLineHeight#0 nish.Theme.setDuration#0
   pointer token: size=72 writesThrough=false captured=false
-  stackSites=9 stackLocals=0
-  local -51:11 path: string (const)
-  local -51:19 type: ThemeTokenType (const)
-  callee -48:9 Theme.setColor -> @nish.Theme.setColor
-  callee -45:44 Theme.setColor -> @nish.Theme.setColor
-  callee -45:44 new Theme -> @nish.Theme.constructor
-  callee -42:14 Theme.setColor -> @nish.Theme.setColor
-  callee -42:14 new Theme -> @nish.Theme.constructor
-  callee -42:46 mistyped -> @nish.mistyped
-  callee -38:16 Theme.setPixels -> @nish.Theme.setPixels
-  callee -38:16 new Theme -> @nish.Theme.constructor
-  callee -38:49 mistyped -> @nish.mistyped
-  local -36:13 value: f64 (const)
-  callee -34:9 Theme.setPixels -> @nish.Theme.setPixels
-  callee -31:14 Theme.setPixels -> @nish.Theme.setPixels
-  callee -31:14 new Theme -> @nish.Theme.constructor
-  callee -27:16 Theme.setShadow -> @nish.Theme.setShadow
-  callee -27:16 new Theme -> @nish.Theme.constructor
-  callee -27:50 mistyped -> @nish.mistyped
-  callee -25:7 Theme.setShadow -> @nish.Theme.setShadow
-  callee -20:16 Theme.setWeight -> @nish.Theme.setWeight
-  callee -20:16 new Theme -> @nish.Theme.constructor
-  callee -20:49 mistyped -> @nish.mistyped
-  local -18:13 weight: f64 (const)
-  callee -16:9 Theme.setWeight -> @nish.Theme.setWeight
-  callee -13:14 Theme.setWeight -> @nish.Theme.setWeight
-  callee -13:14 new Theme -> @nish.Theme.constructor
-  callee -9:16 Theme.setLineHeight -> @nish.Theme.setLineHeight
-  callee -9:16 new Theme -> @nish.Theme.constructor
-  callee -9:55 mistyped -> @nish.mistyped
-  callee -7:7 Theme.setLineHeight -> @nish.Theme.setLineHeight
-  callee -2:16 mistyped -> @nish.mistyped
-  callee +5:16 Theme.setDuration -> @nish.Theme.setDuration
-  callee +5:16 new Theme -> @nish.Theme.constructor
-  callee +5:53 mistyped -> @nish.mistyped
-  callee +7:7 Theme.setDuration -> @nish.Theme.setDuration
+  stackSites=0 stackLocals=0
+  local -2:11 path: string (const)
+  local -2:19 number: f64 (const)
+  callee +4:7 Theme.setColor -> @nish.Theme.setColor
+  callee +5:7 Theme.setPixels -> @nish.Theme.setPixels
+  callee +6:7 Theme.setShadow -> @nish.Theme.setShadow
+  callee +7:7 Theme.setWeight -> @nish.Theme.setWeight
+  callee +8:7 Theme.setLineHeight -> @nish.Theme.setLineHeight
+  callee +9:7 Theme.setDuration -> @nish.Theme.setDuration
 function Theme.setColor(this: Theme, path: string, v: i32): boolean -> @nish.Theme.setColor [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -13455,7 +13444,7 @@ function Theme.setPixels(this: Theme, path: string, v: i32): boolean -> @nish.Th
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: v
-  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_eq nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_str_eq nish_str_from_i32
   pointer this: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +12:13 spaces: i32[] (const)
@@ -13489,6 +13478,17 @@ function Theme.setDuration(this: Theme, path: string, v: f64): boolean -> @nish.
   calls: nish_str_eq
   pointer this: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function wantedType(path: string, type: ThemeTokenType): ThemeTokenType -> @nish.wantedType
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
+function outOfRange(token: ThemeToken): string -> @nish.outOfRange
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer token: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 type: ThemeTokenType (const)
+  local +0:17 number: f64 (const)
 function mistyped(type: ThemeTokenType, wants: ThemeTokenType): string -> @nish.mistyped
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type wants
