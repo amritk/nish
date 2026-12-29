@@ -2260,12 +2260,19 @@ export class Importer {
     if (record < 0 || record >= this.records.length || !this.records[record].isUnion) {
       return "is not on a member of a union"
     }
-    if (this.enumerator(note.value) === null) {
+    const code = this.enumerator(note.value)
+    if (code === null) {
       return "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"
     }
     const r = this.records[record]
     if (r.tagField.length > 0 && r.tagField !== note.field) {
       return `names another tag than \`${r.tagField}\`, which a member before it names`
+    }
+    for (const name of r.tagValues) {
+      const other = this.enumerator(name)
+      if (other !== null && other.value === code.value) {
+        return `names the value of \`${name}\`, which another annotation of the union has`
+      }
     }
     r.tagField = note.field
     r.tagMembers.push(field)
@@ -3687,6 +3694,10 @@ export class Importer {
       return "!a tagged union whose name is not an ASCII identifier"
     }
     const u = this.records[m.union]
+    // The name made up for an anonymous union gives way to a member that has it.
+    while (m.type.length === 0 && r.members.filter((other: CMember): boolean => other.name === m.name).length > 1) {
+      m.name = `${m.name}_`
+    }
     const field = `!field \`${m.name}\` is `
     if (isFieldReserved(m.name)) {
       return `${field}named with a word Nish reserves`
@@ -3775,9 +3786,6 @@ export class Importer {
     }
     if (why.length === 0 && !holdsInteger(tag, code)) {
       why = `its value ${code} does not fit the tag, a \`${tag}\``
-    }
-    if (why.length === 0 && tagged.variants.some((v: CVariant): boolean => v.code === code)) {
-      why = `a member before it has its value, ${code}`
     }
     if (why.length > 0) {
       tagged.lostNames.push(member.name.length > 0 ? member.name : "(anonymous)")
@@ -6533,6 +6541,10 @@ export class Importer {
       if (r.handle >= 0) {
         continue
       }
+      if (r.nameless && r.tagField.length > 0) {
+        // The struct around it has its members, as interfaces.
+        continue
+      }
       if (r.inHeader && r.complete && r.className.length > 0) {
         if (this.fits(i)) {
           this.sawPlainChar = false
@@ -6544,6 +6556,14 @@ export class Importer {
             if (m.left.length > 0) {
               report.push(reportLine(`${r.key}.${m.name}`, `left out of the class: ${m.left}`))
               reportLines.push(r.line)
+            }
+            const tagged = m.tagged
+            if (tagged !== null) {
+              for (let k = 0; k < tagged.lostNames.length && k < tagged.lostWhys.length; k++) {
+                const lost = `${r.key}.${m.name}.${tagged.lostNames[k]}`
+                report.push(reportLine(lost, `left out of the class: ${tagged.lostWhys[k]}`))
+                reportLines.push(r.line)
+              }
             }
           }
         } else {
