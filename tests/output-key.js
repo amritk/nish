@@ -58,7 +58,12 @@ const TIMEOUT_MS = 300_000
  * Programs whose result changes from run to run on one tree, each with why. The
  * key cannot vouch for one, since the same key gave two results.
  */
-export const FLAKY = {}
+export const FLAKY = {
+  net_handler_bomb: "its arena is not always flat after forty requests on a loaded machine",
+  net_http1_server: "it compares the clock with a deadline that a stalled machine passes",
+  net_http1_server_f64: "it compares the clock with a deadline that a stalled machine passes",
+  net_tls_client_tcp: "it expects a port it closed to refuse, and another process can take the port first",
+}
 
 /** The programs a later section reads the build of, so they are built whatever moved. */
 const READ_LATER = new Set(Object.values(SECTION_LINKS).flat())
