@@ -123,6 +123,9 @@ PASS  a share of no digits
 PASS  a letter spacing at the cap
 PASS  a letter spacing past the cap
 PASS  a letter spacing past the cap below 0
+PASS  a line height that is a number of a dimension
+PASS  a line height through a token of no type
+PASS  a line height that is a dimension of a number
 PASS  a length for a colour
 PASS  a colour seen through
 PASS  a colour seen through, of its own
@@ -139,4 +142,4 @@ PASS  an escape in a path
 PASS  an escape in a type
 PASS  a cut before a character
 PASS  a long name
-ui tokens refused: 141 passed, 0 failed, 0 skipped
+ui tokens refused: 144 passed, 0 failed, 0 skipped

@@ -737,16 +737,18 @@ function TokenReader.typography(this: TokenReader, v: i32): Typography -> @nish.
   callee +16:57 TokenReader.isMultiple -> @nish.TokenReader.isMultiple
   callee +17:12 new Typography -> @nish.Typography.constructor
 function TokenReader.isMultiple(this: TokenReader, v: i32): boolean -> @nish.TokenReader.isMultiple [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.settle
   escaping: v
   calls: nish.TokenReader.settle nish.TokenReader.target nish.TokenReader.typeOf nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.target#0 nish.TokenReader.typeOf#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.settle#0 nish.TokenReader.target#0 nish.TokenReader.target#0 nish.TokenReader.typeOf#0
   stackSites=0 stackLocals=0
   callee +0:5 TokenReader.settle -> @nish.TokenReader.settle
-  local +4:11 token: TokenEntry | null (const)
-  callee +4:19 TokenReader.target -> @nish.TokenReader.target
-  callee +5:30 TokenReader.typeOf -> @nish.TokenReader.typeOf
+  local +4:9 token: TokenEntry | null (let)
+  callee +4:17 TokenReader.target -> @nish.TokenReader.target
+  local +7:13 next: TokenEntry | null (const)
+  callee +7:20 TokenReader.target -> @nish.TokenReader.target
+  callee +9:16 TokenReader.typeOf -> @nish.TokenReader.typeOf
 function TokenReader.read(this: TokenReader, entry: TokenEntry): ThemeToken | null -> @nish.TokenReader.read [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7504,6 +7506,26 @@ function noLength(t: Suite, type: string): void -> @noLength
   callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +0:64 refusal -> @refusal
   callee +0:125 style -> @style
+function through(tokens: string): string -> @through
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refusal
+  calls: nish_str_concat refusal style
+  stackSites=0 stackLocals=0
+  callee +0:45 refusal -> @refusal
+  callee +0:74 style -> @style
+function theChains(t: Suite): void -> @theChains
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Suite.eqStr
+  calls: nish.Suite.eqStr nish_str_concat through
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  stackSites=0 stackLocals=0
+  local +0:9 length: string (const)
+  callee +1:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +1:60 through -> @through
+  callee +2:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +2:55 through -> @through
+  callee +3:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +3:60 through -> @through
 function theStudio(t: Suite): void -> @theStudio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noHeight
@@ -7630,7 +7652,7 @@ function theMessages(t: Suite): void -> @theMessages
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via theFile
-  calls: nish.Suite.constructor nish.Suite.done nish_arena_mark nish_arena_release theFile theMessages theReferences theStudio theTheme theTree theValues
+  calls: nish.Suite.constructor nish.Suite.done nish_arena_mark nish_arena_release theChains theFile theMessages theReferences theStudio theTheme theTree theValues
   stackSites=1 stackLocals=1
   local +0:9 t: Suite (const)
   callee +0:13 new Suite -> @nish.Suite.constructor
@@ -7639,6 +7661,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +3:3 theReferences -> @theReferences
   callee +4:3 theValues -> @theValues
   callee +5:3 theStudio -> @theStudio
-  callee +6:3 theTheme -> @theTheme
-  callee +7:3 theMessages -> @theMessages
-  callee +8:10 Suite.done -> @nish.Suite.done
+  callee +6:3 theChains -> @theChains
+  callee +7:3 theTheme -> @theTheme
+  callee +8:3 theMessages -> @theMessages
+  callee +9:10 Suite.done -> @nish.Suite.done

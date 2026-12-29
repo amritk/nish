@@ -37,14 +37,19 @@
  * `"2%"` of the font's size, and a shadow with `x`, `y` and `"type": "innerShadow"`.
  * A length with no unit is in pixels, and a `rem` is 16 of them.
  *
- * The format's own forms are read in these types too, and references. Three forms
- * are refused because they would be read wrongly. A line height is a multiple of the font's size here, and the plugin's
- * `"24"` is 24 pixels: only a percentage is read, or a number where the format has
- * one, in a `number` token or a text style. The plugin writes the alpha of
- * `"#80ffff00"` first and CSS writes it last: a colour with an alpha is an object.
- * A family `"Arial, Helvetica"` is two names to the plugin and one to the format:
- * several names are an array. A sum such as `"{a} * 2"` is no reference, so it is
- * refused as a length, and is the name of a family where a family belongs.
+ * The format's own forms and references are read in these types too. Three forms
+ * are refused because they would be read wrongly:
+ *
+ * - A line height is a multiple of the font's size here, and the plugin's `"24"`
+ *   is 24 pixels: only a percentage is read, or a number where the format has one,
+ *   in a `number` token or a text style.
+ * - The plugin writes the alpha of `"#80ffff00"` first and CSS writes it last: a
+ *   colour with an alpha is an object.
+ * - A family `"Arial, Helvetica"` is two names to the plugin and one to the format:
+ *   several names are an array.
+ *
+ * A sum such as `"{a} * 2"` is no reference, so it is refused as a length, and is
+ * the name of a family where a family belongs.
  *
  * A colour in a space other than `srgb` or `hsl` is read from its
  * `hex`, and refused when it has none.

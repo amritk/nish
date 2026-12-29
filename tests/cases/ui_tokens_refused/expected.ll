@@ -298,112 +298,121 @@
 @.str.283 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"{ \22a\22: { \22$type\22: \22\00" }, align 8
 @.str.284 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"\22, \22$value\22: 24 }, \22t\22: \00" }, align 8
 @.str.285 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\22{a}\22\00" }, align 8
-@.str.286 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"\2224\22\00" }, align 8
-@.str.287 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\221.5\22\00" }, align 8
-@.str.288 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\2224px\22\00" }, align 8
-@.str.289 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\221.5rem\22\00" }, align 8
-@.str.290 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\22normal\22\00" }, align 8
-@.str.291 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22AUTO\22\00" }, align 8
-@.str.292 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"{ \22value\22: 24, \22unit\22: \22px\22 }\00" }, align 8
-@.str.293 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a line height of 24\00" }, align 8
-@.str.294 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
-@.str.295 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a line height of a number token\00" }, align 8
-@.str.296 = private unnamed_addr constant { i64, [95 x i8] } { i64 94, [95 x i8] c"{ \22n\22: { \22$type\22: \22number\22, \22$value\22: 24 }, \22t\22: { \22$type\22: \22lineHeights\22, \22$value\22: \22{n}\22 } }\00" }, align 8
-@.str.297 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a line height in the theme\00" }, align 8
-@.str.298 = private unnamed_addr constant { i64, [88 x i8] } { i64 87, [88 x i8] c"{ \22font\22: { \22line-height\22: { \22normal\22: { \22$type\22: \22lineHeights\22, \22$value\22: \2224\22 } } } }\00" }, align 8
-@.str.299 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"font.line-height.normal: its value \00" }, align 8
-@.str.300 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"spacing\00" }, align 8
-@.str.301 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"sizing\00" }, align 8
-@.str.302 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"a text style with a line height of 1.5\00" }, align 8
-@.str.303 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"1.5\00" }, align 8
-@.str.304 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"a text style with a line height of nothing\00" }, align 8
-@.str.305 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22{lh}\22\00" }, align 8
-@.str.306 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"t: refers to \22lh\22, which is not the path of a token\00" }, align 8
-@.str.307 = private unnamed_addr constant { i64, [48 x i8] } { i64 47, [48 x i8] c"a text style with a line height that goes round\00" }, align 8
-@.str.308 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c", \22a\22: { \22$value\22: \22{b}\22 }, \22b\22: { \22$value\22: \22{a}\22 } }\00" }, align 8
-@.str.309 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"t: refers to itself, through the references it follows\00" }, align 8
-@.str.310 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"two families in one text\00" }, align 8
-@.str.311 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"fontFamilies\00" }, align 8
-@.str.312 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"\22Arial, Helvetica\22\00" }, align 8
-@.str.313 = private unnamed_addr constant { i64, [89 x i8] } { i64 88, [89 x i8] c"t: its font family has a comma in it, and several names are an array: \22Arial, Helvetica\22\00" }, align 8
-@.str.314 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"two families in the text of a text style\00" }, align 8
-@.str.315 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a comma in a name of a list\00" }, align 8
-@.str.316 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"[\22Arial, Helvetica\22]\00" }, align 8
-@.str.317 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c"is not a number, of at most a thousand million, with the unit px or rem\00" }, align 8
-@.str.318 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"two corners\00" }, align 8
-@.str.319 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"borderRadius\00" }, align 8
-@.str.320 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"\228px 64px\22\00" }, align 8
-@.str.321 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"two corners with no unit\00" }, align 8
-@.str.322 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\228 64\22\00" }, align 8
-@.str.323 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a space of AUTO\00" }, align 8
-@.str.324 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a size in em\00" }, align 8
-@.str.325 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"fontSizes\00" }, align 8
-@.str.326 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\222em\22\00" }, align 8
-@.str.327 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a size of a share\00" }, align 8
-@.str.328 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\2250%\22\00" }, align 8
-@.str.329 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a sum\00" }, align 8
-@.str.330 = private unnamed_addr constant { i64, [97 x i8] } { i64 96, [97 x i8] c"{ \22a\22: { \22$type\22: \22spacing\22, \22$value\22: \224\22 }, \22t\22: { \22$type\22: \22spacing\22, \22$value\22: \22{a} * 2\22 } }\00" }, align 8
-@.str.331 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"is not a number of at most a thousand million\00" }, align 8
-@.str.332 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"an opacity of text\00" }, align 8
-@.str.333 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"opacity\00" }, align 8
-@.str.334 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"an opacity past the cap\00" }, align 8
-@.str.335 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"\221000000001\22\00" }, align 8
-@.str.336 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a share of no digits\00" }, align 8
-@.str.337 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22AUTO%\22\00" }, align 8
-@.str.338 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a letter spacing at the cap\00" }, align 8
-@.str.339 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"\221000000000px\22\00" }, align 8
-@.str.340 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22100%\22\00" }, align 8
-@.str.341 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a letter spacing past the cap\00" }, align 8
-@.str.342 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"\221000000000%\22\00" }, align 8
-@.str.343 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"t: letterSpacing is more than a thousand million pixels\00" }, align 8
-@.str.344 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a letter spacing past the cap below 0\00" }, align 8
-@.str.345 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22-101%\22\00" }, align 8
-@.str.346 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"{ \22colorSpace\22: \22srgb\22, \22components\22: [0, 0, 0], \22alpha\22: 0.5 }\00" }, align 8
-@.str.347 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a colour\00" }, align 8
-@.str.348 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"primary\00" }, align 8
-@.str.349 = private unnamed_addr constant { i64, [69 x i8] } { i64 68, [69 x i8] c"color.primary: names a color of the theme, and its type is dimension\00" }, align 8
-@.str.350 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a colour seen through\00" }, align 8
-@.str.351 = private unnamed_addr constant { i64, [83 x i8] } { i64 82, [83 x i8] c"color.primary: is a colour of the theme, which is opaque, and its alpha is below 1\00" }, align 8
-@.str.352 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a colour seen through, of its own\00" }, align 8
-@.str.353 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"brand\00" }, align 8
-@.str.354 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a space below 0\00" }, align 8
-@.str.355 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"space\00" }, align 8
-@.str.356 = private unnamed_addr constant { i64, [67 x i8] } { i64 66, [67 x i8] c"space.1: is a length of the theme, which is from 0 to 10000 pixels\00" }, align 8
-@.str.357 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a space past the cap\00" }, align 8
-@.str.358 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"\2210001px\22\00" }, align 8
-@.str.359 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a number for a radius\00" }, align 8
-@.str.360 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"radius\00" }, align 8
-@.str.361 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"sm\00" }, align 8
-@.str.362 = private unnamed_addr constant { i64, [66 x i8] } { i64 65, [66 x i8] c"radius.sm: names a dimension of the theme, and its type is number\00" }, align 8
-@.str.363 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a shadow\00" }, align 8
-@.str.364 = private unnamed_addr constant { i64, [66 x i8] } { i64 65, [66 x i8] c"shadow.sm: names a shadow of the theme, and its type is dimension\00" }, align 8
-@.str.365 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a number for a weight\00" }, align 8
-@.str.366 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"font\00" }, align 8
-@.str.367 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"weight\00" }, align 8
-@.str.368 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"400\00" }, align 8
-@.str.369 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a line height below 0\00" }, align 8
-@.str.370 = private unnamed_addr constant { i64, [80 x i8] } { i64 79, [80 x i8] c"{ \22font\22: { \22line-height\22: { \22tight\22: { \22$type\22: \22number\22, \22$value\22: -1 } } } }\00" }, align 8
-@.str.371 = private unnamed_addr constant { i64, [76 x i8] } { i64 75, [76 x i8] c"font.line-height.tight: is a line height of the theme, which is not below 0\00" }, align 8
-@.str.372 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a duration below 0\00" }, align 8
-@.str.373 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"fast\00" }, align 8
-@.str.374 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22-1ms\22\00" }, align 8
-@.str.375 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"duration.fast: is a duration of the theme, which is not below 0\00" }, align 8
-@.str.376 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a family\00" }, align 8
-@.str.377 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"family\00" }, align 8
-@.str.378 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c"font.family: names a fontFamily of the theme, and its type is dimension\00" }, align 8
-@.str.379 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a number for a duration\00" }, align 8
-@.str.380 = private unnamed_addr constant { i64, [69 x i8] } { i64 68, [69 x i8] c"duration.fast: names a duration of the theme, and its type is number\00" }, align 8
-@.str.381 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an escape in a path\00" }, align 8
-@.str.382 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"{ \22a\5Cu001b[2J\22: 3 }\00" }, align 8
-@.str.383 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"a?[2J: is neither a token, an object with a $value, nor a group of tokens\00" }, align 8
-@.str.384 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an escape in a type\00" }, align 8
-@.str.385 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"x\5Cu001b\5Cu007f\5Cu009by\5Cu00e9\00" }, align 8
-@.str.386 = private unnamed_addr constant { i64, [53 x i8] } { i64 52, [53 x i8] c"t: has a $type the format does not define: \22x???y\C3\A9\22\00" }, align 8
-@.str.387 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a cut before a character\00" }, align 8
-@.str.388 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\5Cu00e9\00" }, align 8
-@.str.389 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\C3\A9\C3\A9\E2\80\A6\22\00" }, align 8
-@.str.390 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a long name\00" }, align 8
-@.str.391 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"ui tokens refused\00" }, align 8
+@.str.286 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c", \22t\22: \00" }, align 8
+@.str.287 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\22{n}\22\00" }, align 8
+@.str.288 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"\22d\22: { \22$type\22: \22dimension\22, \22$value\22: 24 }\00" }, align 8
+@.str.289 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"a line height that is a number of a dimension\00" }, align 8
+@.str.290 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c", \22n\22: { \22$type\22: \22number\22, \22$value\22: \22{d}\22 }\00" }, align 8
+@.str.291 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a line height through a token of no type\00" }, align 8
+@.str.292 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c", \22u\22: { \22$value\22: \22{d}\22 }, \22n\22: { \22$type\22: \22number\22, \22$value\22: \22{u}\22 }\00" }, align 8
+@.str.293 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"a line height that is a dimension of a number\00" }, align 8
+@.str.294 = private unnamed_addr constant { i64, [89 x i8] } { i64 88, [89 x i8] c"\22m\22: { \22$type\22: \22number\22, \22$value\22: 24 }, \22n\22: { \22$type\22: \22dimension\22, \22$value\22: \22{m}\22 }\00" }, align 8
+@.str.295 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"\2224\22\00" }, align 8
+@.str.296 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\221.5\22\00" }, align 8
+@.str.297 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\2224px\22\00" }, align 8
+@.str.298 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\221.5rem\22\00" }, align 8
+@.str.299 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\22normal\22\00" }, align 8
+@.str.300 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22AUTO\22\00" }, align 8
+@.str.301 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"{ \22value\22: 24, \22unit\22: \22px\22 }\00" }, align 8
+@.str.302 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"a line height of 24\00" }, align 8
+@.str.303 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"24\00" }, align 8
+@.str.304 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a line height of a number token\00" }, align 8
+@.str.305 = private unnamed_addr constant { i64, [95 x i8] } { i64 94, [95 x i8] c"{ \22n\22: { \22$type\22: \22number\22, \22$value\22: 24 }, \22t\22: { \22$type\22: \22lineHeights\22, \22$value\22: \22{n}\22 } }\00" }, align 8
+@.str.306 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a line height in the theme\00" }, align 8
+@.str.307 = private unnamed_addr constant { i64, [88 x i8] } { i64 87, [88 x i8] c"{ \22font\22: { \22line-height\22: { \22normal\22: { \22$type\22: \22lineHeights\22, \22$value\22: \2224\22 } } } }\00" }, align 8
+@.str.308 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"font.line-height.normal: its value \00" }, align 8
+@.str.309 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"spacing\00" }, align 8
+@.str.310 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"sizing\00" }, align 8
+@.str.311 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"a text style with a line height of 1.5\00" }, align 8
+@.str.312 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"1.5\00" }, align 8
+@.str.313 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"a text style with a line height of nothing\00" }, align 8
+@.str.314 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22{lh}\22\00" }, align 8
+@.str.315 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"t: refers to \22lh\22, which is not the path of a token\00" }, align 8
+@.str.316 = private unnamed_addr constant { i64, [48 x i8] } { i64 47, [48 x i8] c"a text style with a line height that goes round\00" }, align 8
+@.str.317 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c", \22a\22: { \22$value\22: \22{b}\22 }, \22b\22: { \22$value\22: \22{a}\22 } }\00" }, align 8
+@.str.318 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"t: refers to itself, through the references it follows\00" }, align 8
+@.str.319 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"two families in one text\00" }, align 8
+@.str.320 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"fontFamilies\00" }, align 8
+@.str.321 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"\22Arial, Helvetica\22\00" }, align 8
+@.str.322 = private unnamed_addr constant { i64, [89 x i8] } { i64 88, [89 x i8] c"t: its font family has a comma in it, and several names are an array: \22Arial, Helvetica\22\00" }, align 8
+@.str.323 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"two families in the text of a text style\00" }, align 8
+@.str.324 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a comma in a name of a list\00" }, align 8
+@.str.325 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"[\22Arial, Helvetica\22]\00" }, align 8
+@.str.326 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c"is not a number, of at most a thousand million, with the unit px or rem\00" }, align 8
+@.str.327 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"two corners\00" }, align 8
+@.str.328 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"borderRadius\00" }, align 8
+@.str.329 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"\228px 64px\22\00" }, align 8
+@.str.330 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"two corners with no unit\00" }, align 8
+@.str.331 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\228 64\22\00" }, align 8
+@.str.332 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a space of AUTO\00" }, align 8
+@.str.333 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"a size in em\00" }, align 8
+@.str.334 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"fontSizes\00" }, align 8
+@.str.335 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\222em\22\00" }, align 8
+@.str.336 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"a size of a share\00" }, align 8
+@.str.337 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\2250%\22\00" }, align 8
+@.str.338 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a sum\00" }, align 8
+@.str.339 = private unnamed_addr constant { i64, [97 x i8] } { i64 96, [97 x i8] c"{ \22a\22: { \22$type\22: \22spacing\22, \22$value\22: \224\22 }, \22t\22: { \22$type\22: \22spacing\22, \22$value\22: \22{a} * 2\22 } }\00" }, align 8
+@.str.340 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"is not a number of at most a thousand million\00" }, align 8
+@.str.341 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"an opacity of text\00" }, align 8
+@.str.342 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"opacity\00" }, align 8
+@.str.343 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"an opacity past the cap\00" }, align 8
+@.str.344 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"\221000000001\22\00" }, align 8
+@.str.345 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a share of no digits\00" }, align 8
+@.str.346 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22AUTO%\22\00" }, align 8
+@.str.347 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a letter spacing at the cap\00" }, align 8
+@.str.348 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"\221000000000px\22\00" }, align 8
+@.str.349 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22100%\22\00" }, align 8
+@.str.350 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a letter spacing past the cap\00" }, align 8
+@.str.351 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"\221000000000%\22\00" }, align 8
+@.str.352 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"t: letterSpacing is more than a thousand million pixels\00" }, align 8
+@.str.353 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a letter spacing past the cap below 0\00" }, align 8
+@.str.354 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22-101%\22\00" }, align 8
+@.str.355 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"{ \22colorSpace\22: \22srgb\22, \22components\22: [0, 0, 0], \22alpha\22: 0.5 }\00" }, align 8
+@.str.356 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a colour\00" }, align 8
+@.str.357 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"primary\00" }, align 8
+@.str.358 = private unnamed_addr constant { i64, [69 x i8] } { i64 68, [69 x i8] c"color.primary: names a color of the theme, and its type is dimension\00" }, align 8
+@.str.359 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a colour seen through\00" }, align 8
+@.str.360 = private unnamed_addr constant { i64, [83 x i8] } { i64 82, [83 x i8] c"color.primary: is a colour of the theme, which is opaque, and its alpha is below 1\00" }, align 8
+@.str.361 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a colour seen through, of its own\00" }, align 8
+@.str.362 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"brand\00" }, align 8
+@.str.363 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a space below 0\00" }, align 8
+@.str.364 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"space\00" }, align 8
+@.str.365 = private unnamed_addr constant { i64, [67 x i8] } { i64 66, [67 x i8] c"space.1: is a length of the theme, which is from 0 to 10000 pixels\00" }, align 8
+@.str.366 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a space past the cap\00" }, align 8
+@.str.367 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"\2210001px\22\00" }, align 8
+@.str.368 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a number for a radius\00" }, align 8
+@.str.369 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"radius\00" }, align 8
+@.str.370 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"sm\00" }, align 8
+@.str.371 = private unnamed_addr constant { i64, [66 x i8] } { i64 65, [66 x i8] c"radius.sm: names a dimension of the theme, and its type is number\00" }, align 8
+@.str.372 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a shadow\00" }, align 8
+@.str.373 = private unnamed_addr constant { i64, [66 x i8] } { i64 65, [66 x i8] c"shadow.sm: names a shadow of the theme, and its type is dimension\00" }, align 8
+@.str.374 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a number for a weight\00" }, align 8
+@.str.375 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"font\00" }, align 8
+@.str.376 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"weight\00" }, align 8
+@.str.377 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"400\00" }, align 8
+@.str.378 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a line height below 0\00" }, align 8
+@.str.379 = private unnamed_addr constant { i64, [80 x i8] } { i64 79, [80 x i8] c"{ \22font\22: { \22line-height\22: { \22tight\22: { \22$type\22: \22number\22, \22$value\22: -1 } } } }\00" }, align 8
+@.str.380 = private unnamed_addr constant { i64, [76 x i8] } { i64 75, [76 x i8] c"font.line-height.tight: is a line height of the theme, which is not below 0\00" }, align 8
+@.str.381 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a duration below 0\00" }, align 8
+@.str.382 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"fast\00" }, align 8
+@.str.383 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22-1ms\22\00" }, align 8
+@.str.384 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"duration.fast: is a duration of the theme, which is not below 0\00" }, align 8
+@.str.385 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a length for a family\00" }, align 8
+@.str.386 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"family\00" }, align 8
+@.str.387 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c"font.family: names a fontFamily of the theme, and its type is dimension\00" }, align 8
+@.str.388 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a number for a duration\00" }, align 8
+@.str.389 = private unnamed_addr constant { i64, [69 x i8] } { i64 68, [69 x i8] c"duration.fast: names a duration of the theme, and its type is number\00" }, align 8
+@.str.390 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an escape in a path\00" }, align 8
+@.str.391 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"{ \22a\5Cu001b[2J\22: 3 }\00" }, align 8
+@.str.392 = private unnamed_addr constant { i64, [74 x i8] } { i64 73, [74 x i8] c"a?[2J: is neither a token, an object with a $value, nor a group of tokens\00" }, align 8
+@.str.393 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"an escape in a type\00" }, align 8
+@.str.394 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"x\5Cu001b\5Cu007f\5Cu009by\5Cu00e9\00" }, align 8
+@.str.395 = private unnamed_addr constant { i64, [53 x i8] } { i64 52, [53 x i8] c"t: has a $type the format does not define: \22x???y\C3\A9\22\00" }, align 8
+@.str.396 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a cut before a character\00" }, align 8
+@.str.397 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\5Cu00e9\00" }, align 8
+@.str.398 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"\C3\A9\C3\A9\E2\80\A6\22\00" }, align 8
+@.str.399 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"a long name\00" }, align 8
+@.str.400 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"ui tokens refused\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
@@ -2192,175 +2201,208 @@ entry:
   ret void
 }
 
+define internal noundef nonnull align 8 i8* @through(i8* noundef nonnull noalias readonly align 8 nocapture %tokens) #0 {
+entry:
+  %0 = call i8* @nish_str_concat(i8* bitcast ({ i64, [3 x i8] }* @.str.39 to i8*), i8* %tokens)
+  %1 = call i8* @nish_str_concat(i8* %0, i8* bitcast ({ i64, [8 x i8] }* @.str.286 to i8*))
+  %2 = call i64 @nish_arena_mark()
+  %3 = call i8* @style(i8* bitcast ({ i64, [4 x i8] }* @.str.235 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.275 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.287 to i8*))
+  %4 = call i8* @nish_arena_keep(i64 %2, i8* %3)
+  %5 = call i8* @nish_str_concat(i8* %1, i8* %4)
+  %6 = call i8* @nish_str_concat(i8* %5, i8* bitcast ({ i64, [3 x i8] }* @.str.9 to i8*))
+  %7 = call i8* @refusal(i8* %6)
+  ret i8* %7
+}
+
+define internal void @theChains(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %length.addr = alloca i8*, align 8
+  store i8* bitcast ({ i64, [44 x i8] }* @.str.288 to i8*), i8** %length.addr, align 8
+  %0 = load i8*, i8** %length.addr, align 8
+  %1 = call i8* @nish_str_concat(i8* %0, i8* bitcast ({ i64, [46 x i8] }* @.str.290 to i8*))
+  %2 = call i8* @through(i8* %1)
+  %3 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.281 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
+  %4 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [46 x i8] }* @.str.289 to i8*), i8* %2, i8* %3)
+  %5 = load i8*, i8** %length.addr, align 8
+  %6 = call i8* @nish_str_concat(i8* %5, i8* bitcast ({ i64, [72 x i8] }* @.str.292 to i8*))
+  %7 = call i8* @through(i8* %6)
+  %8 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.281 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
+  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.291 to i8*), i8* %7, i8* %8)
+  %10 = call i8* @through(i8* bitcast ({ i64, [89 x i8] }* @.str.294 to i8*))
+  %11 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.281 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
+  %12 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [46 x i8] }* @.str.293 to i8*), i8* %10, i8* %11)
+  ret void
+}
+
 define internal void @theStudio(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
   %length.addr = alloca i8*, align 8
   %number.addr = alloca i8*, align 8
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [5 x i8] }* @.str.286 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.287 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.288 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.289 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.290 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.291 to i8*))
-  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.292 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [5 x i8] }* @.str.295 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.296 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.297 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.298 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.299 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.300 to i8*))
+  call void @noHeight(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.301 to i8*))
   %0 = call i64 @nish_arena_mark()
-  %1 = call i8* @one(i8* bitcast ({ i64, [12 x i8] }* @.str.277 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.294 to i8*))
+  %1 = call i8* @one(i8* bitcast ({ i64, [12 x i8] }* @.str.277 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.303 to i8*))
   %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
   %3 = call i8* @refusal(i8* %2)
   %4 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
-  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.293 to i8*), i8* %3, i8* %4)
-  %6 = call i8* @refusal(i8* bitcast ({ i64, [95 x i8] }* @.str.296 to i8*))
+  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.302 to i8*), i8* %3, i8* %4)
+  %6 = call i8* @refusal(i8* bitcast ({ i64, [95 x i8] }* @.str.305 to i8*))
   %7 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
-  %8 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.295 to i8*), i8* %6, i8* %7)
-  %9 = call i8* @refusal(i8* bitcast ({ i64, [88 x i8] }* @.str.298 to i8*))
-  %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [36 x i8] }* @.str.299 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
-  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.297 to i8*), i8* %9, i8* %10)
+  %8 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.304 to i8*), i8* %6, i8* %7)
+  %9 = call i8* @refusal(i8* bitcast ({ i64, [88 x i8] }* @.str.307 to i8*))
+  %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [36 x i8] }* @.str.308 to i8*), i8* bitcast ({ i64, [67 x i8] }* @.str.279 to i8*))
+  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.306 to i8*), i8* %9, i8* %10)
   call void @noLength(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*))
-  call void @noLength(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.300 to i8*))
-  call void @noLength(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.301 to i8*))
-  %12 = call i8* @leading(i8* bitcast ({ i64, [4 x i8] }* @.str.303 to i8*))
-  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.302 to i8*), i8* %12, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  %14 = call i8* @leading(i8* bitcast ({ i64, [7 x i8] }* @.str.305 to i8*))
-  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.304 to i8*), i8* %14, i8* bitcast ({ i64, [52 x i8] }* @.str.306 to i8*))
+  call void @noLength(%struct.Suite* %t, i8* bitcast ({ i64, [8 x i8] }* @.str.309 to i8*))
+  call void @noLength(%struct.Suite* %t, i8* bitcast ({ i64, [7 x i8] }* @.str.310 to i8*))
+  %12 = call i8* @leading(i8* bitcast ({ i64, [4 x i8] }* @.str.312 to i8*))
+  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [39 x i8] }* @.str.311 to i8*), i8* %12, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  %14 = call i8* @leading(i8* bitcast ({ i64, [7 x i8] }* @.str.314 to i8*))
+  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.313 to i8*), i8* %14, i8* bitcast ({ i64, [52 x i8] }* @.str.315 to i8*))
   %16 = call i64 @nish_arena_mark()
   %17 = call i8* @style(i8* bitcast ({ i64, [4 x i8] }* @.str.235 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.275 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.285 to i8*))
   %18 = call i8* @nish_arena_keep(i64 %16, i8* %17)
   %19 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.273 to i8*), i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [55 x i8] }* @.str.308 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [55 x i8] }* @.str.317 to i8*))
   %21 = call i8* @refusal(i8* %20)
-  %22 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [48 x i8] }* @.str.307 to i8*), i8* %21, i8* bitcast ({ i64, [55 x i8] }* @.str.309 to i8*))
+  %22 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [48 x i8] }* @.str.316 to i8*), i8* %21, i8* bitcast ({ i64, [55 x i8] }* @.str.318 to i8*))
   %23 = call i64 @nish_arena_mark()
-  %24 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.311 to i8*), i8* bitcast ({ i64, [19 x i8] }* @.str.312 to i8*))
+  %24 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.320 to i8*), i8* bitcast ({ i64, [19 x i8] }* @.str.321 to i8*))
   %25 = call i8* @nish_arena_keep(i64 %23, i8* %24)
   %26 = call i8* @refusal(i8* %25)
-  %27 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.310 to i8*), i8* %26, i8* bitcast ({ i64, [89 x i8] }* @.str.313 to i8*))
+  %27 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.319 to i8*), i8* %26, i8* bitcast ({ i64, [89 x i8] }* @.str.322 to i8*))
   %28 = call i64 @nish_arena_mark()
-  %29 = call i8* @style(i8* bitcast ({ i64, [19 x i8] }* @.str.312 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.275 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
+  %29 = call i8* @style(i8* bitcast ({ i64, [19 x i8] }* @.str.321 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.275 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
   %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
   %31 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.273 to i8*), i8* %30)
   %32 = call i8* @nish_str_concat(i8* %31, i8* bitcast ({ i64, [3 x i8] }* @.str.9 to i8*))
   %33 = call i8* @refusal(i8* %32)
-  %34 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.314 to i8*), i8* %33, i8* bitcast ({ i64, [89 x i8] }* @.str.313 to i8*))
+  %34 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.323 to i8*), i8* %33, i8* bitcast ({ i64, [89 x i8] }* @.str.322 to i8*))
   %35 = call i64 @nish_arena_mark()
-  %36 = call i8* @one(i8* bitcast ({ i64, [11 x i8] }* @.str.120 to i8*), i8* bitcast ({ i64, [21 x i8] }* @.str.316 to i8*))
+  %36 = call i8* @one(i8* bitcast ({ i64, [11 x i8] }* @.str.120 to i8*), i8* bitcast ({ i64, [21 x i8] }* @.str.325 to i8*))
   %37 = call i8* @nish_arena_keep(i64 %35, i8* %36)
   %38 = call i8* @refusal(i8* %37)
-  %39 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.315 to i8*), i8* %38, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  store i8* bitcast ({ i64, [72 x i8] }* @.str.317 to i8*), i8** %length.addr, align 8
+  %39 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.324 to i8*), i8* %38, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  store i8* bitcast ({ i64, [72 x i8] }* @.str.326 to i8*), i8** %length.addr, align 8
   %40 = call i64 @nish_arena_mark()
-  %41 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.319 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.320 to i8*))
+  %41 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.328 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.329 to i8*))
   %42 = call i8* @nish_arena_keep(i64 %40, i8* %41)
   %43 = call i8* @refusal(i8* %42)
   %44 = load i8*, i8** %length.addr, align 8
   %45 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %44)
-  %46 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.318 to i8*), i8* %43, i8* %45)
+  %46 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.327 to i8*), i8* %43, i8* %45)
   %47 = call i64 @nish_arena_mark()
-  %48 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.319 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.322 to i8*))
+  %48 = call i8* @one(i8* bitcast ({ i64, [13 x i8] }* @.str.328 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.331 to i8*))
   %49 = call i8* @nish_arena_keep(i64 %47, i8* %48)
   %50 = call i8* @refusal(i8* %49)
   %51 = load i8*, i8** %length.addr, align 8
   %52 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %51)
-  %53 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.321 to i8*), i8* %50, i8* %52)
+  %53 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.330 to i8*), i8* %50, i8* %52)
   %54 = call i64 @nish_arena_mark()
-  %55 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.300 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.291 to i8*))
+  %55 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.309 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.300 to i8*))
   %56 = call i8* @nish_arena_keep(i64 %54, i8* %55)
   %57 = call i8* @refusal(i8* %56)
   %58 = load i8*, i8** %length.addr, align 8
   %59 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %58)
-  %60 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.323 to i8*), i8* %57, i8* %59)
+  %60 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.332 to i8*), i8* %57, i8* %59)
   %61 = call i64 @nish_arena_mark()
-  %62 = call i8* @one(i8* bitcast ({ i64, [10 x i8] }* @.str.325 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.326 to i8*))
+  %62 = call i8* @one(i8* bitcast ({ i64, [10 x i8] }* @.str.334 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.335 to i8*))
   %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
   %64 = call i8* @refusal(i8* %63)
   %65 = load i8*, i8** %length.addr, align 8
   %66 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %65)
-  %67 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.324 to i8*), i8* %64, i8* %66)
+  %67 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.333 to i8*), i8* %64, i8* %66)
   %68 = call i64 @nish_arena_mark()
-  %69 = call i8* @one(i8* bitcast ({ i64, [7 x i8] }* @.str.301 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.328 to i8*))
+  %69 = call i8* @one(i8* bitcast ({ i64, [7 x i8] }* @.str.310 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.337 to i8*))
   %70 = call i8* @nish_arena_keep(i64 %68, i8* %69)
   %71 = call i8* @refusal(i8* %70)
   %72 = load i8*, i8** %length.addr, align 8
   %73 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %72)
-  %74 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.327 to i8*), i8* %71, i8* %73)
-  %75 = call i8* @refusal(i8* bitcast ({ i64, [97 x i8] }* @.str.330 to i8*))
+  %74 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.336 to i8*), i8* %71, i8* %73)
+  %75 = call i8* @refusal(i8* bitcast ({ i64, [97 x i8] }* @.str.339 to i8*))
   %76 = load i8*, i8** %length.addr, align 8
   %77 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %76)
-  %78 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.329 to i8*), i8* %75, i8* %77)
-  store i8* bitcast ({ i64, [46 x i8] }* @.str.331 to i8*), i8** %number.addr, align 8
+  %78 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.338 to i8*), i8* %75, i8* %77)
+  store i8* bitcast ({ i64, [46 x i8] }* @.str.340 to i8*), i8** %number.addr, align 8
   %79 = call i64 @nish_arena_mark()
-  %80 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.333 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.291 to i8*))
+  %80 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.342 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.300 to i8*))
   %81 = call i8* @nish_arena_keep(i64 %79, i8* %80)
   %82 = call i8* @refusal(i8* %81)
   %83 = load i8*, i8** %number.addr, align 8
   %84 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %83)
-  %85 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.332 to i8*), i8* %82, i8* %84)
+  %85 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.341 to i8*), i8* %82, i8* %84)
   %86 = call i64 @nish_arena_mark()
-  %87 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.333 to i8*), i8* bitcast ({ i64, [13 x i8] }* @.str.335 to i8*))
+  %87 = call i8* @one(i8* bitcast ({ i64, [8 x i8] }* @.str.342 to i8*), i8* bitcast ({ i64, [13 x i8] }* @.str.344 to i8*))
   %88 = call i8* @nish_arena_keep(i64 %86, i8* %87)
   %89 = call i8* @refusal(i8* %88)
   %90 = load i8*, i8** %number.addr, align 8
   %91 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %90)
-  %92 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.334 to i8*), i8* %89, i8* %91)
+  %92 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.343 to i8*), i8* %89, i8* %91)
   %93 = call i64 @nish_arena_mark()
-  %94 = call i8* @one(i8* bitcast ({ i64, [12 x i8] }* @.str.277 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.337 to i8*))
+  %94 = call i8* @one(i8* bitcast ({ i64, [12 x i8] }* @.str.277 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.346 to i8*))
   %95 = call i8* @nish_arena_keep(i64 %93, i8* %94)
   %96 = call i8* @refusal(i8* %95)
   %97 = load i8*, i8** %number.addr, align 8
   %98 = call i8* @nish_str_concat(i8* bitcast ({ i64, [14 x i8] }* @.str.278 to i8*), i8* %97)
-  %99 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.336 to i8*), i8* %96, i8* %98)
-  %100 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.339 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.340 to i8*))
-  %101 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.338 to i8*), i8* %100, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  %102 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.339 to i8*), i8* bitcast ({ i64, [14 x i8] }* @.str.342 to i8*))
-  %103 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.341 to i8*), i8* %102, i8* bitcast ({ i64, [56 x i8] }* @.str.343 to i8*))
-  %104 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.339 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.345 to i8*))
-  %105 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.344 to i8*), i8* %104, i8* bitcast ({ i64, [56 x i8] }* @.str.343 to i8*))
+  %99 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.345 to i8*), i8* %96, i8* %98)
+  %100 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.348 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.349 to i8*))
+  %101 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.347 to i8*), i8* %100, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  %102 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.348 to i8*), i8* bitcast ({ i64, [14 x i8] }* @.str.351 to i8*))
+  %103 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.350 to i8*), i8* %102, i8* bitcast ({ i64, [56 x i8] }* @.str.352 to i8*))
+  %104 = call i8* @spaced(i8* bitcast ({ i64, [15 x i8] }* @.str.348 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.354 to i8*))
+  %105 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.353 to i8*), i8* %104, i8* bitcast ({ i64, [56 x i8] }* @.str.352 to i8*))
   ret void
 }
 
 define internal void @theTheme(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
   %clear.addr = alloca i8*, align 8
-  store i8* bitcast ({ i64, [64 x i8] }* @.str.346 to i8*), i8** %clear.addr, align 8
-  %0 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.348 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
-  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.347 to i8*), i8* %0, i8* bitcast ({ i64, [69 x i8] }* @.str.349 to i8*))
+  store i8* bitcast ({ i64, [64 x i8] }* @.str.355 to i8*), i8** %clear.addr, align 8
+  %0 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.357 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
+  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.356 to i8*), i8* %0, i8* bitcast ({ i64, [69 x i8] }* @.str.358 to i8*))
   %2 = load i8*, i8** %clear.addr, align 8
-  %3 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.348 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* %2)
-  %4 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.350 to i8*), i8* %3, i8* bitcast ({ i64, [83 x i8] }* @.str.351 to i8*))
+  %3 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.357 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* %2)
+  %4 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.359 to i8*), i8* %3, i8* bitcast ({ i64, [83 x i8] }* @.str.360 to i8*))
   %5 = load i8*, i8** %clear.addr, align 8
-  %6 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.353 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* %5)
-  %7 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.352 to i8*), i8* %6, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  %8 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.355 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.256 to i8*))
-  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.354 to i8*), i8* %8, i8* bitcast ({ i64, [67 x i8] }* @.str.356 to i8*))
-  %10 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.355 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.358 to i8*))
-  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.357 to i8*), i8* %10, i8* bitcast ({ i64, [67 x i8] }* @.str.356 to i8*))
-  %12 = call i8* @themed(i8* bitcast ({ i64, [7 x i8] }* @.str.360 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.361 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
-  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.359 to i8*), i8* %12, i8* bitcast ({ i64, [66 x i8] }* @.str.362 to i8*))
-  %14 = call i8* @themed(i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.361 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
-  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.363 to i8*), i8* %14, i8* bitcast ({ i64, [66 x i8] }* @.str.364 to i8*))
-  %16 = call i8* @themed(i8* bitcast ({ i64, [5 x i8] }* @.str.366 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.367 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.368 to i8*))
-  %17 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.365 to i8*), i8* %16, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  %18 = call i8* @refusal(i8* bitcast ({ i64, [80 x i8] }* @.str.370 to i8*))
-  %19 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.369 to i8*), i8* %18, i8* bitcast ({ i64, [76 x i8] }* @.str.371 to i8*))
-  %20 = call i8* @themed(i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.373 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.374 to i8*))
-  %21 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.372 to i8*), i8* %20, i8* bitcast ({ i64, [64 x i8] }* @.str.375 to i8*))
-  %22 = call i8* @themed(i8* bitcast ({ i64, [5 x i8] }* @.str.366 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.377 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
-  %23 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.376 to i8*), i8* %22, i8* bitcast ({ i64, [72 x i8] }* @.str.378 to i8*))
-  %24 = call i8* @themed(i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.373 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
-  %25 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.379 to i8*), i8* %24, i8* bitcast ({ i64, [69 x i8] }* @.str.380 to i8*))
+  %6 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.362 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*), i8* %5)
+  %7 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.361 to i8*), i8* %6, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  %8 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.364 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.256 to i8*))
+  %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.363 to i8*), i8* %8, i8* bitcast ({ i64, [67 x i8] }* @.str.365 to i8*))
+  %10 = call i8* @themed(i8* bitcast ({ i64, [6 x i8] }* @.str.364 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.367 to i8*))
+  %11 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.366 to i8*), i8* %10, i8* bitcast ({ i64, [67 x i8] }* @.str.365 to i8*))
+  %12 = call i8* @themed(i8* bitcast ({ i64, [7 x i8] }* @.str.369 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.370 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
+  %13 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.368 to i8*), i8* %12, i8* bitcast ({ i64, [66 x i8] }* @.str.371 to i8*))
+  %14 = call i8* @themed(i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* bitcast ({ i64, [3 x i8] }* @.str.370 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
+  %15 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.372 to i8*), i8* %14, i8* bitcast ({ i64, [66 x i8] }* @.str.373 to i8*))
+  %16 = call i8* @themed(i8* bitcast ({ i64, [5 x i8] }* @.str.375 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.376 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [4 x i8] }* @.str.377 to i8*))
+  %17 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.374 to i8*), i8* %16, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  %18 = call i8* @refusal(i8* bitcast ({ i64, [80 x i8] }* @.str.379 to i8*))
+  %19 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.378 to i8*), i8* %18, i8* bitcast ({ i64, [76 x i8] }* @.str.380 to i8*))
+  %20 = call i8* @themed(i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.382 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.383 to i8*))
+  %21 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.381 to i8*), i8* %20, i8* bitcast ({ i64, [64 x i8] }* @.str.384 to i8*))
+  %22 = call i8* @themed(i8* bitcast ({ i64, [5 x i8] }* @.str.375 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.386 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.202 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.221 to i8*))
+  %23 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.385 to i8*), i8* %22, i8* bitcast ({ i64, [72 x i8] }* @.str.387 to i8*))
+  %24 = call i8* @themed(i8* bitcast ({ i64, [9 x i8] }* @.str.220 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.382 to i8*), i8* bitcast ({ i64, [7 x i8] }* @.str.123 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
+  %25 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.388 to i8*), i8* %24, i8* bitcast ({ i64, [69 x i8] }* @.str.389 to i8*))
   ret void
 }
 
 define internal void @theMessages(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
-  %0 = call i8* @refusal(i8* bitcast ({ i64, [20 x i8] }* @.str.382 to i8*))
-  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.381 to i8*), i8* %0, i8* bitcast ({ i64, [74 x i8] }* @.str.383 to i8*))
+  %0 = call i8* @refusal(i8* bitcast ({ i64, [20 x i8] }* @.str.391 to i8*))
+  %1 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.390 to i8*), i8* %0, i8* bitcast ({ i64, [74 x i8] }* @.str.392 to i8*))
   %2 = call i64 @nish_arena_mark()
-  %3 = call i8* @one(i8* bitcast ({ i64, [27 x i8] }* @.str.385 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
+  %3 = call i8* @one(i8* bitcast ({ i64, [27 x i8] }* @.str.394 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
   %4 = call i8* @nish_arena_keep(i64 %2, i8* %3)
   %5 = call i8* @refusal(i8* %4)
-  %6 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.384 to i8*), i8* %5, i8* bitcast ({ i64, [53 x i8] }* @.str.386 to i8*))
+  %6 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.393 to i8*), i8* %5, i8* bitcast ({ i64, [53 x i8] }* @.str.395 to i8*))
   %7 = call i64 @nish_arena_mark()
-  %8 = call i8* @repeated(i8* bitcast ({ i64, [7 x i8] }* @.str.388 to i8*), i32 1000)
+  %8 = call i8* @repeated(i8* bitcast ({ i64, [7 x i8] }* @.str.397 to i8*), i32 1000)
   %9 = call i8* @nish_arena_keep(i64 %7, i8* %8)
   %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [2 x i8] }* @.str.23 to i8*), i8* %9)
   %11 = call i64 @nish_arena_mark()
@@ -2369,13 +2411,13 @@ entry:
   %14 = call i8* @refusal(i8* %13)
   %15 = bitcast i8* %14 to i64*
   %16 = load i64, i64* %15, align 8
-  %17 = bitcast i8* bitcast ({ i64, [9 x i8] }* @.str.389 to i8*) to i64*
+  %17 = bitcast i8* bitcast ({ i64, [9 x i8] }* @.str.398 to i8*) to i64*
   %18 = load i64, i64* %17, align 8
   %19 = sub i64 %16, %18
-  %20 = call zeroext i1 @nish_str_at(i8* %14, i64 %19, i8* bitcast ({ i64, [9 x i8] }* @.str.389 to i8*))
-  %21 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.387 to i8*), i1 %20)
+  %20 = call zeroext i1 @nish_str_at(i8* %14, i64 %19, i8* bitcast ({ i64, [9 x i8] }* @.str.398 to i8*))
+  %21 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.396 to i8*), i1 %20)
   %22 = call i64 @nish_arena_mark()
-  %23 = call i8* @repeated(i8* bitcast ({ i64, [7 x i8] }* @.str.388 to i8*), i32 1000)
+  %23 = call i8* @repeated(i8* bitcast ({ i64, [7 x i8] }* @.str.397 to i8*), i32 1000)
   %24 = call i8* @nish_arena_keep(i64 %22, i8* %23)
   %25 = call i64 @nish_arena_mark()
   %26 = call i8* @one(i8* %24, i8* bitcast ({ i64, [2 x i8] }* @.str.96 to i8*))
@@ -2383,11 +2425,11 @@ entry:
   %28 = call i8* @refusal(i8* %27)
   %29 = bitcast i8* %28 to i64*
   %30 = load i64, i64* %29, align 8
-  %31 = bitcast i8* bitcast ({ i64, [9 x i8] }* @.str.389 to i8*) to i64*
+  %31 = bitcast i8* bitcast ({ i64, [9 x i8] }* @.str.398 to i8*) to i64*
   %32 = load i64, i64* %31, align 8
   %33 = sub i64 %30, %32
-  %34 = call zeroext i1 @nish_str_at(i8* %28, i64 %33, i8* bitcast ({ i64, [9 x i8] }* @.str.389 to i8*))
-  %35 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.390 to i8*), i1 %34)
+  %34 = call zeroext i1 @nish_str_at(i8* %28, i64 %33, i8* bitcast ({ i64, [9 x i8] }* @.str.398 to i8*))
+  %35 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.399 to i8*), i1 %34)
   ret void
 }
 
@@ -2396,7 +2438,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %Suite.obj = alloca %struct.Suite, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [18 x i8] }* @.str.391 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [18 x i8] }* @.str.400 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @theFile(%struct.Suite* %0)
@@ -2409,13 +2451,15 @@ entry:
   %4 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @theStudio(%struct.Suite* %4)
   %5 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @theTheme(%struct.Suite* %5)
+  call void @theChains(%struct.Suite* %5)
   %6 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @theMessages(%struct.Suite* %6)
+  call void @theTheme(%struct.Suite* %6)
   %7 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %8 = call i32 @nish.Suite.done(%struct.Suite* %7)
+  call void @theMessages(%struct.Suite* %7)
+  %8 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %9 = call i32 @nish.Suite.done(%struct.Suite* %8)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %8
+  ret i32 %9
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
