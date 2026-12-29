@@ -31,8 +31,9 @@
  *
  * **What a node draws**, in this order: its background, its border in the colour
  * of its text, its image, and its text, in the font of the node or else in
- * `nish/raster`'s. Its children are drawn over it, in order, and may be outside its
- * box. A tree is drawn over the ones whose top was made before its own.
+ * `nish/raster`'s. `rounded` curves the corners of the first three. Its children are
+ * drawn over it, in order, and may be outside its box. A tree is drawn over the ones
+ * whose top was made before its own.
  *
  * **Opacity** makes each thing in the node fainter on its own. Where two of them
  * overlap, the lower one shows through the upper one.
@@ -602,7 +603,7 @@ export class Paint {
     if (n.alpha < 1) {
       list.pushOpacity(n.alpha)
     }
-    box.place(x, y, w, h)
+    box.place(x, y, w, h).round(toF64(n.cornerPx) * scale)
     if (n.fill >= 0) {
       list.fill(box, opaque(n.fill))
       this.reach(x, y, w, h)
@@ -631,7 +632,9 @@ export class Paint {
         Math.round((shown.x + shown.w) * scale) - imageX,
         Math.round((shown.y + shown.h) * scale) - imageY
       )
-      list.pushClip(box.place(inX, inY, inR - inX, inB - inY))
+      // As far from the border's outer curve as its sides are.
+      const inner = larger(toF64(n.cornerPx) * scale - larger(left, top), NOTHING)
+      list.pushClip(box.place(inX, inY, inR - inX, inB - inY).round(inner))
       list.image(shown, picture)
       list.popClip()
       this.reach(inX, inY, inR - inX, inB - inY)

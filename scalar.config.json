@@ -499,6 +499,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui-text" }]
                 }
               },
+              "/ui-theming": {
+                "type": "page",
+                "title": "Themes and design tokens",
+                "filepath": "docs/guide/using-nish/ui-theming.md",
+                "head": {
+                  "title": "Themes and design tokens · Nish",
+                  "meta": [{ "property": "og:title", "content": "Themes and design tokens" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui-theming" }]
+                }
+              },
               "/credentials": {
                 "type": "page",
                 "title": "Stored credentials",
@@ -3113,6 +3123,21 @@
                               ]
                             }
                           },
+                          "/import-tokens": {
+                            "type": "page",
+                            "title": "import-tokens",
+                            "filepath": "docs/reference/ui/import-tokens.md",
+                            "head": {
+                              "title": "import-tokens · Nish",
+                              "meta": [{ "property": "og:title", "content": "import-tokens" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/import-tokens"
+                                }
+                              ]
+                            }
+                          },
                           "/layout": {
                             "type": "page",
                             "title": "layout",
@@ -3184,6 +3209,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/text"
+                                }
+                              ]
+                            }
+                          },
+                          "/theme": {
+                            "type": "page",
+                            "title": "theme",
+                            "filepath": "docs/reference/ui/theme.md",
+                            "head": {
+                              "title": "theme · Nish",
+                              "meta": [{ "property": "og:title", "content": "theme" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/theme"
+                                }
+                              ]
+                            }
+                          },
+                          "/tokens": {
+                            "type": "page",
+                            "title": "tokens",
+                            "filepath": "docs/reference/ui/tokens.md",
+                            "head": {
+                              "title": "tokens · Nish",
+                              "meta": [{ "property": "og:title", "content": "tokens" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/tokens"
                                 }
                               ]
                             }

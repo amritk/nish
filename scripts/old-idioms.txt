@@ -318,6 +318,7 @@ loop-push std/regex.ts 3
 loop-push std/term-io.ts 3
 loop-push std/term-probe.ts 1
 loop-push std/term.ts 1
+loop-push std/ui/import-tokens.ts 4
 stem-prefix std/bytes.ts 8
 stem-prefix std/compress/checksum.ts 2
 stem-prefix std/compress/deflate.ts 17

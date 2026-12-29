@@ -29,6 +29,7 @@ open ([Findings](#findings)).
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, hands the program the events of its input ring, and gives the loop a picture of the tree |
 | `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
+| `std/ui/tokens.ts`, `std/ui/import-tokens.ts`, `std/ui/theme.ts` | `nish/ui/tokens`, `nish/ui/import-tokens` and `nish/ui/theme` (WP92 S11): reads a design token file into the theme of a tree while a program runs, or into the source of a module that makes it |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
@@ -1371,6 +1372,35 @@ that blocks holds the frame. The checks are in the five programs
 
 An image control copies the program's own bytes and reads none past their end: a
 pixel that is missing is clear. It decodes no file format.
+
+## nish/ui/tokens and nish/ui/import-tokens (WP92 S11)
+
+These two read a W3C design token file, which is JSON a design tool wrote and a
+program may have fetched. Nothing in the file is trusted. The parser is
+[`nish/json-value`](json.md), with a size limit of its own. `themeFromTokens`
+answers a `Theme` or a `TokenError`. `nish/ui/import-tokens` writes the same
+theme as Nish source, so there the file must not be able to write code. Neither
+opens a file or an address that the token file names. What a file can still do
+is choose how the program looks, to the point of text in the colour of its
+background: a program that takes themes from strangers has to check that itself.
+The checks are in `tests/cases/ui_tokens_refused` unless the row says otherwise.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A file is at most 4 MiB | `readTokens` (`std/ui/tokens.ts`) | "a file past 4 MiB" |
+| Groups nest at most 64 deep, which bounds the recursion of `collect` | `JsonDocument.constructor` (`std/json-value.ts`) | "seventy groups deep" |
+| A path is at most 256 bytes, so many deep groups with long names cannot multiply | `TokenReader.collect` | "a long path" |
+| A reference that comes back to itself is refused, whether it is a name in braces, a JSON Pointer or a pointer into a part of a value | `TokenReader.settle` | "a cycle of two", "a cycle of pointers" and "a cycle through a part" |
+| One value goes through at most 64 references, which bounds the recursion of `settle` | `TokenReader.settle` | "seventy references" |
+| The references of one file do at most 64 Mi units of work together, so a small file cannot name one long string from every token | `TokenReader.settle` | "a long name shared by thousands" |
+| A value a reference goes into has at most 16 members, a font at most 16 families and a shadow at most 16 layers | `TokenReader.settle`, `families`, `shadows` | "a value of too many members", "too many families" and "too many layers" |
+| Every number is finite and at most a thousand million, after its unit is applied | `TokenReader.number`, `TokenReader.measure` | "a length past every f64" and "a length past the cap in rem" |
+| A length the theme draws with is from 0 to 10,000 pixels, and a colour it draws with is opaque | `Theme.put` (`std/ui/theme.ts`) | "a space below 0", "a space past the cap" and "a colour seen through" |
+| A `$ref` stays in the file | `TokenReader.pointer` | "a pointer to another file" |
+| A message holds no control character of the file, and quotes at most 120 bytes of it | `quotable` | "an escape in a path", "an escape in a type" and "a long name" |
+| Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
+| `--name` is a letter and then letters and digits, at most 64 of them, since it is written as code | `functionPrefix` (`std/ui/import-tokens.ts`) | "--name "a = 1; const b" is refused" (`tests/suite/gfx.js`) |
+| A file that is refused writes no module | `main` | "a refusal writes no module" (`tests/suite/gfx.js`) |
 
 ## Windows (WP89 S10)
 

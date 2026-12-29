@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 63 modules.
+Drawing into a frame of pixels and making short sounds: 66 modules.
 
 </scalar-card>
 
@@ -245,11 +245,14 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
 | [`nish/ui/events`](ui/events.md) | Brings a pointer, a wheel and a keyboard to the nodes of a tree. |
 | [`nish/ui/focus`](ui/focus.md) | Which node of a tree gets the keys. |
+| [`nish/ui/import-tokens`](ui/import-tokens.md) | A program that turns a W3C DTCG design token file into a Nish module, so an application ships with its theme built in and reads no JSON when it starts: |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
+| [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
+| [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: the JSON that Figma, Tokens Studio and other design tools export, in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
 
 ### Concurrency
 

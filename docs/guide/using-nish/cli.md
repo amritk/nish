@@ -13,6 +13,7 @@ page, generated from the same source.
 ```
 usage: nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
        nish run [flags] <file.ts> [args ...]  build, cache and run it
+       nish run nish/<module> [args ...]      run a program of the standard library
        nish run --watch <file.ts> [args ...]  rebuild and rerun it on each edit
        nish upgrade [<version>] [--check]     install a newer release
        nish c-import <header> -o <file.ts>    write declarations from a C header
@@ -48,6 +49,13 @@ argument 3: --help
 **Flags before the file are the compiler's, everything after it is the
 program's**, `--help` included. `nish run --number-mode f64 tool.ts x`
 compiles in f64 mode and hands the program `x`.
+
+**`nish run nish/<module>` runs a program that comes with Nish**, by the name an
+import gives its module. [`nish run nish/ui/import-tokens`](ui-theming.md#turn-a-token-file-into-a-module)
+is one. A file of yours at that path is run instead, and a name that ends in `.ts` is
+always a file. A name the standard library does not have is a usage error
+that lists the ones it has, and a module with no `main` is refused as a library to
+import.
 
 **The program owns the terminal.** Its stdin, stdout and stderr are the
 program's, and so is the exit status once it starts. Performance warnings
@@ -925,8 +933,8 @@ command line moved since the module was written.
 | Code | Meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
-| 2 | usage error: an unknown flag, a missing argument, no input files |
+| 1 | the program was rejected: a compile error, an input file that does not exist, or under `nish run` a standard library module with no `main`; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
+| 2 | usage error: an unknown flag, a missing argument, no input files, or `nish run nish/<module>` with a name the standard library does not have |
 | 3 | toolchain error: no usable `clang`, or the link failed (the `.ll` files are still written); for `nish upgrade`, no answer from the release server, or the installer failed; for `nish c-import`, `clang` cannot run |
 | 70 | internal compiler error: a bug in `nish`, not in your program — please [report it](https://github.com/amritk/nish/issues) with the input, the command line and the message it printed |
 

@@ -62,7 +62,8 @@ import { realPath, writeTextFile } from "./driver/files"
 import { astText } from "./syntax/ast-text"
 import { playBreak } from "./break/break"
 import { capabilitySummary, writeCapabilityReport } from "./capabilities/report"
-import { CLI, PACKAGE_CONDITION, VERSION } from "./driver/branding"
+import { CLI, PACKAGE_CONDITION, STD_PREFIX, VERSION } from "./driver/branding"
+import { isStdModuleName, stdModuleNames, stdModulePath } from "./checker/std-modules"
 import { agentDriven, Style, styleFor } from "../std/cli"
 import { helpHint, helpText } from "./driver/cli-style"
 import {
@@ -1813,6 +1814,25 @@ const commandMain = (): number => {
     return 3
   }
   opts.packageRoot = pkg.library
+  // `nish run nish/<module>` runs a program of the standard library. A path
+  // that is there is still a path, so no program that ran before is hidden.
+  let stdProgram = ""
+  if (
+    runMode &&
+    roots[0].startsWith(STD_PREFIX) &&
+    !roots[0].endsWith(".ts") &&
+    realPath(roots[0]) === null
+  ) {
+    stdProgram = roots[0]
+    const program = stdModulePath(pkg.library, stdProgram)
+    if (!isStdModuleName(stdProgram.substring(STD_PREFIX.length)) || realPath(program) === null) {
+      console.error(
+        `run: \`${stdProgram}\` is not a file here or a module of the standard library (it has: ${stdModuleNames()})`
+      )
+      return 2
+    }
+    roots[0] = program
+  }
   if (watch) {
     return runWatch(pkg, roots[0], runArgsFrom, json)
   }
@@ -1905,6 +1925,10 @@ const commandMain = (): number => {
     (opts.link.length > 0 || opts.emitTs.length > 0) &&
     compilation.entry().checker.program.entryMain === null
   ) {
+    if (stdProgram.length > 0) {
+      console.error(`run: \`${stdProgram}\` is a library module to import, not a program: it has no \`main\``)
+      return 1
+    }
     let asker = "--link"
     if (runMode) {
       asker = "run"

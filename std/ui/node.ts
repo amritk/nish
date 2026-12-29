@@ -87,6 +87,7 @@ import {
   slot,
 } from "./layout"
 import { Face, TextLines } from "./text"
+import { lightTheme, Theme } from "./theme"
 
 /** Why a node refused a setter. */
 export enum UiError {
@@ -157,6 +158,7 @@ enum Prop {
   Bottom,
   FontSize,
   Color,
+  Rounded,
   Background,
   Opacity,
   Checked,
@@ -240,6 +242,8 @@ export class UiNode {
    * starts, the text is on one line in `nish/raster`'s font.
    */
   face: Face | null = null
+  /** What an image shows, or `null` for one that only has a size. @internal */
+  picture: Picture | null = null
   /** What `gap` was last given. */
   gapPx: i32 = 0
   /** What `padding` was last given. */
@@ -256,20 +260,20 @@ export class UiNode {
   ink: i32 = 0
   /** The colour behind the content. Below 0, what is under the node shows there. */
   fill: i32 = -1
+  /** The radius of the corners. */
+  cornerPx: i32 = 0
   /** @internal */
   readonly id: i32
   /** @internal */
   naturalW: i32 = 0
   /** @internal */
   naturalH: i32 = 0
+  /** @internal */
+  fits: Fit = Fit.Fill
   /** Whether the children are side by side. Otherwise they are one below the other. */
   isRow: boolean
   /** @internal */
   isImage: boolean = false
-  /** What an image shows, or `null` for one that only has a size. @internal */
-  picture: Picture | null = null
-  /** @internal */
-  fits: Fit = Fit.Fill
   /** Whether the node looks checked. */
   isChecked: boolean = false
   /** Whether the node looks pressed. */
@@ -1216,6 +1220,23 @@ export class UiNode {
   }
 
   /**
+   * Rounds the corners of the background, the border and the image. The text and the
+   * children are not cut off.
+   *
+   * @param v - the radius in pixels. A negative value counts as 0. One that does not fit
+   *   the node counts as the largest that does, so half the height gives a round end.
+   * @returns the node.
+   */
+  rounded(v: i32): UiNode {
+    const to = atLeast(0, v)
+    if (to !== this.cornerPx) {
+      this.cornerPx = to
+      this.ui.dirty.paint(this)
+    }
+    return this
+  }
+
+  /**
    * Sets the opacity.
    *
    * @param v - from 0 to 1. A value outside counts as the nearer end, and NaN as 0.
@@ -2019,6 +2040,16 @@ export class UiNode {
   }
 
   /**
+   * As `rounded`, from a signal or a computed.
+   *
+   * @param r - what to follow.
+   * @returns the node.
+   */
+  bindRounded(r: Ref<i32>): UiNode {
+    return this.bindI32(Prop.Rounded, r)
+  }
+
+  /**
    * As `opacity`, from a signal or a computed.
    *
    * @param r - what to follow.
@@ -2314,6 +2345,11 @@ class Binding<T> {
   }
 }
 
+// Gives the focus ring the colour of the theme.
+const inkRing = (b: Binding<boolean>): void => {
+  b.node.color(b.node.ui.theme().get().focus)
+}
+
 const putI32 = (b: Binding<i32>): void => {
   b.ran = true
   const n = b.node
@@ -2429,6 +2465,9 @@ const putI32 = (b: Binding<i32>): void => {
       break
     case Prop.Color:
       n.color(v)
+      break
+    case Prop.Rounded:
+      n.rounded(v)
       break
     default:
       n.background(v)
@@ -2551,6 +2590,8 @@ export class Ui {
   owner: Scope | null = null
   // The signal of `Focus.current`, one for each tree, as `routing.focused` is.
   private focus: Signal<i32> | null = null
+  // The signal `theme` gives, which `makeUi` makes.
+  private look: Signal<Theme> | null = null
 
   /** @internal */
   before: Ui | null
@@ -2605,6 +2646,51 @@ export class Ui {
     }
     this.focus = made
     return made
+  }
+
+  /**
+   * The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is
+   * `lightTheme()` until it is set. One `set` changes every control in the next frame:
+   *
+   *     ui.theme().set(darkTheme())
+   *
+   * Give it a new `Theme`: a change to a field of the one it has reaches nothing. A node
+   * of the program follows it with a computed that reads it.
+   *
+   * @returns the signal, which is the same one each time and is in no scope.
+   */
+  theme(): Signal<Theme> {
+    const had = this.look
+    if (had !== null && had.ref.live()) {
+      return had
+    }
+    const owner = this.enterOwner()
+    const made = signal(this.rt, lightTheme())
+    if (owner !== null) {
+      owner.leave()
+    }
+    this.look = made
+    return made
+  }
+
+  /**
+   * Has the colour of the focus ring follow the theme.
+   *
+   * @param ring - the node of the ring.
+   * @internal
+   */
+  followFocus(ring: UiNode): void {
+    const theme = this.theme()
+    const owner = this.enterOwner()
+    if (owner !== null) {
+      // An effect and not a computed: in a program with no computed of its own, this
+      // would be the first, and each of its updates would then test for one.
+      const none = signal(this.rt, false)
+      this.bools.effect(new Binding<boolean>(ring, Prop.Color, none.ref), inkRing)
+      none.dispose()
+      owner.leave()
+    }
+    ring.color(theme.peek().focus)
   }
 
   /**
@@ -2749,5 +2835,7 @@ export const makeUi = (rt: Rt): Ui => {
   }
   const ui = new Ui(rt, LAST[0])
   LAST[0] = ui
+  // Made here: a computed that is the first to ask for it could not make a signal.
+  ui.theme()
   return ui
 }

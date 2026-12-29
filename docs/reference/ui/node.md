@@ -130,6 +130,7 @@ class Ui
 | `image(w: i32, h: i32): UiNode` | Makes a node that shows an image. Unless its size is set, it is as large as the image. With only one of the two set, or limited, the other follows, so it keeps its shape. |
 | `row(): UiNode` | Makes a node whose children are side by side. |
 | `text(s: string): UiNode` | Makes a node that shows a text. |
+| `theme(): Signal<Theme>` | The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is `lightTheme()` until it is set. One `set` changes every control in the next frame:<br><br>`ui.theme().set(darkTheme())`<br><br>Give it a new `Theme`: a change to a field of the one it has reaches nothing. A node of the program follows it with a computed that reads it. |
 | `viewport(w: i32, h: i32, scale: f64): void` | Sets the size of the window, which the top of each tree fills, and lays out each tree again. Until it is called, a tree is as large as its content. |
 
 ### UiNode
@@ -148,6 +149,7 @@ class UiNode
 | `alpha: f64` | The opacity, from 0 to 1. |
 | `readonly children: UiNode[]` | The nodes in this one, in order. |
 | `click: Handler \| null` | The handler `onClick` set. |
+| `cornerPx: i32` | The radius of the corners. |
 | `error: UiError` | Why the first setter that was refused was. |
 | `face: Face \| null` | The font of the text. With `null`, which is how a node of a `Ui` without a font starts, the text is on one line in `nish/raster`'s font. |
 | `fill: i32` | The colour behind the content. Below 0, what is under the node shows there. |
@@ -216,6 +218,7 @@ class UiNode
 | `bindPaddingTop(r: Ref<i32>): UiNode` | As `paddingTop`, from a signal or a computed. |
 | `bindPressed(r: Ref<boolean>): UiNode` | As `pressed`, from a signal or a computed. |
 | `bindRight(r: Ref<i32>): UiNode` | As `right`, from a signal or a computed. |
+| `bindRounded(r: Ref<i32>): UiNode` | As `rounded`, from a signal or a computed. |
 | `bindSelf(r: Ref<i32>): UiNode` | As `selfAuto` and the ones like it, from a signal or a computed that holds one of the `ALIGN_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
 | `bindShrink(r: Ref<f64>): UiNode` | As `shrink`, from a signal or a computed. |
 | `bindText(r: Ref<TextBuf>): UiNode` | As `text`, from a `Text` or a `computedStr`. The node copies the bytes, so it still shows them after the text is disposed. It does not compare them: each edit of a `Text` marks the node, and so does a batch whose edits undo each other. |
@@ -312,6 +315,7 @@ class UiNode
 | `relative(): UiNode` | Puts the node back in its line. This is how a node starts. |
 | `right(v: i32): UiNode` | Sets how far an `absolute` node is from the right edge of its parent, inside the border. A node in the flow ignores it. |
 | `rightAuto(): UiNode` | Leaves the right edge of an `absolute` node to its size and the other edges. This is how a node starts. |
+| `rounded(v: i32): UiNode` | Rounds the corners of the background, the border and the image. The text and the children are not cut off. |
 | `selfAuto(): UiNode` | Places the node as its parent's `items` setter says. This is how a node starts. |
 | `selfBaseline(): UiNode` | As the parent's `itemsBaseline`, for this node alone. |
 | `selfCenter(): UiNode` | As the parent's `itemsCenter`, for this node alone. |

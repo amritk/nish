@@ -2,7 +2,7 @@
 
 # nish/ui/controls
 
-The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. Each is a `UiNode` like any other, with looks and handlers already on it, and takes the setters of `nish/ui/node`. A look that follows a signal is the exception: the background of a button, a checkbox and a toggle, and the colour of a checkbox. A plain `background` there lasts until the signal changes, and a `bindBackground` replaces the control's own.
+The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. Each is a `UiNode` like any other, with looks and handlers already on it, and takes the setters of `nish/ui/node`.
 
 ```ts
 import {
@@ -58,16 +58,23 @@ Makes the controls of one `Ui`.
 
 <scalar-callout type="info">
 
+**The looks come from the theme** of the tree, `Ui.theme`, so one `set` there
+changes every control in the next frame. The colours, the padding of a button, the
+font size and the corners follow it. A plain setter for one of those, such as
+`background`, lasts until the look it replaced changes, and a bind setter, such as
+`bindBackground`, replaces the control's own for good.
+
+</scalar-callout>
+
 A control has no state of its own. The checkbox, the toggle and the slider are
 given the signal they show and write, and whatever else reads that signal
 follows. All of them work by the pointer and by the keyboard: Tab goes to the
 next one, Enter and Space do what a click does, and the arrow keys move a slider.
 
-</scalar-callout>
-
 What a control binds and handles belongs to the scope or effect that made it, as a
 binding of `nish/ui/node` does. When that ends, the control stays as it last looked
-and no longer takes a click.
+and no longer does anything of its own. An `onClick` of the program belongs to the
+scope it was made in, so a button outside this one that has it still takes a click.
 
 ## Functions
 
@@ -108,5 +115,5 @@ class Controls
 | `checkbox(on: Signal<boolean>): UiNode` | Makes a box that shows whether a signal is `true`. A click turns the signal over. With an `onClick` of its own, the box shows the signal and the handler decides. |
 | `image(rgba: u8[], w: i32, h: i32): UiNode` | Makes a node that shows an image, in its own size until another is set. `UiNode.fit` says what happens to an image of another shape than its node. |
 | `slider(value: Signal<f64>, min: f64, max: f64, step: f64): UiNode` | Makes a knob on a line, that a drag, a press on the line and the arrow keys move. Page Up and Page Down move it ten steps, Home and End to either end.<br><br>The signal only gets numbers from `min` to `max` that are a whole number of steps from `min`, or `max` itself. What the app writes to it stays as it is, and one outside the slider is shown at the nearer end. |
-| `text(s: string): UiNode` | Makes a node that shows a text: the same as `Ui.text`. |
+| `text(s: string): UiNode` | Makes a node that shows a text in the colour and size the theme has for one. |
 | `toggle(on: Signal<boolean>): UiNode` | Makes a switch that shows whether a signal is `true`. It works as `checkbox` does. |

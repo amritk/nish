@@ -1,0 +1,43 @@
+PASS  a file of every type is read
+PASS  srgb, with alpha and none
+PASS  hsl
+PASS  another space, by its hex
+PASS  three digits
+PASS  four digits
+PASS  eight digits
+PASS  a dimension in px
+PASS  a dimension in rem
+PASS  a dimension as text
+PASS  durations
+PASS  font weights
+PASS  font families
+PASS  a number
+PASS  a shadow
+PASS  two layers
+PASS  a text style
+PASS  a type nothing draws is left out
+PASS  a file of groups and references is read
+PASS  a type from the top
+PASS  a type and a deprecation from a group
+PASS  a token named $root
+PASS  through a group with no type
+PASS  its own type first
+PASS  false undoes a deprecation
+PASS  true gives no reason
+PASS  the type of the token named, before the group
+PASS  a chain of references
+PASS  a pointer to a token
+PASS  a pointer to a value
+PASS  a pointer to part of a value
+PASS  a pointer with escapes
+PASS  a path of nothing
+PASS  a file of every path is read
+PASS  the colours
+PASS  the spaces
+PASS  the radii
+PASS  the shadows
+PASS  the font
+PASS  the weights
+PASS  the line heights
+PASS  the durations
+ui tokens: 42 passed, 0 failed, 0 skipped
