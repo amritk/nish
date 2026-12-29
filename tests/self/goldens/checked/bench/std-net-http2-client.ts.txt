@@ -3,8 +3,8 @@
 entry: bench/std-net-http2-client.ts
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 87:10 wrappingAdd from "nish:unsafe"
-unsafe call 1720:26 wrappingAdd (node 6696)
+unsafe import 94:10 wrappingAdd from "nish:unsafe"
+unsafe call 1737:26 wrappingAdd (node 6656)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -17,6 +17,7 @@ const HPACK_ERR_SIZE_UPDATE_POSITION: i32 = -7 [exported]
 const HPACK_ERR_SIZE_UPDATE_MISSING: i32 = -8 [exported]
 const HPACK_ERR_COPY_BUDGET: i32 = -9 [exported]
 const HPACK_ERR_WINDOW: i32 = -10 [exported]
+const HPACK_ERR_ARGUMENT: i32 = -11 [exported]
 const HPACK_HUFFMAN_TOO_LONG: i32 = 2147483647
 const HPACK_COPY_FACTOR: i32 = 4 [exported]
 const HPACK_INDEX_INCREMENTAL: i32 = 0 [exported]
@@ -314,11 +315,11 @@ function HpackCursor.reset(this: HpackCursor, buf: u8[], off: i32, len: i32): bo
   stackSites=0 stackLocals=0
   local -1:11 end: i32 (const)
   callee -1:22 hpackWindowEnd -> @nish.hpackWindowEnd
-function hpackEncodeInteger(out: u8[], flags: i32, prefixBits: i32, value: i32): void -> @nish.hpackEncodeInteger [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function hpackEncodeInteger(out: u8[], flags: i32, prefixBits: i32, value: i32): boolean -> @nish.hpackEncodeInteger [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.appendInteger
   escaping: flags value
-  calls: nish.appendInteger nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.appendInteger
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.appendInteger#0
   stackSites=0 stackLocals=0
   callee +0:3 appendInteger -> @nish.appendInteger
@@ -330,9 +331,8 @@ function appendInteger(out: u8[], flags: i32, max: i32, value: i32): void -> @ni
   stackSites=0 stackLocals=0
   local +6:7 rest: i32 (let)
 function hpackDecodeInteger(c: HpackCursor, prefixBits: i32): i32 -> @nish.hpackDecodeInteger [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer c: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -7:9 buf: u8[] (const)
@@ -388,7 +388,7 @@ function hpackEncodeStaticField(h: HpackHuffman, out: u8[], name: u8[], value: u
   callee +6:3 appendInteger -> @nish.appendInteger
   callee +7:3 appendLiteral -> @nish.appendLiteral
 function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @nish.hpackDecodeString [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.hpackDecodeInteger nish.hpackHuffmanDecode nish_array_grow
   pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanDecode#0
@@ -405,9 +405,8 @@ function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @
   callee +2:12 hpackHuffmanDecode -> @nish.hpackHuffmanDecode
   local +4:12 i: i32 (let)
 function HpackTable.constructor(this: HpackTable, maxSize: i32): void -> @nish.HpackTable.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxSize
-  calls: nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HpackTable.count(this: HpackTable): i32 -> @nish.HpackTable.count [exported method]
@@ -561,12 +560,12 @@ function HpackTable.add(this: HpackTable, name: u8[], value: u8[]): i32 -> @nish
   pointer name: size=0 writesThrough=false captured=false
   pointer value: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -21:11 nameLength: i32 (const)
-  local -20:11 valueLength: i32 (const)
-  local -19:11 max: i32 (const)
-  local -18:9 limit: i32 (let)
-  local -16:13 afterOverhead: i32 (const)
-  local -14:15 afterName: i32 (const)
+  local -24:11 nameLength: i32 (const)
+  local -23:11 valueLength: i32 (const)
+  local -22:11 max: i32 (const)
+  local -21:9 limit: i32 (let)
+  local -19:13 afterOverhead: i32 (const)
+  local -17:15 afterName: i32 (const)
   local -7:13 nothing: i32 (const)
   callee -6:7 HpackTable.evictTo -> @nish.HpackTable.evictTo
   callee -1:5 HpackTable.evictTo -> @nish.HpackTable.evictTo
@@ -576,11 +575,11 @@ function HpackTable.add(this: HpackTable, name: u8[], value: u8[]): i32 -> @nish
   local +13:11 size: i32 (const)
   local +14:9 room: i32 (let)
   local +18:9 grown: i32 (let)
-function HpackTable.resize(this: HpackTable, maxSize: i32): void -> @nish.HpackTable.resize [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+function HpackTable.resize(this: HpackTable, maxSize: i32): boolean -> @nish.HpackTable.resize [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: maxSize
-  calls: nish.HpackTable.evictTo nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.HpackTable.evictTo
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.HpackTable.evictTo#0
   stackSites=0 stackLocals=0
   callee +1:5 HpackTable.evictTo -> @nish.HpackTable.evictTo
@@ -629,9 +628,9 @@ function HpackWork.take(this: HpackWork, length: i32): u8[] -> @nish.HpackWork.t
   local +10:11 made: u8[] (const)
   callee +11:5 hpackEmpty -> @nish.hpackEmpty
 function HpackDecoder.constructor(this: HpackDecoder, settingsLimit: i32, maxHeaderListSize: i32): void -> @nish.HpackDecoder.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxHeaderListSize settingsLimit
-  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish_alloc_struct nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish_alloc_struct
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:18 new HpackTable -> @nish.HpackTable.constructor
@@ -645,11 +644,10 @@ function HpackDecoder.working(this: HpackDecoder): HpackWork -> @nish.HpackDecod
   local -5:11 work: HpackWork | null (const)
   local -1:11 made: HpackWork (const)
   callee -1:29 new HpackWork -> @nish.HpackWork.constructor
-function HpackDecoder.setSettingsLimit(this: HpackDecoder, limit: i32): void -> @nish.HpackDecoder.setSettingsLimit [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+function HpackDecoder.setSettingsLimit(this: HpackDecoder, limit: i32): boolean -> @nish.HpackDecoder.setSettingsLimit [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: limit
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HpackDecoder.appendNameAt(this: HpackDecoder, index: i32, out: u8[]): void -> @nish.HpackDecoder.appendNameAt [exported method]
@@ -730,7 +728,7 @@ function HpackDecoder.clear(this: HpackDecoder): void -> @nish.HpackDecoder.clea
   callee -4:7 hpackGiveBack -> @nish.hpackGiveBack
   local -2:11 neverIndexed: boolean[] (const)
 function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32): i32 -> @nish.HpackDecoder.decode [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
   calls: nish.HpackCursor.reset nish.HpackDecoder.clear nish.HpackDecoder.decodeFields nish.HpackDecoder.working
@@ -745,7 +743,7 @@ function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32
   callee -2:25 HpackDecoder.decodeFields -> @nish.HpackDecoder.decodeFields
   callee +1:7 HpackDecoder.clear -> @nish.HpackDecoder.clear
 function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @nish.HpackDecoder.decodeFields [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.HpackDecoder.appendNameAt nish.HpackDecoder.appendValueAt nish.HpackDecoder.copyOf nish.HpackDecoder.countCopied nish.HpackDecoder.hasIndex nish.HpackDecoder.nameLengthAt nish.HpackDecoder.sizeAt nish.HpackDecoder.working nish.HpackTable.add nish.HpackTable.evictTo nish.HpackTable.resize nish.HpackWork.take nish.hpackAppend nish.hpackDecodeInteger nish.hpackDecodeString nish.hpackEmpty nish.hpackRepresentationOf nish_array_grow
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.sizeAt#0 nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.working#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.working#0 nish.HpackDecoder.appendValueAt#0 nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.working#0 nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.copyOf#0 nish.HpackDecoder.countCopied#0
@@ -839,22 +837,21 @@ function hpackGiveBack(work: HpackWork, list: u8[][]): void -> @nish.hpackGiveBa
   callee +1:15 HpackWork.classOf -> @nish.HpackWork.classOf
   callee +2:5 hpackEmpty -> @nish.hpackEmpty
 function HpackEncoder.constructor(this: HpackEncoder, maxSize: i32): void -> @nish.HpackEncoder.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxSize
-  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish.HpackTable.resize nish_alloc_struct
+  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish_alloc_struct
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:18 new HpackTable -> @nish.HpackTable.constructor
-  callee +1:5 HpackTable.resize -> @nish.HpackTable.resize
-  callee +2:20 new HpackHuffman -> @nish.HpackHuffman.constructor
-function HpackEncoder.setMaxTableSize(this: HpackEncoder, maxSize: i32): void -> @nish.HpackEncoder.setMaxTableSize [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  callee +1:20 new HpackHuffman -> @nish.HpackHuffman.constructor
+function HpackEncoder.setMaxTableSize(this: HpackEncoder, maxSize: i32): boolean -> @nish.HpackEncoder.setMaxTableSize [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: maxSize
   calls: nish.HpackTable.resize
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +2:5 HpackTable.resize -> @nish.HpackTable.resize
+  callee -4:10 HpackTable.resize -> @nish.HpackTable.resize
 function HpackEncoder.findField(this: HpackEncoder, first: i32, name: u8[], value: u8[]): i32 -> @nish.HpackEncoder.findField [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: first
@@ -887,23 +884,23 @@ function HpackEncoder.findDynamicName(this: HpackEncoder, name: u8[]): i32 -> @n
   callee +2:11 hpackSameAsWindow -> @nish.hpackSameAsWindow
   callee +2:53 HpackTable.nameStart -> @nish.HpackTable.nameStart
   callee +2:78 HpackTable.nameLength -> @nish.HpackTable.nameLength
-function HpackEncoder.encodeField(this: HpackEncoder, out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): void -> @nish.HpackEncoder.encodeField [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function HpackEncoder.encodeField(this: HpackEncoder, out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): boolean -> @nish.HpackEncoder.encodeField [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: huffman indexing
-  calls: nish.HpackEncoder.findDynamicName nish.HpackEncoder.findField nish.HpackTable.add nish.appendInteger nish.appendLiteral nish.hpackEncodeInteger nish.staticNamed nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.HpackEncoder.findDynamicName nish.HpackEncoder.findField nish.HpackTable.add nish.appendInteger nish.appendLiteral nish.staticNamed
   pointer this: size=24 writesThrough=true captured=false passedTo=nish.HpackEncoder.findField#0 nish.HpackEncoder.findDynamicName#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendLiteral#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.appendInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendInteger#0 nish.appendLiteral#1
   pointer name: size=0 writesThrough=false captured=false passedTo=nish.staticNamed#0 nish.HpackEncoder.findField#2 nish.HpackEncoder.findDynamicName#1 nish.appendLiteral#3 nish.HpackTable.add#1
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.HpackEncoder.findField#3 nish.appendLiteral#4 nish.HpackTable.add#2
   stackSites=0 stackLocals=0
-  callee -3:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  callee -1:7 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  callee -3:9 appendInteger -> @nish.appendInteger
+  callee -1:7 appendInteger -> @nish.appendInteger
   local +2:11 named: i32 (const)
   callee +2:24 staticNamed -> @nish.staticNamed
   local +4:13 full: i32 (const)
   callee +4:25 HpackEncoder.findField -> @nish.HpackEncoder.findField
-  callee +6:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  callee +6:9 appendInteger -> @nish.appendInteger
   local +10:11 nameIndex: i32 (const)
   callee +10:48 HpackEncoder.findDynamicName -> @nish.HpackEncoder.findDynamicName
   callee +13:9 appendInteger -> @nish.appendInteger
@@ -1754,7 +1751,7 @@ function withinRange(value: i32, low: i32, high: i32): boolean -> @nish.withinRa
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function Http2ClientConnection.constructor(this: Http2ClientConnection, given: Http2ClientConfig): void -> @nish.Http2ClientConnection.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: given
   calls: llvm.smax.i32 nish.HpackDecoder.constructor nish.HpackHuffman.constructor nish.Http2ClientConfig.outOfRange nish.HttpFields.constructor nish.makeBuffer nish.makeRing nish_alloc_struct nish_array_grow nish_str_eq
   pointer this: size=280 writesThrough=true captured=false
@@ -2068,7 +2065,7 @@ function Http2ClientConnection.drain(this: Http2ClientConnection): i32 -> @nish.
   callee -4:9 Http2ClientConnection.release -> @nish.Http2ClientConnection.release
   callee -3:16 Http2ClientConnection.resetEvent -> @nish.Http2ClientConnection.resetEvent
 function Http2ClientConnection.next(this: Http2ClientConnection): i32 -> @nish.Http2ClientConnection.next [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2ClientConnection.drain nish.Http2ClientConnection.fail nish.Http2ClientConnection.handleFrame nish.Http2ClientConnection.room nish.http2TryParseFrame nish.http2TryReadHeader
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.drain#0 nish.Http2ClientConnection.room#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.handleFrame#0
@@ -2089,7 +2086,7 @@ function Http2ClientConnection.next(this: Http2ClientConnection): i32 -> @nish.H
   local +4:13 event: i32 (const)
   callee +4:26 Http2ClientConnection.handleFrame -> @nish.Http2ClientConnection.handleFrame
 function Http2ClientConnection.handleFrame(this: Http2ClientConnection, f: Http2Frame): i32 -> @nish.Http2ClientConnection.handleFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2ClientConnection.fail nish.Http2ClientConnection.handleContinuation nish.Http2ClientConnection.handleData nish.Http2ClientConnection.handleGoaway nish.Http2ClientConnection.handleHeaders nish.Http2ClientConnection.handlePriority nish.Http2ClientConnection.handleRstStream nish.Http2ClientConnection.handleSettings nish.Http2ClientConnection.handleWindowUpdate nish.Http2ClientConnection.writeFrame nish.Http2Frame.has
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.handleData#0 nish.Http2ClientConnection.handleHeaders#0 nish.Http2ClientConnection.handlePriority#0 nish.Http2ClientConnection.handleRstStream#0 nish.Http2ClientConnection.handleSettings#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.writeFrame#0 nish.Http2ClientConnection.handleGoaway#0 nish.Http2ClientConnection.handleWindowUpdate#0 nish.Http2ClientConnection.handleContinuation#0
@@ -2186,7 +2183,7 @@ function Http2ClientConnection.gather(this: Http2ClientConnection, f: Http2Frame
   callee +21:10 tryCopyBytes -> @nish.tryCopyBytes
   callee +22:7 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
 function Http2ClientConnection.handleHeaders(this: Http2ClientConnection, f: Http2Frame): i32 -> @nish.Http2ClientConnection.handleHeaders [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2ClientConnection.handleContinuation nish.Http2Frame.has
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.handleContinuation#0
@@ -2195,7 +2192,7 @@ function Http2ClientConnection.handleHeaders(this: Http2ClientConnection, f: Htt
   callee +1:27 Http2Frame.has -> @nish.Http2Frame.has
   callee +5:12 Http2ClientConnection.handleContinuation -> @nish.Http2ClientConnection.handleContinuation
 function Http2ClientConnection.handleContinuation(this: Http2ClientConnection, f: Http2Frame): i32 -> @nish.Http2ClientConnection.handleContinuation [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2ClientConnection.fail
   calls: nish.Http2ClientConnection.endBlock nish.Http2ClientConnection.fail nish.Http2ClientConnection.gather nish.Http2Frame.has
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.gather#0 nish.Http2ClientConnection.endBlock#0
@@ -2206,7 +2203,7 @@ function Http2ClientConnection.handleContinuation(this: Http2ClientConnection, f
   callee +5:12 Http2Frame.has -> @nish.Http2Frame.has
   callee +5:41 Http2ClientConnection.endBlock -> @nish.Http2ClientConnection.endBlock
 function Http2ClientConnection.endBlock(this: Http2ClientConnection): i32 -> @nish.Http2ClientConnection.endBlock [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HpackDecoder.decode nish.Http2ClientConnection.fail nish.Http2ClientConnection.find nish.Http2ClientConnection.isIdle nish.Http2ClientConnection.response nish.Http2ClientConnection.streamError nish.Http2ClientConnection.trailers nish.Http2ClientConnection.wasClosed nish.HttpFields.clear
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.find#0 nish.Http2ClientConnection.isIdle#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.wasClosed#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.streamError#0 nish.Http2ClientConnection.streamError#0 nish.Http2ClientConnection.streamError#0 nish.Http2ClientConnection.trailers#0 nish.Http2ClientConnection.response#0
@@ -2289,7 +2286,7 @@ function Http2ClientConnection.handleRstStream(this: Http2ClientConnection, f: H
   callee +8:57 Http2ClientConnection.chargeReset -> @nish.Http2ClientConnection.chargeReset
   callee +12:12 Http2ClientConnection.resetEvent -> @nish.Http2ClientConnection.resetEvent
 function Http2ClientConnection.handleSettings(this: Http2ClientConnection, f: Http2Frame): i32 -> @nish.Http2ClientConnection.handleSettings [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: llvm.smax.i64 nish.Http2ClientConnection.applyOwnSettings nish.Http2ClientConnection.applyWindow nish.Http2ClientConnection.fail nish.Http2ClientConnection.windowPassesMax nish.Http2ClientConnection.writeHeader nish.Http2Frame.has nish.http2SettingCount nish.http2SettingError nish.http2SettingId nish.http2SettingValue
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.applyOwnSettings#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.windowPassesMax#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.writeHeader#0 nish.Http2ClientConnection.applyWindow#0
@@ -2317,18 +2314,17 @@ function Http2ClientConnection.handleSettings(this: Http2ClientConnection, f: Ht
   local +15:9 opened: boolean (let)
   callee +15:27 Http2ClientConnection.applyWindow -> @nish.Http2ClientConnection.applyWindow
 function Http2ClientConnection.applyOwnSettings(this: Http2ClientConnection): void -> @nish.Http2ClientConnection.applyOwnSettings [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HpackDecoder.setSettingsLimit nish.addHeld nish.subtractHeld
   pointer this: size=280 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +2:11 tableSize: i32 (const)
-  callee +4:7 HpackDecoder.setSettingsLimit -> @nish.HpackDecoder.setSettingsLimit
-  local +6:11 window: i64 (const)
-  local +7:11 delta: i64 (const)
-  callee +7:24 subtractHeld -> @nish.subtractHeld
-  local +9:16 s: Http2ClientStream (const)
-  callee +11:22 addHeld -> @nish.addHeld
+  callee +2:5 HpackDecoder.setSettingsLimit -> @nish.HpackDecoder.setSettingsLimit
+  local +3:11 window: i64 (const)
+  local +4:11 delta: i64 (const)
+  callee +4:24 subtractHeld -> @nish.subtractHeld
+  local +6:16 s: Http2ClientStream (const)
+  callee +8:22 addHeld -> @nish.addHeld
 function Http2ClientConnection.growSend(this: Http2ClientConnection, s: Http2ClientStream, delta: i64): boolean -> @nish.Http2ClientConnection.growSend [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

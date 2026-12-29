@@ -55,6 +55,13 @@
  * program's mistake, not the peer's, answered before anything is read, so the
  * decoder is not spent by it. The Huffman functions answer it too.
  *
+ * **Nothing here panics.** A prefix, a size or an indexing mode out of range
+ * is the program's mistake too: `hpackEncodeInteger`, `resize`,
+ * `setMaxTableSize`, `setSettingsLimit` and `encodeField` answer false with
+ * nothing changed, and `hpackDecodeInteger` answers `HPACK_ERR_ARGUMENT`. A
+ * constructor cannot answer, so one given a negative limit makes a refused
+ * codec: its `decode` answers `HPACK_ERR_ARGUMENT`, its `encodeField` false.
+ *
  * **The encoder's choices are the caller's.** Huffman or not is a per-field
  * argument, as is the representation: incremental indexing, without
  * indexing, or never indexed. A field the caller marks never indexed is always
@@ -137,6 +144,13 @@ export const HPACK_ERR_COPY_BUDGET: i32 = -9
  * it was, not spent.
  */
 export const HPACK_ERR_WINDOW: i32 = -10
+
+/**
+ * A number out of range the program chose, not the peer: a prefix outside 1 to
+ * 8 bits, or a negative limit an `HpackDecoder` was made with, which every
+ * `decode` of that decoder then answers.
+ */
+export const HPACK_ERR_ARGUMENT: i32 = -11
 
 /** What `hpackHuffmanLength` answers for a coded length that does not fit `i32`, or a code cut short. */
 const HPACK_HUFFMAN_TOO_LONG: i32 = 2147483647
@@ -879,24 +893,26 @@ export class HpackCursor {
 /**
  * Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the
  * first byte's high bits being `flags` (the representation's pattern).
- * A negative value, or a prefix outside 1 to 8 bits, panics: both are the
- * program's choice.
+ * A negative value, or a prefix outside 1 to 8 bits, appends nothing and
+ * answers false: both are the program's choice.
  * @param out Where the integer's bytes go, appended after what it holds: one byte when `value` fits the
  *   prefix, else the prefix byte and one to five continuation bytes.
  * @param flags The first byte's bits above the prefix; it must leave the low `prefixBits` bits clear, since
  *   they are or-ed with it.
  * @param prefixBits How many low bits of the first byte the integer starts in, 1 to 8.
  * @param value The integer, 0 to 2^31 - 1.
+ * @returns Whether the integer was appended.
  */
-export const hpackEncodeInteger = (out: u8[], flags: i32, prefixBits: i32, value: i32): void => {
+export const hpackEncodeInteger = (out: u8[], flags: i32, prefixBits: i32, value: i32): boolean => {
   if (prefixBits < 1 || prefixBits > 8 || value < 0) {
-    panic(`hpackEncodeInteger: a value of ${value} with a ${prefixBits}-bit prefix, outside 1 to 8`)
+    return false
   }
   // The prefix is 1 to 8 bits, so the highest value it holds is 1 to 255.
   appendInteger(out, flags, toI32(255) >> (8 - prefixBits), value)
+  return true
 }
 
-/** `hpackEncodeInteger` for a prefix whose highest value is `max` and a `value` known to be at least 0; it cannot panic. */
+/** `hpackEncodeInteger` for a prefix whose highest value is `max` and a `value` known to be at least 0. */
 const appendInteger = (out: u8[], flags: i32, max: i32, value: i32): void => {
   if (value < max) {
     out.push(toU8(flags | value))
@@ -920,7 +936,7 @@ const appendInteger = (out: u8[], flags: i32, max: i32, value: i32): void => {
  * Reads a §5.1 integer whose prefix is the low `prefixBits` bits of the byte at
  * the cursor, and answers it, or `HPACK_ERR_TRUNCATED` or
  * `HPACK_ERR_INTEGER_OVERFLOW`, both negative. A prefix outside 1 to 8 bits
- * panics, as it does for `hpackEncodeInteger`.
+ * answers `HPACK_ERR_ARGUMENT`, also negative, and reads nothing.
  *
  * An `i32` needs at most five continuation bytes after a full prefix, so a
  * sixth is refused even when its bits are zero; otherwise a run of `0x80`
@@ -929,11 +945,12 @@ const appendInteger = (out: u8[], flags: i32, max: i32, value: i32): void => {
  * @param prefixBits How many low bits of the first byte hold the prefix, 1 to 8; the bits above are not read.
  * @returns The integer, 0 to 2^31 - 1; `HPACK_ERR_TRUNCATED` when the cursor has no byte left before the
  *   integer ends, at the first byte or at a continuation byte; `HPACK_ERR_INTEGER_OVERFLOW` when the value
- *   passes 2^31 - 1, or when the fifth continuation byte still has its continuation bit set.
+ *   passes 2^31 - 1, or when the fifth continuation byte still has its continuation bit set;
+ *   `HPACK_ERR_ARGUMENT`, the cursor not moved, for a prefix outside 1 to 8 bits.
  */
 export const hpackDecodeInteger = (c: HpackCursor, prefixBits: i32): i32 => {
   if (prefixBits < 1 || prefixBits > 8) {
-    panic(`hpackDecodeInteger: a ${prefixBits}-bit prefix, outside 1 to 8`)
+    return HPACK_ERR_ARGUMENT
   }
   // A position outside the buffer is a cursor whose public `pos` a caller moved; it has nothing to read.
   const buf: u8[] = c.buf
@@ -1119,17 +1136,18 @@ export class HpackTable {
    * The table's size as §4.1 counts it, in octets: every entry's name and value plus 32; at most `maxSize`.
    */
   size: i32
-  /** The most `size` may be, in octets (§4.2); set by the constructor and `resize`. */
+  /**
+   * The most `size` may be, in octets (§4.2); set by the constructor and `resize`. Negative only in a
+   * refused table, one made with a negative maximum and not resized since, which holds no entry.
+   */
   maxSize: i32
 
   /**
    * An empty table.
-   * @param maxSize The most its size may be, in octets as §4.1 counts them; a negative one panics.
+   * @param maxSize The most its size may be, in octets as §4.1 counts them; a negative one makes a refused
+   *   table, whose `add` answers -1 until `resize` gives it a size.
    */
   constructor(maxSize: i32) {
-    if (maxSize < 0) {
-      panic(`HpackTable: a maximum size of ${maxSize}`)
-    }
     this.bytes = []
     this.entries = []
     this.first = 0
@@ -1357,7 +1375,7 @@ export class HpackTable {
    * @param value The entry's value; copied in, not kept.
    * @returns How many octets it pushed into `bytes`, the name's and the value's together: 0 when the entry
    *   was larger than `maxSize` and the table was emptied instead, and also for an added entry whose name
-   *   and value are both empty.
+   *   and value are both empty; -1 for a refused table, one whose `maxSize` is negative.
    */
   add(name: u8[], value: u8[]): i32 {
     // `limit` is `maxSize` less the cost, taken one ordered difference at a time; the entry does not fit
@@ -1376,6 +1394,9 @@ export class HpackTable {
       }
     }
     if (limit < 0) {
+      if (max < 0) {
+        return -1
+      }
       const nothing: i32 = 0
       this.evictTo(nothing)
       return nothing
@@ -1411,14 +1432,16 @@ export class HpackTable {
 
   /**
    * Sets the maximum size, evicting what no longer fits (§4.3).
-   * @param maxSize The new maximum, in octets as §4.1 counts them; a negative one panics.
+   * @param maxSize The new maximum, in octets as §4.1 counts them.
+   * @returns Whether it was set: false, with nothing changed or evicted, for a negative one.
    */
-  resize(maxSize: i32): void {
+  resize(maxSize: i32): boolean {
     if (maxSize < 0) {
-      panic(`HpackTable.resize: a maximum size of ${maxSize}`)
+      return false
     }
     this.maxSize = maxSize
     this.evictTo(maxSize)
+    return true
   }
 }
 
@@ -1580,7 +1603,8 @@ export class HpackDecoder {
    */
   owedUpdate: i32
   /**
-   * The fatal error a decode met, which every later decode answers; 0 until then.
+   * The fatal error a decode met, or `HPACK_ERR_ARGUMENT` from the start for a decoder made with a
+   * negative limit; every later decode answers it. 0 until then.
    * @internal Cleared by `http2.ts` when a connection restarts; not for callers.
    */
   failed: i32
@@ -1613,27 +1637,18 @@ export class HpackDecoder {
 
   /**
    * A decoder with an empty table, holding no working storage until the first `decode`.
-   * @param settingsLimit The SETTINGS_HEADER_TABLE_SIZE in force, in octets; the table starts at it, and a
-   *   negative one panics.
+   * @param settingsLimit The SETTINGS_HEADER_TABLE_SIZE in force, in octets; the table starts at it.
+   *   When it is negative the decoder is refused: every `decode` answers `HPACK_ERR_ARGUMENT`.
    * @param maxHeaderListSize The header-list limit, in octets as RFC 9113 §6.5.2 counts them; a negative one
-   *   panics.
+   *   refuses the decoder as a negative `settingsLimit` does.
    */
   constructor(settingsLimit: i32, maxHeaderListSize: i32) {
-    // The table's own check is made here as well, so that a caller whose limit is known to be positive is
-    // known never to panic.
-    if (maxHeaderListSize < 0 || settingsLimit < 0) {
-      panic(
-        maxHeaderListSize < 0
-          ? `HpackDecoder: a header-list limit of ${maxHeaderListSize}`
-          : `HpackTable: a maximum size of ${settingsLimit}`
-      )
-    }
     this.table = new HpackTable(settingsLimit)
     this.huffman = new HpackHuffman()
     this.settingsLimit = settingsLimit
     this.maxHeaderListSize = maxHeaderListSize
     this.owedUpdate = -1
-    this.failed = 0
+    this.failed = maxHeaderListSize < 0 || settingsLimit < 0 ? HPACK_ERR_ARGUMENT : 0
     this.names = []
     this.values = []
     this.neverIndexed = []
@@ -1655,17 +1670,19 @@ export class HpackDecoder {
    * A limit below the table's current maximum obliges the peer's encoder to
    * begin its next block with an update to at most the smallest limit set
    * since its last one (§4.2); the decoder holds it to that.
-   * @param limit The acknowledged limit, in octets; a negative one panics. The table's own maximum does not
-   *   change until the peer's size update.
+   * @param limit The acknowledged limit, in octets. The table's own maximum does not change until the peer's
+   *   size update.
+   * @returns Whether the limit was taken: false, with nothing changed, for a negative one.
    */
-  setSettingsLimit(limit: i32): void {
+  setSettingsLimit(limit: i32): boolean {
     if (limit < 0) {
-      panic(`HpackDecoder.setSettingsLimit: a limit of ${limit}`)
+      return false
     }
     this.settingsLimit = limit
     if (limit < this.table.maxSize && (this.owedUpdate < 0 || limit < this.owedUpdate)) {
       this.owedUpdate = limit
     }
+    return true
   }
 
   /** Appends the name at static or dynamic index `index`, which must be in range, to `out`. */
@@ -1752,7 +1769,8 @@ export class HpackDecoder {
    * @returns `HPACK_OK`; `HPACK_LIST_TOO_LARGE` when the list passed `maxHeaderListSize`; or one of
    *   `HPACK_ERR_TRUNCATED`, `HPACK_ERR_INTEGER_OVERFLOW`, `HPACK_ERR_INDEX`, `HPACK_ERR_HUFFMAN_PADDING`,
    *   `HPACK_ERR_HUFFMAN_EOS`, `HPACK_ERR_TABLE_SIZE`, `HPACK_ERR_SIZE_UPDATE_POSITION`,
-   *   `HPACK_ERR_SIZE_UPDATE_MISSING` or `HPACK_ERR_COPY_BUDGET`, which every later call answers again; or
+   *   `HPACK_ERR_SIZE_UPDATE_MISSING` or `HPACK_ERR_COPY_BUDGET`, which every later call answers again;
+   *   `HPACK_ERR_ARGUMENT`, reading nothing, from a decoder made with a negative limit; or
    *   `HPACK_ERR_WINDOW`, reading nothing, the fields cleared and the decoder not spent, when `off` or `len`
    *   is negative or the window runs past `block.length`.
    */
@@ -1982,23 +2000,22 @@ export class HpackEncoder {
   /** @internal Read by `http2.ts` to size a field's strings with `hpackHuffmanLength`; not for callers. */
   huffman: HpackHuffman
   /**
-   * The smallest size set since the last block, or -1 when no update is owed.
+   * The smallest size set since the last block, or -1 when no update is owed. An encoder made with a
+   * negative size owes one from the start, so that `encodeField` looks at the table's size only when an
+   * update is owed.
    * @internal Cleared by `http2.ts` when a connection restarts; not for callers.
    */
   owedMinimum: i32
 
   /**
    * An encoder with an empty table, owing no size update.
-   * @param maxSize The table's maximum size, in octets, which both ends already agree on; a negative one
-   *   panics.
+   * @param maxSize The table's maximum size, in octets, which both ends already agree on. When it is
+   *   negative the encoder is refused: `encodeField` answers false until `setMaxTableSize` gives it a size.
    */
   constructor(maxSize: i32) {
-    // `resize` holds the check: a table built from an unchecked `maxSize` would keep the table constructor's
-    // panic live for every caller of either constructor, a decoder with proven sizes included.
-    this.table = new HpackTable(0)
-    this.table.resize(maxSize)
+    this.table = new HpackTable(maxSize)
     this.huffman = new HpackHuffman()
-    this.owedMinimum = -1
+    this.owedMinimum = maxSize < 0 ? 0 : -1
   }
 
   /**
@@ -2007,13 +2024,17 @@ export class HpackEncoder {
    * the caller's to keep. Call it between blocks: the next `encodeField`
    * begins with the update, or with two when the size went down and then up
    * again, the smallest first (§4.2).
-   * @param maxSize The new maximum, in octets; a negative one panics.
+   * @param maxSize The new maximum, in octets.
+   * @returns Whether it was set: false, with nothing changed and no update owed for it, for a negative one.
    */
-  setMaxTableSize(maxSize: i32): void {
+  setMaxTableSize(maxSize: i32): boolean {
+    if (!this.table.resize(maxSize)) {
+      return false
+    }
     if (this.owedMinimum < 0 || maxSize < this.owedMinimum) {
       this.owedMinimum = maxSize
     }
-    this.table.resize(maxSize)
+    return true
   }
 
   /**
@@ -2059,30 +2080,35 @@ export class HpackEncoder {
    * Appends one field to the block in `out`: by index when a table holds it
    * and `indexing` is not `HPACK_INDEX_NEVER`, else as a literal of the kind
    * `indexing` names, its name by index when a table has it and its strings
-   * Huffman-coded when `huffman` is true. Any other `indexing` panics.
+   * Huffman-coded when `huffman` is true.
    * @param out The block being built; the field, after any size update owed, is appended to it.
    * @param name The field's name; read, and copied into the table under incremental indexing, not kept.
    * @param value The field's value, treated as `name` is.
    * @param indexing `HPACK_INDEX_INCREMENTAL`, `HPACK_INDEX_WITHOUT` or `HPACK_INDEX_NEVER`.
    * @param huffman Whether a literal's strings are Huffman-coded; a field sent by index ignores it.
+   * @returns Whether the field was appended: false, with `out` and the table as they were, for any other
+   *   `indexing` and for an encoder made with a negative size.
    */
-  encodeField(out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): void {
+  encodeField(out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): boolean {
     if (indexing < HPACK_INDEX_INCREMENTAL || indexing > HPACK_INDEX_NEVER) {
-      panic(`HpackEncoder.encodeField: an indexing mode of ${indexing}`)
+      return false
     }
     if (this.owedMinimum >= 0) {
-      if (this.owedMinimum < this.table.maxSize) {
-        hpackEncodeInteger(out, 32, 5, this.owedMinimum)
+      if (this.table.maxSize < 0) {
+        return false
       }
-      hpackEncodeInteger(out, 32, 5, this.table.maxSize)
+      if (this.owedMinimum < this.table.maxSize) {
+        appendInteger(out, 32, 31, this.owedMinimum)
+      }
+      appendInteger(out, 32, 31, this.table.maxSize)
       this.owedMinimum = -1
     }
     const named: i32 = staticNamed(name)
     if (indexing !== HPACK_INDEX_NEVER) {
       const full: i32 = this.findField(named, name, value)
       if (full > 0) {
-        hpackEncodeInteger(out, 128, 7, full)
-        return
+        appendInteger(out, 128, 127, full)
+        return true
       }
     }
     const nameIndex: i32 = named > 0 ? named : this.findDynamicName(name)
@@ -2100,6 +2126,7 @@ export class HpackEncoder {
     if (indexing === HPACK_INDEX_INCREMENTAL) {
       this.table.add(name, value)
     }
+    return true
   }
 }
 

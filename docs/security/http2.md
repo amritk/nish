@@ -230,8 +230,7 @@ answers. The explicit panics that remain are the argument checks above: the
 window and stream checks and the eleven writers' range checks of
 `http2-frame.ts`; `http2CheckWindow`, `http2CheckCap` and
 `Http2Connection.received` (a count its carrier's read could not have
-written); and HPACK's integer codec, table and decoder constructors, `HpackTable.resize`, `HpackDecoder.setSettingsLimit` and
-`HpackEncoder.encodeField`. Each is a kept entry, with its reason, in
+written). Each is a kept entry, with its reason, in
 `tests/std-panics.json`, so a new site in any of the four fails
 `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`
 and a kept one that goes fails
@@ -253,7 +252,22 @@ start empty, its first read `HPACK_ERR_TRUNCATED`
 `link/net_hpack_bad_huffman_window: exits with 0 and stdout matches expected.out`,
 the second of which hands each Huffman function and a cursor a window past
 its one byte and prints each answer; with a guard removed, its line changes
-or the read past the buffer panics). A malformed header block is a
+or the read past the buffer panics).
+
+HPACK's checks on the numbers the program chooses answer too, since the
+examples-strict work: `hpack.ts` has no panic site left. `hpackEncodeInteger`,
+`HpackEncoder.encodeField`, `setMaxTableSize`, `setSettingsLimit` and
+`HpackTable.resize` answer false with nothing changed for a prefix, mode or
+size out of range, and `hpackDecodeInteger` answers `HPACK_ERR_ARGUMENT` (-11)
+with the cursor not moved. A codec made with a negative limit is refused, not
+clamped: `decode` answers `HPACK_ERR_ARGUMENT` every time, `encodeField` false
+and `HpackTable.add` -1
+(`link/net_hpack_bad_indexing`, `link/net_hpack_bad_prefix_decode`,
+`link/net_hpack_bad_prefix_encode` and the five `link/net_hpack_negative_*`
+cases, each of which prints the answer, what stayed the same, and the next
+valid call).
+
+A malformed header block is a
 handled error, whatever its fault: eight of them, each the code RFC 7541
 names, leave the decoder answering that code again and a fresh decoder
 decoding
