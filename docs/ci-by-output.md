@@ -6,16 +6,22 @@ The measurements behind [the plan](../.claude/plans/ci-by-output.plan.md): one h
 
 The baseline: what CI cost before any stage of the plan, over eight whole UTC
 days. The command prints it, and a later period is compared by changing the
-dates:
+dates and the file:
 
 ```sh
-node scripts/ci-cost.mjs --since 2026-12-21 --until 2026-12-29
+node scripts/ci-cost.mjs --since 2026-12-21 --until 2026-12-29 --record ci-baseline.jsonl
 ```
+
+These eight days take more than 5,867 requests, one or more for each run, and
+GitHub takes 5,000 an hour from an ordinary token. The command stops when they
+are spent, prints no figure and exits 1. Run the same command again an hour
+later: it goes on from the file, and it is done when it exits 0.
 
 It was read from the Actions API on 29 December at 01:12 UTC, with no page
 missing and no run still going. The figures are counts over every run of the
 period, not samples. The comment at the head of the script says what each one
-counts.
+counts, the shares in failed and cancelled runs and the 90th percentile (p90)
+among them.
 
 | Per merged pull request | Figure |
 | --- | ---: |
@@ -41,7 +47,9 @@ Jobs cancelled before a machine took them, so with no wait below: 3539.
 
 The plan was written from an earlier count: 311 merges, about 12 machine hours
 and 3.7 CI runs each, and 40% of pull-request CI hours in failed or cancelled
-runs. This table finds 353 merges, 11.5 hours and 3.8 runs each, and 36.7%.
+runs. This table finds 353 merges, 3.8 CI runs each, and 36.7%, with a mean of
+11.5 machine hours a merge and a median of 7.9. The plan does not say whether its
+12 hours are a mean or a median, or how it counted its merges.
 Compare a later report with this table, because the same script made both.
 
 The jobs that failed five times or more, or took 50 machine hours or more. The

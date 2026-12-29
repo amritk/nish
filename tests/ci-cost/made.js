@@ -9,6 +9,13 @@ import { snakeKeys } from "../suite/harness.js"
 export const REPO = "amritk/nish"
 export const PERIOD = ["--since", "2026-01-05T10:00:00Z", "--until", "2026-01-05T12:00:00Z"]
 
+/** The first line of the recording of `period`, which was started at `started`. */
+export const header = ([, since, , until] = PERIOD, started = "2026-01-06T00:00:00Z") => ({
+  started,
+  since,
+  until,
+})
+
 const CI = ".github/workflows/ci.yml"
 const on = (time) => `2026-01-05T${time}Z`
 
@@ -33,8 +40,12 @@ export const run = (
     createdAt: on(created),
   })
 
+/** How many jobs were made, for an id that no other row has, a kept job's repeat included. */
+let made = 0
+
 export const job = (name, attempt, conclusion, runner, [queued, start, end]) =>
   snakeKeys({
+    id: ++made,
     name,
     runAttempt: attempt,
     conclusion,

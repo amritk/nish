@@ -6,15 +6,24 @@
  *
  *     node scripts/ci-cost.mjs --since 7d
  *     node scripts/ci-cost.mjs --since 2026-12-21 --until 2026-12-29 --json
- *     node scripts/ci-cost.mjs --since 7d --record ci.jsonl   # keep every answer, and resume from them
- *     node scripts/ci-cost.mjs --since 2026-12-27T15:00:00Z --until 2026-12-27T17:00:00Z --replay ci.jsonl
+ *     node scripts/ci-cost.mjs --since 7d --record ci.jsonl   # again, to go on where it stopped
+ *     node scripts/ci-cost.mjs --since 7d --replay ci.jsonl   # the same report, without the network
  *
- * `--since` and `--until` take a UTC date, an ISO time or an age (`36h`, `7d`),
- * and `--until` (now when it is left out) is not itself in the period.
- * `--record` appends each answer to the file and asks only for what the file
- * does not have, so a long read that was cut short starts where it stopped. An
- * answer about a run that was still going is as old as the file. `--replay`
- * reads the file alone and never the network.
+ * `--since` and `--until` take a UTC date, an ISO time or an age (`36h`, `7d`).
+ * `--until` is not itself in the period, and is the moment of reading when it is
+ * left out or later than that.
+ *
+ * **A long period needs `--record`.** Each run costs one request, and GitHub
+ * takes 5,000 an hour from an ordinary token, which is about a week of this
+ * repository. When they are spent the script stops, and the same command goes on
+ * from the file once the hour is over, as often as it takes.
+ *
+ * A recording is of one period, read as if at the moment it was started: `7d`
+ * counts back from then however often it is resumed, so what is asked for later
+ * is about the same runs and merges as what the file has. A list is recorded
+ * when all its pages are there and agree with their count, so no list is half
+ * old and half new. A run that was still going stays so in the file. Another
+ * period, or a later week, needs another file.
  *
  * **Why it refuses instead of estimating.** A low number looks like a good
  * week. `gh api --paginate` can stop after a page without an error, and a query
@@ -30,15 +39,25 @@
  *   repeat a second time, and those are counted once.
  * - Machine time is from a job's start to its end, on a machine of any size. A
  *   skipped job took no machine. A job still running is left out, and counted.
+ * - A run's failed or cancelled minutes are all its minutes, when its last
+ *   attempt failed (or timed out) or was cancelled. A run that failed and then
+ *   passed when it was repeated is in neither share.
  * - A pull request's own runs are the ones on its branch from the moment it was
- *   opened to its merge, including those from before the period.
+ *   opened to its merge, including those from before the period. A fork that is
+ *   deleted has lost its name, so two of them with one branch name are not told
+ *   apart.
+ * - "All machine minutes, divided by merges" is every run of the period, on
+ *   `main`, for unmerged pull requests and on schedules too, over its merges.
  * - Queue wait is from the moment a job could start (its `needs` were done) to
  *   its start, under the UTC hour it began to wait in.
+ * - The 90th percentile (p90) is the least value that 90% of them do not pass.
+ * - The most machines at once is the most jobs of the period's runs between
+ *   their start and end at one moment, and the first such moment.
  */
 import { execFile } from "node:child_process"
 import fs from "node:fs"
 import { setTimeout as pause } from "node:timers/promises"
-import { parseArgs, promisify } from "node:util"
+import { isDeepStrictEqual, parseArgs, promisify } from "node:util"
 
 const USAGE =
   "usage: node scripts/ci-cost.mjs --since <7d|date> [--until <date>] [--json] [--record <file> | --replay <file>]"
@@ -63,9 +82,12 @@ const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z")
 const timeOf = (text, present) => {
   const age = /^(\d+)([hd])$/.exec(text)
   if (age !== null) {
-    return present - Number(age[1]) * (age[2] === "h" ? HOUR : 24 * HOUR)
+    const time = present - Number(age[1]) * (age[2] === "h" ? HOUR : 24 * HOUR)
+    return time < 0 ? Number.NaN : time
   }
-  return /^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(text) ? Date.parse(text) : Number.NaN
+  const time = /^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(text) ? Date.parse(text) : Number.NaN
+  // `Date.parse` takes 30 February for 2 March.
+  return time >= 0 && iso(time).startsWith(text.slice(0, 10)) ? time : Number.NaN
 }
 
 // ---- Reading ---------------------------------------------------------------
@@ -73,7 +95,7 @@ const timeOf = (text, present) => {
 /** The fields the report reads of each kind of row, which is all a recording keeps. */
 const KEPT = {
   runs: "id path event status conclusion head_branch head_repository.full_name created_at",
-  jobs: "name run_attempt conclusion runner_id created_at started_at completed_at",
+  jobs: "id name run_attempt conclusion runner_id created_at started_at completed_at",
   pulls: "number created_at updated_at merged_at head.ref head.repo.full_name",
 }
 
@@ -115,7 +137,37 @@ const askGitHub = async (request) => {
     maxBuffer: 1 << 28,
     timeout: MINUTE,
   })
-  return trim(JSON.parse(stdout))
+  const answer = JSON.parse(stdout)
+  if (answer.incomplete_results) {
+    throw new Error("the search stopped before its end, so its count is low")
+  }
+  return trim(answer)
+}
+
+/**
+ * The first line of a recording, which says what it is of, its answers, and its
+ * length in bytes. A line holds one whole list, so what an interrupted write
+ * leaves, a last line with no end, is a list to ask for again and is not in
+ * that length.
+ */
+const readRecording = (file) => {
+  const text = fs.readFileSync(file, "utf8")
+  const whole = text.slice(0, text.lastIndexOf("\n") + 1)
+  const parsed = whole
+    .split("\n")
+    .slice(0, -1)
+    .map((line, i) => {
+      try {
+        return JSON.parse(line)
+      } catch (error) {
+        throw new Error(`${file}:${i + 1}: ${error.message}`)
+      }
+    })
+  const of = parsed.shift()
+  if (of?.started === undefined) {
+    throw new Error(`${file} is not a recording of this script`)
+  }
+  return { of, answers: parsed.flatMap(Object.entries), length: Buffer.byteLength(whole) }
 }
 
 /**
@@ -125,24 +177,22 @@ const askGitHub = async (request) => {
  */
 class Reader {
   missing = []
-  #answers = new Map()
+  #answers
   #offline
   #record
+  #spent = false
 
-  constructor({ record, replay }) {
+  constructor({ record, replay }, answers) {
+    this.#answers = new Map(answers)
     this.#offline = replay !== undefined
     this.#record = record
-    const file = replay ?? record
-    if (file !== undefined && (this.#offline || fs.existsSync(file))) {
-      for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
-        const { request, answer } = JSON.parse(line)
-        this.#answers.set(request, answer)
-      }
-    }
   }
 
-  /** The answer to `request`, or null with the request added to `missing`. */
-  async ask(request) {
+  /**
+   * The answer to `request`, or null with the reason in `missing`. One that
+   * GitHub gave joins `pages`, for `#keep` once the list it is part of is whole.
+   */
+  async ask(request, pages) {
     const known = this.#answers.get(request)
     if (known !== undefined) {
       return known
@@ -151,63 +201,92 @@ class Reader {
       this.missing.push(`${request}: not in the recording`)
       return null
     }
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; !this.#spent; attempt++) {
       try {
         const answer = await askGitHub(request)
-        if (this.#record !== undefined) {
-          fs.appendFileSync(this.#record, `${JSON.stringify({ request, answer })}\n`)
-        }
+        pages.push([request, answer])
         return answer
       } catch (error) {
-        if (attempt === RETRY.length) {
-          this.missing.push(`${request}: ${(error.stderr || error.message).trim()}`)
+        const why = (error.stderr || error.message).trim()
+        // A search has a limit of its own, which is over in a minute.
+        if (why.includes("API rate limit exceeded") && !request.startsWith("search/")) {
+          this.#stop(why)
+        } else if (attempt === RETRY.length) {
+          this.missing.push(`${request}: ${why}`)
           return null
+        } else {
+          await pause(RETRY[attempt])
         }
-        await pause(RETRY[attempt])
       }
+    }
+    return null
+  }
+
+  /** Asks for nothing more: the hour's requests are spent, and each one left would only wait to be refused. */
+  #stop(why) {
+    if (!this.#spent) {
+      this.#spent = true
+      this.missing.push(
+        `all that was left when the hour's requests were spent (run it again in an hour, with --record): ${why}`
+      )
+    }
+  }
+
+  /** Records the answers of one list together, on one line. */
+  #keep(pages) {
+    if (this.#record !== undefined && pages.length > 0) {
+      fs.appendFileSync(this.#record, `${JSON.stringify(Object.fromEntries(pages))}\n`)
     }
   }
 
   /** Every row of the list `key` that `request` names, given its first page. */
-  async rest(request, key, first) {
-    const rows = [...first[key]]
-    for (let page = 2; rows.length < first.total_count; page++) {
-      const next = await this.ask(`${request}&page=${page}`)
+  async rest(request, key, first, pages) {
+    // By id, because a row that two pages repeat hides one that neither has.
+    const rows = new Map(first[key].map((row) => [row.id, row]))
+    for (let page = 2; rows.size < first.total_count; page++) {
+      const next = await this.ask(`${request}&page=${page}`, pages)
       if (next === null) {
-        return rows
+        return []
       }
-      if (next[key].length === 0) {
-        this.missing.push(`${request}: ${rows.length} rows of ${first.total_count}`)
-        return rows
+      const before = rows.size
+      for (const row of next[key]) {
+        rows.set(row.id, row)
       }
-      rows.push(...next[key])
+      if (rows.size === before) {
+        this.missing.push(`${request}: ${rows.size} rows of ${first.total_count}`)
+        return []
+      }
     }
-    return rows
+    this.#keep(pages)
+    return [...rows.values()]
   }
 
   /** The runs created from `from` up to `to`, in halves when there are too many to list. */
   async runs(from, to, query = "") {
     const request = `repos/${REPO}/actions/runs?${query}created=${iso(from)}..${iso(to - SECOND)}&per_page=${PAGE}`
-    const first = await this.ask(`${request}&page=1`)
+    const pages = []
+    const first = await this.ask(`${request}&page=1`, pages)
     if (first === null) {
       return []
     }
     if (first.total_count <= LISTED) {
-      return this.rest(request, "workflow_runs", first)
+      return this.rest(request, "workflow_runs", first, pages)
     }
     const middle = from + Math.floor((to - from) / 2 / SECOND) * SECOND
     if (middle === from) {
       this.missing.push(`${request}: ${first.total_count} runs in one second, and ${LISTED} can be listed`)
       return []
     }
+    this.#keep(pages)
     return [...(await this.runs(from, middle, query)), ...(await this.runs(middle, to, query))]
   }
 
   /** The jobs of every attempt of the run `id`. */
   async jobs(id) {
     const request = `repos/${REPO}/actions/runs/${id}/jobs?filter=all&per_page=${PAGE}`
-    const first = await this.ask(`${request}&page=1`)
-    return first === null ? [] : this.rest(request, "jobs", first)
+    const pages = []
+    const first = await this.ask(`${request}&page=1`, pages)
+    return first === null ? [] : this.rest(request, "jobs", first, pages)
   }
 
   /**
@@ -216,9 +295,11 @@ class Reader {
    */
   async merged(from, to) {
     const found = new Map()
+    const pages = []
     for (let page = 1; ; page++) {
       const rows = await this.ask(
-        `repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=${PAGE}&page=${page}`
+        `repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=${PAGE}&page=${page}`,
+        pages
       )
       if (rows === null) {
         return []
@@ -236,9 +317,11 @@ class Reader {
     }
     const range = `${iso(from)}..${iso(to - SECOND)}`
     const search = `search/issues?q=repo:${REPO}+is:pr+is:merged+merged:${range}&per_page=1`
-    const expected = await this.ask(search)
+    const expected = await this.ask(search, pages)
     if (expected !== null && found.size < expected.total_count) {
       this.missing.push(`merged pull requests: ${found.size} listed of ${expected.total_count}`)
+    } else if (expected !== null) {
+      this.#keep(pages)
     }
     return [...found.values()]
   }
@@ -490,14 +573,43 @@ if (options.since === undefined) {
 if (options.record !== undefined && options.replay !== undefined) {
   usage("--record asks GitHub and --replay does not, so only one can be given")
 }
-const now = Math.floor(Date.now() / SECOND) * SECOND
-const since = timeOf(options.since, now)
-const until = options.until === undefined ? now : timeOf(options.until, now)
+
+/** The recording that is resumed or replayed, or undefined when this run starts one or needs none. */
+const openRecording = () => {
+  const file = options.replay ?? options.record
+  if (file === undefined || (options.record !== undefined && !fs.existsSync(file))) {
+    return undefined
+  }
+  try {
+    return readRecording(file)
+  } catch (error) {
+    return usage(error.message)
+  }
+}
+
+const recording = openRecording()
+const started = Date.parse(recording?.of.started ?? iso(Date.now()))
+const since = timeOf(options.since, started)
+// What is yet to happen would be asked about at one time and answered at another.
+const until = Math.min(started, options.until === undefined ? started : timeOf(options.until, started))
 if (!(since < until)) {
   usage(`no period from "${options.since}" to "${options.until ?? "now"}"`)
 }
+const period = { started: iso(started), since: iso(since), until: iso(until) }
+if (recording !== undefined && !isDeepStrictEqual(recording.of, period)) {
+  usage(
+    `the recording is of ${recording.of.since} to ${recording.of.until}, not ${period.since} to ${period.until}`
+  )
+}
+if (options.record !== undefined) {
+  if (recording === undefined) {
+    fs.writeFileSync(options.record, `${JSON.stringify(period)}\n`)
+  } else {
+    fs.truncateSync(options.record, recording.length)
+  }
+}
 
-const github = new Reader(options)
+const github = new Reader(options, recording?.answers)
 const collected = await collect(github, since, until)
 const { missing } = github
 if (missing.length > 0) {

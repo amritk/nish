@@ -15,6 +15,7 @@ import {
   SEARCH,
   answers,
   counted,
+  header,
   job,
   jobsAsked,
   jobsPage,
@@ -23,7 +24,7 @@ import {
   runsAsked,
   runsPage,
 } from "../ci-cost/made.js"
-import { buildDir, check, picks, root, selects, shown } from "./harness.js"
+import { buildDir, check, picks, root, selects, shown, snakeKeys } from "./harness.js"
 
 export const ciCostSections = () => {
   if (!picks("ciCost")) {
@@ -51,15 +52,21 @@ export const ciCostSections = () => {
         env: { ...process.env, GITHUB_REPOSITORY: REPO, ...env },
       })
     }
-    const write = (name, set) => {
+    /** A recording of `set`, and `of` what its first line says. */
+    const write = (name, set, of = header()) => {
       const file = path.join(dir, name)
-      const lines = [...set].map(([request, answer]) => `${JSON.stringify({ request, answer })}\n`)
-      fs.writeFileSync(file, lines.join(""))
+      const lines = [of, ...[...set].map((answer) => Object.fromEntries([answer]))]
+      fs.writeFileSync(file, lines.map((line) => `${JSON.stringify(line)}\n`).join(""))
       return file
     }
     /** What the script answers from the made set with `changes` made to it. */
     const replay = (changes, period = PERIOD, ...more) =>
-      cost([...period, ...more, "--replay", write("made.jsonl", new Map([...answers(), ...changes]))])
+      cost([
+        ...period,
+        ...more,
+        "--replay",
+        write("made.jsonl", new Map([...answers(), ...changes]), header(period)),
+      ])
     /** Whether `ran` printed `FIGURES`, which no failed run did. */
     const right = (ran) => ran.status === 0 && isDeepStrictEqual(JSON.parse(ran.stdout), FIGURES)
     /** Whether `ran` refused for exactly the one reason `why`, and printed no figure. */
@@ -139,15 +146,12 @@ export const ciCostSections = () => {
     )
 
     // --- Lists too long for one query ---
-    const halves = replay(
-      [
-        [runsAsked("10:00:00", "11:59:59"), runsPage(1001, RUNS)],
-        [runsAsked("10:00:00", "10:59:59"), runsPage(3, RUNS.slice(2))],
-        [runsAsked("11:00:00", "11:59:59"), runsPage(2, RUNS.slice(0, 2))],
-      ],
-      PERIOD,
-      "--json"
-    )
+    const tooMany = runsPage(1001, RUNS)
+    const inHalves = [
+      [runsAsked("10:00:00", "10:59:59"), runsPage(3, RUNS.slice(2))],
+      [runsAsked("11:00:00", "11:59:59"), runsPage(2, RUNS.slice(0, 2))],
+    ]
+    const halves = replay([[runsAsked("10:00:00", "11:59:59"), tooMany], ...inHalves], PERIOD, "--json")
     check("ci-cost: more runs than one query lists are asked for in halves", right(halves), shown(halves))
     const second = replay(
       [
@@ -178,17 +182,34 @@ export const ciCostSections = () => {
         shown(without)
       )
     }
-    for (const [what, request, empty] of [
-      ["runs", runsAsked("10:00:00", "11:59:59", 2), runsPage(0, [])],
-      ["jobs", jobsAsked(2, 2), jobsPage(0, [])],
+    const jobsOf2 = answers().get(jobsAsked(2)).jobs
+    for (const [what, request, page] of [
+      ["runs that ends before its count", runsAsked("10:00:00", "11:59:59", 2), runsPage(0, [])],
+      ["jobs that ends before its count", jobsAsked(2, 2), jobsPage(0, [])],
+      // Five rows of five by number, and two of them are missing.
+      ["runs that repeats a page", runsAsked("10:00:00", "11:59:59", 2), runsPage(5, RUNS.slice(1, 3))],
+      ["jobs that repeats a page", jobsAsked(2, 2), jobsPage(5, jobsOf2.slice(1, 3))],
     ]) {
-      const short = replay([[request, empty]])
+      const short = replay([[request, page]])
       check(
-        `ci-cost: refuses a list of ${what} that ends before its count`,
+        `ci-cost: refuses a list of ${what}`,
         refused(short, `${request.replace(/&page=2$/, "")}: 3 rows of 5`),
         shown(short)
       )
     }
+    const shifted = replay(
+      [
+        [runsAsked("10:00:00", "11:59:59", 2), runsPage(5, RUNS.slice(2, 4))],
+        [runsAsked("10:00:00", "11:59:59", 3), runsPage(5, RUNS.slice(4))],
+      ],
+      PERIOD,
+      "--json"
+    )
+    check(
+      "ci-cost: a row that two pages repeat is counted once, and the next page is asked for",
+      right(shifted),
+      shown(shifted)
+    )
     const fewer = replay([[SEARCH, counted(4)]])
     check(
       "ci-cost: refuses fewer merged pull requests than the search counts",
@@ -198,11 +219,11 @@ export const ciCostSections = () => {
 
     // --- Asking GitHub ---
     // A `gh` that answers from the made set, with fields the report does not
-    // read, and fails as often as `FAILS` says for the request `FAILING`
-    // names: with an error, or with half an answer when `CUT` is set.
+    // read, and fails as often as `FAILS` says for each request `FAILING`
+    // names: with the error `SAYS`, or with the answer `SAYS` when that is JSON or the start of it.
     const bin = path.join(dir, "bin")
     fs.mkdirSync(bin)
-    const raw = [...answers()].map(([request, answer]) => {
+    const raw = [...answers(), ...inHalves].map(([request, answer]) => {
       const rows = Array.isArray(answer) ? answer : (answer.workflow_runs ?? answer.jobs ?? [])
       const list = rows.map((row) => ({ ...row, url: "not kept" }))
       if (Array.isArray(answer)) {
@@ -224,12 +245,12 @@ export const ciCostSections = () => {
 const [, , api, request] = process.argv
 fs.appendFileSync(process.env.ASKED, request + "\\n")
 const tries = fs.readFileSync(process.env.ASKED, "utf8").split("\\n").filter((line) => line === request).length
-if (request === process.env.FAILING && tries <= Number(process.env.FAILS)) {
-  if (process.env.CUT === "") {
-    console.error("gh: HTTP 502")
+if (process.env.FAILING.split(" ").includes(request) && tries <= Number(process.env.FAILS)) {
+  if (!process.env.SAYS.startsWith("{")) {
+    console.error(process.env.SAYS)
     process.exit(1)
   }
-  console.log("{")
+  console.log(process.env.SAYS)
 } else {
   console.log(JSON.stringify(new Map(JSON.parse(fs.readFileSync(process.env.RAW, "utf8"))).get(request)))
 }
@@ -239,21 +260,22 @@ if (request === process.env.FAILING && tries <= Number(process.env.FAILS)) {
       mode: 0o755,
     })
     /** The script over that `gh`, with the requests it made. */
-    const online = (args, refusing = "", fails = 0, cutShort = "") => {
+    const online = (args, refusing = "", fails = 0, says = "gh: HTTP 502", period = PERIOD) => {
       fs.writeFileSync(asked, "")
-      const ran = cost([...PERIOD, "--json", ...args], {
+      const ran = cost([...period, "--json", ...args], {
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         ASKED: asked,
         RAW: path.join(dir, "raw.json"),
         FAILING: refusing,
         FAILS: String(fails),
-        CUT: cutShort,
+        SAYS: says,
       })
       return { ran, requests: fs.readFileSync(asked, "utf8").split("\n").filter(Boolean) }
     }
+    const always = Number.POSITIVE_INFINITY
     const kept = path.join(dir, "kept.jsonl")
     const failing = jobsAsked(4)
-    const cut = online(["--record", kept], failing, Number.POSITIVE_INFINITY)
+    const cut = online(["--record", kept], failing, always)
     check(
       "ci-cost: refuses when GitHub refuses a request four times",
       refused(cut.ran, `${failing}: gh: HTTP 502`) &&
@@ -266,14 +288,90 @@ if (request === process.env.FAILING && tries <= Number(process.env.FAILS)) {
       right(resumed.ran) && isDeepStrictEqual(resumed.requests, [failing, failing]),
       `${shown(resumed.ran)}\nasked for:\n${resumed.requests.join("\n")}`
     )
-    const lines = fs.readFileSync(kept, "utf8").split("\n").filter(Boolean).map(JSON.parse)
+    const whole = fs.readFileSync(kept, "utf8")
+    const [first, ...lists] = whole.trimEnd().split("\n").map(JSON.parse)
     check(
       "ci-cost: --record keeps each answer once, with the fields the report reads",
-      lines.length === answers().size &&
-        isDeepStrictEqual(new Map(lines.map(({ request, answer }) => [request, answer])), answers()),
-      fs.readFileSync(kept, "utf8").slice(0, 2000)
+      isDeepStrictEqual(first, { ...header(), started: first.started }) &&
+        lists.flatMap(Object.keys).length === answers().size &&
+        isDeepStrictEqual(new Map(lists.flatMap(Object.entries)), answers()),
+      whole.slice(0, 2000)
     )
-    const half = online([], failing, Number.POSITIVE_INFINITY, "yes")
+    // A list whose last request fails is not recorded in part: what is read later
+    // would be of another moment. Each is resumed with an age, which counts from
+    // the start of the recording and not from now.
+    for (const [what, begins, ends, says] of [
+      ["runs", runsAsked("10:00:00", "11:59:59"), runsAsked("10:00:00", "11:59:59", 2)],
+      ["jobs", jobsAsked(2), jobsAsked(2, 2)],
+      ["pull requests", pullsAsked(1), SEARCH],
+      ["pull requests short of their count", pullsAsked(1), SEARCH, JSON.stringify(counted(4))],
+    ]) {
+      const file = write("part.jsonl", [], header(PERIOD, PERIOD[3]))
+      const age = ["--since", "2h"]
+      const part = online(["--record", file], ends, always, says, age)
+      const again = online(["--record", file], "", 0, "", age)
+      check(
+        `ci-cost: --record keeps no part of a list of ${what}, and an age is the same period when resumed`,
+        part.ran.status === 1 &&
+          right(again.ran) &&
+          again.requests.includes(begins) &&
+          again.requests.includes(ends),
+        `${shown(part.ran)}\n${shown(again.ran)}\nasked for:\n${again.requests.join("\n")}`
+      )
+    }
+    const split = path.join(dir, "split.jsonl")
+    const crowded = online(
+      ["--record", split],
+      runsAsked("10:00:00", "11:59:59"),
+      always,
+      JSON.stringify(tooMany)
+    )
+    const crowdedAgain = cost([...PERIOD, "--json", "--replay", split])
+    check(
+      "ci-cost: the recording of a period with more runs than one query lists can be replayed",
+      right(crowded.ran) && right(crowdedAgain),
+      `${shown(crowded.ran)}\n${shown(crowdedAgain)}`
+    )
+    const torn = path.join(dir, "torn.jsonl")
+    fs.writeFileSync(torn, whole.slice(0, -5))
+    const mended = online(["--record", torn])
+    check(
+      "ci-cost: --record asks again for a list whose line was not written to its end",
+      right(mended.ran) &&
+        isDeepStrictEqual(mended.requests, Object.keys(lists.at(-1))) &&
+        fs.readFileSync(torn, "utf8") === whole,
+      `${shown(mended.ran)}\nasked for:\n${mended.requests.join("\n")}`
+    )
+    const limit = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+    const runsFirst = runsAsked("10:00:00", "11:59:59")
+    const over = online([], runsFirst, always, limit)
+    check(
+      "ci-cost: asks for nothing more once the hour's requests are spent",
+      refused(over.ran, "all that was left when the hour's requests were spent") &&
+        over.ran.stderr.includes(limit) &&
+        isDeepStrictEqual(over.requests, [runsFirst]),
+      `${shown(over.ran)}\nasked for:\n${over.requests.join("\n")}`
+    )
+    const together = online([], `${jobsAsked(3)} ${jobsAsked(4)}`, always, limit)
+    check(
+      "ci-cost: says once that the hour's requests are spent, when two requests at once are refused",
+      refused(together.ran, "all that was left when the hour's requests were spent"),
+      shown(together.ran)
+    )
+    const overSearch = online([], SEARCH, 1, limit)
+    check(
+      "ci-cost: asks again when it is the search that has a limit",
+      right(overSearch.ran) && overSearch.requests.length === answers().size + 1,
+      shown(overSearch.ran)
+    )
+    const partial = JSON.stringify(snakeKeys({ totalCount: 3, incompleteResults: true }))
+    const unsure = online([], SEARCH, always, partial)
+    check(
+      "ci-cost: refuses the count of a search that did not finish",
+      refused(unsure.ran, `${SEARCH}: the search stopped before its end`),
+      shown(unsure.ran)
+    )
+    const half = online([], failing, always, "{")
     check(
       "ci-cost: refuses an answer that is cut short, and says so",
       refused(half.ran, `${failing}: `) && half.ran.stderr.includes("JSON"),
@@ -287,30 +385,54 @@ if (request === process.env.FAILING && tries <= Number(process.env.FAILS)) {
     )
 
     // --- The command line ---
-    const empty = write("empty.jsonl", [])
-    for (const [args, seconds] of [
-      [["--since", "3h", "--until", "1h"], 2 * 3600],
-      [["--since", "2d"], 2 * 86400],
+    // Each is read at noon, the end of the made period.
+    const noon = "2026-01-05T12:00:00Z"
+    for (const [args, from, to] of [
+      [["--since", "3h", "--until", "1h"], "2026-01-05T09:00:00Z", "2026-01-05T11:00:00Z"],
+      [["--since", "2d"], "2026-01-03T12:00:00Z", noon],
+      [["--since", "2026-01-05", "--until", "2026-01-06"], "2026-01-05T00:00:00Z", noon],
     ]) {
-      const aged = cost([...args, "--replay", empty])
-      const [, from, to] = /created=(\S+?)\.\.(\S+?)&/.exec(aged.stderr) ?? []
+      const file = write("aged.jsonl", [], header(["", from, "", to], noon))
+      const aged = cost([...args, "--replay", file])
+      const lastSecond = new Date(Date.parse(to) - 1000).toISOString().replace(".000", "")
       check(
-        `ci-cost: ${args.join(" ")} is ${seconds} seconds`,
-        aged.status === 1 && Date.parse(to) - Date.parse(from) === (seconds - 1) * 1000,
+        `ci-cost: ${args.join(" ")} is from ${from} to ${to}`,
+        aged.status === 1 && aged.stderr.includes(`created=${from}..${lastSecond}&`),
         shown(aged)
       )
     }
+    const empty = write("empty.jsonl", [])
+    const plainFile = (name, content) => {
+      const file = path.join(dir, name)
+      fs.writeFileSync(file, content)
+      return file
+    }
+    const damaged = plainFile("damaged.jsonl", `${JSON.stringify(header())}\n{"a":\n{}\n`)
+    const other = plainFile("other.jsonl", '{"request":"a"}\n')
+    const blank = plainFile("blank.jsonl", "")
+    const absent = path.join(dir, "absent.jsonl")
     for (const [args, why] of [
       [[], "--since is needed"],
       [["--since", "2026-01-05", "--untl", "1h"], "Unknown option '--untl'"],
       [["--since", "last week"], 'no period from "last week" to "now"'],
       [["--since", "1h", "--until", "2h"], 'no period from "1h" to "2h"'],
       [["--since", "1h", "--until", "1h"], 'no period from "1h" to "1h"'],
+      [["--since", "1970"], 'no period from "1970" to "now"'],
+      [["--since", "2026-02-30"], 'no period from "2026-02-30" to "now"'],
+      [["--since", "999999999999d"], 'no period from "999999999999d" to "now"'],
       [["--since", "1h", "--record", empty, "--replay", empty], "only one can be given"],
+      [
+        ["--since", "2026-01-05", "--record", empty],
+        "the recording is of 2026-01-05T10:00:00Z to 2026-01-05T12:00:00Z, not 2026-01-05T00:00:00Z to",
+      ],
+      [[...PERIOD, "--replay", damaged], `${damaged}:2: `],
+      [[...PERIOD, "--record", other], `${other} is not a recording of this script`],
+      [[...PERIOD, "--replay", blank], `${blank} is not a recording of this script`],
+      [[...PERIOD, "--replay", absent], absent],
     ]) {
       const wrong = cost(args)
       check(
-        `ci-cost: exit 2 for "${args.join(" ").replaceAll(empty, "<file>")}"`,
+        `ci-cost: exit 2 for "${args.join(" ").replaceAll(`${dir}${path.sep}`, "")}"`,
         wrong.status === 2 && wrong.stdout === "" && wrong.stderr.includes(why),
         shown(wrong)
       )
