@@ -30,12 +30,15 @@ export const declared = [
 - A change that rewrites a line across the whole corpus can give an `undo`
   instead of a `program` and `file`: a function that turns this tree's text back
   into the reference's. It covers a file only when the result is equal.
+- `arch` is optional, for output that moves on one architecture only. It is one
+  of the two rows of the `nish-cmp` job, `x86_64-linux` or `aarch64-linux`, and
+  any other value fails the run. The section below says what it changes.
 - `declared` is the file's only export. A file may compute its list, but it must
   not import `tests/nish-cmp.js`, which is waiting for it to load.
 
 The run stops before it compiles anything if something here would not be loaded
 (another extension, a subdirectory, a file that throws), or if an entry is
-malformed, or if two entries give the same `program`, `file` and `changelog`. A
+malformed, or if two entries give the same `program`, `file`, `arch` and `changelog`. A
 repeated `undo` is not refused, because two functions cannot be compared; the
 second one is reported as unused.
 
@@ -43,6 +46,15 @@ An `undo` that matches covers a difference first, wherever it is declared. After
 that, these files are read before `DECLARED`, in name order, and the first entry
 that names the difference covers it. Another entry here for the same place still
 has its `changelog` words checked.
+
+**An entry with an `arch` is judged on that row only.** There it is an entry
+like any other. On the other row it excuses nothing, it is not reported when
+nothing matches it, and its `changelog` words are not checked. The run prints
+`not looked at here:` with its place, so a green run does not read as having
+checked it. A pull request runs `x86_64-linux` alone, so an `aarch64-linux`
+entry is not judged there until the Release PR, which runs both rows. To have
+both judge it before the merge, add the `ci:full` label and use **Re-run all
+jobs**. A local run stands for the row of its own architecture.
 
 **A pull request declares what it moves, and nothing else.** Its CI run passes
 `--base`, which puts only the entries the base commit does not have in force:
@@ -52,13 +64,19 @@ has its `changelog` words checked.
   here would be missing there.
 - An added entry has to match a difference from the base or, if it matches none,
   one from the last release. The second is a late declaration, of output an
-  earlier merge moved and did not declare: the run accepts it and prints
-  `declared late:` with its place. An entry that matches neither fails the run.
+  earlier merge moved: the run accepts it and prints `declared late:` with its
+  place. It does not ask whether the base already declares that place, so a
+  second entry for it, with another `changelog`, is accepted too. An entry that
+  matches neither fails the run.
 - A late declaration needs a `program` and a `file`. An `undo` names no program
-  to compare with the release, so an added one has to match a difference from
-  the base.
-- Correcting the `changelog` or `why` of an entry in the file that already holds
-  it adds no entry. The new `changelog` words are still checked.
+  to compare with the release, so an added one that matches no difference from
+  the base is an error, even if the release differs by it.
+- Correcting the `why` of an entry adds no entry. Correcting its `changelog`, in
+  the file that already holds it, puts it in force: it need not match anything,
+  its new words are checked, and it excuses output this pull request moves at
+  that place. If the pull request does move that output, the corrected words
+  have to be true of that move too.
+  Changing its `arch` makes it an added entry like any other.
 - An entry the base has is not reported at all, so output an earlier merge moved
   never makes a pull request red.
 

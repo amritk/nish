@@ -114,7 +114,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
-import { addedSince, declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
+import { addedSince, archProblem, byRow, declaredDirectory, loadDeclared, thisRow } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -37535,12 +37535,17 @@ const selfCheckNotes = () => {
  * `undo` matches every difference in every program, a refusal included: with
  * it in the list nothing the candidate emits can fail the run. Its words being
  * in the release notes says the change was meant, not that this difference is
- * that change, so such an entry is refused however true its `why` is.
+ * that change, so such an entry is refused however true its `why` is. An `arch`
+ * no row has is refused too: every run would set that entry aside.
  */
 const declarationsProblem = (entries) => {
   for (const entry of entries) {
     if (entry.program === undefined && entry.file === undefined && entry.undo === undefined) {
       return `the declaration for "${entry.changelog}" names no program, file or undo, so it excuses every difference in every program`
+    }
+    const problem = archProblem(entry)
+    if (problem !== null) {
+      return `the declaration for "${entry.changelog}" ${problem}`
     }
   }
   return null
@@ -37555,14 +37560,17 @@ const declarationsProblem = (entries) => {
 const perChange = await loadDeclared(declaredDirectory, DECLARED)
 
 /**
- * Every declaration in force. The per-change files come first because the first
- * match wins: the shared list has entries for one file in every program, and
- * behind those a narrow new entry would never be read.
+ * Every declaration. The per-change files come first because the first match
+ * wins: the shared list has entries for one file in every program, and behind
+ * those a narrow new entry would never be read.
  */
-const ALL_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+const EVERY_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+
+/** The declarations in force on this row, and the ones about the other row. */
+const { here: ALL_DECLARED, elsewhere: OTHER_ROW } = byRow(EVERY_DECLARED)
 
 /**
- * `declarationsProblem` over fabricated lists, then over `ALL_DECLARED`, on
+ * `declarationsProblem` over fabricated lists, then over `EVERY_DECLARED`, on
  * every run, for the reason `selfCheckRoots` gives: an entry that covers
  * everything turns the comparison into a pass whatever HEAD emits. The
  * fabricated half first shows that such an entry really does excuse an
@@ -37579,6 +37587,9 @@ const selfCheckDeclarations = () => {
     [[{ ...words, program: "tests/cases/add.ts" }], true],
     [[{ ...words, file: "add.ll" }], true],
     [[{ ...words, undo: (text) => text }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64-linux" }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64" }], false],
+    [[{ ...words, arch: "aarch64-linux" }], false],
     [[], true],
     [[everything], false],
     [[{ ...words, program: "tests/cases/add.ts" }, everything], false],
@@ -37621,7 +37632,7 @@ const selfCheckDeclarations = () => {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
-  return perChange.error ?? declarationsProblem(ALL_DECLARED)
+  return perChange.error ?? declarationsProblem(EVERY_DECLARED)
 }
 
 /**
@@ -38125,8 +38136,12 @@ const matchedByRelease = async (entries, inputs, candidate, jobs, sidecars) => {
   fs.rmSync(work, { recursive: true, force: true })
   const moved = new Set()
   for (const [index, file] of files.entries()) {
-    for (const { surface } of results[index].differences ?? []) {
-      moved.add(`${path.relative(root, file)} ${surface}`)
+    const program = path.relative(root, file)
+    for (const difference of results[index].differences ?? []) {
+      // Two copies of `std/` is no move, here as in the run itself.
+      if (!isTwoStds(program, difference)) {
+        moved.add(`${program} ${difference.surface}`)
+      }
     }
   }
   const late = new Set(entries.filter((entry) => moved.has(`${entry.program} ${entry.file}`)))
@@ -38234,6 +38249,7 @@ const main = async (argv) => {
   // it neither excuses a difference nor is reported. A base whose list cannot
   // be read stops the run, because every entry would look added or none would.
   let inForce = ALL_DECLARED
+  let elsewhere = OTHER_ROW
   let reworded = new Set()
   if (base !== null) {
     const theirs = await loadDeclared(path.join(path.resolve(base), "tests", "nish-cmp"))
@@ -38241,7 +38257,9 @@ const main = async (argv) => {
       process.stderr.write(`nish-cmp: --base ${base}: ${theirs.error}\n`)
       return 2
     }
-    ;({ entries: inForce, reworded } = addedSince(perChange, theirs))
+    const added = addedSince(perChange, theirs)
+    ;({ here: inForce, elsewhere } = byRow(added.entries))
+    reworded = added.reworded
   }
   options.entries = inForce
 
@@ -38408,8 +38426,10 @@ const main = async (argv) => {
       ? ", and it was not compared with the last release (NISH_BOOTSTRAP is unset, or the corpus has no such program)"
       : ` or from the last release (${release.version})`
   }
-  // The words of an entry that corrects one the base has are checked whether or
-  // not it matched: this is the last run before the release that would read them.
+  // An entry that corrects one the base has is in force: it excuses a difference
+  // at its place like any added one, and only its not matching is no failure. Its
+  // words are checked either way, this being the last run before the release that
+  // would read them.
   const claims = [...reasons, ...covered.keys(), ...late, ...unmatched.filter((entry) => reworded.has(entry))]
   const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
   const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
@@ -38426,6 +38446,17 @@ const main = async (argv) => {
     process.stdout.write(
       `declared late: ${entry.program} ${entry.file} — ${entry.why} ` +
         `(differs from the last release, ${release.version}, and not from the base)\n`
+    )
+  }
+  // Said, not judged: a reader of a green run must know that no row it ran on
+  // has looked at the claim. The `ci:full` label runs both.
+  for (const entry of elsewhere) {
+    if (named.length > 0 && !inputs.some((file) => path.relative(root, file) === entry.program)) {
+      continue
+    }
+    const where = entry.undo === undefined ? `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim() : "an undo"
+    process.stdout.write(
+      `not looked at here: ${where} — ${entry.why} (it is about ${entry.arch}, and this run is on ${thisRow})\n`
     )
   }
   for (const reason of unnamed) {

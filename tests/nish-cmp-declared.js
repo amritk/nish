@@ -16,11 +16,42 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 /** Where the per-change files live. */
 const declaredDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), "nish-cmp")
 
-const FIELDS = new Set(["program", "file", "undo", "changelog", "why"])
+const FIELDS = new Set(["program", "file", "undo", "arch", "changelog", "why"])
 
-/** The two names a difference is keyed on, or the text of its `undo`, as one string no path can spell twice. */
+/** The rows the `nish-cmp` job runs on, by the `process.arch` of each: the values `arch` takes. */
+const ROWS = new Map([
+  ["x64", "x86_64-linux"],
+  ["arm64", "aarch64-linux"],
+])
+
+/** The row this run stands for, or the bare architecture of a machine that is neither. */
+const thisRow = ROWS.get(process.arch) ?? process.arch
+
+/** Why an entry's `arch` may not stand, or null. Without one, the entry is about every row. */
+const archProblem = (entry) =>
+  "arch" in entry && ![...ROWS.values()].includes(entry.arch)
+    ? `has an "arch" that is not a row of the nish-cmp job (${[...ROWS.values()].join(" or ")})`
+    : null
+
+/**
+ * `entries` split by whether `row` judges them. One about another row excuses
+ * nothing here and is not called stale: this run cannot see what it declares.
+ */
+const byRow = (entries, row = thisRow) => ({
+  here: entries.filter((entry) => entry.arch === undefined || entry.arch === row),
+  elsewhere: entries.filter((entry) => entry.arch !== undefined && entry.arch !== row),
+})
+
+/**
+ * The two names a difference is keyed on, or the text of its `undo`, as one
+ * string no path can spell twice. The row is part of it: an output that moved
+ * on both rows for different reasons has an entry for each.
+ */
 const placeOf = (entry) =>
-  JSON.stringify(entry.undo === undefined ? [entry.program ?? null, entry.file ?? null] : String(entry.undo))
+  JSON.stringify([
+    ...(entry.undo === undefined ? [entry.program ?? null, entry.file ?? null] : [String(entry.undo)]),
+    entry.arch ?? null,
+  ])
 
 /** What makes two entries one declaration: the place, and the note that announces it. */
 const keyOf = (entry) => `${placeOf(entry)} ${entry.changelog}`
@@ -45,6 +76,10 @@ const entryProblem = (entry) => {
     if (!isWords(entry[key])) {
       return `has no "${key}"`
     }
+  }
+  const problem = archProblem(entry)
+  if (problem !== null) {
+    return problem
   }
   if ("undo" in entry) {
     if (typeof entry.undo !== "function") {
@@ -165,7 +200,9 @@ const loadDeclared = async (directory, shared = []) => {
  * answers them: `{ entries, reworded }`. An entry is the base's when the base
  * has its place for the same note, whichever file holds it, so renaming a file
  * adds nothing. `reworded` is the added ones whose own file already declares
- * that place on the base: the note was corrected, no output need have moved.
+ * that place on the base: the note was corrected, no output need have moved. It
+ * is in force like any added entry, so it also excuses an output that did move
+ * there: the reader of its new note is told about both.
  */
 const addedSince = (mine, base) => {
   const filed = (entry, { sources }) => JSON.stringify([placeOf(entry), sources.get(entry)])
@@ -175,4 +212,4 @@ const addedSince = (mine, base) => {
   return { entries, reworded: new Set(entries.filter((entry) => files.has(filed(entry, mine)))) }
 }
 
-export { addedSince, declaredDirectory, loadDeclared }
+export { addedSince, archProblem, byRow, declaredDirectory, loadDeclared, thisRow }

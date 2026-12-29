@@ -605,6 +605,10 @@ const generateProgram = (seed, opts = {}) => {
  * its scope dropped and its first letter raised. An entry whose words are in
  * neither fails the run.
  *
+ * An entry names no architecture, as one in `tests/nish-cmp/` may: what a
+ * generated program compiles to differs between the two rows of CI's job in its
+ * `target` lines alone.
+ *
  * The list is for one release: once the seed is a release that carries the
  * change, the entry covers nothing and the run fails until it is deleted.
  * Only reachable functions belong here. It is empty while the seed carries
@@ -1548,16 +1552,13 @@ const explainDifference = (reference, candidate, declarations) => {
   for (let i = 0; i < a.body.length; i++) {
     const want = a.body[i]
     const got = b.body[i]
-    if (want === got) {
-      continue
-    }
     if (want.replace(GROUP_REFERENCE, " #") !== got.replace(GROUP_REFERENCE, " #")) {
       return { covered, undeclared: `line ${i + 1} differs in more than its attribute group` }
     }
     const seed = resolve(want, a.groups)
     const head = resolve(got, b.groups)
     if (seed === head) {
-      continue // renumbered: the same group under another number
+      continue // the same line, or the same group under another number
     }
     const fn = FUNCTION_LINE.exec(want)?.[1]
     const groupOf = (line, groups) => groups.get([...line.matchAll(GROUP_REFERENCE)].pop()?.[1] ?? "")
@@ -1603,6 +1604,8 @@ const selfCheckDeclarations = () => {
   const declared = explainDifference(seed, head, [entry])
   const extra = explainDifference(seed, head.replace("ret i32 0", "ret i32 1"), [entry])
   const orphan = explainDifference(seed, `${head}attributes #2 = { cold }\n`, [entry])
+  // `@nish_print` keeps `#1` in its line, and that group's text is another's.
+  const inPlace = explainDifference(seed, module(0, ["{ nounwind }", "{ cold }"]), [entry])
   const stale = staleDeclarations([entry, other], declared.covered)
   const texts = { seedText: seed, headText: head }
   const check = (answer) => ({ explains: () => answer })
@@ -1633,8 +1636,8 @@ const selfCheckDeclarations = () => {
     sinceFailure = `in force: ${JSON.stringify(since)}`
   } else if (!since.reworded.has(reworded) || since.reworded.has(added)) {
     sinceFailure = "a corrected changelog was not told from a new entry"
-  } else if (unread.error === undefined) {
-    sinceFailure = "a base list that cannot be read was read as empty"
+  } else if (unread.error === undefined || unread.own) {
+    sinceFailure = "a base list that cannot be read was read as empty, or named as this copy's"
   }
   let declaredFailure = null
   if (declared.undeclared !== null || !declared.covered.has(entry)) {
@@ -1643,6 +1646,8 @@ const selfCheckDeclarations = () => {
     declaredFailure = "a module that also differs in an instruction was explained"
   } else if (orphan.undeclared === null) {
     declaredFailure = "a module that also defines a group nothing refers to was explained"
+  } else if (inPlace.undeclared === null) {
+    declaredFailure = "a module that also changes a group under the number it had was explained"
   }
   return [
     [
@@ -2512,8 +2517,10 @@ const declaredIn = (text) => {
 /**
  * The entries of `declared` (both lists, as this file holds them) that the
  * base does not have, by the two copies' texts: `{ inForce, reworded }`, or
- * `{ error }`. `reworded` holds the added entries that only correct the
- * `changelog` of one the base has, which match nothing here and are not stale.
+ * `{ error, own }`, `own` when it is this copy that cannot be read. `reworded`
+ * holds the added entries that only correct the `changelog` of one the base
+ * has. They are in force like any added entry, so they also explain a change of
+ * the same shape made here, and matching nothing does not make them stale.
  * An entry added beside the base's own corrects nothing.
  */
 const addedSince = (mineText, baseText, declared) => {
@@ -2521,7 +2528,7 @@ const addedSince = (mineText, baseText, declared) => {
   const theirs = declaredIn(baseText)
   const error = mine.error ?? theirs.error
   if (error !== undefined) {
-    return { error }
+    return { error, own: mine.error !== undefined }
   }
   const inForce = {}
   const reworded = new Set()
@@ -2631,33 +2638,37 @@ const textsOf = (pair, work, surface) => {
  * that is not IR is never declared.
  *
  * Returns `{ covered, undeclared }`, as `explainDifference` does, over all of
- * the program's modules.
+ * the program's modules. `undeclared` is the first module's reason, and
+ * `covered` still holds each entry an unexplained module shows: what else moved
+ * there does not make that entry stale.
  */
 const explainAll = (pair, work, differences, inForce) => {
   const covered = new Set()
+  let undeclared = null
   for (const difference of differences) {
     const texts = textsOf(pair, work, difference.surface)
     if (texts === null) {
-      return { covered, undeclared: `${difference.surface}: only IR both compilers wrote can be declared` }
+      undeclared ??= `${difference.surface}: only IR both compilers wrote can be declared`
+      continue
     }
     const { seedText, headText } = texts
     const one = explainDifference(seedText, headText, inForce.DECLARED)
-    if (one.undeclared === null) {
-      for (const d of one.covered) {
-        covered.add(d)
-      }
-      continue
+    const change =
+      one.undeclared === null
+        ? undefined
+        : inForce.DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
+    if (change !== undefined) {
+      covered.add(change)
+    } else if (one.undeclared !== null) {
+      undeclared ??= `${difference.surface}: ${one.undeclared}`
     }
-    const change = inForce.DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
-    if (change === undefined) {
-      return { covered, undeclared: `${difference.surface}: ${one.undeclared}` }
-    }
-    covered.add(change)
-    for (const d of groupTransitions(seedText, headText, inForce.DECLARED)) {
+    const shown =
+      one.undeclared === null ? one.covered : groupTransitions(seedText, headText, inForce.DECLARED)
+    for (const d of shown) {
       covered.add(d)
     }
   }
-  return { covered, undeclared: null }
+  return { covered, undeclared }
 }
 
 /**
@@ -2677,7 +2688,8 @@ const explainAll = (pair, work, differences, inForce) => {
  * Returns `{ seed, count, pair, agreed, declared, stale, files, lines,
  * disagreements }`, where `declared` counts the programs whose only
  * differences the entries in force name (all of them, or with `base` the ones
- * that tree lacks), `matched` is the entries that did, `late` the ones only the
+ * that tree lacks), `matched` is the entries that did (one shown beside an
+ * undeclared change included), `late` the ones only the
  * comparison with `release` matched, `stale` the others,
  * `unnamed` the entries whose words the release notes do not carry (with
  * `pending`, the notes they were looked for in),
@@ -2721,7 +2733,7 @@ const stage1Run = ({
     const mine = fs.readFileSync(fileURLToPath(import.meta.url), "utf8")
     const added = addedSince(mine, fs.readFileSync(theirs, "utf8"), inForce)
     if (added.error !== undefined) {
-      return nothing(`--base ${base}: ${added.error}`)
+      return nothing(`${added.own ? "tests/differential/fuzz.js" : `--base ${base}`}: ${added.error}`)
     }
     ;({ inForce, reworded } = added)
   }
@@ -2758,14 +2770,14 @@ const stage1Run = ({
     const entry = { seed: s, name: `fuzz/${s}`, verdict: "agree", detail: "", ms: Date.now() - t0, file }
     const explained =
       result.differences === undefined ? null : explainAll(pair, work, result.differences, inForce)
+    for (const d of explained?.covered ?? []) {
+      used.add(d)
+    }
     if (explained?.undeclared === null) {
       entry.verdict = "declared"
       entry.detail = [...explained.covered]
         .map((d) => (d.function === undefined ? d.why : `@${d.function} ${d.seed} -> ${d.head}`))
         .join(", ")
-      for (const d of explained.covered) {
-        used.add(d)
-      }
       declared++
     } else if (result.differences !== undefined) {
       const first = result.differences[0]

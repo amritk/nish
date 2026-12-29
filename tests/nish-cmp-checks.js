@@ -10,7 +10,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { setTimeout as delay } from "node:timers/promises"
-import { loadDeclared } from "./nish-cmp-declared.js"
+import { loadDeclared, thisRow } from "./nish-cmp-declared.js"
 
 /** What `tests/nish-cmp.js` imports, which is what a copy of it needs beside it. */
 const RUNNER = [
@@ -67,6 +67,10 @@ const entry = (over = {}) => ({
   ...over,
 })
 
+/** The two values an entry's `arch` takes: the row this machine stands for, and the other one. */
+const HERE = { arch: thisRow }
+const ELSEWHERE = { arch: thisRow === "x86_64-linux" ? "aarch64-linux" : "x86_64-linux" }
+
 const moduleOf = (entries) => `export const declared = ${JSON.stringify(entries)}\n`
 
 /** The loader's refusals: the files of a directory, and a part of the one error they must give. */
@@ -100,6 +104,23 @@ const REFUSALS = [
     "which an undo ignores",
   ],
   [
+    "an arch that is not a row of the job",
+    { "a.js": moduleOf([entry({ arch: "aarch64" })]) },
+    'entry 1 has an "arch" that is not a row of the nish-cmp job (x86_64-linux or aarch64-linux)',
+  ],
+  [
+    "an undo with an arch that is not a row of the job",
+    {
+      "a.js": 'export const declared = [{ undo: (text) => text, arch: "arm64", changelog: "c", why: "w" }]\n',
+    },
+    'has an "arch" that is not a row',
+  ],
+  [
+    "one place declared twice for one row",
+    { "a.js": moduleOf([entry(HERE), entry({ ...HERE, changelog: "another note" })]) },
+    "entry 2 declares tests/cases/moved.ts moved.ll a second time",
+  ],
+  [
     "one place declared twice in a file",
     { "a.js": moduleOf([entry(), entry({ changelog: "another note" })]) },
     "entry 2 declares tests/cases/moved.ts moved.ll a second time",
@@ -125,21 +146,21 @@ const fuzzBaseChecks = ({ check, root, work, write, spawned, release }) => {
   write("bin/clang", "#!/bin/sh\n")
   fs.chmodSync(path.join(work, "bin", "clang"), 0o755)
   const source = fs.readFileSync(path.join(root, "tests", "differential", "fuzz.js"), "utf8")
-  const holding = (checks) =>
+  const holding = (checks, groups = "") =>
     source
-      .replace(/^const DECLARED = \[(\]|[\s\S]*?^\])$/m, () => "const DECLARED = []")
+      .replace(/^const DECLARED = \[(\]|[\s\S]*?^\])$/m, () => `const DECLARED = [${groups}]`)
       .replace(/^const DECLARED_CHECKS = \[(\]|[\s\S]*?^\])$/m, () => `const DECLARED_CHECKS = [${checks}]`)
   const claim = (from, to, changelog = "move the output") =>
     `{ explains: (a, b) => a === "${from}\\n" && b === "${to}\\n", changelog: "${changelog}", why: "it moved" },`
-  const fuzz = (base, mine, { candidate = "new", seed = "" } = {}) => {
+  const fuzz = (base, mine, { reference = "ref", candidate = "new", seed = "", lists = "" } = {}) => {
     if (base === null) {
       fs.rmSync(path.join(work, "base", "tests", "differential"), { recursive: true, force: true })
     } else {
       write("base/tests/differential/fuzz.js", base)
     }
-    write("tests/differential/fuzz.js", holding(mine))
+    write("tests/differential/fuzz.js", holding(mine, lists))
     write("CHANGELOG.md", "- move the output\n")
-    const args = ["--stage1", "--seed", "1", "--count", "2", "--reference", "ref/nish.js"]
+    const args = ["--stage1", "--seed", "1", "--count", "2", "--reference", `${reference}/nish.js`]
     const built = candidate === null ? [] : ["--candidate", `${candidate}/nish.js`]
     const pair = [...args, ...built, "--base", "base"]
     const ran = spawned(["tests/differential/fuzz.js", ...pair], seed, `${path.join(work, "bin")}:`)
@@ -185,6 +206,64 @@ const fuzzBaseChecks = ({ check, root, work, write, spawned, release }) => {
     fuzz(holding(claim("before", "after", "old words")), claim("before", "after", "say more"), same),
     1,
     ["stale=0", 'the declaration asks for "say more"']
+  )
+  expect(
+    "a corrected entry is in force, and explains a change of its shape",
+    fuzz(holding(claim("before", "after", "old words")), now),
+    0,
+    ["declared=2", "stale=0"]
+  )
+  expect(
+    "an entry that matched still needs its words in a release note",
+    fuzz(none, claim("before", "after", "say more")),
+    1,
+    ["declared=2", 'the declaration asks for "say more"']
+  )
+  expect("a disagreement is reproduced against the same base", fuzz(none, ""), 1, [
+    "reproduce: node tests/differential/fuzz.js --seed 1 --count 1 --reference ref/nish.js --candidate new/nish.js --base base",
+  ])
+  const method = '{ explains() { return true }, changelog: "move the output", why: "it moved" },'
+  expect(
+    "a list of the tree's own that cannot be read is named as its own",
+    fuzz(none, method),
+    2,
+    ["fuzz: tests/differential/fuzz.js: DECLARED_CHECKS holds an entry"],
+    ["--base base: "]
+  )
+
+  // The other list: a function whose attribute group moved, and nothing else.
+  const module = (group, more = "") => `declare void @f() #0${more}\nattributes #0 = ${group}`
+  write("bare/nish.js", fakeCompiler(module("{ nounwind }")))
+  write("willreturn/nish.js", fakeCompiler(module("{ nounwind willreturn }")))
+  write("more/nish.js", fakeCompiler(module("{ nounwind willreturn }", "\ndeclare void @g()")))
+  const grouped = (changelog = "move the output") =>
+    `{ function: "f", seed: "{ nounwind }", head: "{ nounwind willreturn }", changelog: "${changelog}", why: "it returns" },`
+  const attrs = { reference: "bare", candidate: "willreturn", lists: grouped() }
+  const holds = holding("", grouped())
+  expect("a group entry the tree adds explains the difference it makes", fuzz(none, "", attrs), 0, [
+    "declared=2",
+    "stale=0",
+    "declared: @f { nounwind } -> { nounwind willreturn }",
+  ])
+  expect("a group entry the base has explains nothing", fuzz(holds, "", attrs), 1, [
+    "disagreements=2 stale=0",
+  ])
+  expect("a group entry the base has is not stale", fuzz(holds, "", { ...attrs, candidate: "bare" }), 0, [
+    "agree=2",
+    "stale=0",
+  ])
+  expect(
+    "a group entry that matched still needs its words in a release note",
+    fuzz(none, "", { ...attrs, lists: grouped("say more") }),
+    1,
+    ["declared=2", 'the declaration asks for "say more"']
+  )
+  expect(
+    "a group entry is not stale where something else moved beside it",
+    fuzz(none, "", { ...attrs, candidate: "more" }),
+    1,
+    ["disagreements=2 stale=0"],
+    ["STALE"]
   )
   expect("a base whose lists cannot be read stops the run", fuzz("const DECLARED = []\n", now), 2, [
     "--base base: it has no `const DECLARED_CHECKS",
@@ -398,6 +477,43 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
       `exit ${misnamed.status}\n${misnamed.shown}`
     )
 
+    // An entry about one row of CI's job. `HERE` is the row this machine stands
+    // for and `ELSEWHERE` the other, so the cases hold on both.
+    const unseen = (where, why = "the output moved") =>
+      `not looked at here: ${where} — ${why} (it is about ${ELSEWHERE.arch}, and this run is on ${thisRow})`
+    const expectRow = (what, ran, status, present, missing = []) =>
+      check(
+        `nish-cmp: ${what}`,
+        ran.status === status &&
+          present.every((text) => ran.shown.includes(text)) &&
+          missing.every((text) => !ran.shown.includes(text)),
+        `exit ${ran.status}\n${ran.shown}`
+      )
+    expectRow(
+      "an entry about this row excuses its difference like any other",
+      run({ "a.js": moduleOf([entry(HERE)]) }, "- move the output\n"),
+      0,
+      ["declared: 1 × tests/cases/moved.ts moved.ll — the output moved"],
+      ["not looked at here"]
+    )
+    // Named with its own words, the shared list's wide entry covers the difference instead.
+    expectRow(
+      "an entry about the other row excuses nothing, and the run says it did not look",
+      run({ "a.js": moduleOf([entry(ELSEWHERE)]) }, "- move the output\n- a note nobody wrote\n"),
+      0,
+      ["the shared list was asked first", unseen("tests/cases/moved.ts moved.ll")],
+      ["moved.ll — the output moved\n", "the declaration in tests/nish-cmp/a.js can go"]
+    )
+    expectRow(
+      "one place may have an entry for each row",
+      run({ "a.js": moduleOf([entry(HERE), entry({ ...ELSEWHERE, why: "there" })]) }, "- move the output\n"),
+      0,
+      [
+        "declared: 1 × tests/cases/moved.ts moved.ll — the output moved",
+        unseen("tests/cases/moved.ts moved.ll", "there"),
+      ]
+    )
+
     // `--base`: the reference is the compiler of the commit a pull request
     // starts from, so only what the tree adds to that commit's list counts.
     const against = (base, files, more = [], seed = "", notes = "- move the output\n- say more\n") => {
@@ -422,6 +538,75 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
     expectBase("an entry the tree adds excuses the difference it makes", against({}, moved), 0, [
       "declared: 1 × tests/cases/moved.ts moved.ll — the output moved",
     ])
+    expectBase(
+      "an added entry about this row excuses its difference",
+      against({}, { "a.js": moduleOf([entry(HERE)]) }),
+      0,
+      ["declared: 1 × tests/cases/moved.ts moved.ll — the output moved"],
+      ["not looked at here"]
+    )
+    expectBase(
+      "an added entry about this row that no difference matches fails the run",
+      against({}, { ...moved, "b.js": moduleOf([{ ...stale, ...HERE }]) }),
+      1,
+      [`${NOTHING} tests/cases/same.ts same.ll`]
+    )
+    expectBase(
+      "an added entry about the other row excuses nothing",
+      against({}, { "a.js": moduleOf([entry(ELSEWHERE)]) }),
+      1,
+      ["1 undeclared difference(s)", unseen("tests/cases/moved.ts moved.ll")],
+      ["declared: 1"]
+    )
+    expectBase(
+      "an added entry about the other row is not judged, its words included",
+      against(
+        {},
+        { ...moved, "b.js": moduleOf([{ ...stale, ...ELSEWHERE, changelog: "no note has this" }]) }
+      ),
+      0,
+      [unseen("tests/cases/same.ts same.ll")],
+      [NOTHING, "no note has this"]
+    )
+    expectBase(
+      "an added undo about the other row is not judged either",
+      against({}, { ...moved, "b.js": undoing.replace("undo:", `arch: "${ELSEWHERE.arch}", undo:`) }),
+      0,
+      ["declared: 1 × tests/cases/moved.ts moved.ll — the output moved", unseen("an undo", "undone")],
+      [NOTHING]
+    )
+    expectBase(
+      "an entry about the other row that the base has is not mentioned",
+      against(
+        { "b.js": moduleOf([{ ...stale, ...ELSEWHERE }]) },
+        { ...moved, "b.js": moduleOf([{ ...stale, ...ELSEWHERE }]) }
+      ),
+      0,
+      [],
+      ["not looked at here"]
+    )
+    expectBase(
+      "a run of named programs mentions the other row's entries for those alone",
+      against(
+        {},
+        {
+          "b.js": moduleOf([entry(ELSEWHERE), { ...stale, ...ELSEWHERE }]),
+        },
+        ["tests/cases/same.ts"]
+      ),
+      0,
+      [unseen("tests/cases/same.ts same.ll")],
+      [unseen("tests/cases/moved.ts moved.ll")]
+    )
+    expectBase(
+      "an entry moved from the other row to this one is an added claim",
+      against(
+        { "b.js": moduleOf([{ ...stale, ...ELSEWHERE }]) },
+        { ...moved, "b.js": moduleOf([{ ...stale, ...HERE }]) }
+      ),
+      1,
+      [`${NOTHING} tests/cases/same.ts same.ll`]
+    )
     expectBase(
       "an entry the base has excuses nothing, whichever file holds it",
       against(moved, { "renamed.js": moduleOf([entry()]) }),
@@ -465,6 +650,13 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
       against({ "old.js": moduleOf([stale]) }, correcting, [], "", "- move the output\n"),
       1,
       ['the declaration asks for "say more"'],
+      [NOTHING]
+    )
+    expectBase(
+      "an entry whose note was corrected is in force, and excuses an output that moved there",
+      against({ "old.js": moduleOf([entry({ changelog: "say more" })]) }, { "old.js": moduleOf([entry()]) }),
+      0,
+      ["declared: 1 × tests/cases/moved.ts moved.ll — the output moved"],
       [NOTHING]
     )
     expectBase(
@@ -628,6 +820,13 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
       1,
       [`${NOTHING} tests/cases/same.ts same.ll`]
     )
+    expectBase(
+      "the IR-only pass looks in the last release for IR alone too",
+      against({}, { "b.js": moduleOf([bare]) }, [...onlyIr, "--candidate", "ref/nish.js"], release),
+      0,
+      ["declared late: tests/cases/bare.ts bare.ll"],
+      [NOTHING]
+    )
     const exits = { "b.js": moduleOf([{ ...bare, file: "exit" }]) }
     expectBase(
       "the exit code of a program both refuse is left to the IR-only pass",
@@ -649,6 +848,28 @@ export const runNishCmpDeclaredChecks = async ({ check, root }) => {
     )
     fs.rmSync(path.join(work, "tests", "cases", "refused.ts"))
     fs.rmSync(path.join(work, "tests", "cases", "bare.ts"))
+
+    // The last release refuses this program for its second copy of `std/`,
+    // which is how the corpus reads and not an output that moved.
+    const twoStds = "tests/link/std_relative_import/main.ts"
+    write(twoStds, "")
+    write(
+      "refusing/nish.js",
+      `${fakeCompiler("before").replace('stem === "refused"', 'stem === "main"').replace("no sidecars", "error: `GpuContext` cannot declare `[Symbol.dispose]`: in this version `using` takes only `scope()`")}`
+    )
+    expectBase(
+      "a refusal over two copies of the library is no move for a late entry to name",
+      against(
+        {},
+        { "b.js": moduleOf([entry({ program: twoStds, file: "exit" })]) },
+        [twoStds, "--candidate", "ref/nish.js"],
+        path.join(work, "refusing", "nish.js")
+      ),
+      1,
+      [`${NOTHING} ${twoStds} exit`],
+      ["declared late"]
+    )
+    fs.rmSync(path.join(work, "tests", "link"), { recursive: true, force: true })
 
     expectBase("a base whose declarations cannot be read stops the run", against({ "a.mjs": "" }, moved), 2, [
       "--base base: ",

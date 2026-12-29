@@ -110,7 +110,9 @@ test is **data, not code**: a source file next to the output it must produce.
   base commit, where only the entries that commit lacks are in force, and against
   the released seed on the Release PR. An entry a pull request adds that matches
   no difference from the base is a late declaration if it matches one from the
-  last release, and an error if it matches neither
+  last release, and an error if it matches neither. An added `undo` has no late
+  form: one that only the release matches is an error. An entry for output that
+  moves on one architecture only names it in `arch`
   ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real

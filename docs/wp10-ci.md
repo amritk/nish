@@ -126,6 +126,16 @@ lists names none, so those are looked for in the run's own generated programs.
 An `undo` names no program either, so an added one has to match a difference
 from the base: declare a late difference with a `program` and a `file`.
 
+**A declaration may be about one row.** Output can move on one architecture and
+not on the other, and an entry in `tests/nish-cmp/` may then name its row in
+`arch`: `x86_64-linux` or `aarch64-linux`. That row judges it like any other
+entry. The other excuses nothing by it, does not fail when nothing matches it,
+and prints `not looked at here:` with its place. A pull request runs
+`x86_64-linux` alone, so an `aarch64-linux` entry is first judged on the Release
+PR, unless the pull request carries the `ci:full` label (added, then **Re-run
+all jobs**), which has both rows judge it. The fuzz lists have no such field: a
+generated program's IR differs between the rows in its `target` lines alone.
+
 Every other run compares with the released seed, as before: the Release PR
 (`release/next`), the run it is dispatched with, a merge queue's run
 (`merge_group`), and the release itself. The seed builds the candidate in both

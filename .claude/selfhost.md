@@ -441,12 +441,18 @@ file is deleted.
 
 CI compares a pull request with its base commit, so a red `nish-cmp` there is
 this change's own output, an entry it adds that matches no difference from the
-base or from the last release, or `changelog` words no release note carries
-([the rules](../tests/nish-cmp/README.md)). A plain local run compares with the
+base or from the last release, an `undo` it adds that matches none from the base
+(the release does not count for an `undo`), or `changelog` words no release note
+carries ([the rules](../tests/nish-cmp/README.md)). A plain local run compares with the
 seed and also reports what `main` moved since the release; to see what CI sees,
 build the base in a worktree and pass it, with `NISH_BOOTSTRAP` naming the seed:
 `node tests/nish-cmp.js --reference <base>/build/nish --base <base>`
 ([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
+CI then runs the same command with `--no-sidecars` over the programs that run
+printed as `refused <program>: both refuse it`, named one by one; without it a
+moved `.ll` in one of those goes unseen. Output that moves on one architecture
+only is declared with `arch`, and a pull request's CI judges `x86_64-linux`
+alone unless it carries `ci:full`.
 
 **A PR that moves IR lists what it regenerated.** Its body names each pin
 command it ran with its exit status: `node tests/nish-cmp.js --no-sidecars`
