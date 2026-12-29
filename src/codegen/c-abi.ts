@@ -322,7 +322,8 @@ const leavesAligned = (leaves: CLeaf[]): boolean => {
  * How many `float`s, or `double`s, fill a struct of `size` bytes that holds
  * nothing else (AAPCS64's HFA), or 0 when it is no such struct or more than
  * four. The members of a union share their bytes, so this counts the places
- * and not the leaves.
+ * and not the leaves. Where a place is misaligned for a nested struct, as in a
+ * packed one, it still counts.
  */
 const homogeneousFloats = (leaves: CLeaf[], size: i32): i32 => {
   if (leaves.length === 0) {
@@ -334,7 +335,7 @@ const homogeneousFloats = (leaves: CLeaf[], size: i32): i32 => {
   }
   const width = type === "float" ? 4 : 8
   for (const leaf of leaves) {
-    if (leaf.type !== type || !leaf.aligned) {
+    if (leaf.type !== type) {
       return 0
     }
   }

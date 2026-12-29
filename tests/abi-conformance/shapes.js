@@ -111,6 +111,18 @@ const MARKED = Object.fromEntries([
   ["NumBits", { union: true, fields: ["u32:9", "i8"] }],
   ["HoldsUnion", { fields: ["i32", "Num"] }],
   ["HoldsFloats", { fields: ["f32", "NumFloats"] }],
+  ["Aligned16Doubles", { aligned: 16, fields: ["f64", "f64"] }],
+  ["HoldsWideDoubles", { fields: ["Aligned16Doubles"] }],
+  ["PackedWide", { packed: true, fields: ["Aligned16"] }],
+  ["PackedAligned", { packed: true, fields: ["i32", "Aligned8"] }],
+  ["Aligned8Floats", { aligned: 8, fields: ["f32", "f32"] }],
+  ["PackedThreeFloats", { packed: true, fields: ["f32", "Aligned8Floats"] }],
+  ["AlignedNested", { aligned: 8, fields: ["I32"] }],
+  ["PackedDeep", { packed: true, fields: ["i32", "AlignedNested"] }],
+  ["BitsByteWide", { aligned: 2, fields: ["u8:1", "u8:7"] }],
+  ["NumReals", { union: true, fields: ["f32", "f64"] }],
+  ["NumOne", { union: true, fields: ["f64"] }],
+  ["HoldsNumOne", { fields: ["NumOne"] }],
 ])
 
 /** A shape in the form of {@link MARKED}, whichever table it is from. */
