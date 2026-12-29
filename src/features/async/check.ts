@@ -281,7 +281,8 @@ export const refuseUnawaitedCall = (ctx: CheckContext, expr: Node, isAsync: bool
 export const promiseMethodMessage = (ctx: CheckContext, callee: Node, scope: Scope): string => {
   const receiver = unwrapParens(callee.children[0])
   if (receiver.kind === NodeKind.Ident && receiver.text === "Promise" && scope.lookup("Promise") === null) {
-    const race = callee.text === "race" ? ", or `raceAll(f(x), g(y))` to cancel the rest when the first ends" : ""
+    const race =
+      callee.text === "race" ? ", or `raceAll(f(x), g(y))` to cancel the rest when the first ends" : ""
     return `\`Promise.${callee.text}\` is not supported: a promise is never a value — \`await\` each call where it is made, or \`awaitAll(f(x), g(y))\` from \`nish:async\` to wait on several together${race}`
   }
   if (
@@ -530,7 +531,8 @@ export const awaitPatternMessage = (ctx: CheckContext, decl: Node, pattern: Node
   let form = ""
   for (const imp of ctx.program.imports) {
     if (imp.localName === call.children[0].text) {
-      form = imp.specifier === "nish:async" && isJoin(imp.importedName) ? joinFormMessage(imp.importedName) : ""
+      form =
+        imp.specifier === "nish:async" && isJoin(imp.importedName) ? joinFormMessage(imp.importedName) : ""
     }
   }
   if (form.length === 0) {

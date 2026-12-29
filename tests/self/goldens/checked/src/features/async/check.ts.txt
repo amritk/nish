@@ -4375,16 +4375,28 @@ import isPlainSlot from "../../syntax/nodes" -> function @isPlainSlot
 const AWAIT_ALL_MIN: i32 = 2
 const AWAIT_ALL_MAX: i32 = 8
 const AWAIT_ALL_FORM: string = "`awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls"
-const AWAIT_ALL_OR_RETURN: string = "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`"
+const RACE_ALL_FORM: string = "`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls"
 const AWAIT_SITE_MESSAGE: string = "`await` stands at the top of a statement — an expression statement, a declaration's initializer, a `return` or the right side of `=` — and not inside another expression, which would hold a value across the wait"
 const AWAIT_CALL_MESSAGE: string = "`await(...)` outside an `async` function is a call to a function named `await`, and there is none: `await` is written inside an `async` function, before its call, `await f(x)`" [exported]
 const LEND_SHAPE: string = "one object or array, its spawner's memory, which a task reads in place and answers as it was given"
-const AWAIT_PATTERN: string = "A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name"
+const AWAIT_PATTERN: string = "A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name"
 struct AwaitCycle (class) size=24 align=8 exported
   field fn: FunctionSig index=0 offset=0
   field site: Node index=1 offset=8
   field message: string index=2 offset=16
   constructor -> @AwaitCycle.constructor
+function joinFormMessage(what: string): string -> @joinFormMessage
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function isJoin(name: string): boolean -> @isJoin
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function joinOrReturnMessage(what: string): string -> @joinOrReturnMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
 function outsideAsyncMessage(what: string): string -> @outsideAsyncMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -4558,11 +4570,12 @@ function promiseMethodMessage(ctx: CheckContext, callee: Node, scope: Scope): st
   local +0:9 receiver: Node (const)
   callee +0:20 unwrapParens -> @unwrapParens
   callee +1:74 Scope.lookup -> @Scope.lookup
-  callee +6:5 directCall -> @directCall
-  callee +7:5 Scope.lookup -> @Scope.lookup
-  local +9:11 sig: FunctionSig | null (const)
-  callee +9:17 CheckContext.signature -> @CheckContext.signature
-  callee +10:25 FunctionSig.isAsync -> @FunctionSig.isAsync
+  local +2:11 race: string (const)
+  callee +7:5 directCall -> @directCall
+  callee +8:5 Scope.lookup -> @Scope.lookup
+  local +10:11 sig: FunctionSig | null (const)
+  callee +10:17 CheckContext.signature -> @CheckContext.signature
+  callee +11:25 FunctionSig.isAsync -> @FunctionSig.isAsync
 function taskCallArgumentMessage(name: string, shape: string): string -> @taskCallArgumentMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -4625,7 +4638,7 @@ function asyncBuiltinOf(imported: BuiltinExport): string -> @asyncBuiltinOf [exp
 function checkAsyncBuiltin(ctx: CheckContext, expr: Node, scope: Scope, imported: BuiltinExport): i32 -> @checkAsyncBuiltin [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.errorType FunctionSig.isCompileTime TypeTable.isResult TypeTable.typeName checkLend checkTakenCall checkTaskCall directCall directCallMessage insideAsync isKernelWait isSpawnable isTaskCall nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage recordRegionCall waitSiteMessage
+  calls: CheckContext.errorType FunctionSig.isCompileTime TypeTable.isResult TypeTable.typeName checkLend checkTakenCall checkTaskCall directCall directCallMessage insideAsync isJoin isKernelWait isSpawnable isTaskCall joinFormMessage nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage recordRegionCall waitSiteMessage
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkTaskCall#0 checkLend#0 CheckContext.errorType#0 CheckContext.errorType#0 insideAsync#0 CheckContext.errorType#0 CheckContext.errorType#0 checkTakenCall#0 CheckContext.errorType#0 isSpawnable#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=checkTaskCall#1 checkLend#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 recordRegionCall#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkTaskCall#2 checkLend#2 checkTakenCall#2
@@ -4635,7 +4648,9 @@ function checkAsyncBuiltin(ctx: CheckContext, expr: Node, scope: Scope, imported
   callee +2:7 isTaskCall -> @isTaskCall
   callee +3:12 checkTaskCall -> @checkTaskCall
   callee +6:12 checkLend -> @checkLend
+  callee +8:7 isJoin -> @isJoin
   callee +9:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +9:32 joinFormMessage -> @joinFormMessage
   callee +11:7 isKernelWait -> @isKernelWait
   callee +12:12 CheckContext.errorType -> @CheckContext.errorType
   callee +12:32 waitSiteMessage -> @waitSiteMessage
@@ -4683,7 +4698,7 @@ function isAwaitAllShape(decl: Node): boolean -> @isAwaitAllShape [exported]
 function cancelsOnErr(program: CheckedProgram, table: TypeTable, calls: Node[]): boolean -> @cancelsOnErr [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index unwrapParens
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer calls: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4693,7 +4708,7 @@ function cancelsOnErr(program: CheckedProgram, table: TypeTable, calls: Node[]):
   callee +2:29 TypeTable.isResult -> @TypeTable.isResult
 function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): string -> @awaitPatternMessage [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: directCall nish_panic_index nish_str_concat nish_str_eq unwrapParens
+  calls: directCall isJoin joinFormMessage nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   pointer pattern: size=40 writesThrough=false captured=false
@@ -4702,8 +4717,10 @@ function awaitPatternMessage(ctx: CheckContext, decl: Node, pattern: Node): stri
   callee +0:16 unwrapParens -> @unwrapParens
   local +1:9 call: Node | null (const)
   callee +1:16 directCall -> @directCall
-  local +7:7 awaitAll: boolean (let)
+  local +7:7 form: string (let)
   local +8:14 imp: ImportBinding (const)
+  callee +10:48 isJoin -> @isJoin
+  callee +10:75 joinFormMessage -> @joinFormMessage
   local +19:14 slot: Node (const)
 function orReturnIn(ctx: CheckContext, node: Node): Node | null -> @orReturnIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4719,37 +4736,43 @@ function orReturnIn(ctx: CheckContext, node: Node): Node | null -> @orReturnIn
 function checkAwaitAllDeclaration(ctx: CheckContext, decl: Node, scope: Scope): i32[] | null -> @checkAwaitAllDeclaration [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.error CheckedProgram.builtinImport Scope.lookup asyncBuiltinOf checkTakenCall directCall directCallMessage nish_array_grow nish_panic_index nish_str_eq orReturnIn recordAwait recordRegionCall refuseAwaitHere unwrapParens
+  calls: CheckContext.error CheckedProgram.builtinImport Scope.lookup asyncBuiltinOf checkTakenCall directCall directCallMessage isJoin joinFormMessage joinOrReturnMessage nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq orReturnIn recordAwait recordRegionCall refuseAwaitHere unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 refuseAwaitHere#0 CheckContext.error#0 CheckContext.error#0 checkTakenCall#0 orReturnIn#0 CheckContext.error#0 recordAwait#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 checkTakenCall#2
   stackSites=0 stackLocals=0
-  local -12:9 pattern: Node (const)
-  local -11:9 init: Node (const)
-  callee -11:16 unwrapParens -> @unwrapParens
-  local -10:9 call: Node (const)
-  callee -10:16 unwrapParens -> @unwrapParens
-  local -9:9 imported: BuiltinExport | null (const)
-  callee -9:20 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee -7:5 Scope.lookup -> @Scope.lookup
-  callee -5:5 asyncBuiltinOf -> @asyncBuiltinOf
+  local -9:9 pattern: Node (const)
+  local -8:9 init: Node (const)
+  callee -8:16 unwrapParens -> @unwrapParens
+  local -7:9 call: Node (const)
+  callee -7:16 unwrapParens -> @unwrapParens
+  local -6:9 imported: BuiltinExport | null (const)
+  callee -6:20 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  local -5:9 what: string (const)
+  callee -5:41 asyncBuiltinOf -> @asyncBuiltinOf
+  callee -4:7 Scope.lookup -> @Scope.lookup
+  callee -4:77 isJoin -> @isJoin
   callee -3:5 CheckContext.error -> @CheckContext.error
   callee +1:7 refuseAwaitHere -> @refuseAwaitHere
   local +4:9 args: Node[] (const)
-  callee +6:5 CheckContext.error -> @CheckContext.error
-  local +9:9 types: i32[] (const)
-  local +10:14 arg: Node (const)
-  local +11:11 taken: Node | null (const)
-  callee +11:19 directCall -> @directCall
-  callee +13:7 CheckContext.error -> @CheckContext.error
-  callee +13:22 directCallMessage -> @directCallMessage
-  local +16:11 callee: FunctionSig | null (const)
-  callee +16:20 checkTakenCall -> @checkTakenCall
-  local +21:11 early: Node | null (const)
-  callee +21:51 orReturnIn -> @orReturnIn
-  callee +23:7 CheckContext.error -> @CheckContext.error
-  callee +26:5 recordAwait -> @recordAwait
-  callee +27:5 recordRegionCall -> @recordRegionCall
+  local +5:9 types: i32[] (const)
+  local +6:9 race: boolean (const)
+  callee +15:5 CheckContext.error -> @CheckContext.error
+  callee +15:21 joinFormMessage -> @joinFormMessage
+  local +18:7 first: boolean (let)
+  local +19:14 arg: Node (const)
+  local +20:11 taken: Node | null (const)
+  callee +20:19 directCall -> @directCall
+  callee +22:7 CheckContext.error -> @CheckContext.error
+  callee +22:22 directCallMessage -> @directCallMessage
+  local +25:11 callee: FunctionSig | null (const)
+  callee +25:20 checkTakenCall -> @checkTakenCall
+  local +30:11 early: Node | null (const)
+  callee +30:47 orReturnIn -> @orReturnIn
+  callee +32:7 CheckContext.error -> @CheckContext.error
+  callee +32:24 joinOrReturnMessage -> @joinOrReturnMessage
+  callee +35:5 recordAwait -> @recordAwait
+  callee +36:5 recordRegionCall -> @recordRegionCall
 function AwaitCycle.constructor(this: AwaitCycle, fn: FunctionSig, site: Node, message: string): void -> @AwaitCycle.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: fn message site

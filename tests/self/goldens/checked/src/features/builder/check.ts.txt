@@ -4374,7 +4374,7 @@ function roleNamed(name: string): BuilderCall -> @src_features_builder_check$.ro
 function builderRoleIn(program: CheckedProgram, sig: FunctionSig): BuilderCall -> @builderRoleIn [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isBuilderLibrary FunctionSig.definedIn src_features_builder_check$.roleNamed
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
@@ -4383,7 +4383,7 @@ function builderRoleIn(program: CheckedProgram, sig: FunctionSig): BuilderCall -
 function isBuilderIntrinsic(program: CheckedProgram, sig: FunctionSig): boolean -> @isBuilderIntrinsic [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: builderRoleIn
-  pointer program: size=1152 writesThrough=false captured=false passedTo=builderRoleIn#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=builderRoleIn#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=builderRoleIn#1
   stackSites=0 stackLocals=0
   callee +0:3 builderRoleIn -> @builderRoleIn
@@ -4391,7 +4391,7 @@ function markBuilderClass(program: CheckedProgram, info: StructInfo): void -> @m
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckedProgram.isBuilderLibrary nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
   pointer info: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:7 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
@@ -4404,7 +4404,7 @@ function isBuilderAppend(sig: FunctionSig): boolean -> @isBuilderAppend
 function isTemplateAppend(program: CheckedProgram, call: Node): boolean -> @isTemplateAppend [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuilderAppend nish_panic_index
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
@@ -4413,7 +4413,7 @@ function isTemplateAppend(program: CheckedProgram, call: Node): boolean -> @isTe
 function isAppendedTemplate(program: CheckedProgram, parents: ParentTable, template: Node): boolean -> @isAppendedTemplate [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isTemplateAppend
-  pointer program: size=1152 writesThrough=false captured=false passedTo=isTemplateAppend#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=isTemplateAppend#0
   pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0
   pointer template: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isTemplateAppend#1
   stackSites=0 stackLocals=0
@@ -4425,7 +4425,7 @@ function isAppendedTemplate(program: CheckedProgram, parents: ParentTable, templ
 function isAppendOfText(program: CheckedProgram, sig: FunctionSig): boolean -> @isAppendOfText [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: builderRoleIn isBuilderAppend
-  pointer program: size=1152 writesThrough=false captured=false passedTo=builderRoleIn#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=builderRoleIn#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=isBuilderAppend#0 builderRoleIn#1
   stackSites=0 stackLocals=0
   callee +0:3 isBuilderAppend -> @isBuilderAppend
@@ -4436,7 +4436,7 @@ function builderNewMessage(): string -> @builderNewMessage [exported]
 function hidesBuilderField(program: CheckedProgram, info: StructInfo, name: string): boolean -> @hidesBuilderField [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isBuilderLibrary nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.isBuilderLibrary#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:41 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
@@ -4576,8 +4576,8 @@ function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: Fa
   calls: ScopeFinding.constructor builderCrossingMessage capturedHolder firstHolder nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf sharedHolder taskMakerMessage
   pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0 capturedHolder#0 sharedHolder#0
   pointer table: size=256 writesThrough=true captured=true passedTo=firstHolder#1 builderCrossingMessage#0 capturedHolder#1 builderCrossingMessage#0 sharedHolder#1 builderCrossingMessage#0
-  pointer facts: size=24 writesThrough=false captured=false passedTo=taskMakerMessage#2 taskMakerMessage#2
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer facts: size=24 writesThrough=false captured=false passedTo=taskMakerMessage#2 taskMakerMessage#2 taskMakerMessage#2
+  pointer program: size=1160 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:9 findings: ScopeFinding[] (const)
   local +1:14 call: ParallelCall (const)
@@ -4598,15 +4598,19 @@ function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: Fa
   local +18:11 maker: string (const)
   callee +18:19 taskMakerMessage -> @taskMakerMessage
   callee +20:21 new ScopeFinding -> @ScopeFinding.constructor
-  local +23:14 calls: ParallelCall[] (const)
-  local +24:16 call: ParallelCall (const)
-  local +25:13 fn: FunctionSig | null (const)
-  callee +25:18 parallelBodyOf -> @parallelBodyOf
-  local +29:13 type: i32 (const)
-  callee +29:20 sharedHolder -> @sharedHolder
-  local +31:15 what: string (const)
-  callee +32:23 new ScopeFinding -> @ScopeFinding.constructor
-  callee +32:51 builderCrossingMessage -> @builderCrossingMessage
+  local +23:14 call: ParallelCall (const)
+  local +24:11 maker: string (const)
+  callee +24:19 taskMakerMessage -> @taskMakerMessage
+  callee +26:21 new ScopeFinding -> @ScopeFinding.constructor
+  local +29:14 calls: ParallelCall[] (const)
+  local +30:16 call: ParallelCall (const)
+  local +31:13 fn: FunctionSig | null (const)
+  callee +31:18 parallelBodyOf -> @parallelBodyOf
+  local +35:13 type: i32 (const)
+  callee +35:20 sharedHolder -> @sharedHolder
+  local +37:15 what: string (const)
+  callee +38:23 new ScopeFinding -> @ScopeFinding.constructor
+  callee +38:51 builderCrossingMessage -> @builderCrossingMessage
 function (variant) => ...(variant: i32, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilderIn
