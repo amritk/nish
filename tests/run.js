@@ -160,6 +160,7 @@ import {
   tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
+import { jsonViewsSections } from "./suite/json-views.js"
 import { abiConformanceSections } from "./suite/abi-conformance.js"
 import { stdPropertySections } from "./suite/property.js"
 import { securityCountsSections } from "./suite/security-counts.js"
@@ -195,6 +196,7 @@ import {
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import { markStartUpOver } from "./suite/sections.js"
 import { outputKeySections } from "./suite/output-key.js"
+import { suiteBudgetSections } from "./suite/suite-budget.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -246,6 +248,7 @@ nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
 stdFsmSections()
+jsonViewsSections()
 abiConformanceSections()
 stdPropertySections()
 sqliteObjectsSections()
@@ -367,5 +370,6 @@ await linkGroupsSections()
 syncMainSections()
 ciCostSections()
 codeReservationsSections()
+suiteBudgetSections()
 
 summarise()
