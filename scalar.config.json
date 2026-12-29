@@ -6010,6 +6010,18 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/outbound" }]
                     }
                   },
+                  "/json-schema-http": {
+                    "type": "page",
+                    "title": "JSON Schemas at URLs",
+                    "filepath": "docs/security/json-schema-http.md",
+                    "head": {
+                      "title": "JSON Schemas at URLs · Nish",
+                      "meta": [{ "property": "og:title", "content": "JSON Schemas at URLs" }],
+                      "links": [
+                        { "rel": "canonical", "href": "https://nishlang.com/security/json-schema-http" }
+                      ]
+                    }
+                  },
                   "/dns": {
                     "type": "page",
                     "title": "DNS stub resolver",

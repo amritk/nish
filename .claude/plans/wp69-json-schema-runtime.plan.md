@@ -84,18 +84,18 @@ stages:
     title: WP69 S4 — the nish/json-schema-http loader and its security record
     goal: std/json-schema-http.ts over nish/net/fetch with HttpOptions.outbound set to an OutboundPolicy (no lookup or address check of its own, no environment proxy), off unless enabled, allowedHosts as allowHost, allowPrivateHosts as the only way past the policy, caps on bytes, time and fetches, one fetch per URI; it lands with its docs/security record, its index row and its path in scripts/security-scope.mjs.
     verification: node tests/run.js std_json_schema && node scripts/security-scope.mjs && npm run check && npm run lint && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2032
     todos:
       - id: s4-loader
         content: Add std/json-schema-http.ts and its tests against a local HTTP server — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
       - id: s4-record
         content: Write docs/security/json-schema-http.md with each finding's before/after test and, for each never, only, none and cap it states, the check that fails without its guard; its index row and its route — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
       - id: s4-scope
         content: Add std/json-schema-http.ts to the surface in scripts/security-scope.mjs by hand, as its comment asks for a module outside std/net that reads the network, so a missing or unnamed record fails the script — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
   - id: s5-differential
     title: WP69 S5 — the ajv differential over the meta-schemas
     goal: Verdicts and, with all errors, keyword, instancePath and schemaPath equal to ajv 8 configured as Spectral configures it, over the vendored OpenAPI and AsyncAPI meta-schemas and a document corpus; the guide page and reference complete.

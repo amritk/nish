@@ -13,8 +13,9 @@
 // module's memory (the rest of `std/host` is not walked: a module there that
 // reads the network is added here by hand, with its page half),
 // `std/temporal-tz*.ts`, which reads zone files and ids a program may take
-// from its input, and `std/credential.ts`, which keeps secrets in files other
-// processes can write. A file is in scope when its repository path, or a
+// from its input, `std/credential.ts`, which keeps secrets in files other
+// processes can write, and `std/json-schema-http.ts`, which fetches the URLs a
+// schema names. A file is in scope when its repository path, or a
 // glob that matches it, is backticked in the first cell of a row of a
 // record's `## Scope` table. The Scope column of `docs/security/README.md`'s
 // Areas table does not count: the index points at the records, and a file only
@@ -58,6 +59,7 @@ const surface = [
   ...walk("runtime/gfx", (n) => n.endsWith(".c")),
   ...(fs.existsSync(path.join(root, "runtime", "page-gpu.mjs")) ? ["runtime/page-gpu.mjs"] : []),
   ...(fs.existsSync(path.join(root, "std", "credential.ts")) ? ["std/credential.ts"] : []),
+  ...(fs.existsSync(path.join(root, "std", "json-schema-http.ts")) ? ["std/json-schema-http.ts"] : []),
   ...fs
     .readdirSync(path.join(root, "runtime"))
     .filter((n) => n.startsWith("page-gfx") && n.endsWith(".mjs"))
