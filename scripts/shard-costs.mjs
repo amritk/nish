@@ -66,6 +66,17 @@
  * section, or a shard whose link programs do not number what shard 1 says it
  * dealt it. A renamed check fails this script rather than writing a 0.
  *
+ * **A piece needs three runs.** A section or link program that fewer of the
+ * runs had, because it is new or most of the runs are older, keeps its
+ * committed row, or has none yet, and so does a section with a row and no
+ * recognizer. `--write` leaves out a program or section that is gone.
+ *
+ * **`--write` also sets `TOTAL`** in `tests/suite/suite-budget.js`, the most the
+ * rows may add up to, to their new sum plus 5% (testing.md → "The time
+ * budget"); without it the figure is printed. The rows are of runs that handed
+ * the bootstrap's fixed point to another job, so a run that did not is measured
+ * with `--drop` and the name of that check.
+ *
  *   node scripts/shard-costs.mjs --check-runner <nish-runner> <slices> <parts>
  *
  * checks the deal the Nish runner (`tests/nish/run.ts`) makes from
@@ -92,7 +103,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { rowsTotal } from "../tests/suite-budget.js"
 import { suiteSource } from "../tests/suite-source.js"
+import { sectionKeys } from "../tests/suite/sections.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
@@ -739,9 +752,10 @@ const measureRun = (dir) => {
     Object.assign(run, measureQuick(parse(fs.readFileSync(path.join(dir, quick), "utf8")), left))
     console.error(`  quick: ran ${left.map((s) => s.key).join(", ")}`)
   }
+  // One that no shard ran and none names is newer than the run.
   for (const s of sections) {
-    if (run[s.key] === undefined) {
-      fail(`${dir}: no shard ran ${s.key}${named.has(s.name) ? ", and there is no quick job's log" : ""}`)
+    if (run[s.key] === undefined && named.has(s.name)) {
+      fail(`${dir}: no shard ran ${s.key}, and there is no quick job's log`)
     }
   }
   return run
@@ -753,26 +767,58 @@ for (const d of drops) {
     fail(`--drop ${d.re} matches no check in any run`)
   }
 }
-const table = { shardOne: Math.round(median(measured.map((r) => r.shardOne))) }
-for (const s of sections.filter((x) => !x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const costsFile = path.join(root, "tests", "shard-costs.json")
+const committed = JSON.parse(fs.readFileSync(costsFile, "utf8"))
+/** The row of one piece, given its seconds in each run that had it; `undefined` for a new one too few runs had. */
+const rowFrom = (seconds, was, digits) => {
+  const seen = seconds.filter((v) => v !== undefined)
+  return seen.length < 3 ? was : Number(median(seen).toFixed(digits))
 }
-// A program a run did not have (added since) is left out of that run's median.
-const programs = [...new Set(measured.flatMap((r) => Object.keys(r.link)))].sort()
-table.link = Object.fromEntries(
-  programs.map((name) => {
-    const seen = measured.map((r) => r.link[name]).filter((v) => v !== undefined)
-    return [name, Math.round(median(seen) * 10) / 10]
-  })
-)
-for (const s of sections.filter((x) => x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const table = {}
+const addSections = (keys) => {
+  for (const key of keys) {
+    const row = rowFrom(
+      measured.map((r) => r[key]),
+      committed[key],
+      0
+    )
+    if (row !== undefined) {
+      table[key] = row
+    }
+  }
 }
+const keysOf = (tail) => sections.filter((s) => s.tail === tail).map((s) => s.key)
+addSections(["shardOne"])
+addSections(keysOf(false))
+const programs = new Set([...Object.keys(committed.link), ...measured.flatMap((r) => Object.keys(r.link))])
+table.link = {}
+for (const name of [...programs].sort()) {
+  const row = rowFrom(
+    measured.map((r) => r.link[name]),
+    committed.link[name],
+    1
+  )
+  if (row !== undefined && (!write || fs.existsSync(path.join(root, "tests", "link", name)))) {
+    table.link[name] = row
+  }
+}
+addSections(keysOf(true))
+const known = new Set(sectionKeys(root))
+addSections(Object.keys(committed).filter((key) => table[key] === undefined && known.has(key)))
+const total = Math.ceil(rowsTotal(table) * 1.05)
 
 const text = `${JSON.stringify(table, null, 2)}\n`
 if (write) {
-  fs.writeFileSync(path.join(root, "tests", "shard-costs.json"), text)
-  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s)`)
+  const budgetFile = path.join(root, "tests", "suite", "suite-budget.js")
+  const budget = fs.readFileSync(budgetFile, "utf8")
+  const line = /^const TOTAL = \d+$/m
+  if (!line.test(budget)) {
+    fail("tests/suite/suite-budget.js has no `const TOTAL = <seconds>` to set")
+  }
+  fs.writeFileSync(costsFile, text)
+  fs.writeFileSync(budgetFile, budget.replace(line, `const TOTAL = ${total}`))
+  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s), and TOTAL = ${total}`)
 } else {
   process.stdout.write(text)
+  console.error(`TOTAL in tests/suite/suite-budget.js would be ${total}`)
 }

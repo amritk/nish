@@ -1,8 +1,10 @@
 /**
  * The suite's time budget (tests/suite-budget.js): the committed total, that
- * every row is of something that exists, and what the budget makes of pieces
- * with made-up times. No check here reads a clock.
+ * every row is of something that exists, what the budget makes of pieces with
+ * made-up times, and that a run of the suite holds its pieces to it. The clock is
+ * always a made one.
  */
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
@@ -12,7 +14,6 @@ import {
   TAKEN_BACK,
   TIMES,
   enforced,
-  limitOf,
   overBudget,
   rowOf,
   rowsTotal,
@@ -20,7 +21,7 @@ import {
   stopwatch,
   twoFixes,
 } from "../suite-budget.js"
-import { DEALT_SECTIONS, check, linkTests, picks, root, selects } from "./harness.js"
+import { DEALT_SECTIONS, HAS_OPT, buildDir, check, linkTests, picks, root, selects, skip } from "./harness.js"
 import { KEYED_SECTIONS } from "./sections.js"
 
 /**
@@ -28,7 +29,7 @@ import { KEYED_SECTIONS } from "./sections.js"
  * last measured, plus 5%. It is here and not in `tests/shard-costs.json`,
  * because `scripts/ci-scope.mjs` takes every number there for a section's.
  */
-const TOTAL = 11182
+const TOTAL = 11035
 
 /** What is wrong with the rows' sum, or null. */
 const totalProblem = (costs, total) => {
@@ -56,6 +57,293 @@ const made = () => {
   let t = 0
   const watch = stopwatch(() => t)
   return { ...watch, at: (seconds) => (t = seconds) }
+}
+
+/**
+ * A copy of what `scripts/shard-costs.mjs` reads, in `dir`, whose sections and
+ * shard 1 stretches are recognized by lines anyone can write: `<key>: ` and `own: `.
+ */
+const refitCopy = (dir) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.cpSync(path.join(root, "tests", "suite"), path.join(dir, "tests", "suite"), { recursive: true })
+  for (const file of ["run.js", "suite-source.js", "suite-budget.js"]) {
+    fs.copyFileSync(path.join(root, "tests", file), path.join(dir, "tests", file))
+  }
+  const script = fs.readFileSync(path.join(root, "scripts", "shard-costs.mjs"), "utf8")
+  fs.mkdirSync(path.join(dir, "scripts"))
+  fs.writeFileSync(
+    path.join(dir, "scripts", "shard-costs.mjs"),
+    script
+      .replace(/^ {2}(\w+): \/\^.*\/,$/gm, "  $1: /^$1: /,")
+      .replace(/^(const SHARD_ONE_STARTS = \[\n)[\s\S]*?^\]/m, "$1  /^own: /,\n]")
+  )
+}
+
+/** The refit: which rows it moves, keeps and drops, and the total it sets. */
+const refitChecks = () => {
+  const dir = path.join(buildDir, "suite-budget-refit")
+  refitCopy(dir)
+  const file = (...parts) => path.join(dir, ...parts)
+  for (const name of ["often", "seldom", "fresh", "unseen"]) {
+    fs.mkdirSync(file("tests", "link", name), { recursive: true })
+  }
+  // `wasmSymbols` has a row and no recognizer, and `stdFsm` and `bench` are newer than every run, the
+  // second without a row yet.
+  const was = {
+    shardOne: 1,
+    stdFsm: 5,
+    noSuchSection: 6,
+    wasmSymbols: 7,
+    link: { gone: 2, often: 3, seldom: 4, unseen: 9 },
+  }
+  fs.writeFileSync(file("tests", "shard-costs.json"), JSON.stringify(was))
+  const logOf = (lines) =>
+    lines.map(([at, line]) => `${new Date(at * 1000).toISOString()} ${line}\n`).join("")
+  const keys = Object.keys(DEALT_SECTIONS).filter((key) => key !== "stdFsm" && key !== "bench")
+  // Three runs of one shard and a `quick` job that has every section, 2 seconds each.
+  const runs = [10, 12, 20].map((often, i) => {
+    const shard = [
+      [0, "PASS  native run limit: x"],
+      [often, "PASS  link/often: runs"],
+      [often + 1, "PASS  link/gone: runs"],
+      ...(i < 2 ? ["seldom", "fresh"].map((name) => [often + 9, `PASS  link/${name}: runs`]) : []),
+      ...keys.map((key) => [often + 9, `DELEGATED  ${DEALT_SECTIONS[key].name} -- proved by the quick job`]),
+      [often + 9, "PASS  own: x"],
+      [often + 40, "9 passed, 0 failed."],
+    ]
+    const quick = [
+      [0, "##[group]Run node tests/run.js"],
+      ...keys.flatMap((key, k) => [
+        [2 * k + 1, `PASS  ${key}: x`],
+        [2 * k + 2, `PASS  ${key}: y`],
+      ]),
+      [2 * keys.length, "PASS  own: x"],
+      [2 * keys.length, "9 passed, 0 failed."],
+    ]
+    const run = file("runs", String(i))
+    fs.mkdirSync(run, { recursive: true })
+    fs.writeFileSync(path.join(run, "1_test (ubuntu-latest, shard 1_1).txt"), logOf(shard))
+    fs.writeFileSync(path.join(run, "2_quick.txt"), logOf(quick))
+    return run
+  })
+  const refit = (...flags) =>
+    spawnSync(process.execPath, [file("scripts", "shard-costs.mjs"), ...flags, ...runs], {
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+  const totalOf = () =>
+    Number(
+      /^const TOTAL = (\d+)$/m.exec(fs.readFileSync(file("tests", "suite", "suite-budget.js"), "utf8"))?.[1]
+    )
+
+  const printed = refit()
+  check(
+    "shard-costs: without --write it prints the total its rows would set, and sets nothing",
+    printed.status === 0 && totalOf() === TOTAL && /would be \d+\n$/.test(printed.stderr),
+    `exit ${printed.status}, TOTAL ${totalOf()}\n${printed.stderr}`
+  )
+  const { status, stderr } = refit("--write")
+  const { link, shardOne, ...rows } = JSON.parse(fs.readFileSync(file("tests", "shard-costs.json"), "utf8"))
+  const shown = `exit ${status}\n${JSON.stringify({ shardOne, ...rows, link })}\n${stderr}`
+  check(
+    "shard-costs: a link program's row is the median of three runs or stays as it was, and one that is gone has none",
+    status === 0 && isDeepStrictEqual(link, { often: 12, seldom: 4, unseen: 9 }),
+    shown
+  )
+  const measured = Object.fromEntries(keys.map((key) => [key, 2]))
+  check(
+    "shard-costs: a section no run had, or with no recognizer, keeps its row, and one that is gone loses it",
+    isDeepStrictEqual(rows, { ...measured, stdFsm: 5, wasmSymbols: 7 }) && shardOne === 31,
+    shown
+  )
+  const sum = Math.ceil(rowsTotal({ link, shardOne, ...rows }) * 1.05)
+  check(
+    "shard-costs: --write sets TOTAL to the rows' new sum plus 5%",
+    totalOf() === sum,
+    `${totalOf()}, not ${sum}`
+  )
+
+  const budget = file("tests", "suite", "suite-budget.js")
+  fs.writeFileSync(budget, fs.readFileSync(budget, "utf8").replace(/^const TOTAL = /m, "const RENAMED = "))
+  fs.writeFileSync(file("tests", "shard-costs.json"), JSON.stringify(was))
+  const lost = refit("--write")
+  check(
+    "shard-costs: --write with no TOTAL to set fails, and leaves the table as it was",
+    lost.status !== 0 &&
+      lost.stderr.includes("has no `const TOTAL") &&
+      fs.readFileSync(file("tests", "shard-costs.json"), "utf8") === JSON.stringify(was),
+    lost.stderr
+  )
+  fs.rmSync(path.join(runs[0], "2_quick.txt"))
+  const partial = refit()
+  check(
+    "shard-costs: a section the shards left to a quick job whose log is missing fails the run",
+    partial.status !== 0 && partial.stderr.includes("there is no quick job's log"),
+    partial.stderr
+  )
+}
+
+/** What each late line of a made run is late by: past any limit a piece of it has. */
+const LATE = 1000
+
+/**
+ * A run of the suite in CI, on a clock that jumps by `LATE` just before it prints
+ * each of `late`, the starts of lines. `bin` holds commands that stand before
+ * the real ones, and `env` is added to the environment.
+ */
+const suiteRun = (args, late, { bin, seed, env = {} }) => {
+  const clock = `
+    const late = new Set(${JSON.stringify(late)})
+    const [now, log] = [performance.now.bind(performance), console.log]
+    let jumped = 0
+    performance.now = () => now() + jumped
+    console.log = (...said) => {
+      for (const start of late) {
+        if (String(said[0]).startsWith(start)) {
+          late.delete(start)
+          jumped += ${LATE * 1000}
+        }
+      }
+      log(...said)
+    }`
+  const inherited = { ...process.env }
+  delete inherited.NISH_SKIP_REPORT
+  const command = [
+    "--import",
+    `data:text/javascript,${encodeURIComponent(clock)}`,
+    "tests/run.js",
+    ...args,
+    ...["--seed", seed],
+    ...Object.values(TAKEN_BACK).map((b) => b.flag),
+  ]
+  const { status, stdout, stderr } = spawnSync(process.execPath, command, {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      ...inherited,
+      GITHUB_ACTIONS: "true",
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      ...env,
+    },
+    timeout: 300_000,
+  })
+  const failed = [...stdout.matchAll(/^FAIL {2}(.*)$/gm)].map((m) => m[1])
+  return {
+    status,
+    stdout,
+    failed,
+    over: failed.flatMap((name) => /^time budget: (\S+) took/.exec(name)?.[1] ?? []),
+    shown: `exit ${status}\n${stdout.slice(-3000)}${stderr}`,
+  }
+}
+
+/** Whole runs of the suite, each of a few cheap pieces, held to the budget as CI's jobs are. */
+const wiredChecks = (costs) => {
+  if (process.platform !== "linux" || process.arch !== "x64" || !HAS_OPT) {
+    skip("suite-budget: a run of the suite is held to it: it wants Linux x64 and opt")
+    return
+  }
+  const dir = path.join(buildDir, "suite-budget")
+  const bin = path.join(dir, "bin")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(bin, { recursive: true })
+  const [quick, late, shared, broken] = [
+    "alias_export_nullable",
+    "alias_export_result",
+    "arr_bounds_returned_import",
+    "arr_find_mask",
+  ]
+  // An `opt` that refuses one program's modules, and no wasm-ld, which leaves fnrefWasi one SKIP line.
+  const stand = (tool, when) =>
+    fs.writeFileSync(
+      path.join(bin, tool),
+      `#!/bin/sh\ncase "$*" in ${when}) exit 1 ;; esac\nPATH="\${PATH#*:}" exec ${tool} "$@"\n`,
+      { mode: 0o755 }
+    )
+  stand("opt", `*/${broken}[./]*`)
+  stand("which", "wasm-ld")
+  // The runs share this one's compiler, build/nish-test: a seed that links nothing leaves it there.
+  const seed = path.join(dir, "seed.mjs")
+  fs.writeFileSync(seed, "")
+
+  const kept = ["--link-results", path.join(dir, "kept.json")]
+  const lates = [
+    "PASS  reject_any_param: ",
+    "PASS  cases: clearing a case's state",
+    "SKIP  skipped: fnref_generic_alias: ",
+    `PASS  link/${late}: `,
+    `PASS  link/${shared}: `,
+    `PASS  link/${broken}: `,
+    "PASS  security-counts: every",
+  ]
+  const run = suiteRun(
+    [
+      ...["--sections", "fileFixtures,caseReaders,fnrefWasi,securityCounts", "--cases", "reject_any_param"],
+      ...["--links", [quick, late, shared, broken].join(), "--share", shared, ...kept],
+    ],
+    lates,
+    { bin, seed }
+  )
+  const starts = lates.filter((start) => run.stdout.includes(`\n${start}`))
+  check(
+    "suite-budget: a run of the suite fails the sections and the link program that are over, and no other piece",
+    isDeepStrictEqual(run.over.toSorted(), ["caseReaders", `link/${late}`, "securityCounts"]) &&
+      starts.length === lates.length,
+    `over: ${run.over.join(", ")}\nlate lines printed: ${starts.join(" | ")}\n${run.shown}`
+  )
+  const own = run.failed.filter((name) => name.startsWith(`link/${broken}: opt `)).length
+  check(
+    "suite-budget: a program that is over and fails a check reports its own failure alone",
+    own > 0 && run.failed.length === own + run.over.length,
+    run.failed.join("\n")
+  )
+  check(
+    "suite-budget: its failures come after every other check, are counted, and fail the run",
+    run.status === 1 &&
+      run.stdout.includes(` passed, ${run.failed.length} failed`) &&
+      !run.stdout.includes("Time budget: every") &&
+      !/^PASS/m.test(run.stdout.slice(run.stdout.indexOf("FAIL  time budget: "))),
+    run.shown
+  )
+
+  const again = suiteRun(
+    ["--sections", "securityCounts", "--links", late, ...kept],
+    [`PASS  link/${late}: `, "PASS  security-counts: every"],
+    { bin, seed }
+  )
+  check(
+    "suite-budget: a replayed program is not held to it, and a section of the same run is",
+    again.stdout.includes(`REPLAY link/${late}: `) && isDeepStrictEqual(again.over, ["securityCounts"]),
+    again.shown
+  )
+
+  // Its row in a run that hands its dearest check over, as `suiteRun`'s flags say this one does.
+  // Leaks are the section's own business, and looking for them fails under the
+  // strace that records what this section reads.
+  const inside = suiteRun(["--sections", "sanitizers"], [], {
+    bin,
+    seed,
+    env: { ASAN_OPTIONS: "detect_leaks=0" },
+  })
+  check(
+    "suite-budget: a run with no piece over passes, and says how near the nearest came",
+    inside.status === 0 &&
+      /^Time budget: every .* The nearest: sanitizers took \d+ s, its row says (\d+) /m.exec(
+        inside.stdout
+      )?.[1] === String(costs.sanitizers),
+    inside.shown
+  )
+
+  const here = suiteRun(["--sections", "securityCounts"], ["PASS  security-counts: every"], {
+    bin,
+    seed,
+    env: { GITHUB_ACTIONS: "" },
+  })
+  check(
+    "suite-budget: a run outside CI is not held to it",
+    here.status === 0 && here.over.length === 0,
+    here.shown
+  )
 }
 
 export const suiteBudgetSections = () => {
@@ -176,13 +464,15 @@ export const suiteBudgetSections = () => {
   clocked.at(14)
   clocked.line(true)
   clocked.at(16)
-  clocked.link("one", true)
-  clocked.at(20)
-  clocked.line(true)
+  clocked.link("one", true, () => {
+    clocked.at(20)
+    clocked.line(true)
+  })
   clocked.at(21)
-  clocked.link("two", false)
-  clocked.at(29)
-  clocked.line(false)
+  clocked.link("two", false, () => {
+    clocked.at(29)
+    clocked.line(false)
+  })
   clocked.at(30)
   clocked.section("b")
   clocked.line(null)
@@ -190,16 +480,27 @@ export const suiteBudgetSections = () => {
   clocked.section("a")
   clocked.at(40)
   clocked.line(true)
-  clocked.link("three", true)
-  clocked.at(42)
-  clocked.line(true)
+  clocked.link("three", true, () => {
+    clocked.at(42)
+    clocked.line(true)
+  })
   clocked.at(50)
   clocked.section("silent")
   clocked.at(55)
-  clocked.link("four", true)
-  clocked.at(56)
-  clocked.line(true)
+  clocked.link("four", true, () => {
+    clocked.at(56)
+    clocked.line(true)
+  })
+  clocked.at(58)
+  clocked.line(false)
+  clocked.section("c")
   clocked.at(60)
+  clocked.line(true)
+  clocked.at(61)
+  clocked.rest(() => {
+    clocked.at(70)
+    clocked.line(false)
+  })
   const other = made()
   other.section("last")
   other.at(4)
@@ -212,7 +513,7 @@ export const suiteBudgetSections = () => {
     p.judged,
   ])
   check(
-    "suite-budget: a section lasts to the next one and adds up, and a program from the line before its first to its last",
+    "suite-budget: a section lasts to the next one and adds up, a program from the line before its first to its last, and what follows either is not its",
     isDeepStrictEqual(timed, [
       ["a", false, 4 + 7, 2, 0, true],
       ["one", true, 20 - 14, 1, 0, true],
@@ -221,6 +522,7 @@ export const suiteBudgetSections = () => {
       ["three", true, 42 - 40, 1, 0, true],
       ["silent", false, 0, 0, 0, true],
       ["four", true, 56 - 50, 1, 0, true],
+      ["c", false, 60 - 58, 1, 0, true],
       ["last", false, 4, 0, 0, true],
     ]),
     JSON.stringify(timed)
@@ -232,9 +534,7 @@ export const suiteBudgetSections = () => {
     "suite-budget: only a run of whole sections in CI on Linux x64 is held to it",
     enforced(ci) && elsewhere.every((off) => !enforced({ ...ci, ...off }))
   )
-  check(
-    "suite-budget: a limit is past both numbers",
-    limitOf(0) === OVER && limitOf(1000) === 1000 * TIMES,
-    `${limitOf(0)} and ${limitOf(1000)}`
-  )
+
+  refitChecks()
+  wiredChecks(costs)
 }

@@ -622,9 +622,10 @@ When it fails:
    takes over 45 s gets its first row this way.
 
 Lower a row when you make a test cheaper, so the next slowdown shows. A refit
-of the whole table is `scripts/shard-costs.mjs`
-([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)); it sets `TOTAL`
-to the new sum plus 5%.
+of the whole table is `scripts/shard-costs.mjs --write` over ten green runs
+([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)), with
+`--drop 'the bootstrap reaches a fixed point'` when one of them ran that check
+in a shard. It sets `TOTAL` to the new sum plus 5%.
 
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.

@@ -14,9 +14,9 @@
 
 /**
  * A piece fails when it takes more than `TIMES` its row and more than `OVER`
- * seconds past it. The two are set from sixteen whole green runs, each piece
+ * seconds past it. The two are set from seventeen whole green runs, each piece
  * held to the median of the others: at twice the row and 30 s, six pieces would
- * have failed in runs where nothing was wrong, the furthest at 2.5 times its
+ * have failed in runs where nothing was wrong, the furthest at 2.7 times its
  * row or 34 s past it, and at these none would have. Runners differ by nearly a
  * factor of two (docs/wp10-ci.md).
  */
@@ -26,7 +26,8 @@ export const OVER = 45
 /**
  * The rows of the sections `scripts/shard-costs.mjs` does not measure: those
  * that shard 1 alone runs, and those that every run of the suite may. Seconds,
- * the median of the same runs, for each over 10 s. They are not in
+ * the median of the same runs, for each over 10 s; `suiteBudget`, newer than
+ * those, is what it took on a cloud machine. They are not in
  * `tests/shard-costs.json` because `scripts/ci-scope.mjs` adds up its values
  * to size a shard, and `shardOne` there already counts these.
  */
@@ -37,6 +38,7 @@ export const OWN_ROWS = {
   cImport: 44,
   hostDatagramE2e: 44,
   sandbox: 41,
+  suiteBudget: 40,
   ciScope: 34,
   gameInstall: 26,
   netHttp2TlsClock: 26,
@@ -88,7 +90,7 @@ export const rowOf = ({ link, key }, { costs, runner, args }) => {
 }
 
 /** The seconds past which a piece with the row `seconds` fails: over both limits. */
-export const limitOf = (seconds) => Math.max(TIMES * seconds, seconds + OVER)
+const limitOf = (seconds) => Math.max(TIMES * seconds, seconds + OVER)
 
 /**
  * Times the pieces of a run from the lines it prints, as
@@ -120,15 +122,22 @@ export const stopwatch = (now) => {
     /** The section `key` starts. */
     section: (key) => {
       const at = now()
-      close(open?.piece.link ? printed : at)
+      close(at)
       start(false, key, at, true)
       // One that prints nothing before a link program gives it all its time.
       printed = at
     },
-    /** The lines of the link program `name` start; `judged` is false when its time is not its own. */
-    link: (name, judged) => {
+    /** `report` prints the lines of the link program `name`; `judged` is false when its time is not its own. */
+    link: (name, judged, report) => {
       close(printed)
       start(true, name, printed, judged)
+      report()
+      close(printed)
+    },
+    /** `report` prints lines that have no row: the open piece ended at its last line. */
+    rest: (report) => {
+      close(printed)
+      report()
     },
     /** A check or a skip was printed: `true` passed, `false` failed, `null` skipped. */
     line: (ok) => {
@@ -139,7 +148,7 @@ export const stopwatch = (now) => {
     },
     /** The run is over: every piece, timed. */
     end: () => {
-      close(open?.piece.link ? printed : now())
+      close(now())
       return [...pieces.values()]
     },
   }
