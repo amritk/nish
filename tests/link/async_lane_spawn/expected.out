@@ -1,5 +1,5 @@
+never waits: cancelled() true
 join: spawner cancelled, refused
-join: spawner cancelled, refused
-child: slept true and true, cancelled() false
-child: slept true and true, cancelled() false
+early: slept true, cancelled() false then false
+late: slept true, cancelled() false then false
 main: slept true

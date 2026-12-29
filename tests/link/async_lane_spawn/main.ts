@@ -1,38 +1,40 @@
-// WP103 S4: a task spawned inside a lane runs its first stretch at once, while
-// that lane is running, and belongs to no lane. `child` is parked when the join
-// cancels the lane that spawned it, sleeps its time out, and waits again after
-// the join, its record and its caller's frame are gone. If it had taken the
-// lane with it, its first sleep would answer false, and its second would read a
-// record in a frame that was freed.
+// WP103 S4: a task that waits, spawned inside a lane, belongs to no lane, even
+// when that lane is already cancelled. `late` is spawned by a call its sibling's
+// `Err` has just woken: its sleep runs its time out and `cancelled()` is false
+// in it. `early`, spawned before the cancel, sleeps on through it, and the call
+// that spawned it is still in its own lane, or its wait would last a minute. A
+// spawned call that never waits is not a task: it runs in the caller's lane, as
+// a plain call does, and reads as cancelled there.
 import { awaitAll, cancelled, sleep, spawn } from "nish:async"
 
 import { fails } from "./lib"
 
-async function child(): Promise<void> {
-  const first = await sleep(30)
-  const second = await sleep(30)
-  console.log(`child: slept ${first} and ${second}, cancelled() ${cancelled()}`)
+async function child(name: string, ms: i32): Promise<void> {
+  const before = cancelled()
+  const slept = await sleep(ms)
+  console.log(`${name}: slept ${slept}, cancelled() ${before} then ${cancelled()}`)
 }
 
-/** Spawns, then waits in its own lane, which the spawn must have given back. */
+async function neverWaits(): Promise<void> {
+  console.log(`never waits: cancelled() ${cancelled()}`)
+}
+
 async function spawns(): Promise<Result<i32, string>> {
-  spawn(child())
+  spawn(child("early", 100))
   const slept = await sleep(60000)
+  spawn(child("late", 400))
+  spawn(neverWaits())
   return slept ? Ok(1) : Err("spawner cancelled")
 }
 
-/** A task of its own, so the frame holding the join's records is freed. */
 async function joins(): Promise<void> {
   const [a, b] = await awaitAll(spawns(), fails())
   console.log(`join: ${a.isErr() ? a.error : "ok"}, ${b.isErr() ? b.error : "ok"}`)
 }
 
 export async function main(): Promise<i32> {
-  spawn(joins())
-  await sleep(10)
-  // Takes the freed frame's node, so a read of the old record finds this.
-  spawn(joins())
-  const slept = await sleep(120)
+  await joins()
+  const slept = await sleep(1000)
   console.log(`main: slept ${slept}`)
   return 0
 }

@@ -503,7 +503,7 @@ The refusal can be lifted later without breaking a program.
   spawned task that has called `cancel(taskId())`, a leaf it spawns printed
   `cancelled()` as `true`, and a call it spawns that waits printed `false`.
 - **A task's deadline.** `nish_async_arm` makes it with `nish_async_wait_new`,
-  and it belongs to the task. It records no lane.
+  and it belongs to the task, not to the lane that armed it.
 - **The cancel's scan skips `cancels` slots,** as `nish_async_cancel_task`
   does: firing one cancels the whole task.
 
@@ -644,9 +644,9 @@ it refuses, so S2 and S4 each moved it with its pins, and S5 will.
 | `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 166 bytes |
 
 `runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
-and S4 to 4,586 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
+and S4 to 4,580 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
 (`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves
-22 bytes for S5.
+28 bytes for S5.
 
 No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
 would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,

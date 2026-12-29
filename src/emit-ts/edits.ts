@@ -312,8 +312,6 @@ export class Walk {
   inInstance: boolean
   /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
   failureModule: boolean
-  /** The second or a later instance of one template is being walked: its refusals were already recorded. */
-  repeat: boolean
   /**
    * The records row met a copy or a zero in an `untyped` body that only an
    * instance's types could settle, so the body is refused (NL4014) or stubbed.
@@ -366,7 +364,6 @@ export class Walk {
     this.inInstance = false
     this.failureModule = false
     this.untyped = false
-    this.repeat = false
     this.instanceChoice = false
     this.choiceNodes = []
     this.choiceTexts = []
@@ -605,12 +602,18 @@ export class Walk {
     this.preludes.push(statement)
   }
 
-  /** Refuse the module at `node`, once even when a generic body is walked per instance. */
+  /**
+   * Refuse the module at `node`, once for a node of a generic body however many
+   * of its instances refuse it: any one of them may be the only one that does.
+   */
   refuse(node: Node, message: string): void {
-    if (!this.repeat) {
-      this.refusedAt.push(node)
-      this.refusals.push(message)
+    for (const at of this.refusedAt) {
+      if (at.id === node.id) {
+        return
+      }
     }
+    this.refusedAt.push(node)
+    this.refusals.push(message)
   }
 
   /** Record the first internal error; the driver turns it into the compiler's internal-error exit. */
@@ -1398,12 +1401,10 @@ const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32
     walk.effects = effects
     program.enterInstance(walk.instances[k])
     walk.inInstance = true
-    walk.repeat = !first
     out.texts[slot] = ""
     out.changed[slot] = false
     changedText(walk, node, out, slot)
     walk.inInstance = false
-    walk.repeat = false
     program.leaveInstance()
     if (walk.temps > tempsAfter) {
       tempsAfter = walk.temps

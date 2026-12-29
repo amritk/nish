@@ -4,7 +4,7 @@
 // not cancelled lasts a minute, so a cancel that does not arrive times out.
 import { awaitAll, cancelAfter, cancelled, sleep, spawn, taskId } from "nish:async"
 
-import { Answer, fails, failsAtOnce, neverWaits, nested, peeks, say, waits } from "./lib"
+import { Answer, fails, failsAtOnce, neverWaits, nested, peeks, reads, say, waits } from "./lib"
 
 /** A lane's own lanes are cancelled with it; the caller is not. */
 async function reach(): Promise<void> {
@@ -13,6 +13,12 @@ async function reach(): Promise<void> {
   console.log(`        ${say(bad)}`)
   const slept = await sleep(1)
   console.log(`caller: cancelled() ${cancelled()}, sleeps ${slept}`)
+}
+
+/** A wait on a descriptor made after the cancel answers at once too. */
+async function waitsAgain(): Promise<void> {
+  const [a, b] = await awaitAll(reads(), fails(1))
+  console.log(`waits again: ${say(a)}, ${say(b)}`)
 }
 
 /** One join of `Result`s in a lane of a plain join: its cancel stays inside. */
@@ -24,7 +30,7 @@ async function failing(): Promise<i32> {
 
 /** Its sibling, whose waits are pending while `failing` cancels. */
 async function passing(): Promise<i32> {
-  const [a, b] = await awaitAll(waits("a", 30), waits("b", 40))
+  const [a, b] = await awaitAll(waits("a", 200), waits("b", 200))
   console.log(`sibling join: ${say(a)}, ${say(b)}, then cancelled() ${cancelled()}`)
   return 1
 }
@@ -49,7 +55,7 @@ async function readsItsLane(): Promise<void> {
 
 /** An answer already given is kept, and `Ok` cancels nothing. */
 async function kept(): Promise<void> {
-  const [a, b, c] = await awaitAll(neverWaits(true), waits("quick", 1), fails(20))
+  const [a, b, c] = await awaitAll(neverWaits(true), waits("quick", 1), fails(200))
   console.log(`kept: ${say(a)}; ${say(b)}; ${say(c)}`)
   const [d, e] = await awaitAll(neverWaits(true), waits("slow", 5))
   console.log(`all ok: ${say(d)}; ${say(e)}`)
@@ -77,6 +83,7 @@ async function innerJoin(): Promise<void> {
 
 export async function main(): Promise<i32> {
   await reach()
+  await waitsAgain()
   const [bad, good] = await awaitAll(failing(), passing())
   console.log(`both joins ended: ${bad + good}`)
   await atOnce()
@@ -85,7 +92,7 @@ export async function main(): Promise<i32> {
   await kept()
   await innerJoin()
   spawn(deadline())
-  const slept = await sleep(50)
+  const slept = await sleep(1000)
   console.log(`main: sleeps ${slept}`)
   return 0
 }

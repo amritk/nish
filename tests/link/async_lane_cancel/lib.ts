@@ -1,4 +1,5 @@
-import { awaitAll, cancelled, sleep } from "nish:async"
+import { awaitAll, cancelled, readableWithin, sleep, WaitOutcome } from "nish:async"
+import { NET_UNIX_STREAM, unixSocketPair } from "nish:net"
 
 export type Answer = Result<string, string>
 
@@ -9,6 +10,17 @@ export async function waits(name: string, ms: i32): Promise<Answer> {
   const before = cancelled()
   const slept = await sleep(ms)
   return slept ? Ok(name) : Err(`${name} cancelled, ${before ? "before" : "after"} it started`)
+}
+
+/** Sleeps until it is cancelled, then waits for a socket nobody writes to. */
+export async function reads(): Promise<Answer> {
+  const fds: i32[] = [0, 0]
+  if (unixSocketPair(NET_UNIX_STREAM, fds) < 0) {
+    return Err("no socket pair")
+  }
+  const slept = await sleep(60000)
+  const why = await readableWithin(fds[0], 100)
+  return Ok(`slept ${slept}, the read ${why === WaitOutcome.Cancelled ? "cancelled" : "not cancelled"}`)
 }
 
 /** Errs after `ms`. */

@@ -1,6 +1,7 @@
 nested: err woken, cancelled() true; woken, cancelled() true
         err refused
 caller: cancelled() false, sleeps true
+waits again: ok slept false, the read cancelled, err refused
 failing join: err left cancelled, after it started, err refused, then cancelled() false
 sibling join: ok a, ok b, then cancelled() false
 both joins ended: 2

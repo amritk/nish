@@ -187,7 +187,9 @@ typedef struct nish_wait {
   int32_t fd;        /* the registered duplicate, or -1 for a timer */
   int64_t deadline;  /* a timer's, in CLOCK_MONOTONIC nanoseconds */
   uint64_t seq;      /* a timer's place among equal deadlines */
-  nish_lane *lane;   /* the lane it was made in, or null; read only while the wait is pending and its task live */
+  /* The lane it was made in, or null: read only while the wait is pending and
+     its task live, and never for a deadline, which can outlive the lane. */
+  nish_lane *lane;
   int32_t heap_at;   /* its place in the timer heap, or -1 */
   int32_t cancels;   /* a task's deadline: firing cancels the task, waking nothing */
 #if defined(_WIN32)
@@ -780,7 +782,6 @@ static void nish_async_arm(nish_task *t, int64_t due) {
   nish_async_current = running;
   nish_wait *w = &nish_async_waits[slot];
   w->cancels = 1;
-  w->lane = NULL; /* it can outlive the lane that set it */
   w->deadline = due;
   w->seq = nish_async_seq++;
   nish_async_heap_push(slot);
