@@ -2861,10 +2861,28 @@ function checkPlaces(t: Suite, name: string, befores: string[], afters: string[]
   local +4:18 word: string (const)
   callee +5:29 kindIn -> @kindIn
   callee +11:3 Suite.eqStr -> @nish.Suite.eqStr
+function startsWith(reader: Reader, prior: string, line: string, kinds: string): boolean -> @startsWith
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via Reader.line
+  escaping: line prior
+  calls: Reader.line nish_arena_mark nish_arena_release nish_str_at
+  pointer reader: size=16 writesThrough=true captured=false passedTo=Reader.line#0 Reader.line#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Reader.line -> @Reader.line
+  callee +1:10 Reader.line -> @Reader.line
+function hasKind(reader: Reader, prior: string, line: string, kind: string): boolean -> @hasKind
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via Reader.line
+  escaping: line prior
+  calls: Reader.line nish_arena_mark nish_arena_release nish_str_index_of
+  pointer reader: size=16 writesThrough=true captured=false passedTo=Reader.line#0 Reader.line#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Reader.line -> @Reader.line
+  callee +1:10 Reader.line -> @Reader.line
 function checkLoops(t: Suite): void -> @checkLoops
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
-  calls: Reader.constructor Reader.line nish.Suite.eqStr nish_str_at nish_str_concat nish_str_eq
+  calls: Reader.constructor nish.Suite.eqStr nish_str_concat nish_str_eq startsWith
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0
   stackSites=4 stackLocals=2
   local +0:9 names: string[] (const)
@@ -2874,16 +2892,16 @@ function checkLoops(t: Suite): void -> @checkLoops
   local +7:14 start: string (const)
   local +8:16 name: string (const)
   local +9:18 after: string (const)
-  callee +10:9 Reader.line -> @Reader.line
+  local +10:15 line: string (const)
   local +11:15 kinds: string (const)
-  callee +11:23 Reader.line -> @Reader.line
+  callee +12:30 startsWith -> @startsWith
   callee +18:3 Suite.eqStr -> @nish.Suite.eqStr
 function checkNearby(t: Suite): void -> @checkNearby
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqStr
-  calls: Reader.constructor Reader.line alone nish.Suite.eqBool nish.Suite.eqStr nish_str_at nish_str_concat nish_str_index_of
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqBool#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqBool#0 nish.Suite.eqBool#0 nish.Suite.eqBool#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
-  stackSites=3 stackLocals=1
+  calls: Reader.constructor Reader.line alone hasKind nish.Suite.eqBool nish.Suite.eqStr nish_str_at nish_str_concat nish_str_eq
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqBool#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0
+  stackSites=4 stackLocals=1
   callee +0:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +0:30 alone -> @alone
   callee +1:3 Suite.eqStr -> @nish.Suite.eqStr
@@ -2916,33 +2934,32 @@ function checkNearby(t: Suite): void -> @checkNearby
   callee +14:29 alone -> @alone
   local +15:9 reader: Reader (const)
   callee +15:18 new Reader -> @Reader.constructor
-  local +16:14 comment: string (const)
-  callee +17:5 Reader.line -> @Reader.line
-  callee +18:5 Suite.eqBool -> @nish.Suite.eqBool
-  callee +18:23 Reader.line -> @Reader.line
-  local +20:14 word: string (const)
-  callee +21:5 Reader.line -> @Reader.line
-  callee +22:5 Suite.eqBool -> @nish.Suite.eqBool
-  callee +22:36 Reader.line -> @Reader.line
-  callee +23:5 Suite.eqBool -> @nish.Suite.eqBool
-  callee +23:43 Reader.line -> @Reader.line
-  callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +25:26 alone -> @alone
-  callee +26:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +26:38 alone -> @alone
-  callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +28:40 alone -> @alone
-  callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +29:39 alone -> @alone
-  callee +30:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +30:30 alone -> @alone
-  callee +31:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +31:27 alone -> @alone
-  callee +32:3 Reader.line -> @Reader.line
+  local +16:7 wrong: string (let)
+  local +17:14 line: string (const)
+  callee +18:25 hasKind -> @hasKind
+  callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
+  local +24:14 start: string (const)
+  local +25:16 word: string (const)
+  local +26:13 line: string (const)
+  callee +27:27 hasKind -> @hasKind
+  callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +33:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +33:34 Reader.line -> @Reader.line
+  callee +33:26 alone -> @alone
   callee +34:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +34:34 alone -> @alone
+  callee +34:38 alone -> @alone
+  callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +36:40 alone -> @alone
+  callee +37:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +37:39 alone -> @alone
+  callee +38:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +38:30 alone -> @alone
+  callee +39:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +39:27 alone -> @alone
+  callee +40:3 Reader.line -> @Reader.line
+  callee +41:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +41:34 Reader.line -> @Reader.line
+  callee +42:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +42:34 alone -> @alone
 function checkMembers(t: Suite): void -> @checkMembers
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkPlaces

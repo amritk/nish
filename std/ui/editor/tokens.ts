@@ -35,13 +35,13 @@
  *
  * **It reads a name from the words round it.** Nish lets a variable or a member have the
  * name `static`, `delete` or `await`. Such a word is a keyword here, unless a `const` or a
- * `let` stands before it on its line, or a `:`, `,`, `=`, `.`, `)`, `;` or a division
- * follows it. The words `as`, `from`, `of`, `type` and `using` are read more closely, and
- * these are left wrong. A member named `of` or `as` is a keyword after a `}` on its line, or
- * where a space, a comment or a line break follows its name. A type or a class with one of
- * the five as its name can have it as a keyword. In a loop, a variable such as `await` on
- * the line after its `const` makes the `of` a name, and an `as` that ends its line after such
- * a word is a name too.
+ * `let` stands before it on its line, or a `:`, `,`, `=`, `.`, `)`, `;` or a division follows.
+ *
+ * The words `as`, `from`, `of`, `type` and `using` are read more closely. Left wrong: a member
+ * named `of` or `as` is a keyword after a `}` on its line, or where a space, a comment or a
+ * line break follows its name. A type or a class named with one of the five can be a keyword.
+ * In a loop, a variable such as `await` on the line after its `const` makes the `of` a name,
+ * and an `as` that ends its line after such a word is a name too.
  *
  * **It can take a `/` for the other one.** It reads a regular expression as a division after
  * the `)` of an `if`, after a `}`, after a word such as `typeof` or `await`, which can be a
