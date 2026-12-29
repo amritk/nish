@@ -779,6 +779,7 @@ export const ciScopeSections = async () => {
         wrong.map(([name, got, want]) => `${name}: ${got}, not ${want}`).join("\n")
       )
       // The run itself, stopped before it builds the compiler, so each takes a moment.
+      // One that is not stopped would run the suite, so it has a minute.
       const stopped = [
         [["--sections", "ciScop"], "--sections: no such name: ciScop"],
         [["--links", ""], "the exact lists are empty, so the run would check nothing"],
@@ -793,7 +794,11 @@ export const ciScopeSections = async () => {
         ],
       ]
         .map(([args, want]) => {
-          const r = spawnSync(process.execPath, ["tests/run.js", ...args], { cwd: root, encoding: "utf8" })
+          const r = spawnSync(process.execPath, ["tests/run.js", ...args], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 60000,
+          })
           return {
             args: args.join(" "),
             status: r.status,
@@ -1959,7 +1964,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       stepNamed("The compiler under test")
     )
     // What `scope` writes for the shards and `examples`: a plans-only list runs
-    // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
+    // the two sections that read the plans, one of them in `quick`, the suite's
+    // harness runs the suite, and CI's own files run FOCUS on shard 1.
     // release.yml calls ci.yml under its own events and release-lock.mjs
     // dispatches it, and each of those runs everything whatever changed.
     const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
