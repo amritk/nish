@@ -45,6 +45,28 @@ const shared = (count: i32, size: i32): string => {
   return `{ "$type": "fontFamily", "long": { "$value": "${repeated('a', size)}" }, ${parts.join(', ')} }`
 }
 
+// `count` tokens, each at the end of the same sixty references.
+const crossed = (count: i32): string => {
+  const parts: string[] = [`"c0": { "$value": "Inter" }`]
+  for (let i: i32 = 1; i < 60; i += 1) {
+    parts.push(`"c${i}": { "$value": "{c${i - 1}}" }`)
+  }
+  for (let i: i32 = 0; i < count; i += 1) {
+    parts.push(`"t${i}": { "$value": "{c59}" }`)
+  }
+  return `{ "$type": "fontFamily", ${parts.join(', ')} }`
+}
+
+// `count` tokens that all go through one pointer, to a member with a name of `size` bytes.
+const pointed = (count: i32, size: i32): string => {
+  const name = repeated('a', size)
+  const parts: string[] = [`"long": { "$value": { "$ref": "#/last/$value/${name}" } }`]
+  for (let i: i32 = 0; i < count; i += 1) {
+    parts.push(`"t${i}": { "$value": "{long}" }`)
+  }
+  return `{ "$type": "fontFamily", ${parts.join(', ')}, "last": { "$value": { "${name}": "Inter" } } }`
+}
+
 const wide = (count: i32): string => {
   const parts: string[] = []
   for (let i: i32 = 0; i < count; i += 1) {
@@ -110,12 +132,17 @@ const theReferences = (t: Suite): void => {
   t.eqStr('a pointer that is a number', refusal(one('number', '{ "$ref": 3 }')), 't: has a $ref that is not a JSON Pointer into this file, as "#/color/blue": ""')
   t.eqStr('a pointer with a dot in a part', refusal('{ "$type": "number", "g": { "a": { "$value": 1 } }, "t": { "$value": { "$ref": "#/g.a" } } }'), 't: refers to "#/g.a", which is not the path of a token')
   t.eqStr('a pointer to an item by three digits', refusal('{ "$type": "fontFamily", "a": { "$value": ["b"] }, "t": { "$value": { "$ref": "#/a/$value/000" } } }'), 't: has a $ref to "000" of a value that has no such part')
+  t.eqStr('a pointer to an item by "00"', refusal('{ "$type": "fontFamily", "a": { "$value": ["b"] }, "t": { "$value": { "$ref": "#/a/$value/00" } } }'), 't: has a $ref to "00" of a value that has no such part')
+  t.eqStr('a pointer to an item by "-1"', refusal('{ "$type": "fontFamily", "a": { "$value": ["b"] }, "t": { "$value": { "$ref": "#/a/$value/-1" } } }'), 't: has a $ref to "-1" of a value that has no such part')
   t.eqStr('a pointer to no part', refusal('{ "$type": "number", "a": { "$value": 1 }, "t": { "$value": { "$ref": "#/a/$value/x" } } }'), 't: has a $ref to "x" of a value that has no such part')
   t.eqStr('an index out of range', refusal('{ "a": { "$type": "fontFamily", "$value": ["b"] }, "t": { "$type": "fontFamily", "$value": { "$ref": "#/a/$value/1" } } }'), 't: has a $ref to "1" of a value that has no such part')
   t.eqStr('sixty references', refusal(chained(60, '"Inter"')), 'read')
   t.eqStr('seventy references', refusal(chained(70, '"Inter"')), 't65: goes through too many references')
   t.eqStr('a long name shared', refusal(shared(20, 60000)), 'read')
   t.ok('a long name shared by thousands', refusal(shared(4000, 60000)).endsWith('goes through too many references'))
+  t.ok('sixty references shared by thousands', refusal(crossed(18000)).endsWith('goes through too many references'))
+  t.ok('a long pointer shared', refusal(pointed(20, 60000)).startsWith('last: '))
+  t.ok('a long pointer shared by thousands', refusal(pointed(4000, 60000)).endsWith('goes through too many references'))
 }
 
 const theValues = (t: Suite): void => {
@@ -137,6 +164,7 @@ const theValues = (t: Suite): void => {
   t.eqStr('an unknown unit', refusal(one('dimension', '{ "value": 1, "unit": "em" }')), length)
   t.eqStr('a length with no unit', refusal(one('dimension', '{ "value": 16 }')), length)
   t.eqStr('a length of two numbers', refusal(one('dimension', '"1-5px"')), length)
+  t.eqStr('a length of two numbers with no unit', refusal(one('dimension', '"1-5"')), length)
   t.eqStr('a length of text', refusal(one('dimension', '"0x1px"')), length)
   t.eqStr('a length of a unit alone', refusal(one('dimension', '"px"')), length)
   t.eqStr('a length past every f64', refusal(one('dimension', '{ "value": 1e999, "unit": "px" }')), 't: the value of its value is not a number of at most a thousand million')

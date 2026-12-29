@@ -670,7 +670,7 @@ function TokenReader.settle(this: TokenReader, v: i32): i32 -> @nish.TokenReader
 function TokenReader.enter(this: TokenReader, parts: string[]): i32 -> @nish.TokenReader.enter [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.find
-  calls: llvm.fptosi.sat.i32.f64 nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.TokenReader.failShowing nish.TokenReader.find nish.TokenReader.settle nish.isDecimal nish_alloc_struct nish_array_grow nish_parse_number nish_str_eq
+  calls: llvm.fptosi.sat.i32.f64 nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.TokenReader.failShowing nish.TokenReader.find nish.TokenReader.settle nish_alloc_struct nish_array_grow nish_parse_number nish_str_eq nish_str_from_i32
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.TokenReader.find#0 nish.TokenReader.settle#0 nish.TokenReader.failShowing#0
   pointer parts: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
@@ -686,11 +686,11 @@ function TokenReader.enter(this: TokenReader, parts: string[]): i32 -> @nish.Tok
   callee +19:11 TokenReader.settle -> @nish.TokenReader.settle
   local +24:11 next: i32 (let)
   callee +25:11 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +26:16 isDecimal -> @nish.isDecimal
-  callee +26:54 JsonDocument.at -> @nish.JsonDocument.at
-  callee +28:16 JsonDocument.get -> @nish.JsonDocument.get
-  callee +30:11 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +31:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
+  local +27:15 index: i32 (const)
+  callee +28:38 JsonDocument.at -> @nish.JsonDocument.at
+  callee +30:16 JsonDocument.get -> @nish.JsonDocument.get
+  callee +32:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +33:9 TokenReader.failShowing -> @nish.TokenReader.failShowing
 function TokenReader.typeOf(this: TokenReader, entry: TokenEntry): string -> @nish.TokenReader.typeOf [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TokenReader.target

@@ -599,7 +599,9 @@ class TokenReader {
       // `settle` refused an object of many members, so a file cannot ask for a long search many times.
       let next: JsonValue = -1
       if (doc.kind(v) === JSON_VALUE_ARRAY) {
-        next = isDecimal(part) && part.length <= 2 ? doc.at(v, toI32(Number(part))) : -1
+        // An index is written one way: `00` is not another name of the first item.
+        const index: i32 = toI32(Number(part))
+        next = part === `${index}` ? doc.at(v, index) : -1
       } else {
         next = doc.get(v, part)
       }

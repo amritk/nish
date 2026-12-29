@@ -32,12 +32,17 @@ PASS  a pointer to another file
 PASS  a pointer that is a number
 PASS  a pointer with a dot in a part
 PASS  a pointer to an item by three digits
+PASS  a pointer to an item by "00"
+PASS  a pointer to an item by "-1"
 PASS  a pointer to no part
 PASS  an index out of range
 PASS  sixty references
 PASS  seventy references
 PASS  a long name shared
 PASS  a long name shared by thousands
+PASS  sixty references shared by thousands
+PASS  a long pointer shared
+PASS  a long pointer shared by thousands
 PASS  a colour name
 PASS  five digits
 PASS  a digit that is not one
@@ -54,6 +59,7 @@ PASS  another space with a hex of three
 PASS  an unknown unit
 PASS  a length with no unit
 PASS  a length of two numbers
+PASS  a length of two numbers with no unit
 PASS  a length of text
 PASS  a length of a unit alone
 PASS  a length past every f64
@@ -92,4 +98,4 @@ PASS  an escape in a path
 PASS  an escape in a type
 PASS  a cut before a character
 PASS  a long name
-ui tokens refused: 94 passed, 0 failed, 0 skipped
+ui tokens refused: 100 passed, 0 failed, 0 skipped
