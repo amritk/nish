@@ -30877,16 +30877,19 @@
         "std/gfx/ray.ts",
         "std/math.ts",
         "std/random.ts",
+        "std/sound/ambience.ts",
         "std/sound/ears.ts",
         "std/sound/foley.ts",
         "std/sound/mixer.ts",
         "std/sound/parts.ts",
         "std/testing.ts",
         "tests/link/gfx_math/main.ts",
+        "tests/link/sound_ambience/main.ts",
         "tests/link/sound_foley/main.ts",
         "tests/link/sound_measure.ts",
         "tests/link/sound_mixer/main.ts",
-        "tests/link/sound_parts/main.ts"
+        "tests/link/sound_parts/main.ts",
+        "tests/speed-link.txt"
       ]
     },
     "gfxPageScope": {
