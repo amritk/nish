@@ -2787,7 +2787,7 @@ export class Emitter {
     countCallbacks(this, callbacks, 1)
     if (crossing !== null && sig.byValueResult) {
       let registers = ""
-      if (crossing.silent) {
+      if (crossing.answersInMemory()) {
         this.fn.emit(call)
       } else {
         registers = this.fn.emitValue(call)

@@ -14,7 +14,7 @@ import {
   PASS_PARTS,
   PASS_SRET,
 } from "./c-abi"
-import { structBodyLine, structInfoOf, structTypeName } from "./classes"
+import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
 import { Emitter } from "./emit"
 import { resolveTarget } from "./target"
 
@@ -25,10 +25,6 @@ import { resolveTarget } from "./target"
 // Every struct crosses through a copy on this function's stack. C may write to
 // the argument it was given, and a part can be wider than the bytes the struct
 // has there, so neither the object nor the memory after it is ever lent.
-
-/** `llvm.memcpy`, as `emitStructCopy` declares it. */
-const MEMCPY: string =
-  "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
 
 /** Every copy's alignment: the most any of these conventions gives a stack argument. */
 const COPY_ALIGN: i32 = 16
@@ -80,6 +76,36 @@ const resultPassing = (emitter: Emitter, sig: FunctionSig, abi: i32): CPassing |
 }
 
 /**
+ * How argument `i` of `sig` crosses, or `null` for one that is no struct, whose
+ * LLVM text starts `scalar`. Each takes its registers from those after it, so
+ * the `declare` and the call both ask this, once an argument and in order.
+ */
+const nextPassing = (
+  emitter: Emitter,
+  sig: FunctionSig,
+  i: i32,
+  scalar: string,
+  abi: i32,
+  registers: CRegisters
+): CPassing | null => {
+  if (!sig.passesByValue(i)) {
+    registers.takeScalar(scalar)
+    return null
+  }
+  return classifyArgument(emitter.table, structInfoOf(emitter, sig.paramTypes[i]), abi, registers)
+}
+
+/** Adds the types a `declare` gives the struct `info`: one a part, or its pointer. */
+const pushTypes = (types: string[], info: StructInfo, passing: CPassing): void => {
+  if (passing.mode !== PASS_PARTS) {
+    types.push(memoryText(passing, structTypeName(info)))
+    return
+  }
+  const attribute = passing.attribute
+  types.push(passing.parts.map((part) => `${part.type}${attribute}`).join(", "))
+}
+
+/**
  * The `declare` of the C function `sig`, which passes a struct by value.
  * `params` and `result` are the types a plain declaration would have, one a
  * parameter; those of the structs are replaced.
@@ -103,19 +129,12 @@ export const byValueDeclaration = (
   }
   let i = 0
   for (const param of params) {
-    if (!sig.passesByValue(i)) {
-      registers.takeScalar(param)
+    const passing = nextPassing(emitter, sig, i, param, abi, registers)
+    if (passing === null) {
       types.push(param)
-      i = i + 1
-      continue
+    } else {
+      pushTypes(types, structInfoOf(emitter, sig.paramTypes[i]), passing)
     }
-    const info = structInfoOf(emitter, sig.paramTypes[i])
-    const passing = classifyArgument(emitter.table, info, abi, registers)
-    const parts =
-      passing.mode === PASS_PARTS
-        ? passing.parts.map((part) => `${part.type}${passing.attribute}`)
-        : [memoryText(passing, structTypeName(info))]
-    types.push(parts.join(", "))
     i = i + 1
   }
   return `declare ${returned} @${sig.name}(${types.join(", ")})`
@@ -125,18 +144,21 @@ export const byValueDeclaration = (
 export class ByValueCall {
   /** The call instruction, without the name of its answer. */
   text: string
-  /** Whether it answers nothing in a register: a `void` C function, or a result C writes to `copy`. */
-  silent: boolean
   /** How the struct comes back, or `null` when the result is not one. */
   result: CPassing | null
   /** The stack copy the result is gathered in, an `i8*`, or empty. */
   copy: string
 
-  constructor(text: string, silent: boolean, result: CPassing | null, copy: string) {
+  constructor(text: string, result: CPassing | null, copy: string) {
     this.text = text
-    this.silent = silent
     this.result = result
     this.copy = copy
+  }
+
+  /** Whether C writes the struct it answers to `copy`, so the call has no value. */
+  answersInMemory(): boolean {
+    const result = this.result
+    return result !== null && result.mode === PASS_SRET
   }
 }
 
@@ -167,20 +189,18 @@ export const byValueCall = (
       passed.push(`${memoryText(answer, body)} ${castTo(emitter, copy, body)}`)
     }
   }
-  let i = 0
-  for (const operand of operands) {
-    if (sig.passesByValue(i)) {
-      const info = structInfoOf(emitter, sig.paramTypes[i])
-      const passing = classifyArgument(emitter.table, info, abi, registers)
-      passArgument(emitter, info, passing, values[i], passed)
-    } else {
-      registers.takeScalar(operand)
+  for (let i = 0; i < operands.length && i < values.length; i++) {
+    const operand = operands[i]
+    const value = values[i]
+    const passing = nextPassing(emitter, sig, i, operand, abi, registers)
+    if (passing === null) {
       passed.push(operand)
+    } else {
+      passArgument(emitter, structInfoOf(emitter, sig.paramTypes[i]), passing, value, passed)
     }
-    i = i + 1
   }
   const text = `call ${returned} @${sig.name}(${passed.join(", ")})`
-  return new ByValueCall(text, returned === "void", answer, copy)
+  return new ByValueCall(text, answer, copy)
 }
 
 /** Copies the object `value` and pushes the operands C takes it as. */
@@ -265,17 +285,3 @@ const partPointer = (emitter: Emitter, copy: string, part: CPart): string => {
 /** The `i8*` `from` as a `<type>*`; an `i8` part is one already. */
 const castTo = (emitter: Emitter, from: string, type: string): string =>
   type === "i8" ? from : emitter.fn.emitValue(`bitcast i8* ${from} to ${type}*`)
-
-const copyStruct = (
-  emitter: Emitter,
-  to: string,
-  toAlign: i32,
-  from: string,
-  fromAlign: i32,
-  size: i32
-): void => {
-  emitter.declare(MEMCPY)
-  emitter.fn.emit(
-    `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align ${toAlign} ${to}, i8* align ${fromAlign} ${from}, i64 ${size}, i1 false)`
-  )
-}

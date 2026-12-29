@@ -9,6 +9,7 @@ import { chosen, random } from "../abi-conformance/shapes.js"
 import { passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
 import {
   HAS_CLANG,
+  HOST_TRIPLE,
   WASI_SYSROOT,
   buildDir,
   check,
@@ -31,14 +32,6 @@ const TARGETS = [
   ["wasm32-unknown-unknown", "wasm32 Basic"],
   ["wasm32-wasi", "wasm32 Basic"],
 ]
-
-/** The triple of the machine this runs on, or undefined where none is one of ours. */
-const HOST = {
-  "linux x64": "x86_64-unknown-linux-gnu",
-  "linux arm64": "aarch64-unknown-linux-gnu",
-  "darwin x64": "x86_64-apple-darwin",
-  "darwin arm64": "aarch64-apple-darwin",
-}[`${process.platform} ${process.arch}`]
 
 /** The first line `ran` printed that `expected` has not, for a failure that would print the whole output. */
 const firstDifference = (ran, expected) => {
@@ -129,7 +122,7 @@ export const abiConformanceSections = () => {
     // The round trip: C reads every leaf, overwrites its own copy and answers
     // fresh values. At -O0 clang spills what it was passed, and at -O2 it
     // relies on it, so a call that is wrong in one way can pass the other.
-    if (HOST === undefined) {
+    if (HOST_TRIPLE === undefined) {
       skip(`abi-conformance: ${name}: no native triple for ${process.platform} ${process.arch}`)
     } else {
       for (const level of ["-O0", "-O2"]) {
@@ -140,7 +133,7 @@ export const abiConformanceSections = () => {
           timeout: 120000,
         })
         const linked =
-          compiled.status === 0 ? linkNative(exe, built.get(HOST).ours, { driver: object }) : compiled
+          compiled.status === 0 ? linkNative(exe, built.get(HOST_TRIPLE).ours, { driver: object }) : compiled
         const ran = linked.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : linked
         check(
           `abi-conformance: ${name}: structs round-trip through C built with clang ${level} on this host`,

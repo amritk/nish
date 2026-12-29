@@ -47,12 +47,12 @@ export class CPart {
 
 /** How one struct crosses. */
 export class CPassing {
-  /** One of the `PASS_` modes. */
-  mode: i32
   /** The values of `PASS_PARTS`, in order. */
   parts: CPart[]
   /** What the ABI says of each part beyond its type, with a leading space, or empty. */
   attribute: string
+  /** One of the `PASS_` modes. */
+  mode: i32
   /** The alignment `PASS_BYVAL` and `PASS_SRET` state. */
   align: i32
 
@@ -110,7 +110,7 @@ export const classifyArgument = (
   }
   const leaves = leavesOf(table, info)
   if (abi === C_ABI_WASM32) {
-    return isOneScalar(leaves, info) ? inParts(leaves, "") : inMemory(PASS_BYVAL, info.align)
+    return isOneScalar(leaves) ? inParts(leaves, "") : inMemory(PASS_BYVAL, info.align)
   }
   if (abi === C_ABI_WIN64) {
     return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_POINTER, info.align)
@@ -133,7 +133,7 @@ export const classifyArgument = (
 export const classifyResult = (table: TypeTable, info: StructInfo, abi: i32, body: string): CPassing => {
   const leaves = leavesOf(table, info)
   if (abi === C_ABI_WASM32) {
-    return isOneScalar(leaves, info) ? inParts(leaves, "") : inMemory(PASS_SRET, info.align)
+    return isOneScalar(leaves) ? inParts(leaves, "") : inMemory(PASS_SRET, info.align)
   }
   if (abi === C_ABI_WIN64) {
     return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_SRET, info.align)
@@ -243,8 +243,7 @@ const isHomogeneousFloat = (leaves: CPart[]): boolean => {
  * Whether the struct is one scalar, nested or in an array of one or not. A C
  * struct's padding comes of a second member, so one scalar always fills it.
  */
-const isOneScalar = (leaves: CPart[], info: StructInfo): boolean =>
-  leaves.length === 1 && info.size <= LARGEST_IN_REGISTERS
+const isOneScalar = (leaves: CPart[]): boolean => leaves.length === 1
 
 const inParts = (parts: CPart[], attribute: string): CPassing => new CPassing(PASS_PARTS, parts, attribute, 0)
 

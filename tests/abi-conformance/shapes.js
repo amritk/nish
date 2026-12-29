@@ -123,11 +123,17 @@ const randomTable = (seed, count) => {
   return { shapes, signatures }
 }
 
+/** A field's element type and its length, which is `null` for one that is no array. */
+const parseField = (field) => {
+  const array = /^(\w+)\[(\d+)\]$/.exec(field)
+  return array === null ? { type: field, length: null } : { type: array[1], length: Number(array[2]) }
+}
+
 /** The leaves of `type`, each with its scalar type and its path below a value of it (`.f1[2]`). */
 const leavesOf = (shapes, type) => {
-  const array = /^(\w+)\[(\d+)\]$/.exec(type)
-  if (array !== null) {
-    return of(Number(array[2]), array[1]).map((scalar, i) => ({ scalar, at: `[${i}]` }))
+  const { type: element, length } = parseField(type)
+  if (length !== null) {
+    return of(length, element).map((scalar, i) => ({ scalar, at: `[${i}]` }))
   }
   if (type in SCALARS) {
     return [{ scalar: type, at: "" }]
@@ -179,8 +185,8 @@ const plan = (shapes, signature) => {
 }
 
 const cField = (field, i) => {
-  const array = /^(\w+)(\[\d+\])$/.exec(field)
-  return array === null ? `${SCALARS[field]?.c ?? field} f${i};` : `${SCALARS[array[1]].c} f${i}${array[2]};`
+  const { type, length } = parseField(field)
+  return `${SCALARS[type]?.c ?? type} f${i}${length === null ? "" : `[${length}]`};`
 }
 
 /** The C: every struct, and every function defined. It includes no header, so any target compiles it. */
@@ -219,10 +225,10 @@ const cSource = ({ shapes, signatures }) => {
 }
 
 const nishField = (field, i) => {
-  const array = /^(\w+)\[(\d+)\]$/.exec(field)
-  return array === null
-    ? `  f${i}: ${SCALARS[field]?.nish ?? field}${field === "ptr" ? " | null" : ""}`
-    : `  f${i}: Record<integer<0, ${Number(array[2]) - 1}>, ${SCALARS[array[1]].nish}>`
+  const { type, length } = parseField(field)
+  return length === null
+    ? `  f${i}: ${SCALARS[type]?.nish ?? type}${type === "ptr" ? " | null" : ""}`
+    : `  f${i}: Record<integer<0, ${length - 1}>, ${SCALARS[type].nish}>`
 }
 
 const nishLiteral = (scalar, value) => (scalar === "ptr" ? `pointerAt(${value})` : `${value}`)
