@@ -25,26 +25,34 @@ const PROGRAMS = {
     'import { JsonNumberString } from "nish/json-number"\nimport { readFileSync } from "nish:fs"\n\n' +
     "// docs/prose.md is only a comment.\ninterface JsonNumberSource {\n  width: i32\n}\n\n" +
     "export const main = (): void => {\n  const own: JsonNumberSource = { width: 2 }\n" +
-    '  console.log(padStart(twice(one()) === 2 ? "ab" : "c", new JsonNumberString("ab").size() + own.width, "."))\n' +
+    '  console.log(padStart(twice(one()) === 2 ? "ab" : "c", new JsonNumberString("ab").size() + own.width, "-"))\n' +
     '  console.log(readFileSync("examples/data.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("./std/license.txt").unwrapOr(""))\n' +
     '  console.log(readFileSync("package.json").unwrapOr(""))\n' +
     '  console.log(readFileSync("../shelf/notes.txt").unwrapOr(""))\n' +
-    '  console.log(readFileSync("std/quoted.txt").unwrapOr("")) // copied from "std"\n}\n',
+    '  console.log(readFileSync("std/quoted.txt").unwrapOr("")) // copied from "std"\n' +
+    '  console.log(readFileSync("./CHANGES").unwrapOr(""))\n' +
+    '  /* the last */ console.log(readFileSync("std/noted.txt").unwrapOr(""))\n}\n',
   "shelf/notes.txt": "notes\n",
   // Imports a module of std/ by its path, which is the compile's to follow.
   "direct/main.ts":
     'import { padStart } from "../../../std/text.ts"\n\nexport const main = (): void => {\n' +
-    '  console.log(padStart("ab", 4, "."))\n}\n',
-  "prog/expected.stdout": "..ab\n",
+    '  console.log(padStart("ab", 4, "-"))\n}\n',
+  "prog/expected.stdout": "--ab\n",
   "prog/node_modules/one/package.json":
     '{ "name": "one", "version": "1.0.0", "exports": { ".": { "nish": "./index.ts" } } }\n',
   "prog/node_modules/one/index.ts": "export const one = (): i32 => 1\n",
   "lib/twice.ts": "export const twice = (n: i32): i32 => n * 2\n",
   "wasm/main.ts": MAIN,
   "wasm/args": "--target wasm32-unknown-unknown\n",
-  // Names its own profile, so the harness adds none.
+  // Names its own profile, so the harness adds none, and that profile's level
+  // decides which headers its source reads.
   "sized/main.ts": MAIN,
+  "sized/package.json":
+    '{ "name": "sized", "private": true, "nish": { "link": { "sources": ["./probe.c"] } } }\n',
+  "sized/probe.c":
+    '#ifdef __OPTIMIZE__\n#include "../../../runtime/fast-only.h"\n#endif\n' +
+    '#ifdef __OPTIMIZE_SIZE__\n#include "../../../runtime/small-only.h"\n#endif\n',
   "sized/args": "--profile size\n",
   // Both flags write to the checkout's own build/, outside the compile's directory.
   "sent/main.ts": `export const same = (n: i32): i32 => n\n\n${MAIN}`,
@@ -76,19 +84,49 @@ const PROGRAMS = {
     'import { x } from "../../../examples/x"\n\nexport const main = (): void => {\n  x()\n}\n',
   "outside/main.ts":
     'import { isDirectorySync } from "nish:fs"\n\nexport const main = (): void => {\n  console.log(isDirectorySync("../../../../else") ? 1 : 0)\n}\n',
-  // Every way a program reads the working directory, none of which has to compile.
-  "cwd/main.ts": 'readdirSync(".")\n',
-  "cwd-named/main.ts": 'const here: string = "."\nreaddirSync(here)\n',
-  "cwd-glob/main.ts": 'globExpand("*.md", ".")\n',
-  "cwd-process/main.ts": "process.cwd()\n",
-  "cwd-proc/main.ts": 'readFileSync("/proc/self/cwd/package.json")\n',
-  "cwd-module/main.ts": MAIN,
-  "cwd-module/read.ts": 'readdirSync(".")\n',
-  "cwd-c/main.ts": MAIN,
-  "cwd-c/probe.c": 'opendir(".");\n',
-  "cwd-getcwd/main.ts": MAIN,
-  "cwd-getcwd/probe.c": "getcwd(at, size);\n",
 }
+
+/**
+ * Programs that read the working directory, by name, each as one file beside a
+ * `main.ts`. None of them has to compile. The last three spell no relative path,
+ * and the three before them name one the key cannot hash: a file under `build/`,
+ * one in neither directory, and a package outside its own.
+ */
+const FROM_CWD = {
+  call: ["main.ts", 'readdirSync(".")\n'],
+  named: ["main.ts", 'const here: string = "."\nreaddirSync(here)\n'],
+  glob: ["main.ts", 'globExpand("*.md", ".")\n'],
+  "glob-call": ["main.ts", 'globExpand(patterns(), ".")\n'],
+  helper: [
+    "main.ts",
+    'const listed = (dir: string): boolean => readdirSync(dir).isOk()\nconsole.log(listed(".") ? 1 : 0)\n',
+  ],
+  field: ["main.ts", 'const at: At = { dir: "." }\n'],
+  choice: ["main.ts", 'readdirSync(flag ? "." : "x")\n'],
+  template: ["main.ts", "readFileSync(`./${name}`)\n"],
+  "template-beside": ["main.ts", "readFileSync(`../lib/${name}`)\n"],
+  joined: ["main.ts", 'readdirSync([".", "x"].join("/"))\n'],
+  added: ["main.ts", 'readFileSync("./" + name)\n'],
+  chdir: ["main.ts", 'process.chdir("..")\n'],
+  "after-note": ["main.ts", '/* note */ readdirSync(".")\n'],
+  module: ["read.ts", 'readdirSync(".")\n'],
+  mjs: ["read.mjs", 'readdir(".")\n'],
+  opendir: ["probe.c", 'opendir(".");\n'],
+  scandir: ["probe.c", 'scandir(".", &names, 0, 0);\n'],
+  open: ["probe.c", 'open(".", O_RDONLY);\n'],
+  "c-store": ["probe.c", '*out = ".";\n'],
+  "in-build": ["main.ts", 'readFileSync("./build/nish")\n'],
+  absent: ["main.ts", 'readFileSync("./nowhere.txt")\n'],
+  package: ["package.json", '{ "exports": { ".": "../lib/twice.ts" } }\n'],
+  process: ["main.ts", "process.cwd()\n"],
+  proc: ["main.ts", 'readFileSync("/proc/self/cwd/package.json")\n'],
+  getcwd: ["probe.c", "getcwd(at, size);\n"],
+}
+for (const [name, [file, text]] of Object.entries(FROM_CWD)) {
+  PROGRAMS[`cwd-${name}/main.ts`] = MAIN
+  PROGRAMS[`cwd-${name}/${file}`] = text
+}
+const CWDS = Object.keys(FROM_CWD).map((name) => `cwd-${name}`)
 
 /** Appended to a source every program links: a header only a build without `NDEBUG` reads. */
 const DEBUG_ONLY = '#ifndef NDEBUG\n#include "debug-only.h"\n#endif\n'
@@ -133,7 +171,11 @@ const makeTree = (top) => {
     "examples/same.txt": "data\n",
     "std/license.txt": "terms\n",
     "std/quoted.txt": "quoted\n",
+    "std/noted.txt": "noted\n",
+    CHANGES: "changes\n",
     "runtime/debug-only.h": "#define DEBUG_ONLY 1\n",
+    "runtime/fast-only.h": "#define FAST_ONLY 1\n",
+    "runtime/small-only.h": "#define SMALL_ONLY 1\n",
     "docs/prose.md": "prose\n",
   }
   for (const [rel, text] of Object.entries(files)) {
@@ -318,6 +360,18 @@ const EDITS = [
     (t) => t.append("runtime/debug-only.h", "/* moved */\n"),
   ],
   [
+    "a header a C source reads only when it is optimised",
+    "sized",
+    "link",
+    (t) => t.append("runtime/fast-only.h", "/* moved */\n"),
+  ],
+  [
+    "a header a C source reads only when it is built for size",
+    "sized",
+    "link",
+    (t) => t.append("runtime/small-only.h", "/* moved */\n"),
+  ],
+  [
     "runtime/page.mjs, for a wasm32 program",
     "wasm",
     "link",
@@ -341,6 +395,18 @@ const EDITS = [
     "prog",
     "link",
     (t) => t.append("std/quoted.txt", "moved\n"),
+  ],
+  [
+    "a path the program names after a comment on its line",
+    "prog",
+    "link",
+    (t) => t.append("std/noted.txt", "moved\n"),
+  ],
+  [
+    "a file at the checkout's root that the program names with `./`",
+    "prog",
+    "link",
+    (t) => t.append("CHANGES", "moved\n"),
   ],
   ["package.json, where the program names it", "prog", "link", (t) => t.append("package.json", "\n")],
   [
@@ -416,11 +482,7 @@ const REFUSALS = {
   broken: /build failed, exit 1/,
   reaches: /imports/,
   outside: /outside the checkout/,
-  ...Object.fromEntries(
-    ["cwd", "cwd-named", "cwd-glob", "cwd-process", "cwd-proc", "cwd-module", "cwd-c", "cwd-getcwd"].map(
-      (name) => [name, /reads from the working directory/]
-    )
-  ),
+  ...Object.fromEntries(CWDS.map((name) => [name, /reads from the working directory/])),
   absent: /no such program/,
 }
 
@@ -499,8 +561,9 @@ export const outputKeySections = async () => {
 
   // The compiler writes how deep the entry is into the symbols of std/, so a
   // checkout at another depth compiles to other text for the same program. The
-  // blank, the `#` and the `$` are what clang escapes in the list of headers.
-  const deep = path.join(scratch, "three", "levels #2", "down $3")
+  // blank, the `#` and the `$` are what clang escapes in the list of headers,
+  // and the `é` is two bytes in every file that names the checkout.
+  const deep = path.join(scratch, "three", "levels #2", "é down $3")
   fs.mkdirSync(path.dirname(deep), { recursive: true })
   const deeper = movedBy(before.prog, await outputKey(twinOf(base, deep).top, nish(deep), "prog"))
   check(
@@ -657,7 +720,7 @@ export const outputKeySections = async () => {
     nish(head.top),
   ]
   const list = script(...trees)
-  const cwds = "cwd,cwd-c,cwd-getcwd,cwd-glob,cwd-module,cwd-named,cwd-proc,cwd-process"
+  const cwds = [...CWDS].sort().join(",")
   check(
     "output-moved: lists the programs that moved, are new or have no key, for `--links`",
     list.status === 0 && list.stdout === `added,broken,${cwds},outside,prog,reaches,refused\n`,
@@ -689,6 +752,38 @@ export const outputKeySections = async () => {
     "output-moved: exits 2 for a name in `--links` the tree has no program for",
     nobody.status === 2 && nobody.stderr.includes("no such name: sqlite"),
     shown(nobody)
+  )
+  for (const empty of ["", ","]) {
+    const none = script(...trees, "--links", empty)
+    check(
+      `output-moved: exits 2 for \`--links "${empty}"\`, which names no program`,
+      none.status === 2 && none.stdout === "" && none.stderr.includes("--links names no program"),
+      shown(none)
+    )
+  }
+  const near = script(
+    ...["--base", base, "--base-compiler", path.relative(root, nish(base)), "--tree", head.top],
+    ...["--compiler", path.relative(root, nish(head.top)), "--links", "prog,wasm"]
+  )
+  check(
+    "output-moved: a compiler named from the caller's directory is the one there",
+    near.status === 0 && near.stdout === "prog\n",
+    shown(near)
+  )
+  head.write("build/idle", "#!/bin/sh\nexit 0\n", 0o644)
+  const idle = spawnSync(
+    process.execPath,
+    [
+      path.join(root, "scripts", "output-moved.mjs"),
+      ...["--base", base, "--base-compiler", nish(base), "--tree", head.top],
+      ...["--compiler", path.join(head.top, "build", "idle"), "--links", "prog"],
+    ],
+    { cwd: root, encoding: "utf8", timeout: 60_000 }
+  )
+  check(
+    "output-moved: exits 2 at once for a compiler that cannot be started",
+    idle.status === 2 && idle.stderr.includes("EACCES"),
+    shown(idle)
   )
   const bare = script()
   check(

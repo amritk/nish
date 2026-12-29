@@ -16,8 +16,8 @@
  *
  * `--compiler` is `build/nish-test` of `--tree`, the compiler `tests/run.js`
  * builds, and each compiler has to be in the `build/` of its own tree.
- * `--links` looks at those programs only, and a name `--tree` has no program for
- * is an error, as it is to `tests/run.js`.
+ * `--links` looks at those programs only. A name `--tree` has no program for is
+ * an error, and so is a list with no name in it, as both are to `tests/run.js`.
  *
  * `--json` prints an object in its place: `programs` is how many were looked
  * at, `keyed` how many had a key on both sides, and `moved` has an entry for
@@ -111,11 +111,15 @@ const main = async () => {
   if (values.base === undefined || values["base-compiler"] === undefined) {
     throw new Error("--base <tree> and --base-compiler <path> are both needed")
   }
+  const links = values.links?.split(",").filter((n) => n !== "")
+  if (links?.length === 0) {
+    throw new Error("--links names no program")
+  }
   const answer = await outputMoved(
     { tree: values.base, compiler: values["base-compiler"] },
     { tree: values.tree, compiler: values.compiler ?? path.join(values.tree, "build", "nish-test") },
     {
-      links: values.links?.split(",").filter((n) => n !== ""),
+      links,
       jobs: jobsFrom(["--jobs", values.jobs]),
     }
   )

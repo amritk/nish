@@ -152,28 +152,45 @@ everything else its result depends on. The comment at the head of the file lists
 the inputs. `scripts/output-moved.mjs` compares the two hashes in two checkouts
 and prints the programs that have to run.
 
-A program without a key always runs. On the tree of 28 December, 1,472 of the
-2,369 programs have one, which is 62%:
+A program without a key always runs. On the tree of 28 December, 1,436 of the
+2,369 programs have one, which is 61%:
 
 | Programs | Count |
 | --- | ---: |
-| have a key | 1,472 |
+| have a key | 1,436 |
 | are refused by the compiler, so nothing is built | 794 |
 | import a file outside their package | 61 |
 | are built again by a later section | 36 |
-| read files from the working directory | 4 |
+| may read files from the working directory | 34 |
+| are flaky ([below](#the-past-failures-it-would-have-caught)) | 6 |
 | name a path outside the checkout | 2 |
 
-Six programs that count as having a key were taken out after it, because they are
-flaky ([below](#the-past-failures-it-would-have-caught)). Compiling all 2,369 for their keys takes 303 s with four jobs on
-a 4-core machine. The same tree checked out at two paths gave every program the
-same `output`.
+Compiling all 2,369 for their keys took 303 s with four jobs on a 4-core
+machine. The same tree checked out at two paths gave every program the same
+`output`.
+
+**A relative path in a string costs a program its key, however the string is
+used.** The working directory of a link program is the checkout, so `"."` may
+reach any file of it. Outside an import, a string that is `.` or `..`, or begins
+with `./` or `../`, means no key unless it names a file the key can hash. The
+rule cannot tell a path from data. An earlier rule looked for the calls that read
+a directory, and it missed every call it did not list. The change took the key
+from 30 programs, and nearly all of them hold `"."` as data.
+
+**The key cannot see a path that no string of the program begins**: one made of
+character codes (`String.fromCharCode(46)`), spelled with an escape (`"\x2e"`),
+or taken from the environment (`getenv("F") ?? "x"`). Nor can it see the machine,
+so a caller has to treat a toolchain change as moving everything.
 
 ### How much a merge moves
 
 The plan stops here if fewer than half the programs can have a key, or if a
 merge that changes `src/` moves more than half of them on the median. Neither
 happened: the median `src/` merge moves 3.6%.
+
+Both replays below, and the timing above, were made with the earlier rule for
+relative paths, and before the flaky programs were taken out, when 1,472 programs
+had a key. The 36 that have lost theirs since then always run.
 
 Thirty merges of December were replayed, in five runs of six in a row. For each,
 one program in four, chosen by its name, had its key made by that merge's own

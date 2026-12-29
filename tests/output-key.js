@@ -38,8 +38,10 @@
  * **What it cannot see** is the machine: the toolchain, the kernel, the clock.
  * Both sides of a comparison are made on one machine, so a new clang moves
  * nothing here, and a caller has to treat a toolchain change as moving
- * everything. A path the program puts together from pieces at run time is seen
- * only where it starts from the working directory (`FROM_CWD`).
+ * everything. Nor can it see a path that no string of the program begins: one
+ * made of character codes (`String.fromCharCode(46)`), spelled with an escape
+ * (`"\x2e"`), or taken from the environment (`getenv("F") ?? "x"`). A string
+ * that begins one from the working directory is `relativeReads`' to judge.
  */
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -76,21 +78,13 @@ export const FLAKY = new Map([
 const READ_LATER = new Set(Object.values(SECTION_LINKS).flat())
 
 /**
- * A read that starts from the working directory, which is the checkout: the
- * program can reach any file of it, and no string of its own says which. A name
- * given the directory counts as a read, wherever the name goes.
+ * The ways to ask for the working directory that spell no relative path. It is
+ * the checkout, so the program can reach any file of it from there.
  */
-const FROM_CWD = new RegExp(
-  [
-    /\b(?:\w+Sync|opendir)\(\s*["'`]\.{1,2}\/?["'`]/,
-    /(?<![=!<>])=\s*["'`]\.{1,2}\/?["'`]/,
-    /\bglobExpand\([^)]*["'`]\.{1,2}\/?["'`]/,
-    /\bprocess\.cwd\(|\bgetcwd\(/,
-    /\/proc\/self\/cwd/,
-  ]
-    .map((r) => r.source)
-    .join("|")
-)
+const ASKS_CWD = /\bprocess\.cwd\(|\bgetcwd\(|\/proc\/self\/cwd/
+
+/** A string or template that is `.` or `..`, or begins with `./` or `../`: what it holds, up to the next quote. */
+const RELATIVE = /(["'`])(\.{1,2}(?:(?=\1)|\/[^"'`\n]*))/g
 
 /**
  * A stand-in for the C compiler. It writes down its working directory and
@@ -240,11 +234,65 @@ export const withoutLists = (text) =>
   text.replace(/^export const (DEALT_SECTIONS|KEYED_SECTIONS) = ([{[])\n[\s\S]*?^[}\]]$/gm, "$1 $2")
 
 /**
+ * A source without its imports and includes, which are the compile's to follow,
+ * and without the comments that begin a line, which read nothing. Only the
+ * import's own string goes and only the comment itself, as the rest of either
+ * line may read a file.
+ */
+const withoutImports = (text) =>
+  text
+    .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, "")
+    .replace(/^[ \t]*\/\/.*$/gm, "")
+    .replace(/\bfrom[ \t]*(["']).*?\1|^[ \t]*import[ \t]*(["']).*?\2|^[ \t]*#[ \t]*include[ \t]*".*?"/gm, "")
+
+/**
+ * The paths that the relative strings of one file name, or null when one of them
+ * could be any file of the checkout. How the string is used is not asked, since
+ * a name, a field or a call can carry it anywhere. It is resolved from the
+ * working directory, which is the checkout, and from the file's own directory,
+ * because that is where a fixture's sibling is. It has to name something in one
+ * of them, and what it names has to be something the key can hash: not the
+ * checkout itself, not `build/`, and nothing outside.
+ *
+ * A `package.json` is the exception. The compiler and the link recipe read it,
+ * and only from its own directory, so `"."` there is the package.
+ *
+ * @param {Tree} tree
+ * @param {string[]} dirs the directories the key holds whole
+ * @param {string} rel the file, from the checkout's root
+ * @param {string} text what it holds, less its imports
+ * @returns {string[] | null}
+ */
+const relativeReads = (tree, dirs, rel, text) => {
+  const beside = path.join(tree.top, path.dirname(rel))
+  const held = (p) => dirs.some((d) => p === d || p.startsWith(`${d}/`))
+  const paths = []
+  for (const [, , string] of text.matchAll(RELATIVE)) {
+    if (path.basename(rel) === "package.json") {
+      if (!held(tree.within(path.resolve(beside, string)) ?? "")) {
+        return null
+      }
+      continue
+    }
+    const named = [tree.top, beside].map((from) => path.resolve(from, string))
+    const there = named.filter((file) => fs.existsSync(file)).map((file) => tree.within(file))
+    if (string.includes("${") || there.length === 0) {
+      return null
+    }
+    if (there.some((p) => p === null || p === "" || /^(?:build|node_modules|\.git)(?:\/|$)/.test(p))) {
+      return null
+    }
+    // One that is absent is an input too: the program would read it if it were there.
+    paths.push(...named.map((file) => tree.within(file)).filter((p) => p !== null && !held(p)))
+  }
+  return paths
+}
+
+/**
  * Every path of the checkout the program names, in quotes or in a command line.
  * `namedOutsidePath` stops at the first name and passes over what the link-results
  * key holds whole (`std/`, `runtime/`, the harness), so it is asked again with
- * each answer until it has none, and the second pattern finds the names it
- * passes over.
+ * each answer until it has none, and `rooted` finds the names it passes over.
  *
  * @returns {{paths: string[], refusal: string | null}}
  */
@@ -267,14 +315,15 @@ const namedPaths = (tree, dirs) => {
       if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
         continue
       }
-      // An import is the compile's to follow, and a comment reads nothing. Only
-      // the import's own string goes, as the rest of its line may read a file.
-      const text = fs
-        .readFileSync(file, "latin1")
-        .split("\n")
-        .filter((l) => !/^\s*(?:\/\/|\/?\*)/.test(l))
-        .map((l) => l.replace(/\bfrom\s*(["']).*?\1|^\s*import\s*(["']).*?\2/g, ""))
-        .join("\n")
+      const source = fs.readFileSync(file, "latin1")
+      const text = withoutImports(source)
+      const relative = ASKS_CWD.test(source) ? null : relativeReads(tree, dirs, `${dir}/${f}`, text)
+      if (relative === null) {
+        return { paths: [], refusal: `${dir}/${f} reads from the working directory` }
+      }
+      for (const rel of relative) {
+        found.add(rel)
+      }
       for (const m of text.matchAll(tree.rooted())) {
         const rel = (m[1] ?? m[2]).replace(/[/.]+$/, "")
         if (tree.has(rel)) {
@@ -311,15 +360,6 @@ const readsOf = (tree, name) => {
   const { dirs, refusal } = linkDirsOf(name, tree.top)
   if (refusal !== null) {
     return none(refusal)
-  }
-  for (const dir of dirs) {
-    for (const f of entriesUnder(path.join(tree.top, dir))) {
-      const file = path.join(tree.top, dir, f)
-      const isFile = fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true
-      if (isFile && FROM_CWD.test(fs.readFileSync(file, "latin1"))) {
-        return none(`${dir}/${f} reads from the working directory`)
-      }
-    }
   }
   const named = namedPaths(tree, dirs)
   if (named.refusal !== null) {
@@ -387,6 +427,11 @@ const linkedSources = async (tree, log, clean) => {
     const [cwd, ...argv] = fs.readFileSync(path.join(log, f), "utf8").trimEnd().split("\n")
     lines.push(clean(`${cwd} ${argv.join(" ")}`))
     const flags = argv.flatMap((a) => {
+      if (/^-O[1-3sz]$/.test(a)) {
+        // `--link-depends` takes no level, so the macros a level defines are given by name.
+        const macros = /[sz]$/.test(a) ? ["__OPTIMIZE__", "__OPTIMIZE_SIZE__"] : ["__OPTIMIZE__"]
+        return macros.flatMap((m) => ["--link-define", m])
+      }
       if (a.startsWith("-I")) {
         return ["--link-include", path.resolve(cwd, a.slice(2))]
       }
@@ -403,8 +448,8 @@ const linkedSources = async (tree, log, clean) => {
 
 /**
  * The files of the checkout a C source's compile reads, itself included, or null
- * when they cannot be told. The recorded line's own `-DNDEBUG` is in `flags`, so
- * the profile here is the one that adds none.
+ * when they cannot be told. The recorded line's own `-DNDEBUG` and level are in
+ * `flags`, so the profile here is the one that adds neither.
  */
 const dependsOn = async (tree, file, flags) => {
   const r = await run(
@@ -449,17 +494,21 @@ const which = (cmd) =>
  * made of, so a caller can say what moved.
  *
  * @param {string | Tree} checkout the checkout's root, or a `Tree` shared by many calls
- * @param {string} compiler a compiler in the checkout's `build/`, which is how it finds `std/`
+ * @param {string} given a compiler in the checkout's `build/`, which is how it finds `std/`
  * @param {string} name a directory of tests/link
  * @returns {Promise<{output: string, link: string, inputs: Record<string, string>, refusal: null}
  *   | {refusal: string}>}
  */
-export const outputKey = async (checkout, compiler, name) => {
+export const outputKey = async (checkout, given, name) => {
+  // It runs in the checkout, so a path from the caller's directory would be lost.
+  const compiler = path.resolve(given)
   const tree = checkout instanceof Tree ? checkout : new Tree(checkout)
   if (path.dirname(path.dirname(fs.realpathSync(compiler))) !== tree.top) {
     // The compiler reads the std/ and links the runtime/ beside its own directory.
     throw new Error(`output-key: ${compiler} is not in ${tree.top}/build, so it would read another std/`)
   }
+  // One that cannot start would hold `run`'s timer, and the process, for `TIMEOUT_MS`.
+  fs.accessSync(compiler, fs.constants.X_OK)
   const { dirs, paths, refusal } = readsOf(tree, name)
   if (refusal !== null) {
     return { refusal }
@@ -471,10 +520,14 @@ export const outputKey = async (checkout, compiler, name) => {
   // deep the checkout is and nothing about the program.
   const depth = path.join(tree.top, "tests", "link", name).split(path.sep).length - 1
   const climb = new RegExp(`(?<!_)_{${3 * depth}}(?!_)`, "g")
+  // The compiler's files are read a byte to a character, so a checkout whose
+  // path is not ASCII is spelled another way in them than in `tree.top`.
+  const topBytes = Buffer.from(tree.top, "utf8").toString("latin1")
   const clean = (text) =>
     text
       .replaceAll(scratch, "<scratch>")
       .replaceAll(tree.top, "<tree>")
+      .replaceAll(topBytes, "<tree>")
       .replace(/<scratch>\/tmp\/[^/\s"]+/g, "<tmp>")
       .replace(climb, "<up>")
   try {
