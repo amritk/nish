@@ -3880,7 +3880,7 @@ import { makeBuffer, Selection } from "nish/ui/editor/buffer";
 import { newLine, typeText } from "nish/ui/editor/commands";
 import { Move, moveSelection } from "nish/ui/editor/moves";
 
-export function main(): number {
+export function main(): i32 {
   const made = makeBuffer("");
   if (!made.ok) {
     return 1;

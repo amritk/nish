@@ -2168,7 +2168,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 An iPhone does less than an Android phone, so a game for both has to work

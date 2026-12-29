@@ -42,7 +42,7 @@ export const start = (): i32 => {
   app.update = update
   return runApp(app)
 }
-export const main = (): number => start()
+export const main = (): i32 => start()
 ```
 
 </scalar-code-group>
