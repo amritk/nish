@@ -152,7 +152,10 @@ const claudeCommands = () => {
 }
 
 export const syncMainSections = () => {
-  if (!picks("syncMain") || !selects("sync-main")) {
+  if (!picks("syncMain")) {
+    return
+  }
+  if (!selects("sync-main")) {
     return
   }
   const named = claudeCommands()
