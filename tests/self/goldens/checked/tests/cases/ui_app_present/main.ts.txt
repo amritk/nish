@@ -346,6 +346,7 @@ const MAX: i32 = 1000000000
 const NIL: i32 = 0
 const LIMIT: i32 = 1000000000
 const CONTINUATION: i32 = 128
+const LAST_STAMP: i32 = 2147483647
 struct Rt (class) size=288 align=8 exported
   field flags: i32[] index=0 offset=0 initialized
   field kind: i32[] index=1 offset=8 initialized
