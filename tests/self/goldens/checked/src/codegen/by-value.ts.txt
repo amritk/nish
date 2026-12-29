@@ -265,7 +265,7 @@ function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nis
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @collectTaggedField$arrow0
 function every<i32, (value) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.every$i32$fn.18.holdsValues$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsValues$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4432,11 +4432,11 @@ import PASS_BYVAL from "./c-abi" -> const PASS_BYVAL
 import PASS_PARTS from "./c-abi" -> const PASS_PARTS
 import PASS_SRET from "./c-abi" -> const PASS_SRET
 import copyStruct from "./classes" -> function @copyStruct
+import freshCopy from "./classes" -> function @freshCopy
 import structBodyLine from "./classes" -> function @structBodyLine
 import structInfoOf from "./classes" -> function @structInfoOf
 import structTypeName from "./classes" -> function @structTypeName
-import objectAlign from "./c-fields" -> function @objectAlign
-import structBytes from "./c-fields" -> function @structBytes
+import castTo from "./c-fields" -> function @castTo
 import Emitter from "./emit" -> struct Emitter
 import Array.prototype.map from "nish/array" -> generic function map
 const COPY_ALIGN: i32 = 16
@@ -4612,8 +4612,8 @@ function emitByValueResult(emitter: Emitter, sig: FunctionSig, call: ByValueCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
   escaping: answer
-  calls: IRFunction.emit IRFunction.emitValue castTo copyAlign copyStruct nish_panic_overflow nish_str_concat nish_str_from_i32 objectAlign partPointer resultText structBytes structInfoOf structTypeName
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=structInfoOf#0 partPointer#0 structBytes#0 copyStruct#0 castTo#0
+  calls: IRFunction.emit IRFunction.emitValue copyAlign freshCopy nish_panic_overflow nish_str_concat nish_str_from_i32 partPointer resultText structInfoOf
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=structInfoOf#0 partPointer#0 freshCopy#0
   pointer sig: size=352 writesThrough=false captured=false
   pointer call: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4629,13 +4629,8 @@ function emitByValueResult(emitter: Emitter, sig: FunctionSig, call: ByValueCall
   local +8:13 at: string (const)
   callee +8:18 partPointer -> @partPointer
   callee +9:7 IRFunction.emit -> @IRFunction.emit
-  local +13:9 object: string (const)
-  callee +13:18 structBytes -> @structBytes
-  callee +14:3 copyStruct -> @copyStruct
-  callee +14:31 objectAlign -> @objectAlign
-  callee +14:61 copyAlign -> @copyAlign
-  callee +15:10 castTo -> @castTo
-  callee +15:34 structTypeName -> @structTypeName
+  callee +13:10 freshCopy -> @freshCopy
+  callee +13:46 copyAlign -> @copyAlign
 function copyAlign(info: StructInfo): i32 -> @copyAlign
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=232 writesThrough=false captured=false
@@ -4677,14 +4672,6 @@ function partPointer(emitter: Emitter, copy: string, part: CPart): string -> @pa
   local +0:9 at: string (const)
   callee +3:9 IRFunction.emitValue -> @IRFunction.emitValue
   callee +4:10 castTo -> @castTo
-function castTo(emitter: Emitter, from: string, type: string): string -> @castTo
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via IRFunction.emitValue
-  escaping: from
-  calls: IRFunction.emitValue nish_str_concat nish_str_eq
-  pointer emitter: size=488 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:26 IRFunction.emitValue -> @IRFunction.emitValue
 function (part) => ...(part: CPart): string -> @resultText$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer part: size=16 writesThrough=false captured=false

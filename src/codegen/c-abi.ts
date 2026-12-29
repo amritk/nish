@@ -1,3 +1,4 @@
+import { bitfieldBytes } from "../checker/c-layout"
 import { FieldInfo, StructInfo } from "../checker/program"
 import { roundUpTo } from "../checker/structs"
 import { TypeTable } from "../checker/types"
@@ -146,12 +147,12 @@ export const classifyArgument = (
   if (abi === C_ABI_SYSV) {
     return classifySysvArgument(table, info, registers)
   }
+  if (abi === C_ABI_WIN64) {
+    return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_POINTER, info.align)
+  }
   const leaves = leavesOf(table, info, abi === C_ABI_WASM32 ? 4 : 8)
   if (abi === C_ABI_WASM32) {
     return isOneScalar(info, leaves) ? inOneScalar(leaves) : inMemory(PASS_BYVAL, info.align)
-  }
-  if (abi === C_ABI_WIN64) {
-    return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_POINTER, info.align)
   }
   const wide = holdsWide(info)
   const floats = homogeneousFloats(leaves, info.size)
@@ -175,12 +176,12 @@ export const classifyArgument = (
 
 /** How a result of the struct `info`, whose LLVM type is `body`, comes back. */
 export const classifyResult = (table: TypeTable, info: StructInfo, abi: i32, body: string): CPassing => {
+  if (abi === C_ABI_WIN64) {
+    return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_SRET, info.align)
+  }
   const leaves = leavesOf(table, info, abi === C_ABI_WASM32 ? 4 : 8)
   if (abi === C_ABI_WASM32) {
     return isOneScalar(info, leaves) ? inOneScalar(leaves) : inMemory(PASS_SRET, info.align)
-  }
-  if (abi === C_ABI_WIN64) {
-    return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_SRET, info.align)
   }
   if (abi === C_ABI_SYSV) {
     return info.size > 16 || !leavesAligned(leaves)
@@ -439,9 +440,7 @@ const addFieldLeaves = (
   const type = table.llvmType(field.type)
   const width = table.widthWithPointer(field.type, pointer)
   if (field.bitWidth >= 0) {
-    leaves.push(
-      new CLeaf(type, at, (field.bitOffset + field.bitWidth + 7) / 8, width, placed, field.bitOffset)
-    )
+    leaves.push(new CLeaf(type, at, bitfieldBytes(field), width, placed, field.bitOffset))
     return
   }
   const aligned = placed && at % width === 0

@@ -16,7 +16,7 @@
 // address there that only Windows misaligns. x86-64 reads one all the same.
 
 import { declaresType } from "./annotations"
-import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
+import { heldBits, isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { CheckContext } from "./context"
 import { CheckedProgram, FieldInfo, STRUCT_INTERFACE, StructInfo } from "./program"
 import {
@@ -27,7 +27,7 @@ import {
   layoutClass,
   roundUpTo,
 } from "./structs"
-import { T_CPTR, T_I16, T_I32, T_I64, T_I8, T_U16, T_U32, T_U64, T_U8, TypeTable } from "./types"
+import { T_CPTR, TypeTable, intBits } from "./types"
 import { unwrapParens } from "../codegen/util"
 import { Node, NodeKind } from "../syntax/nodes"
 
@@ -38,10 +38,10 @@ const AT: string = "CAt"
 const BITS: string = "CBits"
 
 /** The largest alignment `CAligned` raises a class to: a page, past which no C object is aligned in practice. */
-const ALIGN_MAX: i32 = 4096
+export const ALIGN_MAX: i32 = 4096
 
 /** The furthest byte a field may be stated at, so that a bit's position fits an `i32` too. */
-const OFFSET_MAX: i32 = 134217728
+export const OFFSET_MAX: i32 = 134217728
 
 /** A field typed `number`, where C has one layout whatever `--number-mode` says. `what` names it. */
 export const numberFieldMessage = (what: string): string =>
@@ -94,48 +94,51 @@ const markerNumber = (ctx: CheckContext, node: Node, what: string, lo: i32, hi: 
  */
 export const takeLayoutMarker = (ctx: CheckContext, info: StructInfo, iface: Node): boolean => {
   const packed = markerArguments(ctx, iface, PACKED)
-  if (packed !== null) {
-    if (packed.children.length > 0) {
+  const aligned = markerArguments(ctx, iface, ALIGNED)
+  const args = packed ?? aligned ?? markerArguments(ctx, iface, SIZED)
+  if (args === null) {
+    return false
+  }
+  if (!readLayoutMarker(ctx, info, iface, args)) {
+    info.poisoned = true
+  }
+  return true
+}
+
+/** Reads the marker `iface`, whose arguments are `args`, into `info`. False once it is refused. */
+const readLayoutMarker = (ctx: CheckContext, info: StructInfo, iface: Node, args: Node): boolean => {
+  const name = iface.text
+  if (name === PACKED) {
+    if (args.children.length > 0) {
       ctx.error(
         iface,
         `\`${PACKED}\` takes no number of bytes: it is C's \`packed\` attribute, which places every field at the next byte. Give a field \`#pragma pack\` places elsewhere its offset with \`${AT}\``
       )
-      info.poisoned = true
-      return true
+      return false
     }
     info.cPacked = true
     return true
   }
-  const aligned = markerArguments(ctx, iface, ALIGNED)
-  const args = aligned ?? markerArguments(ctx, iface, SIZED)
-  if (args === null) {
-    return false
-  }
-  const name = iface.text
   if (args.children.length !== 1) {
     ctx.error(iface, `\`${name}\` takes one number of bytes, e.g. \`implements ${name}<16>\``)
-    info.poisoned = true
-    return true
+    return false
   }
   const what = `The bytes of \`${name}\``
-  const bytes = markerNumber(ctx, args.children[0], what, 1, aligned !== null ? ALIGN_MAX : OFFSET_MAX)
+  const bytes = markerNumber(ctx, args.children[0], what, 1, name === ALIGNED ? ALIGN_MAX : OFFSET_MAX)
   if (bytes < 0) {
-    info.poisoned = true
-    return true
+    return false
   }
-  if (aligned === null) {
+  if (name === SIZED) {
     if (info.cSize !== 0) {
       ctx.error(iface, `\`declare class ${info.name}\` states its size twice: write one \`${SIZED}\``)
-      info.poisoned = true
-      return true
+      return false
     }
     info.cSize = bytes
     return true
   }
   if ((bytes & (bytes - 1)) !== 0) {
     ctx.error(args.children[0], `The bytes of \`${ALIGNED}\` must be a power of two, got \`${bytes}\``)
-    info.poisoned = true
-    return true
+    return false
   }
   // C keeps the strictest of several `aligned` attributes.
   if (bytes > info.cAlign) {
@@ -156,20 +159,6 @@ export const cAtOffset = (ctx: CheckContext, annotation: Node, args: Node): i32 
   return markerNumber(ctx, args.children[1], `The offset of \`${AT}\``, 0, OFFSET_MAX)
 }
 
-/** The bits of the integer type `type`, or 0 for any other. */
-const integerBits = (type: i32): i32 => {
-  if (type === T_I8 || type === T_U8) {
-    return 8
-  }
-  if (type === T_I16 || type === T_U16) {
-    return 16
-  }
-  if (type === T_I32 || type === T_U32) {
-    return 32
-  }
-  return type === T_I64 || type === T_U64 ? 64 : 0
-}
-
 /** Whether `args`, those of a `CBits<…>` written at `annotation`, are two or three; refuses any other count. */
 export const cBitsForm = (ctx: CheckContext, annotation: Node, args: Node): boolean => {
   if (args.children.length === 2 || args.children.length === 3) {
@@ -188,7 +177,7 @@ export const cBitsForm = (ctx: CheckContext, annotation: Node, args: Node): bool
  * `T` already. Answers whether they were right.
  */
 export const readCBits = (ctx: CheckContext, field: FieldInfo, args: Node): boolean => {
-  const bits = integerBits(field.type)
+  const bits = intBits(field.type)
   if (bits === 0) {
     ctx.error(
       args.children[0],
@@ -267,27 +256,8 @@ export const collectTaggedField = (
 
 /** Whether a tag field of type `type` can hold every value in `values`. */
 const holdsValues = (type: i32, values: i32[]): boolean => {
-  if (type === T_I32) {
-    return true
-  }
-  let least = 0
-  let most = 2147483647
-  if (type === T_I8) {
-    least = -128
-    most = 127
-  } else if (type === T_I16) {
-    least = -32768
-    most = 32767
-  } else if (type === T_U8) {
-    most = 255
-  } else if (type === T_U16) {
-    most = 65535
-  } else if (type !== T_U32) {
-    return false
-  }
-  const lowest = least
-  const highest = most
-  return values.every((value) => value >= lowest && value <= highest)
+  const bits = intBits(type)
+  return bits > 0 && bits <= 32 && values.every((value) => heldBits(type, toI64(value)) === toI64(value))
 }
 
 /**
@@ -300,13 +270,13 @@ export const resolveTagFields = (ctx: CheckContext, info: StructInfo): void => {
   for (const field of info.fields) {
     if (field.tagged.length > 0) {
       const name = ctx.table.tagNameOf(field.type)
-      let found: FieldInfo | null = null
-      for (const other of info.fields) {
-        if (other.name === name && other.cLength < 0 && other.bitWidth < 0) {
-          found = other
-        }
-      }
-      if (found === null || !holdsValues(found.type, field.tagValues)) {
+      const found = info.field(name)
+      if (
+        found === null ||
+        found.cLength >= 0 ||
+        found.bitWidth >= 0 ||
+        !holdsValues(found.type, field.tagValues)
+      ) {
         ctx.error(
           field.decl.children[0],
           `Field \`${field.name}\` of \`declare class ${info.name}\` is a C tagged union, and nothing says which member it holds: its variants' tag is \`${name}\`, so the class needs a field \`${name}\` whose integer type, of at most 32 bits, holds every tag value`
@@ -347,27 +317,27 @@ export const taggedMember = (program: CheckedProgram, table: TypeTable, node: No
   }
   const type = program.nodeTypes[node.children[0].id]
   const info: StructInfo | null = type < 0 ? null : program.structByType(table.stripNull(type))
-  if (info === null) {
+  if (info === null || !info.byteBody) {
     return null
   }
-  for (const field of info.fields) {
-    if (field.name === node.text && field.tagged.length > 0) {
-      return field
-    }
-  }
-  return null
+  const field = info.field(node.text)
+  return field !== null && field.tagged.length > 0 ? field : null
 }
 
 /** Whether `field` is the tag of a C union of `info` one of whose members holds a pointer. */
 export const tagsPointer = (table: TypeTable, info: StructInfo, field: FieldInfo): boolean =>
+  info.byteBody &&
   info.fields.some((other) => {
     const tag = other.tagBy
     return tag !== null && tag.name === field.name && carriesCPtr(table, other)
   })
 
+/** The whole bytes from `field.offset` that the bits of the bitfield `field` touch. */
+export const bitfieldBytes = (field: FieldInfo): i32 => (field.bitOffset + field.bitWidth + 7) >> 3
+
 /** Bytes from `field.offset` that the field's bytes or bits touch. */
 const fieldSpan = (table: TypeTable, field: FieldInfo, pointer: i32): i32 =>
-  field.bitWidth >= 0 ? (field.bitOffset + field.bitWidth + 7) >> 3 : fieldWidth(table, field, pointer)
+  field.bitWidth >= 0 ? bitfieldBytes(field) : fieldWidth(table, field, pointer)
 
 /**
  * Whether an LLVM struct type cannot state `info`: it carries a marker, or a
@@ -482,6 +452,9 @@ export const placeAlign = (
   receiver: Node,
   info: StructInfo
 ): i32 => {
+  if (!info.layout) {
+    return info.align
+  }
   const member = unwrapParens(receiver)
   if (member.kind !== NodeKind.Member) {
     return info.align

@@ -533,6 +533,13 @@ export const copyStruct = (
   )
 }
 
+/** A new arena object of `info` holding a copy of the struct at the `i8*` `from`, which is aligned to `fromAlign`. */
+export const freshCopy = (emitter: Emitter, info: StructInfo, from: string, fromAlign: i32): string => {
+  const bytes = structBytes(emitter, info)
+  copyStruct(emitter, bytes, objectAlign(info), from, fromAlign, info.size)
+  return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
+}
+
 /**
  * `readStruct(p)` (WP27 S4.2): a fresh arena instance of the layout `info`,
  * holding a copy of the `info.size` bytes at the C address `from`, which is
@@ -544,9 +551,7 @@ export const copyStruct = (
  */
 export const emitStructCopy = (emitter: Emitter, info: StructInfo, from: string): string => {
   emitFfiNullTest(emitter, from, `\`readStruct\` read a NULL pointer into a \`${info.name}\``)
-  const bytes = structBytes(emitter, info)
-  copyStruct(emitter, bytes, objectAlign(info), from, 1, info.size)
-  return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
+  return freshCopy(emitter, info, from, 1)
 }
 
 // ---- Members --------------------------------------------------------------------------------

@@ -265,7 +265,7 @@ function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nis
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @collectTaggedField$arrow0
 function every<i32, (value) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.every$i32$fn.18.holdsValues$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsValues$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4423,13 +4423,14 @@ import FieldInfo from "../checker/program" -> struct FieldInfo
 import StructInfo from "../checker/program" -> struct StructInfo
 import alignAt from "../checker/c-layout" -> function @alignAt
 import UNION_TYPE from "../checker/types" -> const UNION_TYPE
+import intBits from "../checker/types" -> function @intBits
 import isUnsigned from "../checker/types" -> function @isUnsigned
 import emitPanicTail from "./builtins" -> function @emitPanicTail
 import byteFieldPointer from "./c-fields" -> function @byteFieldPointer
-import objectAlign from "./c-fields" -> function @objectAlign
-import structBytes from "./c-fields" -> function @structBytes
+import resized from "./c-fields" -> function @resized
 import arenaObject from "./classes" -> function @arenaObject
 import copyStruct from "./classes" -> function @copyStruct
+import freshCopy from "./classes" -> function @freshCopy
 import loadField from "./classes" -> function @loadField
 import storeField from "./classes" -> function @storeField
 import structInfoOf from "./classes" -> function @structInfoOf
@@ -4456,57 +4457,47 @@ function recordBytes(emitter: Emitter, info: StructInfo, value: string): string 
   stackSites=0 stackLocals=0
   callee +0:3 IRFunction.emitValue -> @IRFunction.emitValue
   callee +0:35 structTypeName -> @structTypeName
-function widenedTag(emitter: Emitter, tag: FieldInfo, value: string): string -> @widenedTag
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Emitter.llvm
-  escaping: value
-  calls: Emitter.llvm IRFunction.emitValue isUnsigned nish_str_concat nish_str_eq
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0
-  pointer tag: size=168 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 ty: string (const)
-  callee +0:14 Emitter.llvm -> @Emitter.llvm
-  local +1:9 widen: string (const)
-  callee +1:17 isUnsigned -> @isUnsigned
-  callee +2:33 IRFunction.emitValue -> @IRFunction.emitValue
 function loadCUnion(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo, place: i32): string -> @loadCUnion [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagFieldOf
   escaping: emitter place receiver
-  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitPanicTail emitTagSwitch loadField nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat readMember tagFieldOf tagValueAt widenedTag
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=tagFieldOf#0 widenedTag#0 loadField#0 emitTagSwitch#0 emitPanicTail#0 Emitter.stringConstant#0 readMember#0
+  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitPanicTail emitTagSwitch intBits isUnsigned loadField nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat readMember resized tagFieldOf tagValueAt
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=tagFieldOf#0 loadField#0 resized#0 emitTagSwitch#0 emitPanicTail#0 Emitter.stringConstant#0 readMember#0
   pointer info: size=232 writesThrough=true captured=true passedTo=loadField#1 readMember#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=tagFieldOf#1 widenedTag#1 loadField#3 emitTagSwitch#1 tagValueAt#0
+  pointer field: size=168 writesThrough=false captured=false passedTo=tagFieldOf#1 loadField#3 emitTagSwitch#1 tagValueAt#0
   stackSites=1 stackLocals=1
   local +0:9 fn: IRFunction (const)
   local +1:9 tag: FieldInfo (const)
   callee +1:15 tagFieldOf -> @tagFieldOf
-  local +2:9 value: string (const)
-  callee +2:17 widenedTag -> @widenedTag
-  callee +2:42 loadField -> @loadField
-  local +3:9 unknown: IRBlock (const)
-  callee +3:19 IRFunction.newBlock -> @IRFunction.newBlock
-  local +4:9 done: IRBlock (const)
-  callee +4:16 IRFunction.newBlock -> @IRFunction.newBlock
-  local +5:9 arms: IRBlock[] (const)
-  callee +5:16 map<FieldInfo, IRBlock, (_payload) => ...> -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0
-  callee +5:47 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +6:3 emitTagSwitch -> @emitTagSwitch
-  callee +7:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +8:3 emitPanicTail -> @emitPanicTail
-  callee +10:5 Emitter.stringConstant -> @Emitter.stringConstant
-  local +14:9 incoming: string[] (const)
-  local +15:9 variants: i32[] (const)
-  callee +15:20 TypeTable.variantsOf -> @TypeTable.variantsOf
-  local +16:7 i: i32 (let)
-  callee +18:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +19:11 read: string (const)
-  callee +19:18 readMember -> @readMember
-  callee +25:7 tagValueAt -> @tagValueAt
-  callee +28:34 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +29:5 IRFunction.emit -> @IRFunction.emit
-  callee +32:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +33:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +2:9 held: string (const)
+  callee +2:16 loadField -> @loadField
+  local +3:9 value: string (const)
+  callee +3:17 resized -> @resized
+  callee +3:40 intBits -> @intBits
+  callee +3:63 isUnsigned -> @isUnsigned
+  local +4:9 unknown: IRBlock (const)
+  callee +4:19 IRFunction.newBlock -> @IRFunction.newBlock
+  local +5:9 done: IRBlock (const)
+  callee +5:16 IRFunction.newBlock -> @IRFunction.newBlock
+  local +6:9 arms: IRBlock[] (const)
+  callee +6:16 map<FieldInfo, IRBlock, (_payload) => ...> -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0
+  callee +6:47 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +7:3 emitTagSwitch -> @emitTagSwitch
+  callee +8:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +9:3 emitPanicTail -> @emitPanicTail
+  callee +11:5 Emitter.stringConstant -> @Emitter.stringConstant
+  local +15:9 incoming: string[] (const)
+  local +16:9 variants: i32[] (const)
+  callee +16:20 TypeTable.variantsOf -> @TypeTable.variantsOf
+  local +17:7 i: i32 (let)
+  callee +19:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +20:11 read: string (const)
+  callee +20:18 readMember -> @readMember
+  callee +26:7 tagValueAt -> @tagValueAt
+  callee +29:34 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +30:5 IRFunction.emit -> @IRFunction.emit
+  callee +33:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +34:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitTagSwitch(emitter: Emitter, field: FieldInfo, value: string, other: IRBlock, arms: IRBlock[]): void -> @emitTagSwitch
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emit
@@ -4529,8 +4520,8 @@ function readMember(emitter: Emitter, info: StructInfo, receiver: string, payloa
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
   escaping: place receiver variant
-  calls: IRFunction.emitValue alignAt arenaObject byteFieldPointer copyStruct loadField nish_panic_overflow nish_str_concat nish_str_from_i32 objectAlign recordBytes storeField structBytes structInfoOf structTypeName
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=structInfoOf#0 recordBytes#0 byteFieldPointer#0 structBytes#0 copyStruct#0 loadField#0 arenaObject#0 storeField#0
+  calls: IRFunction.emitValue alignAt arenaObject byteFieldPointer freshCopy loadField nish_panic_overflow nish_str_concat nish_str_from_i32 recordBytes storeField structInfoOf structTypeName
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=structInfoOf#0 recordBytes#0 byteFieldPointer#0 freshCopy#0 loadField#0 arenaObject#0 storeField#0
   pointer info: size=232 writesThrough=true captured=true passedTo=byteFieldPointer#1 loadField#1
   pointer payload: size=168 writesThrough=false captured=false passedTo=byteFieldPointer#3 loadField#3
   stackSites=0 stackLocals=0
@@ -4541,21 +4532,16 @@ function readMember(emitter: Emitter, info: StructInfo, receiver: string, payloa
   local +4:11 from: string (const)
   callee +4:18 recordBytes -> @recordBytes
   callee +4:47 byteFieldPointer -> @byteFieldPointer
-  local +5:11 copy: string (const)
-  callee +5:18 structBytes -> @structBytes
-  callee +6:5 copyStruct -> @copyStruct
-  callee +6:31 objectAlign -> @objectAlign
-  callee +6:58 alignAt -> @alignAt
-  callee +7:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +7:59 structTypeName -> @structTypeName
-  callee +9:12 loadField -> @loadField
-  local +11:9 object: string (const)
-  callee +11:18 arenaObject -> @arenaObject
-  local +12:7 i: i32 (let)
-  local +13:14 inner: FieldInfo (const)
-  callee +14:5 storeField -> @storeField
-  callee +17:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +17:42 structTypeName -> @structTypeName
+  callee +5:12 freshCopy -> @freshCopy
+  callee +5:45 alignAt -> @alignAt
+  callee +7:12 loadField -> @loadField
+  local +9:9 object: string (const)
+  callee +9:18 arenaObject -> @arenaObject
+  local +10:7 i: i32 (let)
+  local +11:14 inner: FieldInfo (const)
+  callee +12:5 storeField -> @storeField
+  callee +15:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +15:42 structTypeName -> @structTypeName
 function storeCUnion(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo, value: string, place: i32): void -> @storeCUnion [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagFieldOf

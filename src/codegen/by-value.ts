@@ -11,8 +11,8 @@ import {
   PASS_PARTS,
   PASS_SRET,
 } from "./c-abi"
-import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
-import { objectAlign, structBytes } from "./c-fields"
+import { copyStruct, freshCopy, structBodyLine, structInfoOf, structTypeName } from "./classes"
+import { castTo } from "./c-fields"
 import { Emitter } from "./emit"
 
 // The IR of a `ByValue<T>` parameter or result (WP99 S5): `src/codegen/c-abi.ts`
@@ -238,9 +238,7 @@ export const emitByValueResult = (
       i = i + 1
     }
   }
-  const object = structBytes(emitter, info)
-  copyStruct(emitter, object, objectAlign(info), call.copy, copyAlign(info), info.size)
-  return castTo(emitter, object, structTypeName(info))
+  return freshCopy(emitter, info, call.copy, copyAlign(info))
 }
 
 /** The alignment of a stack copy of `info`: what a register part asks for, or its class's own when that is more. */
@@ -273,7 +271,3 @@ const partPointer = (emitter: Emitter, copy: string, part: CPart): string => {
       : emitter.fn.emitValue(`getelementptr inbounds i8, i8* ${copy}, i64 ${part.offset}`)
   return castTo(emitter, at, part.type)
 }
-
-/** The `i8*` `from` as a `<type>*`; an `i8` part is one already. */
-const castTo = (emitter: Emitter, from: string, type: string): string =>
-  type === "i8" ? from : emitter.fn.emitValue(`bitcast i8* ${from} to ${type}*`)

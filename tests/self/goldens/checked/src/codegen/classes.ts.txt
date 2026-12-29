@@ -237,7 +237,7 @@ function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nis
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @collectTaggedField$arrow0
 function every<i32, (value) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.every$i32$fn.18.holdsValues$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsValues$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4864,21 +4864,30 @@ function copyStruct(emitter: Emitter, to: string, toAlign: i32, from: string, fr
   stackSites=0 stackLocals=0
   callee +0:3 Emitter.declare -> @Emitter.declare
   callee +3:3 IRFunction.emit -> @IRFunction.emit
+function freshCopy(emitter: Emitter, info: StructInfo, from: string, fromAlign: i32): string -> @freshCopy [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via structBytes
+  escaping: from fromAlign
+  calls: IRFunction.emitValue copyStruct nish_str_concat objectAlign structBytes structTypeName
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytes#0 copyStruct#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=structBytes#1 objectAlign#0 structTypeName#0
+  stackSites=0 stackLocals=0
+  local +0:9 bytes: string (const)
+  callee +0:17 structBytes -> @structBytes
+  callee +1:3 copyStruct -> @copyStruct
+  callee +1:30 objectAlign -> @objectAlign
+  callee +2:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +2:58 structTypeName -> @structTypeName
 function emitStructCopy(emitter: Emitter, info: StructInfo, from: string): string -> @emitStructCopy [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitFfiNullTest
   escaping: from
-  calls: IRFunction.emitValue copyStruct emitFfiNullTest nish_str_concat objectAlign structBytes structTypeName
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=emitFfiNullTest#0 structBytes#0 copyStruct#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=structBytes#1 objectAlign#0 structTypeName#0
+  calls: emitFfiNullTest freshCopy nish_str_concat
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=emitFfiNullTest#0 freshCopy#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=freshCopy#1
   stackSites=0 stackLocals=0
   callee +0:3 emitFfiNullTest -> @emitFfiNullTest
-  local +1:9 bytes: string (const)
-  callee +1:17 structBytes -> @structBytes
-  callee +2:3 copyStruct -> @copyStruct
-  callee +2:30 objectAlign -> @objectAlign
-  callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:58 structTypeName -> @structTypeName
+  callee +1:10 freshCopy -> @freshCopy
 function emitPropertyAccess(emitter: Emitter, expr: Node): string -> @emitPropertyAccess [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf

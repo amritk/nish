@@ -11,7 +11,7 @@
 
 import { accessAlign, intBits, isUnsigned } from "../checker/types"
 import { FieldInfo, StructInfo } from "../checker/program"
-import { alignAt, relayoutForWindows } from "../checker/c-layout"
+import { alignAt, bitfieldBytes, relayoutForWindows } from "../checker/c-layout"
 import { C_ABI_WIN64 } from "./c-abi"
 import { cAbiFor } from "./by-value"
 import { structTypeName } from "./classes"
@@ -48,6 +48,10 @@ const structBytePointer = (emitter: Emitter, info: StructInfo, receiver: string,
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 0, i64 ${offset}`)
 }
 
+/** The `i8*` `from` as a `<type>*`; for an `i8` it is one already. */
+export const castTo = (emitter: Emitter, from: string, type: string): string =>
+  type === "i8" ? from : emitter.fn.emitValue(`bitcast i8* ${from} to ${type}*`)
+
 /**
  * The address of `field` in the byte-bodied `receiver`: a `T*` for a scalar and
  * for the first element of a C array, a `%struct.N*` for a nested struct.
@@ -61,21 +65,20 @@ export const byteFieldPointer = (
   const raw = structBytePointer(emitter, info, receiver, field.offset)
   const nested = field.nested
   const ty = nested !== null ? structTypeName(nested) : emitter.llvm(field.type)
-  return ty === "i8" ? raw : emitter.fn.emitValue(`bitcast i8* ${raw} to ${ty}*`)
+  return castTo(emitter, raw, ty)
 }
 
 /** The bits of the whole bytes a bitfield touches, the width it is loaded at. */
-const unitBits = (field: FieldInfo): i32 => ((field.bitOffset + field.bitWidth + 7) >> 3) * 8
+const unitBits = (field: FieldInfo): i32 => bitfieldBytes(field) * 8
 
 /** The address of the bytes a bitfield touches, as an integer of `unitBits`. */
 const bitsPointer = (emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string => {
   const raw = structBytePointer(emitter, info, receiver, field.offset)
-  const bits = unitBits(field)
-  return bits === 8 ? raw : emitter.fn.emitValue(`bitcast i8* ${raw} to i${bits}*`)
+  return castTo(emitter, raw, `i${unitBits(field)}`)
 }
 
 /** `value` of `from` bits as `to` bits, keeping the sign of a signed one. */
-const resized = (emitter: Emitter, value: string, from: i32, to: i32, unsigned: boolean): string => {
+export const resized = (emitter: Emitter, value: string, from: i32, to: i32, unsigned: boolean): string => {
   if (from === to) {
     return value
   }

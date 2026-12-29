@@ -10,10 +10,18 @@
 
 import { FieldInfo, StructInfo } from "../checker/program"
 import { alignAt } from "../checker/c-layout"
-import { UNION_TYPE, isUnsigned } from "../checker/types"
+import { UNION_TYPE, intBits, isUnsigned } from "../checker/types"
 import { emitPanicTail } from "./builtins"
-import { byteFieldPointer, objectAlign, structBytes } from "./c-fields"
-import { arenaObject, copyStruct, loadField, storeField, structInfoOf, structTypeName } from "./classes"
+import { byteFieldPointer, resized } from "./c-fields"
+import {
+  arenaObject,
+  copyStruct,
+  freshCopy,
+  loadField,
+  storeField,
+  structInfoOf,
+  structTypeName,
+} from "./classes"
 import { Emitter } from "./emit"
 import { IRBlock } from "./ir"
 import { internalErrorFor } from "../support/ice"
@@ -31,13 +39,6 @@ const tagFieldOf = (emitter: Emitter, field: FieldInfo): FieldInfo => {
 const recordBytes = (emitter: Emitter, info: StructInfo, value: string): string =>
   emitter.fn.emitValue(`bitcast ${structTypeName(info)}* ${value} to i8*`)
 
-/** An `i32` integer from `value`, of the C tag's type. */
-const widenedTag = (emitter: Emitter, tag: FieldInfo, value: string): string => {
-  const ty = emitter.llvm(tag.type)
-  const widen = isUnsigned(tag.type) ? "zext" : "sext"
-  return ty === "i32" ? value : emitter.fn.emitValue(`${widen} ${ty} ${value} to i32`)
-}
-
 /**
  * Reads the union `field` of the `info` at `receiver`: a new object of the
  * variant the C tag names. A tag no variant has is the `ffi-tag` panic, since
@@ -52,7 +53,8 @@ export const loadCUnion = (
 ): string => {
   const fn = emitter.fn
   const tag = tagFieldOf(emitter, field)
-  const value = widenedTag(emitter, tag, loadField(emitter, info, receiver, tag, false, place))
+  const held = loadField(emitter, info, receiver, tag, false, place)
+  const value = resized(emitter, held, intBits(tag.type), 32, isUnsigned(tag.type))
   const unknown = fn.newBlock("union.unknown")
   const done = fn.newBlock("union.read")
   const arms = field.tagged.map((_payload) => fn.newBlock("union.member"))
@@ -121,9 +123,7 @@ const readMember = (
   const nested = payload.nested
   if (nested !== null) {
     const from = recordBytes(emitter, nested, byteFieldPointer(emitter, info, receiver, payload))
-    const copy = structBytes(emitter, nested)
-    copyStruct(emitter, copy, objectAlign(nested), from, alignAt(place, payload.offset), nested.size)
-    held = emitter.fn.emitValue(`bitcast i8* ${copy} to ${structTypeName(nested)}*`)
+    held = freshCopy(emitter, nested, from, alignAt(place, payload.offset))
   } else {
     held = loadField(emitter, info, receiver, payload, false, place)
   }

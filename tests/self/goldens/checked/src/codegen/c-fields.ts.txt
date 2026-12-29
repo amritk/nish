@@ -247,7 +247,7 @@ function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nis
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @collectTaggedField$arrow0
 function every<i32, (value) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.every$i32$fn.18.holdsValues$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsValues$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4425,6 +4425,7 @@ import isUnsigned from "../checker/types" -> function @isUnsigned
 import FieldInfo from "../checker/program" -> struct FieldInfo
 import StructInfo from "../checker/program" -> struct StructInfo
 import alignAt from "../checker/c-layout" -> function @alignAt
+import bitfieldBytes from "../checker/c-layout" -> function @bitfieldBytes
 import relayoutForWindows from "../checker/c-layout" -> function @relayoutForWindows
 import C_ABI_WIN64 from "./c-abi" -> const C_ABI_WIN64
 import cAbiFor from "./by-value" -> function @cAbiFor
@@ -4456,12 +4457,20 @@ function structBytePointer(emitter: Emitter, info: StructInfo, receiver: string,
   local +0:9 ty: string (const)
   callee +0:14 structTypeName -> @structTypeName
   callee +1:10 IRFunction.emitValue -> @IRFunction.emitValue
+function castTo(emitter: Emitter, from: string, type: string): string -> @castTo [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: from
+  calls: IRFunction.emitValue nish_str_concat nish_str_eq
+  pointer emitter: size=488 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:26 IRFunction.emitValue -> @IRFunction.emitValue
 function byteFieldPointer(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string -> @byteFieldPointer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structBytePointer
   escaping: receiver
-  calls: Emitter.llvm IRFunction.emitValue nish_str_concat nish_str_eq structBytePointer structTypeName
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0 Emitter.llvm#0
+  calls: Emitter.llvm castTo structBytePointer structTypeName
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0 Emitter.llvm#0 castTo#0
   pointer info: size=232 writesThrough=false captured=false passedTo=structBytePointer#1
   pointer field: size=168 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4471,27 +4480,27 @@ function byteFieldPointer(emitter: Emitter, info: StructInfo, receiver: string, 
   local +2:9 ty: string (const)
   callee +2:32 structTypeName -> @structTypeName
   callee +2:57 Emitter.llvm -> @Emitter.llvm
-  callee +3:30 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +3:10 castTo -> @castTo
 function unitBits(field: FieldInfo): i32 -> @unitBits
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
-  pointer field: size=168 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: bitfieldBytes
+  pointer field: size=168 writesThrough=false captured=false passedTo=bitfieldBytes#0
   stackSites=0 stackLocals=0
+  callee +0:45 bitfieldBytes -> @bitfieldBytes
 function bitsPointer(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string -> @bitsPointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structBytePointer
   escaping: receiver
-  calls: IRFunction.emitValue nish_str_concat nish_str_from_i32 structBytePointer unitBits
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0
+  calls: castTo nish_str_concat nish_str_from_i32 structBytePointer unitBits
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0 castTo#0
   pointer info: size=232 writesThrough=false captured=false passedTo=structBytePointer#1
   pointer field: size=168 writesThrough=false captured=false passedTo=unitBits#0
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
   callee +0:15 structBytePointer -> @structBytePointer
-  local +1:9 bits: i32 (const)
-  callee +1:16 unitBits -> @unitBits
-  callee +2:29 IRFunction.emitValue -> @IRFunction.emitValue
-function resized(emitter: Emitter, value: string, from: i32, to: i32, unsigned: boolean): string -> @resized
+  callee +1:10 castTo -> @castTo
+  callee +1:35 unitBits -> @unitBits
+function resized(emitter: Emitter, value: string, from: i32, to: i32, unsigned: boolean): string -> @resized [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   escaping: value

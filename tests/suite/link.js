@@ -5552,6 +5552,27 @@ int main(void) { return run(); }
         shown(byValueRun)
       )
 
+      // Links `source`, which the c-import run `first` wrote and a check
+      // extended, with the C file `cFile`, and runs it. Answers the last step that ran.
+      const runImported = (first, source, cFile) => {
+        const ll = source.replace(/\.ts$/, ".ll")
+        const exe = source.replace(/\.ts$/, "")
+        const runtime = path.join(root, "runtime", "runtime.c")
+        const build = [path.join(root, "scripts", "build.sh"), ll, runtime, cFile, "-o", exe]
+        let last = first
+        for (const step of [
+          () => spawnNish([source, "-o", ll], { encoding: "utf8" }),
+          () => spawnSync("bash", build, { encoding: "utf8" }),
+          () => spawnSync(exe, [], { encoding: "utf8" }),
+        ]) {
+          if (last.status !== 0) {
+            break
+          }
+          last = step()
+        }
+        return last
+      }
+
       // WP99 S6: `tests/c-import/layouts.h` for this host, linked with C that
       // writes and reads the same objects. Bitfields, a union, the members of an
       // anonymous one and a nameless struct each cross both ways.
@@ -5609,27 +5630,7 @@ int run(void);
 int main(void) { return run(); }
 `
       )
-      const layoutsLl = path.join(cImportDir, "layouts.ll")
-      const layoutsBuilt =
-        layouts.status === 0 ? spawnNish([layoutsModule, "-o", layoutsLl], { encoding: "utf8" }) : layouts
-      const layoutsExe = path.join(cImportDir, "layouts")
-      const layoutsLinked =
-        layoutsBuilt.status === 0
-          ? spawnSync(
-              "bash",
-              [
-                path.join(root, "scripts", "build.sh"),
-                layoutsLl,
-                path.join(root, "runtime", "runtime.c"),
-                layoutsC,
-                "-o",
-                layoutsExe,
-              ],
-              { encoding: "utf8" }
-            )
-          : layoutsBuilt
-      const layoutsRun =
-        layoutsLinked.status === 0 ? spawnSync(layoutsExe, [], { encoding: "utf8" }) : layoutsLinked
+      const layoutsRun = runImported(layouts, layoutsModule, layoutsC)
       check(
         "c-import: bitfields, a packed struct, a union and anonymous and nameless members cross to C and back with their values",
         layoutsRun.status === 0 &&
@@ -5711,18 +5712,7 @@ int run(void);
 int main(void) { return run(); }
 `
       )
-      const taggedLl = path.join(cImportDir, "tagged.ll")
-      const taggedBuilt =
-        taggedImport.status === 0
-          ? spawnNish([taggedModule, "-o", taggedLl], { encoding: "utf8" })
-          : taggedImport
-      const taggedExe = path.join(cImportDir, "tagged")
-      const taggedBuild = [path.join(root, "scripts", "build.sh"), taggedLl]
-      taggedBuild.push(path.join(root, "runtime", "runtime.c"), taggedC, "-o", taggedExe)
-      const taggedLinked =
-        taggedBuilt.status === 0 ? spawnSync("bash", taggedBuild, { encoding: "utf8" }) : taggedBuilt
-      const taggedRun =
-        taggedLinked.status === 0 ? spawnSync(taggedExe, [], { encoding: "utf8" }) : taggedLinked
+      const taggedRun = runImported(taggedImport, taggedModule, taggedC)
       check(
         "c-import: each member of a tagged union C fills reads by its tag, and one Nish writes sets the tag C reads",
         taggedRun.status === 0 &&
@@ -5737,10 +5727,12 @@ int main(void) { return run(); }
         const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26 })
         return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|^[ |`-]*AnnotateAttr 0x/m).length - 1
       }
+      const inJson = annotations("-ast-dump=json")
+      const inText = annotations("-ast-dump")
       check(
         "c-import: clang's JSON and text dumps of tagged.h list the same number of annotations",
-        annotations("-ast-dump=json") > 0 && annotations("-ast-dump=json") === annotations("-ast-dump"),
-        `json ${annotations("-ast-dump=json")}, text ${annotations("-ast-dump")}`
+        inJson > 0 && inJson === inText,
+        `json ${inJson}, text ${inText}`
       )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")

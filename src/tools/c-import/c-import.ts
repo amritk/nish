@@ -38,6 +38,8 @@
 // The security record is `docs/security/c-import.md`.
 
 import { builtinTypeName } from "../../checker/annotations"
+import { ALIGN_MAX, OFFSET_MAX, isLayoutMarker } from "../../checker/c-layout"
+import { roundUpTo } from "../../checker/structs"
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
@@ -270,11 +272,7 @@ export const isClassReserved = (name: string): boolean =>
   name === "Record" ||
   name === "CountedBy" ||
   name === "ByValue" ||
-  name === "CPacked" ||
-  name === "CAligned" ||
-  name === "CSized" ||
-  name === "CAt" ||
-  name === "CBits"
+  isLayoutMarker(name)
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
 export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
@@ -1005,10 +1003,6 @@ const bufferWhy = (t: CType): string => {
   return ""
 }
 
-/** The largest alignment and size the markers of a `declare class` take (`src/checker/c-layout.ts`). */
-const LAYOUT_ALIGN_MAX: i32 = 4096
-const LAYOUT_SIZE_MAX: i32 = 134217728
-
 /** The bytes of a value of the Nish scalar `type`, which are its alignment too, or 0 for a pointer. */
 const scalarBytes = (type: string): i32 => {
   if (type === "i8" || type === "u8") {
@@ -1110,17 +1104,14 @@ class CVariant {
   code: i32
   /** The member's Nish type. */
   type: string
-  /** A pointer or an array, which an interface cannot hold, so a class of one field holds it. */
-  held: boolean
   /** Whether the class holds a `CPtr` in the member. */
   pointer: boolean
 
-  constructor(member: CMember, value: string, code: i32, type: string, held: boolean, pointer: boolean) {
+  constructor(member: CMember, value: string, code: i32, type: string, pointer: boolean) {
     this.member = member
     this.value = value
     this.code = code
     this.type = type
-    this.held = held
     this.pointer = pointer
   }
 }
@@ -1211,10 +1202,13 @@ class CRecord {
   /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
   tagMembers: i32[]
   tagValues: string[]
+  /** The value of each of `tagValues`. */
+  tagCodes: i32[]
 
   constructor() {
     this.tagMembers = []
     this.tagValues = []
+    this.tagCodes = []
     this.fieldNames = []
     this.fieldTypes = []
     this.unnamed = []
@@ -2297,15 +2291,14 @@ export class Importer {
     if (r.tagField.length > 0 && r.tagField !== note.field) {
       return `names another tag than \`${r.tagField}\`, which a member before it names`
     }
-    for (const name of r.tagValues) {
-      const other = this.enumerator(name)
-      if (other !== null && other.value === code.value) {
-        return `names the value of \`${name}\`, which another annotation of the union has`
-      }
+    const taken = toI32(r.tagCodes.indexOf(code.value))
+    if (taken >= 0 && taken < r.tagValues.length) {
+      return `names the value of \`${r.tagValues[taken]}\`, which another annotation of the union has`
     }
     r.tagField = note.field
     r.tagMembers.push(field)
     r.tagValues.push(note.value)
+    r.tagCodes.push(code.value)
     return ""
   }
 
@@ -3580,7 +3573,7 @@ export class Importer {
     if (!r.laid) {
       this.plainMembers(r)
     }
-    if (r.align > LAYOUT_ALIGN_MAX || r.size > LAYOUT_SIZE_MAX) {
+    if (r.align > ALIGN_MAX || r.size > OFFSET_MAX) {
       return `${r.size} bytes aligned to ${r.align}, more than a declare class can be`
     }
     const laid: LaidField[] = []
@@ -3612,17 +3605,17 @@ export class Importer {
         : "no field a declare class can hold"
     }
     for (const m of r.members) {
-      if (m.left.length > 0 && r.byValueWhy.length === 0) {
-        r.byValueWhy = `its class leaves \`${m.name}\` out`
+      if (m.left.length > 0) {
+        this.keepByValueWhy(r, `its class leaves \`${m.name}\` out`)
       }
       const tagged = m.tagged
-      if (tagged !== null && tagged.lostNames.length > 0 && r.byValueWhy.length === 0) {
-        r.byValueWhy = `its class leaves \`${m.name}.${tagged.lostNames[0]}\` out`
+      if (tagged !== null && tagged.lostNames.length > 0) {
+        this.keepByValueWhy(r, `its class leaves \`${m.name}.${tagged.lostNames[0]}\` out`)
       }
     }
-    if (r.fieldAligned && r.align >= 16 && r.byValueWhy.length === 0) {
+    if (r.fieldAligned && r.align >= 16) {
       // AAPCS64 asks the attribute of the field, which the class does not say.
-      r.byValueWhy = "a field of it has its own `aligned` attribute"
+      this.keepByValueWhy(r, "a field of it has its own `aligned` attribute")
     }
     if (r.laid) {
       // Under `#pragma pack` the Microsoft rule packs bitfields as no marker
@@ -3631,6 +3624,13 @@ export class Importer {
       r.form = layoutForm(laid, r.size, r.align, overlaid || (windows && bitfields))
     }
     return ""
+  }
+
+  /** Keeps `r` from crossing by value because of `why`. The first reason is the one reported. */
+  keepByValueWhy(r: CRecord, why: string): void {
+    if (r.byValueWhy.length === 0) {
+      r.byValueWhy = why
+    }
   }
 
   /** The members of a struct no layout was read for: its fields, which the natural rule places. */
@@ -3646,9 +3646,14 @@ export class Importer {
     if (m.union >= 0) {
       return false
     }
-    const t = this.resolve(m.type)
+    const inner = this.heldRecord(this.resolve(m.type))
+    return inner !== null && inner.hollow
+  }
+
+  /** The struct or union a member declared with `t` embeds, or `null`. */
+  heldRecord(t: CType): CRecord | null {
     const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
-    return index >= 0 && index < this.records.length && this.records[index].hollow
+    return index >= 0 && index < this.records.length ? this.records[index] : null
   }
 
   /** Whether the class holds a `CPtr` in `m`, which has a Nish type. */
@@ -3661,8 +3666,8 @@ export class Importer {
     if (t.pointers > 0 || t.base === BASE_FNPTR) {
       return true
     }
-    const index = t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
-    return index >= 0 && index < this.records.length && this.records[index].holdsPointer
+    const inner = this.heldRecord(t)
+    return inner !== null && inner.holdsPointer
   }
 
   /** Keeps `r` from crossing by value when the class of its member `m` does not cross either. */
@@ -3674,11 +3679,9 @@ export class Importer {
       }
       return
     }
-    const t = this.resolve(m.type)
-    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
-    if (index >= 0 && index < this.records.length && r.byValueWhy.length === 0) {
-      const inner = this.records[index].byValueWhy
-      r.byValueWhy = inner.length > 0 ? `in its field \`${m.name}\`, ${inner}` : ""
+    const inner = this.heldRecord(this.resolve(m.type))
+    if (inner !== null && inner.byValueWhy.length > 0) {
+      this.keepByValueWhy(r, `in its field \`${m.name}\`, ${inner.byValueWhy}`)
     }
   }
 
@@ -3821,9 +3824,7 @@ export class Importer {
       tagged.lostWhys.push(why)
       return
     }
-    const t = this.resolve(member.type)
-    const held = t.pointers > 0 || t.base === BASE_FNPTR || t.base === BASE_ARRAY
-    tagged.variants.push(new CVariant(member, name, code, type, held, this.carriesPointer(member)))
+    tagged.variants.push(new CVariant(member, name, code, type, this.carriesPointer(member)))
   }
 
   /** The type a bitfield declared with `t` reads as, or `!` and the reason it has none. */
@@ -3850,17 +3851,15 @@ export class Importer {
         align = Math.max(align, field.align)
       }
       // C ends a union on its own alignment, and Nish gives the field that size.
-      const past = align > 0 ? width % align : 0
-      return new LaidField(m.offset, 0, -1, past > 0 ? width + align - past : width, align)
+      return new LaidField(m.offset, 0, -1, roundUpTo(width, align), align)
     }
     const t = this.resolve(m.type)
     if (t.base === BASE_ARRAY) {
       const width = this.bytesOf(this.valueType(this.resolve(t.element)))
       return new LaidField(m.offset, m.bit, m.bits, width * t.length, width)
     }
-    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
-    if (index >= 0 && index < this.records.length) {
-      const inner = this.records[index]
+    const inner = this.heldRecord(t)
+    if (inner !== null) {
       return new LaidField(m.offset, m.bit, m.bits, inner.size, inner.align)
     }
     const bytes = this.bytesOf(type)
@@ -5609,8 +5608,7 @@ export class Importer {
       const tagged = m.tagged
       if (tagged !== null) {
         const type = this.emitTagged(r, m, tagged, out, done)
-        const at = this.word(`${m.offset}`, WordKind.Integer)
-        fields.push(`  ${this.word(m.name, WordKind.Ident)}: ${placed ? `CAt<${type}, ${at}>` : type}\n`)
+        fields.push(`  ${this.word(m.name, WordKind.Ident)}: ${this.atPlace(m, type, placed)}\n`)
         continue
       }
       const t = this.resolve(m.type)
@@ -5647,7 +5645,7 @@ export class Importer {
       // Asked of every member, since it notes a plain `char` for the module's header.
       const plain = this.fieldType(t)
       let type = v.type
-      if (v.held) {
+      if (t.pointers > 0 || t.base === BASE_FNPTR || t.base === BASE_ARRAY) {
         // An interface of the program holds no C pointer and no C array.
         type = this.word(this.unusedClassName(`${r.className}_${v.value}_${v.member.name}`), WordKind.Ident)
         out.add(`declare class ${type} {\n  value: ${plain}\n}\n\n`)
@@ -5669,7 +5667,11 @@ export class Importer {
       const bits = `CBits<${this.bitfieldType(t)}, ${this.word(`${m.bits}`, WordKind.Integer)}`
       return placed ? `${bits}, ${this.word(`${m.offset * 8 + m.bit}`, WordKind.Integer)}>` : `${bits}>`
     }
-    const type = this.fieldType(t)
+    return this.atPlace(m, this.fieldType(t), placed)
+  }
+
+  /** `type`, with the offset of the member `m` when `placed`. */
+  atPlace(m: CMember, type: string, placed: boolean): string {
     return placed ? `CAt<${type}, ${this.word(`${m.offset}`, WordKind.Integer)}>` : type
   }
 
