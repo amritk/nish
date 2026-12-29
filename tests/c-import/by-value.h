@@ -12,6 +12,22 @@ static inline int32_t pair_a(pair p) { return p.a; }
 /* The module takes the class name, so C's `ByValue` is not one. */
 struct ByValue { int32_t v; };
 int32_t use_reserved(struct ByValue v);
+/* Nor is a C struct named as a type of Nish's, a type of TypeScript's that Nish
+   refuses or a name the runtime keeps: the module that declared it would not
+   compile. */
+struct Result { int32_t v; };
+struct Int32Array { int32_t v; };
+struct HostHandle { int32_t v; };
+struct Function { int32_t v; };
+struct globalThis { int32_t v; };
+struct nish_box { int32_t v; };
+int32_t use_result(struct Result v);
+struct Int32Array make_ints(void);
+int32_t use_host(struct HostHandle v);
+int32_t use_function(struct Function v);
+int32_t use_global(struct globalThis v);
+int32_t use_box(struct nish_box v);
+int32_t named_words(int32_t Function, int32_t globalThis);
 /* What no class holds stays out, with the reason. */
 union num { int32_t i; float f; };
 struct flags { unsigned a : 3; };

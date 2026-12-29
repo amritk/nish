@@ -315,6 +315,7 @@ import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
 import {
   buildsPageModule,
   buildsWasmModule,
+  callsWasmC,
   isFreestandingWasmBuild,
   isWasmBuild,
 } from "../checker/visibility"
@@ -638,7 +639,7 @@ export class Emitter {
     this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
-    this.cExtends = buildsWasmModule(opts) || cExtendsNarrow(opts.target)
+    this.cExtends = callsWasmC(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []

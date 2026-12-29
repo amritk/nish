@@ -1,5 +1,5 @@
 import { FunctionSig, StructInfo } from "../checker/program"
-import { buildsWasmModule } from "../checker/visibility"
+import { callsWasmC } from "../checker/visibility"
 import {
   C_ABI_SYSV,
   C_ABI_WASM32,
@@ -32,7 +32,7 @@ const COPY_ALIGN: i32 = 16
 /** The convention `emitter` calls C with. */
 const cAbiFor = (emitter: Emitter): i32 => {
   const opts = emitter.opts
-  if (buildsWasmModule(opts)) {
+  if (callsWasmC(opts)) {
     return C_ABI_WASM32
   }
   // A host with no triple of its own (a BSD) is an x86-64 System V one.

@@ -19,7 +19,6 @@ import { rejectStoredMask } from "../features/simd/simd"
 import { hostTypeProblem } from "../features/module-storage/host"
 import {
   ASYNC_RETURN_MESSAGE,
-  BY_VALUE_FORM_MESSAGE,
   byValueArguments,
   promiseArgument,
   deferExportedLayout,
@@ -214,9 +213,6 @@ export const collectParams = (
       }
     }
     if (lent !== null) {
-      if (isCompatOptional(ctx, param)) {
-        ctx.error(annotation, BY_VALUE_FORM_MESSAGE)
-      }
       sig.byValueParams.push(sig.paramNames.length)
     }
     if (isCompatOptional(ctx, param)) {
@@ -989,6 +985,11 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
     return
   }
   if (sig.byValueResult) {
+    // The importing module would copy fields it has no layout for (WP89 S3b),
+    // as it would for a parameter of the class.
+    if (sig.exported) {
+      deferForeignLayout(ctx, sig.returnType, "the return type of an exported function", decl.children[2])
+    }
     return
   }
   if (layoutClass(ctx.program, ctx.table, ctx.table.stripNull(sig.returnType)) !== null) {

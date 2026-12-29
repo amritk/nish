@@ -18,6 +18,9 @@ class Holder {
 const taken = (p: ByValue<Point>): f64 => p.x
 const given = (): ByValue<Point> => new Point()
 
+// Naming no struct is the same mistake there, not a second one.
+const bare = (p: ByValue): void => {}
+
 export const main = (): i32 => {
   return taken(given()) === 0 ? 0 : 1
 }

@@ -119,8 +119,9 @@ cannot hold) stays a `CPtr` both ways. So does a struct that has a
 without, in each function that is not a method of the class.
 
 A struct passed or returned by value, not through a pointer, is
-[`ByValue<T>`](interop.md#calling-c-from-nish-declare-function) of its class,
-when the command binds the struct.
+[`ByValue<T>`](interop.md#calling-c-from-nish-declare-function) of its class.
+A function the command cannot bind that way is left out, and the comment at the
+end of the module gives the reason.
 
 A pointer to an opaque struct (below) is its class both ways: never null
 as a parameter unless the overrides file says `"nullable": true`, and

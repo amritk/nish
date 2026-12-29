@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { chosen, random } from "../abi-conformance/shapes.js"
-import { passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
+import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
 import {
   HAS_CLANG,
   HOST_TRIPLE,
@@ -60,13 +60,94 @@ const compileFor = (dir, triple) => {
   )
   const failed = [nish, c].find((run) => run.status !== 0)
   return failed
-    ? { failed: shown(failed), ours, nish: new Map(), c: new Map() }
+    ? { failed: shown(failed), ours, nish: new Map(), calls: new Map(), c: new Map() }
     : {
         failed: "",
         ours,
         nish: signaturesOf(fs.readFileSync(ours, "utf8"), "declare"),
+        calls: callsOf(fs.readFileSync(ours, "utf8")),
         c: signaturesOf(fs.readFileSync(theirs, "utf8"), "define"),
       }
+}
+
+/**
+ * libc's `div` and `toupper`, so that `--link` finds what the program calls: a
+ * struct of eight bytes is one register natively and memory on wasm32, and a
+ * narrow argument is extended by the caller on some targets only.
+ */
+const WHICH_C = `declare class Div {
+  quot: i32
+  rem: i32
+}
+declare function div(a: i32, b: i32): ByValue<Div>
+declare function toupper(c: i8): i32
+export const main = (): i32 => {
+  const d = div(7, 2)
+  return d.quot + d.rem + toupper(4) - 8
+}
+`
+
+/**
+ * Each set of outputs a build can ask for beside `--emit-dts`, and whether the
+ * C it calls is then the page's, compiled for wasm32, or this machine's.
+ */
+const OUTPUTS = [
+  [["--emit-dts", "a.d.ts"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--emit-link", "a.link"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--emit-link", "a.link"], "wasm32"],
+  [["--emit-dts", "a.d.ts", "--target", "wasm32-wasi"], "wasm32"],
+  [["--emit-header", "a.h"], "native"],
+  [["--emit-napi", "a.c"], "native"],
+  [["--link", "a"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-napi", "a.c"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-napi-async", "a.c"], "native"],
+  [["--emit-dts", "a.d.ts", "--link", "a"], "native"],
+  [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--lib", "static", "--link", "a.a"], "native"],
+]
+
+/** Whichever outputs a build writes, it calls C by the convention of the C it is linked with. */
+const outputSections = () => {
+  const dir = path.join(buildDir, "abi-conformance", "outputs")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const program = path.join(dir, "main.ts")
+  fs.writeFileSync(program, WHICH_C)
+  /** The lines of the IR `flags` give that say how the two C functions are reached. */
+  const reached = (name, flags) => {
+    const ll = path.join(dir, name, "main.ll")
+    fs.mkdirSync(path.dirname(ll))
+    const ran = spawnNish([program, "-o", ll, ...flags], {
+      cwd: path.dirname(ll),
+      encoding: "utf8",
+      timeout: 120000,
+    })
+    if (ran.status !== 0) {
+      return shown(ran)
+    }
+    return fs
+      .readFileSync(ll, "utf8")
+      .split("\n")
+      .filter((line) => /@(?:div|toupper)\(/.test(line))
+      .join("\n")
+  }
+  const expected = {
+    native: reached("native", []),
+    wasm32: reached("wasm32", ["--target", "wasm32-unknown-unknown"]),
+  }
+  const { native, wasm32 } = expected
+  check(
+    "abi-conformance: libc's `div` returns its struct in a register here and through memory on wasm32",
+    !native.includes("sret") &&
+      wasm32.includes("sret") &&
+      [native, wasm32].every((ir) => ir.split("\n").length === 4),
+    `native:\n${native}\nwasm32:\n${wasm32}`
+  )
+  OUTPUTS.forEach(([flags, which], i) => {
+    const got = reached(`outputs-${i}`, flags)
+    const written = flags.filter((flag) => flag.startsWith("--")).join(" ")
+    check(`abi-conformance: \`${written}\` calls ${which} C`, got === expected[which], got)
+  })
 }
 
 export const abiConformanceSections = () => {
@@ -77,6 +158,7 @@ export const abiConformanceSections = () => {
     skip("abi-conformance: clang not found")
     return
   }
+  outputSections()
   // The chosen shapes name what the classification can get wrong. The random
   // ones, the same on every run, mix them where nobody thought to.
   for (const [name, table] of [
@@ -94,15 +176,20 @@ export const abiConformanceSections = () => {
     // wrong register is memory corruption and no error, on every one of them.
     const built = new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)]))
     for (const [triple, abi] of TARGETS) {
-      const { failed, nish, c } = built.get(triple)
-      const wrong = table.signatures.filter(({ name: fn }) => !passesAlike(nish.get(fn), c.get(fn)))
+      const { failed, nish, calls, c } = built.get(triple)
+      // The `declare` alone would leave the operands unread: LLVM takes a call
+      // whose own function type differs from it, and passes what the call says.
+      const written = (fn) => [nish.get(fn), ...(calls.get(fn) ?? [undefined])]
+      const wrong = table.signatures.filter(
+        ({ name: fn }) => !written(fn).every((sig) => passesAlike(sig, c.get(fn)))
+      )
       check(
         `abi-conformance: ${name}, ${triple} (${abi}): all ${table.signatures.length} calls pass their structs as clang does`,
         failed === "" && wrong.length === 0,
         failed ||
           wrong
             .slice(0, 5)
-            .map(({ name: fn }) => `${fn}\n  nish  ${nish.get(fn)}\n  clang ${c.get(fn)}`)
+            .map(({ name: fn }) => `${fn}\n  nish  ${written(fn).join("\n  call  ")}\n  clang ${c.get(fn)}`)
             .join("\n")
       )
     }

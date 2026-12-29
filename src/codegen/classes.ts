@@ -774,15 +774,10 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
     infos.push(info)
   }
   // WP99 S5: a struct a C function takes or returns by value is named by its
-  // body, which an importer of the function has nothing else to ask for.
+  // body. Only the module that declares the function calls it: an exported one
+  // that names a C struct is refused.
   for (const sig of emitter.program.functions) {
     noteByValue(emitter, infos, sig)
-  }
-  for (const imp of emitter.program.imports) {
-    const sig = imp.sig
-    if (sig !== null) {
-      noteByValue(emitter, infos, sig)
-    }
   }
   let at = 0
   while (at < infos.length) {

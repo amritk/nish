@@ -4,6 +4,27 @@
 const SAYS_NOTHING =
   / (?:noundef|dso_local|dead_on_unwind|writable|nocapture|readonly|local_unnamed_addr|noalias|hidden)(?=[ ,])/g
 
+const spelled = (text) =>
+  ` ${text} `
+    .replace(SAYS_NOTHING, "")
+    .replace(/[%\w.]+\*+/g, "ptr")
+    .trim()
+
+/** `text` cut at each comma that no `{…}`, `[…]` or `(…)` holds. */
+const topLevelParts = (text) => {
+  const parts = [""]
+  let depth = 0
+  for (const c of text) {
+    depth += "{[(".includes(c) ? 1 : "}])".includes(c) ? -1 : 0
+    if (c === "," && depth === 0) {
+      parts.push("")
+    } else {
+      parts[parts.length - 1] += c
+    }
+  }
+  return parts.map((part) => part.trim()).filter((part) => part !== "")
+}
+
 /**
  * The signature of every function `ir` has a line of `kind` (`define` or
  * `declare`) for, by name: attributes that change what is passed kept, names of
@@ -12,13 +33,27 @@ const SAYS_NOTHING =
 export const signaturesOf = (ir, kind) => {
   const found = new Map()
   for (const [, head, name, rest] of ir.matchAll(new RegExp(`^${kind} (.*?)@([\\w$.]+)\\((.*)\\)`, "gm"))) {
-    const spelled = (text) =>
-      ` ${text} `
-        .replace(SAYS_NOTHING, "")
-        .replace(/[%\w.]+\*+/g, "ptr")
-        .trim()
     const params = rest.replace(/ %[\w.]+(?=,|$)/g, "")
     found.set(name, `${spelled(head)} (${spelled(params)})`)
+  }
+  return found
+}
+
+/**
+ * What the calls in `ir` pass each function, by name, in the spelling of
+ * `signaturesOf`: the operands the instruction has, which LLVM does not hold
+ * to the `declare` beside it when a call names its own function type, and which
+ * alone decide the registers. A function called in two ways keeps both.
+ */
+export const callsOf = (ir) => {
+  const found = new Map()
+  for (const [, head, name, rest] of ir.matchAll(
+    /^ +(?:%[\w.]+ = )?(?:tail |notail )?call (.*?)@([\w$.]+)\((.*)\)/gm
+  )) {
+    const params = topLevelParts(rest).map((argument) => argument.replace(/ \S+$/, ""))
+    const call = `${spelled(head)} (${spelled(params.join(", "))})`
+    const earlier = found.get(name) ?? []
+    found.set(name, earlier.includes(call) ? earlier : [...earlier, call])
   }
   return found
 }

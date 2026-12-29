@@ -37,6 +37,7 @@
 // the signedness it took it for the same way.
 // The security record is `docs/security/c-import.md`.
 
+import { builtinTypeName } from "../../checker/annotations"
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
@@ -217,6 +218,10 @@ const isNameReserved = (name: string): boolean =>
   name === "catch" ||
   name === "eval" ||
   name === "Symbol" ||
+  name === "Function" ||
+  name === "Proxy" ||
+  name === "Reflect" ||
+  name === "globalThis" ||
   name === "arguments"
 
 /** The out classes a module may declare, whose names nothing else may take. */
@@ -232,38 +237,23 @@ const isOutName = (name: string): boolean =>
   name === "OutF32" ||
   name === "OutF64"
 
-/** The names a `declare class` may not have: reserved words and Nish's own types. */
+/** The names a `declare class` may not have: reserved words, Nish's own types and the runtime's prefix. */
 export const isClassReserved = (name: string): boolean =>
   isNameReserved(name) ||
   isOutName(name) ||
-  name === "any" ||
-  name === "unknown" ||
-  name === "never" ||
+  builtinTypeName(name) ||
+  name.startsWith("nish_") ||
   name === "object" ||
   name === "symbol" ||
   name === "bigint" ||
   name === "readonly" ||
-  name === "i8" ||
-  name === "i16" ||
-  name === "i32" ||
-  name === "i64" ||
-  name === "u8" ||
-  name === "u16" ||
-  name === "u32" ||
-  name === "u64" ||
-  name === "f32" ||
-  name === "f64" ||
   name === "isize" ||
   name === "usize" ||
-  name === "CPtr" ||
-  name === "CAddress" ||
-  name === "Array" ||
   name === "Map" ||
   name === "Set" ||
   name === "Promise" ||
   name === "Error" ||
   name === "Record" ||
-  name === "integer" ||
   name === "CountedBy" ||
   name === "ByValue"
 

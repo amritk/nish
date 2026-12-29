@@ -509,13 +509,13 @@ const BY_VALUE_PLACE_MESSAGE: string =
   "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
 
 /** `ByValue` with other than one C struct. */
-export const BY_VALUE_FORM_MESSAGE: string =
+const BY_VALUE_FORM_MESSAGE: string =
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
 
 /**
  * The type argument list of `annotation` when it is the global `ByValue<…>`,
- * or `null`. A generic class or alias a program declares or imports under the
- * name keeps its meaning.
+ * or `null`. A class, interface, alias or enum a program declares or imports
+ * under the name keeps its meaning.
  */
 export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
   if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
@@ -524,6 +524,8 @@ export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | nu
   const args = annotation.children[0]
   if (
     args.kind !== NodeKind.List ||
+    ctx.program.typeNames.has(BY_VALUE) ||
+    ctx.program.enumNamed(BY_VALUE) !== null ||
     ctx.program.alias(BY_VALUE) !== null ||
     ctx.program.structTemplate(BY_VALUE) !== null ||
     ctx.program.importNamed(BY_VALUE) !== null
@@ -772,7 +774,7 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     return ctx.errorType(node, PROMISE_HERE_MESSAGE)
   }
   if (name === BY_VALUE) {
-    return ctx.errorType(node, BY_VALUE_FORM_MESSAGE)
+    return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
