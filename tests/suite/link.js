@@ -275,6 +275,20 @@ export const stdTemporalTzdataSections = () => {
   }
 }
 
+/**
+ * Which of `names` a shared program is built of: those `replayOf` has no record
+ * for. A program that replays is not built at all.
+ */
+export const leftToShare = async (names, replayOf) => {
+  const left = new Set()
+  for (const name of names) {
+    if ((await replayOf(name)) === null) {
+      left.add(name)
+    }
+  }
+  return left
+}
+
 export const poolLinkSelectedSections = async () => {
   const LINK_RESULTS_FILE = linkResultsAt >= 0 ? path.resolve(process.argv[linkResultsAt + 1] ?? "") : null
   // Each program is reported as soon as every program before it has been, so the
@@ -298,8 +312,7 @@ export const poolLinkSelectedSections = async () => {
     never: LINK_READ_LATER,
     shares: SHARE,
   })
-  // `--share`: a program that replays is not built at all, so what is left is
-  // what shares, and every answer has to be in before the programs are grouped.
+  // Every answer has to be in before the programs are grouped.
   const replays = new Map()
   const replayOf = (name) => {
     if (!replays.has(name)) {
@@ -309,15 +322,9 @@ export const poolLinkSelectedSections = async () => {
   }
   const mayShare = linkSelected.filter((name) => SHARE.has(name))
   await pool(mayShare, LINK_JOBS, replayOf)
-  const toShare = []
-  for (const name of mayShare) {
-    if ((await replayOf(name)) === null) {
-      toShare.push(name)
-    }
-  }
   const groups = SHARE.size === 0 ? {} : readGroups()
   const rules = openLinkGroups()
-  const names = new Set(toShare)
+  const names = await leftToShare(mayShare, replayOf)
   const sharing =
     SHARE.size === 0
       ? null

@@ -49,6 +49,7 @@ import {
   snakeKeys,
   picks,
 } from "./harness.js"
+import { leftToShare } from "./link.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
 
 /** The needs a run of the whole suite has on one of its shards. */
@@ -727,6 +728,8 @@ export const ciScopeSections = async () => {
     // The exact lists take whole names, and never select nothing.
     {
       const known = { sections: ["a", "ab"], links: ["l", "m"], cases: ["c"] }
+      const listFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "list-file-")), "links.txt")
+      fs.writeFileSync(listFile, "\nl\n\nm\n\n")
       const lists = (argv, filter) => {
         const { exact, error } = exactLists(argv, known, filter)
         return error ?? JSON.stringify(exact && Object.values(exact).map((names) => [...names].join()))
@@ -742,6 +745,13 @@ export const ciScopeSections = async () => {
         ["an empty list beside another", lists(["--sections", "", "--links", "l"]), '["","l",""]'],
         ["a * for a whole list", lists(["--sections", "a", "--links", "*"]), '["a","l,m",""]'],
         ["a * among names", lists(["--links", "l,*"]), "--links: no such name: *"],
+        ["a file of names, with blank lines", lists(["--links", `@${listFile}`]), '["","l,m",""]'],
+        [
+          "a file that is not there",
+          lists(["--links", `@${listFile}.gone`]),
+          `--links: cannot read the list ${listFile}.gone`,
+        ],
+        ["an @ with no file", lists(["--links", "@"]), '--links: cannot read the list ""'],
         ["part of a name", lists(["--sections", "a,b"]), "--sections: no such name: b"],
         ["a name of another list", lists(["--links", "a"]), "--links: no such name: a"],
         ["an empty name", lists(["--cases", "c,"]), '--cases: no such name: ""'],
@@ -773,6 +783,7 @@ export const ciScopeSections = async () => {
           "--shard 1/2 x",
         ],
       ].filter(([, got, want]) => got !== want)
+      fs.rmSync(path.dirname(listFile), { recursive: true, force: true })
       check(
         "the exact lists: whole names only, an unknown name or an empty selection is an error, and no filter beside them",
         wrong.length === 0,
@@ -1041,7 +1052,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     }
     const controlCases = {
       "package.json": [on(["package.json"]), "", "native", "focus"],
-      "package-lock.json": [on(["package-lock.json"]), "", "native", "focus"],
+      // It judges the keys of the link programs, like ci.yml: every program runs.
+      "package-lock.json": [on(["package-lock.json"]), "", "native", "focus and related"],
       "another workflow and a note": [
         on([".github/workflows/release.yml", "docs/wp10-ci.md"]),
         "",
@@ -1055,15 +1067,20 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "native",
         "focus",
       ],
-      "ci.yml's lint job": [on([CI_YML, "docs/x.md"], { jobs: ["lint"] }), "", "native", "focus"],
+      "ci.yml's lint job": [on([CI_YML, "docs/x.md"], { jobs: ["lint"] }), "", "native", "focus and related"],
       "ci.yml's windows-native job": [
         on([CI_YML], { jobs: ["windows-native"] }),
         "windows",
         "native",
-        "focus",
+        "focus and related",
       ],
-      "ci.yml's bootstrap job": [on([CI_YML], { jobs: ["bootstrap"] }), "bootstrap", "all", "focus"],
-      "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus"],
+      "ci.yml's bootstrap job": [
+        on([CI_YML], { jobs: ["bootstrap"] }),
+        "bootstrap",
+        "all",
+        "focus and related",
+      ],
+      "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus and related"],
       "a seed file": [on([".github/seed-targets.json"]), seedLanes, "all", "focus"],
       // An edit whose jobs it could not read fails closed.
       "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus and related"],
@@ -1166,6 +1183,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // cases, imported here because a lane that runs another section reads
     // nothing under tests/ci-scope.
     const related = await import("../ci-scope/related.js")
+    const movedCases = await import("../ci-scope/moved.js")
     const tree = ciScope.readTree(root)
     for (const [name, wrong] of [
       [
@@ -1187,6 +1205,22 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [
         "ci.yml gives each shard the tools its sections need, and a selection that cannot be read or passed on runs everything",
         related.planFailures(ciScope, root, DEALT_SECTIONS, tree),
+      ],
+      [
+        "the link programs are compared with the base's when one may move, and a change to what judges a key runs them all",
+        movedCases.compareFailures(ciScope, tree),
+      ],
+      [
+        "the shards run the programs that moved and the chosen ones with no key, each once, and as few shards as they need",
+        movedCases.dealFailures(ciScope, tree),
+      ],
+      [
+        "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
+        movedCases.commandFailures(path.join(root, "scripts/ci-scope.mjs"), tree),
+      ],
+      [
+        "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
+        movedCases.wiringFailures(ciYmlText),
       ],
     ]) {
       check(`ci-scope: ${name}`, wrong.length === 0, wrong.slice(0, 30).join("\n"))
@@ -1825,7 +1859,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // The jobs that do not wait for `scope`, and `scope` itself.
     const unscoped = ["scope", "lint", "runtime-net", "ci-gate"]
     const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
-    const skippedBy = (given, results = {}) => {
+    const skippedBy = (given, results = {}, movedShards = "") => {
       const off = []
       for (const job of scopedJobs) {
         const { cond, needs } = jobHead(job)
@@ -1833,6 +1867,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .replace(/!cancelled\(\)/g, "true")
           .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(given[name] ?? ""))
           .replace(/needs\.seeds\.outputs\.[a-z_]+/g, '"[1]"')
+          .replace(/needs\.moved\.outputs\.shards/g, JSON.stringify(movedShards))
           .replace(/needs\.([a-z0-9-]+)\.result/g, (_, name) =>
             JSON.stringify(results[name] ?? (off.includes(name) ? "skipped" : "success"))
           )
@@ -1843,7 +1878,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
       return off.sort().join(" ")
     }
-    const everyOutput = Object.fromEntries([...lanes, "examples", "runner"].map((l) => [l, "true"]))
+    const everyOutput = Object.fromEntries(
+      [...lanes, "examples", "runner", "compare"].map((l) => [l, "true"])
+    )
     everyOutput.shards = "[1,2,3,4,5,6,7,8,9]"
     everyOutput.quick = JSON.stringify(ciScope.QUICK)
     const offValue = (name) => (["shards", "quick"].includes(name) ? "[]" : "false")
@@ -1892,6 +1929,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         quickFirst.every((j) => afterScope.includes(j)),
       `wait for quick: ${waits.join(" ")}\nskipped after quick: ${JSON.stringify(afterQuick)}\nafter a failed scope: ${afterScope.join(" ")}`
     )
+    const afterMoved = Object.fromEntries(
+      ["success", "skipped", "failure", "cancelled"].map((r) => [r, skippedBy(everyOutput, { moved: r })])
+    )
+    check(
+      "ci.yml: test alone waits for moved, runs whatever that job's result, and is skipped when its list leaves no shard",
+      scopedJobs.filter((j) => jobHead(j).needs.includes("moved")).join() === "test" &&
+        Object.values(afterMoved).every((off) => off === "") &&
+        skippedBy(everyOutput, {}, "[]") === "test",
+      `skipped after moved: ${JSON.stringify(afterMoved)}\nwith no shard left: ${skippedBy(everyOutput, {}, "[]")}`
+    )
     // ...so nothing inside a job asks again: no runner choice and no step reads
     // a selection, only the rows of a matrix and what each shard has to run.
     const insideReads = scopedJobs.flatMap((job) =>
@@ -1919,7 +1966,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     )
     // What each shard has to run and which tools it needs come from the plan
     // `scope` wrote, by the shard's number, and from nowhere else.
-    const planned = "fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)]"
+    const planned =
+      "fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)]"
     // The focused step: each filter in turn, and one that selected no check,
     // or failed one, fails the shard.
     const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
@@ -2006,7 +2054,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     check(
       "ci.yml: the first shard that runs saves the compiler, whichever it is",
       stepNamed("The compiler under test").includes(
-        "\n          save: ${{ matrix.shard == fromJSON(needs.scope.outputs.shards)[0] }}\n"
+        "\n          save: ${{ matrix.shard == fromJSON(needs.moved.outputs.shards || needs.scope.outputs.shards)[0] }}\n"
       ),
       stepNamed("The compiler under test")
     )
@@ -2113,13 +2161,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
     check(
       "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native or runner",
-      ciYmlRun === "runner windows-native",
+      ciYmlRun === "moved runner windows-native",
       ciYmlRun
     )
+    // `moved` among them would only find programs to leave out.
     check(
-      "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row",
+      "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row but moved",
       releaseEvents.includes("push") &&
-        Object.values(releaseRuns).every((r) => r.said === nine && r.off.length === 0 && r.rows === "all"),
+        Object.values(releaseRuns).every(
+          (r) => r.said === nine && r.off.join() === "moved" && r.rows === "all"
+        ),
       JSON.stringify(releaseRuns)
     )
 
@@ -2181,6 +2232,34 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         { scope: scoped({ quick: "[]" }), quick: { result: "failure" } },
         "quick: failure, but this run did not select it",
       ],
+      "every program matched the base's and nothing else was chosen": [
+        {
+          scope: scoped({ compare: "true", shards: "[1]" }),
+          moved: { result: "success", outputs: { shards: "[]" } },
+          test: skippedJob,
+        },
+        "",
+      ],
+      "no list of moved programs, and no shard": [
+        {
+          scope: scoped({ compare: "true", shards: "[1]" }),
+          moved: { result: "success", outputs: { shards: "" } },
+          test: skippedJob,
+        },
+        "test: skipped, but this run selected it",
+      ],
+      "nothing to compare, the comparison skipped": [
+        { scope: scoped({ compare: "false" }), moved: skippedJob },
+        "",
+      ],
+      "nothing to compare, the comparison run": [
+        { scope: scoped({ compare: "false" }), moved: ok },
+        "moved: success, but this run did not select it",
+      ],
+      "a comparison skipped though selected": [
+        { scope: scoped({ compare: "true" }), moved: skippedJob },
+        "moved: skipped, but this run selected it",
+      ],
       "outputs missing": [{ scope: ok, test: skippedJob }, "test: skipped, but this run selected it"],
       "scope failed": [
         { scope: { result: "failure" }, test: skippedJob, gfx: skippedJob },
@@ -2217,13 +2296,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const gateNeeds = [
       ...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g),
     ].map((m) => m[1])
+    // What `scope` writes besides a lane, and `why`, which no job reads.
+    const notLanes = "rows quick compare shards plan delegate delegate_ir examples runner".split(" ")
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, quick, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "quick", "shards", "plan", "delegate", "delegate_ir", "examples", "runner"].every(
-        (l) => outputs.includes(l)
-      ) &&
-        outputs.length === lanes.length + 8 &&
+      "ci-scope: the scope job outputs every lane, rows, quick, compare, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, ...notLanes].every((l) => outputs.includes(l)) &&
+        outputs.length === lanes.length + notLanes.length &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -2311,8 +2390,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const badLabels = runScope(["docs/x.md"], { PR_LABELS: "[not json" })
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
-    const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|quick|shards|plan|delegate|delegate_ir|examples|runner)=/.test(l))
+    const laneLines = (lines) => lines.filter((l) => !["why", ...notLanes].includes(l.split("=")[0]))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -2324,7 +2402,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 9 &&
+        carriage.lines.length === lanes.length + notLanes.length + 1 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
@@ -2750,11 +2828,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
   }
 
   // tests/link-results.js: a pull request's `test` shard replays a link
-  // program whose every input matches a run in which all its checks passed.
+  // program whose output key matches a run in which all its checks passed.
   // A replay that should have been a build is a check that did not run, so
-  // each input the key covers is moved here, alone, in a checkout in
-  // miniature, and must make a miss; what is never kept is pinned, with
-  // ci.yml's restore and save and scripts/shard-costs.mjs's refusal.
+  // each thing the key covers is moved here, alone, and must make a miss; what
+  // is never kept is pinned, with ci.yml's restore and save and
+  // scripts/shard-costs.mjs's refusal. What moves an output key is
+  // tests/suite/output-key.js's to check: here a key is a value given by hand.
   if (selects("link-results", "ci.yml")) {
     const lr = await import("../link-results.js")
     const scratch = path.join(buildDir, "link-results-check")
@@ -2765,35 +2844,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       fs.mkdirSync(path.dirname(at(rel)), { recursive: true })
       fs.writeFileSync(at(rel), text)
     }
-    put("tests/run.js", 'import { pool } from "./pool.js"\n')
-    put("tests/pool.js", "export const pool = 1\n")
-    // A library of generics, which writes no `.ll` of its own.
-    put("std/collections.ts", "export const a = 1\n")
-    put("std/text.ts", "export const t = 1\n")
-    put("runtime/runtime.c", "int x;\n")
-    put("scripts/build.sh", "#!/bin/sh\n")
-    put("package.json", "{}\n")
-    put("nish-capabilities.lock.json", "{}\n")
-    put("README.md", "read me\n")
-    put("tests/json-suite/cases.txt", "1\n")
-    put(
-      "tests/link/prog/main.ts",
-      'import { x } from "../lib/x"\n// std/elsewhere.ts in prose is not a read\nexport const main = (): void => {}\n'
-    )
-    put("tests/link/lib/x.ts", "export const x = 1\n")
-    put("tests/link/other/main.ts", "export const main = (): void => {}\n")
-    put("nish", "compiler one")
-    put("out/main.ll", `source_filename = "${at("tests/link/prog/main.ts")}"\n`)
-    put("out/x.ll", `source_filename = "${at("tests/link/lib/x.ts")}"\n`)
-    put("out/text.ll", `source_filename = "${at("std/text.ts")}"\n`)
-    const outDir = at("out")
-    const nish = at("nish")
+    for (const f of [...lr.JUDGES, "README.md", "std/text.ts", "tests/json-suite/cases.txt"]) {
+      put(f, "one\n")
+    }
     const argv = ["--seed", "build/seed/bin/nish", "--shard", "3/9", "--link-results", "r.json"]
     const machine = "clang 18.1.3\nnode v26.13.1 linux x64"
-    const key = (over = {}) => lr.baseKey({ nish, argv, env: {}, machine, top, ...over })
+    const key = (over = {}) => lr.baseKey({ argv, env: {}, machine, top, ...over })
     const results = path.join(scratch, "results.json")
     let clock = 1_000_000_000
-    const now = () => clock
     const passing = {
       steps: [
         { kind: "check", label: "link/prog: compiles and links", ok: true },
@@ -2801,22 +2859,34 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       irDelegated: false,
     }
-    const open = (fileBase = key(), never = []) =>
-      lr.openLinkResults({ file: results, base: fileBase, never, now, top })
-    const write = (record = passing, name = "prog", dir = outDir) => {
-      const c = open()
-      const why = c.keep(name, record, dir)
+    const failing = {
+      steps: [...passing.steps, { kind: "check", label: "x", ok: false, detail: "no" }],
+    }
+    /** Every program whose key was asked for, in order. */
+    let asked = []
+    const keyed = { output: "o1", link: "l1", refusal: null }
+    const open = ({ answer = keyed, ...over } = {}) =>
+      lr.openLinkResults({
+        file: results,
+        base: key(),
+        keyOf: (name) => {
+          asked.push(name)
+          return Promise.resolve(typeof answer === "function" ? answer(name) : answer)
+        },
+        now: () => clock,
+        ...over,
+      })
+    const write = async (record = passing, over = {}) => {
+      const c = open(over)
+      const why = await c.keep("prog", record)
       c.save()
       return why
     }
-    const read = (fileBase = key()) => {
-      const c = open(fileBase)
-      const hit = c.lookup("prog")
-      c.save()
-      return hit
-    }
-    const kept = write()
-    const replay = read()
+    /** What a later run finds, without saving: every read below is of the same file. */
+    const read = (over = {}) => open(over).lookup("prog")
+
+    const kept = await write()
+    const replay = await read()
     check(
       "link-results: a passing program is kept and replays the same checks under its key",
       kept === null &&
@@ -2827,30 +2897,20 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify({ kept, replay })
     )
 
-    // The run's inputs: each file the base key holds, edited alone, is a new
-    // base key, and so are the machine, a variable a run reads and a flag; the
-    // flags that only place work, a variable no run reads and a file no
-    // program reads are not.
+    // What every program shares: each file that judges a run, edited alone, is a
+    // new base key, and so are the machine, a variable a run reads and a flag; the
+    // flags that only place work, a variable no run reads and a file that is no
+    // judge are not.
     const base = key()
     const edited = (rel) => {
       const before = fs.readFileSync(at(rel))
-      fs.appendFileSync(at(rel), "\n// moved\n")
+      fs.appendFileSync(at(rel), "// moved\n")
       const moved = key()
       fs.writeFileSync(at(rel), before)
       return moved
     }
-    const baseFiles = [
-      "nish",
-      "tests/run.js",
-      "tests/pool.js",
-      "std/collections.ts",
-      "runtime/runtime.c",
-      "scripts/build.sh",
-      "package.json",
-      "nish-capabilities.lock.json",
-    ]
     const moves = {
-      ...Object.fromEntries(baseFiles.map((f) => [f, edited(f)])),
+      ...Object.fromEntries(lr.JUDGES.map((f) => [f, edited(f)])),
       "the machine": key({ machine: `${machine}\nclang 19` }),
       "a NISH_ variable": key({ env: { NISH_SHA256: "soft" } }),
       HOME: key({ env: { HOME: "/root" } }),
@@ -2860,6 +2920,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const stays = {
       "another shard and file": key({ argv: ["--seed", "x", "--shard", "1/9", "--link-results", "y"] }),
       "another width": key({ argv: [...argv, "--jobs", "2"] }),
+      "the comparison's keys": key({ argv: [...argv, "--link-keys", "build/moved/compared.json"] }),
       "a run id": key({ env: { GITHUB_RUN_ID: "7" } }),
       "README.md": edited("README.md"),
     }
@@ -2870,121 +2931,220 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       .filter(([, k]) => k !== base)
       .map(([n]) => n)
     check(
-      "link-results: every file the base key holds, the machine, HOME, TZ, a NISH_ variable and a flag each move it alone; --shard, --jobs, --seed, --link-results, a run id and README.md do not",
+      "link-results: every file that judges a run, the machine, HOME, TZ, a NISH_ variable and a flag each move the base key alone; --shard, --jobs, --seed, --link-results, --link-keys, a run id and README.md do not",
       stayed.length === 0 &&
         movedAnyway.length === 0 &&
+        ["tests/suite/link.js", "tests/link-results.js", "tests/output-key.js"].every((f) =>
+          lr.JUDGES.includes(f)
+        ) &&
         lr.ENV_KEYS.includes("PATH") &&
         lr.TOOLS.includes("openssl"),
       `did not move: ${stayed.join(", ") || "none"}; moved: ${movedAnyway.join(", ") || "none"}`
     )
 
-    // The program's inputs and its age: an edit to its directory or a
-    // directory it imports, a file added to either, and a week since the run
-    // that built it each miss, and a replay does not renew that week.
-    write()
-    const program = {}
-    const touch = (rel, label, undo) => {
-      fs.appendFileSync(at(rel), "\n")
-      program[label] = read()
-      undo()
-      write()
+    // The program's own key and its age: another output, another link, another
+    // base and a week since the run that built it each miss, and a replay does
+    // not renew that week.
+    const misses = {
+      "another output": await read({ answer: { ...keyed, output: "o2" } }),
+      "another link": await read({ answer: { ...keyed, link: "l2" } }),
+      "another base": await read({ base: "b2" }),
+      "no key": await read({ answer: { refusal: "no key" } }),
     }
-    const restoreTo = (rel, text) => () => fs.writeFileSync(at(rel), text)
-    touch(
-      "tests/link/lib/x.ts",
-      "the imported directory",
-      restoreTo("tests/link/lib/x.ts", "export const x = 1\n")
-    )
-    const mainText = fs.readFileSync(at("tests/link/prog/main.ts"), "utf8")
-    touch("tests/link/prog/main.ts", "its own directory", restoreTo("tests/link/prog/main.ts", mainText))
-    put("tests/link/prog/extra.txt", "")
-    program["a file added to its directory"] = read()
-    fs.rmSync(at("tests/link/prog/extra.txt"))
-    write()
-    const unrelated = (() => {
-      fs.appendFileSync(at("tests/link/other/main.ts"), "\n")
-      return read()
-    })()
     const built = clock
     clock = built + lr.MAX_AGE_MS - 1
-    const lateButYoung = read()
+    const second = open()
+    const lateButYoung = await second.lookup("prog")
+    second.save()
     clock = built + lr.MAX_AGE_MS + 1
-    const tooOld = read()
+    misses["a week's age"] = await read()
+    clock = built - 1
+    misses["a time to come"] = await read()
     clock = built
-    const missed = Object.entries(program)
+    const hits = Object.entries(misses)
       .filter(([, hit]) => hit !== null)
       .map(([n]) => n)
     check(
-      "link-results: an edit to the program's or an imported directory, a file added to it and a week's age each miss, another program's edit does not, and a replay does not renew the week",
-      missed.length === 0 && unrelated !== null && lateButYoung !== null && tooOld === null,
-      JSON.stringify({
-        replayedAnyway: missed,
-        unrelated: unrelated !== null,
-        lateButYoung: lateButYoung !== null,
-        tooOld,
-      })
+      "link-results: another output, another link, another base key, no key and a week's age each miss, and a replay does not renew the week",
+      hits.length === 0 && lateButYoung !== null && (await read()) !== null,
+      JSON.stringify({ replayedAnyway: hits, lateButYoung: lateButYoung !== null })
     )
 
     // What is never kept: each case alone, against a program that is kept.
-    const keepWhy = (record, dir = outDir, never = [], name = "prog") =>
-      lr.openLinkResults({ file: results, base: key(), never, now, top }).keep(name, record, dir)
-    // Another program, compiled from its own main.ts alone.
-    const program2 = (name, main, extra = {}) => {
-      put(`tests/link/${name}/main.ts`, main)
-      for (const [f, text] of Object.entries(extra)) {
-        put(`tests/link/${name}/${f}`, text)
-      }
-      put(`out-${name}/main.ll`, `source_filename = "${at(`tests/link/${name}/main.ts`)}"\n`)
-      return keepWhy(passing, at(`out-${name}`), [], name)
-    }
-    put("noll/readme.txt", "")
-    put("outside/main.ll", 'source_filename = "/nonexistent/elsewhere.ts"\n')
-    put("unkeyed/main.ll", `source_filename = "${at("README.md")}"\n`)
     const refusals = {
-      "a failed check": keepWhy({
-        steps: [...passing.steps, { kind: "check", label: "x", ok: false, detail: "no" }],
+      "a failed check": await write(failing),
+      "a log line": await write({
+        steps: [...passing.steps, { kind: "log", text: "WROTE link/prog/main.ll" }],
       }),
-      "a log line": keepWhy({ steps: [...passing.steps, { kind: "log", text: "WROTE link/prog/main.ll" }] }),
-      "no check": keepWhy({ steps: [] }),
-      "a program a later section reads": keepWhy(passing, outDir, ["prog"]),
-      "no module": keepWhy(passing, at("noll")),
-      "a source outside the checkout": keepWhy(passing, at("outside")),
-      "a source no key holds": keepWhy(passing, at("unkeyed")),
-      "an import outside tests/link and std/": program2("imp", 'import { r } from "../../../README.md"\n'),
-      "a quoted repository path": program2("quoted", 'const f = "tests/json-suite/cases.txt"\n'),
-      "a template literal": program2("tmpl", "const f = `tests/json-suite/${name}`\n"),
-      "a relative path": program2("rel", 'const f = "../../../README.md"\n'),
-      "a root-level file": program2("root", "const f = 'README.md'\n"),
-      "a word of args": program2("args", "export const main = (): void => {}\n", {
-        args: "--read tests/json-suite/cases.txt\n",
-      }),
+      "no check": await write({ steps: [] }),
+      "a program a later section reads": await write(passing, { never: ["prog"] }),
+      "a program with no key": await write(passing, { answer: { refusal: "it names the time" } }),
+      "a key that throws": await write(passing, { answer: () => Promise.reject(new Error("no compiler")) }),
+      "no results file": await write(passing, { file: null }),
     }
     const accepted = Object.entries(refusals)
       .filter(([, why]) => typeof why !== "string" || why === "")
       .map(([n]) => n)
-    const admits = {
-      "a path the base key holds": program2("std", 'const f = "std/text.ts"\n'),
-      "its own file": program2("own", 'const f = "./data.txt"\n', { "data.txt": "" }),
-    }
-    const refusedWrongly = Object.entries(admits)
-      .filter(([, why]) => why !== null)
-      .map(([n, why]) => `${n}: ${why}`)
-    write()
-    const neverReplayed = open(key(), ["prog"]).lookup("prog")
+    await write()
+    const neverReplayed = await read({ never: ["prog"] })
+    const noFile = await read({ file: null })
     check(
-      "link-results: a failed check, a log line, no check, a read-later program, no module, a source outside the checkout or in no key, an import that leaves tests/link and std/, and a quoted, templated, relative, root-level or args path are never kept, nor a read-later program replayed",
-      accepted.length === 0 && refusedWrongly.length === 0 && neverReplayed === null,
-      `kept anyway: ${accepted.join(", ") || "none"}\nrefused wrongly: ${refusedWrongly.join("; ") || "none"}\n${JSON.stringify(refusals)}`
+      "link-results: a failed check, a log line, no check, a read-later program, one with no key, one whose key throws and a run with no results file are never kept, nor a read-later program replayed",
+      accepted.length === 0 &&
+        refusals["a program with no key"] === "it names the time" &&
+        refusals["a key that throws"] === "no key: no compiler" &&
+        neverReplayed === null &&
+        noFile === null,
+      `kept anyway: ${accepted.join(", ") || "none"}\n${JSON.stringify(refusals)}`
     )
-    // An unreadable file or one of another format replays nothing.
-    fs.writeFileSync(results, "{not json")
-    const garbled = read()
-    fs.writeFileSync(results, JSON.stringify({ format: "link-results 1", entries: {} }))
-    const older = read()
+
+    // Which list a program not kept is on, and what a key costs: a compile, so
+    // none is made where it could neither replay a record nor keep one.
+    const counted = open()
+    await counted.keep("red", failing)
+    const laterAndKeyless = open({
+      never: ["later"],
+      answer: { refusal: "it names the time" },
+    })
+    await laterAndKeyless.keep("later", passing)
+    await laterAndKeyless.keep("keyless", passing)
     check(
-      "link-results: an unreadable file or one of another format replays nothing",
-      garbled === null && older === null,
-      JSON.stringify({ garbled, older })
+      "link-results: a red program is counted as not kept, a read-later one and one with no key as having no key",
+      [...counted.refused.keys()].join() === "red" &&
+        counted.unkeyed.size === 0 &&
+        [...laterAndKeyless.unkeyed.keys()].join() === "later,keyless" &&
+        laterAndKeyless.refused.size === 0,
+      JSON.stringify([counted, laterAndKeyless].map((c) => [[...c.refused], [...c.unkeyed]]))
+    )
+    asked = []
+    await open().lookup("new to this file")
+    await write(failing)
+    await open({ never: ["prog"] }).keep("prog", passing)
+    await write(passing, { file: null })
+    const without = asked.join()
+    await write()
+    clock = built + lr.MAX_AGE_MS + 1
+    asked = []
+    await read()
+    clock = built
+    const tooOld = asked.join()
+    const once = open({ answer: { ...keyed, output: "o2" } })
+    await once.lookup("prog")
+    await once.keep("prog", passing)
+    check(
+      "link-results: no key is made for a program with no record to compare or none to keep, and one is made once for a program that is looked up and then kept",
+      without === "" && tooOld === "" && asked.join() === "prog",
+      JSON.stringify({ without, tooOld, asked })
+    )
+
+    // `--share`: the tests of one shared program are kept together or not at
+    // all, and a record made there replays only for a run that would share the
+    // test again; one made alone stands for both.
+    const shared = async (steps, records) => {
+      const c = open()
+      await c.keepShared(steps, new Map(Object.entries(records)))
+      c.save()
+      return c.kept.sort().join()
+    }
+    const ok = [{ kind: "check", label: "share/1: links", ok: true }]
+    const keptTogether = await shared(ok, { prog: passing, beside: passing })
+    const sharedAgain = await read({ shares: new Set(["prog"]) })
+    const sharedAlone = await read()
+    const redBeside = await shared(ok, { prog: passing, beside: failing })
+    const afterRed = await read({ shares: new Set(["prog"]) })
+    const redProgram = await shared([{ ...ok[0], ok: false }], { prog: passing, beside: passing })
+    await write()
+    const aloneForShared = await read({ shares: new Set(["prog"]) })
+    check(
+      "link-results: the tests of one shared program are kept together, and none of them when one failed or the program itself did",
+      keptTogether === "beside,prog" && redBeside === "" && afterRed === null && redProgram === "",
+      JSON.stringify({ keptTogether, redBeside, afterRed, redProgram })
+    )
+    check(
+      "link-results: a record made in a shared program replays for a run that shares the test and not for one that builds it alone; one made alone replays for both",
+      sharedAgain !== null && sharedAlone === null && aloneForShared !== null,
+      JSON.stringify({ sharedAgain, sharedAlone, aloneForShared })
+    )
+
+    // An unreadable file or one of another format replays nothing.
+    const good = JSON.parse(fs.readFileSync(results, "utf8"))
+    fs.writeFileSync(results, "{not json")
+    const garbled = await read()
+    fs.writeFileSync(results, JSON.stringify({ ...good, format: "link-results 2" }))
+    const older = await read()
+    fs.writeFileSync(results, JSON.stringify({ ...good, entries: null }))
+    const empty = await read()
+    check(
+      "link-results: an unreadable file, one of another format and one with no entries replay nothing",
+      garbled === null && older === null && empty === null,
+      JSON.stringify({ garbled, older, empty })
+    )
+
+    // `--link-keys`: the comparison's answers stand for a compile, and a program
+    // it does not name, or a file that cannot be read, has no key.
+    const compared = path.join(scratch, "compared.json")
+    fs.writeFileSync(compared, JSON.stringify({ keys: { prog: keyed } }))
+    const fromFile = lr.keysFrom(compared)
+    const named = await fromFile("prog")
+    const unnamed = [await fromFile("toString"), await lr.keysFrom(path.join(scratch, "none.json"))("prog")]
+    check(
+      "link-results: --link-keys gives the comparison's key for a program it names, and no key for another or from a file that cannot be read",
+      JSON.stringify(named) === JSON.stringify(keyed) &&
+        unnamed.every((k) => typeof k.refusal === "string" && k.refusal !== ""),
+      JSON.stringify({ named, unnamed })
+    )
+
+    // The reasons in the summary line: one line, the commonest first, a failed
+    // build one reason whatever it printed, and no more than eight spelled out.
+    const whys = (list) => lr.reasonsLine(new Map(list.map((why, i) => [`p${i}`, why])))
+    const reasons = {
+      none: whys([]),
+      builds: whys(["b", "the build failed, exit 1: x\ny", "the build failed, exit 1: z"]),
+      many: whys(Array.from({ length: 10 }, (_, i) => `r${i}`)),
+    }
+    check(
+      "link-results: the reasons are counted on one line, the commonest first, and the ninth and later as one",
+      reasons.none === "" &&
+        reasons.builds === " (2: the build failed, exit 1; 1: b)" &&
+        reasons.many.endsWith("1: r7; 2: other reasons)"),
+      JSON.stringify(reasons)
+    )
+
+    // What tests/output-key.js refuses to key by these two: a program that
+    // reaches a file its key would not hold.
+    const outside = (name, main, extra = {}) => {
+      put(`tests/link/${name}/main.ts`, main)
+      for (const [f, text] of Object.entries(extra)) {
+        put(`tests/link/${name}/${f}`, text)
+      }
+      const { dirs, refusal } = lr.linkDirsOf(name, top)
+      return refusal ?? lr.namedOutsidePath(name, dirs, top)
+    }
+    put("tests/link/lib/x.ts", "export const x = 1\n")
+    const reaching = {
+      "an import outside tests/link and std/": outside("imp", 'import { r } from "../../../README.md"\n'),
+      "an import outside the checkout": outside("out", 'import { r } from "../../../../../x"\n'),
+      "a quoted repository path": outside("quoted", 'const f = "tests/json-suite/cases.txt"\n'),
+      "a template literal": outside("tmpl", "const f = `tests/json-suite/${name}`\n"),
+      "a relative path": outside("rel", 'const f = "../../../README.md"\n'),
+      "a root-level file": outside("root", "const f = 'README.md'\n"),
+      "a word of args": outside("args", "export const main = (): void => {}\n", {
+        args: "--read tests/json-suite/cases.txt\n",
+      }),
+    }
+    const within = {
+      "a path under std/": outside("std", 'const f = "std/text.ts"\n'),
+      "its own file": outside("own", 'const f = "./data.txt"\n', { "data.txt": "" }),
+      "a sibling it imports": outside("sib", 'import { x } from "../lib/x"\n'),
+    }
+    const missedReach = Object.keys(reaching).filter((n) => reaching[n] === null)
+    const wronglyRefused = Object.keys(within).filter((n) => within[n] !== null)
+    check(
+      "link-results: an import that leaves tests/link and std/, and a quoted, templated, relative, root-level or args path are each seen; a path under std/, a program's own file and a sibling it imports are not",
+      missedReach.length === 0 &&
+        wronglyRefused.length === 0 &&
+        lr.linkDirsOf("sib", top).dirs.join() === "tests/link/lib,tests/link/sib",
+      `not seen: ${missedReach.join(", ") || "none"}; refused wrongly: ${wronglyRefused.join(", ") || "none"}`
     )
 
     // scripts/shard-costs.mjs measures nothing from a log that replayed.
@@ -3016,6 +3176,21 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       costs.status === 1 && /replayed 1 link program\(s\) from --link-results/.test(costs.stderr),
       `exit ${costs.status}\n${costs.stderr}${costs.stdout}`
     )
+    const { quickCostFailures } = await import("../ci-scope/costs.js")
+    const misread = quickCostFailures(root, DEALT_SECTIONS)
+    check(
+      "scripts/shard-costs.mjs measures the quick job's sections from its own log, and refuses a run without a whole one",
+      misread.length === 0,
+      misread.join("\n")
+    )
+    const left = await leftToShare(["new", "passed"], (name) =>
+      Promise.resolve(name === "passed" ? { steps: [] } : null)
+    )
+    check(
+      "link-results: a program that replays is left out of the shared programs",
+      [...left].join() === "new",
+      [...left].join()
+    )
     fs.rmSync(scratch, { recursive: true, force: true })
 
     // ci.yml: only a pull request's run restores and saves, every run passes the
@@ -3031,16 +3206,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const prefix =
       /^ {12}(\S.*)$/m.exec(/restore-keys: \|\n((?: {12}.*\n?)+)/.exec(restore)?.[1] ?? "")?.[1] ?? ""
     const shardKey =
-      "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
+      "link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
     check(
-      "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request alone",
+      "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file with the keys the `moved` job made, or neither, and saves it under the same key on a pull request alone",
       restore.includes(
-        "\n        if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''\n"
+        "\n        if: github.event_name == 'pull_request' && needs.moved.outputs.plan != '' && fromJSON(needs.moved.outputs.plan)[format('s{0}', matrix.shard)].args != ''\n"
       ) &&
         cacheKey(restore) === shardKey &&
         cacheKey(save) === shardKey &&
-        prefix === "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
-        /--link-results "build\/cache\/link-results\/shard-\$SHARD\.json"/.test(suite) &&
+        prefix === "link-results-3-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
+        suite.includes("\n          MOVED: ${{ needs.moved.outputs.plan != '' }}\n") &&
+        suite.includes(
+          '\n          results=()\n          if [ "$MOVED" = true ]; then\n            results=(--link-results "build/cache/link-results/shard-$SHARD.json" --link-keys build/moved/compared.json)\n          fi\n'
+        ) &&
         save.includes(
           "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' }}"
         ) &&
@@ -4379,10 +4557,10 @@ export const workflowPermissionsSections = async () => {
       )
     }
 
-    // The `test` job's whole condition: quick passed or had nothing to run, and
-    // `scope` gave the run a shard.
+    // The `test` job's whole condition: quick passed or had nothing to run,
+    // `scope` gave the run a shard, and `moved` did not say that none is left.
     const testJobIf =
-      "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' }}"
+      "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && needs.moved.outputs.shards != '[]' }}"
 
     /** What a pull request that modifies one file runs: `planTests`'s answer and the lanes that are on. */
     const planOf = (file, jobs = []) => {
@@ -4522,7 +4700,7 @@ export const workflowPermissionsSections = async () => {
               testStep !== "" &&
               !/^ {8}continue-on-error:/m.test(testStep) &&
               [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
-                "fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''" &&
+                "fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''" &&
               honoured.includes('process.env.GITHUB_EVENT_NAME === "pull_request"'))),
         `Test step:\n${testStep || "(not found)"}`
       )
@@ -4534,10 +4712,9 @@ export const workflowPermissionsSections = async () => {
     {
       const suiteLine = /npm test -- (.*?) \|/.exec(ciJob(ciYmlText, "test"))?.[1] ?? ""
       const words = suiteLine.split(/\s+/).filter(Boolean)
-      const taken = ['"${delegate[@]}"', '"${args[@]}"']
+      const taken = ['"${delegate[@]}"', '"${results[@]}"', '"${args[@]}"']
       const filters = words.filter(
-        (w, i) =>
-          !w.startsWith("--") && !taken.includes(w) && !["--seed", "--link-results"].includes(words[i - 1])
+        (w, i) => !w.startsWith("--") && !taken.includes(w) && words[i - 1] !== "--seed"
       )
       const uncommented = ciYmlText
         .split("\n")
@@ -5168,7 +5345,7 @@ export const workflowPermissionsSections = async () => {
       // dispatched run builds every program, as the tag's would.
       (l) =>
         l ===
-        "if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''",
+        "if: github.event_name == 'pull_request' && needs.moved.outputs.plan != '' && fromJSON(needs.moved.outputs.plan)[format('s{0}', matrix.shard)].args != ''",
       // ...and saved there alone.
       (l) =>
         l ===
@@ -5576,6 +5753,26 @@ export const workflowPermissionsSections = async () => {
         "ci-test-summary: a log of several runs gives every summary line, in order",
         several.status === 0 && sums.includes("3 passed, 1 failed.\n2 passed, 0 failed.\n"),
         `exit status ${several.status}\n${several.stderr}\n${sums}`
+      )
+
+      // What a shard skipped of its link programs is said beside the totals.
+      const counts = (why) => {
+        fs.writeFileSync(out, "")
+        fs.writeFileSync(
+          log,
+          `link results: 3 of 10 program(s) replayed, 5 built and kept, 2 not kept (a: b), 1 given no key${why}` +
+            " -> build/cache/link-results/results.json\n\n9 passed, 0 failed.\n"
+        )
+        run(log)
+        return fs.readFileSync(out, "utf8")
+      }
+      const said =
+        "Link programs: 7 run, 3 skipped because an earlier run of this pull request passed them, 1 given no key"
+      check(
+        "ci-test-summary: a shard's link programs are counted: run, skipped for an earlier run, and given no key with why",
+        counts("").includes(`${said}.\n`) &&
+          counts(" (solo: it reads the clock)").includes(`${said} (solo: it reads the clock).\n`),
+        counts(" (solo: it reads the clock)")
       )
 
       // A log cut before its summary still gives its tail, and a missing one

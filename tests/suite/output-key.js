@@ -8,7 +8,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { movedBy } from "../../scripts/output-moved.mjs"
 import { harnessFiles } from "../link-results.js"
-import { FLAKY, Tree, outputKey } from "../output-key.js"
+import { FLAKY, Tree, compareKeys, outputKey } from "../output-key.js"
 import { defaultJobs, pool } from "../pool.js"
 import { NISH, SPEED_LINK, buildDir, check, picks, root, selects, shown } from "./harness.js"
 import { SECTION_LINKS } from "./sections.js"
@@ -769,6 +769,42 @@ export const outputKeySections = async () => {
         ],
       }),
     shown(json)
+  )
+  const compared = async (links, compiler = nish(head.top)) => {
+    const { moved, ...rest } = await compareKeys(
+      { tree: base, compiler: nish(base) },
+      { tree: head.top, compiler },
+      { links }
+    )
+    return { ...rest, moved: moved.map(({ name, because, detail }) => [name, because, detail].join(": ")) }
+  }
+  const all = await compared(["wasm", "refused", "prog", "added"])
+  check(
+    "output-key: the comparison lists what moved, what is new and what has no key in either checkout",
+    all.programs === 4 &&
+      all.moved.length === 3 &&
+      all.moved[0] === "added: output: in the base: no such program" &&
+      all.moved[1] === "prog: link: tests/link/prog" &&
+      /^refused: no key: the compile is refused/.test(all.moved[2]),
+    JSON.stringify(all.moved)
+  )
+  const headKey = await outputKey(head.top, nish(head.top), "prog")
+  check(
+    "output-key: the comparison hands on the head's own keys, and why a program has none",
+    Object.keys(all.keys).sort().join() === "added,prog,refused,wasm" &&
+      JSON.stringify(all.keys.prog) ===
+        JSON.stringify({ output: headKey.output, link: headKey.link, refusal: null }) &&
+      /compile is refused/.test(all.keys.refused.refusal),
+    JSON.stringify(all.keys)
+  )
+  compilerThat('*" --link "*', "echo moved >&2; status=1")(head)
+  const other = await compared(["broken", "wasm"], path.join(head.top, "build", "moved"))
+  check(
+    "output-key: a program that lost its key, or that the two compilers refuse in different words, moved",
+    other.moved.length === 2 &&
+      other.moved[0].startsWith("broken: output: ") &&
+      other.moved[1].startsWith("wasm: output: "),
+    JSON.stringify(other.moved)
   )
   const odd = script(...trees, "--links", "prog,wasm", "--jobs", "4x")
   check(

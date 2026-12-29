@@ -48,7 +48,7 @@ const PLAIN = {
 }
 
 /** A small checkout, whose every reader is known. */
-const small = {
+export const small = {
   files: new Set([
     ...["docs/guide/a.md", "docs/guide/b.md", "bench/fast.ts", "examples/show.ts", "scripts/tool.mjs"],
     ...["std/leaf.ts", "std/middle.ts", "std/compiler.ts", "std/math.ts", "std/orphan.ts", "src/cli.ts"],
@@ -213,9 +213,9 @@ const TABLE = {
     ["tests/suite/cases.js"],
     ONLY({ sections: "beta", cases: "one one.v2 two" }),
   ],
-  "the link programs' area: one in ten": [
+  "the link programs' area: every program": [
     ["tests/suite/link.js"],
-    ONLY({ sections: "gamma", links: "json_text" }),
+    ONLY({ sections: "gamma", links: "json_text net_echo pair refused solo" }),
   ],
   "a section added: its file's sections, and the one that checks the calls": [
     ["tests/run.js", "tests/suite/first.js"],

@@ -659,7 +659,7 @@ export const compareKeys = async (base, head, { links, jobs = defaultJobs() } = 
     keys[name] = refusal === null ? { output, link, refusal } : { refusal }
     const before = isProgram(was, name)
       ? await outputKey(was, base.compiler, name)
-      : { refusal: "it is not in the base" }
+      : { refusal: "no such program" }
     const move = moveOf(before, { output, link, inputs, refusal, answer })
     return move && { name, ...move }
   })

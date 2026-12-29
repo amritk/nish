@@ -87,8 +87,9 @@
 #       core for src/ and runtime/, the whole suite over nine for the harness
 #       and any file nothing is known to read, and none for a path the suite
 #       never reads. Of the link programs, `moved` then leaves the ones whose
-#       compiled output and link inputs are the base commit's. The jobs that build or compare the compiler are off for a
-#       change outside src/ and runtime/.
+#       compiled output and link inputs are the base commit's. The jobs that
+#       build or compare the compiler are off for a change outside src/ and
+#       runtime/.
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
@@ -363,7 +364,7 @@ jobs:
   moved:
     name: moved
     needs: scope
-    if: needs.scope.outputs.compare == 'true'
+    if: needs.scope.outputs.compare != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -807,8 +808,8 @@ jobs:
 
       # ARGS is this shard's share: `--shard N/9` of the whole suite, or the
       # exact names of the related sections, link programs and cases dealt to
-      # it, some of them in files the `moved` job wrote. DELEGATE is the next four flags, each only while the job it hands
-      # a check to runs too.
+      # it, some of them in files the `moved` job wrote. DELEGATE is the next
+      # four flags, each only while the job it hands a check to runs too.
       #
       # `--seed` rather than NISH_BOOTSTRAP: the variable also turns on
       # `tests/nish-cmp.js`, which the `nish-cmp` job below already runs, one

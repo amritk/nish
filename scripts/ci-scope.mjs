@@ -2445,7 +2445,7 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least }) =>
     for (const [flag, name, names] of [
       [EXACT_FLAGS.cases, `cases-${number}.txt`, cases[0] === "*" ? [] : cases],
       [EXACT_FLAGS.links, `links-${number}.txt`, links],
-      ["--share", `share-${number}.txt`, links.filter((name) => share.has(name))],
+      ["--share", `share-${number}.txt`, links.filter((link) => share.has(link))],
     ]) {
       if (names.length > 0) {
         args.push(`${flag} @${MOVED_DIR}/${name}`)
