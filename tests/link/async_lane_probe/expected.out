@@ -1,11 +1,12 @@
 lane 3, inside it 3, sibling -1, task -1
 cancelled(): lane 1, inside it 1, sibling 0, task 0
-a later sleep in the lane: 3
+a later sleep in the lane: 3, a wait for a descriptor 3
 cancel the task: 1, sibling 3, task 3
 flat after a task cancel: yes
 finished while queued: answered 3, flat yes, nothing left to run: yes
 the next task: same node yes, cancelled 0, resumed yes, slept 1
 a deadline armed in a lane: task cancelled 0, timers 1
 spawned in a lane: child -1, lane after it 3, after one that finished 3
+spawned in a cancelled lane: cancelled 0
 the child outlives the join: yes, slept 1
 flat at the end: yes, nothing left to run: yes

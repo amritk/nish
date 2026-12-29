@@ -407,12 +407,12 @@ void *nish_async_start(int32_t kind, uint64_t bytes, void **prev) {
   return t;
 }
 
-/* Make `node` the running task and enter its region; answers the task that was running. */
+/* Make `node` the running task and enter its region; answers the task that was
+   running. The run loop calls this, which is in no lane. */
 void *nish_async_enter(void *node) {
   nish_task *t = node;
   nish_task *prev = nish_async_current;
   nish_async_current = t;
-  nish_async_current_lane = NULL;
   if (t->region) nish_region_enter(t->region);
   return prev;
 }
@@ -780,7 +780,7 @@ static void nish_async_arm(nish_task *t, int64_t due) {
   nish_async_current = running;
   nish_wait *w = &nish_async_waits[slot];
   w->cancels = 1;
-  w->lane = NULL; /* the task's, whichever lane set it */
+  w->lane = NULL; /* it can outlive the lane that set it */
   w->deadline = due;
   w->seq = nish_async_seq++;
   nish_async_heap_push(slot);

@@ -492,10 +492,10 @@ The refusal can be lifted later without breaking a program.
   `nish_async_start`, while the lane is current, and it can outlive the join.
   `nish_async_start` saves the current lane in the `nish_async_inline` entry the
   task already has, and clears it; `nish_async_settle` puts it back.
-  `nish_async_enter` only clears it, and `nish_async_leave` clears it again:
-  in emitted code the loop in `driverText` is their only caller, and it runs
-  when every lane has been left, so there is none to save. (The C probes in
-  `tests/link` call both too, outside any lane.)
+  `nish_async_enter` and `nish_async_leave` do not touch it: in emitted code
+  the loop in `driverText` is their only caller, and it runs when every lane
+  has been left, so there is none to save. (The C probes in `tests/link` call
+  both too, outside any lane.)
 
   A spawned call that never suspends is not a task. `emitSpawn` runs it to its
   end in place, as a plain call, so it keeps the lane and `cancelled()` in it
@@ -637,16 +637,16 @@ it refuses, so S2 and S4 each moved it with its pins, and S5 will.
 | --- | --- | --- |
 | The lane pointer in `nish_wait` | every async program, for each wait slot | 48 to 56 bytes, by `sizeof` on Linux x86-64 |
 | A chain walk in `cancelled()` and the two guards | every async program; outside a lane it is one load and one test | not measured |
-| Saving the lane round a task's first resume, clearing it round the others | every program that spawns a call that waits | not measured |
+| Saving the lane round a task's first resume | every program that spawns a call that waits | not measured |
 | A lane record | each call of an all-`Result` `awaitAll` or a `raceAll` | 16 bytes of frame |
 | Enter, leave and the answer test | the same joins | not measured |
 | The cancel's scan | a join that cancels | linear in the wait slots |
-| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 174 bytes |
+| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 166 bytes |
 
 `runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
-and S4 to 4,594 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
+and S4 to 4,586 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
 (`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves
-14 bytes for S5.
+22 bytes for S5.
 
 No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
 would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,

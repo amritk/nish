@@ -10,6 +10,7 @@ export const declared = [
     ["tests/cases/async_await_all_results.ts", "async_await_all_results.ll"],
     ["tests/cases/async_await_all_or_return.ts", "async_await_all_or_return.ll"],
     ["docs/cookbook/async-await-all-results.ts", "async-await-all-results.ll"],
+    ["tests/link/async_lane_abi/main.ts", "main.ll"],
     ["tests/link/async_lane_cancel/main.ts", "main.ll"],
     ["tests/link/async_lane_deadline/main.ts", "main.ll"],
     ["tests/link/async_lane_spawn/main.ts", "main.ll"],

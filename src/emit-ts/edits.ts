@@ -70,7 +70,7 @@ import {
 } from "../checker/nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "../syntax/nodes"
 import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "../checker/program"
-import { cancelsOnErr, isAwaitAllShape } from "../features/async/check"
+import { cancelsOnErr } from "../features/async/check"
 import { sourceOrder } from "../checker/script"
 import { FAILURE_SPECIFIER } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
@@ -695,12 +695,6 @@ const ambientCallee = (walk: Walk, node: Node): string => {
  * as where `helperName` aliased it, else the empty string.
  */
 const observe = (walk: Walk, node: Node): string => {
-  if (walk.untyped && node.kind === NodeKind.VarDecl && isAwaitAllShape(node)) {
-    // An untyped body binds no call, so whether the join is one of `Result`s,
-    // which is refused, is unknown.
-    walk.missType()
-    return ""
-  }
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
     return ""

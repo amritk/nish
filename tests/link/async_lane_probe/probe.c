@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../../../runtime/nish.h"
 
@@ -71,7 +72,13 @@ int main(void) {
   printf("cancelled(): lane %d, inside it %d, sibling %d, task %d\n", cancelled_in(&lanes[0]), nested,
          cancelled_in(&lanes[1]), nish_async_cancelled());
   uint64_t later = sleep_in(&lanes[0]);
-  printf("a later sleep in the lane: %d\n", nish_async_poll_outcome(later));
+  int ends[2];
+  if (pipe(ends) != 0) return 1;
+  nish_async_lane_enter(&lanes[0]);
+  uint64_t reads = nish_async_wait_fd(ends[0], 0);
+  nish_async_lane_leave(&lanes[0]);
+  printf("a later sleep in the lane: %d, a wait for a descriptor %d\n", nish_async_poll_outcome(later),
+         nish_async_poll_outcome(reads));
 
   /* 2. The task's own cancel still reaches the lane that was left. */
   printf("cancel the task: %d, sibling %d, task %d\n", nish_async_cancel(h), nish_async_poll_outcome(second),
@@ -119,8 +126,8 @@ int main(void) {
   nish_async_leave(t, prev);
   nish_async_done(t);
 
-  /* 5. A task started while a lane runs is in no lane, and hands the lane back
-     whether it waits or finishes at once. */
+  /* 5. A task started while a lane runs is in no lane, a cancelled lane
+     included, and hands the lane back whether it waits or finishes at once. */
   t = nish_async_spawn(0, 64);
   lanes = lanes_of(t, 2);
   prev = nish_async_enter(t);
@@ -133,10 +140,14 @@ int main(void) {
   void *quick = nish_async_start(0, 16, &back);
   nish_async_settle(quick, back, 1);
   second = nish_async_sleep(60000);
-  nish_async_lane_leave(&lanes[0]);
   nish_async_lane_cancel(&lanes[0]);
+  quick = nish_async_start(0, 16, &back);
+  int fresh = nish_async_cancelled();
+  nish_async_settle(quick, back, 1);
+  nish_async_lane_leave(&lanes[0]);
   printf("spawned in a lane: child %d, lane after it %d, after one that finished %d\n", nish_async_poll_outcome(held),
          nish_async_poll_outcome(first), nish_async_poll_outcome(second));
+  printf("spawned in a cancelled lane: cancelled %d\n", fresh);
   nish_async_leave(t, prev);
   nish_async_done(t);
   ran = nish_async_next();

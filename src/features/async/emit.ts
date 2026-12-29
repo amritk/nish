@@ -685,9 +685,8 @@ const emitLaneRecords = (emitter: Emitter, count: i32): void => {
  * Put the call of `callee`, which never suspends and was just emitted as a
  * plain call, inside the lane whose cast record is `lane`: its arguments,
  * lowered ahead of it, stay outside. The call is the last instruction that
- * names the callee. One lowered in place names none, and holds nothing that
- * reads a lane. `lane` was cast before the arguments, since a value numbered
- * here would come before the lower numbers after it.
+ * names the callee. `lane` was cast before the arguments, since a value
+ * numbered here would come before the lower numbers after it.
  */
 const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): void => {
   const fn = emitter.fn
