@@ -362,14 +362,16 @@ const wiredChecks = (costs, runner) => {
     inside.shown
   )
 
-  // One whose own seconds are more than the table's, which reads 0 for it.
+  // One whose own seconds are more than the table's, which reads 0 for it. The
+  // run keeps no results, so there is no file to take it out of.
   const itself = "crypto_x25519"
-  const alone = suiteRun(["--sections", "", "--links", itself], [], { bin, seed })
+  const alone = suiteRun(["--sections", "", "--links", itself], [`PASS  link/${itself}: `], { bin, seed })
   check(
     "suite-budget: a run of the suite holds a link program to its own seconds when they are the most",
     runner.link[itself] > costs.link[itself] &&
-      alone.stdout.includes(` The nearest: link/${itself} took `) &&
-      alone.stdout.includes(`, its row says ${runner.link[itself]} `),
+      isDeepStrictEqual(alone.over, [`link/${itself}`]) &&
+      alone.failed[0].includes(`, its row says ${runner.link[itself]} `) &&
+      alone.stdout.includes(" passed, 1 failed"),
     `rows ${costs.link[itself]} and ${runner.link[itself]}: when the first is the most, name another program here\n${alone.shown}`
   )
 
