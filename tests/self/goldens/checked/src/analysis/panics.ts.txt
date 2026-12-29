@@ -5204,11 +5204,11 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +18:14 rangeAdvice -> @rangeAdvice
   callee +20:14 arrayLengthAdvice -> @arrayLengthAdvice
   callee +38:14 overflowAdvice -> @overflowAdvice
-  local +48:13 reader: string (const)
-  callee +48:22 calledName -> @src_analysis_panics$.calledName
-  callee +70:14 spawnSlotAdvice -> @spawnSlotAdvice
-  callee +72:14 windowAdvice -> @windowAdvice
-  callee +74:14 faultAdvice -> @faultAdvice
+  local +50:13 reader: string (const)
+  callee +50:22 calledName -> @src_analysis_panics$.calledName
+  callee +72:14 spawnSlotAdvice -> @spawnSlotAdvice
+  callee +74:14 windowAdvice -> @windowAdvice
+  callee +76:14 faultAdvice -> @faultAdvice
 function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node): string -> @arrayLengthAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens

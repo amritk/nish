@@ -1537,7 +1537,9 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         '`if (s.indexOf("\\u0000") >= 0) return`, and the check is proven'
       )
     case PANIC_FFI_TAG:
-      return "C writes the tag of its union, and may write a value the class lists no member for: " + OUT_OF_SCOPE
+      return (
+        "C writes the tag of its union, and may write a value the class lists no member for: " + OUT_OF_SCOPE
+      )
     case PANIC_FFI_NULL: {
       const reader = calledName(program, node)
       if (reader === "readStruct" || reader === "readCString") {
