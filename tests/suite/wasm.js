@@ -572,6 +572,7 @@ export const wasiLinksSections = async () => {
       "sound_music",
       // Composed bars are the same notes there.
       "sound_compose",
+      "sound_room",
     ]) {
       if (only && !name.includes(only) && !"wasi".includes(only)) {
         continue

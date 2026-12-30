@@ -1,1 +1,4 @@
 making a connection with a chunk size of 0
+refused: Http1Config.chunkSize: 0 is outside 1 to 1073741824
+made: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true
+restarted: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true

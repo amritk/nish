@@ -7,7 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { isProxy } from "node:util/types"
-import { pool, run as spawnAsync } from "../pool.js"
+import { defaultJobs, isHosted, jobsOn, pool, poolInOrder, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import * as ciVerdict from "../../scripts/ci-verdict.mjs"
@@ -1221,7 +1221,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.takenBackFailures(ciScope),
       ],
       [
-        "a document called copied and unread is reached by the rows that copy its directory, and by no other row or name",
+        "a document called copied is reached by the rows that copy its directory and by its readers, and an edit runs those readers alone",
         related.copiedFailures(ciScope, tree),
       ],
       [
@@ -1250,11 +1250,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
-        movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
+        await movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
         "a change to src/, std/ or runtime/ runs every link program with no output key, and any other only the chosen ones",
-        movedCases.unkeyedFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
+        await movedCases.unkeyedFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
         "ci.yml keys every slice of both sides, no step that fails passes its job, and no shard starts without the list",
@@ -1263,6 +1263,51 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ]) {
       check(`ci-scope: ${name}`, wrong.length === 0, wrong.slice(0, 30).join("\n"))
     }
+
+    // The width of every pool of the suite. A machine GitHub hosts gives every
+    // core, and one a person may be working at gives half of it (tests/pool.js).
+    const gib = 1024 ** 3
+    const widths = [
+      [{ cores: 4, memory: 15.6 * gib, hosted: true }, 4],
+      [{ cores: 3, memory: 7 * gib, hosted: true }, 2],
+      [{ cores: 64, memory: 256 * gib, hosted: true }, 8],
+      [{ cores: 4, memory: 15.6 * gib, hosted: false }, 2],
+      [{ cores: 32, memory: 60 * gib, hosted: false }, 8],
+      [{ cores: 1, memory: 2 * gib, hosted: true }, 1],
+    ]
+    const github = { GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "github-hosted" }
+    const notHosted = [
+      {},
+      { ...github, GITHUB_ACTIONS: "" },
+      { ...github, RUNNER_ENVIRONMENT: "self-hosted" },
+    ]
+    check(
+      "pool: a machine GitHub hosts runs a job per core, any other half as many, and neither more than its memory holds",
+      widths.every(([machine, want]) => jobsOn(machine) === want) &&
+        isHosted(github) &&
+        !notHosted.some(isHosted),
+      JSON.stringify({ widths: widths.map(([machine, want]) => [jobsOn(machine), want]) })
+    )
+    // The first item ends last, so what is said follows the input and not the clock.
+    const endings = []
+    const spoken = []
+    await poolInOrder(
+      [3, 0, 1],
+      3,
+      async (turns, at) => {
+        for (let turn = 0; turn < turns; turn++) {
+          await new Promise((go) => setImmediate(go))
+        }
+        endings.push(at)
+        return `item ${at}`
+      },
+      (result, item) => spoken.push(`${result} of ${item}`)
+    )
+    check(
+      "pool: poolInOrder says each result once, in the order of its input, whichever ends first",
+      endings.join() === "1,2,0" && spoken.join("; ") === "item 0 of 3; item 1 of 0; item 2 of 1",
+      `ended ${endings.join()}, said ${spoken.join("; ")}`
+    )
 
     // Every job a lane names is one changedJobs can find in ci.yml itself, and
     // every filter FOCUS runs is a word some section of the suite selects on.
@@ -1614,7 +1659,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["runtime/core/host.mjs", "never returns to (docs/wp33-round-trip.md)", "a message"],
       ["runtime/core/host.mjs", "never returns to (docs/RUN_UNDER_NODE.md)", "a message"],
       ["runtime/core/host.mjs", "which Node does not run (docs/RUN_UNDER_NODE.md)", "a message"],
-      ["scalar.config.json", /"filepath": "docs\/[^"]*"/g, "the site's routes, which lint checks"],
+      ["scalar.config.json", /"filepath": "(?:docs|std)\/[^"]*"/g, "the site's routes, which lint checks"],
       ["schemas/capabilities-lock.schema.json", "](package-json.md)", "a link in a page's text"],
       [
         "schemas/capabilities-lock.schema.json",
@@ -1661,6 +1706,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/rfc-specs.mjs", "lands spec-first (contracts/README.md)", "a message"],
       ["tests/check-links.test.mjs", '"contracts/README.md": ""', "a fixture's file"],
       ["tests/check-links.test.mjs", '"docs/INSTALL.md", "docs/RUN_UNDER_NODE.md"', "a fixture's file"],
+      ["tests/check-links.test.mjs", '"std/README.md"', "a fixture's file"],
       ["tests/ci-scope/related.js", /"src\/README\.md"/g, "a fixture's file"],
       ["tests/differential/run.js", "# in docs/wp13-differential.md.", "a line of the file it writes"],
       [
@@ -1677,6 +1723,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["tests/perf-baseline.json", "See .claude/testing.md,", "a comment"],
       ["tests/suite/cli.js", "with its docs/wp7-runtime.md row", "a message"],
       ["tests/suite/release.js", '"docs/MASTER_PLAN.md", ])', "a name the package must not hold"],
+      ["tests/suite/release.js", '"std/README.md", "LICENSE"', "a name the package must hold"],
       ["tests/suite/runtime.js", '"measured row to docs/wp7-runtime.md saying', "a message"],
       ["tests/suite/runtime.js", "and docs/wp7-runtime.md with the measurement", "a message"],
       ["tests/suite/selfhost.js", '`(.claude/testing.md, "The performance gate")', "a message"],
@@ -2170,12 +2217,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // release.yml calls ci.yml under its own events and release-lock.mjs
     // dispatches it, and each of those runs everything whatever changed.
     const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
-    const runScope = (files, env, node = []) => {
-      const list = path.join(scopeDir, "files.txt")
-      const output = path.join(scopeDir, "output.txt")
+    /** Runs `ci-scope.mjs` in a directory of its own, so several can run at once. */
+    const runScope = async (files, env, node = []) => {
+      const dir = fs.mkdtempSync(path.join(scopeDir, "run-"))
+      const list = path.join(dir, "files.txt")
+      const output = path.join(dir, "output.txt")
       fs.writeFileSync(list, files.join("\n"))
       fs.writeFileSync(output, "")
-      const scopeRan = spawnSync(
+      const scopeRan = await spawnAsync(
         process.execPath,
         [
           ...node,
@@ -2205,8 +2254,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       Object.entries(JSON.parse(text))
         .map(([key, s]) => `${key}: ${[s.args, s.words, s.needs.join()].join(" / ")}`)
         .join("; ")
-    const suiteOf = (files, event) => {
-      const { ran: eventRan, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
+    const suiteOf = async (files, event) => {
+      const { ran: eventRan, lines } = await runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
       const outputs = Object.fromEntries(
         lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
       )
@@ -2228,13 +2277,22 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       { length: 9 },
       (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${needsOfShard(i + 1).join()}`
     ).join("; ")}`.trim()
-    const plansRun = suiteOf(plan, "pull_request")
+    const [plansRun, harnessRun, ciRun, ...eventRuns] = await pool(
+      [
+        [plan, "pull_request"],
+        [["tests/suite/harness.js"], "pull_request"],
+        [["package.json"], "pull_request"],
+        ...releaseEvents.map((event) => [plan, event]),
+      ],
+      defaultJobs(),
+      ([files, event]) => suiteOf(files, event)
+    )
     const written = {
       plans: `${plansRun.quick} ${plansRun.said}`,
-      harness: suiteOf(["tests/suite/harness.js"], "pull_request").said,
-      ci: suiteOf(["package.json"], "pull_request").said,
+      harness: harnessRun.said,
+      ci: ciRun.said,
     }
-    const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
+    const releaseRuns = Object.fromEntries(releaseEvents.map((event, i) => [event, eventRuns[i]]))
     check(
       "ci-scope: scope gives the two sections that read the plans to the quick job and shard 1 for a plans-only pull request, writes nine and examples for the suite's harness, and shard 1 with the FOCUS filters for CI's own files",
       written.plans === '["diagnostics"] 0 [1] false s1: --sections codeReservations /  /' &&
@@ -2250,7 +2308,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       json: async () => (url.includes("/pulls/7/files?") ? [{ filename: "no-such-area/x.txt", status: "modified" }] : []),
       headers: new Headers(),
     })`)}`
-    const asApi = runScope(
+    const asApi = await runScope(
       [],
       { GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t", PR_NUMBER: "7", PR_LABELS: "[]" },
       ["--import", stubbedApi]
@@ -2266,7 +2324,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // `--files` names no ci.yml job, so every lane is selected and the suite is
     // still the FOCUS filters: no shard builds what windows-native runs, and
     // `runner` waits for a run of everything.
-    const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
+    const ciYmlRun = (await suiteOf([".github/workflows/ci.yml"], "pull_request")).off.sort().join(" ")
     check(
       "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native or runner",
       ciYmlRun === "link-keys moved runner windows-native",
@@ -2456,8 +2514,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // The step as CI runs it. A re-run has the event of the first run, so the
     // API is asked too; either one saying ready, or an answer it cannot read,
     // runs what a ready pull request does.
-    const eventFile = path.join(scopeDir, "event.json")
-    const draftRun = ({ event, live, label = "", head = "" }) => {
+    const eventOf = (pullRequest) => {
+      const file = path.join(fs.mkdtempSync(path.join(scopeDir, "event-")), "event.json")
+      fs.writeFileSync(file, JSON.stringify(snakeKeys({ pullRequest: { number: 7, ...pullRequest } })))
+      return file
+    }
+    const draftRun = async ({ event, live, label = "", head = "" }) => {
       const answers = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url) => {
         const live = ${JSON.stringify(live ?? null)}
         const isPull = url.endsWith("/pulls/7")
@@ -2472,8 +2534,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           headers: new Headers(),
         }
       }`)}`
-      fs.writeFileSync(eventFile, JSON.stringify(snakeKeys({ pullRequest: { number: 7, ...event } })))
-      const got = runScope(
+      const got = await runScope(
         [],
         {
           GITHUB_REPOSITORY: "o/r",
@@ -2481,7 +2542,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           PR_NUMBER: "7",
           PR_LABELS: "[]",
           GITHUB_HEAD_REF: head,
-          GITHUB_EVENT_PATH: eventFile,
+          GITHUB_EVENT_PATH: eventOf(event),
         },
         ["--import", answers]
       )
@@ -2515,10 +2576,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
     }
     // The suite's own calls pass `--files`, and CI runs the suite on drafts too.
-    fs.writeFileSync(eventFile, JSON.stringify(snakeKeys({ pullRequest: { number: 7, draft: true } })))
-    const listed = runScope(["src/main.ts"], { PR_LABELS: "[]", GITHUB_EVENT_PATH: eventFile })
+    const listed = await runScope(["src/main.ts"], {
+      PR_LABELS: "[]",
+      GITHUB_EVENT_PATH: eventOf({ draft: true }),
+    })
+    const draftSaid = await pool(Object.values(draftRuns), defaultJobs(), ([given]) => draftRun(given))
     const draftRunMisses = [
-      ...Object.entries(draftRuns).map(([name, [given, want]]) => [name, draftRun(given), want]),
+      ...Object.entries(draftRuns).map(([name, [, want]], i) => [name, draftSaid[i], want]),
       [
         "a list given by hand in a draft's run",
         listed.lines.find((l) => l.startsWith("draft=")) ?? "no draft output",
@@ -2724,9 +2788,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
 
     // The command line: labels it cannot parse count as `ci:full`, and the
     // reason written to GITHUB_OUTPUT stays on one line whatever a path holds.
-    const badLabels = runScope(["docs/x.md"], { PR_LABELS: "[not json" })
-    const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
-    const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
+    const [badLabels, goodLabels, carriage] = await pool(
+      [
+        ["docs/x.md", "[not json"],
+        ["docs/x.md", "[]"],
+        [".github/a\rb.yml", "[]"],
+      ],
+      defaultJobs(),
+      ([file, labels]) => runScope([file], { PR_LABELS: labels })
+    )
     const laneLines = (lines) => lines.filter((l) => !["why", ...notLanes].includes(l.split("=")[0]))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
@@ -2768,9 +2838,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "the runner itself": ["tests/nish/run.ts", { PR_LABELS: "[]" }],
       "every lane on": ["somewhere/new.txt", { PR_LABELS: "[]" }],
     }
-    const runnerOn = Object.entries(runnerRuns)
-      .filter(([, [file, env]]) => runScope([file], env).lines.includes("runner=true"))
-      .map(([name]) => name)
+    const runnerLines = await pool(
+      Object.values(runnerRuns),
+      defaultJobs(),
+      async ([file, env]) => (await runScope([file], env)).lines
+    )
+    const runnerOn = Object.keys(runnerRuns).filter((_, i) => runnerLines[i].includes("runner=true"))
     check(
       "ci-scope: ci:full, NISH_CI_SCOPE=full, the Release PR, a dispatched run and the tag's run select the `runner` job, and no other pull request does",
       runnerOn.join("; ") === Object.keys(runnerRuns).slice(0, 5).join("; "),
@@ -2899,8 +2972,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // The why= line names the lanes that are off, in LANES order, and says so
     // when none is; a full-run reason replaces both. The partial case is pinned
     // to its literal text so the names come from the test, not the output.
-    const someOff = runScope(["tests/postgres/x.sql"], { PR_LABELS: "[]" })
-    const allOn = runScope(["src/x.ts"], { PR_LABELS: "[]" })
+    const someOff = await runScope(["tests/postgres/x.sql"], { PR_LABELS: "[]" })
+    const allOn = await runScope(["src/x.ts"], { PR_LABELS: "[]" })
     const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
     const unread = "no changed path is one they are for"
     const rowsWhy = "the other platforms' bootstrap, nish-cmp and nish-cmp elision rows"

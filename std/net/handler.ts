@@ -125,6 +125,7 @@ import {
   Http1Config,
   Http1Connection,
   Http1Server,
+  http1ServerConfigFault,
 } from "nish/net/http1-server"
 import {
   ROUTER_BAD_ESCAPE,
@@ -133,7 +134,7 @@ import {
   Router,
   routerDecode,
 } from "nish/net/router"
-import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
+import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, tryPercentDecode } from "nish/net/url"
 import {
   NET_LISTEN_RING,
   pollAdd,
@@ -1138,8 +1139,8 @@ export class HttpHandler {
    * descriptors whatever `ring` says.
    * @param limits the caps and timeouts. `slots`, `jsonBytes`, `maxEvents`,
    *   `bodyTimeout`, `minEvents`, `maxWaitMs`, `lifoAfterMs` and
-   *   `shedAfterMs` are read once here, so changing them later has no effect;
-   *   `http` is kept by the carrier, which reads its timeouts and caps live
+   *   `shedAfterMs` are read once here and `http` is copied, so changing them
+   *   later has no effect
    * @param listener the listening socket's descriptor, still the program's to close
    * @param router the routes, which the handler keeps and consults at each request head
    * @param loop a readiness loop from `pollCreate` for the handler to own, or
@@ -1147,8 +1148,9 @@ export class HttpHandler {
    *   `pollCreate` passed through. A failed loop, passed in or made here,
    *   leaves the handler dead: it watches nothing and each `wait` answers
    *   `HANDLER_NO_LOOP` at once. Panics on limits below their least, a
-   *   contract of this constructor: use `openHttpHandler` for a `Result`,
-   *   which also answers a failed `pollCreate` as an `Err`.
+   *   contract of this constructor; a cap of `limits.http` out of range makes
+   *   a handler that closes every client. Use `openHttpHandler` for a `Result`,
+   *   which answers each of these, and a failed `pollCreate`, as an `Err`.
    */
   constructor(limits: HandlerLimits, listener: i32, router: Router, loop: i32 = -1) {
     handlerCheckLimits(limits)
@@ -3134,19 +3136,27 @@ const handlerRing = (start: i32, k: i32, size: i32): i32 => {
 
 /**
  * A handler as `new HttpHandler(limits, listener, router)` makes one, with
- * limits below their least, which that constructor panics on, answered as an
- * `Err`, and a readiness loop `pollCreate` could not make, which would leave
- * that constructor's handler dead, answered as an `Err` too.
+ * three failures answered as an `Err`: limits below their least, which that
+ * constructor panics on; a cap of `limits.http` out of range, which would
+ * leave its handler closing every client; and a readiness loop `pollCreate`
+ * could not make, which would leave its handler dead.
  * @param limits the caps and timeouts, as the constructor reads them
  * @param listener the listening socket's descriptor, still the program's to close
  * @param router the routes, which the handler keeps and consults at each request head
- * @returns `Ok` with the handler, or `Err` saying which limit is below its least or how `pollCreate` failed
+ * @returns `Ok` with the handler, or `Err` saying which limit is out of range or how `pollCreate` failed
  */
 export const openHttpHandler = (
   limits: HandlerLimits,
   listener: i32,
   router: Router
 ): Result<HttpHandler, string> => {
+  // Apart from `handlerLimitsFault`, which reads this module alone so that the
+  // compiler can run it on a literal, and before it: a call that is given part
+  // of `limits` after it would undo the proof of the constructor's own guard.
+  const http: string = http1ServerConfigFault(limits.http)
+  if (http.length > 0) {
+    return Err(http)
+  }
   const fault: string = handlerLimitsFault(limits)
   if (fault.length > 0) {
     return Err(fault)
@@ -3317,7 +3327,7 @@ const handlerFormIs = (bytes: u8[], start: i32, end: i32, name: string): boolean
  * route parameter's does.
  */
 const handlerFormDecode = (bytes: u8[], start: i32, len: i32, out: u8[]): i32 => {
-  const length: i32 = percentDecode(
+  const length: i32 = tryPercentDecode(
     bytes,
     start,
     len,
