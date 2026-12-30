@@ -71,7 +71,8 @@ view or a node in it has the focus, and that node has no use for the key.
 
 **A finger that lets go while it moves leaves the view gliding**, as a page on the web
 does on a phone, until friction or an end stops it. A finger that lands on the view stops
-it and clicks nothing. When that finger flicks on the same way, the two speeds add up. A
+it and clicks nothing, unless it then drags a node with `onPointerMove`, which gets it as
+a press. When that finger flicks on the same way, the two speeds add up. A
 press, the wheel, a key or a write of another value to the signal also ends a glide.
 
 </scalar-detail>

@@ -6626,6 +6626,13 @@ function hasFinger(read: GfxInput): boolean -> @nish.hasFinger
   local +0:12 i: i32 (let)
   local +1:11 t: GfxTouch | null (const)
   callee +1:15 GfxInput.touch -> @nish.GfxInput.touch
+function nextPress(events: TermEvent[], from: i32): i32 -> @nish.nextPress
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer events: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 i: i32 (let)
+  local +1:11 e: TermEvent (const)
 function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:5
@@ -6715,26 +6722,36 @@ function UiApp.isFingers(this: UiApp, e: TermEvent, isTouched: boolean): boolean
 function UiApp.touches(this: UiApp, read: GfxInput): void -> @nish.UiApp.touches [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.touch
-  calls: nish.GfxInput.touch nish.Input.touch nish.UiApp.stretchX nish.UiApp.stretchY nish.windowToPicture
+  calls: nish.GfxInput.touch nish.Input.touch nish.UiApp.stretchX nish.UiApp.stretchY nish.nextPress nish.windowToPicture
   pointer this: size=72 writesThrough=false captured=false passedTo=nish.UiApp.stretchX#0 nish.UiApp.stretchY#0
   pointer read: size=128 writesThrough=false captured=false passedTo=nish.GfxInput.touch#0
   stackSites=0 stackLocals=0
   local +0:11 input: Input (const)
-  local +1:11 across: f64 (const)
-  callee +1:20 UiApp.stretchX -> @nish.UiApp.stretchX
-  local +2:11 down: f64 (const)
-  callee +2:18 UiApp.stretchY -> @nish.UiApp.stretchY
-  local +3:14 turn: i32 (let)
-  local +4:16 i: i32 (let)
-  local +5:15 t: GfxTouch | null (const)
-  callee +5:19 GfxInput.touch -> @nish.GfxInput.touch
-  local +9:15 x: f64 (const)
-  callee +9:19 windowToPicture -> @nish.windowToPicture
-  local +10:15 y: f64 (const)
-  callee +10:19 windowToPicture -> @nish.windowToPicture
-  callee +12:11 Input.touch -> @nish.Input.touch
-  callee +16:11 Input.touch -> @nish.Input.touch
-  callee +18:11 Input.touch -> @nish.Input.touch
+  local +1:11 events: TermEvent[] (const)
+  local +2:11 across: f64 (const)
+  callee +2:20 UiApp.stretchX -> @nish.UiApp.stretchX
+  local +3:11 down: f64 (const)
+  callee +3:18 UiApp.stretchY -> @nish.UiApp.stretchY
+  local +4:9 press: i32 (let)
+  local +5:14 turn: i32 (let)
+  local +6:16 i: i32 (let)
+  local +7:15 t: GfxTouch | null (const)
+  callee +7:19 GfxInput.touch -> @nish.GfxInput.touch
+  local +11:15 x: f64 (const)
+  callee +11:19 windowToPicture -> @nish.windowToPicture
+  local +12:15 y: f64 (const)
+  callee +12:19 windowToPicture -> @nish.windowToPicture
+  local +13:13 isMoved: boolean (let)
+  callee +17:19 nextPress -> @nish.nextPress
+  local +19:19 { px, py }: TermEvent (const)
+  local +19:21 px: i32 (const)
+  local +19:25 py: i32 (const)
+  callee +22:13 Input.touch -> @nish.Input.touch
+  callee +22:31 windowToPicture -> @nish.windowToPicture
+  callee +22:60 windowToPicture -> @nish.windowToPicture
+  callee +24:13 Input.touch -> @nish.Input.touch
+  callee +29:11 Input.touch -> @nish.Input.touch
+  callee +31:11 Input.touch -> @nish.Input.touch
 function UiApp.stretchX(this: UiApp): f64 -> @nish.UiApp.stretchX [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.stretchOf

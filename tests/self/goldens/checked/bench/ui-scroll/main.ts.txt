@@ -17911,7 +17911,7 @@ function Axis.coast(this: Axis, part: f64): boolean -> @nish.Axis.coast [method]
   calls: nish.Axis.canGo nish.Axis.near nish.Signal$f64.peek nish.Signal$f64.set
   pointer this: size=104 writesThrough=true captured=false passedTo=nish.Axis.near#0 nish.Axis.canGo#0
   stackSites=0 stackLocals=0
-  callee -1:27 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee -1:47 Signal<f64>.peek -> @nish.Signal$f64.peek
   callee +3:5 Signal<f64>.set -> @nish.Signal$f64.set
   callee +3:17 Axis.near -> @nish.Axis.near
   callee +4:16 Signal<f64>.peek -> @nish.Signal$f64.peek

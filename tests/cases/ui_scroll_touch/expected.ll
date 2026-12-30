@@ -165,20 +165,29 @@
 @.str.63 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"and presses and clicks nothing\00" }, align 8
 @.str.64 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"0 0\00" }, align 8
 @.str.65 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a tap beside it is a tap\00" }, align 8
-@.str.66 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a finger held still and then let go leaves no glide\00" }, align 8
-@.str.67 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a flick may be one move\00" }, align 8
-@.str.68 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"in the frame in which it lifts\00" }, align 8
-@.str.69 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a flick goes as far in a frame each 8 ms\00" }, align 8
-@.str.70 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"each 16 ms\00" }, align 8
-@.str.71 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and each 32 ms\00" }, align 8
-@.str.72 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a write of the signal\00" }, align 8
-@.str.73 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the wheel\00" }, align 8
-@.str.74 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a key\00" }, align 8
-@.str.75 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a press of the mouse\00" }, align 8
-@.str.76 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"Scroll.by, however little\00" }, align 8
-@.str.77 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"Scroll.show of what is in view\00" }, align 8
-@.str.78 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a finger on the thumb, which it takes\00" }, align 8
-@.str.79 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"ui_scroll_touch\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a flick within a frame clicks nothing\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and scrolls as far as it went\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"and glides\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [53 x i8] } { i64 52, [53 x i8] c"a finger that landed and went within a frame scrolls\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"and clicks nothing\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [45 x i8] } { i64 44, [45 x i8] c"two taps within a frame click where each was\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and so does one on a page\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"1 2\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a finger held still and then let go leaves no glide\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"a flick may be one move\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"in the frame in which it lifts\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"a flick goes as far in a frame each 8 ms\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"each 16 ms\00" }, align 8
+@.str.79 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"and each 32 ms\00" }, align 8
+@.str.80 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a write of the signal\00" }, align 8
+@.str.81 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the wheel\00" }, align 8
+@.str.82 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"a key\00" }, align 8
+@.str.83 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"a press of the mouse\00" }, align 8
+@.str.84 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"Scroll.by, however little\00" }, align 8
+@.str.85 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"Scroll.show of what is in view\00" }, align 8
+@.str.86 = private unnamed_addr constant { i64, [45 x i8] } { i64 44, [45 x i8] c"a view with no height, which keeps its place\00" }, align 8
+@.str.87 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"a finger on the thumb, which it takes\00" }, align 8
+@.str.88 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"ui_scroll_touch\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare double @floor(double)
@@ -3388,6 +3397,195 @@ land.end:
   ret void
 }
 
+define internal void @quicks(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
+entry:
+  %rt.addr = alloca %struct.Rt*, align 8
+  %app.addr = alloca %struct.UiApp*, align 8
+  %ui.addr = alloca %struct.Ui*, align 8
+  %store.addr = alloca %struct.Store$$Tally*, align 8
+  %list.addr = alloca %struct.UiNode*, align 8
+  %lower.addr = alloca %struct.Tally*, align 8
+  %upper.addr = alloca %struct.Tally*, align 8
+  %s.addr = alloca %struct.Scroll*, align 8
+  %0 = call i8* @nish_alloc_struct(i64 288)
+  %1 = bitcast i8* %0 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %1)
+  store %struct.Rt* %1, %struct.Rt** %rt.addr, align 8
+  %2 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %3 = call %struct.UiApp* @appOf(%struct.Rt* %2)
+  store %struct.UiApp* %3, %struct.UiApp** %app.addr, align 8
+  %4 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %5 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %4, i32 0, i32 0
+  %6 = load %struct.Ui*, %struct.Ui** %5, align 8, !tbaa !39
+  store %struct.Ui* %6, %struct.Ui** %ui.addr, align 8
+  %7 = call i8* @nish_alloc_struct(i64 96)
+  %8 = bitcast i8* %7 to %struct.Store$$Tally*
+  %9 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %10 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %11 = call i32 @nish.Rt.addStore(%struct.Rt* %10, i32 1)
+  call void @nish.Store$$Tally.constructor(%struct.Store$$Tally* %8, %struct.Rt* %9, i32 %11)
+  store %struct.Store$$Tally* %8, %struct.Store$$Tally** %store.addr, align 8
+  %12 = load %struct.Store$$Tally*, %struct.Store$$Tally** %store.addr, align 8
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_STORE, i64 0, i32 2
+  %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %15 = bitcast i8* %14 to %struct.Store$$Tally**
+  %16 = getelementptr inbounds %struct.Store$$Tally*, %struct.Store$$Tally** %15, i64 0
+  store %struct.Store$$Tally* %12, %struct.Store$$Tally** %16, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %17 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %18 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %17)
+  store %struct.UiNode* %18, %struct.UiNode** %list.addr, align 8
+  %19 = call i8* @nish_alloc_struct(i64 24)
+  %20 = bitcast i8* %19 to %struct.Tally*
+  %21 = getelementptr inbounds %struct.Tally, %struct.Tally* %20, i32 0, i32 0
+  store double 0x0000000000000000, double* %21, align 8, !tbaa !15
+  %22 = getelementptr inbounds %struct.Tally, %struct.Tally* %20, i32 0, i32 1
+  store double 0x0000000000000000, double* %22, align 8, !tbaa !16
+  %23 = getelementptr inbounds %struct.Tally, %struct.Tally* %20, i32 0, i32 2
+  store double 0x0000000000000000, double* %23, align 8, !tbaa !17
+  store %struct.Tally* %20, %struct.Tally** %lower.addr, align 8
+  %24 = call i8* @nish_alloc_struct(i64 24)
+  %25 = bitcast i8* %24 to %struct.Tally*
+  %26 = getelementptr inbounds %struct.Tally, %struct.Tally* %25, i32 0, i32 0
+  store double 0x0000000000000000, double* %26, align 8, !tbaa !15
+  %27 = getelementptr inbounds %struct.Tally, %struct.Tally* %25, i32 0, i32 1
+  store double 0x0000000000000000, double* %27, align 8, !tbaa !16
+  %28 = getelementptr inbounds %struct.Tally, %struct.Tally* %25, i32 0, i32 2
+  store double 0x0000000000000000, double* %28, align 8, !tbaa !17
+  store %struct.Tally* %25, %struct.Tally** %upper.addr, align 8
+  %29 = load %struct.UiNode*, %struct.UiNode** %list.addr, align 8
+  %30 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %31 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %30)
+  %32 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %31, i32 100)
+  %33 = load %struct.Store$$Tally*, %struct.Store$$Tally** %store.addr, align 8
+  %34 = load %struct.Tally*, %struct.Tally** %upper.addr, align 8
+  %35 = call %struct.Handler* @nish.Store$$Tally.handler(%struct.Store$$Tally* %33, %struct.Tally* %34, i32 1)
+  %36 = call %struct.UiNode* @nish.UiNode.onClick(%struct.UiNode* %32, %struct.Handler* %35)
+  %37 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %29, %struct.UiNode* %36)
+  %38 = load %struct.UiNode*, %struct.UiNode** %list.addr, align 8
+  %39 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %40 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %39)
+  %41 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %40, i32 100)
+  %42 = load %struct.Store$$Tally*, %struct.Store$$Tally** %store.addr, align 8
+  %43 = load %struct.Tally*, %struct.Tally** %lower.addr, align 8
+  %44 = call %struct.Handler* @nish.Store$$Tally.handler(%struct.Store$$Tally* %42, %struct.Tally* %43, i32 1)
+  %45 = call %struct.UiNode* @nish.UiNode.onClick(%struct.UiNode* %41, %struct.Handler* %44)
+  %46 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %38, %struct.UiNode* %45)
+  %47 = load %struct.UiNode*, %struct.UiNode** %list.addr, align 8
+  %48 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %49 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %48)
+  %50 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %49, i32 20000)
+  %51 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %47, %struct.UiNode* %50)
+  %52 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %53 = load %struct.UiNode*, %struct.UiNode** %list.addr, align 8
+  %54 = call %struct.Scroll* @view(%struct.Ui* %52, %struct.UiNode* %53, i32 200)
+  store %struct.Scroll* %54, %struct.Scroll** %s.addr, align 8
+  %55 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %55, double 0x408F400000000000)
+  call void @finger(i32 9, i32 180, double 0x408F900000000000)
+  call void @finger(i32 11, i32 100, double 0x408FB00000000000)
+  call void @finger(i32 11, i32 20, double 0x408FD00000000000)
+  call void @finger(i32 10, i32 20, double 0x408FE00000000000)
+  %56 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %56, double 0x408FE00000000000)
+  %57 = load %struct.Tally*, %struct.Tally** %upper.addr, align 8
+  %58 = getelementptr inbounds %struct.Tally, %struct.Tally* %57, i32 0, i32 0
+  %59 = load double, double* %58, align 8, !tbaa !15
+  %60 = call i8* @nish_str_from_f64(double %59)
+  %61 = call i8* @nish_str_concat(i8* %60, i8* bitcast ({ i64, [2 x i8] }* @.str.34 to i8*))
+  %62 = load %struct.Tally*, %struct.Tally** %lower.addr, align 8
+  %63 = getelementptr inbounds %struct.Tally, %struct.Tally* %62, i32 0, i32 0
+  %64 = load double, double* %63, align 8, !tbaa !15
+  %65 = call i8* @nish_str_from_f64(double %64)
+  %66 = call i8* @nish_str_concat(i8* %61, i8* %65)
+  %67 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.66 to i8*), i8* %66, i8* bitcast ({ i64, [4 x i8] }* @.str.64 to i8*))
+  %68 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %69 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %68, i32 0, i32 2
+  %70 = load %struct.Signal$f64*, %struct.Signal$f64** %69, align 8, !tbaa !27
+  %71 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %70)
+  %72 = fcmp oeq double %71, 0x4064000000000000
+  %73 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.67 to i8*), i1 %72)
+  %74 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %75 = call double @rest(%struct.UiApp* %74, double 0x408FE00000000000, double 0x4030000000000000)
+  %76 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %77 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %76, i32 0, i32 2
+  %78 = load %struct.Signal$f64*, %struct.Signal$f64** %77, align 8, !tbaa !27
+  %79 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %78)
+  %80 = fcmp ogt double %79, 0x408F400000000000
+  %81 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.68 to i8*), i1 %80)
+  %82 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %83 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %82, i32 0, i32 2
+  %84 = load %struct.Signal$f64*, %struct.Signal$f64** %83, align 8, !tbaa !27
+  %85 = call i1 @nish.Signal$f64.set(%struct.Signal$f64* %84, double 0x0000000000000000)
+  %86 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %86, double 0x40B3880000000000)
+  call void @finger(i32 9, i32 180, double 0x40B3920000000000)
+  call void @finger(i32 11, i32 120, double 0x40B3960000000000)
+  %87 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %87, double 0x40B39C0000000000)
+  %88 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %89 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %88, i32 0, i32 2
+  %90 = load %struct.Signal$f64*, %struct.Signal$f64** %89, align 8, !tbaa !27
+  %91 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %90)
+  %92 = fcmp oeq double %91, 0x404E000000000000
+  %93 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [53 x i8] }* @.str.69 to i8*), i1 %92)
+  call void @finger(i32 11, i32 110, double 0x40B3A60000000000)
+  %94 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %94, double 0x40B3A60000000000)
+  call void @finger(i32 10, i32 110, double 0x40B4500000000000)
+  %95 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %95, double 0x40B4500000000000)
+  %96 = load %struct.Tally*, %struct.Tally** %upper.addr, align 8
+  %97 = getelementptr inbounds %struct.Tally, %struct.Tally* %96, i32 0, i32 0
+  %98 = load double, double* %97, align 8, !tbaa !15
+  %99 = call i8* @nish_str_from_f64(double %98)
+  %100 = call i8* @nish_str_concat(i8* %99, i8* bitcast ({ i64, [2 x i8] }* @.str.34 to i8*))
+  %101 = load %struct.Tally*, %struct.Tally** %lower.addr, align 8
+  %102 = getelementptr inbounds %struct.Tally, %struct.Tally* %101, i32 0, i32 0
+  %103 = load double, double* %102, align 8, !tbaa !15
+  %104 = call i8* @nish_str_from_f64(double %103)
+  %105 = call i8* @nish_str_concat(i8* %100, i8* %104)
+  %106 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.70 to i8*), i8* %105, i8* bitcast ({ i64, [4 x i8] }* @.str.64 to i8*))
+  %107 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %108 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %107, i32 0, i32 2
+  %109 = load %struct.Signal$f64*, %struct.Signal$f64** %108, align 8, !tbaa !27
+  %110 = call i1 @nish.Signal$f64.set(%struct.Signal$f64* %109, double 0x0000000000000000)
+  %111 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %111, double 0x40B7700000000000)
+  call void @finger(i32 9, i32 20, double 0x40B77A0000000000)
+  call void @finger(i32 10, i32 20, double 0x40B77C0000000000)
+  call void @finger(i32 9, i32 180, double 0x40B77E0000000000)
+  call void @finger(i32 10, i32 180, double 0x40B7800000000000)
+  %112 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %112, double 0x40B7840000000000)
+  %113 = load %struct.Tally*, %struct.Tally** %upper.addr, align 8
+  %114 = getelementptr inbounds %struct.Tally, %struct.Tally* %113, i32 0, i32 0
+  %115 = load double, double* %114, align 8, !tbaa !15
+  %116 = call i8* @nish_str_from_f64(double %115)
+  %117 = call i8* @nish_str_concat(i8* %116, i8* bitcast ({ i64, [2 x i8] }* @.str.34 to i8*))
+  %118 = load %struct.Tally*, %struct.Tally** %lower.addr, align 8
+  %119 = getelementptr inbounds %struct.Tally, %struct.Tally* %118, i32 0, i32 0
+  %120 = load double, double* %119, align 8, !tbaa !15
+  %121 = call i8* @nish_str_from_f64(double %120)
+  %122 = call i8* @nish_str_concat(i8* %117, i8* %121)
+  %123 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [45 x i8] }* @.str.71 to i8*), i8* %122, i8* bitcast ({ i64, [4 x i8] }* @.str.56 to i8*))
+  call void @send$(i32 9, i32 7, i32 180, i32 0, double 0x40B7D40000000000)
+  call void @send$(i32 10, i32 7, i32 180, i32 0, double 0x40B7D80000000000)
+  %124 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  call void @frame(%struct.UiApp* %124, double 0x40B7DE0000000000)
+  %125 = load %struct.Tally*, %struct.Tally** %upper.addr, align 8
+  %126 = getelementptr inbounds %struct.Tally, %struct.Tally* %125, i32 0, i32 0
+  %127 = load double, double* %126, align 8, !tbaa !15
+  %128 = call i8* @nish_str_from_f64(double %127)
+  %129 = call i8* @nish_str_concat(i8* %128, i8* bitcast ({ i64, [2 x i8] }* @.str.34 to i8*))
+  %130 = load %struct.Tally*, %struct.Tally** %lower.addr, align 8
+  %131 = getelementptr inbounds %struct.Tally, %struct.Tally* %130, i32 0, i32 0
+  %132 = load double, double* %131, align 8, !tbaa !15
+  %133 = call i8* @nish_str_from_f64(double %132)
+  %134 = call i8* @nish_str_concat(i8* %129, i8* %133)
+  %135 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.72 to i8*), i8* %134, i8* bitcast ({ i64, [4 x i8] }* @.str.73 to i8*))
+  ret void
+}
+
 define internal void @lifts(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t) #0 {
 entry:
   %rt.addr = alloca %struct.Rt*, align 8
@@ -3486,7 +3684,7 @@ for.end.1:
   %46 = load %struct.Signal$f64*, %struct.Signal$f64** %45, align 8, !tbaa !27
   %47 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %46)
   %48 = fcmp oeq double %47, 0x4066800000000000
-  %49 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [52 x i8] }* @.str.66 to i8*), i1 %48)
+  %49 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [52 x i8] }* @.str.74 to i8*), i1 %48)
   call void @finger(i32 9, i32 100, double 0x409F400000000000)
   %50 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   call void @frame(%struct.UiApp* %50, double 0x409F400000000000)
@@ -3504,7 +3702,7 @@ for.end.1:
   %58 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %57)
   %59 = fsub double %58, 0x406E000000000000
   %60 = call i1 @isNear(double %59, double 0x409E000000000000)
-  %61 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.67 to i8*), i1 %60)
+  %61 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.75 to i8*), i1 %60)
   %62 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
   %63 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %62, i32 0, i32 2
   %64 = load %struct.Signal$f64*, %struct.Signal$f64** %63, align 8, !tbaa !27
@@ -3524,7 +3722,7 @@ for.end.1:
   %73 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %72)
   %74 = fsub double %73, 0x404E000000000000
   %75 = call i1 @isNear(double %74, double 0x409E000000000000)
-  %76 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.68 to i8*), i1 %75)
+  %76 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.76 to i8*), i1 %75)
   ret void
 }
 
@@ -3654,13 +3852,13 @@ define internal void @frames(%struct.Suite* noundef nonnull align 8 dereferencea
 entry:
   %0 = call double @farAt(i32 8)
   %1 = call i1 @isNear(double %0, double 0x4068400000000000)
-  %2 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.69 to i8*), i1 %1)
+  %2 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.77 to i8*), i1 %1)
   %3 = call double @farAt(i32 16)
   %4 = call i1 @isNear(double %3, double 0x4068400000000000)
-  %5 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.70 to i8*), i1 %4)
+  %5 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.78 to i8*), i1 %4)
   %6 = call double @farAt(i32 32)
   %7 = call i1 @isNear(double %6, double 0x4068400000000000)
-  %8 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.71 to i8*), i1 %7)
+  %8 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.79 to i8*), i1 %7)
   ret void
 }
 
@@ -3681,6 +3879,8 @@ entry:
   %old.addr = alloca double, align 8
   %shown.addr = alloca double, align 8
   %seen.addr = alloca double, align 8
+  %gone.addr = alloca double, align 8
+  %kept.addr = alloca double, align 8
   %four.addr = alloca double, align 8
   %0 = call i8* @nish_alloc_struct(i64 288)
   %1 = bitcast i8* %0 to %struct.Rt*
@@ -3721,7 +3921,7 @@ entry:
   %28 = load %struct.Signal$f64*, %struct.Signal$f64** %27, align 8, !tbaa !27
   %29 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %28)
   %30 = fcmp oeq double %29, 0x40B3880000000000
-  %31 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.72 to i8*), i1 %30)
+  %31 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.80 to i8*), i1 %30)
   %32 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %33 = call double @flick(%struct.UiApp* %32, double 0x40A7700000000000)
   store double %33, double* %one.addr, align 8
@@ -3746,7 +3946,7 @@ entry:
   %48 = load double, double* %at.addr, align 8
   %49 = fadd double %48, 0x4034000000000000
   %50 = fcmp oeq double %47, %49
-  %51 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.73 to i8*), i1 %50)
+  %51 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.81 to i8*), i1 %50)
   %52 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %53 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %52, i32 0, i32 3
   %54 = load %struct.Input*, %struct.Input** %53, align 8, !tbaa !53
@@ -3778,7 +3978,7 @@ entry:
   %77 = load double, double* %top.addr, align 8
   %78 = fadd double %77, 0x4044000000000000
   %79 = fcmp oeq double %76, %78
-  %80 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.74 to i8*), i1 %79)
+  %80 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [6 x i8] }* @.str.82 to i8*), i1 %79)
   %81 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %82 = call double @flick(%struct.UiApp* %81, double 0x40BB580000000000)
   store double %82, double* %three.addr, align 8
@@ -3803,7 +4003,7 @@ entry:
   %97 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %96)
   %98 = load double, double* %place.addr, align 8
   %99 = fcmp oeq double %97, %98
-  %100 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.75 to i8*), i1 %99)
+  %100 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.83 to i8*), i1 %99)
   %101 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %102 = call double @flick(%struct.UiApp* %101, double 0x40BD4C0000000000)
   store double %102, double* %by.addr, align 8
@@ -3823,7 +4023,7 @@ entry:
   %115 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %114)
   %116 = load double, double* %old.addr, align 8
   %117 = fcmp oeq double %115, %116
-  %118 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.76 to i8*), i1 %117)
+  %118 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.84 to i8*), i1 %117)
   %119 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %120 = call double @flick(%struct.UiApp* %119, double 0x40BF400000000000)
   store double %120, double* %shown.addr, align 8
@@ -3845,60 +4045,104 @@ entry:
   %134 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %133)
   %135 = load double, double* %seen.addr, align 8
   %136 = fcmp oeq double %134, %135
-  %137 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.77 to i8*), i1 %136)
-  %138 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
-  %139 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %138, i32 0, i32 2
-  %140 = load %struct.Signal$f64*, %struct.Signal$f64** %139, align 8, !tbaa !27
-  %141 = call i1 @nish.Signal$f64.set(%struct.Signal$f64* %140, double 0x0000000000000000)
-  %142 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %143 = call double @flick(%struct.UiApp* %142, double 0x40C1940000000000)
-  store double %143, double* %four.addr, align 8
-  %144 = load double, double* %four.addr, align 8
-  %145 = fadd double %144, 0x4024000000000000
-  call void @sendAt(i32 5, i32 1, i32 195, i32 12, i32 1, double %145)
-  %146 = load double, double* %four.addr, align 8
-  %147 = fadd double %146, 0x4024000000000000
-  call void @sendAt(i32 9, i32 7, i32 195, i32 12, i32 0, double %147)
-  %148 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %149 = load double, double* %four.addr, align 8
-  %150 = fadd double %149, 0x4024000000000000
-  call void @frame(%struct.UiApp* %148, double %150)
-  %151 = load double, double* %four.addr, align 8
-  %152 = fadd double %151, 0x403E000000000000
-  call void @sendAt(i32 11, i32 7, i32 195, i32 52, i32 0, double %152)
-  %153 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %154 = load double, double* %four.addr, align 8
-  %155 = fadd double %154, 0x403E000000000000
-  call void @frame(%struct.UiApp* %153, double %155)
-  %156 = load double, double* %four.addr, align 8
-  %157 = fadd double %156, 0x4059000000000000
-  call void @sendAt(i32 10, i32 7, i32 195, i32 52, i32 0, double %157)
-  %158 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %159 = load double, double* %four.addr, align 8
-  %160 = fadd double %159, 0x4059000000000000
-  call void @frame(%struct.UiApp* %158, double %160)
-  %161 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %162 = load double, double* %four.addr, align 8
-  %163 = fadd double %162, 0x4059000000000000
-  %164 = call double @rest(%struct.UiApp* %161, double %163, double 0x4024000000000000)
-  %165 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
-  %166 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %165, i32 0, i32 2
-  %167 = load %struct.Signal$f64*, %struct.Signal$f64** %166, align 8, !tbaa !27
-  %168 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %167)
-  %169 = fcmp ogt double %168, 0x40AF400000000000
-  br i1 %169, label %land.rhs, label %land.end
+  %137 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.85 to i8*), i1 %136)
+  %138 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %139 = call double @flick(%struct.UiApp* %138, double 0x40C09A0000000000)
+  store double %139, double* %gone.addr, align 8
+  %140 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %141 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %140, i32 0, i32 0
+  %142 = load %struct.UiNode*, %struct.UiNode** %141, align 8, !tbaa !20
+  %143 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %142, i32 0)
+  %144 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %145 = load double, double* %gone.addr, align 8
+  %146 = fadd double %145, 0x4024000000000000
+  call void @frame(%struct.UiApp* %144, double %146)
+  %147 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %148 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %147, i32 0, i32 2
+  %149 = load %struct.Signal$f64*, %struct.Signal$f64** %148, align 8, !tbaa !27
+  %150 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %149)
+  store double %150, double* %kept.addr, align 8
+  %151 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %152 = load double, double* %gone.addr, align 8
+  %153 = fadd double %152, 0x4024000000000000
+  %154 = call double @rest(%struct.UiApp* %151, double %153, double 0x4024000000000000)
+  %155 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %156 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %155, i32 0, i32 0
+  %157 = load %struct.UiNode*, %struct.UiNode** %156, align 8, !tbaa !20
+  %158 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %157, i32 200)
+  %159 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %160 = load double, double* %gone.addr, align 8
+  %161 = fadd double %160, 0x409F400000000000
+  call void @frame(%struct.UiApp* %159, double %161)
+  %162 = load double, double* %kept.addr, align 8
+  %163 = fcmp ogt double %162, 0x0000000000000000
+  br i1 %163, label %land.rhs, label %land.end
 
 land.rhs:
-  %170 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
-  %171 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %170, i32 0, i32 2
-  %172 = load %struct.Signal$f64*, %struct.Signal$f64** %171, align 8, !tbaa !27
-  %173 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %172)
-  %174 = fcmp olt double %173, 0x40B3880000000000
+  %164 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %165 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %164, i32 0, i32 2
+  %166 = load %struct.Signal$f64*, %struct.Signal$f64** %165, align 8, !tbaa !27
+  %167 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %166)
+  %168 = load double, double* %kept.addr, align 8
+  %169 = fcmp oeq double %167, %168
   br label %land.end
 
 land.end:
-  %175 = phi i1 [ false, %entry ], [ %174, %land.rhs ]
-  %176 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.78 to i8*), i1 %175)
+  %170 = phi i1 [ false, %entry ], [ %169, %land.rhs ]
+  %171 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [45 x i8] }* @.str.86 to i8*), i1 %170)
+  %172 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %173 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %172, i32 0, i32 2
+  %174 = load %struct.Signal$f64*, %struct.Signal$f64** %173, align 8, !tbaa !27
+  %175 = call i1 @nish.Signal$f64.set(%struct.Signal$f64* %174, double 0x0000000000000000)
+  %176 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %177 = call double @flick(%struct.UiApp* %176, double 0x40C1940000000000)
+  store double %177, double* %four.addr, align 8
+  %178 = load double, double* %four.addr, align 8
+  %179 = fadd double %178, 0x4024000000000000
+  call void @sendAt(i32 5, i32 1, i32 195, i32 12, i32 1, double %179)
+  %180 = load double, double* %four.addr, align 8
+  %181 = fadd double %180, 0x4024000000000000
+  call void @sendAt(i32 9, i32 7, i32 195, i32 12, i32 0, double %181)
+  %182 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %183 = load double, double* %four.addr, align 8
+  %184 = fadd double %183, 0x4024000000000000
+  call void @frame(%struct.UiApp* %182, double %184)
+  %185 = load double, double* %four.addr, align 8
+  %186 = fadd double %185, 0x403E000000000000
+  call void @sendAt(i32 11, i32 7, i32 195, i32 52, i32 0, double %186)
+  %187 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %188 = load double, double* %four.addr, align 8
+  %189 = fadd double %188, 0x403E000000000000
+  call void @frame(%struct.UiApp* %187, double %189)
+  %190 = load double, double* %four.addr, align 8
+  %191 = fadd double %190, 0x4059000000000000
+  call void @sendAt(i32 10, i32 7, i32 195, i32 52, i32 0, double %191)
+  %192 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %193 = load double, double* %four.addr, align 8
+  %194 = fadd double %193, 0x4059000000000000
+  call void @frame(%struct.UiApp* %192, double %194)
+  %195 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
+  %196 = load double, double* %four.addr, align 8
+  %197 = fadd double %196, 0x4059000000000000
+  %198 = call double @rest(%struct.UiApp* %195, double %197, double 0x4024000000000000)
+  %199 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %200 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %199, i32 0, i32 2
+  %201 = load %struct.Signal$f64*, %struct.Signal$f64** %200, align 8, !tbaa !27
+  %202 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %201)
+  %203 = fcmp ogt double %202, 0x40AF400000000000
+  br i1 %203, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %204 = load %struct.Scroll*, %struct.Scroll** %s.addr, align 8
+  %205 = getelementptr inbounds %struct.Scroll, %struct.Scroll* %204, i32 0, i32 2
+  %206 = load %struct.Signal$f64*, %struct.Signal$f64** %205, align 8, !tbaa !27
+  %207 = call double @nish.Signal$f64.peek(%struct.Signal$f64* %206)
+  %208 = fcmp olt double %207, 0x40B3880000000000
+  br label %land.end.1
+
+land.end.1:
+  %209 = phi i1 [ false, %land.end ], [ %208, %land.rhs.1 ]
+  %210 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [38 x i8] }* @.str.87 to i8*), i1 %209)
   ret void
 }
 
@@ -3906,7 +4150,7 @@ define noundef i32 @nish_main() #0 {
 entry:
   %t.addr = alloca %struct.Suite*, align 8
   %Suite.obj = alloca %struct.Suite, align 8
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [16 x i8] }* @.str.79 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [16 x i8] }* @.str.88 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @drags(%struct.Suite* %0)
@@ -3929,14 +4173,16 @@ entry:
   %9 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   call void @taps(%struct.Suite* %9)
   %10 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @lifts(%struct.Suite* %10)
+  call void @quicks(%struct.Suite* %10)
   %11 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @frames(%struct.Suite* %11)
+  call void @lifts(%struct.Suite* %11)
   %12 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @ends(%struct.Suite* %12)
+  call void @frames(%struct.Suite* %12)
   %13 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %14 = call i32 @nish.Suite.done(%struct.Suite* %13)
-  ret i32 %14
+  call void @ends(%struct.Suite* %13)
+  %14 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %15 = call i32 @nish.Suite.done(%struct.Suite* %14)
+  ret i32 %15
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

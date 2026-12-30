@@ -58,6 +58,13 @@ PASS  no pointer is left where a finger was
 PASS  a tap on a view that glides stops it
 PASS  and presses and clicks nothing
 PASS  a tap beside it is a tap
+PASS  a flick within a frame clicks nothing
+PASS  and scrolls as far as it went
+PASS  and glides
+PASS  a finger that landed and went within a frame scrolls
+PASS  and clicks nothing
+PASS  two taps within a frame click where each was
+PASS  and so does one on a page
 PASS  a finger held still and then let go leaves no glide
 PASS  a flick may be one move
 PASS  in the frame in which it lifts
@@ -70,5 +77,6 @@ PASS  a key
 PASS  a press of the mouse
 PASS  Scroll.by, however little
 PASS  Scroll.show of what is in view
+PASS  a view with no height, which keeps its place
 PASS  a finger on the thumb, which it takes
-ui_scroll_touch: 73 passed, 0 failed, 0 skipped
+ui_scroll_touch: 81 passed, 0 failed, 0 skipped
