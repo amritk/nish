@@ -9442,6 +9442,53 @@ first frame, and one in the `boxed` page about 1/5000. The five nodes of the
 first are the page, its section, the row, and the row's spacer and text, whose
 widths depend on each other. No other engine was timed.
 
+## WP92 S12: one step of scrolling a list of 1,000,000 items
+
+`bench/ui-scroll` times one frame of a `virtualList` in a view 400 wide and 720
+high, whose rows are 24 high, so 30 are in view. `few` has 1,000 items and
+`many` has 1,000,000. `measured` has 1,000,000 whose heights come from laying
+them out, and `drawn` is `many` with `std/ui/paint` drawing each frame on the
+CPU; the other three stop after the layout. Each list is moved three ways:
+`still` turns the wheel by 4 pixels, which puts no other item in view, `row`
+moves by one row, and `jump` goes to an item far away. Building the list and
+warming it up are outside the clock.
+
+```sh
+node bench/ui-scroll/run.mjs --rounds 21 --cpu 2
+```
+
+An Intel(R) Xeon(R) Processor @ 2.30GHz, 21 interleaved rounds pinned to CPU 2,
+at the change that adds `std/ui/scroll` and `std/ui/virtual-list`, on top of
+`main` at `c1137d31`. `head-copy` is the same binary copied, so the two columns
+differ only by noise. Times are microseconds a frame:
+
+| row | nodes laid out | graph nodes | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `few-still` | 0 | 209 | 5.71 | 5.64 | 3.3% | 5.69 | 5.64 | 3.1% | 0.3% |
+| `few-row` | 4 | 209 | 7.39 | 7.32 | 3.7% | 7.37 | 7.28 | 157.8% | 0.3% |
+| `few-jump` | 152 | 209 | 53.40 | 53.07 | 2.5% | 53.55 | 53.15 | 23.4% | 0.3% |
+| `many-still` | 0 | 209 | 5.67 | 5.58 | 6.7% | 5.69 | 5.59 | 4.1% | 0.3% |
+| `many-row` | 4 | 209 | 7.39 | 7.24 | 4.7% | 7.39 | 7.27 | 3.2% | 0.1% |
+| `many-jump` | 152 | 209 | 53.77 | 53.34 | 3.4% | 53.59 | 53.30 | 3.9% | 0.3% |
+| `measured-still` | 0 | 209 | 5.73 | 5.62 | 32.8% | 5.72 | 5.63 | 4.9% | 0.2% |
+| `measured-row` | 4 | 209 | 7.89 | 7.75 | 24.4% | 7.87 | 7.78 | 4.3% | 0.3% |
+| `measured-jump` | 152 | 209 | 59.63 | 59.20 | 12.6% | 59.59 | 59.20 | 3.3% | 0.1% |
+| `drawn-still` | 0 | 209 | 754.52 | 751.79 | 26.7% | 753.81 | 748.78 | 11.8% | 0.1% |
+| `drawn-row` | 4 | 209 | 637.82 | 635.34 | 3.9% | 637.59 | 633.62 | 57.5% | 0.0% |
+| `drawn-jump` | 152 | 209 | 795.16 | 781.29 | 4.5% | 798.27 | 793.32 | 76.0% | 0.4% |
+
+The machine was shared and some spreads are wide, so read these as sizes and not
+as a baseline a later change can be held to. The node counts are exact: the
+bench fails when two runs differ, or when a node is made while it times.
+
+A list of 1,000,000 items costs what one of 1,000 does, and the graph has 209
+nodes in both. By the medians, moving by a row lays out four nodes in about
+7 microseconds, and a jump that points every row at another item takes about 54.
+Heights read from the layout add about 0.5 microseconds to a row and 6 to a
+jump. Drawing is most of a frame: 640 to 800 microseconds here, on one CPU core
+and with no GPU. Why a `drawn-still` frame costs more than a `drawn-row` one was
+not looked into. No other toolkit was timed.
+
 ## The C runtime as native objects in a speed link (#915)
 
 A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises
