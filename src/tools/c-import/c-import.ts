@@ -2375,7 +2375,7 @@ export class Importer {
   needsFormats(): boolean {
     for (const at of this.formatOwners) {
       const f: CFunc | null = at >= 0 && at < this.funcs.length ? this.funcs[at] : null
-      if (f !== null && f.variadic && this.isSelected(f) && this.whyUnbound(f).length === 0) {
+      if (f !== null && f.variadic && this.whyUnbound(f).length === 0) {
         return true
       }
     }
@@ -2402,7 +2402,7 @@ export class Importer {
     for (let i = 0; i < marks.length && i < this.formatOwners.length; i++) {
       const at = this.formatOwners[i]
       const mark = marks[i]
-      if (at >= 0 && at < this.funcs.length && mark.hasArguments && mark.kind !== FORMAT_NONE) {
+      if (at >= 0 && at < this.funcs.length && mark.kind !== FORMAT_NONE) {
         const f = this.funcs[at]
         f.formatKind = mark.kind
         f.formatParam = mark.at

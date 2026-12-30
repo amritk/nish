@@ -423,9 +423,15 @@ const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean
 export const foreignParamType = (table: TypeTable, type: i32): string =>
   isForeignBuffer(table, type) || table.isCallback(type) ? "i8*" : table.llvmAbiType(type, ABI_HOST)
 
-/** `foreignParamType` of each parameter `sig` declares, which a variadic call spells. */
 const foreignParamTypes = (table: TypeTable, sig: FunctionSig): string[] =>
   sig.paramTypes.map((type) => foreignParamType(table, type))
+
+/**
+ * What follows the result type in a call of a variadic C function, the types of
+ * its declared parameters: `(i8*, ...)`. LLVM places a variable argument by
+ * that type, and Apple's arm64 does so on the stack.
+ */
+export const variadicCallType = (types: string[]): string => ` (${types.join(", ")}, ...)`
 
 export class Emitter {
   program: CheckedProgram
@@ -1457,15 +1463,6 @@ export class Emitter {
       return `${abi} ${value}`
     }
     return `i32 ${this.fn.emitValue(`${isNarrowSigned(type) ? "sext" : "zext"} ${abi} ${value} to i32`)}`
-  }
-
-  /**
-   * What follows the result type in a call of the C function `sig`: nothing,
-   * or for a variadic one the parameter types, `(i8*, ...)`. LLVM places a
-   * variable argument by that type, and Apple's arm64 does so on the stack.
-   */
-  variadicCallType(sig: FunctionSig, types: string[]): string {
-    return sig.variadic ? ` (${types.join(", ")}, ...)` : ""
   }
 
   /**
@@ -2700,9 +2697,10 @@ export class Emitter {
         continue
       }
       if (sig.variadic && i >= sig.paramTypes.length) {
-        const operand = this.emitVariadicArgument(args.children[i], sig, i)
-        operands.push(operand)
-        operandValues.push(operand.substring(operand.indexOf(" ") + 1))
+        operands.push(this.emitVariadicArgument(args.children[i], sig, i))
+        // Only keeps the lists the same length: a buffer and a struct, whose
+        // values are read, are declared parameters.
+        operandValues.push("")
         i = i + 1
         continue
       }
@@ -2899,7 +2897,9 @@ export class Emitter {
     const crossing: ByValueCall | null = sig.crossesByValue()
       ? byValueCall(this, sig, operands, operandValues, callResult)
       : null
-    const called = `${callResult}${this.variadicCallType(sig, foreignParamTypes(this.table, sig))}`
+    const called = sig.variadic
+      ? callResult + variadicCallType(foreignParamTypes(this.table, sig))
+      : callResult
     const call =
       crossing !== null ? crossing.text : `${marker}call ${called} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)

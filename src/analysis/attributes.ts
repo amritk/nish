@@ -5008,19 +5008,8 @@ class FactCollector {
     const args = call.children[1].children
     const host = hostFunction(callee)
     let i = 0
-    while (i < args.length) {
+    while (i < args.length && i < callee.paramTypes.length) {
       const arg = args[i]
-      if (i >= callee.paramTypes.length) {
-        // WP99 S7: a string C's `...` takes is searched the same way.
-        if (
-          this.unit.program.nodeTypes[arg.id] === T_STRING &&
-          !foreignStringIsNulFree(this.unit.program, arg)
-        ) {
-          this.noteForeignString(arg)
-        }
-        i = i + 1
-        continue
-      }
       if (
         !host &&
         this.table.stripNull(callee.paramTypes[i]) === T_STRING &&
@@ -5035,6 +5024,17 @@ class FactCollector {
         panicTailCallees(tail)
         this.addCallees(tail)
         this.noteSite(arg, PANIC_FFI_CALLBACK, false, "")
+      }
+      i = i + 1
+    }
+    // WP99 S7: a string C's `...` takes is searched the same way.
+    while (i < args.length) {
+      const arg = args[i]
+      if (
+        this.unit.program.nodeTypes[arg.id] === T_STRING &&
+        !foreignStringIsNulFree(this.unit.program, arg)
+      ) {
+        this.noteForeignString(arg)
       }
       i = i + 1
     }

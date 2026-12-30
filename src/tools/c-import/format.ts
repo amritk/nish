@@ -11,16 +11,18 @@
 
 import { splitByte } from "../../support/strings"
 import { FORMAT_NONE, FORMAT_PRINTF, FORMAT_SCANF } from "../../capabilities/c-symbols"
-import { smallNumber } from "./ownership"
+import { functionAttributeLines, smallNumber } from "./ownership"
 
 /** One `format` attribute. */
 export class FormatMark {
-  /** `FORMAT_PRINTF` or `FORMAT_SCANF`; `FORMAT_NONE` for a kind whose conversions nish does not know. */
+  /**
+   * `FORMAT_PRINTF` or `FORMAT_SCANF`; `FORMAT_NONE` for a kind whose
+   * conversions nish does not know, and for a function that takes a `va_list`,
+   * which has no arguments to check.
+   */
   kind: i32 = FORMAT_NONE
   /** The format string's parameter, from 0. */
   at: i32 = -1
-  /** Whether the arguments follow in `...`; a function that takes a `va_list` has none to check. */
-  hasArguments: boolean = false
 }
 
 /** What `kind` names, with the `gnu_` spelling meaning the same conversions. */
@@ -44,9 +46,8 @@ const formatMarkOf = (line: string): FormatMark | null => {
     return null
   }
   const mark = new FormatMark()
-  mark.kind = kindOf(words[n - 3])
+  mark.kind = first > 0 ? kindOf(words[n - 3]) : FORMAT_NONE
   mark.at = at - 1
-  mark.hasArguments = first > 0
   return mark
 }
 
@@ -58,27 +59,12 @@ const formatMarkOf = (line: string): FormatMark | null => {
  */
 export const formatMarks = (dump: string): FormatMark[] | null => {
   const marks: FormatMark[] = []
-  // As in `ownershipMarks`: a top-level declaration starts two bytes in, and
-  // an attribute on it four bytes in.
-  let inFunction = false
-  let start = 0
-  while (start >= 0 && start < dump.length) {
-    const nl = dump.indexOf("\n", start)
-    const end = nl < 0 ? dump.length : nl
-    const kind = start + 2 < end && start + 2 < dump.length ? dump.charCodeAt(start + 2) : 0
-    if (kind >= 65 && kind <= 90) {
-      inFunction = dump.slice(start + 2, end).startsWith("FunctionDecl 0x")
+  for (const line of functionAttributeLines(dump, "FormatAttr 0x")) {
+    const mark = formatMarkOf(line)
+    if (mark === null) {
+      return null
     }
-    const initial = start + 4 < end && start + 4 < dump.length ? dump.charCodeAt(start + 4) : 0
-    const line = inFunction && initial === 70 ? dump.slice(start, end) : ""
-    if (line.indexOf("FormatAttr 0x") === 4) {
-      const mark = formatMarkOf(line)
-      if (mark === null) {
-        return null
-      }
-      marks.push(mark)
-    }
-    start = end + 1
+    marks.push(mark)
   }
   return marks
 }

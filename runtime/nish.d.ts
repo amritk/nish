@@ -6756,7 +6756,7 @@ declare interface CAddress extends CPtr {}
 type ByValue<T> = T;
 
 /**
- * `CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> Variadic C functions).
+ * `CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
  * It is written only as the element of the rest parameter `...args: CVarArg[]`
  * that ends a `declare function`, and `args` there is no array: each argument is
  * passed on its own, the way C passes one after `...`.

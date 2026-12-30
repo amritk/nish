@@ -32,6 +32,7 @@ import {
   collectFormat,
   collectVariadic,
   formatArguments,
+  lastRest,
   refuseFixedVariadic,
   settleVariadic,
 } from "./variadic"
@@ -101,10 +102,9 @@ export const collectParams = (
   }
   // WP99 S7: only the last parameter of a function C defines is C's `...`; the
   // form sweep has refused every other rest.
-  const last = list.children.length - 1
-  const variadic = foreign && last >= 0 ? list.children[last].id : -1
+  const variadic = foreign ? lastRest(list) : -1
   for (const param of list.children) {
-    if (param.id === variadic && (param.flags & FLAG_REST) !== 0) {
+    if (param.id === variadic) {
       collectVariadic(ctx, sig, param)
       continue
     }

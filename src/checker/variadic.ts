@@ -21,7 +21,8 @@ import {
   variadicFormat,
 } from "../capabilities/c-symbols"
 import { C_ABI_WASM32, C_ABI_WIN64 } from "../codegen/c-abi"
-import { unwrapParens } from "../codegen/util"
+import { hasFraction, unwrapParens } from "../codegen/util"
+import { isDigit } from "../syntax/lexer"
 import { FLAG_FOREIGN, FLAG_REST, Node, NodeKind } from "../syntax/nodes"
 import { C_FORMAT, C_VAR_ARG, declaresType, variadicMarkerPlaceMessage } from "./annotations"
 import { CheckContext } from "./context"
@@ -46,18 +47,19 @@ import { checkExpression } from "./expressions"
 import { Scope } from "./symbols"
 import { BuildMode } from "./visibility"
 
-/** The id of the rest parameter that ends the `declare function` `decl` of a C function, or -1. */
-export const foreignRest = (decl: Node): i32 => {
-  if ((decl.flags & FLAG_FOREIGN) === 0) {
-    return -1
-  }
-  const params = decl.children[1].children
+/** The id of the rest parameter that ends the parameter list `list`, or -1. */
+export const lastRest = (list: Node): i32 => {
+  const params = list.children
   if (params.length === 0) {
     return -1
   }
   const last = params[params.length - 1]
   return (last.flags & FLAG_REST) !== 0 ? last.id : -1
 }
+
+/** The id of the rest parameter that ends the `declare function` `decl` of a C function, or -1. */
+export const foreignRest = (decl: Node): i32 =>
+  (decl.flags & FLAG_FOREIGN) !== 0 ? lastRest(decl.children[1]) : -1
 
 /** Whether `annotation` is `CVarArg[]`, spelled exactly so, with the global `CVarArg`. */
 const isVarArgArray = (ctx: CheckContext, annotation: Node): boolean => {
@@ -166,8 +168,7 @@ const isWholeLiteral = (expr: Node): boolean => {
     return isWholeLiteral(expr.children[0])
   }
   if (expr.kind === NodeKind.Number) {
-    const hex = expr.text.startsWith("0x") || expr.text.startsWith("0X")
-    return expr.text.indexOf(".") < 0 && (hex || (expr.text.indexOf("e") < 0 && expr.text.indexOf("E") < 0))
+    return !hasFraction(expr.text)
   }
   if (expr.kind === NodeKind.Unary) {
     return (expr.text === "-" || expr.text === "~") && isWholeLiteral(expr.children[0])
@@ -176,6 +177,9 @@ const isWholeLiteral = (expr: Node): boolean => {
     expr.kind === NodeKind.Conditional && isWholeLiteral(expr.children[1]) && isWholeLiteral(expr.children[2])
   )
 }
+
+/** The letter that says what a conversion reads, its last. */
+const conversionLetter = (conversion: string): string => conversion.substring(conversion.length - 1)
 
 /**
  * The type a variable argument is checked against, or -1 for its own. With no
@@ -186,7 +190,7 @@ const variadicWant = (arg: Node, conversion: string): i32 => {
   if (conversion === "") {
     return isWholeLiteral(arg) ? T_I32 : -1
   }
-  const letter = conversion.substring(conversion.length - 1)
+  const letter = conversionLetter(conversion)
   if (letter === "s") {
     return T_STRING
   }
@@ -243,7 +247,7 @@ export const checkVariadicArguments = (
     const arg = args.children[i]
     const at = i - first
     // After a refused format the rest are still checked, for their own errors.
-    const conversion = conversions !== null && at >= 0 && at < conversions.length ? conversions[at] : ""
+    const conversion = at >= 0 && at < conversions.length ? conversions[at] : ""
     const type = checkExpression(ctx, arg, scope, variadicWant(arg, conversion))
     checkVariadicArgument(ctx, sig, arg, i + 1, type, conversion)
   }
@@ -279,10 +283,9 @@ const checkVariadicArgument = (
   type: i32,
   conversion: string
 ): void => {
-  const name = ctx.table.typeName(type)
   if (sig.formatKind === FORMAT_SCANF) {
     if (type !== T_CPTR) {
-      ctx.error(arg, scanVariadicMessage(position, sig.name, name))
+      ctx.error(arg, scanVariadicMessage(position, sig.name, ctx.table.typeName(type)))
     }
     return
   }
@@ -292,6 +295,7 @@ const checkVariadicArgument = (
   }
   if (conversion !== "") {
     if (!readsType(conversion, type)) {
+      const name = ctx.table.typeName(type)
       ctx.error(
         arg,
         conversionMismatchMessage(position, sig.name, conversion, name, readsWhat(ctx, conversion, type))
@@ -302,13 +306,13 @@ const checkVariadicArgument = (
     return
   }
   if (promotedType(type) < 0) {
-    ctx.error(arg, badVariadicMessage(position, sig.name, name))
+    ctx.error(arg, badVariadicMessage(position, sig.name, ctx.table.typeName(type)))
   }
 }
 
 /** Whether `conversion` reads what C passes for `type`. The width of a `%ld` is the target's, so it is judged later. */
 const readsType = (conversion: string, type: i32): boolean => {
-  const letter = conversion.substring(conversion.length - 1)
+  const letter = conversionLetter(conversion)
   if (letter === "s") {
     return type === T_STRING
   }
@@ -345,7 +349,7 @@ const integerWords = (length: string, narrow: string, wide: string): string => {
 
 /** What `conversion` reads, in words, for the refusal of `type`. */
 const readsWhat = (ctx: CheckContext, conversion: string, type: i32): string => {
-  const letter = conversion.substring(conversion.length - 1)
+  const letter = conversionLetter(conversion)
   if (letter === "s") {
     return ctx.table.stripNull(type) === T_CPTR
       ? "a `string`: copy C's string out with `readCString` first"
@@ -456,7 +460,7 @@ const afterNumber = (format: string, from: i32, found: string[]): i32 => {
     return from + 1
   }
   let i = from
-  while (formatByte(format, i) >= 48 && formatByte(format, i) <= 57) {
+  while (isDigit(formatByte(format, i))) {
     i = i + 1
   }
   return i
@@ -464,26 +468,24 @@ const afterNumber = (format: string, from: i32, found: string[]): i32 => {
 
 /** Why `conversion` is one no argument of a Nish program can match, or "". */
 const refusedConversion = (conversion: string): string => {
-  const letter = conversion.substring(conversion.length - 1)
+  const letter = conversionLetter(conversion)
   const length = writtenLength(conversion)
   if (conversion === "*") {
     return ""
   }
-  if (letter !== "*" && (isSignedLetter(letter) || isUnsignedLetter(letter))) {
-    const known =
-      length === "h" || length === "hh" || length === "ll" || length === "j" || isTargetWidth(length)
-    return length === "" || (letter !== "c" && known) ? "" : "no Nish type is what it reads"
+  if (letter === "n") {
+    return "it writes through its argument"
   }
-  if (isFloatLetter(letter)) {
-    if (length === "l") {
-      return "`l` says nothing before it, so leave it out"
-    }
-    return length === "" ? "" : "no Nish type is what it reads"
+  const integer = letter !== "*" && (isSignedLetter(letter) || isUnsignedLetter(letter))
+  if (!integer && !isFloatLetter(letter) && letter !== "s" && letter !== "p") {
+    return "it is not one the compiler knows"
   }
-  if (letter === "s" || letter === "p") {
-    return length === "" ? "" : "no Nish type is what it reads"
+  if (length === "l" && isFloatLetter(letter)) {
+    return "`l` says nothing before it, so leave it out"
   }
-  return letter === "n" ? "it writes through its argument" : "it is not one the compiler knows"
+  const sized =
+    length === "h" || length === "hh" || length === "ll" || length === "j" || isTargetWidth(length)
+  return length === "" || (integer && letter !== "c" && sized) ? "" : "no Nish type is what it reads"
 }
 
 const refusedConversionMessage = (conversion: string, callee: string, why: string): string =>
@@ -502,22 +504,13 @@ const literalFormat = (arg: Node): Node | null => {
 }
 
 /**
- * The conversion that reads each variable argument of a call, "" for every one
- * when the function has no `printf` format, or `null` when the format is
- * refused, which has been reported. The call has its fixed arguments.
+ * The conversion that reads each variable argument of a call, or none when the
+ * function has no `printf` format or its format is refused, which has been
+ * reported. The call has its fixed arguments.
  */
-const variadicConversions = (
-  ctx: CheckContext,
-  call: Node,
-  args: Node,
-  sig: FunctionSig
-): string[] | null => {
-  const count = args.children.length - sig.paramTypes.length
+const variadicConversions = (ctx: CheckContext, call: Node, args: Node, sig: FunctionSig): string[] => {
+  const none: string[] = []
   if (sig.formatKind !== FORMAT_PRINTF || sig.formatIndex < 0 || sig.formatIndex >= args.children.length) {
-    const none: string[] = []
-    while (none.length < count) {
-      none.push("")
-    }
     return none
   }
   const arg = args.children[sig.formatIndex]
@@ -527,19 +520,20 @@ const variadicConversions = (
       arg,
       `The format of \`${sig.name}\` must be a string literal, because each argument after it is checked against its conversion: pass a computed string as the argument of "%s"`
     )
-    return null
+    return none
   }
   const conversions = formatConversions(literal.text)
   for (const conversion of conversions) {
     const why = refusedConversion(conversion)
     if (why !== "") {
       ctx.error(arg, refusedConversionMessage(conversion, sig.name, why))
-      return null
+      return none
     }
   }
+  const count = args.children.length - sig.paramTypes.length
   if (conversions.length !== count) {
     ctx.error(call, formatCountMessage(sig.name, conversions.length, count))
-    return null
+    return none
   }
   return conversions
 }

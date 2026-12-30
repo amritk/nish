@@ -13,7 +13,7 @@ import {
 } from "./c-abi"
 import { copyStruct, freshCopy, structBodyLine, structInfoOf, structTypeName } from "./classes"
 import { castTo } from "./c-fields"
-import { Emitter, foreignParamType } from "./emit"
+import { Emitter, foreignParamType, variadicCallType } from "./emit"
 
 // The IR of a `ByValue<T>` parameter or result (WP99 S5): `src/codegen/c-abi.ts`
 // says how the struct travels, and this file writes the `declare` and the call
@@ -167,7 +167,7 @@ export const byValueCall = (
   const answer = resultPassing(emitter, sig, abi)
   const registers = registersAfter(answer)
   const passed: string[] = []
-  // The parameter types, which only a variadic call spells (`variadicCallType`).
+  // Filled for a variadic call alone, which spells its parameters' types.
   const types: string[] = []
   let returned = result
   let copy = ""
@@ -178,7 +178,9 @@ export const byValueCall = (
     if (answer.mode === PASS_SRET) {
       const body = structTypeName(info)
       passed.push(`${memoryText(answer, body)} ${castTo(emitter, copy, body)}`)
-      types.push(`${body}*`)
+      if (sig.variadic) {
+        types.push(`${body}*`)
+      }
     }
   }
   for (let i = 0; i < operands.length && i < values.length; i++) {
@@ -187,21 +189,26 @@ export const byValueCall = (
     const passing = nextPassing(emitter, sig, i, operand, abi, registers)
     if (passing === null) {
       passed.push(operand)
-      if (i < sig.paramTypes.length) {
-        types.push(foreignParamType(emitter.table, sig.paramTypes[i]))
-      }
     } else {
-      const info = structInfoOf(emitter, sig.paramTypes[i])
-      passArgument(emitter, info, passing, value, passed)
-      if (passing.mode === PASS_PARTS) {
-        types.push(passing.parts.map((part) => part.type).join(", "))
-      } else {
-        types.push(`${structTypeName(info)}*`)
-      }
+      passArgument(emitter, structInfoOf(emitter, sig.paramTypes[i]), passing, value, passed)
+    }
+    if (sig.variadic && i < sig.paramTypes.length) {
+      types.push(calledParamType(emitter, sig.paramTypes[i], passing))
     }
   }
-  const text = `call ${returned}${emitter.variadicCallType(sig, types)} @${sig.name}(${passed.join(", ")})`
+  const called = sig.variadic ? returned + variadicCallType(types) : returned
+  const text = `call ${called} @${sig.name}(${passed.join(", ")})`
   return new ByValueCall(text, answer, copy)
+}
+
+/** The type or types a call spells for a parameter of `type`, passed as `passing` when it is a struct by value. */
+const calledParamType = (emitter: Emitter, type: i32, passing: CPassing | null): string => {
+  if (passing === null) {
+    return foreignParamType(emitter.table, type)
+  }
+  return passing.mode === PASS_PARTS
+    ? passing.parts.map((part) => part.type).join(", ")
+    : `${structTypeName(structInfoOf(emitter, type))}*`
 }
 
 /** Copies the object `value` and pushes the operands C takes it as. */
