@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a81360261cb71c12a495be715e07344a8be63539227d3d9b5dbb2c9d76ad4c30
+// vector-contract-sha256: 572bca0b7c5c671d7e3218a08072335cd3d718ed934cd86228244a8e83be4bfe
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -258,24 +258,40 @@ const clause_A_2_5_PUB = (t: Suite): boolean => t.eqStr("[A.2.5-PUB] RFC 6979 A.
 /**
  * A.2.5's SHA-256 signature of "sample" verifies under its public key
  *
+ * R-HASH — RFC 6979 §2.4, DEFINITION:
+ *   The message is first processed by H, yielding the value H(m), which is a
+ *   sequence of bits of length hlen.
+ *
  * R-COMPAT — RFC 6979 §1, DEFINITION:
  *   Produced signatures remain fully compatible with plain DSA and ECDSA.
  *
  * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
  *   The pair (r, s) is the signature.
+ *
+ * R-MESSAGES — RFC 6979 §A.2, DEFINITION:
+ *   The two input messages are the UTF-8 encoding of the strings "sample"
+ *   and "test" (without the quotes), of length 48 and 32 bits, respectively.
  */
-const clause_VERIFY_SHA256_SAMPLE = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-SAMPLE] A.2.5's SHA-256 signature of \"sample\" verifies under its public key (R-COMPAT, R-SIG-PAIR)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("73616d706c65"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
+const clause_VERIFY_SHA256_SAMPLE = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-SAMPLE] A.2.5's SHA-256 signature of \"sample\" verifies under its public key (R-HASH, R-COMPAT, R-SIG-PAIR, R-MESSAGES)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("73616d706c65"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
 
 /**
  * A.2.5's SHA-256 signature of "test" verifies under its public key
  *
+ * R-HASH — RFC 6979 §2.4, DEFINITION:
+ *   The message is first processed by H, yielding the value H(m), which is a
+ *   sequence of bits of length hlen.
+ *
  * R-COMPAT — RFC 6979 §1, DEFINITION:
  *   Produced signatures remain fully compatible with plain DSA and ECDSA.
  *
  * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
  *   The pair (r, s) is the signature.
+ *
+ * R-MESSAGES — RFC 6979 §A.2, DEFINITION:
+ *   The two input messages are the UTF-8 encoding of the strings "sample"
+ *   and "test" (without the quotes), of length 48 and 32 bits, respectively.
  */
-const clause_VERIFY_SHA256_TEST = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-TEST] A.2.5's SHA-256 signature of \"test\" verifies under its public key (R-COMPAT, R-SIG-PAIR)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("74657374"), unhex("f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083")), true);
+const clause_VERIFY_SHA256_TEST = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-TEST] A.2.5's SHA-256 signature of \"test\" verifies under its public key (R-HASH, R-COMPAT, R-SIG-PAIR, R-MESSAGES)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("74657374"), unhex("f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083")), true);
 
 /**
  * A.2.5's key signs the SHA-256 digest of "sample"
@@ -291,14 +307,10 @@ const clause_VERIFY_SHA256_TEST = (t: Suite): boolean => t.eqBool("[VERIFY-SHA25
  *   Here, we use HMAC with the same hash function H as the one used to
  *   process the input message prior to signature generation or verification.
  *
- * R-HASH — RFC 6979 §2.4, DEFINITION:
- *   The message is first processed by H, yielding the value H(m), which is a
- *   sequence of bits of length hlen.
- *
  * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
  *   The pair (r, s) is the signature.
  */
-const clause_DIGEST_SHA256_SAMPLE = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-SAMPLE] A.2.5's key signs the SHA-256 digest of \"sample\" (R-DETERMINISTIC, R-HMAC-H, R-HASH, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"))), "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+const clause_DIGEST_SHA256_SAMPLE = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-SAMPLE] A.2.5's key signs the SHA-256 digest of \"sample\" (R-DETERMINISTIC, R-HMAC-H, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"))), "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
 
 /**
  * A.2.5's key signs the SHA-256 digest of "test"
@@ -314,14 +326,10 @@ const clause_DIGEST_SHA256_SAMPLE = (t: Suite): boolean => t.eqStr("[DIGEST-SHA2
  *   Here, we use HMAC with the same hash function H as the one used to
  *   process the input message prior to signature generation or verification.
  *
- * R-HASH — RFC 6979 §2.4, DEFINITION:
- *   The message is first processed by H, yielding the value H(m), which is a
- *   sequence of bits of length hlen.
- *
  * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
  *   The pair (r, s) is the signature.
  */
-const clause_DIGEST_SHA256_TEST = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-TEST] A.2.5's key signs the SHA-256 digest of \"test\" (R-DETERMINISTIC, R-HMAC-H, R-HASH, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"))), "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083");
+const clause_DIGEST_SHA256_TEST = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-TEST] A.2.5's key signs the SHA-256 digest of \"test\" (R-DETERMINISTIC, R-HMAC-H, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"))), "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083");
 
 /**
  * A.2.5's SHA-1 signature of "sample" verifies over its 20-octet digest
@@ -360,10 +368,6 @@ const clause_DIGEST_SHA224_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA
 /**
  * A.2.5's SHA-256 signature of "sample" verifies over its 32-octet digest
  *
- * R-HASH — RFC 6979 §2.4, DEFINITION:
- *   The message is first processed by H, yielding the value H(m), which is a
- *   sequence of bits of length hlen.
- *
  * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
  *   bits2int is used during signature generation and verification in
  *   standard DSA and ECDSA to transform a hash value (computed over the
@@ -372,7 +376,7 @@ const clause_DIGEST_SHA224_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA
  * R-COMPAT — RFC 6979 §1, DEFINITION:
  *   Produced signatures remain fully compatible with plain DSA and ECDSA.
  */
-const clause_DIGEST_SHA256_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA256-VERIFY] A.2.5's SHA-256 signature of \"sample\" verifies over its 32-octet digest (R-HASH, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
+const clause_DIGEST_SHA256_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA256-VERIFY] A.2.5's SHA-256 signature of \"sample\" verifies over its 32-octet digest (R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
 
 /**
  * A.2.5's SHA-384 signature of "sample" verifies over its 48-octet digest
