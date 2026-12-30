@@ -613,7 +613,9 @@ export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/referenc
  * It holds for these sections and for that glob alone ({@link documentReaders}).
  * A row that names the document, or one more row with the glob, makes it a
  * document that is read, and a change to it then runs the whole suite;
- * `node tests/run.js ci-scope` fails on either, and on code that names it.
+ * `node tests/run.js ci-scope` fails on either, and on code that names it. It
+ * cannot see one of these five start to open the document through its own copy
+ * or listing: whoever widens one past the `.ts` files takes it off the list.
  */
 export const COPIED = {
   "src/README.md": {
@@ -1889,14 +1891,17 @@ export const decide = (change) => {
     runner: false,
     compare: comparesLinks(paths, suite),
     sample: paths.includes(LINK_AREA),
-    unkeyed: paths.some((p) => matches(p, BUILT_WITH)),
+    unkeyed: compiledFrom(paths, BUILT_WITH),
   }
 }
 
 /** Whether the `moved` job compares the link programs with the base's for a change to `paths`. */
 const comparesLinks = (paths, suite) =>
   !paths.some((p) => matches(p, KEY_JUDGES)) &&
-  (suite.everything !== null || suite.links.length > 0 || paths.some((p) => matches(p, LINK_SOURCES)))
+  (suite.everything !== null || suite.links.length > 0 || compiledFrom(paths, LINK_SOURCES))
+
+/** Whether one of `paths` is in `globs`, less the documents there that nothing compiles or reads ({@link COPIED}). */
+const compiledFrom = (paths, globs) => paths.some((p) => matches(p, globs) && !Object.hasOwn(COPIED, p))
 
 /** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
 const COMPILER_FREE = [".claude/**", "docs/**", "*.md", "examples/**", "bench/**", "std/**", "tests/**"]

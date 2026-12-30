@@ -528,8 +528,11 @@ selects by `files` alone; a deleted or renamed file runs everything, as before.
 `src/`, `src/README.md` with it, and look at the code there alone. `COPIED` in
 `scripts/ci-scope.mjs` names the document, the glob and those five, and the glob then
 does not select them for it. `node tests/run.js ci-scope` fails when a sixth section
-has the glob, when a row names the document and when code does, so a test that
-starts to read it is found.
+has the glob, when a row names the document and when code does. It does not see one
+of the five start to open the document through its own copy or listing, so whoever
+widens one past the `.ts` files takes it off the list. No link program is compiled
+from the document either, so an edit to it alone starts neither the comparison nor
+a shard.
 
 **A listing is not a read.** Several rows name a directory because the section
 lists it. Such a row is selected when a file is added to that directory and not

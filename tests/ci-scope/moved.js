@@ -472,7 +472,20 @@ export const unkeyedFailures = (ciScope, script, tree) => {
         wrong.push(`${file}, with no output unkeyed: not every program with no key runs`)
       }
     }
+    for (const file of Object.keys(ciScope.COPIED)) {
+      const changed = path.join(dir, "files.txt")
+      fs.writeFileSync(changed, file)
+      const { compare, unkeyed, shards } = command(["--files", changed])
+      if (compare !== "false" || unkeyed !== "false" || shards !== "[]") {
+        wrong.push(`${file} alone: compare is ${compare}, unkeyed ${unkeyed}, shards ${shards}`)
+      }
+    }
     for (const [name, change, want] of [
+      [
+        "a copied document beside a source",
+        { files: asFiles([...Object.keys(ciScope.COPIED), "src/compile.ts"]) },
+        true,
+      ],
       ["a module moved out of std/", { files: [{ path: "docs/a.md", previous: "std/a.ts" }] }, true],
       ["a module moved into src/", { files: [{ path: "src/a.ts", previous: "docs/a.md" }] }, true],
       ["a page beside a source", { files: asFiles(["docs/unread.md", "runtime/runtime-text.c"]) }, true],
