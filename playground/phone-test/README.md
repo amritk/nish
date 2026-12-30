@@ -35,15 +35,13 @@ line here, and that deploys it.
   edge, and each frame moves the text by the time that frame took. Every letter
   was painted again on each frame, and the text moved by whole steps of 1/120 of
   a second: none on one frame, two on the next.
-- A finger that lands on coasting text stops it, and now also scrolls it when it
-  goes on to drag. That whole drag did nothing before, so of two quick flicks the
-  second was lost.
-- A slow frame just before a finger lifts throws the text less far off. The speed
-  was told from at most eight steps of time, however long the frame, and from each
-  frame alone, while the way of a slow frame can arrive with the short one after
-  it. A page that is stuck right before the lift can still coast twice as far as
-  the finger's speed says, or hardly at all. The longest frame in the report says
-  whether a phone has frames that slow.
+- The browser scrolls the text, and no speed is worked out here any more: ours
+  felt fake next to the phone's own. An element of the browser's that scrolls
+  holds the canvas, which sticks to its top, and a spacer as tall as the text. The
+  page tells the program where the browser has scrolled to, and tells the browser
+  where the program has: for a key, a handle at an edge or a turned phone. A
+  finger that goes up or down is the browser's, and every other one is ours.
+  A flick past an end of the text leaves the page under it where it is.
 - An open keyboard covers the end of the canvas and no longer changes its size.
   A canvas that takes a new size is empty until the next frame, and that was the
   flash when the box lost the focus and when it got it back.
@@ -57,10 +55,10 @@ line here, and that deploys it.
   boxes show the same, it is the keyboard, and if not, it is this page. The
   longest wait is "not known" when no `keydown` came.
 - The report says how evenly a scroll moved the text, each move timed from the
-  one before. A finger that rests or creeps for less than 150 ms counts as time
-  too; one that does so for longer counts as a stop. A frame counts as at most
-  50 ms of a rest, so a page that is stuck for one frame is in the times and not
-  in the stops. The longest frame has a line of its own.
+  one before. A text at rest for less than 150 ms counts as time too, and one at
+  rest for longer does not. A frame counts as at most 50 ms of a rest, so a page
+  that is stuck for one frame is in the times. The longest frame has a line of its
+  own.
 - Turning the phone keeps the line at the top. For one frame the page was wider
   and the canvas was not yet, and the text was laid out at a width between the two.
 - The text is in another font, Cousine, because the licence of the first one is

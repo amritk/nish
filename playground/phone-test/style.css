@@ -34,13 +34,31 @@ body {
   box-sizing: border-box;
 }
 
-#text {
-  display: block;
-  width: 100%;
+/* The browser scrolls this, and we draw the text where it has scrolled to. The
+   canvas sticks to it and does not lie under it, so that what the browser does at
+   an end, the stretch of an Android phone and the bounce of an iPhone, is done to
+   the text. `contain` keeps that, and keeps the rest of a scroll from moving the
+   checklist under the text; `none` would leave an end dead. */
+#scroller {
   height: calc(60vh - 1px);
   height: calc(60svh - 1px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+/* As tall as the scroller, so that the spacer under it is as tall as the way the
+   text can scroll. A finger's way up and down is the browser's, and every other
+   way is for main.ts. */
+#text {
+  display: block;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100%;
   outline: none;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
