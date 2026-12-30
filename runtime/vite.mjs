@@ -235,8 +235,8 @@ export default function nish(options = {}) {
   let read = new Map();
   /** Each entry's directory below the cache's `nish/`. */
   let dirs = new Map();
-  /** The entries `vite serve` last ran as wasm. */
-  const ranAsWasm = new Set();
+  /** Whether `vite serve` last ran each entry as wasm. */
+  const ranAsWasm = new Map();
   /** The last build of each entry, which the next one waits for: they share a directory. */
   const turns = new Map();
 
@@ -251,8 +251,10 @@ export default function nish(options = {}) {
     dirs = new Map();
     for (const entry of entries) {
       let name = path.relative(root, entry).replace(/[\\/]/g, "_");
-      // `a/b.ts` and `a_b.ts` flatten to one name, and each compile empties its directory.
-      while ([...dirs.values()].includes(name)) name += "_";
+      // `a/b.ts` and `a_b.ts` flatten to one name, and each compile empties its
+      // directory. macOS and Windows also take `A_b.ts` for the same one.
+      const same = (other) => other.toLowerCase() === name.toLowerCase();
+      while ([...dirs.values()].some(same)) name += "_";
       dirs.set(entry, name);
     }
   };
@@ -324,45 +326,49 @@ export default function nish(options = {}) {
   };
 
   /**
-   * Notes what a scan of `entry` found, before a compile. The files of an npm
-   * package are not among them, so those of the last compile are kept.
+   * Scans `entry` and notes the files it reads. Those of an npm package are not
+   * among them, so the ones the last compile found are kept.
    */
-  const noteScan = (entry, { files, packages }) => {
-    read.set(entry, new Set(packages ? [...read.get(entry), ...files] : files));
+  const scanEntry = (entry) => {
+    const scanned = scan(entry);
+    read.set(entry, new Set(scanned.packages ? [...read.get(entry), ...scanned.files] : scanned.files));
+    return scanned;
   };
 
   /**
-   * Whether `vite serve` runs `entry` as wasm: it reads a `nish/` package
-   * module, directly or through another file. When only a compile can tell and
-   * it fails, the last answer stands: as wasm the page is shown the error, and
-   * otherwise `warn` is given it, since the TypeScript may still run.
+   * Whether `vite serve` runs `entry` as `wasm`: it reads a `nish/` package
+   * module, directly or through another file. `compiled` is the compile that
+   * was needed to tell, if one was. When that fails, the last answer stands: as
+   * wasm the page is shown the error, and otherwise `warn` is given it, since
+   * the TypeScript may still run.
    */
   const servedAsWasm = async (entry, warn) => {
-    const scanned = scan(entry);
-    noteScan(entry, scanned);
-    let wasm = scanned.library;
-    if (!wasm && scanned.packages) {
+    const { library, packages } = scanEntry(entry);
+    let wasm = library;
+    let compiled;
+    if (!library && packages) {
       try {
-        const { sources } = await inTurn(entry, () => compileEntry(entry));
-        read.set(entry, new Set([...scanned.files, ...sources]));
-        wasm = scan(entry, sources).library;
+        compiled = await inTurn(entry, () => compileEntry(entry));
+        wasm = scan(entry, compiled.sources).library;
       } catch (e) {
-        wasm = ranAsWasm.has(entry);
+        wasm = ranAsWasm.get(entry) ?? false;
         if (!wasm) warn?.(`nish/vite: ${path.relative(root, entry)} runs as TypeScript, because it does not compile.\n${e.message}`);
       }
     }
-    if (wasm) ranAsWasm.add(entry);
-    else ranAsWasm.delete(entry);
-    return wasm;
+    ranAsWasm.set(entry, wasm);
+    return { wasm, compiled };
   };
 
   /**
-   * Compile one entry, with no link; resolves to its cache directory `dir`, the
-   * `fresh` one below it that the compile wrote to, its stem there, its
-   * `.d.ts`, the IR of each module it reads, and the files of those that are
-   * not the library's.
+   * Compile one entry, with no link, giving `watch` each file it reads;
+   * resolves to its cache directory `dir`, the `fresh` one below it that the
+   * compile wrote to, its stem there, its `.d.ts`, the IR of each module it
+   * reads, and the files of those that are not the library's.
    */
-  const compileEntry = async (entry) => {
+  const compileEntry = async (entry, watch = () => {}) => {
+    // Asked for before the compile, so mending an imported file that fails it rebuilds.
+    const { files } = scanEntry(entry);
+    for (const file of files) watch(file);
     const stem = path.basename(entry, path.extname(entry));
     const dir = path.join(cacheDir, "nish", dirs.get(entry));
     // Emptied for each compile: the IR of a module no longer imported would be linked.
@@ -380,18 +386,14 @@ export default function nish(options = {}) {
       return { ll, ir: readFileSync(ll, "utf8") };
     });
     const sources = modules.map(({ ir }) => sourceOf(ir)).filter((source) => path.isAbsolute(source));
+    read.set(entry, new Set([...files, ...sources]));
+    for (const source of sources) watch(source);
     return { dir, fresh, stem, modules, sources, link, types: readFileSync(dts, "utf8") };
   };
 
   /** Compile and link one entry, giving `watch` each file it reads; resolves to the paths the generated module imports. */
   const buildEntry = async (entry, watch) => {
-    // Asked for before the compile, so mending an imported file that fails it rebuilds.
-    const scanned = scan(entry);
-    noteScan(entry, scanned);
-    for (const file of scanned.files) watch(file);
-    const { dir, fresh, stem, modules, sources, link, types } = await compileEntry(entry);
-    read.set(entry, new Set([...scanned.files, ...sources]));
-    for (const source of sources) watch(source);
+    const { dir, fresh, stem, modules, link, types } = await compileEntry(entry, watch);
     // `vite build --watch` rebuilds for a change of the C, which no import
     // names. Asked for before the link, so mending C that fails it rebuilds.
     const linked = readFileSync(link, "utf8");
@@ -514,14 +516,15 @@ export default function nish(options = {}) {
       // imports is compiled into it.
       if (entries.has(importer?.replace(SOURCE, ""))) return stores.has(hit) ? hit + SOURCE : null;
       // Asked of a store too, for the files it reads.
-      const wasm = await servedAsWasm(hit, (message) => this.warn?.(message));
+      const { wasm } = await servedAsWasm(hit, (message) => this.warn?.(message));
       return wasm || stores.has(hit) ? PREFIX + hit : null;
     },
     async load(id) {
       if (!id.startsWith(PREFIX)) return null;
       const entry = id.slice(PREFIX.length);
-      if (!building && stores.has(entry) && !(await servedAsWasm(entry))) {
-        const { types } = await inTurn(entry, () => compileEntry(entry));
+      const served = !building && stores.has(entry) ? await servedAsWasm(entry) : undefined;
+      if (served?.wasm === false) {
+        const { types } = served.compiled ?? (await inTurn(entry, () => compileEntry(entry)));
         const own = ownNames(types, entry);
         const raw = `{ ${own.map((n) => `${n}: __nishEntry.${n}`).join(", ")} }`;
         const lines = [

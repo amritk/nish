@@ -3648,7 +3648,7 @@ export const wasiLinksSections = async () => {
             invalidateModule: (module) => invalidated.push(module.id),
           }
           const found = made.handleHotUpdate({
-            file: path.join(multi, file),
+            file: path.resolve(multi, file),
             modules: [],
             server: { moduleGraph },
           })
@@ -3742,7 +3742,7 @@ export const run = (x: i32): i32 => {
         await page(make("build", ["kitsignals"]), "kitsignals", kitWatched)
         check(
           "vite: an edit to an npm package's file an entry reads loads its module again, and a build watches the file",
-          edited(kits, path.relative(multi, kitFile)).found.length === 1 && kitWatched.join() === kitFile,
+          edited(kits, kitFile).found.length === 1 && kitWatched.join() === kitFile,
           kitWatched.join()
         )
 
@@ -3875,6 +3875,20 @@ export const run = (x: i32): i32 => {
           together.map((got) => got.run?.(0)).join() === "1,2,1,2",
           together.map(gave).join("\n")
         )
+        // A file system that ignores case takes `multi_c_d.ts` and `multi_C_d.ts` for one.
+        fs.mkdirSync(path.join(multi, "C"), { recursive: true })
+        inMulti("c_d.ts", "export const run = (x: i32): i32 => x ^ 1\n")
+        inMulti("C/d.ts", "export const run = (x: i32): i32 => x ^ 2\n")
+        const cased = make("build", ["c_d", "C/d"])
+        const loaders = []
+        for (const name of ["c_d", "C/d"]) {
+          loaders.push(path.dirname(/ from "([^"]+)";/.exec((await page(cased, name)).text ?? "")?.[1] ?? ""))
+        }
+        check(
+          "vite: entries whose cache names differ only by case get a directory each",
+          new Set(loaders.map((dir) => dir.toLowerCase())).size === 2,
+          loaders.join("\n")
+        )
 
         // An entry that imports nish/ needs no compile to be served as wasm, so resolving it
         // again finds no package file, and what its last build read still stands.
@@ -3885,7 +3899,7 @@ export const run = (x: i32): i32 => {
         const both = make("serve", ["both"])
         const bothRan = await page(both, "both")
         await both.resolveId("./both", multiMain)
-        const plainKit = path.relative(multi, path.join(app, "node_modules", "kit-plain", "index.ts"))
+        const plainKit = path.join(app, "node_modules", "kit-plain", "index.ts")
         check(
           "vite: an npm package's file stays among an entry's after the entry is resolved again",
           bothRan.run?.(0) === 7 && edited(both, plainKit).found.length === 1,
@@ -3901,8 +3915,7 @@ export const run = (x: i32): i32 => {
         const kitBroken = await page(kits, "kitsignals")
         check(
           "vite: an entry that ran as wasm and no longer compiles gives the page the compiler's error",
-          (kitBroken.failure ?? "").includes(failing) &&
-            edited(kits, path.relative(multi, kitFile)).found.length === 1,
+          (kitBroken.failure ?? "").includes(failing) && edited(kits, kitFile).found.length === 1,
           gave(kitBroken)
         )
         const warnings = []
