@@ -971,10 +971,13 @@ and `nish-cmp` wait for it. No other job does.
 **The limit is 8 minutes, set-up included.** The job's first run
 ([52515701668](https://github.com/amritk/nish/actions/runs/52515701668)) took
 7 min 56 s with all six sections: 182 s to reach the Test step, 134 s of it the
-compiler's build, and 288 s of tests. A run that finds the compiler in the cache
-saves most of those 134 s. In a 4-core cloud session the six sections took
-276 s, and 332 s with `sizeBudgets` as well, which does not fit. A section added
-to the job has to fit, or the slowest one goes back to the shards.
+compiler's build, and 288 s of tests. As the sections grew it reached 9 min 18 s
+([52690197800](https://github.com/amritk/nish/actions/runs/52690197800)). With
+their child processes run side by side it took 4 min 47 s
+([52722165105](https://github.com/amritk/nish/actions/runs/52722165105)), 231 s
+of it tests. That run found the compiler in the cache. One that does not builds
+it first, which took 80 to 140 s in a sample of 30 runs. A section added to the
+job has to fit, or the slowest one goes back to the shards.
 `timeout-minutes` is 15, which ends a hung job and is not the limit.
 
 **In the job or in a shard, never both and never neither.** `QUICK` in
