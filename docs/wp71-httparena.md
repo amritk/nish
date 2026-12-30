@@ -2,7 +2,8 @@
 
 **Status: S1 to S3 landed. S4 (entering) has its placement measurement, and
 waits on the owner's answer to it.** On 2026-12-21 the owner chose to measure
-placement first and then be asked again; the measurement of 2026-12-22 is in
+placement first and then be asked again. The measurement, taken again on Nish
+0.77.0 on 2026-12-28, is in
 [BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4).
 The entry is `bench/httparena/`, checked by `tests/link/httparena_entry`:
 S1 (#2020), S2a to S2d and S2f to S2h (#2021, #2022, #2024, #2025, #2312,
@@ -242,13 +243,16 @@ ran against, on a 4-CPU container only.
   taken on 2026-12-22 against `rama`, `libuvcpp`, `genhttp-ioxide` (not on the
   two gRPC profiles, which it does not list) and the tuned `proa`: S4b the 11
   HTTP/1.1, database and WebSocket profiles, S4c the 10 on TLS, HTTP/2, HTTP/3
-  and gRPC.
+  and gRPC. The same 21 were taken again on 2026-12-28, on Nish 0.77.0, and
+  those samples replaced the first.
 - **S4d, the placement table**
   ([BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4)).
-  At Nish 0.74.0, before the performance work that follows it: first alone on
-  `async-db`, tied for first on 4 profiles, behind at least one side but not
+  It holds Nish 0.77.0: first or tied for first on 17 profiles, second behind
+  `proa` on 3, and 1 that the A-vs-A band cannot rank. At Nish 0.74.0, before
+  the work of [WP109](wp109-httparena-first.md#2-before-and-after), it had Nish
+  first alone on `async-db`, tied for first on 4 profiles, behind at least one side but not
   last on 7, last on 5, and 4 that the A-vs-A band cannot rank.
-  The four peers' order there matches their published order at the same load on
+  The four peers' order matches their published order at the same load on
   one profile, `static-h3`, so the other 20 places are weak evidence of a place
   on the board.
 - **S5, the gateway board** *(deferred)*: `gateway-64`, `gateway-h3` and
