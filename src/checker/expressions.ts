@@ -68,6 +68,7 @@ import {
   valueCaptureWriteMessage,
 } from "../features/parallel/parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
+import { checkNestedLoan } from "./c-layout"
 import {
   checkBuiltinCall,
   checkBuiltinFunction,
@@ -4954,6 +4955,8 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
         arg,
         `Argument ${i + 1} of \`${sig.name}\`: expected ${wantName}, got ${ctx.table.typeName(got)}`
       )
+    } else if (foreign && got !== T_ERROR) {
+      checkNestedLoan(ctx, arg, got)
     }
     i = i + 1
   }
