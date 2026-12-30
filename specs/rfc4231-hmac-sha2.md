@@ -57,7 +57,7 @@ Out of scope: hmacSha384Verify, the same check as hmacSha256Verify over hmacSha3
 
 Out of scope: hmacSha512Verify, the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes
 
-Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which vector 0.8.1 cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a `/* window */` nor an `/* out CAP */` write declares
+Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a `/* window */` nor an `/* out CAP */` write declares
 
 Out of scope: pbkdf2HmacSha256, PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it
 
@@ -73,7 +73,7 @@ Out of scope: HmacSha384Scratch, a stateful, reusable form of the same functions
 
 Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the key as a `Secret<u8[]>`; a `/* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */` is how a ts-interface block builds one, and vector 0.8.1 refuses both of its arguments ("in /* make */, `hash` is a class, HmacHash: these parameters are plain values", and with `hash: i32`, "in /* make */, `key` is a class, Secret: these parameters are plain values"); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")
 
-Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which vector 0.8.1 cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
+Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
 
 Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 
@@ -125,8 +125,8 @@ test cases 6 and 7 hold the sentence on long keys.
 {: #R-HMAC-SHA256 gi="blockquote"}
 
 Note: the properties below hold hmacSha256 to the HMAC construction of
-{{RFC2104}} over nish/crypto/sha256 (block length 64 bytes, ipad 0x36, opad
-0x5c, a key longer than the block hashed first) and to a 32-byte tag.
+{{RFC2104}} over nish/crypto/sha256 (ipad 0x36, opad 0x5c) and to a 32-byte
+tag.
 
 ~~~ ts-property
 // P-CONSTRUCTION-256 covers R-HMAC-SHA256, R-PAD, R-CONSTRUCTION — HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256
@@ -147,8 +147,7 @@ forall (key: u8[] /* 0..300 */, text: u8[] /* 0..200 */) => hmacSha256Secret(key
 > {{Section 1 of RFC4231}}
 {: #R-HMAC-SHA384 gi="blockquote"}
 
-Note: as for SHA-256, with SHA-384, a block length of 128 bytes and a
-48-byte tag.
+Note: as for SHA-256, with SHA-384 and a 48-byte tag.
 
 ~~~ ts-property
 // P-CONSTRUCTION-384 covers R-HMAC-SHA384, R-PAD, R-CONSTRUCTION — HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384
@@ -169,8 +168,7 @@ forall (key: u8[] /* 0..400 */, text: u8[] /* 0..200 */) => hmacSha384Secret(key
 > {{Section 1 of RFC4231}}
 {: #R-HMAC-SHA512 gi="blockquote"}
 
-Note: as for SHA-256, with SHA-512, a block length of 128 bytes and a
-64-byte tag.
+Note: as for SHA-256, with SHA-512 and a 64-byte tag.
 
 ~~~ ts-property
 // P-CONSTRUCTION-512 covers R-HMAC-SHA512, R-PAD, R-CONSTRUCTION — HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512

@@ -75,8 +75,8 @@ derived-key length is less than 1.
 
 PBKDF2 computes its output block by block, each block from the password,
 the salt, the count and the block's index alone, so a shorter key is a
-prefix of a longer one under the same inputs. The vectors hold 64-byte keys;
-the clause below holds the lengths around SHA-256's 32-byte block.
+prefix of a longer one under the same inputs. RFC 7914's vectors hold 64-byte
+keys; the clause below holds the lengths around SHA-256's 32-byte block.
 
 ~~~ ts-property
 // P-PREFIX covers R-PBKDF2, R-CONCAT — dkLen bytes, a prefix of every longer key

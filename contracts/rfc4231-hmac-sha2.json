@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "14e4b94b616e63dd44dfe733915606c5a7e55597013b5d3a7348f25ff6f9c110"
+      "sha256": "ac3b1dbbff50558e3abdd39e34f5c406c4efe0f723aebbf7c2437c63fccce3cb"
     },
     {
       "id": "rfc2104",
@@ -57,21 +57,21 @@
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-256 is the realization of the HMAC message authentication code using the SHA-256 hash function",
-      "note": "the properties below hold hmacSha256 to the HMAC construction of [RFC2104] over nish/crypto/sha256 (block length 64 bytes, ipad 0x36, opad 0x5c, a key longer than the block hashed first) and to a 32-byte tag."
+      "note": "the properties below hold hmacSha256 to the HMAC construction of [RFC2104] over nish/crypto/sha256 (ipad 0x36, opad 0x5c) and to a 32-byte tag."
     },
     {
       "id": "R-HMAC-SHA384",
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-384 is the realization of the HMAC message authentication code using the SHA-384 hash function",
-      "note": "as for SHA-256, with SHA-384, a block length of 128 bytes and a 48-byte tag."
+      "note": "as for SHA-256, with SHA-384 and a 48-byte tag."
     },
     {
       "id": "R-HMAC-SHA512",
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-512 is the realization of the HMAC message authentication code using the SHA-512 hash function",
-      "note": "as for SHA-256, with SHA-512, a block length of 128 bytes and a 64-byte tag."
+      "note": "as for SHA-256, with SHA-512 and a 64-byte tag."
     },
     {
       "id": "R-VERIFY",
@@ -2022,7 +2022,7 @@
     },
     {
       "name": "hmacKeyedVerify",
-      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\", \"HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit\"); its first parameter is an HmacKey, which vector 0.8.1 cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a /* window */ nor an /* out CAP */ write declares"
+      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\", \"HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a /* window */ nor an /* out CAP */ write declares"
     },
     {
       "name": "pbkdf2HmacSha256",
@@ -2054,7 +2054,7 @@
     },
     {
       "name": "hmacKeyedInto",
-      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which vector 0.8.1 cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
+      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
     },
     {
       "name": "hmacCopySha256",
@@ -2078,92 +2078,92 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 112,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 113,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 114,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 115,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 116,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 117,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 122,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 123,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 124,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 125,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 126,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 127,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 132,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 133,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 134,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 135,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 136,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 137,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2173,47 +2173,47 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 155,
-      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 171,
-      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 173,
-      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 183,
-      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 199,
-      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 201,
-      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 211,
-      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 227,
-      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 229,
-      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2268,17 +2268,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 401,
-      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 403,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 404,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2313,17 +2313,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 525,
-      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 527,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 528,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2353,17 +2353,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 637,
-      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 639,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 640,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     }
   ]
 }
