@@ -632,9 +632,9 @@ one more turn: false
 ```
 
 In a window, `UiApp` does what `input` does here. Put `scroll.view` in the tree and give it
-a `height`, or a `grow` in a parent that has a height. Without either it is as high as its
-child, and there is nothing to scroll. The child is as wide as the view unless you give it
-a `width`; then the view scrolls sideways too.
+a `height`, or a `grow` in a parent that has a height. A view that nothing holds lower is
+as high as its child, and has nothing to scroll. The child is as wide as the view unless
+you give it a `width`; then the view scrolls sideways too.
 
 - **What moves it.** The wheel, a finger, the thumb of the scrollbar, the arrow keys, Page Up,
   Page Down, Home and End. A finger that lets go while it moves leaves the view
@@ -726,8 +726,8 @@ new nodes: 0
   lets it. `list.scroll` is the view's own `Scroll`, for the rest.
 
 **Rows of different heights.** `measuredList` takes an estimate in place of the height, and
-measures each row when it comes near the view. A row lower than 1 pixel counts as 1. The first item in view stays where it is while
-that happens, and a list at its end stays at its end. The thumb of the scrollbar moves a
+measures each row when it comes near the view. A row lower than 1 pixel counts as 1. The
+first item in view stays where it is while that happens, and a list at its end stays at its end. The thumb of the scrollbar moves a
 little by itself, less when the estimate is close. It shows at most 16,777,216 items, and keeps
 8 bytes for each one up to the furthest that was in view, rounded up to a power of two: 8 MB
 for a million items scrolled to the end.
