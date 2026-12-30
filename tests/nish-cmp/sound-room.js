@@ -12,7 +12,14 @@ const unknown = ["bench/sound-room.ts", "tests/link/sound_room/main.ts"].map((pr
 const moved = {
   "bench/sound-guns.ts": ["guns.ll", "mixer.ll", "room.ll", "sound-guns.h", "sound-guns.ll"],
   "bench/sound-mixer.ts": ["mixer.ll", "room.ll", "sound-mixer.h", "sound-mixer.ll"],
-  "bench/sound-music.ts": ["instruments.ll", "mixer.ll", "music.ll", "room.ll", "sound-music.h", "sound-music.ll"],
+  "bench/sound-music.ts": [
+    "instruments.ll",
+    "mixer.ll",
+    "music.ll",
+    "room.ll",
+    "sound-music.h",
+    "sound-music.ll",
+  ],
   "tests/link/sound_guns/main.ts": ["guns.ll", "main.h", "main.ll", "mixer.ll", "room.ll"],
   "tests/link/sound_mixer/main.ts": ["main.h", "main.ll", "mixer.ll", "room.ll"],
   "tests/link/sound_music/main.ts": [
