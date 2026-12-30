@@ -90,7 +90,7 @@ schemas you compile after the call:
 | --- | --- | --- |
 | `setAllErrors(true)` | `validate` gives [every error](#reading-the-errors), not only the first | The first one |
 | `setAssertFormats(true)` | `format` [is checked](#what-a-schema-may-use) | It fails nothing |
-| `setDialect(draft)` | The [draft](#choosing-the-draft), whatever `$schema` says | `$schema`, or draft-07 when there is none |
+| `setDialect(draft)` | The [draft](#choosing-the-draft) of the schema you compile, whatever its `$schema` says | `$schema`, or draft-07 when there is none |
 | `setPatternSource(f)` | [Each pattern](#rewriting-the-patterns) is compiled as `f(pattern)` | As it is written |
 | `setMaxWork(steps)` | The most [steps](#limits) one `validate` takes | 16,777,216 |
 | `setBaseUri(uri)` | Where a schema's [relative references](#from-anywhere-else) start | `json-schema:///` |
@@ -176,11 +176,12 @@ The details in `params`, by keyword:
 
 ### Differences from ajv
 
-Over the published schemas of OpenAPI 2.0, 3.0 and 3.1 and AsyncAPI 2.0 to 2.6
-and 3.0, and more than a thousand documents, the verdicts here are the ones ajv
-8.21 gives. With all errors asked for, so are each error's `keyword` and
-`instancePath`. What differs there is the spelling of `schemaPath`, the order of
-members named like numbers, and `$dynamicRef`, each described below.
+This was compared with ajv 8.21 over the published schemas of OpenAPI 2.0, 3.0
+and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0, in 1,167 cases made from 77 documents.
+The verdicts are the ones ajv gives, except in 105 cases of OpenAPI 3.1, where ajv
+reads a `$dynamicRef` otherwise than the draft does. With all errors asked for,
+so are each error's `keyword` and `instancePath`, but not always the spelling of
+its `schemaPath`. `params` were not compared. Each difference is described below.
 
 The other differences were found by running both on the same small schemas,
 against ajv 8.18: its builds for draft-07, 2019-09 and 2020-12, and
@@ -217,13 +218,14 @@ In whether the value is valid:
 - ajv can take a `$dynamicRef` for a reference to the schema it stands in, when
   the subschema with the `$dynamicAnchor` has not been entered yet. Then it lets
   through what the draft refuses, or the other way round. With
-  `{"$ref":"#/$defs/list","$defs":{"list":{"items":{"$dynamicRef":"#item"}},"text":{"$dynamicAnchor":"item","type":"string"}}}`,
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/list","$defs":{"list":{"items":{"$dynamicRef":"#item"}},"text":{"$dynamicAnchor":"item","type":"string"}}}`,
   ajv accepts `["a",1]`. Here it is invalid. The Media Type Object of OpenAPI 3.1
   meets this.
 - With `contains` beside or inside a schema that has `unevaluatedItems`, ajv
   takes every item as evaluated. Here only the items that match `contains` are,
   as draft 2020-12 says, so
-  `{"contains":{"type":"string"},"unevaluatedItems":false}` refuses `["a",1]`.
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","contains":{"type":"string"},"unevaluatedItems":false}`
+  refuses `["a",1]`.
   Under 2019-09 `contains` evaluates nothing, so it refuses `["a"]` too.
 - When stopping at the first failure, ajv accepts `[]` for a `contains` that
   stands beside `prefixItems`. Here it is invalid.
@@ -234,7 +236,7 @@ In whether the value is valid:
 - ajv can count a member or an item that a failed branch of `anyOf` or `oneOf`
   looked at as evaluated, for `unevaluatedProperties` and `unevaluatedItems`.
   Here a failed branch evaluates nothing, as the draft says, so
-  `{"unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
   refuses `{"b":[]}`.
 
 ## What a schema may use

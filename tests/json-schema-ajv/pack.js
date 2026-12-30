@@ -8,7 +8,7 @@
  *
  * ajv is no dependency of this repository. `<modules>` is a directory outside
  * it whose `node_modules` holds the packages of MODULES at those versions
- * (README.md has the command). CI runs `--check` alone:
+ * (README.md has the command). The `ajvAnswers` section of the suite runs `--check` alone:
  * `cases.txt` names the sha256 of every corpus file it was made from, so a
  * corpus file that changes fails until this script has run again.
  */

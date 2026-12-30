@@ -1432,12 +1432,16 @@ and so does a listed one that has come to agree ("formats: every case agrees
 with upstream or is listed", "formats: the listed cases"). A program that acts
 on an internationalised name must not take `format` as proof that IDNA allows it.
 
-**On the OpenAPI and AsyncAPI schemas the answers are ajv's.** 1,167 documents,
-most of them a published example with one thing broken, are checked against the
-published schemas of OpenAPI 2.0, 3.0 and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0. The
-verdict is that of ajv 8.21.0, set up as Spectral sets it up, and so is each error, in
-order, except in 105 cases of OpenAPI 3.1, where ajv takes a `$dynamicRef` to the
-wrong schema and the draft's answer is held instead
+**On the OpenAPI and AsyncAPI schemas the answers are ajv's, but for one keyword.**
+1,167 cases, made from 77 published examples and most of them with one thing
+broken, are checked against the published schemas of OpenAPI 2.0, 3.0 and 3.1 and
+AsyncAPI 2.0 to 2.6 and 3.0. The verdict is that of ajv 8.21.0, set up as Spectral
+sets it up, and so are the errors: their order, and the keyword, the
+`instancePath` and the place in the schema of each. Its `params`, and how ajv
+spells `schemaPath`, are not compared.
+
+In 105 cases of OpenAPI 3.1 ajv takes a
+`$dynamicRef` to the wrong schema, and the draft's answer is held instead
 ([`tests/json-schema-ajv`](https://github.com/amritk/nish/blob/main/tests/json-schema-ajv/README.md)). ajv's answers are
 committed, and `tests/json-schema-ajv/pack.js --check` fails when a schema or a
 document has changed since they were given.

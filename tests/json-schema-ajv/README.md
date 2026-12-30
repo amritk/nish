@@ -8,7 +8,9 @@ case with `nish/json-schema` and compares the verdicts and each error's
 `keyword`, `instancePath` and `schemaPath`, in order.
 
 ajv is no dependency of this repository. [`pack.js`](pack.js) ran it once, by
-hand, and the answers are committed. CI runs `pack.js --check`, which runs no ajv.
+hand, and the answers are committed. The `ajvAnswers` section of the
+suite runs `pack.js --check`, which runs no ajv, and CI runs that section for a
+change to any file of this folder.
 
 ## The pin
 
@@ -37,7 +39,9 @@ with the options of `packages/functions/src/schema/ajv.ts` of
 `strict: false`, `allowUnionTypes: true`, `unicodeRegExp: false` and every
 format of ajv-formats. As Spectral does, `pack.js` takes the copies of draft-04
 and draft-07 out of the AsyncAPI schemas before ajv sees them, because ajv has
-those drafts itself. `nish/json-schema` compiles the schemas as published.
+those drafts itself. Spectral also adds `ajv-errors` when it asks for all errors;
+`pack.js` does not, and none of these schemas uses its `errorMessage` keyword.
+`nish/json-schema` compiles the schemas as published.
 
 ## The cases
 
@@ -45,7 +49,11 @@ A case is a document with one place changed, or as it is. The changes are made
 by `editsOf`: a value of another type or an empty string, a member or an item
 taken out, a member renamed, a member added. Those that raise an error at a
 place in the schema that no case before them raised one at are kept, so what is
-left is one case for each way to fail. That is 1,167 cases, and the answers
+left is one case for each way to fail that the changes reach. An AsyncAPI document
+is changed only for the version it is written in, and none here is written in 2.1.0
+to 2.5.0. The schemas of those five versions have 16 cases each, every one a
+document as it is but for its version number, and those of 2.5.0 raise no error.
+All the schemas together have 1,167 cases, and the answers
 `nish/json-schema` is held to have 7,862 errors.
 
 [`cases.txt`](cases.txt) starts with comment lines: the versions, the sha256 of
@@ -96,7 +104,9 @@ written as the `$ref` the draft makes of it there.
 followed, to where the keyword stands. ajv starts the path again at `#` in a
 referenced schema it compiles to a function of its own, and percent-encodes
 names. That is one difference, not one for each case, so the test compares
-`place`. `pack.js` stops unless ajv's own spelling is a tail of it.
+`place`. `pack.js` stops unless ajv's own spelling is a tail of it. That says little
+of a path with no `#`, as ajv can write after a `$ref`: there only the
+keyword at its end is compared.
 
 ajv gives the errors for an object's members in the order JavaScript has them,
 which puts names that are array indexes first (`200` before `default`).
@@ -114,3 +124,7 @@ node tests/json-schema-ajv/pack.js --check    # verifies them; needs no network 
 is not the one the answers were made from, or when the answers were edited. So
 a schema or document that is added goes in `PACKS`, and its answers are
 committed in the same change.
+
+It does not notice a change to the options `pack.js` gives ajv, to `SETS` or to
+`editsOf`: nothing in `cases.txt` names those. After such a change, run
+`pack.js <modules>` and commit what it writes.

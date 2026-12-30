@@ -46,6 +46,8 @@ PASS  hostname: empty
 PASS  hostname: -- third and fourth, and no A-label
 PASS  hostname: x, then not n
 PASS  hostname: n second, but not x
+PASS  hostname: n second, but not x, and one unit last
+PASS  hostname: the same later on
 PASS  hostname: -- third and fourth later on
 PASS  hostname: -- third and fourth in the last label
 PASS  hostname: a name in use with -- third and fourth
@@ -66,6 +68,7 @@ PASS  hostname: a last label that ends with a digit
 PASS  hostname: a last label that starts with a digit
 PASS  hostname: an A-label last
 PASS  email: a domain with -- third and fourth
+PASS  email: a domain with n second, but not x, and one unit last
 PASS  email: a domain in the dotted-decimal form
 PASS  email: a domain whose last label is digits
 PASS  ipv4: 255
@@ -174,4 +177,4 @@ PASS  suite: iri-reference 15/15
 PASS  suite: uri-template 42/42
 PASS  suite: regex 12/12
 PASS  suite: the unchecked formats are unknown in 198 cases
-std/json-format: 176 passed, 0 failed, 0 skipped
+std/json-format: 179 passed, 0 failed, 0 skipped

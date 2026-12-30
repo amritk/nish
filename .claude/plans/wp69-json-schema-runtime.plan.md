@@ -100,21 +100,21 @@ stages:
     title: WP69 S5 — the ajv differential over the meta-schemas
     goal: Verdicts and, with all errors, keyword, instancePath and schemaPath equal to ajv 8 configured as Spectral configures it, over the vendored OpenAPI and AsyncAPI meta-schemas and a document corpus; the guide page and reference complete.
     verification: node tests/run.js std_json_schema && node tests/run.js std_json_format && node tests/run.js spec && node scripts/rfc-specs.mjs && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2033
     todos:
       - id: s5-corpus
         content: Vendor the OpenAPI 2.0, 3.0, 3.1 and AsyncAPI 2.x and 3.0 meta-schemas and a document corpus, with their licences in THIRD_PARTY_NOTICES.md — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
       - id: s5-ajv-diff
         content: Add the answer generator with its --check mode, commit its answers beside the corpus, and the differential that reads them — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
       - id: s5-reserved-labels
         content: Accept a host name label with `--` third and fourth that does not start with `xn--` (#4302), in std/json-format.ts, its tests, the R-RESERVED rule of the hostname and email specs with their contracts, and every page that states the refusal — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
       - id: s5-docs
         content: Complete the guide page and the std/README.md rows for all three modules, leaving #4522 (the deep value test) and #4523 (checking the guide programs' output) to the session that builds them — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
 ---
 
 # WP69 — JSON Schema validation at run time (plan)
