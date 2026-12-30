@@ -29,19 +29,38 @@ import os from "node:os"
 const JOB_BYTES = 3 * 1024 ** 3
 
 /**
- * One job per two cores, capped at 8 and at one per {@link JOB_BYTES} of half
- * the machine's memory. The cap is not politeness: these jobs are whole
- * compilers holding a module graph each, so the ceiling is memory rather than
- * cores. A 32-thread machine with 60 GB running one compile per core was
- * OOM-killed (31 compilers at 1.5 to 2.3 GB each), and the kernel took the
- * desktop with it. Half the cores and half the memory leave the rest of the
- * machine, and whatever else runs on it, room to stay up.
+ * How many jobs a machine is given, capped at 8 and by memory: these jobs are
+ * whole compilers holding a module graph each, so the ceiling is one per
+ * {@link JOB_BYTES} rather than one per core.
+ *
+ * A machine someone works at gives half its cores and half its memory. A
+ * 32-thread machine with 60 GB running one compile per core was OOM-killed (31
+ * compilers at 1.5 to 2.3 GB each), and the kernel took the desktop with it;
+ * the other half leaves it, and whatever else runs on it, room to stay up. A
+ * machine GitHub hosts runs one job and is thrown away, so it gives all of both.
+ *
+ * @param {{ cores: number, memory: number, hosted: boolean }} machine its
+ *   cores, its memory in bytes, and whether it is one GitHub hosts
+ * @returns {number} at least 1
  */
-export const defaultJobs = () => {
-  const cores = os.availableParallelism?.() ?? (os.cpus().length || 2)
-  const memory = Math.floor(os.totalmem() / 2 / JOB_BYTES)
-  return Math.max(1, Math.min(8, Math.floor(cores / 2), memory))
+export const jobsOn = ({ cores, memory, hosted }) => {
+  const share = hosted ? 1 : 2
+  return Math.max(1, Math.min(8, Math.floor(cores / share), Math.floor(memory / share / JOB_BYTES)))
 }
+
+/**
+ * Whether GitHub hosts the machine: a runner somebody hosts themselves sets
+ * `GITHUB_ACTIONS` too, and may well be a desk.
+ */
+export const isHosted = (env) => env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted"
+
+/** What {@link jobsOn} gives this machine. */
+export const defaultJobs = () =>
+  jobsOn({
+    cores: os.availableParallelism?.() ?? (os.cpus().length || 2),
+    memory: os.totalmem(),
+    hosted: isHosted(process.env),
+  })
 
 /** Read `--jobs N` out of an argv, falling back to {@link defaultJobs}. */
 export const jobsFrom = (argv) => {
@@ -65,6 +84,24 @@ export const pool = async (items, n, fn) => {
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(n, items.length)) }, worker))
   return results
+}
+
+/**
+ * {@link pool} for a runner that prints: `say` is given each result in input
+ * order, as soon as it and every one before it are done, so the log moves while
+ * the work runs and a slow item is still named where it sits.
+ */
+export const poolInOrder = async (items, n, fn, say) => {
+  const done = new Map()
+  let said = 0
+  await pool(items, n, async (item, at) => {
+    done.set(at, await fn(item, at))
+    while (done.has(said)) {
+      say(done.get(said), items[said])
+      done.delete(said)
+      said++
+    }
+  })
 }
 
 /**

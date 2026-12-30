@@ -582,15 +582,26 @@ that answered "not a link". Any other call, a `stat` included, makes it a read, 
 so does a call the trace did not see end. An edit selects by `files` alone; a
 deleted or renamed file runs everything, as before.
 
-**Nor is a copy of its directory.** Five sections copy, list or compile the whole of
-`src/`, `src/README.md` with it, and look at the code there alone. `COPIED` in
-`scripts/ci-scope.mjs` names the document, the glob and those five, and the glob then
-does not select them for it. `node tests/run.js ci-scope` fails when a sixth section
-has the glob, when a row names the document and when code does. It does not see one
-of the five start to open the document through its own copy or listing, so whoever
-widens one past the `.ts` files takes it off the list. No link program is compiled
-from the document either, so an edit to it alone starts neither the comparison nor
-a shard.
+**Nor is a copy of its directory.** The documents under `src/`, `std/` and
+`runtime/` sit among sources, so sections that copy, pack, list or compile a whole
+directory open them too, and look at the code there alone. `COPIED` in
+`scripts/ci-scope.mjs` names each document with its directory's glob, the sections
+that have the glob and only copy, and the sections that do read the document. The
+glob then does not select the first list, and an edit to the document alone runs the
+second. No link program is compiled from a document, so such an edit starts neither
+the comparison nor the programs with no key:
+
+| Document | Runs |
+| --- | --- |
+| `src/README.md`, `std/README.md`, `std/molecules/README.md`, `runtime/gfx/README.md` | no section |
+| `runtime/sqlite/README.md` | `sqliteObjects`, which holds its hashes to the vendored files |
+| `runtime/sqlite/LICENSE.md` | `licences`, in `quick` |
+
+`node tests/run.js ci-scope` fails when one more section has the glob, when a row
+names the document and is not listed as a reader, and when code names a document
+nobody reads. It does not see a listed section start to open the document through
+its own copy or listing, so whoever widens one that way moves it to the readers. A
+document there that `COPIED` does not name is treated as the source beside it is.
 
 **A listing is not a read.** Several rows name a directory because the section
 lists it. Such a row is selected when a file is added to that directory and not

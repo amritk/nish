@@ -599,29 +599,75 @@ export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/
 export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
 
 /**
- * The documents a section opens without reading them: it copies or lists the
- * whole directory the document is in, and looks at the code there alone. Each
- * is given with every section whose row has that directory's glob:
+ * The sections whose row has all of `src/`, and look at the code there alone:
  *
- * - `bench`, `cliChecks` and `stdPanics` copy `src/`, for a script that reads
- *   the `.ts` files of the copy;
- * - `classPrivate` lists `src/` at every depth, which looks at each entry, and
+ * - `bench`, `cliChecks` and `stdPanics` copy it, for a script that reads the
+ *   `.ts` files of the copy;
+ * - `classPrivate` lists it at every depth, which looks at each entry, and
  *   opens the `.ts` files;
- * - `runtimeChecks` compiles `src/` and reads some of its modules; its row is by
+ * - `runtimeChecks` compiles it and reads some of its modules; its row is by
  *   hand, and names the directory whole.
+ */
+const SRC_COPIES = ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"]
+
+/**
+ * The sections whose row has all of `runtime/`. `releaseChecks` packs it into a
+ * package and asks for its files by name; the others copy it beside a compiler
+ * they start, or build its C.
+ */
+const RUNTIME_COPIES = [
+  "fnref",
+  "gfx",
+  "outputKey",
+  "playground",
+  "releaseChecks",
+  "runCache",
+  "runtimeCache",
+  "runtimeChecks",
+  "sanitizers",
+  "sqliteObjects",
+  "stdRelativeImport",
+  "tlsRecordSizeLimit",
+  "wasmPages",
+]
+
+/**
+ * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES},
+ * for the same reasons, the scripts that read the `.ts` files of a copy, and
+ * `licences`, which looks for copied notices in the `.ts` files.
+ */
+const STD_COPIES = [...RUNTIME_COPIES, "bench", "cliChecks", "licences", "stdPanics", "wasmSymbols"]
+
+/**
+ * The documents among the sources that a section opens without reading them: it
+ * copies, packs or lists the whole directory the document is in. Each is given
+ * with that directory's `glob`, every section whose row has it (`sections`),
+ * and the sections that do read the document (`readers`), which an edit to it
+ * still runs.
  *
  * It holds for these sections and for that glob alone ({@link documentReaders}).
  * A row that names the document, or one more row with the glob, makes it a
- * document that is read, and a change to it then runs the whole suite;
- * `node tests/run.js ci-scope` fails on either, and on code that names it. It
- * cannot see one of these five start to open the document through its own copy
- * or listing: whoever widens one past the `.ts` files takes it off the list.
+ * document that is read as any file of its directory is; `node tests/run.js
+ * ci-scope` fails on either, and on code that names it. It cannot see one of
+ * the `sections` start to open the document through its own copy or listing:
+ * whoever widens one that way moves it to `readers`.
+ *
+ * A document of `src/`, `std/` or `runtime/` that is not here runs what a
+ * source beside it runs, with every link program that has no key.
  */
 export const COPIED = {
-  "src/README.md": {
-    glob: "src/**",
-    sections: ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"],
+  "src/README.md": { glob: "src/**", sections: SRC_COPIES, readers: [] },
+  "std/README.md": { glob: "std/**", sections: STD_COPIES, readers: [] },
+  "std/molecules/README.md": { glob: "std/**", sections: STD_COPIES, readers: [] },
+  "runtime/gfx/README.md": { glob: "runtime/**", sections: RUNTIME_COPIES, readers: [] },
+  // Its hashes of the two vendored files are held to the files.
+  "runtime/sqlite/README.md": {
+    glob: "runtime/**",
+    sections: RUNTIME_COPIES.filter((key) => key !== "sqliteObjects"),
+    readers: ["sqliteObjects"],
   },
+  // The notice THIRD_PARTY_NOTICES.md says the package carries.
+  "runtime/sqlite/LICENSE.md": { glob: "runtime/**", sections: RUNTIME_COPIES, readers: ["licences"] },
 }
 
 /**
@@ -1211,7 +1257,8 @@ const lessCopy = (key, row, file) => {
 /**
  * The sections whose row says they open a document. A row nobody traced, and
  * the one that names everything, are too wide to say so; one that has it in a
- * copy of its directory ({@link COPIED}) does not read it.
+ * copy of its directory ({@link COPIED}) does not read it, and one listed there
+ * as a reader does, whatever its row.
  *
  * @param {string} file the document
  * @param {ReturnType<typeof readTree>} tree the checkout
@@ -1222,12 +1269,24 @@ export const documentReaders = (file, tree) =>
     ? ["startup"]
     : tree.sections.filter((key) => {
         const row = tree.rows[key]
-        return row.traced !== false && row.everything !== true && readsFile(lessCopy(key, row, file), file)
+        return (
+          COPIED[file]?.readers.includes(key) ||
+          (row.traced !== false && row.everything !== true && readsFile(lessCopy(key, row, file), file))
+        )
       })
 
 /** Whether a file is a document no section opens; one inside a program is that program's. */
 const unreadDocument = (file, tree) =>
   matches(file, DOCUMENTS) && programOf(file, tree) === null && documentReaders(file, tree).length === 0
+
+/**
+ * The sections an edit to a document of {@link COPIED} runs, or null for a file
+ * that is none and for one some other section reads too.
+ */
+const copiedReaders = (file, tree) => {
+  const known = Object.hasOwn(COPIED, file) ? COPIED[file].readers : null
+  return known !== null && documentReaders(file, tree).every((key) => known.includes(key)) ? known : null
+}
 
 /**
  * What a change to the compiler runs: every golden case, and the sections that
@@ -1559,6 +1618,18 @@ const coreOf = (file, tree) => {
   return own
 }
 
+/** Each row less its entries that hold all of `src/` or `runtime/` or a directory of it, made once. */
+const nearRows = new WeakMap()
+const nearRow = (row) => {
+  let near = nearRows.get(row)
+  if (near === undefined) {
+    const wide = (glob) => /^(?:src|runtime)\/(?:.*\/)?\*\*$/.test(glob)
+    near = { ...row, files: row.files?.filter((glob) => !wide(glob)) }
+    nearRows.set(row, near)
+  }
+  return near
+}
+
 /**
  * The sections whose row names a file, less `selfHosting`. A row that holds
  * all of `src/` or `runtime/`, or a directory of it, only says that the
@@ -1570,9 +1641,7 @@ const readersOf = (file, tree) => {
   if (RUNTIME_AREAS.some((a) => a.core && matches(file, a.files))) {
     return []
   }
-  const wide = (glob) => /^(?:src|runtime)\/(?:.*\/)?\*\*$/.test(glob)
-  const near = (row) => ({ ...row, files: row.files?.filter((glob) => !wide(glob)) })
-  return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(near(tree.rows[key]), file))
+  return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(nearRow(tree.rows[key]), file))
 }
 
 /**
@@ -1707,6 +1776,12 @@ const relatedChecks = (files, tree) => {
     if (both.every((f) => unreadDocument(f, tree) && (!moved || matches(f, DOCUMENT_DIRS)))) {
       examples ||= matches(p, EXAMPLES_READS)
       pick(p, { sections: added.has(p) ? listersOf(p, old, tree, true) : [] })
+      continue
+    }
+    const copied = moved || added.has(p) ? null : copiedReaders(p, tree)
+    if (copied !== null) {
+      examples ||= matches(p, EXAMPLES_READS)
+      pick(p, { sections: copied })
       continue
     }
     if (moved) {
@@ -1932,7 +2007,7 @@ const comparesLinks = (paths, suite) =>
   !paths.some((p) => matches(p, KEY_JUDGES)) &&
   (suite.everything !== null || suite.links.length > 0 || compiledFrom(paths, LINK_SOURCES))
 
-/** Whether one of `paths` is in `globs`, less the documents there that nothing compiles or reads ({@link COPIED}). */
+/** Whether one of `paths` is in `globs`, less the documents there that nothing compiles ({@link COPIED}). */
 const compiledFrom = (paths, globs) => paths.some((p) => matches(p, globs) && !Object.hasOwn(COPIED, p))
 
 /** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
