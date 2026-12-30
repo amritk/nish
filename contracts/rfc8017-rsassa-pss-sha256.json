@@ -2323,15 +2323,15 @@
   "outOfScope": [
     {
       "name": "rsaSignPssSha256Into",
-      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which a ts-interface block refuses"
+      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\")"
     },
     {
       "name": "rsaSignPssSha256SaltedInto",
-      "reason": "the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which a ts-interface block refuses"
+      "reason": "the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is"
     },
     {
       "name": "RsaSignScratch",
-      "reason": "the reusable scratch of the two Into signers, a class and not a function"
+      "reason": "the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class a caller makes to pass to those two, which vector 0.8.1 does not emit"
     },
     {
       "name": "RSA_SIGN_MIN_BITS",

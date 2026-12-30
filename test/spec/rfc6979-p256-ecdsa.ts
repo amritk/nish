@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ae99165262e6b9462f686d7cb714d83d7346dbf7219f3f06ab5a442a0c0e461b
+// vector-contract-sha256: a81360261cb71c12a495be715e07344a8be63539227d3d9b5dbb2c9d76ad4c30
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -246,6 +246,167 @@ const clause_A_2_5_SHA256_SAMPLE = (t: Suite): boolean => t.eqStr("[A.2.5-SHA256
  *   and "test" (without the quotes), of length 48 and 32 bits, respectively.
  */
 const clause_A_2_5_SHA256_TEST = (t: Suite): boolean => t.eqStr("[A.2.5-SHA256-TEST] RFC 6979 A.2.5: With SHA-256, message = \"test\" (R-DETERMINISTIC, R-HMAC-H, R-HASH, R-SIG-PAIR, R-MESSAGES)", hexOrNull(plain_p256SignSha256(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("74657374"))), "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083");
+
+/**
+ * RFC 6979 A.2.5: the public key U = xG, uncompressed
+ *
+ * R-PUB — RFC 6979 §2.2, DEFINITION:
+ *   For ECDSA, the public key is the curve point: U = xG
+ */
+const clause_A_2_5_PUB = (t: Suite): boolean => t.eqStr("[A.2.5-PUB] RFC 6979 A.2.5: the public key U = xG, uncompressed (R-PUB)", hexOrNull(plain_p256PublicKey(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"))), "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299");
+
+/**
+ * A.2.5's SHA-256 signature of "sample" verifies under its public key
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ *
+ * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
+ *   The pair (r, s) is the signature.
+ */
+const clause_VERIFY_SHA256_SAMPLE = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-SAMPLE] A.2.5's SHA-256 signature of \"sample\" verifies under its public key (R-COMPAT, R-SIG-PAIR)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("73616d706c65"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
+
+/**
+ * A.2.5's SHA-256 signature of "test" verifies under its public key
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ *
+ * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
+ *   The pair (r, s) is the signature.
+ */
+const clause_VERIFY_SHA256_TEST = (t: Suite): boolean => t.eqBool("[VERIFY-SHA256-TEST] A.2.5's SHA-256 signature of \"test\" verifies under its public key (R-COMPAT, R-SIG-PAIR)", p256VerifySha256(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("74657374"), unhex("f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083")), true);
+
+/**
+ * A.2.5's key signs the SHA-256 digest of "sample"
+ *
+ * R-DETERMINISTIC — RFC 6979 §3, DEFINITION:
+ *   Deterministic (EC)DSA is the process of generating an (EC)DSA signature
+ *   over an input message m by using the standard (EC)DSA signature
+ *   generation process (discussed in the previous section), except that the
+ *   value k, instead of being randomly generated, is obtained through the
+ *   process described in this section.
+ *
+ * R-HMAC-H — RFC 6979 §3.1.1, DEFINITION:
+ *   Here, we use HMAC with the same hash function H as the one used to
+ *   process the input message prior to signature generation or verification.
+ *
+ * R-HASH — RFC 6979 §2.4, DEFINITION:
+ *   The message is first processed by H, yielding the value H(m), which is a
+ *   sequence of bits of length hlen.
+ *
+ * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
+ *   The pair (r, s) is the signature.
+ */
+const clause_DIGEST_SHA256_SAMPLE = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-SAMPLE] A.2.5's key signs the SHA-256 digest of \"sample\" (R-DETERMINISTIC, R-HMAC-H, R-HASH, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"))), "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+
+/**
+ * A.2.5's key signs the SHA-256 digest of "test"
+ *
+ * R-DETERMINISTIC — RFC 6979 §3, DEFINITION:
+ *   Deterministic (EC)DSA is the process of generating an (EC)DSA signature
+ *   over an input message m by using the standard (EC)DSA signature
+ *   generation process (discussed in the previous section), except that the
+ *   value k, instead of being randomly generated, is obtained through the
+ *   process described in this section.
+ *
+ * R-HMAC-H — RFC 6979 §3.1.1, DEFINITION:
+ *   Here, we use HMAC with the same hash function H as the one used to
+ *   process the input message prior to signature generation or verification.
+ *
+ * R-HASH — RFC 6979 §2.4, DEFINITION:
+ *   The message is first processed by H, yielding the value H(m), which is a
+ *   sequence of bits of length hlen.
+ *
+ * R-SIG-PAIR — RFC 6979 §2.4, DEFINITION:
+ *   The pair (r, s) is the signature.
+ */
+const clause_DIGEST_SHA256_TEST = (t: Suite): boolean => t.eqStr("[DIGEST-SHA256-TEST] A.2.5's key signs the SHA-256 digest of \"test\" (R-DETERMINISTIC, R-HMAC-H, R-HASH, R-SIG-PAIR)", hexOrNull(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"))), "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083");
+
+/**
+ * A.2.5's SHA-1 signature of "sample" verifies over its 20-octet digest
+ *
+ * R-EXPAND — RFC 6979 §2.3.2, DEFINITION:
+ *   otherwise, qlen-blen bits (of value zero) are added to the left of the
+ *   sequence (i.e., before the input bits in the sequence order).
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_DIGEST_SHA1_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA1-VERIFY] A.2.5's SHA-1 signature of \"sample\" verifies over its 20-octet digest (R-EXPAND, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("8151325dcdbae9e0ff95f9f9658432dbedfdb209"), unhex("61340c88c3aaebeb4f6d667f672ca9759a6ccaa9fa8811313039ee4a35471d326d7f147dac089441bb2e2fe8f7a3fa264b9c475098fdcf6e00d7c996e1b8b7eb")), true);
+
+/**
+ * A.2.5's SHA-224 signature of "sample" verifies over its 28-octet digest
+ *
+ * R-EXPAND — RFC 6979 §2.3.2, DEFINITION:
+ *   otherwise, qlen-blen bits (of value zero) are added to the left of the
+ *   sequence (i.e., before the input bits in the sequence order).
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_DIGEST_SHA224_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA224-VERIFY] A.2.5's SHA-224 signature of \"sample\" verifies over its 28-octet digest (R-EXPAND, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("9003e374bc726550c2c289447fd0533160f875709386dfa377bfd41c"), unhex("53b2fff5d1752b2c689df257c04c40a587fababb3f6fc2702f1343af7ca9aa3fb9afb64fdc03dc1a131c7d2386d11e349f070aa432a4acc918bea988bf75c74c")), true);
+
+/**
+ * A.2.5's SHA-256 signature of "sample" verifies over its 32-octet digest
+ *
+ * R-HASH — RFC 6979 §2.4, DEFINITION:
+ *   The message is first processed by H, yielding the value H(m), which is a
+ *   sequence of bits of length hlen.
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_DIGEST_SHA256_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA256-VERIFY] A.2.5's SHA-256 signature of \"sample\" verifies over its 32-octet digest (R-HASH, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")), true);
+
+/**
+ * A.2.5's SHA-384 signature of "sample" verifies over its 48-octet digest
+ *
+ * R-TRUNCATE — RFC 6979 §2.3.2, DEFINITION:
+ *   if qlen < blen, then the qlen leftmost bits are kept, and subsequent
+ *   bits are discarded;
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_DIGEST_SHA384_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA384-VERIFY] A.2.5's SHA-384 signature of \"sample\" verifies over its 48-octet digest (R-TRUNCATE, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("9a9083505bc92276aec4be312696ef7bf3bf603f4bbd381196a029f340585312313bca4a9b5b890efee42c77b1ee25fe"), unhex("0eafea039b20e9b42309fb1d89e213057cbf973dc0cfc8f129edddc800ef77194861f0491e6998b9455193e34e7b0d284ddd7149a74b95b9261f13abde940954")), true);
+
+/**
+ * A.2.5's SHA-512 signature of "sample" verifies over its 64-octet digest
+ *
+ * R-TRUNCATE — RFC 6979 §2.3.2, DEFINITION:
+ *   if qlen < blen, then the qlen leftmost bits are kept, and subsequent
+ *   bits are discarded;
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_DIGEST_SHA512_VERIFY = (t: Suite): boolean => t.eqBool("[DIGEST-SHA512-VERIFY] A.2.5's SHA-512 signature of \"sample\" verifies over its 64-octet digest (R-TRUNCATE, R-BITS2INT, R-COMPAT)", p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("39a5e04aaff7455d9850c605364f514c11324ce64016960d23d5dc57d3ffd8f49a739468ab8049bf18eef820cdb1ad6c9015f838556bc7fad4138b23fdf986c7"), unhex("8496a60b5e9b47c825488827e0495b0e3fa109ec4568fd3f8d1097678eb97f002362ab1adbe2b8adf9cb9edab740ea6049c028114f2460f96554f61fae3302fe")), true);
 
 /**
  * the public key of any private key is 65 octets and starts with the uncompressed-point octet 04; P-ROUNDTRIP holds the point itself
@@ -1513,6 +1674,16 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_A_2_5_SHA256_SAMPLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_2_5_SHA256_TEST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_A_2_5_PUB(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_SHA256_SAMPLE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_SHA256_TEST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA256_SAMPLE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA256_TEST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA1_VERIFY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA224_VERIFY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA256_VERIFY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA384_VERIFY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DIGEST_SHA512_VERIFY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PUB_FORM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PRIV_RANGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SIG_FORM(t) ? "1" : "0"}`;

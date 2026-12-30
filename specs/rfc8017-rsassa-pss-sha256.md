@@ -53,11 +53,11 @@ rsa_pss_saltlen:0` over "sample", and P-RAW-KNOWN is `openssl rsautl
 -sign -raw` over the 256 octets 00 to ff, also checked against a
 square-and-multiply in BigInt.
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, which a ts-interface block refuses
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet")
 
-Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, which a ts-interface block refuses
+Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is
 
-Out of scope: RsaSignScratch, the reusable scratch of the two Into signers, a class and not a function
+Out of scope: RsaSignScratch, the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class a caller makes to pass to those two, which vector 0.8.1 does not emit
 
 Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a property cannot call; every property reads a 2048-bit key, which is that minimum
 
@@ -201,7 +201,12 @@ of half the modulus's bits.
 RSASSA-PSS-VERIFY (Section 8.1.2), RSAES (Section 7), RSASSA-PKCS1-v1\_5
 (Section 8.2) and the ASN.1 of the algorithm identifiers (Appendix A.2) are
 nish/crypto/rsa's or not implemented. `rsaVerifyPssDer` is the check here,
-not a function under test.
+not a function under test. It takes the key's DER where `rsaVerifyPss` takes
+the class RsaPublicKey, which vector 0.8.1 declares with a
+`/* make rsaParsePublicKey(der: u8[]) */` but refuses in a property
+("a property cannot call rsaVerifyPss,
+which takes or returns an object"); `rsaVerifyPssDer` is that parse and
+then that function.
 
 Sections 5.2.1 and 8.1 ask for no defence against timing or faults in
 binding words. nish/crypto/rsa-sign computes with the secret values in

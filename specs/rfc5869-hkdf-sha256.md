@@ -224,11 +224,11 @@ Out of scope: hkdfExpandLabelSha256Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446
 
 Out of scope: hkdfExpandLabelSha384Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869
 
-Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its (out, at) is an `/* out hashLength */` write, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it returns void where an `/* out CAP */` write returns the end offset
+Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a `/* make new HkdfScratch() */`, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make ("`hkdfExtractInto(hash)` is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) */ or /* make new HkdfHash(key: u8[]) */"); an enum has none, and an `i32` in its place fails the signatures gate
 
-Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and its (out, at) is followed by the length and answers a boolean where an `/* out CAP */` write returns the end offset
+Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's
 
-Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its context is a `/* window */`, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), it returns void where an `/* out CAP */` write returns the end offset, and it is RFC 8446's Expand-Label, not a construction of RFC 5869
+Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's, and it is RFC 8446's Expand-Label, not a construction of RFC 5869
 
 Out of scope: hkdfExpandLabelSha256Held, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869
 
@@ -236,7 +236,7 @@ Out of scope: hkdfExpandLabelSha384Held, Expand-Label of a held Secret PRK, writ
 
 Out of scope: hkdfExpandLabelHeldInto, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869
 
-Out of scope: HkdfScratch, a class holding reusable buffers, not a function; the profile declares functions only
+Out of scope: HkdfScratch, a class holding reusable buffers, not a construction of RFC 5869: a caller makes one to pass to the three Into functions above, and vector 0.8.1 declares none of them
 
 # Test Vectors
 

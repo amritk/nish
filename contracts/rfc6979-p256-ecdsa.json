@@ -8,6 +8,11 @@
   },
   "sources": [
     {
+      "id": "rfc6979-p256-ecdsa",
+      "path": "../specs/rfc6979-p256-ecdsa.xml",
+      "sha256": "9459e2d2be1b5dba2d0aa7c0dc7b008cf2a12ee6a9e0c00e028447360ed660ad"
+    },
+    {
       "id": "rfc6979",
       "rfc": 6979,
       "file": "rfcs/rfc6979.txt",
@@ -271,6 +276,268 @@
             "label": "s"
           }
         ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A.2.5-PUB",
+      "title": "RFC 6979 A.2.5: the public key U = xG, uncompressed",
+      "covers": ["R-PUB"],
+      "source": {
+        "cite": {
+          "section": "A.2.5"
+        }
+      },
+      "call": "p256PublicKey",
+      "args": [
+        {
+          "hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+          "label": "x"
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "04",
+            "format": "SEC 1 Section 2.3.3 puts 04 before an uncompressed point"
+          },
+          {
+            "hex": "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6",
+            "label": "Ux"
+          },
+          {
+            "hex": "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
+            "label": "Uy"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-SHA256-SAMPLE",
+      "title": "A.2.5's SHA-256 signature of \"sample\" verifies under its public key",
+      "covers": ["R-COMPAT", "R-SIG-PAIR"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), b\"sample\", ec.ECDSA(H.SHA256())) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256VerifySha256",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "ascii": "sample"
+        },
+        {
+          "hex": "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-SHA256-TEST",
+      "title": "A.2.5's SHA-256 signature of \"test\" verifies under its public key",
+      "covers": ["R-COMPAT", "R-SIG-PAIR"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), b\"test\", ec.ECDSA(H.SHA256())) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256VerifySha256",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "ascii": "test"
+        },
+        {
+          "hex": "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA256-SAMPLE",
+      "title": "A.2.5's key signs the SHA-256 digest of \"sample\"",
+      "covers": ["R-DETERMINISTIC", "R-HMAC-H", "R-HASH", "R-SIG-PAIR"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; print(\"\".join(\"%064x\" % i for i in u.decode_dss_signature(ec.derive_private_key(int.from_bytes(bytes.fromhex(\"c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721\")), ec.SECP256R1()).sign(bytes.fromhex(\"af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf\"), ec.ECDSA(u.Prehashed(H.SHA256()), deterministic_signing=True)))))'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Sign",
+      "args": [
+        {
+          "hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+        },
+        {
+          "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+        }
+      ],
+      "expect": {
+        "hex": "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA256-TEST",
+      "title": "A.2.5's key signs the SHA-256 digest of \"test\"",
+      "covers": ["R-DETERMINISTIC", "R-HMAC-H", "R-HASH", "R-SIG-PAIR"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; print(\"\".join(\"%064x\" % i for i in u.decode_dss_signature(ec.derive_private_key(int.from_bytes(bytes.fromhex(\"c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721\")), ec.SECP256R1()).sign(bytes.fromhex(\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\"), ec.ECDSA(u.Prehashed(H.SHA256()), deterministic_signing=True)))))'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Sign",
+      "args": [
+        {
+          "hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+        },
+        {
+          "hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        }
+      ],
+      "expect": {
+        "hex": "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA1-VERIFY",
+      "title": "A.2.5's SHA-1 signature of \"sample\" verifies over its 20-octet digest",
+      "covers": ["R-EXPAND", "R-BITS2INT", "R-COMPAT"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"61340c88c3aaebeb4f6d667f672ca9759a6ccaa9fa8811313039ee4a35471d326d7f147dac089441bb2e2fe8f7a3fa264b9c475098fdcf6e00d7c996e1b8b7eb\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), bytes.fromhex(\"8151325dcdbae9e0ff95f9f9658432dbedfdb209\"), ec.ECDSA(u.Prehashed(H.SHA1()))) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Verify",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "hex": "8151325dcdbae9e0ff95f9f9658432dbedfdb209"
+        },
+        {
+          "hex": "61340c88c3aaebeb4f6d667f672ca9759a6ccaa9fa8811313039ee4a35471d326d7f147dac089441bb2e2fe8f7a3fa264b9c475098fdcf6e00d7c996e1b8b7eb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA224-VERIFY",
+      "title": "A.2.5's SHA-224 signature of \"sample\" verifies over its 28-octet digest",
+      "covers": ["R-EXPAND", "R-BITS2INT", "R-COMPAT"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"53b2fff5d1752b2c689df257c04c40a587fababb3f6fc2702f1343af7ca9aa3fb9afb64fdc03dc1a131c7d2386d11e349f070aa432a4acc918bea988bf75c74c\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), bytes.fromhex(\"9003e374bc726550c2c289447fd0533160f875709386dfa377bfd41c\"), ec.ECDSA(u.Prehashed(H.SHA224()))) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Verify",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "hex": "9003e374bc726550c2c289447fd0533160f875709386dfa377bfd41c"
+        },
+        {
+          "hex": "53b2fff5d1752b2c689df257c04c40a587fababb3f6fc2702f1343af7ca9aa3fb9afb64fdc03dc1a131c7d2386d11e349f070aa432a4acc918bea988bf75c74c"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA256-VERIFY",
+      "title": "A.2.5's SHA-256 signature of \"sample\" verifies over its 32-octet digest",
+      "covers": ["R-HASH", "R-BITS2INT", "R-COMPAT"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), bytes.fromhex(\"af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf\"), ec.ECDSA(u.Prehashed(H.SHA256()))) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Verify",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+        },
+        {
+          "hex": "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA384-VERIFY",
+      "title": "A.2.5's SHA-384 signature of \"sample\" verifies over its 48-octet digest",
+      "covers": ["R-TRUNCATE", "R-BITS2INT", "R-COMPAT"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"0eafea039b20e9b42309fb1d89e213057cbf973dc0cfc8f129edddc800ef77194861f0491e6998b9455193e34e7b0d284ddd7149a74b95b9261f13abde940954\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), bytes.fromhex(\"9a9083505bc92276aec4be312696ef7bf3bf603f4bbd381196a029f340585312313bca4a9b5b890efee42c77b1ee25fe\"), ec.ECDSA(u.Prehashed(H.SHA384()))) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Verify",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "hex": "9a9083505bc92276aec4be312696ef7bf3bf603f4bbd381196a029f340585312313bca4a9b5b890efee42c77b1ee25fe"
+        },
+        {
+          "hex": "0eafea039b20e9b42309fb1d89e213057cbf973dc0cfc8f129edddc800ef77194861f0491e6998b9455193e34e7b0d284ddd7149a74b95b9261f13abde940954"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGEST-SHA512-VERIFY",
+      "title": "A.2.5's SHA-512 signature of \"sample\" verifies over its 64-octet digest",
+      "covers": ["R-TRUNCATE", "R-BITS2INT", "R-COMPAT"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec, utils as u; from cryptography.hazmat.primitives import hashes as H; s = bytes.fromhex(\"8496a60b5e9b47c825488827e0495b0e3fa109ec4568fd3f8d1097678eb97f002362ab1adbe2b8adf9cb9edab740ea6049c028114f2460f96554f61fae3302fe\"); print(str(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(\"0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299\")).verify(u.encode_dss_signature(int.from_bytes(s[:32]), int.from_bytes(s[32:])), bytes.fromhex(\"39a5e04aaff7455d9850c605364f514c11324ce64016960d23d5dc57d3ffd8f49a739468ab8049bf18eef820cdb1ad6c9015f838556bc7fad4138b23fdf986c7\"), ec.ECDSA(u.Prehashed(H.SHA512()))) is None).lower())'"
+      },
+      "section": "12",
+      "sectionSource": "rfc6979-p256-ecdsa",
+      "call": "p256Verify",
+      "args": [
+        {
+          "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        },
+        {
+          "hex": "39a5e04aaff7455d9850c605364f514c11324ce64016960d23d5dc57d3ffd8f49a739468ab8049bf18eef820cdb1ad6c9015f838556bc7fad4138b23fdf986c7"
+        },
+        {
+          "hex": "8496a60b5e9b47c825488827e0495b0e3fa109ec4568fd3f8d1097678eb97f002362ab1adbe2b8adf9cb9edab740ea6049c028114f2460f96554f61fae3302fe"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
@@ -1719,11 +1986,11 @@
     },
     {
       "name": "p256SignSha256Into",
-      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its message is a (msg, off, len) /* window */ and its (out, at) an /* out 64 */ write, but its first parameter is the class P256SignScratch, which vector 0.7.0 refuses in a ts-interface block (\"P256SignScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it answers a boolean where an /* out CAP */ write returns the end offset"
+      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its first parameter is the class P256SignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"p256SignSha256Into: a class argument or result beside a Secret or a window is not emitted yet\")"
     },
     {
       "name": "P256SignScratch",
-      "reason": "the reusable scratch of p256SignSha256Into, a class and not a function"
+      "reason": "the reusable scratch of p256SignSha256Into, a class a caller makes to pass to that function, which vector 0.8.1 does not emit"
     },
     {
       "name": "P256_SCALAR_SIZE",
