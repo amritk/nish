@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "b5133a7e103f0825ccec0353898d555a7cda77cf77be3e62ad6b1423678560f4"
+      "sha256": "a01e9c8546522bc3f800d542106a6b1c725da581dd30c6fbcc722097a09a9c12"
     },
     {
       "id": "rfc6979",
@@ -3391,6 +3391,77 @@
     },
     {
       "kind": "property",
+      "id": "P-EDGE-SUM",
+      "title": "over a digest of zeros, the signature whose r and s are both the public key's x verifies: the point the verifier computes is the key itself, here one whose y is 1 in Montgomery form; it is invalid once a bit of the digest flips",
+      "covers": ["R-COMPAT"],
+      "forall": [
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "049cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6fffffffe00000003fffffffd0000000200000001fffffffe0000000300000000"
+                  },
+                  {
+                    "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  {
+                    "hex": "9cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd69cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "049cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6fffffffe00000003fffffffd0000000200000001fffffffe0000000300000000"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "9cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd69cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
       "id": "P-PUB-OCTET",
       "title": "a public key of 65 octets whose first octet is not 04 is invalid",
       "covers": ["R-PUB", "R-COMPAT"],
@@ -3912,7 +3983,7 @@
     {
       "file": "std/crypto/p256.ts",
       "line": 2039,
-      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+      "reason": "Equivalent only for the exports this contract tests, which read 8 limbs. p256SignSha256Into requires exactly 8 and refuses every scratch, so tests/link/crypto_p256 and crypto_p256_scratch fail."
     },
     {
       "file": "std/crypto/p256.ts",
@@ -4207,7 +4278,7 @@
     {
       "file": "std/crypto/p256.ts",
       "line": 3834,
-      "reason": "Equivalent for the exports this contract tests: they pass a new point, which is already the identity. Only a second pass after an r or s of 0 would not."
+      "reason": "Equivalent only for the exports this contract tests, which pass a new point, already the identity. A second p256SignSha256Into on one scratch needs this line: without it tests/link/crypto_p256 and crypto_p256_scratch fail."
     },
     {
       "file": "std/crypto/p256.ts",
@@ -4433,11 +4504,6 @@
       "file": "std/crypto/p256.ts",
       "line": 4485,
       "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
-    },
-    {
-      "file": "std/crypto/p256.ts",
-      "line": 4495,
-      "reason": "Not equivalent, and out of a vector's reach: a sum at infinity still fails, because its x is 0 and r is not, so only a valid signature whose Z has limbs of 0 or 1 alone shows it, about once in 2^248."
     }
   ]
 }

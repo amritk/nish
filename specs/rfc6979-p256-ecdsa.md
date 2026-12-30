@@ -310,6 +310,12 @@ forall (d: u8[] /* 32..32 */) =>
 ~~~
 
 ~~~ ts-property
+// P-EDGE-SUM covers R-COMPAT — over a digest of zeros, the signature whose r and s are both the public key's x verifies: the point the verifier computes is the key itself, here one whose y is 1 in Montgomery form; it is invalid once a bit of the digest flips
+forall (bit: i32 /* 0..255 */) =>
+  p256Verify([04 9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6 ff ff ff fe 00 00 00 03 ff ff ff fd 00 00 00 02 00 00 00 01 ff ff ff fe 00 00 00 03 00 00 00 00], [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], [9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6 9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6]) === true && p256Verify([04 9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6 ff ff ff fe 00 00 00 03 ff ff ff fd 00 00 00 02 00 00 00 01 ff ff ff fe 00 00 00 03 00 00 00 00], flipBit([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], bit), [9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6 9c bc c8 ca c3 71 c3 e2 de ba 79 94 e4 43 d6 9d 4b 8d 33 fd e8 29 1f 7e 02 bf 2b 0b c5 56 0b d6]) === false
+~~~
+
+~~~ ts-property
 // P-PUB-OCTET covers R-PUB, R-COMPAT — a public key of 65 octets whose first octet is not 04 is invalid
 forall (x: u8[] /* 32..32 */, msg: u8[] /* 0..40 */, bit: i32 /* 0..7 */) =>
   p256VerifySha256(flipBit(unwrap(p256PublicKey(x)), bit), msg, unwrap(p256SignSha256(x, msg))) === false

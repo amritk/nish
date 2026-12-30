@@ -228,7 +228,7 @@
     {
       "file": "std/crypto/p256.ts",
       "line": 2039,
-      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+      "reason": "Equivalent only for the exports this contract tests, which read 8 limbs. p256SignSha256Into requires exactly 8 and refuses every scratch, so tests/link/crypto_p256 and crypto_p256_scratch fail."
     },
     {
       "file": "std/crypto/p256.ts",
@@ -523,7 +523,7 @@
     {
       "file": "std/crypto/p256.ts",
       "line": 3834,
-      "reason": "Equivalent for the exports this contract tests: they pass a new point, which is already the identity. Only a second pass after an r or s of 0 would not."
+      "reason": "Equivalent only for the exports this contract tests, which pass a new point, already the identity. A second p256SignSha256Into on one scratch needs this line: without it tests/link/crypto_p256 and crypto_p256_scratch fail."
     },
     {
       "file": "std/crypto/p256.ts",
@@ -749,11 +749,6 @@
       "file": "std/crypto/p256.ts",
       "line": 4485,
       "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
-    },
-    {
-      "file": "std/crypto/p256.ts",
-      "line": 4495,
-      "reason": "Not equivalent, and out of a vector's reach: a sum at infinity still fails, because its x is 0 and r is not, so only a valid signature whose Z has limbs of 0 or 1 alone shows it, about once in 2^248."
     }
   ]
 }

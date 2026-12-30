@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 563567035fefae6f198dfe743f1d80179a3899a0b54e019c9c8a5b165b835ea0
+// vector-contract-sha256: 2814d844914750e7f3c127fd660aa95f07b74bd402a2594a4904e8503f4b185f
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -1878,6 +1878,25 @@ const clause_P_EDGE_LIMB = (t: Suite): boolean => {
 };
 
 /**
+ * over a digest of zeros, the signature whose r and s are both the public key's x verifies: the point the verifier computes is the key itself, here one whose y is 1 in Montgomery form; it is invalid once a bit of the digest flips
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_EDGE_SUM = (t: Suite): boolean => {
+  const table_bit: i32[] = [242, 0, 1, 254, 255, 247, 167, 158, 4, 13, 5, 7, 252, 248, 216, 250, 203, 243, 253, 55, 57, 162, 165, 246, 8, 10, 45, 11, 54];
+  for (let i: i32 = 0; i < 29 && i < table_bit.length; i += 1) {
+    const r_bit: i32 = table_bit[i];
+    const v_bit: i32 = r_bit;
+    const holds: boolean = ((p256Verify(unhex("049cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6fffffffe00000003fffffffd0000000200000001fffffffe0000000300000000"), unhex("0000000000000000000000000000000000000000000000000000000000000000"), unhex("9cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd69cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6")) === true) && (p256Verify(unhex("049cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6fffffffe00000003fffffffd0000000200000001fffffffe0000000300000000"), flipBit(unhex("0000000000000000000000000000000000000000000000000000000000000000"), v_bit), unhex("9cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd69cbcc8cac371c3e2deba7994e443d69d4b8d33fde8291f7e02bf2b0bc5560bd6")) === false));
+    if (!holds) {
+      return t.fail("[P-EDGE-SUM] over a digest of zeros, the signature whose r and s are both the public key's x verifies: the point the verifier computes is the key itself, here one whose y is 1 in Montgomery form; it is invalid once a bit of the digest flips (R-COMPAT)", `sample ${i + 1} of 29 (bit = ${v_bit}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-EDGE-SUM] over a digest of zeros, the signature whose r and s are both the public key's x verifies: the point the verifier computes is the key itself, here one whose y is 1 in Montgomery form; it is invalid once a bit of the digest flips (R-COMPAT) — 29 samples");
+};
+
+/**
  * a public key of 65 octets whose first octet is not 04 is invalid
  *
  * R-PUB — RFC 6979 §2.2, DEFINITION:
@@ -2065,6 +2084,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EDGE_CARRY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_POINT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_LIMB(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_EDGE_SUM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PUB_OCTET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RANGE_HIGH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RETRY(t) ? "1" : "0"}`;
