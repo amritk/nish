@@ -1,0 +1,5 @@
+{
+  "name": "rust-static-library",
+  "private": true,
+  "nish": { "link": { "staticLibraries": ["build/libring.a"] } }
+}

@@ -1,0 +1,1 @@
+countDigits(digits: integer<0, 9>[]): number: not declared; C cannot spell one of its types.
