@@ -19684,9 +19684,9 @@ function base64StdPadEncodeInto(data: u8[], start: i32, length: i32, out: u8[], 
   local +0:9 textLength: i32 (const)
   callee +4:10 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
 function base64StdPadDecodedLength(text: u8[], start: i32, length: i32): i32 -> @nish.base64StdPadDecodedLength [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
-  calls: nish.base64StdPadSextetOf nish_panic
+  calls: nish.base64StdPadSextetOf
   pointer text: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 before: i32 (const)

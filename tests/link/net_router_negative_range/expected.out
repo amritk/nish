@@ -1,1 +1,7 @@
 a range inside its buffer answers route 0
+a target range one byte past its buffer is not found: true
+a target range that starts before it is not found: true
+a target range that ends before it starts is not found: true
+a method range one byte past its buffer is not found: true
+a method range that starts before it is not found: true
+and the next range inside answers route 0

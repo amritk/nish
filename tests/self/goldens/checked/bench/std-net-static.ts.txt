@@ -2453,7 +2453,7 @@ function HttpHandler.constructor(this: HttpHandler, limits: HandlerLimits, liste
   calls: nish.HandlerQueue.constructor nish.Http1Server.constructor nish.JsonWriter.constructor nish.handlerAdd nish.handlerBytes nish.handlerCheckLimits nish.handlerDecoder nish.handlerFlags nish.handlerInts nish.handlerProbeLength nish.httpFieldBytes nish_alloc_struct nish_poll_add nish_poll_create
   pointer this: size=376 writesThrough=true captured=false
   pointer limits: size=48 writesThrough=false captured=false passedTo=nish.handlerCheckLimits#0
-  pointer router: size=192 writesThrough=true captured=true
+  pointer router: size=200 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:5 handlerCheckLimits -> @nish.handlerCheckLimits
   callee +2:20 handlerDecoder -> @nish.handlerDecoder
@@ -2542,7 +2542,7 @@ function HttpHandler.deferSends(this: HttpHandler): void -> @nish.HttpHandler.de
   pointer this: size=376 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HttpHandler.drain(this: HttpHandler): void -> @nish.HttpHandler.drain [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Server.holds nish.Http1Server.resting nish.Http1Server.tryConnection nish.HttpHandler.closeSlot nish.HttpHandler.owesOutput nish_poll_remove
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.owesOutput#0 nish.HttpHandler.closeSlot#0
@@ -2560,7 +2560,7 @@ function HttpHandler.drain(this: HttpHandler): void -> @nish.HttpHandler.drain [
   local +14:15 conn: Http1Connection | null (const)
   callee +14:46 Http1Server.tryConnection -> @nish.Http1Server.tryConnection
 function HttpHandler.owesOutput(this: HttpHandler, slot: i32): boolean -> @nish.HttpHandler.owesOutput [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Server.tryConnection
   escaping: slot
   calls: nish.Http1Connection.wantsWrite nish.Http1Server.tryConnection
@@ -2653,7 +2653,7 @@ function HttpHandler.owable(this: HttpHandler, slot: i32, conn: Http1Connection)
   escaping: slot
   calls: nish.Http1Connection.wantsWrite nish.HttpHandler.currentOf nish.HttpHandler.requestAt nish.HttpHandler.roomy
   pointer this: size=376 writesThrough=false captured=false passedTo=nish.HttpHandler.requestAt#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.roomy#0
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.HttpHandler.roomy#1
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.HttpHandler.roomy#1
   stackSites=0 stackLocals=0
   local +0:11 r: HttpRequest | null (const)
   callee +0:35 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
@@ -2764,7 +2764,7 @@ function HttpHandler.settle(this: HttpHandler, slot: i32, conn: Http1Connection)
   escaping: slot
   calls: nish.Http1Connection.wantsWrite nish.Http1Server.fd nish.Http1Server.flush nish.Http1Server.rearm nish.HttpHandler.closeSlot nish.HttpHandler.currentOf nish.HttpHandler.enqueue nish.HttpHandler.requestAt nish.HttpHandler.roomy nish.handlerLater nish_poll_modify
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.closeSlot#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.closeSlot#0 nish.HttpHandler.requestAt#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.roomy#0 nish.HttpHandler.enqueue#0
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.wantsWrite#0 nish.HttpHandler.roomy#1
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.wantsWrite#0 nish.HttpHandler.roomy#1
   stackSites=0 stackLocals=0
   callee -3:9 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +0:19 handlerLater -> @nish.handlerLater
@@ -2784,7 +2784,7 @@ function HttpHandler.settle(this: HttpHandler, slot: i32, conn: Http1Connection)
 function HttpHandler.roomy(this: HttpHandler, conn: Http1Connection): boolean -> @nish.HttpHandler.roomy [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=376 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpHandler.begin(this: HttpHandler, slot: i32, conn: Http1Connection): void -> @nish.HttpHandler.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -2792,7 +2792,7 @@ function HttpHandler.begin(this: HttpHandler, slot: i32, conn: Http1Connection):
   escaping: slot
   calls: nish.HttpHandler.closeSlot nish.HttpHandler.obtain nish.HttpHandler.route nish.handlerBytes nish.handlerGrown nish.handlerInts nish.handlerSpanSlot nish.tryCopyBytes nish_array_grow
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.obtain#0 nish.HttpHandler.closeSlot#0 nish.HttpHandler.route#0
-  pointer conn: size=312 writesThrough=true captured=false
+  pointer conn: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 current: i32[] (const)
   local -8:11 slotGen: i32[] (const)
@@ -2834,7 +2834,7 @@ function HttpHandler.gather(this: HttpHandler, slot: i32, conn: Http1Connection)
   escaping: slot
   calls: nish.HttpHandler.closeSlot nish.HttpHandler.currentOf nish.HttpHandler.requestAt nish.handlerAdd nish.handlerBytes nish.handlerGrown nish.tryCopyBytes
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.requestAt#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.closeSlot#0 nish.HttpHandler.closeSlot#0
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -18:11 r: HttpRequest | null (const)
   callee -18:35 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
@@ -2855,7 +2855,7 @@ function HttpHandler.whole(this: HttpHandler, slot: i32, conn: Http1Connection):
   escaping: slot
   calls: nish.HttpHandler.currentOf nish.HttpHandler.decode nish.HttpHandler.enqueue nish.HttpHandler.requestAt nish.HttpHandler.roomy
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.requestAt#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.decode#0 nish.HttpHandler.roomy#0 nish.HttpHandler.enqueue#0
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.HttpHandler.roomy#1
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.HttpHandler.roomy#1
   stackSites=0 stackLocals=0
   local -8:11 r: HttpRequest | null (const)
   callee -8:35 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
@@ -2931,7 +2931,7 @@ function HttpHandler.resume(this: HttpHandler, slot: i32, conn: Http1Connection)
   escaping: slot
   calls: nish.HttpHandler.currentOf nish.HttpHandler.finish nish.HttpHandler.pushPending nish.HttpHandler.requestAt
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.requestAt#0 nish.HttpHandler.currentOf#0 nish.HttpHandler.pushPending#0 nish.HttpHandler.finish#0
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.HttpHandler.pushPending#2 nish.HttpHandler.finish#2
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.HttpHandler.pushPending#2 nish.HttpHandler.finish#2
   stackSites=0 stackLocals=0
   local +0:11 r: HttpRequest | null (const)
   callee +0:35 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
@@ -2944,7 +2944,7 @@ function HttpHandler.pushPending(this: HttpHandler, r: HttpRequest, conn: Http1C
   calls: nish.HandlerWaiting.firstLength nish.HandlerWaiting.sent nish.Http1Connection.write
   pointer this: size=376 writesThrough=false captured=false
   pointer r: size=168 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0
   stackSites=0 stackLocals=0
   local +0:11 waiting: HandlerWaiting (const)
   local +1:9 block: HandlerBlock | null (let)
@@ -2959,7 +2959,7 @@ function HttpHandler.finish(this: HttpHandler, r: HttpRequest, conn: Http1Connec
   calls: nish.Http1Connection.end nish.HttpHandler.release
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.release#0
   pointer r: size=168 writesThrough=true captured=false passedTo=nish.HttpHandler.release#1
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.end#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.end#0
   stackSites=0 stackLocals=0
   callee +5:9 Http1Connection.end -> @nish.Http1Connection.end
   local +8:11 current: i32[] (const)
@@ -3136,7 +3136,7 @@ function HttpHandler.field(this: HttpHandler, r: HttpRequest, name: u8[], value:
   stackSites=0 stackLocals=0
   local -5:11 at: i32 (const)
 function HttpHandler.hungUp(this: HttpHandler, r: HttpRequest): boolean -> @nish.HttpHandler.hungUp [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Server.tryConnection
   calls: nish.Http1Connection.ended nish.Http1Server.tryConnection nish.HttpHandler.live
   pointer this: size=376 writesThrough=false captured=false passedTo=nish.HttpHandler.live#0
@@ -3252,7 +3252,7 @@ function HttpHandler.writeCore(this: HttpHandler, r: HttpRequest, buf: u8[], off
   callee +0:22 HttpHandler.put -> @nish.HttpHandler.put
   callee +2:7 HttpHandler.drive -> @nish.HttpHandler.drive
 function HttpHandler.put(this: HttpHandler, r: HttpRequest, buf: u8[], off: i32, len: i32): i32 -> @nish.HttpHandler.put [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.refused
   escaping: len off
   calls: nish.HandlerWaiting.append nish.Http1Connection.write nish.Http1Server.tryConnection nish.HttpHandler.abandon nish.HttpHandler.live nish.HttpHandler.refused nish.handlerAdd nish.handlerOutside nish.handlerSub nish_str_concat nish_str_from_i32
@@ -3659,7 +3659,7 @@ function openHttpHandler(limits: HandlerLimits, listener: i32, router: Router): 
   escaping: listener
   calls: nish.HttpHandler.constructor nish.handlerLimitsFault nish_alloc_struct nish_poll_create nish_str_concat nish_str_from_i32
   pointer limits: size=48 writesThrough=false captured=false passedTo=nish.handlerLimitsFault#0 nish.HttpHandler.constructor#1
-  pointer router: size=192 writesThrough=true captured=true passedTo=nish.HttpHandler.constructor#3
+  pointer router: size=200 writesThrough=true captured=true passedTo=nish.HttpHandler.constructor#3
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 handlerLimitsFault -> @nish.handlerLimitsFault
@@ -6662,6 +6662,7 @@ import httpDateWrite from "nish/net/http-fields" -> function @nish.httpDateWrite
 import TLS_RECORD_DONE from "nish/net/tls/record-server" -> const TLS_RECORD_DONE
 import TLS_RECORD_STATE_OPEN from "nish/net/tls/record-server" -> const TLS_RECORD_STATE_OPEN
 import TLS_RECORD_WANT_WRITE from "nish/net/tls/record-server" -> const TLS_RECORD_WANT_WRITE
+import TLS_TCP_POOL_FULL from "nish/net/tls-tcp" -> const TLS_TCP_POOL_FULL
 import TlsTcpServer from "nish/net/tls-tcp" -> struct TlsTcpServer
 import any from "nish:simd" -> builtin any
 import loadU8x16 from "nish:simd" -> builtin loadU8x16
@@ -6743,7 +6744,7 @@ struct Http1OutputPool (class) size=24 align=8 exported
   constructor -> @nish.Http1OutputPool.constructor
   method take -> @nish.Http1OutputPool.take
   method give -> @nish.Http1OutputPool.give
-struct Http1Connection (class) size=312 align=8 exported
+struct Http1Connection (class) size=320 align=8 exported
   field parser: Http1Parser index=0 offset=0
   field output: u8[] index=1 offset=8
   field noOutput: u8[] index=2 offset=16
@@ -6803,7 +6804,9 @@ struct Http1Connection (class) size=312 align=8 exported
   field headCopies: i64 index=56 offset=288 initialized
   field spareHead: u8[] index=57 offset=296
   field spareSpans: i32[] index=58 offset=304
+  field fault: string index=59 offset=312
   constructor -> @nish.Http1Connection.constructor
+  method whyRefused -> @nish.Http1Connection.whyRefused
   method restart -> @nish.Http1Connection.restart
   method lendParsed -> @nish.Http1Connection.lendParsed
   method unlendParsed -> @nish.Http1Connection.unlendParsed
@@ -6887,6 +6890,7 @@ struct Http1Server (class) size=168 align=8 exported
   field expireScans: i32 index=20 offset=152 initialized
   field ticked: i64 index=21 offset=160 initialized
   constructor -> @nish.Http1Server.constructor
+  method whyRefused -> @nish.Http1Server.whyRefused
   method build -> @nish.Http1Server.build
   method size -> @nish.Http1Server.size
   method busy -> @nish.Http1Server.busy
@@ -6926,6 +6930,7 @@ struct Http1TlsServer (class) size=88 align=8 exported
   field expireAfter: i64 index=9 offset=72 initialized
   field expireScans: i32 index=10 offset=80 initialized
   constructor -> @nish.Http1TlsServer.constructor
+  method whyRefused -> @nish.Http1TlsServer.whyRefused
   method build -> @nish.Http1TlsServer.build
   method make -> @nish.Http1TlsServer.make
   method size -> @nish.Http1TlsServer.size
@@ -7033,13 +7038,6 @@ function http1ServerConfigFault(config: Http1Config): string -> @nish.http1Serve
   callee +32:13 http1ServerCapFault -> @nish.http1ServerCapFault
   callee +35:13 http1ServerCapFault -> @nish.http1ServerCapFault
   callee +45:13 http1ServerCapFault -> @nish.http1ServerCapFault
-function http1ServerCheckCap(config: Http1Config): void -> @nish.http1ServerCheckCap
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.http1ServerConfigFault nish_arena_mark nish_arena_release nish_panic
-  pointer config: size=48 writesThrough=false captured=false passedTo=nish.http1ServerConfigFault#0
-  stackSites=0 stackLocals=0
-  local +0:9 fault: string (const)
-  callee +0:25 http1ServerConfigFault -> @nish.http1ServerConfigFault
 function http1ServerBytes(n: i32): u8[] -> @nish.http1ServerBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -7157,7 +7155,7 @@ function http1ConfigCopy(config: Http1Config): Http1Config -> @nish.http1ConfigC
   stackSites=0 stackLocals=0
   local +0:9 kept: Http1Config (const)
 function http1ConnectionChecked(config: Http1Config, date: HttpDate | null): Result<Http1Connection, string> -> @nish.http1ConnectionChecked [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Http1Connection.constructor
   calls: nish.Http1Connection.constructor nish.http1ConfigCopy nish.http1ServerConfigFault nish_alloc_struct
   pointer config: size=48 writesThrough=false captured=false passedTo=nish.http1ConfigCopy#0 nish.http1ServerConfigFault#0 nish.Http1Connection.constructor#1
@@ -7222,26 +7220,30 @@ function Http1OutputPool.give(this: Http1OutputPool, buf: u8[]): void -> @nish.H
   pointer buf: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Http1Connection.constructor(this: Http1Connection, config: Http1Config, date: HttpDate | null): void -> @nish.Http1Connection.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Http1Connection.restart
   escaping: config date
-  calls: nish.Http1Connection.restart nish.Http1Parser.constructor nish.HttpDate.constructor nish.http1ServerCheckCap nish_alloc_struct
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.restart#0
-  pointer config: size=48 writesThrough=true captured=true passedTo=nish.http1ServerCheckCap#0
+  calls: nish.Http1Connection.restart nish.Http1Parser.constructor nish.HttpDate.constructor nish.http1ServerConfigFault nish_alloc_struct
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.restart#0
+  pointer config: size=48 writesThrough=true captured=true passedTo=nish.http1ServerConfigFault#0
   pointer date: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee +0:5 http1ServerCheckCap -> @nish.http1ServerCheckCap
+  callee +0:18 http1ServerConfigFault -> @nish.http1ServerConfigFault
   callee +4:19 new Http1Parser -> @nish.Http1Parser.constructor
   callee +5:25 new HttpDate -> @nish.HttpDate.constructor
-  local +26:9 limit: i64 (let)
-  local +27:11 head: i64 (const)
-  local +28:11 line: i64 (const)
-  callee +36:5 Http1Connection.restart -> @nish.Http1Connection.restart
+  local +27:9 limit: i64 (let)
+  local +28:11 head: i64 (const)
+  local +29:11 line: i64 (const)
+  callee +37:5 Http1Connection.restart -> @nish.Http1Connection.restart
+function Http1Connection.whyRefused(this: Http1Connection): string -> @nish.Http1Connection.whyRefused [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=320 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function Http1Connection.restart(this: Http1Connection): void -> @nish.Http1Connection.restart [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1Connection.park nish.Http1Connection.release nish.Http1Parser.restart nish.WsDecoder.reset
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.release#0 nish.Http1Connection.park#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.release#0 nish.Http1Connection.park#0
   stackSites=0 stackLocals=0
   callee +5:5 Http1Parser.restart -> @nish.Http1Parser.restart
   local +6:11 ws: WsDecoder | null (const)
@@ -7252,7 +7254,7 @@ function Http1Connection.lendParsed(this: Http1Connection, head: u8[], spans: i3
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: head spans
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   pointer head: size=0 writesThrough=true captured=true
   pointer spans: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -7260,7 +7262,7 @@ function Http1Connection.unlendParsed(this: Http1Connection): boolean -> @nish.H
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Connection.park
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.park#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.park#0
   stackSites=0 stackLocals=0
   local -1:11 held: boolean (const)
   callee +3:5 Http1Connection.park -> @nish.Http1Connection.park
@@ -7268,7 +7270,7 @@ function Http1Connection.park(this: Http1Connection): void -> @nish.Http1Connect
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1OutputPool.give nish.Http1Parser.resting
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -8:11 inputs: Http1OutputPool | null (const)
   local -7:11 heads: Http1OutputPool | null (const)
@@ -7280,7 +7282,7 @@ function Http1Connection.unpark(this: Http1Connection): void -> @nish.Http1Conne
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1OutputPool.take
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 inputs: Http1OutputPool | null (const)
   local -4:11 heads: Http1OutputPool | null (const)
@@ -7291,13 +7293,13 @@ function Http1Connection.unpark(this: Http1Connection): void -> @nish.Http1Conne
 function Http1Connection.inputLimit(this: Http1Connection): i32 -> @nish.Http1Connection.inputLimit [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http1ServerAdd
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:44 http1ServerAdd -> @nish.http1ServerAdd
 function Http1Connection.inputRoom(this: Http1Connection): i32 -> @nish.Http1Connection.inputRoom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.inputLimit nish.Http1Parser.buffered nish.http1ServerSub
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.inputLimit#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.inputLimit#0
   stackSites=0 stackLocals=0
   local +0:9 room: i32 (let)
   local +4:13 ws: WsDecoder | null (const)
@@ -7312,7 +7314,7 @@ function Http1Connection.feed(this: Http1Connection, buf: u8[], off: i32, len: i
   sharedWrite: via nish.Http1Connection.decoder
   escaping: len off
   calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.WsDecoder.feed#1 nish.Http1Parser.tryFeed#1
   stackSites=0 stackLocals=0
   local +0:11 room: i32 (const)
@@ -7331,7 +7333,7 @@ function Http1Connection.fillFrom(this: Http1Connection, fd: i32, want: i32): i3
   sharedWrite: +0:20
   escaping: want
   calls: nish.Http1Connection.abort nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.commitInput nish.Http1Parser.inputBytes nish.Http1Parser.inputEnd nish.Http1Parser.reserveInput nish_net_read nish_panic_slice
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
   stackSites=0 stackLocals=0
   local -18:11 room: i32 (const)
   callee -18:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
@@ -7350,24 +7352,24 @@ function Http1Connection.fillFrom(this: Http1Connection, fd: i32, want: i32): i3
 function Http1Connection.endInput(this: Http1Connection): void -> @nish.Http1Connection.endInput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.ended(this: Http1Connection): boolean -> @nish.Http1Connection.ended [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.abort(this: Http1Connection): void -> @nish.Http1Connection.abort [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Connection.release
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.release#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.release#0
   stackSites=0 stackLocals=0
   callee +7:5 Http1Connection.release -> @nish.Http1Connection.release
 function Http1Connection.acquire(this: Http1Connection): void -> @nish.Http1Connection.acquire [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1OutputPool.take nish.http1ServerBytes
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 pool: Http1OutputPool | null (const)
   local -1:11 output: u8[] (const)
@@ -7377,7 +7379,7 @@ function Http1Connection.release(this: Http1Connection): void -> @nish.Http1Conn
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1OutputPool.give
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 pool: Http1OutputPool | null (const)
   callee -1:5 Http1OutputPool.give -> @nish.Http1OutputPool.give
@@ -7386,44 +7388,44 @@ function Http1Connection.consume(this: Http1Connection, n: i32): void -> @nish.H
   sharedWrite: +0:5
   escaping: n
   calls: nish.http1ServerAdd nish.http1ServerSub
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 pending: i32 (const)
   callee -1:26 http1ServerSub -> @nish.http1ServerSub
   callee +0:24 http1ServerAdd -> @nish.http1ServerAdd
 function Http1Connection.wantsWrite(this: Http1Connection): boolean -> @nish.Http1Connection.wantsWrite [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.isDone(this: Http1Connection): boolean -> @nish.Http1Connection.isDone [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.wantsWrite
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0
   stackSites=0 stackLocals=0
   callee +0:71 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
 function Http1Connection.betweenRequests(this: Http1Connection): boolean -> @nish.Http1Connection.betweenRequests [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.wantsWrite
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0
   stackSites=0 stackLocals=0
   callee +0:81 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
 function Http1Connection.lendTo(this: Http1Connection, owner: i64): void -> @nish.Http1Connection.lendTo [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: owner
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.rests(this: Http1Connection): boolean -> @nish.Http1Connection.rests [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Parser.resting
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 Http1Parser.resting -> @nish.Http1Parser.resting
 function Http1Connection.room(this: Http1Connection): i32 -> @nish.Http1Connection.room [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1Connection.acquire nish.http1ServerSub nish.tryCopyBytes
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.acquire#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.acquire#0
   stackSites=0 stackLocals=0
   callee -7:7 Http1Connection.acquire -> @nish.Http1Connection.acquire
   local -5:11 output: u8[] (const)
@@ -7435,7 +7437,7 @@ function Http1Connection.bodyRoom(this: Http1Connection): i32 -> @nish.Http1Conn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.room
   calls: nish.Http1Connection.room nish.http1ServerSub
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
   local +0:11 r: i32 (const)
   callee +0:20 http1ServerSub -> @nish.http1ServerSub
@@ -7444,7 +7446,7 @@ function Http1Connection.next(this: Http1Connection): i32 -> @nish.Http1Connecti
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1Connection.bodyRoom nish.Http1Connection.nextFrame nish.Http1Connection.nextRequest
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0 nish.Http1Connection.nextFrame#0 nish.Http1Connection.nextRequest#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0 nish.Http1Connection.nextFrame#0 nish.Http1Connection.nextRequest#0
   stackSites=0 stackLocals=0
   callee -3:17 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
   callee +7:14 Http1Connection.nextFrame -> @nish.Http1Connection.nextFrame
@@ -7453,7 +7455,7 @@ function Http1Connection.nextRequest(this: Http1Connection): i32 -> @nish.Http1C
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.fail nish.Http1Connection.headArrived nish.Http1Connection.nextFrame nish.Http1Parser.buffered nish.Http1Parser.declineUpgrade nish.Http1Parser.next nish.WsDecoder.feed nish.WsDecoder.reset
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.nextFrame#0 nish.Http1Connection.headArrived#0 nish.Http1Connection.fail#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.nextFrame#0 nish.Http1Connection.headArrived#0 nish.Http1Connection.fail#0
   stackSites=0 stackLocals=0
   local -2:15 counted: boolean (const)
   local +10:17 p: Http1Parser (const)
@@ -7477,7 +7479,7 @@ function Http1Connection.fail(this: Http1Connection, status: i32): i32 -> @nish.
   sharedWrite: +0:5
   escaping: status
   calls: nish.Http1Connection.room nish.HttpDate.current nish.http1ServerReason nish.http1WriteResponseHead
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
   callee +3:7 Http1Connection.room -> @nish.Http1Connection.room
   local +4:13 end: i32 (const)
@@ -7488,7 +7490,7 @@ function Http1Connection.decoder(this: Http1Connection): WsDecoder -> @nish.Http
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=96
   sharedWrite: +0:5
   calls: nish.WsDecoder.constructor nish_alloc_struct
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 ws: WsDecoder | null (const)
   local -1:11 made: WsDecoder (const)
@@ -7497,7 +7499,7 @@ function Http1Connection.nextFrame(this: Http1Connection): i32 -> @nish.Http1Con
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Http1Connection.decoder nish.Http1Connection.sendClose nish.Http1Connection.sendPong nish.WsDecoder.next
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.sendPong#0 nish.Http1Connection.decoder#0 nish.Http1Connection.sendClose#0 nish.Http1Connection.sendClose#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.sendPong#0 nish.Http1Connection.decoder#0 nish.Http1Connection.sendClose#0 nish.Http1Connection.sendClose#0
   stackSites=0 stackLocals=0
   callee -6:32 Http1Connection.sendPong -> @nish.Http1Connection.sendPong
   local -3:13 ws: WsDecoder (const)
@@ -7512,7 +7514,7 @@ function Http1Connection.sendPong(this: Http1Connection): boolean -> @nish.Http1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Connection.room nish.websocketWriteFrame
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
   callee -14:5 Http1Connection.room -> @nish.Http1Connection.room
   local -13:11 end: i32 (const)
@@ -7522,7 +7524,7 @@ function Http1Connection.sendClose(this: Http1Connection, code: i32): void -> @n
   sharedWrite: +0:7
   escaping: code
   calls: nish.Http1Connection.room nish.websocketClosePayload nish.websocketWriteFrame
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
   callee -17:5 Http1Connection.room -> @nish.Http1Connection.room
   local -16:11 payload: u8[] | null (const)
@@ -7533,14 +7535,14 @@ function Http1Connection.sendClose(this: Http1Connection, code: i32): void -> @n
   callee -11:22 websocketWriteFrame -> @nish.websocketWriteFrame
 function Http1Connection.answerable(this: Http1Connection): boolean -> @nish.Http1Connection.answerable [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.respond(this: Http1Connection, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 -> @nish.Http1Connection.respond [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: bodyLength status
   calls: nish.Http1Connection.answerable nish.Http1Connection.begin nish.Http1Connection.bodyRoom nish.Http1Connection.headShape nish.Http1Connection.keepHead nish.Http1Connection.sameHead nish.Http1Parser.methodIs nish.HttpDate.current nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerReason nish.http1ServerReserved nish.http1ServerSub nish.http1WriteResponseHead nish.tryCopyBytes
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.sameHead#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.begin#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.keepHead#0 nish.Http1Connection.headShape#0 nish.Http1Connection.headShape#0 nish.Http1Connection.begin#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.sameHead#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.begin#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.keepHead#0 nish.Http1Connection.headShape#0 nish.Http1Connection.headShape#0 nish.Http1Connection.begin#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.Http1Connection.sameHead#2 nish.http1WriteResponseHead#4 nish.Http1Connection.keepHead#5
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.Http1Connection.sameHead#3 nish.http1WriteResponseHead#5 nish.Http1Connection.keepHead#6
   stackSites=0 stackLocals=0
@@ -7586,12 +7588,12 @@ function Http1Connection.begin(this: Http1Connection, close: boolean, framing: i
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: close empty framing
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.sameHead(this: Http1Connection, status: i32, names: u8[][], values: u8[][], framing: i32, connection: i32): boolean -> @nish.Http1Connection.sameHead [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpDate.formats nish.http1ServerKept
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -7612,7 +7614,7 @@ function Http1Connection.headShape(this: Http1Connection, status: i32, framing: 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: connection fields framing status
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 again: boolean (const)
 function Http1Connection.keepHead(this: Http1Connection, start: i32, end: i32, status: i32, reason: string, names: u8[][], values: u8[][], framing: i32, connection: i32): void -> @nish.Http1Connection.keepHead [exported method]
@@ -7620,7 +7622,7 @@ function Http1Connection.keepHead(this: Http1Connection, start: i32, end: i32, s
   sharedWrite: +0:7
   escaping: connection end framing start status
   calls: nish.Http1Connection.headShape nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerSub nish.tryCopyBytes
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.headShape#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.headShape#0
   pointer names: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -7642,7 +7644,7 @@ function Http1Connection.write(this: Http1Connection, buf: readonly u8[], off: i
   sharedWrite: +0:7
   escaping: len off
   calls: nish.Http1Connection.bodyRoom nish.http1ServerCopy nish.http1ServerSub nish.http1TryWriteChunk
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1TryWriteChunk#2 nish.http1ServerCopy#2
   stackSites=0 stackLocals=0
   local -15:11 chunked: boolean (const)
@@ -7660,7 +7662,7 @@ function Http1Connection.sendBody(this: Http1Connection, buf: readonly u8[], off
   sharedWrite: +0:7
   escaping: len off
   calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.write nish.http1ServerAdd nish.http1ServerSub nish_monotonic_nanos nish_net_write2 nish_panic_slice
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.write#0 nish.Http1Connection.release#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.write#0 nish.Http1Connection.release#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.write#1 nish.Http1Connection.write#1
   stackSites=0 stackLocals=0
   callee -21:14 Http1Connection.write -> @nish.Http1Connection.write
@@ -7684,27 +7686,27 @@ function Http1Connection.end(this: Http1Connection): i32 -> @nish.Http1Connectio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1Connection.bodyRoom nish.http1WriteLastChunk
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
   stackSites=0 stackLocals=0
   callee +8:11 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
   callee +12:24 http1WriteLastChunk -> @nish.http1WriteLastChunk
 function Http1Connection.acceptEncoding(this: Http1Connection): i32 -> @nish.Http1Connection.acceptEncoding [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.acceptEncodingOf
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.acceptEncodingOf#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.acceptEncodingOf#0
   stackSites=0 stackLocals=0
   callee +0:12 Http1Connection.acceptEncodingOf -> @nish.Http1Connection.acceptEncodingOf
 function Http1Connection.identityRefused(this: Http1Connection): boolean -> @nish.Http1Connection.identityRefused [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.acceptEncodingOf
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.acceptEncodingOf#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.acceptEncodingOf#0
   stackSites=0 stackLocals=0
   callee +0:12 Http1Connection.acceptEncodingOf -> @nish.Http1Connection.acceptEncodingOf
 function Http1Connection.acceptEncodingOf(this: Http1Connection, offered: i32): i32 -> @nish.Http1Connection.acceptEncodingOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: offered
   calls: nish.Http1Parser.headerIndex nish.httpAcceptEncoding
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 parser: Http1Parser (const)
   local +1:11 i: i32 (const)
@@ -7716,7 +7718,7 @@ function Http1Connection.acceptEncodingOf(this: Http1Connection, offered: i32): 
   callee +14:12 httpAcceptEncoding -> @nish.httpAcceptEncoding
 function Http1Connection.segmentMss(this: Http1Connection, enc: HttpCompressor): i32 -> @nish.Http1Connection.segmentMss [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer enc: size=136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.respondEncoded(this: Http1Connection, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32, enc: HttpCompressor, coding: i32): i32 -> @nish.Http1Connection.respondEncoded [exported method]
@@ -7724,7 +7726,7 @@ function Http1Connection.respondEncoded(this: Http1Connection, status: i32, name
   sharedWrite: +0:7
   escaping: coding len off status
   calls: nish.Http1Connection.abort nish.Http1Connection.answerable nish.Http1Connection.bodyRoom nish.Http1Connection.end nish.Http1Connection.identityRefused nish.Http1Connection.respond nish.Http1Connection.room nish.Http1Connection.segmentMss nish.Http1Connection.unrespond nish.Http1Connection.write nish.HttpCompressor.addFields nish.HttpCompressor.compress nish.HttpCompressor.compressAnyway nish.HttpCompressor.fewerSegments nish.HttpCompressor.http1IdentityHead nish.HttpCompressor.identityFields nish.HttpCompressor.oneSegment nish.HttpCompressor.segmentSize nish.http1ServerAdd nish.http1ServerSub
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.identityRefused#0 nish.Http1Connection.room#0 nish.Http1Connection.segmentMss#0 nish.Http1Connection.respond#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.respond#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.respond#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.write#0 nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.end#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.identityRefused#0 nish.Http1Connection.room#0 nish.Http1Connection.segmentMss#0 nish.Http1Connection.respond#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.respond#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.respond#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.unrespond#0 nish.Http1Connection.write#0 nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.end#0
   pointer names: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.identityFields#1 nish.HttpCompressor.addFields#1 nish.HttpCompressor.identityFields#1 nish.HttpCompressor.identityFields#1
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.identityFields#2 nish.HttpCompressor.addFields#2 nish.HttpCompressor.identityFields#2 nish.HttpCompressor.identityFields#2
   pointer body: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.compressAnyway#2 nish.HttpCompressor.compress#2 nish.Http1Connection.write#1
@@ -7774,14 +7776,14 @@ function Http1Connection.unrespond(this: Http1Connection, outputEnd: i32, closeA
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: closeAfter outputEnd
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.acceptWebSocket(this: Http1Connection, protocol: string): i32 -> @nish.Http1Connection.acceptWebSocket [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: protocol
   calls: nish.Http1Connection.acceptStorage nish.Http1Connection.answerable nish.Http1Connection.bodyRoom nish.WsAcceptKey.compute nish.http1ServerSub nish.websocketRequestKeyField nish.websocketWriteUpgradeResponse
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.acceptStorage#0 nish.Http1Connection.bodyRoom#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.acceptStorage#0 nish.Http1Connection.bodyRoom#0
   stackSites=0 stackLocals=0
   callee -23:10 Http1Connection.answerable -> @nish.Http1Connection.answerable
   local -20:11 p: Http1Parser (const)
@@ -7801,7 +7803,7 @@ function Http1Connection.acceptStorage(this: Http1Connection): WsAcceptKey -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
   calls: nish.WsAcceptKey.constructor nish_alloc_struct
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 made: WsAcceptKey | null (const)
   local -1:11 fresh: WsAcceptKey (const)
@@ -7811,7 +7813,7 @@ function Http1Connection.sendFrame(this: Http1Connection, fin: boolean, opcode: 
   sharedWrite: +0:7
   escaping: fin len off opcode
   calls: nish.Http1Connection.bodyRoom nish.websocketFrameSize nish.websocketWriteFrame
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketWriteFrame#4
   stackSites=0 stackLocals=0
   callee -1:9 websocketFrameSize -> @nish.websocketFrameSize
@@ -7823,19 +7825,19 @@ function Http1Connection.closeWebSocket(this: Http1Connection, code: i32): i32 -
   sharedWrite: +0:5
   escaping: code
   calls: nish.Http1Connection.sendClose nish.websocketClosePayload
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.sendClose#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.sendClose#0
   stackSites=0 stackLocals=0
   callee -4:9 websocketClosePayload -> @nish.websocketClosePayload
   callee -1:5 Http1Connection.sendClose -> @nish.Http1Connection.sendClose
 function Http1Connection.isWebSocket(this: Http1Connection): boolean -> @nish.Http1Connection.isWebSocket [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.idle(this: Http1Connection, now: i64): boolean -> @nish.Http1Connection.idle [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http1ServerPast
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 http1ServerPast -> @nish.http1ServerPast
 function Http1Connection.headArrived(this: Http1Connection, now: i64): void -> @nish.Http1Connection.headArrived [exported method]
@@ -7843,7 +7845,7 @@ function Http1Connection.headArrived(this: Http1Connection, now: i64): void -> @
   sharedWrite: via nish.Http1Connection.headAwaited
   escaping: now
   calls: nish.Http1Connection.headAwaited nish.Http1Parser.buffered
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.headAwaited#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.headAwaited#0
   stackSites=0 stackLocals=0
   callee +0:9 Http1Parser.buffered -> @nish.Http1Parser.buffered
   callee +1:7 Http1Connection.headAwaited -> @nish.Http1Connection.headAwaited
@@ -7851,13 +7853,13 @@ function Http1Connection.headAwaited(this: Http1Connection, now: i64): void -> @
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: now
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.headLate(this: Http1Connection, now: i64): boolean -> @nish.Http1Connection.headLate [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http1ServerPast
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:30 http1ServerPast -> @nish.http1ServerPast
 function Http1Connection.lingerStart(this: Http1Connection, now: i64): boolean -> @nish.Http1Connection.lingerStart [exported method]
@@ -7865,33 +7867,33 @@ function Http1Connection.lingerStart(this: Http1Connection, now: i64): boolean -
   sharedWrite: +0:5
   escaping: now
   calls: nish.Http1Connection.isDone
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.isDone#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.isDone#0
   stackSites=0 stackLocals=0
   callee -4:8 Http1Connection.isDone -> @nish.Http1Connection.isDone
 function Http1Connection.lingering(this: Http1Connection): boolean -> @nish.Http1Connection.lingering [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http1Connection.drained(this: Http1Connection, n: i32): boolean -> @nish.Http1Connection.drained [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
   calls: nish.http1ServerAdd
-  pointer this: size=312 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:21 http1ServerAdd -> @nish.http1ServerAdd
 function Http1Connection.lingerLate(this: Http1Connection, now: i64): boolean -> @nish.Http1Connection.lingerLate [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http1ServerPast
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:34 http1ServerPast -> @nish.http1ServerPast
 function Http1Connection.expired(this: Http1Connection, now: i64): boolean -> @nish.Http1Connection.expired [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.Http1Connection.headLate nish.Http1Connection.idle nish.Http1Connection.lingerLate
-  pointer this: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.idle#0 nish.Http1Connection.headLate#0 nish.Http1Connection.lingerLate#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.idle#0 nish.Http1Connection.headLate#0 nish.Http1Connection.lingerLate#0
   stackSites=0 stackLocals=0
   callee +0:12 Http1Connection.idle -> @nish.Http1Connection.idle
   callee +0:30 Http1Connection.headLate -> @nish.Http1Connection.headLate
@@ -7900,7 +7902,7 @@ function Http1Connection.expiresNoSooner(this: Http1Connection, now: i64): i64 -
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http1ServerAfter
-  pointer this: size=312 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 idle: i64 (const)
   callee +0:23 http1ServerAfter -> @nish.http1ServerAfter
@@ -7931,8 +7933,14 @@ function Http1Server.constructor(this: Http1Server, config: Http1Config, listene
   callee +14:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
   callee +15:17 new HttpDate -> @nish.HttpDate.constructor
   callee +16:20 http1ServerBytes -> @nish.http1ServerBytes
+function Http1Server.whyRefused(this: Http1Server): string -> @nish.Http1Server.whyRefused [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.http1ServerConfigFault
+  pointer this: size=168 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 http1ServerConfigFault -> @nish.http1ServerConfigFault
 function Http1Server.build(this: Http1Server): Http1Connection | null -> @nish.Http1Server.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Connection.constructor nish.http1ServerConfigFault nish_alloc_struct nish_array_grow
   pointer this: size=168 writesThrough=false captured=false
@@ -7966,7 +7974,7 @@ function Http1Server.fd(this: Http1Server, slot: i32): i32 -> @nish.Http1Server.
   local +0:11 fds: i32[] (const)
   local +4:11 fd: i32 (const)
 function Http1Server.connection(this: Http1Server, slot: i32): Http1Connection -> @nish.Http1Server.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=312
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=320
   sharedWrite: via nish.Http1Server.tryConnection
   escaping: slot
   calls: nish.Http1Connection.constructor nish.Http1Server.tryConnection nish_alloc_struct
@@ -7976,7 +7984,7 @@ function Http1Server.connection(this: Http1Server, slot: i32): Http1Connection -
   callee +0:42 Http1Server.tryConnection -> @nish.Http1Server.tryConnection
   callee +3:20 new Http1Connection -> @nish.Http1Connection.constructor
 function Http1Server.tryConnection(this: Http1Server, slot: i32): Http1Connection | null -> @nish.Http1Server.tryConnection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Server.attach
   escaping: slot
   calls: nish.Http1Server.attach nish.Http1Server.build
@@ -8008,7 +8016,7 @@ function Http1Server.lent(this: Http1Server, slot: i32): Http1Connection | null 
   local +5:11 k: i32 (const)
   local +6:11 connections: Http1Connection[] (const)
 function Http1Server.attach(this: Http1Server, slot: i32): Http1Connection | null -> @nish.Http1Server.attach [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: slot
   calls: nish.Http1Connection.lendTo nish.Http1Server.build nish.Http1Server.lent
@@ -8155,7 +8163,7 @@ function Http1Server.drain(this: Http1Server, conn: Http1Connection): i32 -> @ni
   sharedWrite: +0:22
   calls: nish.Http1Connection.drained nish_net_read nish_panic_slice
   pointer this: size=168 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.drained#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.drained#0
   stackSites=0 stackLocals=0
   local -8:11 fd: i32 (const)
   local -7:11 scratch: u8[] (const)
@@ -8185,7 +8193,7 @@ function Http1Server.send(this: Http1Server, conn: Http1Connection): void -> @ni
   sharedWrite: +0:7
   calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.wantsWrite nish.Http1Server.clock nish.http1ServerSub nish_net_write nish_panic_slice
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.Http1Server.clock#0
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.release#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.release#0
   stackSites=0 stackLocals=0
   local -21:11 fd: i32 (const)
   local -20:11 pending: i32 (const)
@@ -8279,8 +8287,14 @@ function Http1TlsServer.constructor(this: Http1TlsServer, tlsConfig: TlsServerCo
   callee +4:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
   callee +5:17 new HttpDate -> @nish.HttpDate.constructor
   callee +6:20 http1ServerBytes -> @nish.http1ServerBytes
+function Http1TlsServer.whyRefused(this: Http1TlsServer): string -> @nish.Http1TlsServer.whyRefused [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.http1ServerConfigFault
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 http1ServerConfigFault -> @nish.http1ServerConfigFault
 function Http1TlsServer.build(this: Http1TlsServer): Http1Connection -> @nish.Http1TlsServer.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=312
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=320
   sharedWrite: +0:5
   calls: nish.Http1TlsServer.make nish_array_grow
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Http1TlsServer.make#0
@@ -8288,7 +8302,7 @@ function Http1TlsServer.build(this: Http1TlsServer): Http1Connection -> @nish.Ht
   local -1:11 conn: Http1Connection (const)
   callee -1:35 Http1TlsServer.make -> @nish.Http1TlsServer.make
 function Http1TlsServer.make(this: Http1TlsServer): Http1Connection -> @nish.Http1TlsServer.make [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=312
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=320
   sharedWrite: via nish.Http1Connection.constructor
   calls: nish.Http1Connection.constructor nish_alloc_struct
   pointer this: size=88 writesThrough=false captured=false
@@ -8330,7 +8344,7 @@ function Http1TlsServer.live(this: Http1TlsServer, slot: i32): Http1Connection |
   callee +0:10 TlsTcpServer.holds -> @nish.TlsTcpServer.holds
   local +3:11 connections: Http1Connection[] (const)
 function Http1TlsServer.connection(this: Http1TlsServer, slot: i32): Http1Connection -> @nish.Http1TlsServer.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=312
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=320
   sharedWrite: +0:5
   escaping: slot
   calls: nish.Http1TlsServer.make nish.TlsTcpServer.size
@@ -8362,17 +8376,19 @@ function Http1TlsServer.refused(this: Http1TlsServer, slot: i32): boolean -> @ni
 function Http1TlsServer.accept(this: Http1TlsServer, serverRandom: u8[], ephemeralPrivate: u8[]): i32 -> @nish.Http1TlsServer.accept [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.Http1Connection.restart nish.Http1TlsServer.build nish.TlsTcpServer.accept nish_monotonic_nanos
+  calls: nish.Http1Connection.restart nish.Http1Connection.whyRefused nish.Http1TlsServer.build nish.TlsTcpServer.accept nish.TlsTcpServer.close nish_monotonic_nanos
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Http1TlsServer.build#0
   pointer serverRandom: size=0 writesThrough=false captured=false passedTo=nish.TlsTcpServer.accept#1
   pointer ephemeralPrivate: size=0 writesThrough=true captured=false passedTo=nish.TlsTcpServer.accept#2
   stackSites=0 stackLocals=0
-  local -11:11 slot: i32 (const)
-  callee -11:23 TlsTcpServer.accept -> @nish.TlsTcpServer.accept
-  callee -6:9 Http1TlsServer.build -> @nish.Http1TlsServer.build
-  local -4:13 connections: Http1Connection[] (const)
-  local -2:15 conn: Http1Connection (const)
-  callee -1:9 Http1Connection.restart -> @nish.Http1Connection.restart
+  local -15:11 slot: i32 (const)
+  callee -15:23 TlsTcpServer.accept -> @nish.TlsTcpServer.accept
+  callee -10:9 Http1TlsServer.build -> @nish.Http1TlsServer.build
+  local -8:13 connections: Http1Connection[] (const)
+  local -6:15 conn: Http1Connection (const)
+  callee -5:9 Http1Connection.restart -> @nish.Http1Connection.restart
+  callee -4:13 Http1Connection.whyRefused -> @nish.Http1Connection.whyRefused
+  callee -3:11 TlsTcpServer.close -> @nish.TlsTcpServer.close
 function Http1TlsServer.readable(this: Http1TlsServer, slot: i32): i32 -> @nish.Http1TlsServer.readable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -8451,7 +8467,7 @@ function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connect
   escaping: slot
   calls: nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.wantsWrite nish.TlsTcpServer.write nish.http1ServerSub nish_monotonic_nanos
   pointer this: size=88 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.consume#0 nish.Http1Connection.release#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.consume#0 nish.Http1Connection.release#0
   stackSites=0 stackLocals=0
   local -14:11 pending: i32 (const)
   callee -14:26 http1ServerSub -> @nish.http1ServerSub
@@ -12408,8 +12424,7 @@ function zlibDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   callee +0:3 new ZlibDecompressor -> @nish.ZlibDecompressor.constructor
 module std/net/websocket.ts [package nish]
 import base64StdPadDecodedLength from "nish/crypto/base64url" -> function @nish.base64StdPadDecodedLength
-import base64StdPadEncode from "nish/crypto/base64url" -> function @nish.base64StdPadEncode
-import base64StdPadEncodeInto from "nish/crypto/base64url" -> function @nish.base64StdPadEncodeInto
+import base64StdPadEncodeRange from "nish/crypto/base64url" -> function @nish.base64StdPadEncodeRange
 import SHA1_SIZE from "nish/crypto/sha1" -> const SHA1_SIZE
 import Sha1 from "nish/crypto/sha1" -> struct Sha1
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
@@ -12456,6 +12471,7 @@ const WS_MAX_FRAME_PAYLOAD: i32 = 2147483633
 const WS_NO_ROOM: i32 = -1 [exported]
 const WS_REFUSED: i32 = -2 [exported]
 const WS_ZERO: i32 = 0
+const WS_NONCE_LENGTH: i32 = 16
 const WS_KEY_LENGTH: i32 = 24
 const WS_ACCEPT_LENGTH: i32 = 28
 const WS_SWITCHING: string = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
@@ -12825,7 +12841,7 @@ function websocketBytesOf(text: string): u8[] -> @nish.websocketBytesOf
   local -2:9 outLength: i32 (const)
   local -1:12 k: i32 (let)
 function websocketKeySpanIsValid(text: u8[], start: i32, end: i32): boolean -> @nish.websocketKeySpanIsValid
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
   calls: nish.base64StdPadDecodedLength
   pointer text: size=0 writesThrough=false captured=false passedTo=nish.base64StdPadDecodedLength#0
@@ -12844,10 +12860,10 @@ function WsAcceptKey.constructor(this: WsAcceptKey): void -> @nish.WsAcceptKey.c
   local +6:9 t: i32 (let)
   local +7:14 k: i32 (let)
 function WsAcceptKey.compute(this: WsAcceptKey, text: u8[], start: i32, end: i32): boolean -> @nish.WsAcceptKey.compute [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tryCopyBytes
   escaping: end start
-  calls: nish.Sha1.digestInto nish.base64StdPadEncodeInto nish.tryCopyBytes nish.websocketKeySpanIsValid
+  calls: nish.Sha1.digestInto nish.base64StdPadEncodeRange nish.tryCopyBytes nish.websocketKeySpanIsValid
   pointer this: size=32 writesThrough=false captured=false
   pointer text: size=0 writesThrough=false captured=false passedTo=nish.websocketKeySpanIsValid#0 nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
@@ -12855,11 +12871,11 @@ function WsAcceptKey.compute(this: WsAcceptKey, text: u8[], start: i32, end: i32
   local +3:11 input: u8[] (const)
   callee +5:10 tryCopyBytes -> @nish.tryCopyBytes
   callee +8:5 Sha1.digestInto -> @nish.Sha1.digestInto
-  callee +9:5 base64StdPadEncodeInto -> @nish.base64StdPadEncodeInto
+  callee +9:12 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
 function websocketAcceptKey(key: string): string -> @nish.websocketAcceptKey [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.websocketBytesOf
-  calls: nish.Sha1.constructor nish.Sha1.digestInto nish.base64StdPadEncodeInto nish.http1Text nish.websocketBytesOf nish_str_concat
+  calls: nish.Sha1.constructor nish.Sha1.digestInto nish.base64StdPadEncodeRange nish.http1Text nish.websocketBytesOf nish_str_concat
   stackSites=1 stackLocals=0
   local +0:9 input: u8[] (const)
   callee +0:23 websocketBytesOf -> @nish.websocketBytesOf
@@ -12867,10 +12883,10 @@ function websocketAcceptKey(key: string): string -> @nish.websocketAcceptKey [ex
   callee +2:3 Sha1.digestInto -> @nish.Sha1.digestInto
   callee +2:3 new Sha1 -> @nish.Sha1.constructor
   local +3:9 text: u8[] (const)
-  callee +4:3 base64StdPadEncodeInto -> @nish.base64StdPadEncodeInto
+  callee +4:3 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
   callee +5:10 http1Text -> @nish.http1Text
 function websocketKeyIsValid(key: string): boolean -> @nish.websocketKeyIsValid [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.websocketBytesOf
   escaping: key
   calls: nish.websocketBytesOf nish.websocketKeySpanIsValid nish_arena_mark nish_arena_release
@@ -12879,7 +12895,7 @@ function websocketKeyIsValid(key: string): boolean -> @nish.websocketKeyIsValid 
   callee +0:23 websocketBytesOf -> @nish.websocketBytesOf
   callee +1:10 websocketKeySpanIsValid -> @nish.websocketKeySpanIsValid
 function websocketRequestKeyField(p: Http1Parser): i32 -> @nish.websocketRequestKeyField [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Parser.headerIndex nish.Http1Parser.headerIs nish.Http1Parser.methodIs nish.Http1Parser.upgradeIs nish.websocketKeySpanIsValid nish.websocketValueAt
   pointer p: size=232 writesThrough=false captured=false passedTo=nish.Http1Parser.methodIs#0 nish.Http1Parser.upgradeIs#0 nish.Http1Parser.headerIs#0 nish.Http1Parser.headerIndex#0
   stackSites=0 stackLocals=0
@@ -12893,7 +12909,7 @@ function websocketRequestKeyField(p: Http1Parser): i32 -> @nish.websocketRequest
   callee +8:19 websocketValueAt -> @nish.websocketValueAt
   callee +9:51 websocketKeySpanIsValid -> @nish.websocketKeySpanIsValid
 function websocketRequestKey(p: Http1Parser): string | null -> @nish.websocketRequestKey [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http1Text nish.websocketRequestKeyField nish.websocketValueAt
   pointer p: size=232 writesThrough=false captured=false passedTo=nish.websocketRequestKeyField#0
   stackSites=0 stackLocals=0
@@ -12941,7 +12957,7 @@ function websocketWriteUpgradeResponse(out: u8[], at: i32, accept: u8[], protoco
   callee +24:9 websocketPutText -> @nish.websocketPutText
   callee +26:10 websocketPutText -> @nish.websocketPutText
 function websocketUpgradeResponse(key: string, protocol: string): u8[] | null -> @nish.websocketUpgradeResponse [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: key protocol
   calls: nish.WsAcceptKey.compute nish.WsAcceptKey.constructor nish.websocketAdd nish.websocketBytes nish.websocketBytesOf nish.websocketWriteUpgradeResponse
@@ -13061,13 +13077,15 @@ function websocketElementIs(value: string, a: i32, b: i32, word: string): boolea
   callee +8:29 http1IsOws -> @nish.http1IsOws
   callee +13:10 http1SameWord -> @nish.http1SameWord
 function websocketClientKey(nonce: u8[]): string | null -> @nish.websocketClientKey [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.base64StdPadEncode
-  pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.base64StdPadEncode#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.base64StdPadEncodeRange nish.http1Text
+  pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.base64StdPadEncodeRange#0
   stackSites=0 stackLocals=0
-  callee +0:10 base64StdPadEncode -> @nish.base64StdPadEncode
+  local +0:9 text: u8[] (const)
+  callee +1:3 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
+  callee +2:10 http1Text -> @nish.http1Text
 function websocketUpgradeRequest(host: string, target: string, key: string, protocols: string[]): u8[] | null -> @nish.websocketUpgradeRequest [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.websocketKeyIsValid
   escaping: host key target
   calls: nish.http1IsToken nish.http1UpgradeRequestHead nish.websocketKeyIsValid nish_alloc_struct nish_array_grow nish_str_eq
@@ -13087,7 +13105,7 @@ function WsHandshake.constructor(this: WsHandshake, error: i32, protocol: string
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function websocketCheckResponse(response: Http1ResponseParser, key: string, offered: string[]): WsHandshake -> @nish.websocketCheckResponse [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.websocketKeyIsValid
   escaping: key
   calls: nish.WsHandshake.constructor nish.http1IsToken nish.http1SameWord nish.websocketAcceptKey nish.websocketKeyIsValid nish.websocketListHas nish_alloc_struct nish_str_eq
@@ -13260,9 +13278,9 @@ function base64StdPadEncodeInto(data: u8[], start: i32, length: i32, out: u8[], 
   local +0:9 textLength: i32 (const)
   callee +4:10 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
 function base64StdPadDecodedLength(text: u8[], start: i32, length: i32): i32 -> @nish.base64StdPadDecodedLength [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
-  calls: nish.base64StdPadSextetOf nish_panic
+  calls: nish.base64StdPadSextetOf
   pointer text: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 before: i32 (const)
@@ -46284,16 +46302,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 80:10 uncheckedGet from "nish:unsafe"
 unsafe import 80:24 wrappingAdd from "nish:unsafe"
-unsafe call 1283:20 wrappingAdd (node 5004)
-unsafe call 1331:22 wrappingAdd (node 5302)
-unsafe call 1453:21 wrappingAdd (node 5912)
-unsafe call 1455:24 uncheckedGet (node 5951)
-unsafe call 1454:39 wrappingAdd (node 5931)
-unsafe call 1661:21 wrappingAdd (node 7039)
-unsafe call 1665:9 uncheckedGet (node 7065)
-unsafe call 1665:32 uncheckedGet (node 7071)
-unsafe call 1668:9 wrappingAdd (node 7085)
-unsafe call 1669:9 wrappingAdd (node 7098)
+unsafe call 1266:20 wrappingAdd (node 4938)
+unsafe call 1314:22 wrappingAdd (node 5236)
+unsafe call 1436:21 wrappingAdd (node 5846)
+unsafe call 1438:24 uncheckedGet (node 5885)
+unsafe call 1437:39 wrappingAdd (node 5865)
+unsafe call 1628:21 wrappingAdd (node 6868)
+unsafe call 1632:9 uncheckedGet (node 6894)
+unsafe call 1632:32 uncheckedGet (node 6900)
+unsafe call 1635:9 wrappingAdd (node 6914)
+unsafe call 1636:9 wrappingAdd (node 6927)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -46343,7 +46361,7 @@ struct RouteHandle (class) size=16 align=8 exported
   field id: i32 index=1 offset=8 readonly
   constructor -> @nish.RouteHandle.constructor
   method added -> @nish.RouteHandle.added
-struct Router (class) size=192 align=8 exported
+struct Router (class) size=200 align=8 exported
   field nodes: RouterNode[] index=0 offset=0
   field labels: u8[] index=1 offset=8
   field routeList: RouterRoute[] index=2 offset=16
@@ -46376,9 +46394,10 @@ struct Router (class) size=192 align=8 exported
   field wanted: i32 index=29 offset=176 initialized
   field foundCount: i32 index=30 offset=180 initialized
   field otherMethod: boolean index=31 offset=184 initialized
-  field outside: boolean index=32 offset=185 initialized
-  field visited: i32 index=33 offset=188 initialized
+  field visited: i32 index=32 offset=188 initialized
+  field fault: string index=33 offset=192 initialized
   constructor -> @nish.Router.constructor
+  method whyRefused -> @nish.Router.whyRefused
   method routes -> @nish.Router.routes
   method nodeCount -> @nish.Router.nodeCount
   method paramCount -> @nish.Router.paramCount
@@ -46400,7 +46419,6 @@ struct Router (class) size=192 align=8 exported
   method methodIndex -> @nish.Router.methodIndex
   method match -> @nish.Router.match
   method tryMatch -> @nish.Router.tryMatch
-  method lookup -> @nish.Router.lookup
   method matchTree -> @nish.Router.matchTree
   method enter -> @nish.Router.enter
   method descend -> @nish.Router.descend
@@ -46419,66 +46437,72 @@ function RouteHandle.constructor(this: RouteHandle, _seal: RouteSeal, router: Ro
   escaping: id router
   pointer this: size=16 writesThrough=true captured=false
   pointer _seal: size=0 writesThrough=false captured=false
-  pointer router: size=192 writesThrough=true captured=true
+  pointer router: size=200 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function RouteHandle.added(this: RouteHandle): boolean -> @nish.RouteHandle.added [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
-  calls: nish.routerCheckLimits nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false
-  pointer limits: size=20 writesThrough=false captured=false passedTo=nish.routerCheckLimits#0
-  stackSites=3 stackLocals=3
-  callee +0:5 routerCheckLimits -> @nish.routerCheckLimits
-  local +6:11 root: RouterNode (const)
-  local +27:9 maxSegments: i32 (let)
-  local +31:9 maxParams: i32 (let)
-  local +35:11 segments: u16 (const)
-  local +38:14 k: i32 (let)
-  local +39:13 span: RouterSpan (const)
-  local +43:14 k: i32 (let)
-  local +44:13 pair: RouterSpan (const)
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: limits
+  calls: nish.routerLimitsFault nish_array_grow
+  pointer this: size=200 writesThrough=true captured=false
+  pointer limits: size=20 writesThrough=true captured=true passedTo=nish.routerLimitsFault#0
+  stackSites=4 stackLocals=3
+  callee +0:18 routerLimitsFault -> @nish.routerLimitsFault
+  local +2:11 held: RouterLimits (const)
+  local +8:11 root: RouterNode (const)
+  local +29:9 maxSegments: i32 (let)
+  local +33:9 maxParams: i32 (let)
+  local +37:11 segments: u16 (const)
+  local +40:14 k: i32 (let)
+  local +41:13 span: RouterSpan (const)
+  local +45:14 k: i32 (let)
+  local +46:13 pair: RouterSpan (const)
+function Router.whyRefused(this: Router): string -> @nish.Router.whyRefused [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=200 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function Router.routes(this: Router): i32 -> @nish.Router.routes [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.paramCount(this: Router, route: RouteHandle): i32 -> @nish.Router.paramCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Router.tryParamCount
-  pointer this: size=192 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
+  pointer this: size=200 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
   pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Router.tryParamCount -> @nish.Router.tryParamCount
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.staticCount(this: Router): i32 -> @nish.Router.staticCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.lastVisited(this: Router): i32 -> @nish.Router.lastVisited [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.step(this: Router): i32 -> @nish.Router.step [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 id: i32 (const)
 function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @nish.Router.use [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Router.routes nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.routes#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.routes#0
   pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:11 id: i32 (const)
@@ -46487,26 +46511,26 @@ function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @ni
 function Router.notFound(this: Router): RouteHandle -> @nish.Router.notFound [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.RouteHandle.constructor nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.methodNotAllowed(this: Router): RouteHandle -> @nish.Router.methodNotAllowed [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.RouteHandle.constructor nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.steps(this: Router, route: i32): i32 -> @nish.Router.steps [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.addRoute(this: Router, method: string, pattern: string): RouteHandle -> @nish.Router.addRoute [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.Router.add
   escaping: method pattern
   calls: nish.RouteHandle.constructor nish.Router.add nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2 nish.Router.add#0
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2 nish.Router.add#0
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
   callee +0:51 Router.add -> @nish.Router.add
@@ -46515,7 +46539,7 @@ function Router.add(this: Router, method: string, pattern: string): i32 -> @nish
   sharedWrite: +0:7
   escaping: method pattern
   calls: nish.Router.addChild nish.Router.childFor nish.Router.fileStatic nish.Router.growStatic nish.Router.methodIndex nish.Router.routes nish.Router.splitPattern nish.routerHashOf nish.routerHashWord nish.routerMethodKey nish.routerTchar nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.splitPattern#0 nish.Router.childFor#0 nish.Router.methodIndex#0 nish.Router.routes#0 nish.Router.childFor#0 nish.Router.addChild#0 nish.Router.routes#0 nish.Router.growStatic#0 nish.Router.fileStatic#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.splitPattern#0 nish.Router.childFor#0 nish.Router.methodIndex#0 nish.Router.routes#0 nish.Router.childFor#0 nish.Router.addChild#0 nish.Router.routes#0 nish.Router.growStatic#0 nish.Router.fileStatic#0
   stackSites=1 stackLocals=1
   local -66:11 methodLength: i32 (const)
   local -62:14 k: i32 (let)
@@ -46561,7 +46585,7 @@ function Router.growStatic(this: Router): void -> @nish.Router.growStatic [expor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.fileStatic nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.fileStatic#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.fileStatic#0
   stackSites=0 stackLocals=0
   local -12:11 now: i32 (const)
   local -6:11 slots: i32 (const)
@@ -46574,7 +46598,7 @@ function Router.fileStatic(this: Router, route: i32): void -> @nish.Router.fileS
   sharedWrite: +0:9
   escaping: route
   calls: nish.routerSlot
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:11 mask: i32 (const)
   local -14:9 slot: i32 (let)
@@ -46586,7 +46610,7 @@ function Router.splitPattern(this: Router, pattern: string): i32 -> @nish.Router
   sharedWrite: +0:7
   escaping: pattern
   calls: nish.routerSameName nish.routerSegmentKind
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -33:11 length: i32 (const)
   local -27:9 count: i32 (let)
@@ -46602,7 +46626,7 @@ function Router.childFor(this: Router, node: i32, pattern: string, k: i32): i32 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k node pattern
   calls: nish.routerLabelIsText
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   local +7:11 start: i32 (const)
@@ -46617,7 +46641,7 @@ function Router.addChild(this: Router, node: i32, pattern: string, k: i32): i32 
   sharedWrite: +0:7
   escaping: k node
   calls: nish.Router.nodeCount nish_array_grow
-  pointer this: size=192 writesThrough=false captured=false passedTo=nish.Router.nodeCount#0
+  pointer this: size=200 writesThrough=false captured=false passedTo=nish.Router.nodeCount#0
   stackSites=1 stackLocals=1
   local -11:11 child: i32 (const)
   callee -11:24 Router.nodeCount -> @nish.Router.nodeCount
@@ -46633,7 +46657,7 @@ function Router.methodIndex(this: Router, method: string): i32 -> @nish.Router.m
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: method
   calls: nish.routerLabelIsText
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
   local +1:14 m: i32 (let)
@@ -46641,35 +46665,11 @@ function Router.methodIndex(this: Router, method: string): i32 -> @nish.Router.m
   local +3:13 last: i32 (const)
   callee +8:9 routerLabelIsText -> @nish.routerLabelIsText
 function Router.match(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.match [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.lookup nish.routerCheckRanges
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.lookup#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#1 nish.routerCheckRanges#0
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#4 nish.routerCheckRanges#3
-  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.lookup#7
-  stackSites=0 stackLocals=0
-  local -2:11 route: i32 (const)
-  callee -2:24 Router.lookup -> @nish.Router.lookup
-  callee +1:7 routerCheckRanges -> @nish.routerCheckRanges
-function Router.tryMatch(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.tryMatch [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Router.lookup
-  escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.lookup
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.lookup#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#1
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#4
-  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.lookup#7
-  stackSites=0 stackLocals=0
-  callee +0:12 Router.lookup -> @nish.Router.lookup
-function Router.lookup(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.lookup [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.enter
   escaping: mEnd mStart tEnd tStart
   calls: nish.Router.answer nish.Router.descend nish.Router.enter nish.Router.staticRoute
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.staticRoute#0 nish.Router.answer#0 nish.Router.descend#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.staticRoute#0 nish.Router.answer#0 nish.Router.descend#0
   pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.Router.staticRoute#1 nish.Router.answer#1 nish.Router.descend#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2 nish.Router.descend#4
@@ -46679,42 +46679,52 @@ function Router.lookup(this: Router, method: u8[], mStart: i32, mEnd: i32, targe
   callee +6:26 Router.staticRoute -> @nish.Router.staticRoute
   callee +11:14 Router.answer -> @nish.Router.answer
   callee +13:12 Router.descend -> @nish.Router.descend
+function Router.tryMatch(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.tryMatch [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Router.match
+  escaping: mEnd mStart tEnd tStart
+  calls: nish.Router.match
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.match#0
+  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.match#1
+  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.match#4
+  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.match#7
+  stackSites=0 stackLocals=0
+  callee +0:12 Router.match -> @nish.Router.match
 function Router.matchTree(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.matchTree [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.enter
   escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.descend nish.Router.enter nish.routerCheckRanges
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.descend#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1 nish.routerCheckRanges#0
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.routerCheckRanges#3 nish.Router.descend#1
+  calls: nish.Router.descend nish.Router.enter
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.descend#0
+  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1
+  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.Router.descend#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.descend#4
   stackSites=0 stackLocals=0
   callee +0:10 Router.enter -> @nish.Router.enter
-  callee +1:7 routerCheckRanges -> @nish.routerCheckRanges
-  callee +4:12 Router.descend -> @nish.Router.descend
+  callee +3:12 Router.descend -> @nish.Router.descend
 function Router.enter(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): boolean -> @nish.Router.enter [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   escaping: mStart tStart
   calls: nish.routerMethodKey nish.routerSameBytes
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   pointer method: size=0 writesThrough=false captured=false passedTo=nish.routerMethodKey#0 nish.routerSameBytes#2
   pointer target: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +9:11 end: i32 (let)
-  local +16:11 methodLength: i32 (const)
-  local +17:11 key: u64 (const)
-  callee +17:22 routerMethodKey -> @nish.routerMethodKey
-  local +19:16 m: i32 (let)
-  local +29:14 m: i32 (let)
-  local +30:13 at: i32 (const)
-  local +34:13 last: i32 (const)
-  callee +39:9 routerSameBytes -> @nish.routerSameBytes
+  local +2:11 end: i32 (let)
+  local +9:11 methodLength: i32 (const)
+  local +10:11 key: u64 (const)
+  callee +10:22 routerMethodKey -> @nish.routerMethodKey
+  local +12:16 m: i32 (let)
+  local +22:14 m: i32 (let)
+  local +23:13 at: i32 (const)
+  local +27:13 last: i32 (const)
+  callee +32:9 routerSameBytes -> @nish.routerSameBytes
 function Router.descend(this: Router, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.descend [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.answer nish.Router.span
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.answer#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.answer#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.answer#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2
   stackSites=0 stackLocals=0
@@ -46731,13 +46741,13 @@ function Router.span(this: Router, k: i32, keep: i32, start: i32, end: i32): voi
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end k start
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.answer(this: Router, target: u8[], params: i32[]): i32 -> @nish.Router.answer [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.walk
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.walk#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.walk#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.walk#1
   pointer params: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -46752,7 +46762,7 @@ function Router.staticRoute(this: Router, target: u8[], tStart: i32, tEnd: i32):
   sharedWrite: +0:5
   escaping: tStart
   calls: llvm.cttz.i32 nish.Router.span nish.routerHashOf nish.routerHashWord nish.routerSameBytes nish.routerSlot nish_panic_index
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.span#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.span#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.routerSameBytes#2
   stackSites=0 stackLocals=0
   local -64:11 deepest: i32 (const)
@@ -46792,7 +46802,7 @@ function Router.walk(this: Router, target: u8[], node: i32, depth: i32): i32 -> 
   sharedWrite: +0:5
   escaping: depth node
   calls: nish.Router.endpointFor nish.Router.pushPair nish.Router.walk nish.routerSameBytes
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.endpointFor#0 nish.Router.walk#0 nish.Router.pushPair#0 nish.Router.walk#0 nish.Router.endpointFor#0 nish.Router.pushPair#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.endpointFor#0 nish.Router.walk#0 nish.Router.pushPair#0 nish.Router.walk#0 nish.Router.endpointFor#0 nish.Router.pushPair#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.routerSameBytes#2 nish.Router.walk#1 nish.Router.walk#1
   stackSites=0 stackLocals=0
   callee +2:14 Router.endpointFor -> @nish.Router.endpointFor
@@ -46818,14 +46828,14 @@ function Router.pushPair(this: Router, start: i32, end: i32): boolean -> @nish.R
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end start
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 top: i32 (const)
 function Router.endpointFor(this: Router, node: i32): i32 -> @nish.Router.endpointFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 e: i32 (let)
 function routerDecode(target: u8[], start: i32, end: i32, out: u8[]): i32 -> @nish.routerDecode [exported]
@@ -46867,12 +46877,6 @@ function routerSlot(hash: u32, mask: i32): i32 -> @nish.routerSlot
   stackSites=0 stackLocals=0
   local +0:9 spread: u32 (const)
   local +1:9 mixed: u32 (const)
-function routerCheckRanges(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): void -> @nish.routerCheckRanges
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer method: size=0 writesThrough=false captured=false
-  pointer target: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function routerLimitFault(field: string, value: i32, low: i32, high: i32): string -> @nish.routerLimitFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
@@ -46897,12 +46901,13 @@ function routerCheckLimits(limits: RouterLimits): void -> @nish.routerCheckLimit
   callee +0:25 routerLimitsFault -> @nish.routerLimitsFault
 function routerChecked(limits: RouterLimits): Result<Router, string> -> @nish.routerChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: nish.Router.constructor nish.routerLimitsFault nish_alloc_struct
-  pointer limits: size=20 writesThrough=false captured=false passedTo=nish.routerLimitsFault#0 nish.Router.constructor#1
+  calls: nish.Router.constructor nish.routerCheckLimits nish.routerLimitsFault nish_alloc_struct
+  pointer limits: size=20 writesThrough=true captured=true passedTo=nish.routerLimitsFault#0 nish.routerCheckLimits#0 nish.Router.constructor#1
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 routerLimitsFault -> @nish.routerLimitsFault
-  callee +4:13 new Router -> @nish.Router.constructor
+  callee +4:3 routerCheckLimits -> @nish.routerCheckLimits
+  callee +5:13 new Router -> @nish.Router.constructor
 function routerTchar(c: i32): boolean -> @nish.routerTchar
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -47799,7 +47804,7 @@ function httpServerFeedHead(conn: Http1Connection, buf: u8[], off: i32, end: i32
   sharedWrite: via nish.Http1Connection.feed
   escaping: off
   calls: nish.Http1Connection.feed
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.feed#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.feed#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.feed#1
   stackSites=0 stackLocals=0
   callee +0:12 Http1Connection.feed -> @nish.Http1Connection.feed
@@ -47821,7 +47826,7 @@ function HttpServer.constructor(this: HttpServer, limits: HttpServerLimits, rout
   calls: nish.JsonWriter.constructor nish.httpFieldBytes nish.httpServerLimitsFault nish.httpServerZeros$i32 nish.httpServerZeros$u8 nish_alloc_struct nish_array_grow nish_panic nish_poll_create nish_str_concat nish_str_from_i32
   pointer this: size=664 writesThrough=true captured=false
   pointer limits: size=56 writesThrough=false captured=false passedTo=nish.httpServerLimitsFault#0
-  pointer router: size=192 writesThrough=true captured=true
+  pointer router: size=200 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 fault: string (const)
   callee +0:27 httpServerLimitsFault -> @nish.httpServerLimitsFault
@@ -48351,7 +48356,7 @@ function HttpServer.h1Holds(this: HttpServer, s: HttpServerH1Slot): boolean -> @
   local +3:11 h1: Http1Server | null (const)
   callee +4:27 Http1Server.holds -> @nish.Http1Server.holds
 function HttpServer.h1Conn(this: HttpServer, s: HttpServerH1Slot): Http1Connection | null -> @nish.HttpServer.h1Conn [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.connection
   calls: nish.Http1Server.connection nish.Http1TlsServer.connection
   pointer this: size=664 writesThrough=false captured=false
@@ -48390,7 +48395,7 @@ function HttpServer.h1Sealing(this: HttpServer, s: HttpServerH1Slot, conn: Http1
   calls: nish.Http1Connection.isDone
   pointer this: size=664 writesThrough=false captured=false
   pointer s: size=64 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.isDone#0
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.isDone#0
   stackSites=0 stackLocals=0
   callee +0:55 Http1Connection.isDone -> @nish.Http1Connection.isDone
 function HttpServer.h1Resting(this: HttpServer, s: HttpServerH1Slot): boolean -> @nish.HttpServer.h1Resting [exported method]
@@ -48510,7 +48515,7 @@ function HttpServer.holdOutput(this: HttpServer, s: HttpServerH1Slot, conn: Http
   calls: nish.HttpServer.listUnsent nish.HttpServer.roomy
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.roomy#0 nish.HttpServer.listUnsent#0
   pointer s: size=64 writesThrough=true captured=false passedTo=nish.HttpServer.roomy#1
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.HttpServer.roomy#2
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.HttpServer.roomy#2
   stackSites=0 stackLocals=0
   callee -4:10 HttpServer.roomy -> @nish.HttpServer.roomy
   callee +0:18 HttpServer.listUnsent -> @nish.HttpServer.listUnsent
@@ -48525,7 +48530,7 @@ function HttpServer.holding(this: HttpServer, s: HttpServerH1Slot, conn: Http1Co
   calls: nish.HttpServer.socketOf
   pointer this: size=664 writesThrough=false captured=false passedTo=nish.HttpServer.socketOf#0
   pointer s: size=64 writesThrough=false captured=false passedTo=nish.HttpServer.socketOf#1
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 r: HttpServerRequest | null (const)
   callee +0:41 HttpServer.socketOf -> @nish.HttpServer.socketOf
@@ -48535,7 +48540,7 @@ function HttpServer.frame(this: HttpServer, r: HttpServerRequest, conn: Http1Con
   calls: nish.HttpServer.requeue nish.HttpServer.shut
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.requeue#0 nish.HttpServer.shut#0 nish.HttpServer.requeue#0
   pointer r: size=216 writesThrough=true captured=false passedTo=nish.HttpServer.requeue#1 nish.HttpServer.shut#1 nish.HttpServer.requeue#1
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +5:7 HttpServer.requeue -> @nish.HttpServer.requeue
   callee +7:7 HttpServer.shut -> @nish.HttpServer.shut
@@ -48587,7 +48592,7 @@ function HttpServer.settle(this: HttpServer, s: HttpServerH1Slot, conn: Http1Con
   calls: nish.Http1Connection.wantsWrite nish.HttpServer.h1Arm nish.HttpServer.h1Close nish.HttpServer.h1Flush nish.HttpServer.h1Ready nish.HttpServer.h1Sealing nish.HttpServer.holding nish.HttpServer.roomy
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.h1Flush#0 nish.HttpServer.h1Close#0 nish.HttpServer.h1Sealing#0 nish.HttpServer.h1Close#0 nish.HttpServer.holding#0 nish.HttpServer.h1Arm#0 nish.HttpServer.roomy#0 nish.HttpServer.h1Ready#0
   pointer s: size=64 writesThrough=true captured=false passedTo=nish.HttpServer.h1Flush#1 nish.HttpServer.h1Close#1 nish.HttpServer.h1Sealing#1 nish.HttpServer.h1Close#1 nish.HttpServer.holding#1 nish.HttpServer.h1Arm#1 nish.HttpServer.roomy#1
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.HttpServer.h1Sealing#2 nish.HttpServer.holding#2 nish.HttpServer.roomy#2
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.HttpServer.h1Sealing#2 nish.HttpServer.holding#2 nish.HttpServer.roomy#2
   stackSites=0 stackLocals=0
   local +0:9 wants: i32 (let)
   callee +0:22 HttpServer.h1Flush -> @nish.HttpServer.h1Flush
@@ -48605,7 +48610,7 @@ function HttpServer.roomy(this: HttpServer, s: HttpServerH1Slot, conn: Http1Conn
   calls: nish.underHalf
   pointer this: size=664 writesThrough=false captured=false
   pointer s: size=64 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 underHalf -> @nish.underHalf
 function HttpServer.begin(this: HttpServer, s: HttpServerH1Slot, conn: Http1Connection): void -> @nish.HttpServer.begin [exported method]
@@ -48614,7 +48619,7 @@ function HttpServer.begin(this: HttpServer, s: HttpServerH1Slot, conn: Http1Conn
   calls: nish.Http1Connection.respond nish.HttpServer.admit nish.HttpServer.obtain nish.HttpServerRequest.methodIs nish.copyBytes nish_array_grow
   pointer this: size=664 writesThrough=false captured=false passedTo=nish.HttpServer.obtain#0 nish.HttpServer.admit#0
   pointer s: size=64 writesThrough=true captured=false
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.respond#0 nish.Http1Connection.respond#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.respond#0 nish.Http1Connection.respond#0
   stackSites=0 stackLocals=0
   local +2:11 r: HttpServerRequest | null (const)
   callee +2:41 HttpServer.obtain -> @nish.HttpServer.obtain
@@ -48635,7 +48640,7 @@ function HttpServer.gather(this: HttpServer, s: HttpServerH1Slot, conn: Http1Con
   calls: nish.HttpServer.append
   pointer this: size=664 writesThrough=false captured=false passedTo=nish.HttpServer.append#0
   pointer s: size=64 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=false captured=false
+  pointer conn: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 r: HttpServerRequest | null (const)
   callee +2:7 HttpServer.append -> @nish.HttpServer.append
@@ -48645,7 +48650,7 @@ function HttpServer.whole(this: HttpServer, s: HttpServerH1Slot, conn: Http1Conn
   calls: nish.HttpServer.h1Ready nish.HttpServer.roomy
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.roomy#0 nish.HttpServer.h1Ready#0
   pointer s: size=64 writesThrough=false captured=false passedTo=nish.HttpServer.roomy#1
-  pointer conn: size=312 writesThrough=false captured=false passedTo=nish.HttpServer.roomy#2
+  pointer conn: size=320 writesThrough=false captured=false passedTo=nish.HttpServer.roomy#2
   stackSites=0 stackLocals=0
   local -7:11 r: HttpServerRequest | null (const)
   callee -3:9 HttpServer.roomy -> @nish.HttpServer.roomy
@@ -48678,7 +48683,7 @@ function HttpServer.resume(this: HttpServer, s: HttpServerH1Slot, conn: Http1Con
   calls: nish.HttpServer.finishH1 nish.HttpServer.pushH1
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.pushH1#0 nish.HttpServer.finishH1#0
   pointer s: size=64 writesThrough=false captured=false
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.HttpServer.pushH1#2 nish.HttpServer.finishH1#2
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.HttpServer.pushH1#2 nish.HttpServer.finishH1#2
   stackSites=0 stackLocals=0
   local +0:11 r: HttpServerRequest | null (const)
   callee +7:5 HttpServer.pushH1 -> @nish.HttpServer.pushH1
@@ -48689,7 +48694,7 @@ function HttpServer.pushH1(this: HttpServer, r: HttpServerRequest, conn: Http1Co
   calls: nish.HandlerWaiting.firstLength nish.Http1Connection.write nish.HttpServer.taken
   pointer this: size=664 writesThrough=false captured=false passedTo=nish.HttpServer.taken#0
   pointer r: size=216 writesThrough=false captured=false passedTo=nish.HttpServer.taken#1
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0
   stackSites=0 stackLocals=0
   local +0:11 waiting: HandlerWaiting (const)
   local +1:9 block: HandlerBlock | null (let)
@@ -48704,7 +48709,7 @@ function HttpServer.finishH1(this: HttpServer, r: HttpServerRequest, conn: Http1
   calls: nish.Http1Connection.end nish.HttpServer.h1Slot nish.HttpServer.release
   pointer this: size=664 writesThrough=true captured=false passedTo=nish.HttpServer.h1Slot#0 nish.HttpServer.release#0
   pointer r: size=216 writesThrough=true captured=true passedTo=nish.HttpServer.release#1
-  pointer conn: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.end#0
+  pointer conn: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.end#0
   stackSites=0 stackLocals=0
   callee +5:9 Http1Connection.end -> @nish.Http1Connection.end
   local +8:11 s: HttpServerH1Slot | null (const)
@@ -48787,7 +48792,7 @@ function HttpServer.admit(this: HttpServer, r: HttpServerRequest, mayStream: boo
   callee +24:59 HttpServer.streamsBody -> @nish.HttpServer.streamsBody
   callee +25:7 HttpServer.growBody -> @nish.HttpServer.growBody
 function HttpServer.route(this: HttpServer, r: HttpServerRequest): void -> @nish.HttpServer.route [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.match nish.Router.methodIndex nish.Router.tryParamCount
   pointer this: size=664 writesThrough=false captured=false
@@ -49081,7 +49086,7 @@ function HttpServer.own(this: HttpServer, r: HttpServerRequest, who: string): vo
   stackSites=0 stackLocals=0
   local +0:11 index: i32 (const)
 function HttpServer.h1ConnOf(this: HttpServer, r: HttpServerRequest): Http1Connection | null -> @nish.HttpServer.h1ConnOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.h1Conn
   calls: nish.HttpServer.h1Conn nish.HttpServer.h1Slot
   pointer this: size=664 writesThrough=false captured=false passedTo=nish.HttpServer.h1Slot#0 nish.HttpServer.h1Conn#0
@@ -49300,7 +49305,7 @@ function HttpServer.writeBody(this: HttpServer, r: HttpServerRequest, buf: u8[],
   callee +20:7 HttpServer.abort -> @nish.HttpServer.abort
   callee +24:7 HttpServer.nudge -> @nish.HttpServer.nudge
 function HttpServer.carry(this: HttpServer, r: HttpServerRequest, buf: u8[], off: i32, len: i32, last: boolean): i32 -> @nish.HttpServer.carry [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: last len off
   calls: nish.Http1Connection.write nish.Http2Connection.writeData nish.Http3Connection.writeData nish.Http3Server.connection nish.HttpServer.h1ConnOf nish.HttpServer.h2Conn
@@ -50499,7 +50504,7 @@ function openHttpServer(limits: HttpServerLimits, router: Router): Result<HttpSe
   sharedWrite: via nish_poll_create
   calls: nish.HttpServer.constructor nish.httpServerLimitsFault nish_alloc_struct nish_poll_create nish_str_concat nish_str_from_i32
   pointer limits: size=56 writesThrough=false captured=false passedTo=nish.httpServerLimitsFault#0 nish.HttpServer.constructor#1
-  pointer router: size=192 writesThrough=true captured=true passedTo=nish.HttpServer.constructor#2
+  pointer router: size=200 writesThrough=true captured=true passedTo=nish.HttpServer.constructor#2
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 httpServerLimitsFault -> @nish.httpServerLimitsFault

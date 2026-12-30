@@ -691,8 +691,8 @@ is `HttpHandler`'s 14 bytes (`std/net/handler.ts`), measured in
 
 `readable`, `next` and `flush` act only on a slot `live` names, one `tls` holds
 with its connection built, so a slot accepted on `tls` directly reads as free.
-A cap out of range panics when the connection is made
-(`net_http1_server_bad_config`). The input the connection buffers is the
+A cap out of range makes a refused connection, which takes no byte and sends
+none; `whyRefused` names the cap (`net_http1_server_bad_config`). The input the connection buffers is the
 largest of `chunkSize`, a header line and a request line, so any head the caps
 allow can be read.
 

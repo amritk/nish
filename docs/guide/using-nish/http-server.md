@@ -22,7 +22,7 @@ The examples on this page build with
 keeps panic sites no proof removes yet, so a call to it is refused by default
 until the standard library is made panic-free. The code around the calls
 builds under the default: it makes the router with `routerChecked`, which gives
-`Err` for a limit outside its range where `new Router` panics.
+`Err` for a limit outside its range where a `new Router` takes no route.
 `openHttpServer(limits, router)` does the same for the server: it gives `Err`
 for a limit outside its range, or for a poll set the system would not create,
 where `new HttpServer` panics.

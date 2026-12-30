@@ -20,10 +20,11 @@ The examples on this page answer through the handler's `try` calls
 (`trySend`, `trySendJson`, `tryProblem`, ...), which give `Err` for a bug in
 your program where their twins (`send`, `sendJson`, `problem`, ...) answer
 `HANDLER_REFUSED`. They build the table with `routerChecked(limits)`, which gives `Err` for a
-limit outside its range where `new Router` panics, and open the handler with
-`openHttpHandler`, which does the same for `new HttpHandler`. A program that
-matches by hand calls `router.tryMatch`, which answers `ROUTER_NOT_FOUND` for
-a range outside its buffer where `match` panics; `paramCount` takes the
+limit outside its range where `new Router` makes a table that takes no route,
+and open the handler with
+`openHttpHandler`, which gives `Err` for a bad limit too. A program that
+matches by hand calls `router.match`, which answers `ROUTER_NOT_FOUND` for
+a range outside its buffer; `paramCount` takes the
 `RouteHandle` that `addRoute` answers, so a bare index is a type error, and
 answers -1 for another router's handle or one past the table, where
 `tryParamCount` takes an index and answers -1 for one the table does not hold.

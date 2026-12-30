@@ -119,7 +119,8 @@ the whole defence, as datagrams may be lost anyway, so a burst never closes
 the session. Each limit has a default and is checked at start-up.
 `http1ServerChecked(config, listener, size)` checks an `Http1Config` once
 and answers a cap outside its range as an `Err`, where `new Http1Server`
-would panic building its first connection, and `server.tryConnection(slot)`
+makes a server whose connections answer `H1_INVALID` and whose `whyRefused()`
+names the cap, and `server.tryConnection(slot)`
 answers null where `server.connection(slot)` would panic
 (`http1ConnectionChecked` is the same twin for one connection);
 `examples/file-server.ts` and `examples/prefork-server.ts` are built this way

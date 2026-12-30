@@ -23,24 +23,17 @@ the slot's `next()` answers `H1_WS_MESSAGE` (the message in `conn.data`,
 `conn.sendFrame(fin, opcode, buf, off, len)` and end with
 `conn.closeWebSocket(code)`.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): the handshake's
-`Sec-WebSocket-Accept` and client key are encoded by `nish/crypto/base64url`,
-which keeps panic sites no proof removes yet, so a call that reaches it is
-refused by default until the standard library is made panic-free.
-`nish/net/websocket` itself has no panic site: it answers a malformed frame
-or handshake with a code, and a window outside its buffer, a bug in the
-caller, too. `websocketIsUtf8` answers `false` for one, and `WsDecoder.feed`
-fails the decoder, so `next()` answers `WS_ERROR` with close code 1011. The
-client still tests each count it feeds against the buffer it read into. It
-reaches the panic
-sites of the TLS client, which no proof removes yet either. Its calls to
+The examples on this page build without a flag: nothing they call can panic.
+`nish/net/websocket` answers a malformed frame or handshake with a code, and a
+window outside its buffer, a bug in the caller, too. `websocketIsUtf8` answers
+`false` for one, and `WsDecoder.feed` fails the decoder, so `next()` answers
+`WS_ERROR` with close code 1011. The client still tests each count it feeds
+against the buffer it read into. Its calls to
 [`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
 never exit: each answers an `Err` when the system has no random bytes to give,
 and the client handles it.
 
-<!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Http1Connection } from "nish/net/http1-server";
 import { websocketOfferedProtocols } from "nish/net/websocket";
@@ -85,8 +78,7 @@ ASCII case. Write each origin as a browser sends it: scheme, host and a port
 that is not the scheme's default, with no path or trailing slash
 (`https://example.com`, `http://localhost:8080`). Refuse the rest with a 403.
 
-<!-- allow-panics: calls `std/net/http1-server.ts` code that reaches `std/crypto/base64url.ts` and `std/net/http1-codec.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Http1Connection } from "nish/net/http1-server";
 import { websocketOriginAllowed } from "nish/net/websocket";
@@ -143,8 +135,7 @@ The client's side is six steps over a connection you opened:
 
 Over TLS, with `tlsConnect`:
 
-<!-- allow-panics: calls `std/net/tls-tcp.ts` and `std/net/http1-client-codec.ts` code that keeps panic sites, and reaches those of `std/crypto/base64url.ts`, `std/crypto/pki-roots.ts`, `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { netAddress } from "nish:net";
 import { HTTP1_HEAD, HTTP1_NEED_MORE } from "nish/net/http1-codec";

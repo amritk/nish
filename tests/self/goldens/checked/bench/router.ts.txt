@@ -15,16 +15,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 80:10 uncheckedGet from "nish:unsafe"
 unsafe import 80:24 wrappingAdd from "nish:unsafe"
-unsafe call 1283:20 wrappingAdd (node 5004)
-unsafe call 1331:22 wrappingAdd (node 5302)
-unsafe call 1453:21 wrappingAdd (node 5912)
-unsafe call 1455:24 uncheckedGet (node 5951)
-unsafe call 1454:39 wrappingAdd (node 5931)
-unsafe call 1661:21 wrappingAdd (node 7039)
-unsafe call 1665:9 uncheckedGet (node 7065)
-unsafe call 1665:32 uncheckedGet (node 7071)
-unsafe call 1668:9 wrappingAdd (node 7085)
-unsafe call 1669:9 wrappingAdd (node 7098)
+unsafe call 1266:20 wrappingAdd (node 4938)
+unsafe call 1314:22 wrappingAdd (node 5236)
+unsafe call 1436:21 wrappingAdd (node 5846)
+unsafe call 1438:24 uncheckedGet (node 5885)
+unsafe call 1437:39 wrappingAdd (node 5865)
+unsafe call 1628:21 wrappingAdd (node 6868)
+unsafe call 1632:9 uncheckedGet (node 6894)
+unsafe call 1632:32 uncheckedGet (node 6900)
+unsafe call 1635:9 wrappingAdd (node 6914)
+unsafe call 1636:9 wrappingAdd (node 6927)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -74,7 +74,7 @@ struct RouteHandle (class) size=16 align=8 exported
   field id: i32 index=1 offset=8 readonly
   constructor -> @nish.RouteHandle.constructor
   method added -> @nish.RouteHandle.added
-struct Router (class) size=192 align=8 exported
+struct Router (class) size=200 align=8 exported
   field nodes: RouterNode[] index=0 offset=0
   field labels: u8[] index=1 offset=8
   field routeList: RouterRoute[] index=2 offset=16
@@ -107,9 +107,10 @@ struct Router (class) size=192 align=8 exported
   field wanted: i32 index=29 offset=176 initialized
   field foundCount: i32 index=30 offset=180 initialized
   field otherMethod: boolean index=31 offset=184 initialized
-  field outside: boolean index=32 offset=185 initialized
-  field visited: i32 index=33 offset=188 initialized
+  field visited: i32 index=32 offset=188 initialized
+  field fault: string index=33 offset=192 initialized
   constructor -> @nish.Router.constructor
+  method whyRefused -> @nish.Router.whyRefused
   method routes -> @nish.Router.routes
   method nodeCount -> @nish.Router.nodeCount
   method paramCount -> @nish.Router.paramCount
@@ -131,7 +132,6 @@ struct Router (class) size=192 align=8 exported
   method methodIndex -> @nish.Router.methodIndex
   method match -> @nish.Router.match
   method tryMatch -> @nish.Router.tryMatch
-  method lookup -> @nish.Router.lookup
   method matchTree -> @nish.Router.matchTree
   method enter -> @nish.Router.enter
   method descend -> @nish.Router.descend
@@ -150,66 +150,72 @@ function RouteHandle.constructor(this: RouteHandle, _seal: RouteSeal, router: Ro
   escaping: id router
   pointer this: size=16 writesThrough=true captured=false
   pointer _seal: size=0 writesThrough=false captured=false
-  pointer router: size=192 writesThrough=true captured=true
+  pointer router: size=200 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function RouteHandle.added(this: RouteHandle): boolean -> @nish.RouteHandle.added [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
-  calls: nish.routerCheckLimits nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false
-  pointer limits: size=20 writesThrough=false captured=false passedTo=nish.routerCheckLimits#0
-  stackSites=3 stackLocals=3
-  callee +0:5 routerCheckLimits -> @nish.routerCheckLimits
-  local +6:11 root: RouterNode (const)
-  local +27:9 maxSegments: i32 (let)
-  local +31:9 maxParams: i32 (let)
-  local +35:11 segments: u16 (const)
-  local +38:14 k: i32 (let)
-  local +39:13 span: RouterSpan (const)
-  local +43:14 k: i32 (let)
-  local +44:13 pair: RouterSpan (const)
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: limits
+  calls: nish.routerLimitsFault nish_array_grow
+  pointer this: size=200 writesThrough=true captured=false
+  pointer limits: size=20 writesThrough=true captured=true passedTo=nish.routerLimitsFault#0
+  stackSites=4 stackLocals=3
+  callee +0:18 routerLimitsFault -> @nish.routerLimitsFault
+  local +2:11 held: RouterLimits (const)
+  local +8:11 root: RouterNode (const)
+  local +29:9 maxSegments: i32 (let)
+  local +33:9 maxParams: i32 (let)
+  local +37:11 segments: u16 (const)
+  local +40:14 k: i32 (let)
+  local +41:13 span: RouterSpan (const)
+  local +45:14 k: i32 (let)
+  local +46:13 pair: RouterSpan (const)
+function Router.whyRefused(this: Router): string -> @nish.Router.whyRefused [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=200 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function Router.routes(this: Router): i32 -> @nish.Router.routes [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.paramCount(this: Router, route: RouteHandle): i32 -> @nish.Router.paramCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Router.tryParamCount
-  pointer this: size=192 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
+  pointer this: size=200 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
   pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Router.tryParamCount -> @nish.Router.tryParamCount
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.staticCount(this: Router): i32 -> @nish.Router.staticCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.lastVisited(this: Router): i32 -> @nish.Router.lastVisited [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.step(this: Router): i32 -> @nish.Router.step [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 id: i32 (const)
 function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @nish.Router.use [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Router.routes nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.routes#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.routes#0
   pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:11 id: i32 (const)
@@ -218,26 +224,26 @@ function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @ni
 function Router.notFound(this: Router): RouteHandle -> @nish.Router.notFound [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.RouteHandle.constructor nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.methodNotAllowed(this: Router): RouteHandle -> @nish.Router.methodNotAllowed [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.RouteHandle.constructor nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.steps(this: Router, route: i32): i32 -> @nish.Router.steps [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.addRoute(this: Router, method: string, pattern: string): RouteHandle -> @nish.Router.addRoute [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.Router.add
   escaping: method pattern
   calls: nish.RouteHandle.constructor nish.Router.add nish_alloc_struct
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2 nish.Router.add#0
+  pointer this: size=200 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#2 nish.Router.add#0
   stackSites=1 stackLocals=0
   callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
   callee +0:51 Router.add -> @nish.Router.add
@@ -246,7 +252,7 @@ function Router.add(this: Router, method: string, pattern: string): i32 -> @nish
   sharedWrite: +0:7
   escaping: method pattern
   calls: nish.Router.addChild nish.Router.childFor nish.Router.fileStatic nish.Router.growStatic nish.Router.methodIndex nish.Router.routes nish.Router.splitPattern nish.routerHashOf nish.routerHashWord nish.routerMethodKey nish.routerTchar nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.splitPattern#0 nish.Router.childFor#0 nish.Router.methodIndex#0 nish.Router.routes#0 nish.Router.childFor#0 nish.Router.addChild#0 nish.Router.routes#0 nish.Router.growStatic#0 nish.Router.fileStatic#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.splitPattern#0 nish.Router.childFor#0 nish.Router.methodIndex#0 nish.Router.routes#0 nish.Router.childFor#0 nish.Router.addChild#0 nish.Router.routes#0 nish.Router.growStatic#0 nish.Router.fileStatic#0
   stackSites=1 stackLocals=1
   local -66:11 methodLength: i32 (const)
   local -62:14 k: i32 (let)
@@ -292,7 +298,7 @@ function Router.growStatic(this: Router): void -> @nish.Router.growStatic [expor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.fileStatic nish_array_grow
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.fileStatic#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.fileStatic#0
   stackSites=0 stackLocals=0
   local -12:11 now: i32 (const)
   local -6:11 slots: i32 (const)
@@ -305,7 +311,7 @@ function Router.fileStatic(this: Router, route: i32): void -> @nish.Router.fileS
   sharedWrite: +0:9
   escaping: route
   calls: nish.routerSlot
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:11 mask: i32 (const)
   local -14:9 slot: i32 (let)
@@ -317,7 +323,7 @@ function Router.splitPattern(this: Router, pattern: string): i32 -> @nish.Router
   sharedWrite: +0:7
   escaping: pattern
   calls: nish.routerSameName nish.routerSegmentKind
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -33:11 length: i32 (const)
   local -27:9 count: i32 (let)
@@ -333,7 +339,7 @@ function Router.childFor(this: Router, node: i32, pattern: string, k: i32): i32 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k node pattern
   calls: nish.routerLabelIsText
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   local +7:11 start: i32 (const)
@@ -348,7 +354,7 @@ function Router.addChild(this: Router, node: i32, pattern: string, k: i32): i32 
   sharedWrite: +0:7
   escaping: k node
   calls: nish.Router.nodeCount nish_array_grow
-  pointer this: size=192 writesThrough=false captured=false passedTo=nish.Router.nodeCount#0
+  pointer this: size=200 writesThrough=false captured=false passedTo=nish.Router.nodeCount#0
   stackSites=1 stackLocals=1
   local -11:11 child: i32 (const)
   callee -11:24 Router.nodeCount -> @nish.Router.nodeCount
@@ -364,7 +370,7 @@ function Router.methodIndex(this: Router, method: string): i32 -> @nish.Router.m
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: method
   calls: nish.routerLabelIsText
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
   local +1:14 m: i32 (let)
@@ -372,35 +378,11 @@ function Router.methodIndex(this: Router, method: string): i32 -> @nish.Router.m
   local +3:13 last: i32 (const)
   callee +8:9 routerLabelIsText -> @nish.routerLabelIsText
 function Router.match(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.match [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.lookup nish.routerCheckRanges
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.lookup#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#1 nish.routerCheckRanges#0
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#4 nish.routerCheckRanges#3
-  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.lookup#7
-  stackSites=0 stackLocals=0
-  local -2:11 route: i32 (const)
-  callee -2:24 Router.lookup -> @nish.Router.lookup
-  callee +1:7 routerCheckRanges -> @nish.routerCheckRanges
-function Router.tryMatch(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.tryMatch [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Router.lookup
-  escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.lookup
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.lookup#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#1
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.lookup#4
-  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.lookup#7
-  stackSites=0 stackLocals=0
-  callee +0:12 Router.lookup -> @nish.Router.lookup
-function Router.lookup(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.lookup [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.enter
   escaping: mEnd mStart tEnd tStart
   calls: nish.Router.answer nish.Router.descend nish.Router.enter nish.Router.staticRoute
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.staticRoute#0 nish.Router.answer#0 nish.Router.descend#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.staticRoute#0 nish.Router.answer#0 nish.Router.descend#0
   pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.Router.staticRoute#1 nish.Router.answer#1 nish.Router.descend#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2 nish.Router.descend#4
@@ -410,42 +392,52 @@ function Router.lookup(this: Router, method: u8[], mStart: i32, mEnd: i32, targe
   callee +6:26 Router.staticRoute -> @nish.Router.staticRoute
   callee +11:14 Router.answer -> @nish.Router.answer
   callee +13:12 Router.descend -> @nish.Router.descend
+function Router.tryMatch(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.tryMatch [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Router.match
+  escaping: mEnd mStart tEnd tStart
+  calls: nish.Router.match
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.match#0
+  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.match#1
+  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.match#4
+  pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.match#7
+  stackSites=0 stackLocals=0
+  callee +0:12 Router.match -> @nish.Router.match
 function Router.matchTree(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.matchTree [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.enter
   escaping: mEnd mStart tEnd tStart
-  calls: nish.Router.descend nish.Router.enter nish.routerCheckRanges
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.descend#0
-  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1 nish.routerCheckRanges#0
-  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.routerCheckRanges#3 nish.Router.descend#1
+  calls: nish.Router.descend nish.Router.enter
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.enter#0 nish.Router.descend#0
+  pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#1
+  pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.enter#4 nish.Router.descend#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.descend#4
   stackSites=0 stackLocals=0
   callee +0:10 Router.enter -> @nish.Router.enter
-  callee +1:7 routerCheckRanges -> @nish.routerCheckRanges
-  callee +4:12 Router.descend -> @nish.Router.descend
+  callee +3:12 Router.descend -> @nish.Router.descend
 function Router.enter(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): boolean -> @nish.Router.enter [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   escaping: mStart tStart
   calls: nish.routerMethodKey nish.routerSameBytes
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   pointer method: size=0 writesThrough=false captured=false passedTo=nish.routerMethodKey#0 nish.routerSameBytes#2
   pointer target: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +9:11 end: i32 (let)
-  local +16:11 methodLength: i32 (const)
-  local +17:11 key: u64 (const)
-  callee +17:22 routerMethodKey -> @nish.routerMethodKey
-  local +19:16 m: i32 (let)
-  local +29:14 m: i32 (let)
-  local +30:13 at: i32 (const)
-  local +34:13 last: i32 (const)
-  callee +39:9 routerSameBytes -> @nish.routerSameBytes
+  local +2:11 end: i32 (let)
+  local +9:11 methodLength: i32 (const)
+  local +10:11 key: u64 (const)
+  callee +10:22 routerMethodKey -> @nish.routerMethodKey
+  local +12:16 m: i32 (let)
+  local +22:14 m: i32 (let)
+  local +23:13 at: i32 (const)
+  local +27:13 last: i32 (const)
+  callee +32:9 routerSameBytes -> @nish.routerSameBytes
 function Router.descend(this: Router, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.descend [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.answer nish.Router.span
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.answer#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.answer#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.answer#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2
   stackSites=0 stackLocals=0
@@ -462,13 +454,13 @@ function Router.span(this: Router, k: i32, keep: i32, start: i32, end: i32): voi
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end k start
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.answer(this: Router, target: u8[], params: i32[]): i32 -> @nish.Router.answer [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Router.walk
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.walk#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.walk#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.walk#1
   pointer params: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -483,7 +475,7 @@ function Router.staticRoute(this: Router, target: u8[], tStart: i32, tEnd: i32):
   sharedWrite: +0:5
   escaping: tStart
   calls: llvm.cttz.i32 nish.Router.span nish.routerHashOf nish.routerHashWord nish.routerSameBytes nish.routerSlot nish_panic_index
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.span#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0 nish.Router.span#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.routerSameBytes#2
   stackSites=0 stackLocals=0
   local -64:11 deepest: i32 (const)
@@ -523,7 +515,7 @@ function Router.walk(this: Router, target: u8[], node: i32, depth: i32): i32 -> 
   sharedWrite: +0:5
   escaping: depth node
   calls: nish.Router.endpointFor nish.Router.pushPair nish.Router.walk nish.routerSameBytes
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.Router.endpointFor#0 nish.Router.walk#0 nish.Router.pushPair#0 nish.Router.walk#0 nish.Router.endpointFor#0 nish.Router.pushPair#0
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.Router.endpointFor#0 nish.Router.walk#0 nish.Router.pushPair#0 nish.Router.walk#0 nish.Router.endpointFor#0 nish.Router.pushPair#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.routerSameBytes#2 nish.Router.walk#1 nish.Router.walk#1
   stackSites=0 stackLocals=0
   callee +2:14 Router.endpointFor -> @nish.Router.endpointFor
@@ -549,14 +541,14 @@ function Router.pushPair(this: Router, start: i32, end: i32): boolean -> @nish.R
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end start
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 top: i32 (const)
 function Router.endpointFor(this: Router, node: i32): i32 -> @nish.Router.endpointFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 e: i32 (let)
 function routerDecode(target: u8[], start: i32, end: i32, out: u8[]): i32 -> @nish.routerDecode [exported]
@@ -598,12 +590,6 @@ function routerSlot(hash: u32, mask: i32): i32 -> @nish.routerSlot
   stackSites=0 stackLocals=0
   local +0:9 spread: u32 (const)
   local +1:9 mixed: u32 (const)
-function routerCheckRanges(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): void -> @nish.routerCheckRanges
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer method: size=0 writesThrough=false captured=false
-  pointer target: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function routerLimitFault(field: string, value: i32, low: i32, high: i32): string -> @nish.routerLimitFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
@@ -628,12 +614,13 @@ function routerCheckLimits(limits: RouterLimits): void -> @nish.routerCheckLimit
   callee +0:25 routerLimitsFault -> @nish.routerLimitsFault
 function routerChecked(limits: RouterLimits): Result<Router, string> -> @nish.routerChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: nish.Router.constructor nish.routerLimitsFault nish_alloc_struct
-  pointer limits: size=20 writesThrough=false captured=false passedTo=nish.routerLimitsFault#0 nish.Router.constructor#1
+  calls: nish.Router.constructor nish.routerCheckLimits nish.routerLimitsFault nish_alloc_struct
+  pointer limits: size=20 writesThrough=true captured=true passedTo=nish.routerLimitsFault#0 nish.routerCheckLimits#0 nish.Router.constructor#1
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 routerLimitsFault -> @nish.routerLimitsFault
-  callee +4:13 new Router -> @nish.Router.constructor
+  callee +4:3 routerCheckLimits -> @nish.routerCheckLimits
+  callee +5:13 new Router -> @nish.Router.constructor
 function routerTchar(c: i32): boolean -> @nish.routerTchar
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -1246,10 +1233,10 @@ function fold(route: i32, params: i32[]): i64 -> @fold
   pointer params: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function routerRun(router: Router, method: u8[], targets: u8[][], params: i32[]): i64 -> @routerRun
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.match
   calls: fold nish.Router.match nish_panic_index nish_panic_overflow
-  pointer router: size=192 writesThrough=true captured=false passedTo=nish.Router.match#0
+  pointer router: size=200 writesThrough=true captured=false passedTo=nish.Router.match#0
   pointer method: size=0 writesThrough=false captured=false passedTo=nish.Router.match#1
   pointer targets: size=0 writesThrough=false captured=false
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.match#7 fold#1
@@ -1306,8 +1293,8 @@ function perLookup(total: i64): string -> @perLookup
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.add
-  calls: LinearTable.add LinearTable.constructor STATIC_TARGETS TARGETS fold linearMatch linearRun linearRunCopy median nish.Router.add nish.Router.constructor nish.Router.lastVisited nish.Router.match nish.Router.nodeCount nish.Router.staticCount nish.Router.tryParamCount nish.httpFieldBytes nish_arena_mark nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic nish_panic_div nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_i64 nish_str_index_of nish_str_index_of_from nish_str_new perLookup routeTable routerRun
-  stackSites=11 stackLocals=10
+  calls: LinearTable.add LinearTable.constructor STATIC_TARGETS TARGETS fold linearMatch linearRun linearRunCopy median nish.Router.add nish.Router.constructor nish.Router.lastVisited nish.Router.match nish.Router.nodeCount nish.Router.staticCount nish.Router.tryParamCount nish.httpFieldBytes nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic nish_panic_div nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_i64 nish_str_index_of nish_str_index_of_from nish_str_new perLookup routeTable routerRun
+  stackSites=10 stackLocals=10
   local +0:9 rows: string[] (const)
   callee +0:16 routeTable -> @routeTable
   local +1:9 router: Router (const)

@@ -1,10 +1,10 @@
 // `http1ServerChecked` and `http1ConnectionChecked` are the twins of the
 // `Http1Server` and `Http1Connection` constructors: a cap outside its range
-// is an `Err` with the message the constructor's connection would panic
-// with, and nothing panics. Each keeps a copy of the config it checked, so
+// is an `Err` with the message `whyRefused` answers on the constructor's
+// connection, and nothing panics. Each keeps a copy of the config it checked, so
 // a cap set bad afterwards reaches none of its connections. A pool made by
 // `new Http1Server` with a bad cap answers `tryConnection` with null where
-// `connection` would panic. No socket is opened: the pool never reads its
+// `connection` makes a refused one. No socket is opened: the pool never reads its
 // listener until `accept`.
 import { Http1Config, Http1Server, http1ConnectionChecked, http1ServerChecked } from "nish/net/http1-server"
 import { Suite } from "nish/testing"

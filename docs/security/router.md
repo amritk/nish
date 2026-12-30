@@ -15,8 +15,8 @@ added, never resolved by the order routes came in; a refused `add` changes
 nothing. Every target, however long, deep or malformed, answers a route index
 or `ROUTER_NOT_FOUND` / `ROUTER_METHOD_NOT_ALLOWED`, or
 `ROUTER_TOO_MANY_PARAMS` when the caller's `params` holds too few pairs;
-none panics. `match` panics only on caller misuse: a method or target range
-outside the array it indexes.
+none panics. A method or target range outside the array it indexes, a mistake
+of the caller, is `ROUTER_NOT_FOUND` too.
 
 A lookup splits the path once and enters each node of the table at most once, so its
 cost is bounded by the target's length plus the table's size, whatever the
@@ -56,7 +56,8 @@ own length and the table's size, a write outside `params`, a request routed to
 a route its path does not spell, or two programs with the same routes routing
 one target differently because they added the routes in a different order. The
 route table is the program's and is trusted; its mistakes are refusal codes
-from `add`, or a panic in the constructor for a limit out of range.
+from `add`, or a refused table, which takes no route and says why in
+`whyRefused`, for a limit out of range.
 
 ## Findings
 
@@ -87,14 +88,11 @@ fixed or open finding.
 `add`'s refusals are the program's, not the attacker's, and are listed under
 the properties below.
 
-**`routerOutside` still panics for every caller of `match`** (#2296). It is
-a bare `panic` a check in `match` reaches, not the window guard shape the
-checker reads as a contract a caller proves
-([`window`](../reference/language/semantics-decisions/panic-sites.md)), so a
-program that calls `match` builds with `--allow-panics`. A window contract
-read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
-adds it yet. Untested: this route was read from `--emit-panics` on
-`examples/http-app/main.ts` and is pinned by no check. `routerNoRoute` is gone
+**A misuse of `Router` panics nowhere** (#2296, #3907). `match` answers
+`ROUTER_NOT_FOUND` for a range outside its array, and a limit out of range
+makes a table that takes no route, so a program that builds and asks a table
+builds without `--allow-panics`. What is left is the step contract of `use`,
+which its caller proves. `routerNoRoute` is gone
 (#2399). `paramCount` and `use` take the `RouteHandle` that `addRoute`
 answers (#2535), so a bare `i32` route is a type error at build time
 (``link/net_router_param_count_refused: rejected with "main.ts:15:36: error: Argument 1 of `Router.paramCount`: expected RouteHandle, got i32"``,
@@ -156,9 +154,9 @@ it".
 Each refusal also ends a program that checks it, with exit 1 and the message
 its own `panic` gives: `link/net_router_negative_duplicate`, `_ambiguous`,
 `_too_long` and `_too_many_params`, each `exits with 1 and stdout matches
-expected.out`. A limit out of range panics in the constructor
-(`link/net_router_negative_limits: exits with 1 and stdout matches
-expected.out`).
+expected.out`. A limit out of range makes a table that
+names it, takes no route and matches none (`link/net_router_negative_limits:
+exits with 0 and stdout matches expected.out`).
 
 **Unmatched and unrooted targets** (ROUTE-1, ROUTE-2): "a path that only
 other methods match is 405", "and so is one whose method the table has never
@@ -233,10 +231,11 @@ allocates nothing: "1000 matches from the table move the arena by nothing (0
 bytes)".
 
 **The unchecked comparison** (ROUTE-12): the ranges are the ones the checks
-above pass, and a target range that ends past its array panics before any
-read, the table's included (`link/net_router_negative_range: exits with 1 and
-stdout matches expected.out`: a static route's own path, asked for with one
-byte more than the buffer holds); the comparison's callers are named in the module's header, under
+above pass, and a range that starts before its array, ends past it or runs
+backwards is not found before any read, the table's included
+(`link/net_router_negative_range: exits with 0 and stdout matches
+expected.out`: a static route's own path, asked for with one byte more than
+the buffer holds, among others); the comparison's callers are named in the module's header, under
 "What is unchecked", and it checks its own ranges before it reads, so a
 method range inside a larger buffer is compared on that range alone: "a
 method mid-buffer is read from its range alone, short or long".
