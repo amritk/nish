@@ -284,6 +284,7 @@ shown).
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
 | [`nish/json-schema-file`](json-schema.md#schemas-in-several-files) | `SchemaFileLoader`: compile a JSON Schema from a file, with the JSON and YAML files it refers to |
+| [`nish/json-schema-http`](json-schema.md#from-urls) | `SchemaHttpLoader`: compile a JSON Schema with the documents its `http` and `https` references name, from the hosts you allow |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -1481,6 +1482,13 @@ schema you know when you write the program, a class is shorter
 `nish/json-schema-file` compiles a schema by its path and reads the other files
 it refers to, JSON or YAML. It can be held to one directory. See
 [Schemas in several files](json-schema.md#schemas-in-several-files).
+
+## `nish/json-schema-http`
+
+`nish/json-schema-http` compiles a schema and fetches the documents it refers to
+at `http` and `https` URLs, JSON or YAML. It fetches nothing until you name the
+hosts or set `remote`, and refuses private addresses unless you allow them. See
+[From URLs](json-schema.md#from-urls).
 
 ## `nish/yaml`
 

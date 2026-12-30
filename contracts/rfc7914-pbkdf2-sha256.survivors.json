@@ -1,0 +1,209 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 93,
+      "reason": "Equivalent: every call the contract reaches passes offset 0 and the key's own length, and a key no longer than the block, so the index and the key position move together and the length guards stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 112,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 113,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 114,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 115,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 116,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 117,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 142,
+      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. Neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, reaches it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 155,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 171,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 173,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 315,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 329,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 330,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 348,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 372,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 374,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 375,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 378,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 379,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 380,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 401,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 403,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 404,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 794,
+      "reason": "Equivalent: both states are always eight words long, so the two bounds stop on the same word."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 799,
+      "reason": "Equivalent: the hasher copied from has absorbed exactly one 64-byte pad, so its fill is 0 and no pending byte needs copying. A byte copied past fill is overwritten by the next absorb or by the padding before it is read."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 800,
+      "reason": "Equivalent: the hasher copied from has absorbed exactly one 64-byte pad, so its fill is 0 and no pending byte needs copying. A byte copied past fill is overwritten by the next absorb or by the padding before it is read."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1314,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1316,
+      "reason": "Equivalent: tag and out are both 32 bytes long, SHA256_SIZE, so the three bounds stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1319,
+      "reason": "Equivalent in every answer: it wipes the tag after it is copied to out, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1328,
+      "reason": "Out of a row's reach: it differs only for a password or a salt of at least 2147483647 bytes, which no row can hold."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1346,
+      "reason": "Equivalent: done starts at 0 and only grows, so a lower bound of -1 passes exactly when a lower bound of 0 does. The contract kills the mutants that raise the bound."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1349,
+      "reason": "Equivalent: index is four bytes long, PBKDF2_INDEX, so the two bounds stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1357,
+      "reason": "Equivalent: t and u are both 32 bytes long, SHA256_SIZE, so the three bounds stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1365,
+      "reason": "Equivalent: t and u are both 32 bytes long, SHA256_SIZE, so the three bounds stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1372,
+      "reason": "Equivalent: t is 32 bytes long, SHA256_SIZE, so the two bounds on j stop on the same byte, and done is never negative, so a lower bound of -1 passes exactly when a lower bound of 0 does. Raising that bound never finishes, and the contract kills the mutants of the bound against dk.length."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1380,
+      "reason": "Equivalent in every answer: it wipes the last iterate, after the key is written, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1381,
+      "reason": "Equivalent in every answer: it wipes the last block, after it is copied to the key, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1382,
+      "reason": "Equivalent in every answer: it wipes a hasher the call has finished with, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1383,
+      "reason": "Equivalent in every answer: it wipes a hasher the call has finished with, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 1384,
+      "reason": "Equivalent in every answer: it wipes a hasher the call has finished with, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    }
+  ]
+}

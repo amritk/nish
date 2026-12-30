@@ -1,12 +1,13 @@
 // The phone test page's program: text we draw ourselves, with a cursor, a
 // selection and touch, over the parts of `nish/ui` that ship today. It knows
 // nothing of keyboards: the page's `mirror.mjs` turns those into `edit` and
-// `chooseRange`. A key, a frame and a gesture allocate nothing, once every row
+// `chooseRange`. Nor does it scroll by a finger: the browser does, and the page
+// hands over where to. A key, a frame and a gesture allocate nothing, once every row
 // on the screen has been filled and every character met.
 
 import { copyBytes } from "nish/bytes"
 import { Font, parseFont } from "nish/font/ttf"
-import { App, frameTimeMs, runApp } from "nish/gfx"
+import { App, runApp } from "nish/gfx"
 import { GFX_RUN_WAIT_EVENTS, requestRedraw } from "nish/gfx/clock"
 import { GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "nish/gfx/framebuffer"
 import {
@@ -56,25 +57,14 @@ const HANDLE: f64 = 8
 const REACH: f64 = 24
 
 const LONG_PRESS_MS: f64 = 450
-// The time that a speed, `COAST` and `SMOOTH` are over. No frame is made to run
-// in such steps: a frame got none, one or two of them, and the text stood still
-// and jumped by turns.
-const STEP_MS: f64 = 1000.0 / 120.0
+// How fast a handle held at an edge brings more of the text in, in rows a millisecond.
+const EDGE: f64 = 0.03
 // The most time one frame moves things by: after a hitch the text goes on from
 // near where the eye left it. A long press counts all of the time.
-const LONGEST_MS: f64 = 8.0 * STEP_MS
+const LONGEST_MS: f64 = 1000.0 / 15.0
 // `GfxDrag` counts from 0 at the landing. A frame after a sleep takes no time,
 // and has to leave a mark on that count all the same.
 const SHORTEST_MS: f64 = 0.001
-// What a coasting scroll keeps of its speed each step: 0.998 a millisecond.
-const COAST: f64 = 0.9834
-// How much of a step's speed joins the running one: about 40 ms of memory.
-const SMOOTH: f64 = 0.2
-// The steps that memory holds when each frame is one, so that a finger's first
-// frames, which say little, start from standing still.
-const REMEMBERED: f64 = 1.0 / SMOOTH
-// Speeds in CSS pixels a step: slower than this is still.
-const STILL: f64 = 0.05
 const NONE: f64 = 0
 const ONE_LINE: f64 = 1000000000
 const SIGHT_MAX: i32 = 1000000000
@@ -96,14 +86,13 @@ enum Gesture {
   Idle,
   // A finger is down, and what it means is not known yet.
   Pending,
-  Scroll,
   Cursor,
   Handle,
   // The long press has chosen its word; the finger has not lifted.
   Selecting,
-  // The finger stopped a coasting scroll. It means no more than that until it
-  // moves, and then it scrolls on.
-  Stopped,
+  // The finger is the browser's: it scrolls the text, or it stopped a scroll. It
+  // means nothing here until it lifts.
+  Browser,
 }
 
 class Editor {
@@ -126,10 +115,6 @@ class Editor {
   // the scroll has changed since it was painted.
   painted: i32 = 0
   stale: boolean = true
-  speed: f64 = 0
-  // How far the finger went lately and in how many steps, which `speed` is told from.
-  way: f64 = 0
-  spent: f64 = REMEMBERED
   anchor: i32 = 0
   head: i32 = 0
   // Moves with everything the page would have to follow.
@@ -174,12 +159,12 @@ const bottomEdge = (e: Editor): f64 => toF64(Math.min(e.height, e.sight))
 // the last one in sight, where a finger starts the text scrolling.
 const handleRoom = (e: Editor): f64 => rowHeight(e) + 2.0 * HANDLE * e.scale
 
-// The text can always leave the edge by a handle's room, so that a selection
-// on the last line has it, and nothing jumps when the selection goes.
-const clampScroll = (e: Editor, to: f64): f64 => {
-  const most = toF64(GRID[GRID_ROWS]) * rowHeight(e) + PAD * e.scale + handleRoom(e) - bottomEdge(e)
-  return Math.max(NONE, Math.min(to, most))
-}
+// How far the text can scroll. It can always leave the edge by a handle's room, so
+// that a selection on the last line has it, and nothing jumps when the selection goes.
+const furthestOf = (e: Editor): f64 =>
+  Math.max(NONE, toF64(GRID[GRID_ROWS]) * rowHeight(e) + PAD * e.scale + handleRoom(e) - bottomEdge(e))
+
+const clampScroll = (e: Editor, to: f64): f64 => Math.max(NONE, Math.min(to, furthestOf(e)))
 
 // The scroll as it is drawn: in whole pixels, so that a picture moved along by
 // some of them is the picture that painting it again would give.
@@ -335,24 +320,15 @@ const grab = (e: Editor, x: f64, y: f64): boolean => {
 const begin = (e: Editor, x: f64, y: f64): void => {
   e.startX = x
   e.startY = y
-  e.way = 0
-  e.spent = REMEMBERED
-  if (e.speed !== 0) {
-    e.speed = 0
-    e.gesture = Gesture.Stopped
-  } else if (grab(e, x, y)) {
-    e.gesture = Gesture.Handle
-  } else {
-    e.gesture = Gesture.Pending
-  }
+  e.gesture = grab(e, x, y) ? Gesture.Handle : Gesture.Pending
 }
 
-const dragHandle = (e: Editor, x: f64, y: f64, steps: f64): void => {
-  // Held at an edge, it brings more of the text in: a quarter row a step.
+const dragHandle = (e: Editor, x: f64, y: f64, ms: f64): void => {
+  // Held at an edge, it brings more of the text in.
   if (y < rowHeight(e)) {
-    scrollTo(e, e.scroll - (rowHeight(e) / 4.0) * steps)
+    scrollTo(e, e.scroll - rowHeight(e) * EDGE * ms)
   } else if (y > bottomEdge(e) - rowHeight(e)) {
-    scrollTo(e, e.scroll + (rowHeight(e) / 4.0) * steps)
+    scrollTo(e, e.scroll + rowHeight(e) * EDGE * ms)
   }
   // Not kept on its row: the end of a row is a place for a selection to end.
   const at = placeOn(e, rowUnder(e, y + e.offsetY), x + e.offsetX, 0.5)
@@ -361,7 +337,7 @@ const dragHandle = (e: Editor, x: f64, y: f64, steps: f64): void => {
   }
 }
 
-const follow = (e: Editor, steps: f64): void => {
+const follow = (e: Editor, ms: f64): void => {
   const drag = e.drag
   const x = toF64(drag.x)
   const y = toF64(drag.y)
@@ -375,42 +351,20 @@ const follow = (e: Editor, steps: f64): void => {
         e.offsetX = xOf(e, e.head) - e.startX
         e.row = rowOf(e.head)
       } else {
-        e.gesture = Gesture.Scroll
-        e.following = false
+        // Up or down is the browser's, whether or not it has more to scroll.
+        e.gesture = Gesture.Browser
       }
     }
   }
-  if (e.gesture === Gesture.Stopped && drag.moved) {
-    e.gesture = Gesture.Scroll
-    e.following = false
-  }
-  if (e.gesture === Gesture.Scroll) {
-    scrollTo(e, e.scroll - drag.dy)
-    // The first frame after a sleep takes no time, and has no speed to tell.
-    if (steps > 0) {
-      // A finger goes as far in a slow frame as in all of the time it took, which
-      // `steps` and the frame's own seconds cut short.
-      const took = frameTimeMs() / STEP_MS
-      const kept = Math.pow(1.0 - SMOOTH, took)
-      // The way of a slow frame can arrive with the short one after it, so the
-      // two are kept apart: a speed for each frame would be many times too high.
-      e.way = e.way * kept - drag.dy
-      e.spent = e.spent * kept + took
-      e.speed = e.way / e.spent
-    }
-  } else if (e.gesture === Gesture.Cursor) {
+  if (e.gesture === Gesture.Cursor) {
     // Sideways means along the cursor's row; a finger never holds a level line.
     const at = placeWithin(e, e.row, x + e.offsetX, 0.5)
     choose(e, at, at)
     reveal(e)
   } else if (e.gesture === Gesture.Handle && drag.moved) {
-    dragHandle(e, x, y, steps)
+    dragHandle(e, x, y, ms)
   }
 }
-
-// Whether the program has more to do with no event to wake it: time a held
-// finger, or go on coasting.
-const isMoving = (e: Editor): boolean => e.gesture !== Gesture.Idle || e.speed !== 0
 
 const finish = (e: Editor, tapped: boolean): void => {
   // A handle's reach covers text beside it, where a tap means the text.
@@ -419,24 +373,7 @@ const finish = (e: Editor, tapped: boolean): void => {
     choose(e, at, at)
     reveal(e)
   }
-  if (e.gesture !== Gesture.Scroll) {
-    e.speed = 0
-  }
   e.gesture = Gesture.Idle
-}
-
-// Goes on by what `steps` steps, or a part of one, add up to.
-const coast = (e: Editor, steps: f64): void => {
-  if (steps <= 0) {
-    return
-  }
-  const had = e.scroll
-  const kept = Math.pow(COAST, steps)
-  scrollTo(e, had + (e.speed * (1.0 - kept)) / (1.0 - COAST))
-  e.speed *= kept
-  if (e.scroll === had || Math.abs(e.speed) < STILL * e.scale) {
-    e.speed = 0
-  }
 }
 
 // Moves the kept touches by one of the ring's records, as `gfxReadInput` does.
@@ -500,7 +437,6 @@ const readTouches = (input: GfxInput): void => {
 
 const touchFrame = (e: Editor, ms: f64): void => {
   const drag = e.drag
-  const steps = Math.min(ms, LONGEST_MS) / STEP_MS
   readTouches(e.input)
   drag.update(e.input, Math.max(ms, SHORTEST_MS))
   const landed = drag.down && drag.heldMs === 0
@@ -511,14 +447,11 @@ const touchFrame = (e: Editor, ms: f64): void => {
   if (landed) {
     begin(e, toF64(drag.x), toF64(drag.y))
   } else if (drag.down) {
-    follow(e, steps)
+    follow(e, Math.min(ms, LONGEST_MS))
   } else if (drag.tapped && !had) {
     // Landed and lifted between two frames: the only sight of this finger.
     begin(e, toF64(drag.startX), toF64(drag.startY))
     finish(e, true)
-  }
-  if (e.gesture === Gesture.Idle && e.speed !== 0) {
-    coast(e, steps)
   }
 }
 
@@ -684,9 +617,9 @@ export const draw = (_alpha: f64): void => {
   const mark = Arena.mark()
   const e = theEditor()
   paint(e)
-  // Asked for here, or the page sleeps on a held finger, a coast or an event
-  // still unread.
-  if (isMoving(e) || ringSize(GFX_INPUT) > 0) {
+  // Asked for here, or the page sleeps on a held finger, whose time counts, or on
+  // an event still unread.
+  if (e.gesture !== Gesture.Idle || ringSize(GFX_INPUT) > 0) {
     requestRedraw()
   }
   ARENA[0] += toF64(Arena.mark()) - toF64(mark)
@@ -750,7 +683,6 @@ export const edit = (from: i32, to: i32, length: i32): boolean => {
     e.head = e.anchor
     e.version += 1
     e.stale = true
-    e.speed = 0
     e.following = true
     e.scroll = clampScroll(e, e.scroll)
     reveal(e)
@@ -767,8 +699,6 @@ export const chooseRange = (anchor: i32, head: i32): boolean => {
   }
   const e = theEditor()
   choose(e, anchor, head)
-  // A coast would carry the text away from the cursor again.
-  e.speed = 0
   reveal(e)
   requestRedraw()
   return true
@@ -785,27 +715,59 @@ export const cursorY = (): f64 => yOf(theEditor(), theEditor().head)
 export const cursorX = (): f64 => xOf(theEditor(), theEditor().head)
 /** How far the text is scrolled, in canvas pixels. */
 export const scrolled = (): f64 => theEditor().scroll
-/** What scrolls the text now: 1 for a finger, 2 for its own speed after one, 0 for neither. */
-export const scrolling = (): i32 => {
+/** How far the text can scroll, in canvas pixels: 0 when all of it is in sight. */
+export const furthest = (): f64 => furthestOf(theEditor())
+
+/** Whether the text keeps the cursor in sight: from a choice or an edit until the browser scrolls. */
+export const follows = (): boolean => theEditor().following
+
+/** Puts the text where the browser has scrolled it to, in canvas pixels from the text's top. */
+export const scrollText = (to: f64): void => {
   const e = theEditor()
-  if (e.gesture === Gesture.Scroll) {
-    return 1
+  const had = e.scroll
+  scrollTo(e, to)
+  // Past an end the browser goes on, and the text does not.
+  if (e.scroll !== had) {
+    e.following = false
   }
-  return e.gesture === Gesture.Idle && e.speed !== 0 ? 2 : 0
+}
+
+/**
+ * Reads the fingers' events that no frame has read yet. The page needs it to
+ * answer the browser inside an event: what a finger means is decided here, and by
+ * the next frame the browser may have begun to scroll with it.
+ */
+export const catchUp = (): void => {
+  const mark = Arena.mark()
+  while (ringSize(GFX_INPUT) >= GFX_EVENT_WORDS) {
+    touchFrame(theEditor(), 0.0)
+  }
+  ARENA[0] += toF64(Arena.mark()) - toF64(mark)
+}
+
+/** Leaves the finger that is down to the browser: until it lifts it is no tap, no long press and no drag. */
+export const leaveTouch = (): void => {
+  catchUp()
+  const e = theEditor()
+  if (e.gesture !== Gesture.Idle) {
+    e.gesture = Gesture.Browser
+  }
+}
+
+/** Whether the finger that is down is ours, so that the browser must not scroll with it. */
+export const holdsTouch = (): boolean => {
+  const gesture = theEditor().gesture
+  return gesture === Gesture.Cursor || gesture === Gesture.Handle || gesture === Gesture.Selecting
 }
 
 /**
  * Whether the finger that lifts now asks for the keyboard. The page has to know
  * inside its `touchend`, before the frame that sees the finger lift, or an iPhone
- * shows no keyboard. A quick tap may not have met a frame at all, so an idle
- * editor says yes; the page has checked that the finger did not move. A handle
- * says yes only while `finish` would still take the lift for a tap on the text.
+ * shows no keyboard. A handle says yes only while `finish` would still take the
+ * lift for a tap on the text.
  */
 export const wantsKeyboard = (): boolean => {
   const e = theEditor()
-  if (e.gesture === Gesture.Idle) {
-    return e.speed === 0
-  }
   if (e.gesture === Gesture.Handle) {
     return !e.drag.moved && e.drag.heldMs < LONG_PRESS_MS
   }
