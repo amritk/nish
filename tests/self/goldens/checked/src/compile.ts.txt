@@ -2633,6 +2633,14 @@ function some<ProbeError, (error) => ...>(xs: readonly ProbeError[], pred: void)
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (error) => ... -> @CppImporter.compile$arrow0
+function some<LaidField, (field) => ...>(xs: readonly LaidField[], pred: void): boolean -> @nish.some$$LaidField$fn.19.holdsAligned$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: holdsAligned$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (field) => ... -> @holdsAligned$arrow0
 function some<OwnershipTake, (take) => ...>(xs: readonly OwnershipTake[], pred: void): boolean -> @nish.some$$OwnershipTake$fn.22.Ownership.frees$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Ownership.frees$arrow0

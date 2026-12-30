@@ -7756,72 +7756,65 @@ types only: a field is a plain `T` to `tsc` and to the program, and an access
 is a load or a store, except that a bitfield's masks and shifts too
 (`tests/cases/ffi_c_layout`, `tests/cases/ffi_c_layout_windows`).
 
-**A bitfield keeps its low `N` bits.** A read is sign-extended for a signed
-`T`, and a write leaves the neighbouring bits alone. As an expression,
-`f.mode = v` is `v`, not the bits that were kept, where C gives the bits.
-`T` is an integer type from `i8` to `u64` (NL2971), and `N` is at most its
-width (NL2966, `tests/link/ffi_c_layout_form`).
-
-**The bitfield rule is the target's.** Linux, macOS and wasm32 follow the
-Itanium C++ ABI, and Windows follows Microsoft's: there a bitfield never
-shares a unit with one whose type has another size. `CPacked` is the attribute on each
-of them; `#pragma pack` places Microsoft's bitfields differently, so state
-`At` for a header that uses it.
-
-**A stated offset holds for one target.** `CAt`, `CSized` and the third
-argument of `CBits` are numbers of the header as one target reads it. A
-struct with a pointer or a `long` before the field has others elsewhere, so
-import the header once per target, as for `long`.
-
-**Fields may overlap only without a pointer.** The members of a plain C
-union each stand at the same `CAt` offset, and a read takes the bytes that
-are there as its own type. A pointer read out of an integer's bytes would be
-one the program made up: `` only the pointer-free members of a C union may
-overlap, since nothing in the struct says which one was written last ``
-(NL2972).
-
-**The size must fit.** `CSized` is a multiple of the alignment and holds
-every field (NL2973), is written once (NL2985), and a class that lists no
-field takes no marker (NL2974). `CPacked` takes no number (NL2984): a field
-that `#pragma pack` places elsewhere has its offset in `CAt`.
-
-**A Windows build checks the layout again.** Microsoft's bitfield rule can
-need more bytes than `CSized` states, or reach a pointer that has its own
-offset, in a class that holds on every other target. A build for Windows
-refuses that class, in the module that declares it
-(`tests/link/ffi_c_layout_windows_size`).
-
-**An under-aligned nested struct is not passed to C.** C reads a `struct
-pair` at an address its alignment divides, and one inside a packed struct may
-not be at such an address: `` sits at an address that is only a multiple of
-1 `` (NL2975, `tests/link/ffi_c_layout_misaligned`). Its fields read and
-write as any do.
-
-**By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
-one, and `node tests/run.js abi-conformance` compares the size, the
-offset of every field and the call of each shape with clang on every target
-of the table under [Structs by value](#structs-by-value).
-
-**By value, the class has to say every member C has.** Which register C
-passes a struct in depends on its members, and a class written by hand can
-give the right offsets and leave one out: for `union val { float f; int *p; }`,
-a class with `f` alone passes a float register where C reads a general one,
-and nothing refuses it. List every member that is not padding, and do not
-pass by value a struct with a member the class cannot say: a pointer in a
-union, one whose own attribute aligns it, or an unnamed bitfield in a union.
-`nish c-import` leaves out each function that takes such a struct by value.
-
-**It does not cross an export.** The C header `--emit-header` writes
-describes a struct by its fields alone, so an exported function may not name
-a marked class, one with a C union, or one that holds either: `` export a function that takes the
-values it needs `` (NL2976, `tests/link/ffi_c_layout_export`). The refusal
-does not wait for the flag.
-
-**Refused anywhere else.** The first three are written only after
-`implements` on a `declare class` (NL2965), and the other two only as the
-whole type of a field of one (NL2964, `tests/link/ffi_c_layout_place`). A
-module that declares or imports a type of one of these names means its own
-(`tests/link/ffi_c_layout_shadow`).
+- **A bitfield keeps its low `N` bits.** A read is sign-extended for a signed
+  `T`, and a write leaves the neighbouring bits alone. As an expression,
+  `f.mode = v` is `v`, not the bits that were kept, where C gives the bits.
+  `T` is an integer type from `i8` to `u64` (NL2971), and `N` is at most its
+  width (NL2966, `tests/link/ffi_c_layout_form`).
+- **The bitfield rule is the target's.** Linux, macOS and wasm32 follow the
+  Itanium C++ ABI, and Windows follows Microsoft's: there a bitfield never
+  shares a unit with one whose type has another size. `CPacked` is the attribute on each
+  of them; `#pragma pack` places Microsoft's bitfields differently, so state
+  `At` for a header that uses it.
+- **A stated offset holds for one target.** `CAt`, `CSized` and the third
+  argument of `CBits` are numbers of the header as one target reads it. A
+  struct with a pointer or a `long` before the field has others elsewhere, so
+  import the header once per target, as for `long`.
+- **Fields may overlap only without a pointer.** The members of a plain C
+  union each stand at the same `CAt` offset, and a read takes the bytes that
+  are there as its own type. A pointer read out of an integer's bytes would be
+  one the program made up: `` only the pointer-free members of a C union may
+  overlap, since nothing in the struct says which one was written last ``
+  (NL2972).
+- **The size must fit.** `CSized` is a multiple of the alignment and holds
+  every field (NL2973), is written once (NL2985), and a class that lists no
+  field takes no marker (NL2974). `CPacked` takes no number (NL2984): a field
+  that `#pragma pack` places elsewhere has its offset in `CAt`.
+- **A Windows build checks the layout again.** Microsoft's bitfield rule can
+  need more bytes than `CSized` states, or reach a pointer that has its own
+  offset, in a class that holds on every other target. A build for Windows
+  refuses that class, in the module that declares it
+  (`tests/link/ffi_c_layout_windows_size`).
+- **An under-aligned nested struct is not passed to C.** C reads a `struct
+  pair` at an address its alignment divides, and one inside a packed struct may
+  not be at such an address: `` sits at an address that is only a multiple of
+  1 `` (NL2975, `tests/link/ffi_c_layout_misaligned`). Its fields read and
+  write as any do.
+- **By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
+  one, and `node tests/run.js abi-conformance` compares the size, the
+  offset of every field and the call of each shape with clang on every target
+  of the table under [Structs by value](#structs-by-value).
+- **By value, the class has to say every member C has.** Which register C
+  passes a struct in depends on its members, and a class written by hand can
+  give the right offsets and leave one out: for `union val { float f; int *p; }`,
+  a class with `f` alone passes a float register where C reads a general one,
+  and nothing refuses it.
+- **A class that cannot say every member stays behind a pointer.** List every
+  member that is not padding, and do not pass by value a struct with one the
+  class cannot say: a pointer in a union, one whose own attribute aligns it, an
+  unnamed bitfield in a union of `float`s, or an anonymous struct or union that
+  has padding or an alignment its members alone do not give it.
+  `nish c-import` leaves out each function that takes such a struct by value.
+- **It does not cross an export.** The C header `--emit-header` writes
+  describes a struct by its fields alone, so an exported function may not name
+  a marked class, one with a C union, or one that holds either: `` export a function that takes the
+  values it needs `` (NL2976, `tests/link/ffi_c_layout_export`). The refusal
+  does not wait for the flag.
+- **Refused anywhere else.** The first three are written only after
+  `implements` on a `declare class` (NL2965), and the other two only as the
+  whole type of a field of one (NL2964, `tests/link/ffi_c_layout_place`). A
+  module that declares or imports a type of one of these names means its own
+  (`tests/link/ffi_c_layout_shadow`).
 
 **A C union with a tag beside it is a field whose type is a [discriminated
 union](types.md#discriminated-unions).** Each variant is an interface of two fields,

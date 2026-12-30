@@ -19,6 +19,49 @@ declare class float_then_bits implements CSized<8> {
   a: CAt<f32, 0>
 }
 
+declare class reg implements CSized<4> {
+  raw: CAt<u32, 0>
+  a: CBits<u32, 3, 0>
+  b: CBits<u32, 8, 8>
+}
+
+declare class no_width {
+  f: CAt<Record<integer<0, 1>, f32>, 0>
+  a: CAt<f32, 0>
+  b: CAt<f32, 4>
+}
+
+declare class off_its_place implements CPacked, CSized<12> {
+  a: CAt<i32, 0>
+  x: CAt<i32, 4>
+}
+
+declare class deeper_off implements CPacked, CSized<10> {
+  a: CAt<i16, 0>
+  x: CAt<i32, 2>
+  y: CAt<i16, 2>
+}
+
+declare class empty_off implements CPacked {
+  a: i32
+}
+
+declare class on_its_place {
+  a: i64
+  x: i32
+}
+
+declare class off_in_memory implements CPacked {
+  a: CAt<i32, 0>
+  x: CAt<i32, 4>
+  b: CAt<i64, 12>
+}
+
+declare class off_and_shown implements CPacked {
+  a: i32
+  x: i64
+}
+
 declare class anonymous_aligned implements CAligned<16> {
   a: CAt<i64, 0>
   b: CAt<i64, 16>
@@ -28,22 +71,52 @@ declare class aligned_after implements CAligned<16> {
   b: i32
 }
 
-declare class aligned_floats implements CAligned<16> {
-  a: CAt<f32, 0>
-  b: CAt<f32, 16>
-}
-
-declare class aligned_union implements CAligned<16> {
-  i: CAt<i32, 0>
-  f: CAt<f32, 0>
-}
-
-declare class deeper_aligned implements CAligned<16> {
-  b: i32
-}
-
 declare class holds_anonymous {
   a: anonymous_aligned
+}
+
+declare class padded_by_field implements CAligned<8> {
+  f: CAt<Record<integer<0, 1>, f32>, 0>
+  a: CAt<f32, 0>
+}
+
+declare class aligned_pair implements CAligned<8> {
+  x: f32
+  y: f32
+}
+
+declare class padded_by_type {
+  f: CAt<Record<integer<0, 3>, f32>, 0>
+  a: CAt<f32, 0>
+  b: CAt<aligned_pair, 8>
+}
+
+declare class unpadded {
+  f: CAt<Record<integer<0, 3>, f32>, 0>
+  a: CAt<f32, 0>
+  b: CAt<f32, 4>
+  c: CAt<aligned_pair, 8>
+}
+
+declare class padded_integer implements CAligned<8> {
+  i: CAt<Record<integer<0, 1>, i32>, 0>
+  a: CAt<f32, 0>
+}
+
+declare class four_floats implements CAligned<16> {
+  m: Record<integer<0, 3>, f32>
+}
+
+declare class packs_aligned {
+  v: four_floats
+}
+
+declare class keeps_aligned {
+  v: four_floats
+}
+
+declare class packs_natural implements CAligned<16> {
+  m: Record<integer<0, 3>, f32>
 }
 
 declare class bits_align implements CAligned<16> {
@@ -59,24 +132,53 @@ declare class either_number {
   f: CAt<f32, 0>
 }
 
-enum shape_data_tag {
+enum shape_bits_data_tag {
   SHAPE_F = 0,
   SHAPE_G = 1,
 }
 
-interface shape_SHAPE_F {
-  readonly type: shape_data_tag.SHAPE_F
-  f: f32
+interface shape_bits_SHAPE_F {
+  readonly type: shape_bits_data_tag.SHAPE_F
+  f: i32
 }
 
-interface shape_SHAPE_G {
-  readonly type: shape_data_tag.SHAPE_G
+interface shape_bits_SHAPE_G {
+  readonly type: shape_bits_data_tag.SHAPE_G
   g: f32
 }
 
-declare class shape {
+declare class shape_bits {
   type: i32
-  data: shape_SHAPE_F | shape_SHAPE_G
+  data: shape_bits_SHAPE_F | shape_bits_SHAPE_G
+}
+
+enum shape_off_data_tag {
+  SHAPE_F = 0,
+  SHAPE_G = 1,
+}
+
+interface shape_off_SHAPE_F {
+  readonly type: shape_off_data_tag.SHAPE_F
+  f: i32
+}
+
+interface shape_off_SHAPE_G {
+  readonly type: shape_off_data_tag.SHAPE_G
+  g: f32
+}
+
+declare class shape_off implements CPacked, CSized<12> {
+  type: CAt<i32, 0>
+  data: CAt<shape_off_SHAPE_F | shape_off_SHAPE_G, 4>
+}
+
+declare class shape_wide {
+  f: i64
+}
+
+declare class shape_narrow {
+  type: CAt<i32, 0>
+  after: CAt<i32, 16>
 }
 
 declare class points_at_aligned {
@@ -89,7 +191,17 @@ export const SHAPE_G: i32 = 1
 export const ALIGNED_ENUM_A: i32 = 0
 
 declare function float_then_bits_use(v: ByValue<float_then_bits>): i32
+declare function reg_use(v: ByValue<reg>): i32
+declare function no_width_use(v: ByValue<no_width>): i32
+declare function on_its_place_use(v: ByValue<on_its_place>): i32
+declare function off_in_memory_use(v: ByValue<off_in_memory>): i32
+declare function off_and_shown_use(v: ByValue<off_and_shown>): i32
+declare function unpadded_use(v: ByValue<unpadded>): i32
+declare function padded_integer_use(v: ByValue<padded_integer>): i32
+declare function keeps_aligned_use(v: ByValue<keeps_aligned>): i32
+declare function packs_natural_use(v: ByValue<packs_natural>): i32
 declare function either_number_at(n: either_number): i32
+declare function shape_narrow_use(s: shape_narrow): i32
 declare function pointers_use(arg0: CPtr, arg1: CPtr, arg2: CPtr, arg3: points_at_aligned): i32
 
 /* Not bound:
@@ -97,17 +209,22 @@ declare function pointers_use(arg0: CPtr, arg1: CPtr, arg2: CPtr, arg3: points_a
  *   padded_float_use: parameter `u` is a union passed by value, and an unnamed bitfield is a member of a union in it
  *   holds_padded_use: parameter `v` is a struct passed by value, and in its field `u`, an unnamed bitfield is a member of a union in it
  *   anonymous_padded_use: parameter `v` is a struct passed by value, and an unnamed bitfield is a member of a union in it
- *   anonymous_aligned_use: parameter `v` is a struct passed by value, and an anonymous struct in it has its own `aligned` attribute
- *   aligned_after_use: parameter `v` is a struct passed by value, and an anonymous struct in it has its own `aligned` attribute
- *   aligned_floats_use: parameter `v` is a struct passed by value, and an anonymous struct in it has its own `aligned` attribute
- *   aligned_union_use: parameter `v` is a struct passed by value, and an anonymous union in it has its own `aligned` attribute
- *   deeper_aligned_use: parameter `v` is a struct passed by value, and an anonymous struct in it has its own `aligned` attribute
- *   holds_anonymous_use: parameter `v` is a struct passed by value, and in its field `a`, an anonymous struct in it has its own `aligned` attribute
+ *   off_its_place_use: parameter `v` is a struct passed by value, and an anonymous struct in it is aligned to 8, which its class does not say
+ *   deeper_off_use: parameter `v` is a struct passed by value, and an anonymous struct in it is aligned to 8, which its class does not say
+ *   empty_off_use: parameter `v` is a struct passed by value, and an anonymous struct in it is aligned to 16, which its class does not say
+ *   anonymous_aligned_use: parameter `v` is a struct passed by value, and an anonymous struct in it is aligned to 16, which its class does not say
+ *   aligned_after_use: parameter `v` is a struct passed by value, and an anonymous struct in it is aligned to 16, which its class does not say
+ *   holds_anonymous_use: parameter `v` is a struct passed by value, and in its field `a`, an anonymous struct in it is aligned to 16, which its class does not say
+ *   padded_by_field_use: parameter `v` is a union passed by value, and an anonymous struct in it has padding, which its class does not say
+ *   padded_by_type_use: parameter `v` is a union passed by value, and an anonymous struct in it has padding, which its class does not say
+ *   packs_aligned_use: parameter `v` is a struct passed by value, and it packs a field whose type is aligned to 16
  *   bits_align_use: parameter `v` is a struct passed by value, and an unnamed bitfield can be what aligns it to 16
  *   anonymous_bits_use: parameter `v` is a struct passed by value, and an unnamed bitfield can be what aligns it to 16
  *   either_number_use: parameter `n` is a union passed by value with the `transparent_union` attribute, which C passes as its first member
- *   struct shape.data.(anonymous): left out of the class: the header does not say which value of the tag means it
- *   shape_use: parameter `s` is a struct passed by value, and in its field `data`, an unnamed bitfield is a member of a union in it
+ *   struct shape_bits.data.(anonymous): left out of the class: the header does not say which value of the tag means it
+ *   shape_bits_use: parameter `s` is a struct passed by value, and its class leaves `data.(anonymous)` out
+ *   shape_off_use: parameter `s` is a struct passed by value, and its union `data` is aligned to 8, which its class does not say
+ *   struct shape_narrow.data: left out of the class: field `data` is a tagged union of 12 bytes, which its members make 16 in Nish
  *   struct holds_aligned_pointer: field `p` is a typedef with its own `aligned` attribute
  *   struct holds_aligned_call: field `call` is a typedef with its own `aligned` attribute
  *   struct holds_aligned_enum: field `e` is a typedef with its own `aligned` attribute

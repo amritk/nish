@@ -81,7 +81,17 @@ import {
 import { cppPrefix, shimHead } from "./cpp"
 import { CppImporter } from "./cpp-import"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
-import { LAYOUT_PROBE, LaidField, LayoutForm, LayoutNode, layoutForm, readRecordLayouts } from "./layout"
+import {
+  LAYOUT_PROBE,
+  LaidField,
+  LayoutForm,
+  LayoutNode,
+  RecordLayouts,
+  fillsBytes,
+  holdsAligned,
+  layoutForm,
+  readRecordLayouts,
+} from "./layout"
 import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
@@ -1134,6 +1144,27 @@ class CTagged {
   }
 }
 
+/**
+ * A struct or union that is no field of the class it is in: the class has the
+ * members of a C11 anonymous one, and the variants of a tagged union. clang
+ * passes the outer record by what it knows of this one too.
+ */
+class CDrop {
+  /** The index in `Importer.records`, which has its size and alignment. */
+  record: i32
+  offset: i32
+  /** Its members in the `members` of the outer record: from `from` up to `to`. */
+  from: i32
+  to: i32
+
+  constructor(record: i32, offset: i32, from: i32, to: i32) {
+    this.record = record
+    this.offset = offset
+    this.from = from
+    this.to = to
+  }
+}
+
 /** A struct or union declared in the header or one it includes. */
 class CRecord {
   key: string = ""
@@ -1150,6 +1181,8 @@ class CRecord {
   /** What the header reaches it as, `outer.field` for a nameless one. */
   scope: string = ""
   members: CMember[]
+  /** The records in it that its class does not show. */
+  drops: CDrop[]
   /** How its class spells the layout, once `fit` is `FIT_YES`. */
   form: LayoutForm | null = null
   /** Why it does not cross by value though it has a class, or empty. */
@@ -1170,6 +1203,8 @@ class CRecord {
   doc: string = ""
   /** For a union, the field its header says holds the tag, or empty. */
   tagField: string = ""
+  /** `f32` or `f64` when its class holds that and nothing else, or empty. */
+  floatLeaf: string = ""
   /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
   tagMembers: i32[]
   tagValues: string[]
@@ -1182,17 +1217,14 @@ class CRecord {
   laid: boolean = false
   /** A field of it carries its own `aligned` attribute. */
   fieldAligned: boolean = false
-  /** Its own declaration carries an `aligned` attribute, which it loses in the record it is anonymous in. */
-  ownAligned: boolean = false
+  /** `packed` or `#pragma pack` is on it or a field of it. */
+  packs: boolean = false
   /** An unnamed bitfield is in it, whose type can raise its alignment. */
   unnamedBits: boolean = false
+  /** An unnamed bitfield with bits is a member of a union in it, or of itself when it is one. */
+  unionBits: boolean = false
   /** A `transparent_union`, which C passes as its first member. */
   transparent: boolean = false
-  /**
-   * Why clang passes it as its class does not say, or empty. `collectMembers`
-   * finds it once, and `whyNotClass` makes it the `byValueWhy`.
-   */
-  passWhy: string = ""
   /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
   nameless: boolean = false
   /** Its class holds a pointer, its own or one of a struct inside it. */
@@ -1226,6 +1258,7 @@ class CRecord {
     this.unnamed = []
     this.fieldRecords = []
     this.members = []
+    this.drops = []
     this.fieldBitfields = []
     this.fit = FIT_UNKNOWN
   }
@@ -2858,6 +2891,7 @@ export class Importer {
             this.claimNote(at, index, toI32(r.fieldNames.length) - 1)
           }
           r.fieldAligned = r.fieldAligned || this.kindIs(at, "AlignedAttr")
+          r.packs = r.packs || this.kindIs(at, "PackedAttr")
           if (r.layout.length === 0 && (this.kindIs(at, "AlignedAttr") || this.kindIs(at, "PackedAttr"))) {
             r.layout = `${this.kindIs(at, "AlignedAttr") ? "AlignedAttr" : "PackedAttr"} on field \`${r.fieldNames[r.fieldNames.length - 1]}\``
           }
@@ -2878,7 +2912,7 @@ export class Importer {
         this.kindIs(child, "AlignedAttr") ||
         this.kindIs(child, "MaxFieldAlignmentAttr")
       ) {
-        r.ownAligned = r.ownAligned || this.kindIs(child, "AlignedAttr")
+        r.packs = r.packs || !this.kindIs(child, "AlignedAttr")
         r.layout = r.layout.length > 0 ? r.layout : this.text(child, "kind")
       } else if (this.kindIs(child, "TransparentUnionAttr")) {
         r.transparent = true
@@ -3621,6 +3655,7 @@ export class Importer {
       return `${r.size} bytes aligned to ${r.align}, more than a declare class can be`
     }
     const laid: LaidField[] = []
+    let floatLeaf = ""
     let overlaid = false
     let bitfields = false
     for (let i = 0; i < r.members.length; i++) {
@@ -3641,7 +3676,10 @@ export class Importer {
       if (r.laid) {
         laid.push(this.laidField(m, type))
       }
+      const leaf = this.floatLeafOf(m, type)
+      floatLeaf = i === 0 || leaf === floatLeaf ? leaf : ""
     }
+    r.floatLeaf = floatLeaf
     if (laid.length === 0 && r.laid) {
       r.hollow = r.isUnion
       return r.isUnion
@@ -3664,8 +3702,12 @@ export class Importer {
     if (r.unnamedBits && r.align >= 16) {
       this.keepByValueWhy(r, "an unnamed bitfield can be what aligns it to 16")
     }
-    if (r.passWhy.length > 0) {
-      this.keepByValueWhy(r, r.passWhy)
+    if (r.packs && r.align >= 16 && holdsAligned(laid, 16)) {
+      // AAPCS64 asks how the field was aligned once packed, and the class says its type's alignment.
+      this.keepByValueWhy(r, "it packs a field whose type is aligned to 16")
+    }
+    if (r.laid && r.byValueWhy.length === 0) {
+      this.keepByValueWhy(r, this.dropWhy(r, laid))
     }
     if (r.laid) {
       // Under `#pragma pack` the Microsoft rule packs bitfields as no marker
@@ -3674,6 +3716,69 @@ export class Importer {
       r.form = layoutForm(laid, r.size, r.align, overlaid || (windows && bitfields))
     }
     return ""
+  }
+
+  /**
+   * Why clang passes `r` by something its class does not say, or empty. `laid`
+   * has a field for each of its members.
+   *
+   * The class has the members of an anonymous record and not the record, so
+   * what clang asks of the record has to follow from the members:
+   * - its alignment: x86-64 passes a record that is not on it in memory, and
+   *   AAPCS64 gives an argument aligned to 16 an even register;
+   * - for AAPCS64's records of up to four floats, that every record in it is
+   *   filled by them, and that a union has no other member.
+   *
+   * The answer is the same for every target, as the class is.
+   */
+  dropWhy(r: CRecord, laid: LaidField[]): string {
+    const floats =
+      r.floatLeaf.length > 0 && r.size <= 32 && fillsBytes(laid, 0, toI32(laid.length), 0, r.size)
+    if (floats && r.unionBits) {
+      return "an unnamed bitfield is a member of a union in it"
+    }
+    for (const d of r.drops) {
+      if (d.record < 0 || d.record >= this.records.length) {
+        continue
+      }
+      const inner = this.records[d.record]
+      let what = `an anonymous ${inner.isUnion ? "union" : "struct"} in it`
+      // One without a member of its own can be past the last.
+      if (inner.tagField.length > 0 && d.from >= 0 && d.from < r.members.length) {
+        what = `its union \`${r.members[d.from].name}\``
+      }
+      if (inner.align <= 0) {
+        return `clang did not list the layout of ${what}`
+      }
+      let shown = false
+      for (let i = d.from; i >= 0 && i < d.to && i < laid.length; i++) {
+        const f = laid[i]
+        shown =
+          shown || (f.bits < 0 && f.align >= inner.align && ((f.offset - d.offset) & (inner.align - 1)) === 0)
+      }
+      const off = r.size <= 16 && ((d.offset & (inner.align - 1)) !== 0 || r.align < inner.align)
+      if (!shown && (off || (r.align >= 16 && inner.align >= 16))) {
+        return `${what} is aligned to ${inner.align}, which its class does not say`
+      }
+      if (floats && !fillsBytes(laid, d.from, d.to, d.offset, inner.size)) {
+        return `${what} has padding, which its class does not say`
+      }
+    }
+    return ""
+  }
+
+  /** `f32` or `f64` when member `m` of Nish type `type` holds that and nothing else, or empty. */
+  floatLeafOf(m: CMember, type: string): string {
+    if (m.tagged !== null || m.bits >= 0) {
+      return ""
+    }
+    const t = this.resolve(m.type)
+    const inner = this.heldRecord(t)
+    if (inner !== null) {
+      return inner.floatLeaf
+    }
+    const leaf = t.base === BASE_ARRAY ? this.valueType(this.resolve(t.element)) : type
+    return leaf === "f32" || leaf === "f64" ? leaf : ""
   }
 
   /** Keeps `r` from crossing by value because of `why`. The first reason is the one reported. */
@@ -3726,11 +3831,6 @@ export class Importer {
     if (tagged !== null) {
       for (const v of tagged.variants) {
         this.noteByValue(r, v.member)
-      }
-      // No class is written for the union, so what it says of itself is asked here.
-      const passWhy = m.union >= 0 && m.union < this.records.length ? this.records[m.union].passWhy : ""
-      if (passWhy.length > 0) {
-        this.keepByValueWhy(r, `in its field \`${m.name}\`, ${passWhy}`)
       }
       return
     }
@@ -3809,6 +3909,12 @@ export class Importer {
       return `${field}a tagged union with fewer than two members a declare class can hold${lost}`
     }
     m.tagged = tagged
+    const width = this.laidField(m, "").width
+    if (width > u.size) {
+      // Nish would write the bytes past the union, which are another field's.
+      m.tagged = null
+      return `${field}a tagged union of ${u.size} bytes, which its members make ${width} in Nish`
+    }
     return "tagged"
   }
 
@@ -4029,14 +4135,13 @@ export class Importer {
       return
     }
     this.measured = true
-    for (const layout of readRecordLayouts(clangText(run.out))) {
+    const layouts = readRecordLayouts(clangText(run.out))
+    for (const layout of layouts.probed) {
       if (layout.id < 0 || layout.id >= this.records.length) {
         continue
       }
       const r = this.records[layout.id]
-      const members: CMember[] = []
-      if (this.collectMembers(r, layout.root, r.isUnion, members)) {
-        r.members = members
+      if (this.collectMembers(r, r, layout.root, r.isUnion, layouts)) {
         r.size = layout.size
         r.align = layout.align
         r.laid = true
@@ -4045,14 +4150,22 @@ export class Importer {
   }
 
   /**
-   * Adds the members of `r` that `node` lists to `out`, those of a C11
+   * Adds the members of `r` that `node` lists to `outer`, those of a C11
    * anonymous struct or union in its place, and answers whether the two agree
    * on every field.
    */
-  collectMembers(r: CRecord, node: LayoutNode, shared: boolean, out: CMember[]): boolean {
+  collectMembers(
+    outer: CRecord,
+    r: CRecord,
+    node: LayoutNode,
+    shared: boolean,
+    layouts: RecordLayouts
+  ): boolean {
     if (node.children.length !== r.fieldNames.length) {
       return false
     }
+    outer.fieldAligned = outer.fieldAligned || r.fieldAligned
+    outer.packs = outer.packs || r.packs
     for (let i = 0; i < r.fieldNames.length && i < node.children.length; i++) {
       const child = node.children[i]
       const name = r.fieldNames[i]
@@ -4069,35 +4182,34 @@ export class Importer {
       if (name.length === 0 && r.fieldBitfields[i]) {
         // `unsigned : 3;` is padding, which no name reaches. In a union clang
         // still counts it a member when it picks the registers.
-        r.unnamedBits = true
-        if (shared) {
-          this.notePass(r, "an unnamed bitfield is a member of a union in it")
-        }
+        outer.unnamedBits = true
+        outer.unionBits = outer.unionBits || (r.isUnion && child.bits > 0)
         continue
       }
+      const from = toI32(outer.members.length)
       if (name.length === 0 && index >= 0 && index < this.records.length) {
         const inner = this.records[index]
+        const own = layouts.anonymousAt(child)
+        if (own !== null) {
+          inner.size = own.size
+          inner.align = own.align
+        }
         // A union the header tags is one field of the class, not one per member.
         const tagged = inner.tagField.length > 0
-        const into: CMember[] = tagged ? [] : out
-        if (!this.collectMembers(inner, child, shared || inner.isUnion, into)) {
+        const into = tagged ? new CRecord() : outer
+        if (!this.collectMembers(into, inner, child, shared || inner.isUnion, layouts)) {
           return false
         }
         if (tagged) {
+          outer.fieldAligned = outer.fieldAligned || into.fieldAligned
+          outer.packs = outer.packs || into.packs
+          outer.unnamedBits = outer.unnamedBits || into.unnamedBits
           const m = new CMember(`by_${inner.tagField}`, "", shared)
           m.offset = child.offset
           m.union = index
-          out.push(m)
+          outer.members.push(m)
         }
-        r.fieldAligned = r.fieldAligned || inner.fieldAligned
-        r.unnamedBits = r.unnamedBits || inner.unnamedBits
-        if (inner.ownAligned) {
-          this.notePass(
-            r,
-            `an anonymous ${inner.isUnion ? "union" : "struct"} in it has its own \`aligned\` attribute`
-          )
-        }
-        this.notePass(r, inner.passWhy)
+        outer.drops.push(new CDrop(index, child.offset, from, toI32(outer.members.length)))
         continue
       }
       const m = new CMember(name, r.fieldTypes[i], shared)
@@ -4106,19 +4218,13 @@ export class Importer {
       m.bits = child.bits
       const t = this.resolve(m.type)
       const union = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+      outer.members.push(m)
       if (union >= 0 && union < this.records.length && this.records[union].tagField.length > 0) {
         m.union = union
+        outer.drops.push(new CDrop(union, child.offset, from, from + 1))
       }
-      out.push(m)
     }
     return true
-  }
-
-  /** Notes on `r` why clang passes it as its class does not say. The first reason is kept. */
-  notePass(r: CRecord, why: string): void {
-    if (r.passWhy.length === 0) {
-      r.passWhy = why
-    }
   }
 
   /** The Nish type of a struct field, or `!` and the reason it has none. */

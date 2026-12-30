@@ -12,6 +12,7 @@
 // Otherwise every field is written at its offset.
 
 import { roundUpTo } from "../../checker/structs"
+import { StringMap } from "../../support/map"
 import { splitByte } from "../../support/strings"
 import { trimSpaces } from "./c-import"
 
@@ -39,17 +40,62 @@ export class LayoutNode {
   }
 }
 
-/** The layout of one probed record. */
+/** The layout of one record. */
 export class RecordLayout {
-  /** The number the probe gave the record. */
+  /** The number the probe gave the record, or -1 for a C11 anonymous one. */
   id: i32
   root: LayoutNode
-  size: i32 = 0
-  align: i32 = 0
+  size: i32
+  /** 0 for an anonymous record that clang's text does not tell from another. */
+  align: i32
 
-  constructor(id: i32, root: LayoutNode) {
+  constructor(id: i32, root: LayoutNode, size: i32, align: i32) {
     this.id = id
     this.root = root
+    this.size = size
+    this.align = align
+  }
+}
+
+/** The layouts in one dump of clang's. */
+export class RecordLayouts {
+  probed: RecordLayout[]
+  /** The C11 anonymous records, which only their place in the header tells apart. */
+  anonymous: RecordLayout[]
+  /** Per anonymous record's text, its index in `anonymous`. */
+  byText: StringMap
+
+  constructor() {
+    this.probed = []
+    this.anonymous = []
+    this.byText = new StringMap()
+  }
+
+  /**
+   * Adds a layout. One macro can put two anonymous records at one place, and
+   * when they are not alike neither has an answer.
+   */
+  add(layout: RecordLayout): void {
+    if (layout.id >= 0) {
+      this.probed.push(layout)
+      return
+    }
+    const seen = this.byText.get(layout.root.text, -1)
+    if (seen < 0 || seen >= this.anonymous.length) {
+      this.byText.set(layout.root.text, toI32(this.anonymous.length))
+      this.anonymous.push(layout)
+      return
+    }
+    const first = this.anonymous[seen]
+    if (first.size !== layout.size || first.align !== layout.align) {
+      first.align = 0
+    }
+  }
+
+  /** The layout of the anonymous record that is the nameless member `node`, or `null`. */
+  anonymousAt(node: LayoutNode): RecordLayout | null {
+    const index = this.byText.get(trimSpaces(node.text), -1)
+    return index >= 0 && index < this.anonymous.length ? this.anonymous[index] : null
   }
 }
 
@@ -72,6 +118,25 @@ export class LaidField {
     this.align = align
   }
 }
+
+/** Whether the fields from `from` up to `to` leave no byte of the `size` bytes at `start` alone. */
+export const fillsBytes = (fields: LaidField[], from: i32, to: i32, start: i32, size: i32): boolean => {
+  for (let at: i32 = 0; at < size; at++) {
+    let held = false
+    for (let i = from; i >= 0 && i < to && i < fields.length && !held; i++) {
+      const field = fields[i]
+      held = field.offset - start <= at && at < field.offset - start + field.width
+    }
+    if (!held) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Whether a field that is no bitfield has a type aligned to `align` or more. */
+export const holdsAligned = (fields: LaidField[], align: i32): boolean =>
+  fields.some((field) => field.bits < 0 && field.align >= align)
 
 /** How a `declare class` spells a layout. */
 export class LayoutForm {
@@ -130,11 +195,17 @@ const layoutNode = (place: string, text: string): LayoutNode | null => {
   return node
 }
 
+/** What clang calls a C11 anonymous record in place of a tag, up to its place in the header. */
+const ANONYMOUS: string = "(anonymous"
+
 /** The number after `LAYOUT_PROBE`, or -1 for a record of the header's own. */
 const probedRecord = (text: string): i32 =>
   text.startsWith(LAYOUT_PROBE) ? layoutNumber(text, LAYOUT_PROBE.length) : -1
 
-/** Reads one block, from the line of its record to the one with its size. */
+/**
+ * Reads one block, from the line of its record to the one with its size. The
+ * root of a probed record is the member the probe wraps.
+ */
 const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
   /** The node each line may belong to, outermost first. */
   const open: LayoutNode[] = []
@@ -150,14 +221,12 @@ const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
     if (place.length === 0) {
       const size = layoutNumberAfter(text, "[sizeof=")
       const align = layoutNumberAfter(text, " align=")
-      const root: LayoutNode | null = open.length > 1 ? open[1] : null
+      const depth = id < 0 ? 0 : 1
+      const root: LayoutNode | null = depth >= 0 && depth < open.length ? open[depth] : null
       if (root === null || size < 0 || align <= 0) {
         return null
       }
-      const layout = new RecordLayout(id, root)
-      layout.size = size
-      layout.align = align
-      return layout
+      return new RecordLayout(id, root, size, align)
     }
     let blanks: i32 = 0
     while (blanks < text.length && text.charCodeAt(blanks) === 32) {
@@ -170,7 +239,7 @@ const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
     }
     if (indent === 0) {
       id = probedRecord(text)
-      if (id < 0) {
+      if (id < 0 && text.indexOf(ANONYMOUS) < 0) {
         return null
       }
     }
@@ -186,9 +255,9 @@ const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
   return null
 }
 
-/** The layouts of the probed records in clang's dump. A block it cannot read is left out. */
-export const readRecordLayouts = (dump: string): RecordLayout[] => {
-  const found: RecordLayout[] = []
+/** The layouts of the probed and the anonymous records in clang's dump. A block it cannot read is left out. */
+export const readRecordLayouts = (dump: string): RecordLayouts => {
+  const found = new RecordLayouts()
   const lines = splitByte(dump, 10)
   for (let at: i32 = 0; at < lines.length; at++) {
     if (lines[at].indexOf("Dumping AST Record Layout") < 0) {
@@ -196,7 +265,7 @@ export const readRecordLayouts = (dump: string): RecordLayout[] => {
     }
     const layout = readLayoutBlock(lines, at + 1)
     if (layout !== null) {
-      found.push(layout)
+      found.add(layout)
     }
   }
   return found

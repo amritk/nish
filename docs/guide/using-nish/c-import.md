@@ -304,7 +304,9 @@ const show = (e: ev): void => {
   bits, leaves the union out, and a value the field cannot hold leaves its
   member out. Both are listed, and the exit code is 0, so read the list.
 - A tag belongs to a struct. A named union bound on its own is a plain union,
-  and its annotations are not read there.
+  whatever its annotations say. One the command cannot read is still an error.
+- A packed union whose members do not fit in C's size once Nish lays them out
+  is left out, and listed.
 
 The overrides file has no key for this: which member a tag means is a fact of
 the C code, so it stays in the header.

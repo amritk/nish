@@ -9369,9 +9369,12 @@ is a load or a store, except that a bitfield's masks and shifts too
   passes a struct in depends on its members, and a class written by hand can
   give the right offsets and leave one out: for `union val { float f; int *p; }`,
   a class with `f` alone passes a float register where C reads a general one,
-  and nothing refuses it. List every member that is not padding, and do not
-  pass by value a struct with a member the class cannot say: a pointer in a
-  union, one whose own attribute aligns it, or an unnamed bitfield in a union.
+  and nothing refuses it.
+- **A class that cannot say every member stays behind a pointer.** List every
+  member that is not padding, and do not pass by value a struct with one the
+  class cannot say: a pointer in a union, one whose own attribute aligns it, an
+  unnamed bitfield in a union of `float`s, or an anonymous struct or union that
+  has padding or an alignment its members alone do not give it.
   `nish c-import` leaves out each function that takes such a struct by value.
 - **It does not cross an export.** The C header `--emit-header` writes
   describes a struct by its fields alone, so an exported function may not name
