@@ -211,7 +211,7 @@ call `setAssertFormats(true)`. Then it checks the formats of
 [`nish/json-format`](standard-library.md#nishjson-format) and `json-pointer`
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
 and `idn-hostname` are two it does not know, so any string passes them.
-`hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
+`hostname`, and the domain of an `email`, do not decode an
 `xn--` label, so they pass some names that IDNA refuses. `hostname` refuses a
 name whose last label is all digits, such as `1.2.3.4`, which an `email` may have as its
 domain.

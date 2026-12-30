@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 9225960d5be2c4c7109c8021fe1876111a819d7b4eb3ed0ddc80226a821a488e
+// vector-contract-sha256: e56a2c30856254fcf393a36559e31633504a5d8a822ae89d1227d1703f95f799
 
 import { Suite } from "nish/testing";
 import { isHostname } from "nish/json-format";
@@ -98,20 +98,19 @@ const clause_H_HYPHEN = (t: Suite): boolean => t.eqBool("[H-HYPHEN] hyphens insi
 /**
  * hyphens third and fourth, with one before them
  *
- * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
-const clause_H_HYPHENS = (t: Suite): boolean => t.eqBool("[H-HYPHENS] hyphens third and fourth, with one before them (R-RESERVED)", isHostname("a---b.example"), false);
+const clause_H_HYPHENS = (t: Suite): boolean => t.eqBool("[H-HYPHENS] hyphens third and fourth, with one before them (R-OTHER-RESERVED)", isHostname("a---b.example"), true);
 
 /**
  * hyphens fourth and fifth
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_HYPHENS_LATER = (t: Suite): boolean => t.eqBool("[H-HYPHENS-LATER] hyphens fourth and fifth (R-RESERVED)", isHostname("abc--d.example"), true);
 
@@ -119,9 +118,8 @@ const clause_H_HYPHENS_LATER = (t: Suite): boolean => t.eqBool("[H-HYPHENS-LATER
  * a hyphen third alone
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_HYPHEN_THIRD = (t: Suite): boolean => t.eqBool("[H-HYPHEN-THIRD] a hyphen third alone (R-RESERVED)", isHostname("ab-c.example"), true);
 
@@ -129,9 +127,8 @@ const clause_H_HYPHEN_THIRD = (t: Suite): boolean => t.eqBool("[H-HYPHEN-THIRD] 
  * a hyphen fourth alone
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_HYPHEN_FOURTH = (t: Suite): boolean => t.eqBool("[H-HYPHEN-FOURTH] a hyphen fourth alone (R-RESERVED)", isHostname("abc-d.example"), true);
 
@@ -372,9 +369,8 @@ const clause_H_UMLAUT = (t: Suite): boolean => t.eqBool("[H-UMLAUT] a letter out
  * a label with the xn-- prefix
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN = (t: Suite): boolean => t.eqBool("[H-XN] a label with the xn-- prefix (R-RESERVED)", isHostname("xn--9n2bp8q.example"), true);
 
@@ -382,9 +378,8 @@ const clause_H_XN = (t: Suite): boolean => t.eqBool("[H-XN] a label with the xn-
  * the same in upper case
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_UPPER = (t: Suite): boolean => t.eqBool("[H-XN-UPPER] the same in upper case (R-RESERVED)", isHostname("XN--9N2BP8Q.example"), true);
 
@@ -392,9 +387,8 @@ const clause_H_XN_UPPER = (t: Suite): boolean => t.eqBool("[H-XN-UPPER] the same
  * the prefix in mixed case
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_MIXED = (t: Suite): boolean => t.eqBool("[H-XN-MIXED] the prefix in mixed case (R-RESERVED)", isHostname("xN--bcher-kva.example"), true);
 
@@ -402,9 +396,8 @@ const clause_H_XN_MIXED = (t: Suite): boolean => t.eqBool("[H-XN-MIXED] the pref
  * two characters after the last hyphen
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_TWO = (t: Suite): boolean => t.eqBool("[H-XN-TWO] two characters after the last hyphen (R-RESERVED)", isHostname("xn--a-ab.example"), true);
 
@@ -412,9 +405,8 @@ const clause_H_XN_TWO = (t: Suite): boolean => t.eqBool("[H-XN-TWO] two characte
  * one character after the last hyphen
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_ONE = (t: Suite): boolean => t.eqBool("[H-XN-ONE] one character after the last hyphen (R-RESERVED)", isHostname("xn--ab-a.example"), false);
 
@@ -422,9 +414,8 @@ const clause_H_XN_ONE = (t: Suite): boolean => t.eqBool("[H-XN-ONE] one characte
  * the prefix and one character
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[H-XN-ONE-ONLY] the prefix and one character (R-RESERVED)", isHostname("xn--a.example"), false);
 
@@ -432,9 +423,8 @@ const clause_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[H-XN-ONE-ONLY] th
  * the prefix and two characters
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_XN_SHORT = (t: Suite): boolean => t.eqBool("[H-XN-SHORT] the prefix and two characters (R-RESERVED)", isHostname("xn--ab.example"), true);
 
@@ -451,42 +441,42 @@ const clause_H_XN_BARE = (t: Suite): boolean => t.eqBool("[H-XN-BARE] the prefix
 /**
  * another reserved label
  *
- * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
-const clause_H_AB = (t: Suite): boolean => t.eqBool("[H-AB] another reserved label (R-RESERVED)", isHostname("ab--cd.example"), false);
+const clause_H_AB = (t: Suite): boolean => t.eqBool("[H-AB] another reserved label (R-OTHER-RESERVED)", isHostname("ab--cd.example"), true);
 
 /**
  * a reserved label with the right first letter
  *
- * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
-const clause_H_XM = (t: Suite): boolean => t.eqBool("[H-XM] a reserved label with the right first letter (R-RESERVED)", isHostname("xm--cd.example"), false);
+const clause_H_XM = (t: Suite): boolean => t.eqBool("[H-XM] a reserved label with the right first letter (R-OTHER-RESERVED)", isHostname("xm--cd.example"), true);
 
 /**
  * a reserved label with the right second letter
  *
- * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
-const clause_H_YN = (t: Suite): boolean => t.eqBool("[H-YN] a reserved label with the right second letter (R-RESERVED)", isHostname("yn--cd.example"), false);
+const clause_H_YN = (t: Suite): boolean => t.eqBool("[H-YN] a reserved label with the right second letter (R-OTHER-RESERVED)", isHostname("yn--cd.example"), true);
 
 /**
  * a reserved last label
  *
- * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
-const clause_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[H-RESERVED-LAST] a reserved last label (R-RESERVED)", isHostname("example.ab--cd"), false);
+const clause_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[H-RESERVED-LAST] a reserved last label (R-OTHER-RESERVED)", isHostname("example.ab--cd"), true);
 
 /**
  * the dotted-decimal form
@@ -585,9 +575,8 @@ const clause_H_LAST_HYPHEN = (t: Suite): boolean => t.eqBool("[H-LAST-HYPHEN] a 
  *   or not a label comes before it.
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
  */
 const clause_H_LAST_XN = (t: Suite): boolean => t.eqBool("[H-LAST-XN] a last label with the xn-- prefix (R-LAST-LABEL, R-RESERVED)", isHostname("example.xn--9n2bp8q"), true);
 
@@ -1379,89 +1368,87 @@ const clause_P_LONG = (t: Suite): boolean => {
 };
 
 /**
- * hyphens third and fourth are refused after two letters or digits that are not `xn`
+ * after hyphens third and fourth, one character is enough unless the label starts with `xn`
  *
  * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
- *   isHostname MUST answer false when a label has hyphens third and fourth,
- *   unless it starts with xn--, in either case, and has two characters or
- *   more after its last hyphen.
+ *   isHostname MUST answer false when a label starts with xn--, in either
+ *   case, and does not have two characters or more after its last hyphen.
+ *
+ * R-OTHER-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer true for a label with hyphens third and fourth
+ *   that starts with two other characters, when the rest of this document
+ *   allows it.
  */
 const clause_P_RESERVED = (t: Suite): boolean => {
   const table_a: string[] = [
     "cX",
+    "ac",
     "10",
-    "z1",
-    "Xy",
-    "m9",
-    "a1",
+    "0a",
+    "1X",
+    "yc",
+    "ac",
+    "ac",
+    "zy",
     "cX",
+    "am",
     "0c",
-    "0X",
-    "a1",
-    "az",
-    "m1",
-    "cm",
-    "9y",
-    "0z",
-    "19",
-    "cm",
-    "bm",
-    "az",
-    "X1",
-    "aX",
-    "mX",
-    "0y",
-    "cb",
-    "ya",
-    "0X",
+    "Xc",
+    "XX",
     "yX",
-    "Xm",
-    "c1",
+    "my",
+    "cb",
+    "1c",
+    "cm",
+    "1a",
+    "z0",
+    "0z",
+    "by",
+    "91",
+    "aX",
+    "9c",
     "b0",
   ];
   const table_b: string[] = [
-    "NBRw3Ykg",
-    "8sEBg",
-    "ZT",
-    "iOd",
-    "ENNfOA6",
-    "f3hoj6dD",
-    "HS2CXGs2",
-    "oKIZ",
-    "ebvgN4Wg",
-    "Xgq",
-    "P4",
-    "OX",
-    "jN13",
-    "pvssy",
-    "Ib0GgDI",
-    "tggQGd",
-    "Pk43KFMu",
-    "JmK5975P",
-    "Qg",
-    "peRnB",
-    "zXpqhD7B",
-    "vdhIc",
-    "b19vmrQ",
-    "yij2D",
-    "Xn",
-    "uNg",
-    "1dSs5",
-    "XckHf",
-    "uJJ",
-    "avvFy",
+    "N",
+    "Y",
+    "6",
+    "f",
+    "A",
+    "0",
+    "O",
+    "f",
+    "D",
+    "H",
+    "2",
+    "o",
+    "d",
+    "N",
+    "2",
+    "4",
+    "7",
+    "X",
+    "j",
+    "g",
+    "y",
+    "I",
+    "G",
+    "g",
+    "Q",
+    "3",
+    "I",
   ];
-  for (let i: i32 = 0; i < 30 && i < table_a.length && i < table_b.length; i += 1) {
+  for (let i: i32 = 0; i < 27 && i < table_a.length && i < table_b.length; i += 1) {
     const r_a: string = table_a[i];
     const r_b: string = table_b[i];
     const v_a: string = r_a;
     const v_b: string = r_b;
-    const holds: boolean = (!isHostname(`${`${`${v_a}${"--"}`}${v_b}`}${".example"}`) && isHostname(`${`${"xn--"}${v_b}`}${".example"}`));
+    const holds: boolean = (isHostname(`${`${`${v_a}${"--"}`}${v_b}`}${".example"}`) && !isHostname(`${`${"xn--"}${v_b}`}${".example"}`) && isHostname(`${`${`${"xn--"}${v_b}`}${v_b}`}${".example"}`));
     if (!holds) {
-      return t.fail("[P-RESERVED] hyphens third and fourth are refused after two letters or digits that are not `xn` (R-RESERVED)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+      return t.fail("[P-RESERVED] after hyphens third and fourth, one character is enough unless the label starts with `xn` (R-RESERVED, R-OTHER-RESERVED)", `sample ${i + 1} of 27 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-RESERVED] hyphens third and fourth are refused after two letters or digits that are not `xn` (R-RESERVED) — 30 samples");
+  return t.pass("[P-RESERVED] after hyphens third and fourth, one character is enough unless the label starts with `xn` (R-RESERVED, R-OTHER-RESERVED) — 27 samples");
 };
 
 /**

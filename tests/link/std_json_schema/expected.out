@@ -509,7 +509,7 @@ PASS  draft4: optional/ecmascript-regex, 74 tests
 PASS  draft4: optional/float-overflow, 1 tests
 PASS  draft4: optional/format/date-time, 43 tests
 PASS  draft4: optional/format/email, 71 tests
-PASS  draft4: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft4: optional/format/hostname, 33 tests
 PASS  draft4: optional/format/ipv4, 41 tests
 PASS  draft4: optional/format/ipv6, 51 tests
 PASS  draft4: optional/format/unknown, 7 tests
@@ -561,7 +561,7 @@ PASS  draft6: optional/ecmascript-regex, 74 tests
 PASS  draft6: optional/float-overflow, 1 tests
 PASS  draft6: optional/format/date-time, 47 tests
 PASS  draft6: optional/format/email, 71 tests
-PASS  draft6: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft6: optional/format/hostname, 33 tests
 PASS  draft6: optional/format/ipv4, 41 tests
 PASS  draft6: optional/format/ipv6, 51 tests
 PASS  draft6: optional/format/json-pointer, 40 tests

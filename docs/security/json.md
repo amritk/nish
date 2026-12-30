@@ -1407,15 +1407,13 @@ it loads.
 from the packs in `tests/json-schema-suite`, required and optional, and each
 verdict is the suite's ("suite: the tests that agree" for 2020-12, and the same
 line under `draft4`, `draft6`, `draft7` and `draft2019-09`) except in the tests
-that are listed: 7,901 of 8,095 agree. Of the other 194:
+that are listed: 7,903 of 8,095 agree. Of the other 192:
 
 - 6 are the tests of one group in 2019-09 and in 2020-12 whose metaschema turns
   the assertions off by `$vocabulary`, which is not read. One answer in each is
   not the suite's: a valid value is refused;
 - 6 ask `format: "regex"` for a backreference or a lookbehind, which `nish/regex`
   does not have;
-- 2 are the host name with `--` third and fourth that draft-04 and draft-06
-  allow, and which is refused;
 - 4 are draft-07's `contentEncoding` and `contentMediaType`, which that draft
   lets a validator leave alone, so the invalid content is let through;
 - 176 are the 88 below, run again in draft-07 and in 2019-09.

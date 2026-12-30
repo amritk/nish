@@ -4,7 +4,7 @@
   "source": {
     "title": "SMTP Mailboxes for nish/json-format",
     "main": "rfc5321-json-format-email",
-    "sha256": "95aca5f50fb9ad19947b33ae40649ba06cb6a70d3bc0855ea9fc9bb5af1624b9"
+    "sha256": "106a4e577ac6b0d875529c2540b1849601533cfaf5f387c678f6129c1dd2e35a"
   },
   "sources": [
     {
@@ -164,7 +164,7 @@
       "id": "R-HOST",
       "section": "7",
       "level": "MUST",
-      "quote": "isEmail MUST answer false when a domain name is longer than 253 characters, has a label longer than 63, or has a label with hyphens third and fourth that is not an xn-- label with two characters or more after its last hyphen."
+      "quote": "isEmail MUST answer false when a domain name is longer than 253 characters, has a label longer than 63, or has a label that starts with xn--, in either case, and does not have two characters or more after its last hyphen."
     }
   ],
   "exclusions": [],
@@ -3636,7 +3636,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4263,7 +4263,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4282,7 +4282,26 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XM-SHORT",
+      "title": "a reserved label with the right first letter and one character after its hyphens",
+      "covers": ["R-DOMAIN", "R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@xm--c.example\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xm--c.example"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
@@ -4301,7 +4320,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4320,7 +4339,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {

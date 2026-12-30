@@ -36,9 +36,7 @@ def reads(address_class, text):
 def is_sub_domain(label):
     if len(label) > 63 or not SUB_DOMAIN.fullmatch(label):
         return False
-    if label[2:4] != "--":
-        return True
-    return label[:2].lower() == "xn" and len(label.rpartition("-")[2]) >= 2
+    return label[:4].lower() != "xn--" or len(label.rpartition("-")[2]) >= 2
 
 
 def is_domain(text):

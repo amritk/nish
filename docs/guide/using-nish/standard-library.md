@@ -1446,13 +1446,12 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` refuses a label whose third and fourth characters are hyphens
-  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
-  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
-  hold such names, and some servers use them (`r3---a.example.com`), so do not
-  use `hostname` to decide whether a name can be looked up. The
-  domain of an `email` follows the same rule. The Punycode is not decoded, so a
-  malformed label, or a name that IDNA refuses, can pass.
+- `hostname` refuses an `xn--` label with fewer than two characters after its
+  last hyphen, such as `xn--x`. DNS can hold such a name, so do not use
+  `hostname` to decide whether a name can be looked up. The domain of an `email`
+  follows the same rule. The Punycode is not decoded, so a malformed label, or a
+  name that IDNA refuses, can pass. `--` third and fourth in any other label is
+  allowed (`r3---a.example.com`).
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.

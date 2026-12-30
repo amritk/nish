@@ -87,12 +87,13 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("hostname: an empty label", isHostname("a..b"), false);
   t.eqBool("hostname: a trailing dot", isHostname("example.com."), false);
   t.eqBool("hostname: empty", isHostname(""), false);
-  t.eqBool("hostname: a reserved label that is no A-label", isHostname("ab--cd"), false);
-  t.eqBool("hostname: x, then not n", isHostname("xa--cd"), false);
-  t.eqBool("hostname: n second, but not x", isHostname("an--cd"), false);
-  t.eqBool("hostname: a reserved label later on", isHostname("a.ab--cd.com"), false);
-  t.eqBool("hostname: a reserved label last", isHostname("example.ab--cd"), false);
-  t.eqBool("hostname: a reserved label DNS can hold", isHostname("r3---a.example.com"), false);
+  t.eqBool("hostname: -- third and fourth, and no A-label", isHostname("ab--cd"), true);
+  t.eqBool("hostname: x, then not n", isHostname("xa--cd"), true);
+  t.eqBool("hostname: n second, but not x", isHostname("an--cd"), true);
+  t.eqBool("hostname: -- third and fourth later on", isHostname("a.ab--cd.com"), true);
+  t.eqBool("hostname: -- third and fourth in the last label", isHostname("example.ab--cd"), true);
+  t.eqBool("hostname: a name in use with -- third and fourth", isHostname("r3---sn-4g5e6nsz.googlevideo.com"), true);
+  t.eqBool("hostname: one unit after -- third and fourth", isHostname("ab--c"), true);
   t.eqBool("hostname: -- second and third", isHostname("a--b.com"), true);
   t.eqBool("hostname: -- fourth and fifth", isHostname("abc--d.com"), true);
   t.eqBool("hostname: an A-label", isHostname("xn--9n2bp8q.com"), true);
@@ -108,7 +109,7 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("hostname: a last label that ends with a digit", isHostname("example9"), true);
   t.eqBool("hostname: a last label that starts with a digit", isHostname("a.1b"), true);
   t.eqBool("hostname: an A-label last", isHostname("example.xn--9n2bp8q"), true);
-  t.eqBool("email: a domain with a reserved label", isEmail("joe@ab--cd.com"), false);
+  t.eqBool("email: a domain with -- third and fourth", isEmail("joe@ab--cd.com"), true);
   t.eqBool("email: a domain in the dotted-decimal form", isEmail("joe@1.2.3.4"), true);
   t.eqBool("email: a domain whose last label is digits", isEmail("joe@a.1"), true);
 
