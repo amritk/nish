@@ -47193,7 +47193,7 @@
         "playground/*.mjs",
         "playground/_headers",
         "playground/examples/**",
-        "playground/fonts/LICENSE-jetbrains-mono",
+        "playground/fonts/LICENSE-cousine",
         "playground/fonts/mono-subset.ttf",
         "playground/licenses/**",
         "playground/llvm/LICENSE-yowasp-clang.txt",

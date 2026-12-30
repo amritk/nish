@@ -300,7 +300,7 @@ const licenses = (out, bundled) => {
   const packages = [...new Set([...bundled, "@yowasp/clang", ...nested])].sort()
   const texts = [
     ["nish.txt", join(root, "LICENSE")],
-    ["fonts/LICENSE-jetbrains-mono.txt", join(here, "fonts", "LICENSE-jetbrains-mono")],
+    ["fonts/LICENSE-cousine.txt", join(here, "fonts", "LICENSE-cousine")],
     ...walk(join(here, "licenses")).map((file) => [file, join(here, "licenses", file)]),
   ]
   for (const name of packages) {
