@@ -210,7 +210,7 @@ Out of scope: tlsResumptionPskInto, tlsResumptionPsk through an HkdfScratch, whi
 
 Out of scope: tlsTrafficKeysInto, tlsTrafficKey and tlsTrafficIv through an HkdfScratch, which writes its answers to its arguments and returns a boolean (amritk/vector#290), held by tests/link/net_tls_memory
 
-Out of scope: tlsBinderVerify, a comparison whose first argument is an HkdfScratch, an object a row cannot make (amritk/vector#282), held by tests/link/net_tls_psk_wire
+Out of scope: tlsBinderVerify, a comparison whose first argument is an HkdfScratch; vector 0.8.1 refuses `/* make new HkdfScratch() */` ("nish/net/tls/schedule exports no class HkdfScratch with a constructor"); held by tests/link/net_tls_psk_wire
 
 Out of scope: tlsDeriveSecretHeld, tlsDeriveSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive
 
@@ -235,8 +235,11 @@ or Section 4: the arguments and the answer are both printed there. EARLY-S3
 cites the trace. The trace prints the other rows' arguments apart from their
 answers, so their Source is a command: a reference written from RFC 8446 and
 RFC 5869 that shares no code with the module. The rows with neither in their
-Id, SHA-384 and the arguments at and past each limit among them, have no print
-in an RFC and take their answer from it.
+Id, SHA-384 and the arguments at and past each limit among them, are calls no
+trace makes, and take their answer from it. Two of those answers are printed in
+Section 3 all the same: HELD-OFFSET moves the arguments of HELD-S3 in a longer
+array and IV-1303 is IV-S3-SHS under another suite, and neither change alters
+the answer.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
@@ -323,7 +326,7 @@ in an RFC and take their answer from it.
 | HELD-PAST | `tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 1)` | `null` | R-WRONG-WINDOW | `python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 1` | a window one byte past the array |
 | HELD-SHORT | `tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)` | `null` | R-WRONG-WINDOW | `python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0` | a base key of 31 bytes |
 | HELD-LONG | `tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21 00], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)` | `null` | R-WRONG-WINDOW | `python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0` | a base key of 33 bytes |
-| HELD-HASH | `tlsFinishedVerifyDataHeld(20, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)` | `null` | R-WRONG-WINDOW | `python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 20 b3eddb126e067f35a780b3abf45e2d8f3b1a9507 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0` | a hash length of 20 |
+| HELD-HASH | `tlsFinishedVerifyDataHeld(33, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21 00], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13 ff], 0)` | `null` | R-WRONG-WINDOW | `python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 33 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff 0` | a hash length of 33, with a key and a window that long |
 | KEY-S3-SHS | `tlsTrafficKey(4865, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad 38])` | `[3f ce 51 60 09 c2 17 27 d0 f2 e4 e8 6e e4 03 bc]` | R-KEY | `python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38` | Section 3's server handshake write key |
 | IV-S3-SHS | `tlsTrafficIv(4865, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad 38])` | `[5d 31 3e b2 67 12 76 ee 13 00 0b 30]` | R-IV | `python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38` | Section 3's server handshake write IV |
 | KEY-S3-CHS | `tlsTrafficKey(4865, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21])` | `[db fa a6 93 d1 76 2c 5b 66 6a f5 d9 50 25 8d 01]` | R-KEY | `python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21` | Section 3's client handshake write key |

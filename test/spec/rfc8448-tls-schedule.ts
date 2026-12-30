@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ef455555d974297495f02b96cbc42a7d764d45957c54ed0e5ebf6c118f36d03f
+// vector-contract-sha256: 2b0513f7a32e4f5c85f78e5c6f8bd17768c90eccf41b44d0a97a6f18ba7b772d
 
 import { Suite } from "nish/testing";
 import { tlsBinderKey, tlsDeriveSecret, tlsEarlySecret, tlsEmptyHash, tlsExpandLabel, tlsExtract, tlsFinishedVerifyData, tlsFinishedVerifyDataHeld, tlsHandshakeSalt, tlsHandshakeSecret, tlsMasterSecret, tlsPskEarlySecret, tlsResumptionPsk, tlsSuiteHashLength, tlsSuiteKeyLength, tlsTrafficIv, tlsTrafficKey } from "nish/net/tls/schedule";
@@ -1169,14 +1169,14 @@ const clause_HELD_SHORT = (t: Suite): boolean => t.eqStr("[HELD-SHORT] a base ke
 const clause_HELD_LONG = (t: Suite): boolean => t.eqStr("[HELD-LONG] a base key of 33 bytes (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "null");
 
 /**
- * a hash length of 20
+ * a hash length of 33, with a key and a window that long
  *
  * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
  *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
  *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
  *   hashOff from which transcriptHash does not hold hashLength bytes.
  */
-const clause_HELD_HASH = (t: Suite): boolean => t.eqStr("[HELD-HASH] a hash length of 20 (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(20, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a9507"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "null");
+const clause_HELD_HASH = (t: Suite): boolean => t.eqStr("[HELD-HASH] a hash length of 33, with a key and a window that long (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(33, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff"), 0)), "null");
 
 /**
  * Section 3's server handshake write key
