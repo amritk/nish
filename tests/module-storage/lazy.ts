@@ -1,5 +1,5 @@
 // WP114 S7: a page call copies only the storage it touches. Each export is one
-// row of the rules in docs/wp59-wasm-arena-memory.md, section 5.3, written so that
+// row of the rules in docs/wp59-wasm-arena-memory.md, section 4.1, written so that
 // a build which breaks the rule answers differently over two memories than over
 // one. `tests/wasm-memories/lazy.mjs` drives it. Every storage but `small` is
 // over the 4,096 bytes above which a storage is copied by its hull.

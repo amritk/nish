@@ -1613,6 +1613,30 @@ export const wasiLinksSections = async () => {
               !/nish[._]touch|\.hull/.test(plain),
             [body("loop"), body("branch"), body("sizeOf")].join("\n")
           )
+          // Only gfx's own pass arrays are touched by element. The same name in a
+          // user's program is any other storage, touched whole.
+          fs.writeFileSync(
+            at("2", "named.ts"),
+            [
+              "export const GFX_PASS_COMMANDS: f64[] = new Array<f64>(3072)",
+              "export const set = (i: i32, v: f64): void => {",
+              "  GFX_PASS_COMMANDS[i] = v",
+              "}",
+              "",
+            ].join("\n")
+          )
+          const named = spawnNish(
+            [at("2", "named.ts"), "--allow-panics", "--target", "wasm32", "-o", at("2", "named.ll")],
+            { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
+          )
+          const own = named.status === 0 ? fs.readFileSync(at("2", "named.ll"), "utf8") : ""
+          check(
+            "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own array of the same name whole",
+            body("record").includes("@nish.touch.at.") &&
+              own.includes("call void @nish.touch.") &&
+              !own.includes("@nish.touch.at."),
+            `${shown(named)}\n${body("record")}\n${own}`
+          )
         }
       }
     }

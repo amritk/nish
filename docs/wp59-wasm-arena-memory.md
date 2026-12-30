@@ -270,6 +270,37 @@ The two alternatives each keep "no copies" and each lose something else:
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
+**A large storage is copied only where a call touches it (WP114 S7).** A
+storage of 4,096 bytes or fewer is copied whole at every edge, as above. A
+larger one has a **hull**, `[lo, hi)`: the bytes of it this call has brought
+into memory 0. A function that names the storage touches it first, at its
+entry, and only the hull is synced, so a call that leaves a storage alone pays
+nothing for its length. The compiler writes the touches
+(`src/features/module-storage/mirror.ts`), and `nish_touch` widens a hull
+(`runtime/runtime-wasm.c`).
+
+| Rule | What breaks without it |
+| --- | --- |
+| The end of a call copies its hulls out and empties them; bytes outside a hull are never copied out | a write the page made between two calls is lost to the module's stale copy |
+| Widening copies in the bytes between the hull and the new range, and no byte the hull already held | the gap goes out stale, or the module's own write is undone |
+| A touch comes before every use: in a branch, in a loop, in a compound assignment, through `uncheckedGet`, and where the array is passed to a function or lent to a window | the module reads the last call's bytes |
+| A hull goes out before a host import and comes back in after it, and is kept | a function given the array before the import reads old bytes after it, having no name to touch |
+| A touch is a write effect, so no function that touches is `readonly` | LLVM keeps an element across the host import that changed it |
+| A hull's edges are rounded outward to 4 KiB and never leave the storage | the page is shown bytes of memory 0 that belong to a neighbour |
+
+`.length` is in the array's header, which is not mirrored, so it touches
+nothing. `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` of `nish/gfx/pass` are
+sized for the largest frame and mostly empty, so an indexed read or write of
+one touches that element, after its bounds check. Any other use of them
+touches the whole, and so does an array of the same name in another package.
+
+The page sees one difference, when a host function writes a storage and then
+throws. If the call had touched the storage, the write is overwritten as the
+call ends, as before. If it had not, the write now stays, which is what a
+one-memory build does. A module whose host function threw is dead either way.
+`tests/module-storage/lazy.ts` and `tests/host-import/wasm-memories/hosted/`
+hold a program for each rule, driven over one memory and two.
+
 ### 4.2 How memory 1 is sized, and what a grow does
 
 WP50 §5 promises a view that is never detached only under
@@ -870,6 +901,8 @@ What S2 built differs from the plan above in these places:
   and in after it, whether or not the call touches storage: a program with
   N bytes of exported storage moves 2N bytes per export call and 2N per
   import call. S2 does not measure it; S3's budget does (§9).
+  WP114 S7 later cut this for storage over 4,096 bytes, which is copied only
+  where a call touches it (§4.1).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
 groups of `node tests/run.js wasm-memories`. Each program compiles and links

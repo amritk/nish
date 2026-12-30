@@ -1,6 +1,6 @@
 /**
  * WP114 S7: what a page call copies of a large storage
- * (`docs/wp59-wasm-arena-memory.md` §5.3).
+ * (`docs/wp59-wasm-arena-memory.md` §4.1).
  *
  * A two-memory build keeps module storage in memory 0 and shows the page a
  * mirror of it in memory 1, synced at the edges of a call. A storage over
@@ -123,8 +123,8 @@ done:
 /**
  * Touches element `idx`, an in-range `i64`, of storage `info`, or does nothing
  * for `null`: `elementTouched` says which it is. It stands after the bounds
- * check, which is what keeps a hull inside its storage. Its one test holds for the whole element because both
- * edges of a hull are multiples of its size.
+ * check, which is what keeps a hull inside its storage. Its one test holds for
+ * the whole element because both edges of a hull are multiples of its size.
  */
 export const touchElement = (emitter: Emitter, info: ConstInfo | null, idx: string): void => {
   if (info === null) {

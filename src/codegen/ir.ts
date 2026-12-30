@@ -224,8 +224,7 @@ export class IRFunction {
   /**
    * Calls that run at the function's entry, after its allocas: the touches of
    * the module storage it names (`src/features/module-storage/mirror.ts`). A
-   * list of its own because `transformAsync` turns every `entryPrelude` line into a
-   * frame slot; these stay, so each resumption makes them again.
+   * list of its own because an alloca may join `entryPrelude` after one.
    */
   entryTouches: string[]
   /** How many times each block base name has been handed out (`if.then`, `if.then.1`, ...). */

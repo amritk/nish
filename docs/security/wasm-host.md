@@ -132,7 +132,7 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 | `std/host/text.ts` | `textRead`, `textWrite`, `textWriteInt`, `textWriteF64` |
 | `runtime/runtime-wasm.c` | root storage's keep, compiled only under `NISH_WASM_ROOTS` (WP55; `scripts/build.sh` sets it for IR that calls the keep): `nish_runtime_root_keep`, `nish_root_compact` and the trace it runs (`nish_slot`, `nish_visit`, `nish_block`, `nish_moved`), its scratch (`nish_scratch`, `nish_words_push`, `nish_seen_add`), and `nish_runtime_root_reset`, whose `nish_roots_clear` empties every root before the module's own `nish_reset_arena` and `nish_free_arena` release the arena |
 | `src/features/module-storage/root.ts` | the trace descriptors, the root table and `nish_root_keep` the compiler writes |
-| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_string_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`, `nish_lend_arms`, `nish_arms_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
+| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_string_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`, `nish_lend_arms`, `nish_arms_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`, `nish_touch`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
 | `src/interop/wasm.ts` | `guardLoader`'s keep: `raw.nish_root_keep(mark)` in place of `raw.nish_arena_release(mark)` in a program with root storage, and `layoutLoader`'s leaving root storage out of `layout` |
 
 Out of scope:
@@ -505,6 +505,18 @@ released is refused: the span starts at the arena's highest top" and
 is refused: the pass's rewind keeps the arena's highest top". This holds for
 the exported memory and those two copies, not for the raw exports (WH-13,
 open).
+
+**A sync shows the page a storage's own bytes and no neighbour's.** A storage
+over 4,096 bytes is copied out by its hull, the bytes of it the call touched
+(`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch` rounds a hull's edges
+outward to 4 KiB and clamps them to the storage, so a copy to memory 1 stays
+inside a region the page may read. A program calls it after the bounds check,
+and the linked module does not export it.
+
+The check is "wasm-memories crossings: a call copies only the large storage it
+touches, and lazy.ts answers alike over one memory and two for each rule of a
+hull". It touches the last element of a storage that ends inside a 4 KiB step,
+and fails without the clamp.
 
 **A keep that fails after the call returned kills the module and replaces
 the result.** `guardLoader` runs `nish_root_keep` in `finally`, after the
