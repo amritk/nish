@@ -199,7 +199,7 @@ const FRAMES = `    dirty.frame()\n${RINGS}`
 
 // What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
 // Only the page part has a mutant of each: the native part has as many as the kit allows.
-const ROUTES = "        this.route(events, i)\n"
+const ROUTES = "        this.route(events, i, isTouched)\n"
 const PAINTS = "    dirty.requestRedraw = ask\n"
 const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
 

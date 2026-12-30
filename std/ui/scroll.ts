@@ -83,11 +83,11 @@ const THUMB_MOST: i32 = 1000000
 // `(DRAG * v / FRICTION) ** STRETCH` seconds, and goes `DRAG * v` for each of them. Along the
 // way it slows down as `1 - rest ** (1 / DRAG)` does, where `rest` goes from 1 to 0: it starts
 // at `v`, and ends with no speed. FRICTION is a friction of 0.015 under gravity, on a screen
-// with 160 pixels an inch, times 0.84. STRETCH is 1 / (ln(0.78) / ln(0.9) - 1). Below SLOWEST,
-// in pixels a millisecond, there is no glide.
+// with 160 pixels an inch, times 0.84. STRETCH is 1 / (ln(0.78) / ln(0.9) - 1).
 const DRAG: f64 = 0.35
 const FRICTION: f64 = 0.015 * 9.80665 * 39.37 * 160 * 0.84
 const STRETCH: f64 = 0.7362676066563721
+// Below this, in pixels a millisecond, there is no glide.
 const SLOWEST: f64 = 0.05
 
 /** The signal of one direction, and what the last frame found out about it. */

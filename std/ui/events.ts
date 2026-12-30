@@ -236,9 +236,9 @@ const HELD: f64 = 50
 const SCAN: f64 = 8
 const FASTEST: f64 = 8
 
-// What a finger that caught a glide needs to add to it: how fast both have to be, and how
-// fast the finger has to stay all the way.
+// What a finger that caught a glide needs to add to it: how fast both have to be.
 const BOOST: f64 = 0.35
+// And how fast the finger has to stay all the way.
 const STEADY: f64 = 0.15
 
 const lengthOf = (x: f64, y: f64): f64 => Math.sqrt(x * x + y * y)
