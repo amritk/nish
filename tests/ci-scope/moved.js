@@ -88,7 +88,7 @@ export const compareFailures = (ciScope, tree) => {
   return wrong
 }
 
-/** Over `small`: the plan, what moved, the plan, the files and the names left out of it, and whether it samples. */
+/** Over `small`: the plan, what moved, the plan, the files and the names left out of it, `sample` and `unkeyed`. */
 const DEALS = {
   "a moved program scope did not choose runs": [
     { s1: shard("--sections alpha --links pair") },
@@ -97,12 +97,21 @@ const DEALS = {
     { "links-1.txt": "solo" },
     "",
   ],
-  "with no key, only a program scope chose": [
+  "with no key and a change to none of the sources, only a program scope chose": [
     { s1: shard("--links pair") },
     because("no key", "pair", "solo"),
     { s1: "--links @build/moved/links-1.txt" },
     { "links-1.txt": "pair" },
     "solo",
+    false,
+    false,
+  ],
+  "with no key and nothing said of the change, every program": [
+    { s1: shard("--links pair") },
+    because("no key", "pair", "solo"),
+    { s1: "--links @build/moved/links-1.txt" },
+    { "links-1.txt": "pair solo" },
+    "",
   ],
   "nothing moved: the sections alone, with no list of programs": [
     { s1: shard("--sections alpha --links pair,solo") },
@@ -167,8 +176,8 @@ export const dealFailures = (ciScope, tree) => {
   // Shards with room, so what a case deals beside a section is not split off for its size.
   const roomy = { ...small, costs: { ...small.costs, shardOne: 1800 } }
   const from = { tree: roomy, quick: [], lanes: {}, groups: { g: ["pair", "solo", "json_text"] }, least: 2 }
-  for (const [name, [plan, moved, args, files, left, sample]] of Object.entries(DEALS)) {
-    const got = ciScope.dealMoved(plan, moved, { ...from, sample })
+  for (const [name, [plan, moved, args, files, left, sample, unkeyed]] of Object.entries(DEALS)) {
+    const got = ciScope.dealMoved(plan, moved, { ...from, sample, unkeyed })
     expect(
       name,
       {
@@ -259,6 +268,7 @@ export const commandFailures = (ciScope, script, tree) => {
   const scope = {
     shards: "[1,2]",
     quick: "[]",
+    unkeyed: "false",
     plan: JSON.stringify({ s1: shard(`--links ${first},${second}`), s2: shard("--sections licences") }),
   }
   const run = (text, env = { SCOPE: JSON.stringify(scope) }) => {
@@ -387,6 +397,107 @@ export const commandFailures = (ciScope, script, tree) => {
 }
 
 /**
+ * A change to each tree a link program is built with, then other changes that
+ * compare: whether every program with no key runs, or only the chosen ones.
+ */
+const UNKEYED = [
+  ["src/compile.ts", true],
+  ["std/sha256.ts", true],
+  ["runtime/runtime-text.c", true],
+  // Only the `quick` job reads it, so `scope` alone would start no shard for `moved` to add to.
+  ["runtime/LICENSE-zmij", true],
+  ["examples/relay/frame.ts", false],
+  ["tests/link/class_import_rename/main.ts", false],
+]
+
+/**
+ * What is wrong with which link programs with no output key run, from the
+ * changed files to the lists the shards are given.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} script the script's path
+ * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the repository
+ * @returns {string[]} one line per failure
+ */
+export const unkeyedFailures = (ciScope, script, tree) => {
+  const wrong = []
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-unkeyed-"))
+  const names = [...tree.links]
+  const command = (args, env = {}) => {
+    const output = path.join(dir, "output")
+    fs.rmSync(output, { force: true })
+    spawnSync(process.execPath, [script, ...args], {
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_HEAD_REF: "",
+        NISH_CI_SCOPE: "",
+        PR_LABELS: "[]",
+        GITHUB_STEP_SUMMARY: "",
+        GITHUB_OUTPUT: output,
+        ...env,
+      },
+      timeout: 60_000,
+    })
+    const lines = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n").filter(Boolean) : []
+    return Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
+  }
+  /** The programs dealt when every one is without a key, under what `scope` wrote. */
+  const dealt = (scope) => {
+    const compared = path.join(dir, "compared.json")
+    fs.writeFileSync(compared, JSON.stringify({ programs: names.length, moved: because("no key", ...names) }))
+    const plan = JSON.parse(command(["--moved", compared], { SCOPE: JSON.stringify(scope) }).plan ?? "{}")
+    return Object.keys(plan)
+      .map((key) => path.join(dir, `links-${key.slice(1)}.txt`))
+      .filter((file) => fs.existsSync(file))
+      .flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter(Boolean))
+      .sort()
+  }
+  try {
+    for (const [file, every] of UNKEYED) {
+      const { suite } = ciScope.decide({ event: "pull_request", files: asFiles([file]), tree })
+      if (suite.everything !== null || suite.links.length === names.length) {
+        wrong.push(`${file} selects every program by itself, so it shows nothing`)
+      }
+      const changed = path.join(dir, "files.txt")
+      fs.writeFileSync(changed, file)
+      const scope = command(["--files", changed])
+      if (scope.compare !== "true" || scope.shards === "[]") {
+        wrong.push(`${file}: compare is ${scope.compare}, shards ${scope.shards}`)
+        continue
+      }
+      const got = dealt(scope)
+      const want = [...(every ? names : suite.links)].sort()
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        wrong.push(`${file}: ${got.length} programs with no key run, not ${want.length}`)
+      }
+      // An output ci.yml did not hand on is no answer, so they all run.
+      const { unkeyed: _, ...without } = scope
+      if (!every && dealt(without).length !== names.length) {
+        wrong.push(`${file}, with no output unkeyed: not every program with no key runs`)
+      }
+    }
+    for (const [name, change, want] of [
+      ["a module moved out of std/", { files: [{ path: "docs/a.md", previous: "std/a.ts" }] }, true],
+      ["a module moved into src/", { files: [{ path: "src/a.ts", previous: "docs/a.md" }] }, true],
+      ["a page beside a source", { files: asFiles(["docs/unread.md", "runtime/runtime-text.c"]) }, true],
+      ["a page", { files: asFiles(["docs/unread.md"]) }, false],
+      ["a file list that could not be read", { files: null }, true],
+      ["a file list GitHub cut short", { files: asFiles(["docs/unread.md"]), truncated: true }, true],
+      ["ci.yml edits of unknown jobs", { files: asFiles([".github/workflows/ci.yml"]), jobs: null }, true],
+    ]) {
+      const { unkeyed } = ciScope.decide({ event: "pull_request", tree, ...change })
+      if (unkeyed !== want) {
+        wrong.push(`${name}: unkeyed is ${unkeyed}`)
+      }
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+  return wrong
+}
+
+/**
  * What is wrong with how ci.yml hands the list on: a step that fails leaves
  * the shards to `scope`, and no output is given before the list is uploaded.
  *
@@ -396,6 +507,7 @@ export const commandFailures = (ciScope, script, tree) => {
 export const wiringFailures = (workflow, ciJob) => {
   const moved = ciJob(workflow, "moved")
   const test = ciJob(workflow, "test")
+  const scope = ciJob(workflow, "scope")
   const steps = moved.split(/\n {6}- /).slice(1)
   const stepOf = (id) => steps.find((s) => s.includes(`\n        id: ${id}\n`)) ?? ""
   const wrong = []
@@ -408,6 +520,9 @@ export const wiringFailures = (workflow, ciJob) => {
     "moved runs when scope says to compare",
     /\n {4}if: needs\.scope\.outputs\.compare != 'false'\n/.test(moved)
   )
+  for (const name of ["compare", "sample", "unkeyed", "shards", "plan", "quick"]) {
+    wants(`scope hands on ${name}`, scope.includes(`\n      ${name}: \${{ steps.scope.outputs.${name} }}\n`))
+  }
   for (const name of ["shards", "plan", "drop", "more"]) {
     wants(
       `${name} is given only once the list is uploaded`,

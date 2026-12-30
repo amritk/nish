@@ -235,6 +235,9 @@ jobs:
       # Whether it adds the one program in ten that a change to the loop over
       # them runs, moved or not.
       sample: ${{ steps.scope.outputs.sample }}
+      # Whether it adds every link program with no output key, which it does
+      # for a change to `src/`, `std/` or `runtime/`, or only the chosen ones.
+      unkeyed: ${{ steps.scope.outputs.unkeyed }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
       shards: ${{ steps.scope.outputs.shards }}
@@ -357,7 +360,8 @@ jobs:
 
   # The link programs whose compiled output or link inputs the change moved.
   # Both compilers, the base commit's and this one's, compile every program of
-  # tests/link, and only one whose key differs, or that has no key, is run: the
+  # tests/link, and the ones whose key differs are run, with those that have no
+  # key if the change is to `src/`, `std/` or `runtime/` or selects them: the
   # shards below are dealt from that list (docs/wp10-ci.md, "Only the link
   # programs that moved"). Beside `quick` rather than in it, which has no
   # minutes left.

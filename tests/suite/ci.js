@@ -1233,12 +1233,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         movedCases.compareFailures(ciScope, tree),
       ],
       [
-        "the shards run the programs that moved and the chosen ones with no key, each once, and as few shards as they need",
+        "the shards run the programs that moved and the ones with no key it is told to, each once, and as few shards as they need",
         movedCases.dealFailures(ciScope, tree),
       ],
       [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
         movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
+      ],
+      [
+        "a change to src/, std/ or runtime/ runs every link program with no output key, and any other only the chosen ones",
+        movedCases.unkeyedFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
         "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
@@ -2338,10 +2342,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g),
     ].map((m) => m[1])
     // What `scope` writes besides a lane, and `why`, which no job reads.
-    const notLanes = "rows quick compare sample shards plan delegate delegate_ir examples runner".split(" ")
+    const notLanes =
+      "rows quick compare sample unkeyed shards plan delegate delegate_ir examples runner".split(" ")
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, quick, compare, sample, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      "ci-scope: the scope job outputs every lane, rows, quick, compare, sample, unkeyed, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
       [...lanes, ...notLanes].every((l) => outputs.includes(l)) &&
         outputs.length === lanes.length + notLanes.length &&
         read.every((u) => outputs.includes(u)) &&
