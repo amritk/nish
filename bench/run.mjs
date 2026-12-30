@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 121 programs, and the
+//     --instructions    count the instructions each of the 122 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -59,8 +59,9 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx`, `json` and `ui`, which name the std/ programs,
-//                       the nish/gfx program, the JSON field-mix writer and the token importer
+//                       `std`, `gfx`, `json`, `ui` and `sound`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer, the token importer
+//                       and the measured ear table
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -1386,7 +1387,7 @@ const STD_COUNTED = [
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
  * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
- * design token importer.
+ * design token importer, `sound` the measured ear table.
  */
 const ENTRY_COUNTED = [
   {
@@ -1411,6 +1412,14 @@ const ENTRY_COUNTED = [
     what: "one design token file of 8 groups written as a theme module",
     fixture: "bench/std-ui-tokens.json",
     args: () => ["std-ui-tokens.json"],
+  },
+  {
+    // The module is a table and the mixer does not read it, so it has a program of its own.
+    name: "sound-ears-measured",
+    group: "sound",
+    entry: "tests/link/sound_mixer/measured.ts",
+    what: "the measured ear table of nish/sound/ears-measured made n times",
+    args: (n) => [String(n)],
   },
 ]
 

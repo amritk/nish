@@ -138,6 +138,7 @@
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" },
     "json-fields": { "n": 4000, "instructions": 122219517, "commit": "12755bc8", "valgrind": "valgrind-3.22.0" },
     "std-ui-import-tokens": { "n": 1, "instructions": 1522607, "commit": "a32888445", "valgrind": "valgrind-3.22.0" },
+    "sound-ears-measured": { "n": 1000, "instructions": 61834942, "commit": "e1d600fc6", "valgrind": "valgrind-3.22.0" },
     "self-compile": { "instructions": 12707151664, "commit": "142fc5a1", "valgrind": "valgrind-3.26.0" }
   },
   "raises": [

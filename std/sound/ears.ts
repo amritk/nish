@@ -29,8 +29,9 @@
  *       return 0;
  *     };
  *
- * The table is computed, not measured. Its three parts come from published
- * work, and the code is our own:
+ * An `Ears` may be given a table instead, such as the one in
+ * `nish/sound/ears-measured`. The one made here is computed, not measured. Its
+ * three parts come from published work, and the code is our own:
  *
  * - The lead of the near ear is R. S. Woodworth's formula for the path round a
  *   ball ("Experimental Psychology", 1938): `a cos` on the near side, and an
@@ -107,6 +108,12 @@ const HEAD: f64 = 0.0875
 /** The speed of sound, in metres a second. */
 const SOUND_SPEED: f64 = 343.0
 
+/** The largest tap a given table may have, either side of zero. A measured one is well below it. */
+const LOUDEST_TAP: f32 = 8.0
+
+/** The longest delay a given table may have, in samples, which leaves the 32 of `ROOM` a part to spare. */
+const LATEST: f32 = 31.5
+
 const HALF_TURN: f64 = 3.141592653589793
 
 /**
@@ -162,9 +169,92 @@ const tapAt = (h: f64[], at: f64, gain: f64): void => {
   }
 }
 
+/** Work out the filter and the delay of the right ear for every direction. */
+const workOut = (taps: f32[], delays: f32[]): void => {
+  const h = new Array<f64>(SHAPE)
+  h.fill(0.0)
+  for (let ring: i32 = 0; ring < RINGS; ring++) {
+    for (let spoke: i32 = 0; spoke < SPOKES; spoke++) {
+      // `look` read backwards: from a place in the table to a direction.
+      const e = toF64(ring) / 4.0 - 1.0
+      const t = toF64(spoke) / 6.0
+      const f = t <= 2.0 ? 1.0 - t : t - 3.0
+      const s = t <= 2.0 ? 1.0 - Math.abs(f) : Math.abs(f) - 1.0
+      const flat = Math.sqrt(s * s + f * f)
+      const level = 1.0 - Math.abs(e)
+      const size = Math.sqrt(level * level + e * e)
+      const right = ((s / flat) * level) / size
+      const up = e / size
+      const ahead = ((f / flat) * level) / size
+
+      const angle: f64 = Math.atan2(Math.sqrt(up * up + ahead * ahead), right)
+      const at: i32 = ring * SPOKES + spoke
+      if (at < toI32(delays.length)) {
+        const path: f64 = right > 0.0 ? 1.0 - right : 1.0 + angle - HALF_TURN / 2.0
+        delays[at] = toF32((HEAD / SOUND_SPEED) * RATE * path)
+      }
+
+      h.fill(0.0)
+      tapAt(h, 0.0, 1.0)
+      const strength = 0.3 + 0.35 * (1.0 + ahead)
+      const low = Math.sqrt(Math.max((1.0 - up) / 2.0, 0.0))
+      for (let i: i32 = 0; i < 5; i++) {
+        tapAt(h, ((ECHO_SWING[i] * low + ECHO_BASE[i]) * RATE) / 44100.0, ECHO_GAIN[i] * strength)
+      }
+      // The paper's beta, 2c/a, which is about 1.25 kHz.
+      shelve(h, (2.0 * SOUND_SPEED) / HEAD, 1.05 + 0.95 * Math.cos(angle * 1.2))
+      shelve(h, 2.0 * HALF_TURN * 8000.0, 0.725 + 0.275 * ahead)
+
+      // The last six taps are eased to nothing, so the cut end does not ring,
+      // and the sum is brought to 1, so no direction is louder at the bottom.
+      let total: f64 = 0.0
+      for (let i: i32 = 0; i < toI32(h.length); i++) {
+        const left = toF64(SHAPE - i) / 7.0
+        const eased = h[i] * Math.min(left, 1.0)
+        h[i] = eased
+        total += eased
+      }
+      for (let i: i32 = 0; i < toI32(h.length); i++) {
+        const to: i32 = at * TAPS + NEWEST - i
+        const tap: f32 = toF32(h[i] / total)
+        if (to >= 0 && to < toI32(taps.length)) {
+          taps[to] = tap
+        }
+      }
+    }
+  }
+}
+
 /**
- * The ears' answer to every direction: a table of filters and delays, made
- * once and shared by every `Ear`.
+ * Copy a given table, held to what an `Ear` can run.
+ *
+ * @returns false, with nothing copied, for a table of the wrong size
+ */
+const takeTable = (
+  taps: readonly f32[],
+  delays: readonly f32[],
+  intoTaps: f32[],
+  intoDelays: f32[]
+): boolean => {
+  if (taps.length !== intoTaps.length || delays.length !== intoDelays.length) {
+    return false
+  }
+  for (let i: i32 = 0; i < toI32(taps.length) && i < toI32(intoTaps.length); i++) {
+    const tap: f32 = taps[i]
+    // A NaN fails both comparisons.
+    const real = tap >= -LOUDEST_TAP && tap <= LOUDEST_TAP
+    intoTaps[i] = real && i % TAPS >= TAPS - SHAPE ? tap : 0.0
+  }
+  for (let i: i32 = 0; i < toI32(delays.length) && i < toI32(intoDelays.length); i++) {
+    const delay: f32 = delays[i]
+    intoDelays[i] = delay > 0.0 ? Math.min(delay, LATEST) : 0.0
+  }
+  return true
+}
+
+/**
+ * The ears' answer to every direction: a table of filters and delays, made or
+ * given once and shared by every `Ear`.
  *
  * It holds the right ear only. The left ear is the right one of a mirrored
  * world, so the two sides match to the last bit.
@@ -173,64 +263,41 @@ export class Ears {
   private readonly taps: f32[]
   private readonly delays: f32[]
 
-  /** Work the table out. This is set-up work: make one, and keep it. */
-  constructor() {
-    const taps = silence(DIRECTIONS * TAPS)
-    const delays = silence(DIRECTIONS)
-    const h = new Array<f64>(SHAPE)
-    h.fill(0.0)
-    for (let ring: i32 = 0; ring < RINGS; ring++) {
-      for (let spoke: i32 = 0; spoke < SPOKES; spoke++) {
-        // `look` read backwards: from a place in the table to a direction.
-        const e = toF64(ring) / 4.0 - 1.0
-        const t = toF64(spoke) / 6.0
-        const f = t <= 2.0 ? 1.0 - t : t - 3.0
-        const s = t <= 2.0 ? 1.0 - Math.abs(f) : Math.abs(f) - 1.0
-        const flat = Math.sqrt(s * s + f * f)
-        const level = 1.0 - Math.abs(e)
-        const size = Math.sqrt(level * level + e * e)
-        const right = ((s / flat) * level) / size
-        const up = e / size
-        const ahead = ((f / flat) * level) / size
+  /**
+   * Whether these are the ears of the table that was given. It is false for the
+   * ears worked out here, which is also what a table of the wrong size gets.
+   */
+  readonly given: boolean
 
-        const angle: f64 = Math.atan2(Math.sqrt(up * up + ahead * ahead), right)
-        const at: i32 = ring * SPOKES + spoke
-        if (at < toI32(delays.length)) {
-          const path: f64 = right > 0.0 ? 1.0 - right : 1.0 + angle - HALF_TURN / 2.0
-          delays[at] = toF32((HEAD / SOUND_SPEED) * RATE * path)
-        }
-
-        h.fill(0.0)
-        tapAt(h, 0.0, 1.0)
-        const strength = 0.3 + 0.35 * (1.0 + ahead)
-        const low = Math.sqrt(Math.max((1.0 - up) / 2.0, 0.0))
-        for (let i: i32 = 0; i < 5; i++) {
-          tapAt(h, ((ECHO_SWING[i] * low + ECHO_BASE[i]) * RATE) / 44100.0, ECHO_GAIN[i] * strength)
-        }
-        // The paper's beta, 2c/a, which is about 1.25 kHz.
-        shelve(h, (2.0 * SOUND_SPEED) / HEAD, 1.05 + 0.95 * Math.cos(angle * 1.2))
-        shelve(h, 2.0 * HALF_TURN * 8000.0, 0.725 + 0.275 * ahead)
-
-        // The last six taps are eased to nothing, so the cut end does not ring,
-        // and the sum is brought to 1, so no direction is louder at the bottom.
-        let total: f64 = 0.0
-        for (let i: i32 = 0; i < toI32(h.length); i++) {
-          const left = toF64(SHAPE - i) / 7.0
-          const eased = h[i] * Math.min(left, 1.0)
-          h[i] = eased
-          total += eased
-        }
-        for (let i: i32 = 0; i < toI32(h.length); i++) {
-          const to: i32 = at * TAPS + NEWEST - i
-          const tap: f32 = toF32(h[i] / total)
-          if (to >= 0 && to < toI32(taps.length)) {
-            taps[to] = tap
-          }
-        }
-      }
+  /**
+   * Work the table out, or take one that was measured. This is set-up work:
+   * make one, and keep it.
+   *
+   *     const ears = new Ears(measuredTaps(), measuredDelays());
+   *
+   * A given table is copied, so a later change to the arrays is not heard.
+   *
+   * @param taps a filter for each of the 216 directions, 24 taps each and in
+   *   the order `nish/sound/ears-measured` says. The first four of each are
+   *   taken as zero, and so is one that is not a number or is beyond 8. It is
+   *   used only with `delays`, and when both are the right size: 5,184 and 216.
+   *   Otherwise the table is worked out, and `given` says so
+   * @param delays how late a sound from each direction is, in samples. One
+   *   that is not a number is 0, and the rest are held to 0 to 31.5
+   */
+  constructor(taps: readonly f32[] | null = null, delays: readonly f32[] | null = null) {
+    const ownTaps = silence(DIRECTIONS * TAPS)
+    const ownDelays = silence(DIRECTIONS)
+    let given = false
+    if (taps !== null && delays !== null) {
+      given = takeTable(taps, delays, ownTaps, ownDelays)
     }
-    this.taps = taps
-    this.delays = delays
+    if (!given) {
+      workOut(ownTaps, ownDelays)
+    }
+    this.taps = ownTaps
+    this.delays = ownDelays
+    this.given = given
   }
 
   /**
@@ -246,8 +313,9 @@ export class Ears {
    * @param into the block that gets the filter, last tap first: its first 24
    *   samples are overwritten. One with fewer is left alone, and the answer
    *   is then 0
-   * @returns the delay in samples, 0 when the ear faces the sound and at most
-   *   31.5 when the head is between them
+   * @returns the delay in samples, from 0 to 31.5 but for the rounding of an
+   *   `f32`. In the tables here it is shortest for a sound off to that
+   *   ear's side and longest for one off to the other
    */
   look(x: f64, y: f64, z: f64, into: f32[]): f32 {
     const wide = Math.abs(x) + Math.abs(z)

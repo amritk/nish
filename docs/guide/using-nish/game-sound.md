@@ -520,6 +520,43 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Ears measured from a dummy head
+
+`nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
+measured: from microphones in the ears of a dummy head at the University of York.
+A `SoundWorld` uses the ears it works out unless you give it others when you make
+it:
+
+<!-- nish:ok -->
+```ts
+import { Ears } from "nish/sound/ears"
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
+import { SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const ears = new Ears(measuredTaps(), measuredDelays())
+  const world = new SoundWorld(2880000, ears) // room for a minute of sounds
+  const out = new Float32Array(256)
+  world.mix(out, 128)
+  console.log(`${ears.given}`)
+  return 0
+}
+```
+
+```
+true
+```
+
+`ears.given` is `false` when a table has the wrong size, and the ears are then the
+ones a world works out for itself. A world keeps the ears it was made with.
+
+The table is not an exact copy of that head. Its filters are cut short, so between
+500 and 1000 Hz they are typically 2 dB from what was measured, and 10 dB in the
+worst direction.
+
+A program that imports it must ship a notice: see [Licences](#licences). One that
+does not import it has none of the data in it.
+
 ### Rooms and echoes
 
 `world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
@@ -543,9 +580,13 @@ itself when you go to `Room.None`.
 
 The first **echo** tells a listener how near the walls are. In a room, up to
 eight sounds with a place each give one off the ground, which `setGround` puts
-at a height. The loudest of those that start have them first. A sound that grows
-louder later may go without. Name up to five walls with `setWall`, by a place on
-the wall and the way it faces, and they give one off each wall as well. Your
+at a height. At most two echoes change hands in a block, and a sound already
+playing takes one only from a sound it is a quarter louder than. So a sound that
+starts while eight others have an echo may go without, and so may one that grows
+louder later.
+
+Name up to five walls with `setWall`, by a place on the wall and the way it
+faces, and they give one off each wall as well. Your
 game knows its walls, so keep naming the nearest ones as the player goes about:
 
 <!-- nish:ok -->
@@ -1182,3 +1223,26 @@ leaves its shots out, so the other half stays free for your game.
 All eight at full strength take under half of one percent of a core to make on a
 server processor. The [`nish/sound/ambience` reference](../../reference/sound/ambience.md)
 gives every range.
+
+## Licences
+
+`nish/sound` is part of Nish, under the MIT licence. We claim no rights in the
+sounds and music your game makes with it: they are yours to sell, publish and
+record.
+
+One module holds other people's work. A game that imports
+`nish/sound/ears-measured` must ship two things with it, in its credits or in a
+file beside it:
+
+- the text of the Apache License 2.0, which is `std/sound/LICENSE-sadie2` in the
+  Nish package;
+- this notice, which also says that the data was changed:
+
+```
+This product includes data developed at The Audio Lab, University of York, UK
+(Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE Project.
+https://doi.org/10.3390/app8112029
+Copyright 2018, University of York. The data was modified for Nish.
+```
+
+No other module of `nish/sound` asks for a notice of its own.

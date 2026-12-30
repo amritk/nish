@@ -994,7 +994,7 @@ struct SoundWorld (class) size=264 align=8 exported
   field bx: f64 index=8 offset=64 initialized
   field by: f64 index=9 offset=72 initialized
   field bz: f64 index=10 offset=80 initialized
-  field ears: Ears index=11 offset=88 readonly initialized
+  field ears: Ears index=11 offset=88 readonly
   field bank: f32[] index=12 offset=96 readonly
   field sounds: Sound[] index=13 offset=104 readonly
   field voices: Voice[] index=14 offset=112 readonly
@@ -1416,11 +1416,13 @@ function limit(xs: f32[]): void -> @nish.limit
   local -3:11 u: f32x4 (const)
   local -2:11 bent: f32x4 (const)
   local -1:11 sign: f32x4 (const)
-function SoundWorld.constructor(this: SoundWorld, bankFrames: i32): void -> @nish.SoundWorld.constructor [exported constructor]
+function SoundWorld.constructor(this: SoundWorld, bankFrames: i32, ears: Ears | null): void -> @nish.SoundWorld.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Ears.constructor
+  escaping: ears
   calls: llvm.fptosi.sat.i32.f64 nish.Ears.constructor nish.Echoes.constructor nish.Glide.put nish.Reverb.constructor nish.___std_sound_mixer$.silence nish.___std_sound_mixer$.within nish.makeBuses nish.makeLayers nish.makeRings nish.makeSlots nish.makeSounds nish.makeVoices nish_alloc_struct nish_array_grow
   pointer this: size=264 writesThrough=true captured=false
+  pointer ears: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:38 makeSounds -> @nish.makeSounds
   callee +1:38 makeVoices -> @nish.makeVoices
@@ -1432,12 +1434,13 @@ function SoundWorld.constructor(this: SoundWorld, bankFrames: i32): void -> @nis
   callee +10:37 silence -> @nish.___std_sound_mixer$.silence
   callee +11:38 silence -> @nish.___std_sound_mixer$.silence
   callee +12:37 silence -> @nish.___std_sound_mixer$.silence
-  callee +37:17 silence -> @nish.___std_sound_mixer$.silence
-  callee +37:31 within -> @nish.___std_sound_mixer$.within
-  local +38:11 live: i32[] (const)
-  local +39:14 i: i32 (let)
-  callee +43:5 Glide.put -> @nish.Glide.put
-  callee +44:5 Glide.put -> @nish.Glide.put
+  callee +39:25 new Ears -> @nish.Ears.constructor
+  callee +40:17 silence -> @nish.___std_sound_mixer$.silence
+  callee +40:31 within -> @nish.___std_sound_mixer$.within
+  local +41:11 live: i32[] (const)
+  local +42:14 i: i32 (let)
+  callee +46:5 Glide.put -> @nish.Glide.put
+  callee +47:5 Glide.put -> @nish.Glide.put
 function SoundWorld.add(this: SoundWorld, samples: readonly f32[]): i32 -> @nish.SoundWorld.add [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SoundWorld.store
@@ -2167,14 +2170,17 @@ const LONGEST: i32 = 65536
 const DIRECTIONS: i32 = 216
 const HEAD: f64 = 0.0875
 const SOUND_SPEED: f64 = 343
+const LOUDEST_TAP: f32 = 8
+const LATEST: f32 = 31.5
 const HALF_TURN: f64 = 3.141592653589793
 const HOLD: f64 = 0.0043633
 const ECHO_GAIN: readonly f64[] = [0.5, -1, 0.5, -0.25, 0.25]
 const ECHO_SWING: readonly f64[] = [1, 5, 5, 5, 5]
 const ECHO_BASE: readonly f64[] = [2, 4, 7, 11, 13]
-struct Ears (class) size=16 align=8 exported
+struct Ears (class) size=24 align=8 exported
   field taps: f32[] index=0 offset=0 readonly
   field delays: f32[] index=1 offset=8 readonly
+  field given: boolean index=2 offset=16 readonly
   constructor -> @nish.Ears.constructor
   method look -> @nish.Ears.look
 struct Ear (class) size=80 align=8 exported
@@ -2221,52 +2227,78 @@ function tapAt(h: f64[], at: f64, gain: f64): void -> @nish.tapAt
   stackSites=0 stackLocals=0
   local -3:9 i: i32 (const)
   local -2:9 part: f64 (const)
-function Ears.constructor(this: Ears): void -> @nish.Ears.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:11
-  calls: llvm.cos.f64 llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 llvm.sqrt.f64 nish.___std_sound_ears$.silence nish.atan2F64 nish.shelve nish.tapAt
-  pointer this: size=16 writesThrough=true captured=false
+function workOut(taps: f32[], delays: f32[]): void -> @nish.workOut
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.cos.f64 llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 llvm.sqrt.f64 nish.atan2F64 nish.shelve nish.tapAt nish_arena_mark nish_arena_release
+  pointer taps: size=0 writesThrough=true captured=false
+  pointer delays: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -22:11 taps: f32[] (const)
-  callee -22:18 silence -> @nish.___std_sound_ears$.silence
-  local -21:11 delays: f32[] (const)
-  callee -21:20 silence -> @nish.___std_sound_ears$.silence
-  local -20:11 h: f64[] (const)
-  local -18:14 ring: i32 (let)
-  local -17:16 spoke: i32 (let)
-  local -15:15 e: f64 (const)
-  local -14:15 t: f64 (const)
-  local -13:15 f: f64 (const)
-  local -12:15 s: f64 (const)
-  local -11:15 flat: f64 (const)
-  local -10:15 level: f64 (const)
-  local -9:15 size: f64 (const)
-  local -8:15 right: f64 (const)
-  local -7:15 up: f64 (const)
-  local -6:15 ahead: f64 (const)
-  local -4:15 angle: f64 (const)
-  callee -4:28 atan2F64 -> @nish.atan2F64
-  local -3:15 at: i32 (const)
-  local -1:17 path: f64 (const)
-  callee +4:9 tapAt -> @nish.tapAt
-  local +5:15 strength: f64 (const)
-  local +6:15 low: f64 (const)
-  local +7:18 i: i32 (let)
-  callee +8:11 tapAt -> @nish.tapAt
-  callee +11:9 shelve -> @nish.shelve
-  callee +12:9 shelve -> @nish.shelve
-  local +16:13 total: f64 (let)
-  local +17:18 i: i32 (let)
-  local +18:17 left: f64 (const)
-  local +19:17 eased: f64 (const)
-  local +23:18 i: i32 (let)
-  local +24:17 to: i32 (const)
-  local +25:17 tap: f32 (const)
+  local -20:9 h: f64[] (const)
+  local -18:12 ring: i32 (let)
+  local -17:14 spoke: i32 (let)
+  local -15:13 e: f64 (const)
+  local -14:13 t: f64 (const)
+  local -13:13 f: f64 (const)
+  local -12:13 s: f64 (const)
+  local -11:13 flat: f64 (const)
+  local -10:13 level: f64 (const)
+  local -9:13 size: f64 (const)
+  local -8:13 right: f64 (const)
+  local -7:13 up: f64 (const)
+  local -6:13 ahead: f64 (const)
+  local -4:13 angle: f64 (const)
+  callee -4:26 atan2F64 -> @nish.atan2F64
+  local -3:13 at: i32 (const)
+  local -1:15 path: f64 (const)
+  callee +4:7 tapAt -> @nish.tapAt
+  local +5:13 strength: f64 (const)
+  local +6:13 low: f64 (const)
+  local +7:16 i: i32 (let)
+  callee +8:9 tapAt -> @nish.tapAt
+  callee +11:7 shelve -> @nish.shelve
+  callee +12:7 shelve -> @nish.shelve
+  local +16:11 total: f64 (let)
+  local +17:16 i: i32 (let)
+  local +18:15 left: f64 (const)
+  local +19:15 eased: f64 (const)
+  local +23:16 i: i32 (let)
+  local +24:15 to: i32 (const)
+  local +25:15 tap: f32 (const)
+function takeTable(taps: readonly f32[], delays: readonly f32[], intoTaps: f32[], intoDelays: f32[]): boolean -> @nish.takeTable
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.minimum.f32
+  pointer taps: size=0 writesThrough=false captured=false
+  pointer delays: size=0 writesThrough=false captured=false
+  pointer intoTaps: size=0 writesThrough=true captured=false
+  pointer intoDelays: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -4:12 i: i32 (let)
+  local -3:11 tap: f32 (const)
+  local -1:11 real: boolean (const)
+  local +2:12 i: i32 (let)
+  local +3:11 delay: f32 (const)
+function Ears.constructor(this: Ears, taps: readonly f32[] | null, delays: readonly f32[] | null): void -> @nish.Ears.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.takeTable
+  calls: nish.___std_sound_ears$.silence nish.takeTable nish.workOut
+  pointer this: size=24 writesThrough=true captured=false
+  pointer taps: size=0 writesThrough=false captured=false passedTo=nish.takeTable#0
+  pointer delays: size=0 writesThrough=false captured=false passedTo=nish.takeTable#1
+  stackSites=0 stackLocals=0
+  local +0:11 ownTaps: f32[] (const)
+  callee +0:21 silence -> @nish.___std_sound_ears$.silence
+  local +1:11 ownDelays: f32[] (const)
+  callee +1:23 silence -> @nish.___std_sound_ears$.silence
+  local +2:9 given: boolean (let)
+  callee +4:15 takeTable -> @nish.takeTable
+  callee +7:7 workOut -> @nish.workOut
 function Ears.look(this: Ears, x: f64, y: f64, z: f64, into: f32[]): f32 -> @nish.Ears.look [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: llvm.fabs.f64 llvm.fptosi.sat.i32.f64 llvm.smin.i32 llvm.sqrt.f64 nish_panic_index
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   pointer into: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -47:11 wide: f64 (const)
@@ -2343,7 +2375,7 @@ function Ear.aim(this: Ear, ears: Ears, x: f64, y: f64, z: f64): void -> @nish.E
   escaping: x y z
   calls: llvm.maximum.f32 llvm.minimum.f32 nish.Ear.near nish.Ears.look
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.Ear.near#0
-  pointer ears: size=16 writesThrough=false captured=false passedTo=nish.Ears.look#0
+  pointer ears: size=24 writesThrough=false captured=false passedTo=nish.Ears.look#0
   stackSites=0 stackLocals=0
   callee -4:52 Ear.near -> @nish.Ear.near
   local -1:11 want: f32 (const)
