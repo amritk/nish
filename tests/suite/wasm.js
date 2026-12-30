@@ -3404,6 +3404,20 @@ export const wasiLinksSections = async () => {
               found.length === 0,
             `${found.join(", ")}\n${code}`
           )
+          const kept = path.join(app, ".cache", "nish", "src_arrays.ts", "arrays")
+          check(
+            "vite: a one-file entry's generated module is these five lines, byte for byte",
+            code ===
+              [
+                `import { loadSync as __nishLoadSync } from ${JSON.stringify(`${kept}.mjs`)};`,
+                `import { bytes as __nishBytes } from ${JSON.stringify(`${kept}.bytes.mjs`)};`,
+                "const __nishExports = __nishLoadSync(__nishBytes, {});",
+                "export default __nishExports;",
+                "export const { memory, nish_reset_arena, nish_free_arena, sumF64, sumI32, scale, squares, fill, widen, sumI64 } = __nishExports;",
+                "",
+              ].join("\n"),
+            code
+          )
           const generated = path.join(app, "generated.mjs")
           fs.writeFileSync(generated, code)
           const page = await import(pathToFileURL(generated).href)
@@ -3618,14 +3632,31 @@ export const wasiLinksSections = async () => {
           made.configResolved({ root: app, command, cacheDir: path.join(app, `.cache-multi-${command}`) })
           return made
         }
+        // A hook that never answers fails its check by name instead of holding the shard.
+        const within = async (what, hook) => {
+          let timer
+          const late = new Promise((_, no) => {
+            timer = setTimeout(() => no(new Error(`${what} gave no answer in 120 s`)), 120000)
+          })
+          try {
+            return await Promise.race([hook, late])
+          } finally {
+            clearTimeout(timer)
+          }
+        }
+        const resolved = (made, name) =>
+          within(`resolveId of ${name}`, made.resolveId(`./${name}`, multiMain)).catch(String)
         let pages = 0
         const page = async (made, name, onto = []) => {
           try {
-            const id = await made.resolveId(`./${name}`, multiMain)
+            const id = await within(`resolveId of ${name}`, made.resolveId(`./${name}`, multiMain))
             if (id === null) {
               return { typescript: true }
             }
-            const text = await made.load.call({ addWatchFile: (file) => onto.push(file) }, id)
+            const text = await within(
+              `load of ${name}`,
+              made.load.call({ addWatchFile: (file) => onto.push(file) }, id)
+            )
             pages += 1
             const generated = path.join(app, `generated-multi-${pages}.mjs`)
             // Node keeps a module by its URL, and a build writes its loader to one path. What a
@@ -3703,8 +3734,8 @@ export const run = (x: i32): i32 => {
         )
         check(
           "vite: under `vite serve` an entry of only the app's files stays TypeScript, and one that reaches nish/ through another file does not",
-          (await dev.resolveId("./plain", multiMain)) === null &&
-            (await dev.resolveId("./above", multiMain)) === `\0nish-entry:${path.join(multi, "above.ts")}`
+          (await resolved(dev, "plain")) === null &&
+            (await resolved(dev, "above")) === `\0nish-entry:${path.join(multi, "above.ts")}`
         )
 
         // An npm package's files are found by the compiler alone, so an entry that imports one
@@ -3739,7 +3770,12 @@ export const run = (x: i32): i32 => {
         )
         const kitFile = path.join(app, "node_modules", "kit-signals", "index.ts")
         const kitWatched = []
-        await page(make("build", ["kitsignals"]), "kitsignals", kitWatched)
+        const kitBuilt = await page(make("build", ["kitsignals"]), "kitsignals", kitWatched)
+        check(
+          "vite: a build runs an entry over an npm package that reads nish/",
+          kitBuilt.run?.(4) === 5,
+          gave(kitBuilt)
+        )
         check(
           "vite: an edit to an npm package's file an entry reads loads its module again, and a build watches the file",
           edited(kits, kitFile).found.length === 1 && kitWatched.join() === kitFile,
@@ -3789,7 +3825,13 @@ export const run = (x: i32): i32 => {
         const starts = []
         built.buildStart.call({ addWatchFile: (file) => starts.push(file) })
         const counterWatched = []
-        await page(built, "counter", counterWatched)
+        const counterBuilt = await page(built, "counter", counterWatched)
+        counterBuilt.start?.()
+        check(
+          "vite: a build runs an entry over nish/signals and a second local file",
+          counterBuilt.run?.(1) === 8 && counterBuilt.default?.memory instanceof WebAssembly.Memory,
+          gave(counterBuilt)
+        )
         check(
           "vite: a build watches its entries and each of the app's files they read, and none of the library's",
           starts.includes(path.join(multi, "plain.ts")) &&
@@ -3805,11 +3847,13 @@ export const run = (x: i32): i32 => {
         for (const file of imported) {
           fs.utimesSync(file, long, long)
         }
-        await page(built, "plain")
+        const again = await page(built, "plain")
         check(
           "vite: a build that changes nothing leaves the files the generated module imports untouched",
-          imported.length === 2 && imported.every((file) => fs.statSync(file).mtimeMs === long.getTime()),
-          imported.join(", ")
+          again.run?.(1) === 8 &&
+            imported.length === 2 &&
+            imported.every((file) => fs.statSync(file).mtimeMs === long.getTime()),
+          `${gave(again)}\n${imported.join(", ")}`
         )
 
         // An error in the second file is reported there, and the file is watched, so that
@@ -3855,7 +3899,7 @@ export const run = (x: i32): i32 => {
         const members = Array.from({ length: 27 }, (_, i) => `  /** Member ${i}. */\n  M${i},\n`)
         inMulti("enums.ts", `export enum Kind {\n${members.join("")}}\n`)
         const scanning = Date.now()
-        const enums = await make("serve", ["enums"]).resolveId("./enums", multiMain)
+        const enums = await resolved(make("serve", ["enums"]), "enums")
         const scanned = Date.now() - scanning
         check(
           "vite: an entry of many commented lines and no import is scanned in well under a second",
@@ -3898,7 +3942,7 @@ export const run = (x: i32): i32 => {
         )
         const both = make("serve", ["both"])
         const bothRan = await page(both, "both")
-        await both.resolveId("./both", multiMain)
+        await resolved(both, "both")
         const plainKit = path.join(app, "node_modules", "kit-plain", "index.ts")
         check(
           "vite: an npm package's file stays among an entry's after the entry is resolved again",
@@ -3925,6 +3969,42 @@ export const run = (x: i32): i32 => {
           "vite: an entry that has not compiled yet runs as TypeScript with the compiler's error as a warning",
           kitUnknown.typescript === true && warnings.length === 1 && warnings[0].includes(failing),
           `${gave(kitUnknown)}\n${warnings.join("\n")}`
+        )
+
+        // An error inside the package names a file no scan finds, in the first build and in
+        // the first request of a dev server alike.
+        packed("kit-broken", '\nexport const flip = (x: i32): i32 => "no"\n')
+        inMulti(
+          "kitbroken.ts",
+          'import { flip } from "kit-broken"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        const brokenKit = path.join(app, "node_modules", "kit-broken", "index.ts")
+        const brokenWatched = []
+        const neverBuilt = await page(make("build", ["kitbroken"]), "kitbroken", brokenWatched)
+        const neverServed = make("serve", ["kitbroken"])
+        await page(neverServed, "kitbroken")
+        check(
+          "vite: a type error inside an npm package fails the first build naming its file, which is then watched",
+          (neverBuilt.failure ?? "").includes(`${brokenKit}:2:`) &&
+            brokenWatched.includes(brokenKit) &&
+            edited(neverServed, brokenKit).found.length === 1,
+          `${gave(neverBuilt)}\n${brokenWatched.join("\n")}`
+        )
+
+        // A host module is the page's own JavaScript: what it imports is not the entry's.
+        inMulti("panel.ts", 'import { run } from "./counter"\nexport const shown = (x: i32): i32 => run(x)\n')
+        inMulti(
+          "overhost.ts",
+          'import { shown } from "./panel"\nexport const run = (x: i32): i32 => shown(x)\n'
+        )
+        const overHost = make("serve", ["overhost"], { host: ["multi/panel.ts"] })
+        const onHost = await page(overHost, "overhost")
+        check(
+          "vite: under `vite serve` an entry whose host module imports nish/ through another file stays TypeScript, and does not read that file",
+          onHost.typescript === true &&
+            edited(overHost, "panel.ts").found.length === 1 &&
+            edited(overHost, "counter.ts").found.length === 0,
+          gave(onHost)
         )
 
         const stored = await page(

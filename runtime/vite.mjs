@@ -379,7 +379,16 @@ export default function nish(options = {}) {
     const link = path.join(fresh, `${stem}.link`);
     const host = (options.host ?? []).flatMap((h) => ["--host", path.resolve(root, h)]);
     const outputs = ["--emit-dts", dts, "--emit-link", link, "-o", `${fresh}/`];
-    await run(compiler, [entry, "--target", "wasm32", ...host, ...outputs], { cwd: root });
+    await run(compiler, [entry, "--target", "wasm32", ...host, ...outputs], { cwd: root }).catch((e) => {
+      // The scan does not find an npm package's files, so the ones at fault are
+      // taken from the errors: mending one has to build again too.
+      for (const [, file] of String(e.stderr).matchAll(/^(.+?\.ts):\d+:\d+: /gm)) {
+        if (!path.isAbsolute(file)) continue;
+        read.get(entry).add(file);
+        watch(file);
+      }
+      throw e;
+    });
     const written = readdirSync(fresh).filter((name) => name.endsWith(".ll"));
     const modules = written.sort().map((name) => {
       const ll = path.join(fresh, name);
