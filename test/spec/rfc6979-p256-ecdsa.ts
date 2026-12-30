@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 64a76e5325a1d3fb4f71a91dd360bbee1d1859ae925f8c3ea45e2d48bbfa3588
+// vector-contract-sha256: 474c7543df3b3366a87e7a4e566444cc4f56885c39793be6881ec8060b5b49d8
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";

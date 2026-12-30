@@ -4078,6 +4078,266 @@
       "file": "std/crypto/p256.ts",
       "line": 2676,
       "reason": "Not equivalent: the exports this contract tests call this only on a new point, which is already the identity. Without this line tests/link/crypto_p256_ecdh fails."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3646,
+      "reason": "Equivalent: every caller has checked that k is below n, so taking it mod n changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3647,
+      "reason": "Equivalent: every caller has checked that k is below n, so taking it mod n changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3662,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3663,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3690,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3740,
+      "reason": "Equivalent: entry -1 or 32 never matches the digit, which is 0 to 31, so its mask is 0 and it adds nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3834,
+      "reason": "Equivalent for the exports this contract tests: they pass a new point, which is already the identity. Only a second pass after an r or s of 0 would not."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3836,
+      "reason": "Equivalent: this doubles the identity once more, which gives the identity."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3845,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3846,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3942,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3955,
+      "reason": "Equivalent: at most this adds bytes after the 32nd, and only the first 32 are read."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3956,
+      "reason": "Equivalent: at most this adds bytes after the 32nd, and only the first 32 are read."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3963,
+      "reason": "Equivalent: at most this adds bytes after the 32nd, and only the first 32 are read."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3967,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3991,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3992,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 3993,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4012,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4013,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4014,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4015,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4016,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4059,
+      "reason": "Equivalent: HMAC pads its key with zeros to 64 bytes, and this first K is all zeros at either length."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4066,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4069,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4072,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4075,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4090,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4107,
+      "reason": "Not equivalent, and out of a vector's reach: it needs an r or an s of 0, or one whose limbs are all 0 or 1. Finding a key and message for that is as hard as a preimage."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4118,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4121,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4127,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4128,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4129,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4130,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4131,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4132,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4163,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4168,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4288,
+      "reason": "Equivalent: the & 31 below drops the sixth bit."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4297,
+      "reason": "Equivalent: a negative digit becomes one lower, which picks the same table entry with the same sign."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4298,
+      "reason": "Equivalent: the bit this reads again is the window's top bit, which equals the carry, so the loop skips it."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4341,
+      "reason": "Equivalent: a digit is between -15 and 15, so a shift by 30 gives the same sign fill as one by 31."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4343,
+      "reason": "Equivalent: the index is always 0 to 7. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4346,
+      "reason": "Equivalent: the caller passes no digit of 0."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4375,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4376,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4403,
+      "reason": "Equivalent: the caller passes a new point, which is already the identity."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4484,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4485,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4495,
+      "reason": "Not equivalent, and out of a vector's reach: a sum at infinity still fails, because its x is 0 and r is not, so only a valid signature whose Z has limbs of 0 or 1 alone shows it, about once in 2^248."
     }
   ]
 }
