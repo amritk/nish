@@ -36,7 +36,6 @@ const built = (): i32 => TALLY[0]?.built ?? NONE
 
 const clicked = (): i32 => TALLY[0]?.clicked ?? NONE
 
-
 const updateRows = (_rt: Rt, n: i32): boolean => ROWS[0]?.update(n) ?? false
 
 const title = (row: Row, out: TextBuf): void => {
@@ -243,6 +242,11 @@ const counts = (t: Suite): void => {
   ui.dirty.frame()
   t.eqStr('fewer than fit show all of them', p.range(), '0-2')
   t.eqStr('and the other rows show none', items(list), '0 1 2 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1')
+  let isHidden = true
+  for (const row of list.rows) {
+    isHidden = isHidden && row.slot.alpha === (row.index.peek() >= 0 ? 1 : 0)
+  }
+  t.ok('which is not drawn', isHidden)
   t.ok('so there is nothing to scroll', list.scroll.endY() === 0)
   count.set(0)
   ui.dirty.frame()

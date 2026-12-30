@@ -18,6 +18,12 @@ PASS  until the finger scrolls
 PASS  and then it does not click
 PASS  the view under the finger takes all of a drag it began
 PASS  and one at its end leaves it to the one around it
+PASS  a view glides over a button
+PASS  a finger that stops it does not press the button
+PASS  or click it
+PASS  a second finger does not scroll
+PASS  and the first one still does
+PASS  a node that takes the moves keeps the finger
 PASS  the wheel scrolls in the frame that reads it
 PASS  and that frame is the last
 PASS  so does a key
@@ -26,4 +32,4 @@ PASS  a finger scrolls in the frame that reads it
 PASS  and leaves nothing to draw when it waited
 PASS  a glide asks for the next frame
 PASS  and stops asking once it is at rest
-ui_scroll_touch: 28 passed, 0 failed, 0 skipped
+ui_scroll_touch: 34 passed, 0 failed, 0 skipped

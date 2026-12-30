@@ -12,6 +12,7 @@ import { Scroll, scrollView } from 'nish/ui/scroll'
 
 class Tally {
   clicks: f64 = 0
+  moves: f64 = 0
 }
 
 const STORE = new Array<Store<Tally> | null>(1)
@@ -20,6 +21,10 @@ const update = (_rt: Rt, n: i32): boolean => STORE[0]?.update(n) ?? false
 
 const click = (t: Tally): void => {
   t.clicks += 1
+}
+
+const move = (t: Tally): void => {
+  t.moves += 1
 }
 
 const NAN: f64 = 0 / 0
@@ -158,6 +163,43 @@ const nested = (t: Suite): void => {
   input.touch(1, 50, 20, ACTION_RELEASE, 3500)
 }
 
+// Which node a finger is for, and which finger.
+const holdsOn = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 200, 1)
+  const store = new Store<Tally>(rt, rt.addStore(update))
+  STORE[0] = store
+  const tally = new Tally()
+  const button = ui.row().height(20000).onClick(store.handler(tally, click))
+  const s = view(ui, ui.column().child(button), 200)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  const up = swipe(input, 150, 50, 0, 10)
+  input.tick(up + 10)
+  t.ok('a view glides over a button', input.tick(up + 20))
+  input.touch(1, 50, 100, ACTION_PRESS, up + 30)
+  t.ok('a finger that stops it does not press the button', !button.states().pressed.peek())
+  input.touch(1, 50, 100, ACTION_RELEASE, up + 40)
+  t.ok('or click it', tally.clicks === 0)
+  s.y.set(0)
+  ui.dirty.frame()
+  input.touch(1, 50, 150, ACTION_PRESS, 5000)
+  input.touch(2, 50, 90, ACTION_PRESS, 5010)
+  input.touch(2, 50, 20, ACTION_MOVE, 5020)
+  t.ok('a second finger does not scroll', s.y.peek() === 0)
+  input.touch(1, 50, 130, ACTION_MOVE, 5030)
+  t.ok('and the first one still does', s.y.peek() === 20)
+  input.touch(1, 50, 130, ACTION_RELEASE, 5500)
+  button.onPointerMove(store.handler(tally, move))
+  s.y.set(0)
+  ui.dirty.frame()
+  input.touch(1, 50, 150, ACTION_PRESS, 6000)
+  input.touch(1, 50, 50, ACTION_MOVE, 6010)
+  t.ok('a node that takes the moves keeps the finger', s.y.peek() === 0 && tally.moves > 0)
+  input.touch(1, 50, 50, ACTION_RELEASE, 6500)
+}
+
 const turn = (dy: i32): void => {
   gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, dy * GFX_WHEEL_FIXED)
 }
@@ -230,6 +272,7 @@ export const main = (): i32 => {
   drags(t)
   glides(t)
   nested(t)
+  holdsOn(t)
   sleeps(t)
   return t.done()
 }

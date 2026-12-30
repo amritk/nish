@@ -23,9 +23,13 @@ PASS  the last one is at the end
 PASS  from which the wheel goes on
 PASS  a step takes nothing from the arena
 PASS  and makes no row and no node
+PASS  an item near the end is at the top once the last one is measured
+PASS  a list whose items were all seen is as high as they are
+PASS  and stays so while the view changes and rows go to other items
+PASS  a row that got its item after the layout has no height for it yet
 PASS  an estimate below 1 is 1
 PASS  and the rows are right
 PASS  rows with no height count as 1 high
 PASS  until they have one
 PASS  Tab brings every item into view, whole
-ui_scroll_measured: 30 passed, 0 failed, 0 skipped
+ui_scroll_measured: 34 passed, 0 failed, 0 skipped

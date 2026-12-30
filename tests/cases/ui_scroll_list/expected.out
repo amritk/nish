@@ -33,6 +33,7 @@ PASS  fewer items while it is at the end leave it at the new end
 PASS  and so does the signal
 PASS  fewer than fit show all of them
 PASS  and the other rows show none
+PASS  which is not drawn
 PASS  so there is nothing to scroll
 PASS  no items show none
 PASS  and there is none to go to
@@ -66,4 +67,4 @@ PASS  and back
 PASS  up to where it came
 PASS  one graph leaves the list of another alone
 PASS  both ways
-ui_scroll_list: 68 passed, 0 failed, 0 skipped
+ui_scroll_list: 69 passed, 0 failed, 0 skipped

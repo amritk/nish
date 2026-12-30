@@ -239,6 +239,24 @@ const reveals = (t: Suite): void => {
   t.ok('and one that is larger than the view', outer.y.peek() === 110)
   outer.show(0, 300, 200, 200)
   t.ok('has its start in view', outer.y.peek() === 300)
+  inner.y.set(0)
+  ui.dirty.frame()
+  ui.reveal(far)
+  t.eqStr('a node above goes to the top of the outer view', `${inner.y.peek()} ${outer.y.peek()}`, '60 190')
+}
+
+const fractions = (t: Suite): void => {
+  const ui = makeUi(new Rt())
+  ui.viewport(200, 200, 1)
+  const s = scrollView(ui, ui.row())
+  s.view.height(100)
+  ui.dirty.frame()
+  s.tall(100.3)
+  ui.dirty.frame()
+  t.ok('less than half a pixel is nothing to scroll', s.down.end === 0)
+  s.tall(101)
+  ui.dirty.frame()
+  t.ok('and a whole one is', s.down.end === 1)
 }
 
 // A control in the view has its own keys first.
@@ -286,6 +304,7 @@ export const main = (): i32 => {
   thumbs(t)
   nested(t)
   reveals(t)
+  fractions(t)
   controls(t)
   cuts(t)
   return t.done()

@@ -33,6 +33,24 @@ const height = (row: Row): i32 => {
   return more >= 0 && more < 1000 && i >= 0 && i < 1000 ? i + more : 0
 }
 
+// Scrolls while a frame is laid out, before the list hears of it.
+class Jump {
+  to: f64 = -1
+  y: Signal<f64> | null = null
+}
+
+const JUMPS = new Array<Store<Jump> | null>(1)
+
+const updateJumps = (_rt: Rt, n: i32): boolean => JUMPS[0]?.update(n) ?? false
+
+const jump = (j: Jump): void => {
+  const y = j.y
+  if (j.to >= 0 && y !== null) {
+    y.set(j.to)
+    j.to = -1
+  }
+}
+
 const buildRow = (row: Row): UiNode => {
   const box = row.ui.column().tabIndex(0)
   const rows = ROWS[0]
@@ -48,6 +66,7 @@ class Page {
   readonly input: Input
   readonly count: Signal<i32>
   readonly list: VirtualList
+  readonly jump: Jump = new Jump()
 
   constructor(items: i32, estimate: i32) {
     const rt = new Rt()
@@ -58,7 +77,11 @@ class Page {
     this.rt = rt
     this.ui = ui
     this.count = signal(rt, items)
+    const early = new Store<Jump>(rt, rt.addStore(updateJumps))
+    JUMPS[0] = early
+    ui.dirty.afterLayout(early.handler(this.jump, jump))
     this.list = measuredList(ui, this.count, estimate, buildRow)
+    this.jump.y = this.list.scroll.y
     this.list.view.height(100)
     this.input = new Input(ui)
     this.input.move(10, 10)
@@ -204,6 +227,43 @@ const jumps = (t: Suite): void => {
   t.ok('and makes no row and no node', list.rows.length === size && p.rt.flags.length === nodes)
 }
 
+// Both are new to the list: the heights that put the first at the top are measured in the frame
+// that goes there, and until then the list looks shorter than it is.
+const firsts = (t: Suite): void => {
+  const p = new Page(ALL, 30)
+  p.list.scrollToIndex(ALL - 2)
+  p.ui.dirty.frame()
+  t.ok('an item near the end is at the top once the last one is measured', topOf(p.list, ALL - 2) === 0)
+}
+
+// 40 items of 40 on average.
+const resizes = (t: Suite): void => {
+  const p = new Page(40, 30)
+  const { list } = p
+  for (let y: i32 = 0; y <= 1600; y += 50) {
+    p.to(toF64(y))
+  }
+  t.ok('a list whose items were all seen is as high as they are', list.scroll.endY() === 1500)
+  let isRight = true
+  for (let i: i32 = 0; i < 60; i++) {
+    const room = 100 + ((i * 70) % 300)
+    list.view.height(room)
+    p.to(i % 7 === 0 ? HUGE : toF64((i * 370) % 1600))
+    isRight = isRight && isFilled(p) && list.scroll.endY() === 1600 - toF64(room)
+  }
+  t.ok('and stays so while the view changes and rows go to other items', isRight)
+  list.view.height(100)
+  isRight = true
+  for (let i: i32 = 0; i < 40; i++) {
+    p.to(toF64((i * 370) % 900))
+    list.view.height(101 - (i % 2))
+    p.jump.to = 1390 - toF64(i)
+    p.ui.dirty.frame()
+    isRight = isRight && isFilled(p) && list.scroll.y.peek() === 1390 - toF64(i)
+  }
+  t.ok('a row that got its item after the layout has no height for it yet', isRight)
+}
+
 const odd = (t: Suite): void => {
   const p = new Page(1000, -5)
   t.ok('an estimate below 1 is 1', isFilled(p))
@@ -235,6 +295,8 @@ export const main = (): i32 => {
   anchors(t)
   ends(t)
   jumps(t)
+  firsts(t)
+  resizes(t)
   odd(t)
   return t.done()
 }

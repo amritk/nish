@@ -1,0 +1,28 @@
+PASS  the first frame is the whole window
+PASS  a node that starts to clip is damage where its child showed
+PASS  there is a picture
+PASS  the child shows in it
+PASS  and not above or below it
+PASS  a colour is damage where the child shows
+PASS  and one that is moved out of it where it showed
+PASS  what is cut off is no damage
+PASS  a node somewhere else is damage there
+PASS  and a node that clips is not walked for it
+PASS  a node that no longer clips shows all of its child
+PASS  the board is under all of it
+PASS  a shift asks for a frame
+PASS  which moves the node and what is in it
+PASS  and lays out nothing
+PASS  the same shift again asks for none
+PASS  a shift has a most
+PASS  and NaN is none
+PASS  a node with an inset on each axis changes without its parent
+PASS  what a handler marks is laid out in the same frame, so many times
+PASS  and the last of it is in its place
+PASS  a frame with nothing to lay out asks no handler
+PASS  the focus has a ring
+PASS  which is around what shows of the node
+PASS  and around nothing when none of it does
+PASS  a slider keeps a key that moves it
+PASS  and passes on one it has no use for
+ui_scroll_clip: 27 passed, 0 failed, 0 skipped
