@@ -1209,8 +1209,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.tableFailures(ciScope),
       ],
       [
-        "a run that compares nothing is dealt the dearest first, and one that compares has its sections first",
-        related.orderFailures(ciScope),
+        "a section costs its row in whichever table has one, and a link program its own seconds",
+        related.pricingFailures(ciScope),
+      ],
+      [
+        "sections and link programs are dealt together, by scope and again once the moved job knows which run",
+        related.togetherFailures(ciScope),
       ],
       [
         "a section costs more, by what tests/suite-budget.js says, while the job that takes a check over from it is off",
@@ -1243,10 +1247,6 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       [
         "the shards run the programs that moved and the ones with no key it is told to, each once, and as few shards as they need",
         movedCases.dealFailures(ciScope, tree),
-      ],
-      [
-        "scope plans a run that compares with its sections first, and one that does not by cost alone",
-        movedCases.scopePlanFailures(ciScope),
       ],
       [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",

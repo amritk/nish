@@ -68,8 +68,8 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { TAKEN_BACK } from "../tests/suite-budget.js"
-import { EXACT_FLAGS, linkCost, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
+import { OWN_ROWS, TAKEN_BACK } from "../tests/suite-budget.js"
+import { EXACT_FLAGS, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
 import { listsDirectory, readsFile } from "./section-reads.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -1132,6 +1132,7 @@ export const readTree = (dir = root) => {
   const json = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))
   const reads = json("tests/section-reads.json")
   const costs = json("tests/shard-costs.json")
+  const ownSeconds = json("tests/runner-costs.json").link
   const { edges } = importGraph(dir, files)
   const importers = new Map()
   for (const [from, tos] of edges) {
@@ -1161,6 +1162,7 @@ export const readTree = (dir = root) => {
     startup: reads.startup,
     rows: reads.sections,
     costs,
+    ownSeconds,
     sections,
     areas,
     harness,
@@ -2349,57 +2351,82 @@ export const needsOf = (sections) =>
 const CASE_COST = 0.06
 const FOCUS_COST = 150
 
+/** What a member of a shared program costs beside building alone (docs/ci-by-output.md, "A shared program for many tests"). */
+const SHARED_COST = 0.3
+
 /** The lane whose job a section hands its dearest check to: with it off, a shard takes the check back (`delegateFlags`). */
 const HANDED_TO = { sanitizers: "fuzz", selfHosting: "bootstrap" }
 
 /**
- * What a shard's items cost, by `tests/shard-costs.json`, and what a shard of
- * the whole suite does, which is the most any other shard takes unless one
- * item alone is longer.
+ * Seconds of a shard per second a link program takes by itself, and the least
+ * that a program which links and one the compiler refuses take. The first is
+ * from 22 shards of pull request runs with more than 90 programs each
+ * (docs/wp10-ci.md, "What a shard is dealt by").
+ */
+const LINK_SHARE = 1.1
+const LINK_LEAST = 0.5
+const REFUSED_COST = 0.05
+
+/**
+ * What a shard's items cost, and what a shard of the whole suite does, which is
+ * the most any other shard takes unless one item alone is longer.
+ *
+ * A section costs its row in `tests/shard-costs.json`, else in `OWN_ROWS`, else
+ * an even share of what those leave of `shardOne`. A link program costs its own
+ * seconds in `tests/runner-costs.json`, not its row in the first table: that
+ * row is the wait for its line in a run of every program, near 0 for one that
+ * ended behind a slower one, and a few programs do not wait for the same ones.
  *
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  */
 export const costsOf = (tree, lanes) => {
-  const { link, shardOne, ...sections } = tree.costs
+  const { link: _, shardOne, ...dealt } = tree.costs
   const sum = (values) => values.reduce((a, b) => a + b, 0)
-  const unpriced = tree.sections.filter((key) => sections[key] === undefined)
+  const own = tree.sections.filter((key) => dealt[key] === undefined && OWN_ROWS[key] !== undefined)
+  const rows = { ...dealt, ...Object.fromEntries(own.map((key) => [key, OWN_ROWS[key]])) }
+  const without = tree.sections.filter((key) => rows[key] === undefined)
+  const rest = Math.max(0, shardOne - sum(own.map((key) => OWN_ROWS[key]))) / without.length
+  const ofLinks = (names) =>
+    sum(
+      names.map((name) =>
+        tree.refused.has(name)
+          ? REFUSED_COST
+          : Math.max(LINK_LEAST, LINK_SHARE * (tree.ownSeconds[name] ?? 0))
+      )
+    )
   return {
-    ofLinks: (names) => sum(names.map((name) => linkCost(link[name], tree.refused.has(name)))),
-    ofSection: (key) =>
-      (sections[key] ?? shardOne / unpriced.length) +
-      (lanes[HANDED_TO[key]] === false ? TAKEN_BACK[key].seconds : 0),
+    ofLinks,
+    ofSection: (key) => (rows[key] ?? rest) + (lanes[HANDED_TO[key]] === false ? TAKEN_BACK[key].seconds : 0),
     ofCases: (names) => CASE_COST * names.length,
-    capacity: (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS,
+    capacity: (sum(Object.values(dealt)) + ofLinks([...tree.links]) + shardOne) / SHARDS,
   }
 }
 
 /** A machine's lists, or an item's, with what is in them. */
 const listsWith = (lists = {}) => ({ sections: [], links: [], cases: [], words: [], cost: 0, ...lists })
 
-/** The cost no machine passes while there are fewer than `SHARDS`: a whole shard's, or the dearest item's. */
-const mostOf = (items, costs) => Math.max(costs.capacity, ...items.map((item) => item.cost))
-
 /**
  * Deals items over as few machines as their cost needs, the dearest first and
- * each to the machine with the least.
+ * each to the machine with the least. While there are fewer than `SHARDS`, none
+ * takes more than a shard of the whole suite does, unless one item is dearer.
  *
  * @param {ReturnType<typeof listsWith>[]} items what to deal
- * @param {ReturnType<typeof listsWith>[]} begun the machines that already hold something, which keep it
- * @param {number} most the cost no machine passes while there are fewer than `SHARDS`
- * @returns {ReturnType<typeof listsWith>[]} `begun` with the items added, and any machine started after them
+ * @param {string[]} words the `FOCUS` filters, which the first machine starts with
+ * @param {number} capacity what a shard of the whole suite costs
+ * @returns {ReturnType<typeof listsWith>[]} the machines
  */
-const spread = (items, begun, most) => {
+const spread = (items, words, capacity) => {
+  const first = words.length > 0 ? FOCUS_COST : 0
+  if (items.length === 0 && first === 0) {
+    return []
+  }
   const label = (item) => item.sections[0] ?? item.links[0] ?? ""
   const order = [...items].sort((a, b) => b.cost - a.cost || (label(a) < label(b) ? -1 : 1))
-  if (order.length === 0) {
-    return begun
-  }
-  for (let n = Math.max(1, begun.length); ; n++) {
-    const shards = Array.from({ length: n }, (_, i) => {
-      const { sections, links, cases, ...rest } = begun[i] ?? listsWith()
-      return { ...rest, sections: [...sections], links: [...links], cases: [...cases] }
-    })
+  const most = Math.max(capacity, first, ...items.map((item) => item.cost))
+  for (let n = 1; ; n++) {
+    const shards = Array.from({ length: n }, () => listsWith({ sections: [], links: [], cases: [] }))
+    Object.assign(shards[0], { words, cost: first })
     for (const item of order) {
       const to = shards.reduce((a, b) => (b.cost < a.cost ? b : a))
       for (const list of ["sections", "links", "cases"]) {
@@ -2407,6 +2434,7 @@ const spread = (items, begun, most) => {
       }
       to.cost += item.cost
     }
+    // No machine is left empty: a filter alone needs one, and so does an item.
     if (n >= SHARDS || shards.every((s) => s.cost <= most)) {
       return shards
     }
@@ -2419,38 +2447,35 @@ const sectionItem = (key, left, costs) => {
   return listsWith({ sections: [key], links, cost: costs.ofSection(key) + costs.ofLinks(links) })
 }
 
-/** The link programs no section took, an item each. */
-const programItems = (left, costs) =>
-  [...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) }))
-
 /**
- * Deals a selection over as few machines as its cost needs: none takes more
- * than a shard of the whole suite does, unless one section alone is longer.
+ * Deals a selection over as few machines as its cost needs (`spread`), its
+ * sections and its link programs together: dealt apart, a machine that only the
+ * programs need stays short beside the ones the sections filled.
  *
  * Each shard has exact lists and no `--shard`, so nothing in it depends on
- * the shard's number. Where the `moved` job deals again, the sections go
- * first, on machines of their own number, so that a machine only the link
- * programs need is one it can leave out (`dealMoved`).
+ * the shard's number.
  *
- * @param {Selection} selection `relatedChecks`' answer, not one of everything
+ * @param {Pick<Selection, "sections" | "links" | "cases" | "words">} selection what to run, not one of everything
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
- * @param {boolean} compare `decide`'s `compare`
+ * @param {string[][]} [shared] the programs built as one, by the program they share: each stays on one machine
  * @returns {ReturnType<typeof listsWith>[]} each shard's lists
  */
-const dealRelated = ({ sections, links, cases, words }, tree, lanes, compare) => {
+const dealRelated = ({ sections, links, cases, words }, tree, lanes, shared = []) => {
   const costs = costsOf(tree, lanes)
   const left = new Set(links)
   const items = sections.map((key) => sectionItem(key, left, costs))
   if (cases.length > 0) {
     items.push(listsWith({ cases, cost: costs.ofCases(cases) }))
   }
-  const programs = programItems(left, costs)
-  const begun = words.length > 0 ? [listsWith({ words, cost: FOCUS_COST })] : []
-  const most = mostOf([...items, ...programs, ...begun], costs)
-  return compare
-    ? spread(programs, spread(items, begun, most), most)
-    : spread([...items, ...programs], begun, most)
+  for (const members of shared) {
+    items.push(listsWith({ links: members, cost: SHARED_COST * costs.ofLinks(members) }))
+    for (const name of members) {
+      left.delete(name)
+    }
+  }
+  items.push(...[...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) })))
+  return spread(items, words, costs.capacity)
 }
 
 /** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
@@ -2482,10 +2507,9 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
  * @param {Selection} suite `decide`'s `suite`
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
- * @param {boolean} [compare] `decide`'s `compare`
  * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>, quick: string[]}} the plan
  */
-export const planTests = (suite, lanes, tree = checkout, compare = false) => {
+export const planTests = (suite, lanes, tree = checkout) => {
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
@@ -2505,7 +2529,7 @@ export const planTests = (suite, lanes, tree = checkout, compare = false) => {
   }
   const quick = QUICK.filter((key) => suite.sections.includes(key))
   const dealt = plan(
-    dealRelated(withoutSections(suite, quick), tree, lanes, compare).map((lists) => ({
+    dealRelated(withoutSections(suite, quick), tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
       needs: needsOf(lists.sections),
@@ -2513,9 +2537,6 @@ export const planTests = (suite, lanes, tree = checkout, compare = false) => {
   )
   return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : { ...dealt, quick }
 }
-
-/** What a member of a shared program costs beside building alone (docs/ci-by-output.md, "A shared program for many tests"). */
-const SHARED_COST = 0.3
 
 /** Where the `test` job has the files of `dealMoved`'s lists. */
 const MOVED_DIR = "build/moved"
@@ -2532,15 +2553,14 @@ const listsOf = (args, tree) => {
 
 /**
  * Deals the shards again once the `moved` job knows which link programs
- * differ from the base's. The sections, golden cases and filters stay on the
- * shard `scope` gave them, whose steps go by `scope`'s `needs`; the programs
- * are the moved ones, whatever `scope` chose, those with no key, and the
- * sample a change to the loop over them runs. Of those with no key it takes
- * every one when the change is to `BUILT_WITH`, since nothing shows that their
- * output stayed, and only the ones `scope` chose otherwise. So their list
- * alone decides how many machines there are beside the ones the sections need.
- * A plan of the whole suite is dealt as exact lists, since `--shard` runs every
- * program.
+ * differ from the base's. The sections, golden cases and filters are the ones
+ * `scope` chose, dealt afresh with the programs, so a shard's number here says
+ * nothing of what `scope` gave it and ci.yml's steps go by this plan's `needs`.
+ * The programs are the moved ones, whatever `scope` chose, those with no key,
+ * and the sample a change to the loop over them runs. Of those with no key it
+ * takes every one when the change is to `BUILT_WITH`, since nothing shows that
+ * their output stayed, and only the ones `scope` chose otherwise. A plan of the
+ * whole suite is dealt as exact lists, since `--shard` runs every program.
  *
  * @param {Record<string, {args: string, words: string, needs: string[]}>} plan `planTests`' `plan`
  * @param {{name: string, because: "output" | "link" | "no key"}[]} moved the programs that differ or have no key
@@ -2565,77 +2585,42 @@ export const dealMoved = (
   if (stray) {
     throw new Error(`the moved list names ${stray.name}, which is no link program`)
   }
-  const costs = costsOf(tree, lanes)
   const whole = Object.values(plan).some(({ args }) => args.startsWith("--shard "))
-  const given = Object.entries(plan).map(([key, { args, words }]) => ({
-    ...listsOf(whole ? "" : args, tree),
-    number: Number(key.slice(1)),
-    words: words.split(" ").filter(Boolean),
-  }))
-  const chosen = new Set(given.flatMap((shard) => shard.links))
+  const given = Object.values(plan).map(({ args }) => listsOf(whole ? "" : args, tree))
+  const listed = (list) => given.flatMap((shard) => shard[list])
+  const sections = whole ? tree.sections.filter((key) => !quick.includes(key)) : listed("sections")
+  const cases = whole ? [...tree.cases] : listed("cases")
+  const chosen = new Set(listed("links"))
   const runs = moved.filter(
     ({ name, because }) => because !== "no key" || unkeyed || whole || chosen.has(name)
   )
   const sampled = sample ? linkSample(tree).filter((name) => !moved.some((m) => m.name === name)) : []
-  const left = new Set([...runs.map(({ name }) => name), ...sampled])
-  const machine = (number, items, { cases = [], words = [] } = {}) =>
-    listsWith({
-      number,
-      sections: items.flatMap((item) => item.sections),
-      links: items.flatMap((item) => item.links),
-      cases,
-      words,
-      cost: items.reduce(
-        (sum, item) => sum + item.cost,
-        costs.ofCases(cases) + (words.length > 0 ? FOCUS_COST : 0)
-      ),
-    })
-  const itemsOf = (keys) => keys.map((key) => sectionItem(key, left, costs))
-  let begun = given
-    .filter(({ sections, cases, words }) => sections.length + cases.length + words.length > 0)
-    .map(({ number, sections, ...rest }) => machine(number, itemsOf(sections), rest))
-  if (whole) {
-    const pinned = new Map(Object.values(NEEDS).flatMap((n) => n.sections.map((key) => [key, n.shard])))
-    const items = itemsOf(tree.sections.filter((key) => !quick.includes(key)))
-    const shardOf = (item) => pinned.get(item.sections[0])
-    begun = Array.from({ length: Math.max(...pinned.values()) }, (_, i) =>
-      machine(
-        i + 1,
-        items.filter((item) => shardOf(item) === i + 1)
-      )
-    )
-    const cases = [...tree.cases]
-    const others = items.filter((item) => shardOf(item) === undefined)
-    others.push(listsWith({ cases, cost: costs.ofCases(cases) }))
-    begun = spread(others, begun, mostOf([...others, ...begun], costs))
-  }
   // Only its link inputs moved, so the compiler's output is the base's and it may share a program.
   const share = new Set(runs.filter(({ because }) => because === "link").map(({ name }) => name))
-  const programs = []
-  for (const members of Object.values(groups)) {
-    const links = members.filter((name) => share.has(name) && left.has(name))
-    if (links.length >= least) {
-      programs.push(listsWith({ links, cost: SHARED_COST * costs.ofLinks(links) }))
-      for (const name of links) {
-        left.delete(name)
-      }
-    }
-  }
-  programs.push(...programItems(left, costs))
-  const dealt = spread(programs, begun, mostOf([...programs, ...begun], costs))
-  const free = Array.from({ length: SHARDS }, (_, i) => i + 1).filter(
-    (n) => !dealt.some((s) => s.number === n)
+  // A program that a section runs with is on that section's shard, not with its group.
+  const taken = new Set(sections.flatMap((key) => SECTION_LINKS[key] ?? []))
+  const shared = Object.values(groups)
+    .map((members) => members.filter((name) => share.has(name) && !taken.has(name)))
+    .filter((members) => members.length >= least)
+  const dealt = dealRelated(
+    {
+      sections,
+      cases,
+      links: [...new Set([...runs.map(({ name }) => name), ...sampled])],
+      words: Object.values(plan).flatMap(({ words }) => words.split(" ").filter(Boolean)),
+    },
+    tree,
+    lanes,
+    shared
   )
   const files = {}
-  const shards = dealt
-    .map((shard) => ({ ...shard, number: shard.number ?? free.shift() }))
-    .sort((a, b) => a.number - b.number)
   const next = {}
-  for (const { sections, links, cases, words, number } of shards) {
-    const everyCase = cases.length === tree.cases.size
-    const args = [exactArgs({ sections, links: [], cases: everyCase ? cases : [] }, tree)].filter(Boolean)
+  for (const [i, { links, words, ...own }] of dealt.entries()) {
+    const number = i + 1
+    const everyCase = own.cases.length === tree.cases.size
+    const args = [exactArgs({ ...own, links: [], cases: everyCase ? own.cases : [] }, tree)].filter(Boolean)
     for (const [flag, name, names] of [
-      [EXACT_FLAGS.cases, `cases-${number}.txt`, everyCase ? [] : cases],
+      [EXACT_FLAGS.cases, `cases-${number}.txt`, everyCase ? [] : own.cases],
       [EXACT_FLAGS.links, `links-${number}.txt`, links],
       ["--share", `share-${number}.txt`, links.filter((link) => share.has(link))],
     ]) {
@@ -2644,10 +2629,10 @@ export const dealMoved = (
         files[name] = [...names].sort()
       }
     }
-    next[`s${number}`] = { args: args.join(" "), words: words.join(" "), needs: needsOf(sections) }
+    next[`s${number}`] = { args: args.join(" "), words: words.join(" "), needs: needsOf(own.sections) }
   }
   return {
-    shards: shards.map((s) => s.number),
+    shards: dealt.map((_, i) => i + 1),
     plan: next,
     files,
     left: moved.filter((m) => !runs.includes(m)).map((m) => m.name),
@@ -2680,7 +2665,7 @@ const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
  * is on it.
  */
 const withStandIn = ({ suite, compare, unkeyed }, lanes, tree) =>
-  compare && unkeyed && planTests(suite, lanes, tree, compare).shards.length === 0
+  compare && unkeyed && planTests(suite, lanes, tree).shards.length === 0
     ? { ...suite, links: [[...tree.links].sort()[0]] }
     : suite
 
@@ -2695,11 +2680,11 @@ const withStandIn = ({ suite, compare, unkeyed }, lanes, tree) =>
  *   `built` is whether a shard builds the programs `windows-native` runs
  */
 export const planDecision = (decision, tree = checkout) => {
-  const { lanes, compare } = decision
+  const { lanes } = decision
   const built = decision.suite.everything !== null || decision.suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
   const suite = withStandIn(decision, written, tree)
-  return { built, written, suite, planned: planTests(suite, written, tree, compare) }
+  return { built, written, suite, planned: planTests(suite, written, tree) }
 }
 
 /**
