@@ -384,9 +384,9 @@ stem-prefix std/net/http-fields.ts 19
 stem-prefix std/net/http-server.ts 19
 stem-prefix std/net/http1-client-codec.ts 39
 stem-prefix std/net/http1-codec.ts 51
-stem-prefix std/net/http1-server.ts 20
-stem-prefix std/net/http2-frame.ts 10
-stem-prefix std/net/http2.ts 12
+stem-prefix std/net/http1-server.ts 18
+stem-prefix std/net/http2-frame.ts 8
+stem-prefix std/net/http2.ts 11
 stem-prefix std/net/http3-server.ts 6
 stem-prefix std/net/http3.ts 9
 stem-prefix std/net/multipart.ts 3
@@ -404,7 +404,7 @@ stem-prefix std/net/quic-packet.ts 34
 stem-prefix std/net/quic-recovery.ts 8
 stem-prefix std/net/quic-stream.ts 17
 stem-prefix std/net/quic.ts 19
-stem-prefix std/net/router.ts 13
+stem-prefix std/net/router.ts 12
 stem-prefix std/net/serve.ts 25
 stem-prefix std/net/static.ts 20
 stem-prefix std/net/tls-tcp.ts 2

@@ -9,7 +9,7 @@ import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import ts from "typescript"
 import { CORPUS_DIRS } from "../self/corpus.js"
-import { TAKEN_BACK } from "../suite-budget.js"
+import { OWN_ROWS, TAKEN_BACK } from "../suite-budget.js"
 import { SECTION_LINKS } from "../suite/sections.js"
 
 const PLAIN = {
@@ -71,6 +71,7 @@ export const small = {
   },
   rows: PLAIN,
   costs: { shardOne: 90, link: { pair: 2, solo: 3 }, alpha: 100, beta: 100, delta: 100, selfHosting: 400 },
+  ownSeconds: { pair: 2, solo: 3 },
   harness: new Set(["tests/suite/harness.js", "tests/deep.js"]),
   helpers: new Map([
     ["tests/used.js", ["alpha", "delta"]],
@@ -414,30 +415,82 @@ export const listsOf = (args, tree) => {
 }
 
 /**
- * What is wrong with the order a selection is dealt in. A run that compares has
- * its sections on machines of their own number, ahead of those only the link
- * programs need, which the `moved` job can then leave out. A run that compares
- * nothing is dealt as one list, the dearest item first, whatever it is.
+ * What is wrong with what a section and a link program are taken to cost: the
+ * section its row, whichever table has it, and the program its own seconds.
+ * The gap `costs.link` has for `pair` is far from those, so only they can
+ * answer for it.
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @returns {string[]} one line per failure
  */
-export const orderFailures = ({ planTests }) => {
-  const tree = { ...small, costs: { ...small.costs, link: { pair: 100, solo: 100 }, alpha: 60 } }
-  const suite = {
-    ...{ everything: null, closed: false, examples: false, why: [] },
-    ...{ sections: ["alpha"], links: ["pair", "solo"], cases: [], words: [] },
+export const pricingFailures = ({ costsOf }) => {
+  const tree = {
+    ...small,
+    sections: [...small.sections, "playground"],
+    costs: { ...small.costs, link: { pair: 200, solo: 0 }, shardOne: 900 },
   }
-  const dealt = (...compare) => {
-    const { shards, plan } = planTests(suite, {}, tree, ...compare)
-    return shards.map((n) => plan[`s${n}`].args).join(" | ")
+  const { ofSection, ofLinks } = costsOf(tree, {})
+  const unmeasured = tree.sections.filter((key) => small.costs[key] === undefined)
+  const wrong = []
+  for (const [name, got, want] of [
+    ["a section of shard-costs.json", ofSection("alpha"), 100],
+    ["a section of OWN_ROWS", ofSection("playground"), OWN_ROWS.playground],
+    ["the sections shardOne counts, together", unmeasured.reduce((sum, key) => sum + ofSection(key), 0), 900],
+    ["a program ten times another's seconds", ofLinks(["solo"]) / ofLinks(["pair"]), 1.5],
+  ]) {
+    if (Math.abs(got - want) > 0.001) {
+      wrong.push(`${name}: ${got}, not ${want}`)
+    }
   }
-  const plain = "--links pair | --links solo | --sections alpha"
-  const wants = { "nothing said": [[], plain], "no comparison": [[false], plain] }
-  wants["a comparison"] = [[true], "--sections alpha | --links pair | --links solo"]
-  return Object.entries(wants)
-    .filter(([, [compare, want]]) => dealt(...compare) !== want)
-    .map(([name, [compare, want]]) => `${name}: got ${dealt(...compare)}, want ${want}`)
+  if (!(ofLinks(["refused"]) < ofLinks(["json_text"]) && ofLinks(["json_text"]) < ofLinks(["pair"]))) {
+    wrong.push("a refused program, one with no seconds of its own and one of two seconds are not in order")
+  }
+  return wrong
+}
+
+/**
+ * What is wrong with how a selection is dealt, by `scope` and again by the
+ * `moved` job. Its programs fill two machines and its two sections one, so
+ * sections dealt ahead of the programs, or kept on the shard `scope` gave them,
+ * leave the machines uneven. Programs that share one link stay together, though
+ * they are more than one machine's part.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const togetherFailures = ({ planTests, dealMoved }) => {
+  const tree = {
+    ...small,
+    // Room for 120 seconds on each of the nine machines.
+    costs: { shardOne: 9 * 120 - 340, alpha: 60, beta: 60, link: {} },
+    ownSeconds: { pair: 100, solo: 100 },
+  }
+  const nothing = { everything: null, closed: false, examples: false, why: [], cases: [], words: [] }
+  const suite = { ...nothing, sections: ["alpha", "beta"], links: ["pair", "solo"] }
+  const first = planTests(suite, {}, tree)
+  const run = ["pair", "solo"].map((name) => ({ name, because: "output" }))
+  // `scope`'s sections on one machine: dealt afresh, the numbers say nothing.
+  const given = { s1: { args: "--sections alpha,beta", words: "", needs: [] } }
+  const again = dealMoved(given, run, { tree, quick: [], lanes: {}, groups: {}, least: 2 })
+  const shown = ({ shards, plan }, files = {}) =>
+    shards
+      .map((n) => plan[`s${n}`].args.replace(/@build\/moved\/(\S+)/g, (_, name) => files[name].join(",")))
+      .join(" | ")
+  const linked = run.map(({ name }) => ({ name, because: "link" }))
+  const groups = { g: ["pair", "solo"] }
+  const grouped = dealMoved(given, linked, { tree, quick: [], lanes: {}, groups, least: 2 })
+  const even = "--links pair | --links solo | --sections alpha,beta"
+  return [
+    ["scope", shown(first), even],
+    ["moved", shown(again, again.files), even],
+    [
+      "moved, of a group",
+      shown(grouped, grouped.files),
+      "--links pair,solo --share pair,solo | --sections alpha,beta",
+    ],
+  ]
+    .filter(([, got, want]) => got !== want)
+    .map(([job, got, want]) => `${job} deals ${got}, not ${want}`)
 }
 
 /** What is wrong with a selection's shards: each name has to run once, in a shard or in the quick job, a section's own link programs with it. */
@@ -493,25 +546,40 @@ export const tableFailures = ({ decide, planTests }) =>
   })
 
 /**
- * What is wrong with the documents the script calls copied and unread: each
- * has to be in the tree, with the sections whose row has its directory's glob
- * and no other, and no row may reach it by anything closer.
+ * What is wrong with the documents the script calls copied: each has to be in
+ * the tree, with every section whose row reaches it, by its directory's glob or
+ * by anything closer, in one of its two lists. One listed as a copier reaches
+ * it by the glob alone, and an edit runs the readers and nothing else.
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the checkout
  * @returns {string[]} one line per failure
  */
-export const copiedFailures = ({ COPIED, matches }, tree) =>
-  Object.entries(COPIED).flatMap(([file, { glob, sections }]) => {
+export const copiedFailures = ({ COPIED, decide, matches }, tree) =>
+  Object.entries(COPIED).flatMap(([file, { glob, sections, readers }]) => {
     const rows = Object.entries({ startup: tree.startup, ...tree.rows })
     const through = rows.flatMap(([key, row]) =>
-      (row.files ?? []).filter((g) => matches(file, [g])).map((g) => `${key} by ${g}`)
+      (row.files ?? []).filter((g) => matches(file, [g])).map((g) => [key, `${key} by ${g}`])
     )
+    const ways = through.map(([, way]) => way)
     const want = sections.map((key) => `${key} by ${glob}`)
+    const reaching = through.map(([key]) => key)
+    const { suite } = decide({ event: "pull_request", files: asFiles([file]), jobs: [], tree })
+    const ran = [...suite.sections, ...suite.links, ...suite.cases].sort().join()
     return [
       ...(tree.files.has(file) ? [] : [`${file} is not in the tree`]),
-      ...through.filter((t) => !want.includes(t)).map((t) => `${file} is read: ${t}`),
-      ...want.filter((t) => !through.includes(t)).map((t) => `${file} has no such reader now: ${t}`),
+      ...through
+        .filter(([key, way]) => !want.includes(way) && !readers.includes(key))
+        .map(([, way]) => `${file} is read: ${way}`),
+      ...want.filter((way) => !ways.includes(way)).map((way) => `${file} has no such copier now: ${way}`),
+      ...readers
+        .filter((key) => !reaching.includes(key) || sections.includes(key))
+        .map((key) => `${file} has no such reader now: ${key}`),
+      ...(suite.everything === null && ran === [...readers].sort().join()
+        ? []
+        : [
+            `${file} alone runs ${suite.everything ?? (ran || "nothing")}, want ${readers.join() || "nothing"}`,
+          ]),
     ]
   })
 
@@ -570,6 +638,59 @@ export const laneFailures = ({ decide }) => {
     const got = COMPILER_LANES.filter((l) => on[l]).join(" ")
     return got === lanes ? [] : [`${file}: ${got || "none"}, want ${lanes || "none"}`]
   })
+}
+
+/**
+ * What is wrong with the selection for `tests/json-schema-ajv/`: a change to one
+ * of its files, whatever changes beside it, must run the section that holds
+ * ajv's answers to the packs, a pack or an answer the program that reads it, and
+ * a file `THIRD_PARTY_NOTICES.md` lists, or a licence it names, `licences`, which
+ * holds the one to the other.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the repository
+ * @param {ReturnType<typeof ciScope.readTree>} tree what `readTree` gives for the repository
+ * @returns {string[]} one line per failure
+ */
+export const ajvCorpusFailures = (ciScope, root, tree) => {
+  const dir = "tests/json-schema-ajv/"
+  const answers = `${dir}cases.txt`
+  const files = [...tree.files].filter((f) => f.startsWith(dir))
+  const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+  const copied = files.filter(
+    (f) => notices.includes(`\n### \`${f}\`\n`) || notices.includes(`\n| \`${f}\` |`)
+  )
+  const changes = [
+    ...files.map((f) => [f]),
+    [answers, "std/json-schema.ts"],
+    [answers, "docs/guide/using-nish/json-schema.md"],
+  ]
+  const wrong = changes.flatMap((paths) => {
+    const { suite, lanes } = ciScope.decide({
+      event: "pull_request",
+      files: paths.map((f) => ({ path: f, status: "modified" })),
+      jobs: [],
+      tree,
+    })
+    const { shards, plan } = ciScope.planTests(suite, lanes, tree)
+    const dealt = shards.map((n) => listsOf(plan[`s${n}`].args, tree))
+    const isWhole = suite.everything !== null
+    const runs = isWhole || dealt.some((list) => list.sections.includes("ajvAnswers"))
+    const isRead = paths.some((f) => f.endsWith(".txt"))
+    const asks = isWhole || !isRead || suite.links.includes("std_json_schema_ajv")
+    const isCopied = paths.some((f) => copied.includes(f))
+    const isLicensed = isWhole || !isCopied || suite.sections.includes("licences")
+    return [
+      ...(runs ? [] : [`${paths.join(" and ")}: does not run ajvAnswers`]),
+      ...(asks ? [] : [`${paths.join(" and ")}: does not run std_json_schema_ajv`]),
+      ...(isLicensed ? [] : [`${paths.join(" and ")}: does not run licences`]),
+    ]
+  })
+  return [
+    ...wrong,
+    ...(files.includes(answers) ? [] : [`found no ${answers}`]),
+    ...(copied.length > 0 ? [] : [`THIRD_PARTY_NOTICES.md names no file of ${dir}`]),
+  ]
 }
 
 /**
@@ -861,7 +982,7 @@ const throws = (run, text) => {
 
 /** The names a step of ci.yml goes by, `contains(<the shard's needs>, '<name>')`. */
 const NEED =
-  /contains\(fromJSON\(needs\.scope\.outputs\.plan\)\[format\('s\{0\}', matrix\.shard\)\]\.needs, '([\w-]+)'\)/
+  /contains\(fromJSON\(needs\.moved\.outputs\.plan \|\| needs\.scope\.outputs\.plan\)\[format\('s\{0\}', matrix\.shard\)\]\.needs, '([\w-]+)'\)/
 
 /**
  * What is wrong with how a selection reaches ci.yml: the needs its steps go

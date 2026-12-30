@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 954 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 976 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17688,4 +17688,180 @@ The message of an error contains:
 
 ```log
 `raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls
+```
+
+## NL2964
+
+The message of an error contains:
+
+```log
+` places a field in a C struct, so it is written only as the whole type of a field of a `declare class`
+```
+
+## NL2965
+
+The message of an error contains:
+
+```log
+` lays out a C struct, so it is written only after `implements` on a `declare class`
+```
+
+## NL2966
+
+The message of an error contains:
+
+```log
+… must be a whole number literal from …
+```
+
+## NL2967
+
+The message of an error contains:
+
+```log
+` takes one number of bytes, e.g. `implements …
+```
+
+## NL2968
+
+The message of an error contains:
+
+```log
+The bytes of `CAligned` must be a power of two, got `
+```
+
+## NL2969
+
+The message of an error contains:
+
+```log
+`CAt` takes a field's type and its byte offset, e.g. `CAt<i32, 8>`
+```
+
+## NL2970
+
+The message of an error contains:
+
+```log
+`CBits` takes a bitfield's type, its bits and optionally its first bit in the struct, e.g. `CBits<u32, 3>`
+```
+
+## NL2971
+
+The message of an error contains:
+
+```log
+The type of a bitfield must be i8, i16, i32, i64, u8, u16, u32 or u64, got `
+```
+
+## NL2972
+
+The message of an error contains:
+
+```log
+` holds a pointer or the tag of one, and shares its bytes with `
+```
+
+## NL2973
+
+The message of an error contains:
+
+```log
+…, and a C struct's size is a multiple of its alignment, …
+```
+
+## NL2974
+
+The message of an error contains:
+
+```log
+` lists no fields, so its layout cannot be marked: list them, or drop the markers to keep the class opaque
+```
+
+## NL2975
+
+The message of an error contains:
+
+```log
+` sits at an address that is only a multiple of …
+```
+
+## NL2976
+
+The message of an error contains:
+
+```log
+…: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs
+```
+
+## NL2977
+
+The message of an error contains:
+
+```log
+` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a `declare class`, an integer or a float
+```
+
+## NL2978
+
+The message of an error contains:
+
+```log
+` whose integer type, of at most 32 bits, holds every tag value
+```
+
+## NL2979
+
+The message of an error contains:
+
+```log
+` with another union: a write to one union sets its tag, which would change what the other holds
+```
+
+## NL2980
+
+The message of an error contains:
+
+```log
+`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag
+```
+
+## NL2981
+
+The message of an error contains:
+
+```log
+` is a C union, which a spread cannot copy, so assign the union by name
+```
+
+## NL2982
+
+The message of an error contains:
+
+```log
+`, so writing one would overwrite the other: C keeps the tag beside the union
+```
+
+## NL2983
+
+The message of an error contains:
+
+```log
+`, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`
+```
+
+## NL2984
+
+The message of an error contains:
+
+```log
+` takes no number of bytes: it is C's `packed` attribute, which places every field at the next byte. Give a field `#pragma pack` places elsewhere its offset with `
+```
+
+## NL2985
+
+The message of an error contains:
+
+```log
+` states its size twice: write one `
 ```

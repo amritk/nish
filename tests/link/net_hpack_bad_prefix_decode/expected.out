@@ -1,1 +1,4 @@
 a 1-bit prefix: 0
+a 0-bit prefix: -11
+a 9-bit prefix: -11
+the next byte: 1

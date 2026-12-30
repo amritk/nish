@@ -58,7 +58,6 @@ docs/guide/using-nish/static-files.md 1
 docs/guide/using-nish/threads.md 3
 docs/guide/using-nish/tls-certificates.md 3
 docs/guide/using-nish/typed-json.md 7
-docs/guide/using-nish/websocket.md 1
 docs/reference/array.md 1
 docs/reference/builtins.md 12
 docs/reference/cli-args.md 1
@@ -144,7 +143,7 @@ docs/security/host-datagram.md 1
 docs/security/host-socket.md 5
 docs/security/http-server.md 13
 docs/security/http1-client-codec.md 4
-docs/security/http1-codec.md 24
+docs/security/http1-codec.md 23
 docs/security/http2.md 6
 docs/security/http3.md 12
 docs/security/json.md 11

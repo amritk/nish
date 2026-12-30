@@ -284,6 +284,7 @@ shown).
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
 | [`nish/json-schema-file`](json-schema.md#schemas-in-several-files) | `SchemaFileLoader`: compile a JSON Schema from a file, with the JSON and YAML files it refers to |
+| [`nish/json-schema-http`](json-schema.md#from-urls) | `SchemaHttpLoader`: compile a JSON Schema with the documents its `http` and `https` references name, from the hosts you allow |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -305,7 +306,10 @@ shown).
 | [`nish/sound/guns`](game-sound.md#guns-grenades-and-a-bomb) | Six guns, near, far, indoors and suppressed, and the sounds of handling one; grenades and a bomb; and `shotInWorld`, which places the blast and the crack of a shot where a listener hears them |
 | [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
+| [`nish/sound/music`](game-sound.md#music-that-follows-the-game) | Songs written as text in code: tracks, sections and layers that change on the beat, short tunes over the top, and every note on its exact sample while the world has a voice free |
+| [`nish/sound/instruments`](game-sound.md#instruments) | A bass, a plucked string, a pad, a lead, an electric piano, bells and a drum kit, worked out as the game loads |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
+| [`nish/sound/room`](game-sound.md#rooms-and-echoes) | `Room`, `Reverb` and `Echoes`: the tail of a place and the first echoes of the ground and up to five walls, which `nish/sound/mixer` uses |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
@@ -1445,13 +1449,12 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` refuses a label whose third and fourth characters are hyphens
-  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
-  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
-  hold such names, and some servers use them (`r3---a.example.com`), so do not
-  use `hostname` to decide whether a name can be looked up. The
-  domain of an `email` follows the same rule. The Punycode is not decoded, so a
-  malformed label, or a name that IDNA refuses, can pass.
+- `hostname` refuses an `xn--` label with fewer than two characters after its
+  last hyphen, such as `xn--x`. DNS can hold such a name, so do not use
+  `hostname` to decide whether a name can be looked up. The domain of an `email`
+  follows the same rule. The Punycode is not decoded, so a malformed label, or a
+  name that IDNA refuses, can pass. `--` third and fourth in any other label is
+  allowed (`r3---a.example.com`).
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.
@@ -1479,6 +1482,13 @@ schema you know when you write the program, a class is shorter
 `nish/json-schema-file` compiles a schema by its path and reads the other files
 it refers to, JSON or YAML. It can be held to one directory. See
 [Schemas in several files](json-schema.md#schemas-in-several-files).
+
+## `nish/json-schema-http`
+
+`nish/json-schema-http` compiles a schema and fetches the documents it refers to
+at `http` and `https` URLs, JSON or YAML. It fetches nothing until you name the
+hosts or set `remote`, and refuses private addresses unless you allow them. See
+[From URLs](json-schema.md#from-urls).
 
 ## `nish/yaml`
 

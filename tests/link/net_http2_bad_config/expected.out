@@ -1,1 +1,5 @@
-the defaults make a connection: true
+the defaults make a connection: [] wants to write true
+made: [Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215] next H2_ERROR, error 2, output 0, streams 0
+takes 24 bytes, room 0, wants to write false, done true
+fed: [Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215] next H2_ERROR, error 2, output 0, streams 0
+restarted: [Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215] next H2_ERROR, error 2, output 0, streams 0

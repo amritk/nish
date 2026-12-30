@@ -143,7 +143,11 @@ export class GrpcRig {
       this.h.wait(wait)
     }
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
     // A stream whose client has gone quiet is not handed over again: its deadline is checked here.
     for (let k: i32 = toI32(this.streams.length) - 1; k >= 0; k--) {

@@ -1,4 +1,5 @@
 limits: HttpHandler: slots 0, jsonBytes 65536, maxEvents 256 and bodyTimeout 30000 need at least 1, 256, 1 and 1
+http: Http1Config.chunkSize: 0 is outside 1 to 1073741824
 sent: 0
 status: 200
 body: {"ok":true}

@@ -1,2 +1,5 @@
-a linger of 0 bytes is accepted: true
+a linger of 0 bytes is accepted: true []
 making a connection with a linger of -1 bytes
+refused: Http1Config.lingerBytes: -1 is outside 0 to 1073741824
+made: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true
+restarted: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true

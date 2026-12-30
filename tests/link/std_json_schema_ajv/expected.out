@@ -1,0 +1,13 @@
+PASS  http://swagger.io/v2/schema.json: 101 cases, 538 errors, 0 by the draft where ajv is wrong
+PASS  https://spec.openapis.org/oas/3.0/schema/2021-09-28: 132 cases, 382 errors, 0 by the draft where ajv is wrong
+PASS  https://spec.openapis.org/oas/3.1/schema/2022-10-07: 122 cases, 180 errors, 43 by the draft where ajv is wrong
+PASS  https://spec.openapis.org/oas/3.1/schema-base/2022-10-07: 141 cases, 248 errors, 62 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.0.0/asyncapi.json: 158 cases, 1624 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.1.0/asyncapi.json: 16 cases, 26 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.2.0/asyncapi.json: 16 cases, 22 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.3.0/asyncapi.json: 16 cases, 28 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.4.0/asyncapi.json: 16 cases, 24 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.5.0/asyncapi.json: 16 cases, 0 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/2.6.0/asyncapi.json: 177 cases, 1705 errors, 0 by the draft where ajv is wrong
+PASS  http://asyncapi.com/definitions/3.0.0/asyncapi.json: 256 cases, 3085 errors, 0 by the draft where ajv is wrong
+json-schema-ajv: 12 passed, 0 failed, 0 skipped

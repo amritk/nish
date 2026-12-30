@@ -1,1 +1,5 @@
-the default idle timeout makes a connection: true
+the defaults make a connection: [] wants to write true
+made: [Http2Connection: idleTimeout of 0, outside 1 to 2147483647] next H2_ERROR, error 2, output 0, streams 0
+takes 24 bytes, room 0, wants to write false, done true
+fed: [Http2Connection: idleTimeout of 0, outside 1 to 2147483647] next H2_ERROR, error 2, output 0, streams 0
+restarted: [Http2Connection: idleTimeout of 0, outside 1 to 2147483647] next H2_ERROR, error 2, output 0, streams 0

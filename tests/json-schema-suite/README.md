@@ -155,8 +155,8 @@ until it is taken off the list, and one that is not in the pack fails it too.
 
 | Pack | Agree | A vocabulary | The format corpus | One by one |
 | --- | --- | --- | --- | --- |
-| draft-04 | 1,011 | 0 | 0 | 1 |
-| draft-06 | 1,363 | 0 | 0 | 1 |
+| draft-04 | 1,012 | 0 | 0 | 0 |
+| draft-06 | 1,364 | 0 | 0 | 0 |
 | draft-07 | 1,768 | 0 | 88 | 6 |
 | 2019-09 | 2,222 | 3 | 88 | 2 |
 | 2020-12 | 1,537 | 3 | 0 | 2 |
@@ -185,12 +185,6 @@ says valid. No stage changes that.
 | --- | --- | --- |
 | ECMA 262 named groups and backreferences are valid | an ECMA 262 named backreference `\k<name>` | `(?<n>a)\k<n>` |
 | ECMA 262 lookbehind is valid, including variable width | a variable-width lookbehind (ES2018) | `(?<=a+)b` |
-
-**A host name with two hyphens** (1 test of `optional/format/hostname`, in
-draft-04 and in draft-06: hostname with consecutive hyphens (RFC1123)). Those
-drafts name RFC 1034, section 3.1, and no Punycode rule, so `--` may be the third
-and fourth characters of a label. `nish/json-format` reads host names as the
-later drafts do, which add RFC 5891 and so reserve that place for `xn--`.
 
 **Encoded content** (4 tests of `optional/content`, in draft-07). Draft-07 lets a
 validator check `contentEncoding` and `contentMediaType`, and lets it leave them.

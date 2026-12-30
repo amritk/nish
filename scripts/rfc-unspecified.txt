@@ -153,7 +153,6 @@ std/net/quic-listener.ts RFC9001
 std/net/quic-listener.ts RFC9002
 std/net/quic-packet.ts RFC8446
 std/net/quic-packet.ts RFC8999
-std/net/quic-packet.ts RFC9001
 std/net/quic-recovery.ts RFC3168
 std/net/quic-recovery.ts RFC8899
 std/net/quic-recovery.ts RFC9000
@@ -198,9 +197,6 @@ std/net/tls/record-server.ts RFC8446
 std/net/tls/record-server.ts RFC8448
 std/net/tls/record-server.ts RFC8449
 std/net/tls/record.ts RFC8446
-std/net/tls/schedule.ts RFC5869
-std/net/tls/schedule.ts RFC8446
-std/net/tls/schedule.ts RFC8448
 std/net/tls/ticket.ts RFC8446
 std/net/tls/verify.ts RFC8446
 std/net/upstream.ts RFC9110

@@ -10227,6 +10227,93 @@ These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `da1c44416` builds, before the
 module existed.
 
+## WP112 S4: what a room costs
+
+`bench/sound-room.ts` with the argument `time` prints what a frame of
+[`nish/sound/mixer`](guide/using-nish/game-sound.md#rooms-and-echoes) costs by
+what the room holds, over 3,000 blocks of 128 frames:
+
+```sh
+nish bench/sound-room.ts --profile speed --allow-panics --link /tmp/sound-room
+taskset -c 2 /tmp/sound-room time
+```
+
+The two wasm columns came from a copy of `bench/sound-wasm.mjs` that is not in
+the repository, with `sound-mixer.ts` changed to `sound-room.ts` and `race` taken
+out of its modes.
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, Node
+v22.24.0, 10 interleaved rounds after one that was thrown away. The native and
+the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
+medians of the same code. The bench code is the squash commit on `main` that
+adds this section, on top of `main` at `a9dfd8d67`. Both modules are linked by
+`scripts/build.sh` with `--profile wasi --opt speed`.
+
+Nanoseconds a frame, the median and then the least and the most. A frame lasts
+20,833 ns, and "% of the core" is of one core of this machine:
+
+| what plays | native | wasm | simd128 | native A-vs-A | wasm A-vs-A | % of the core: native | wasm | simd128 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| the reverb alone | 13.51 (13.47 to 13.78) | 32.88 (26.08 to 41.31) | 22.74 (21.18 to 36.33) | 1.6 % | 5.9 % | 0.06 | 0.16 | 0.11 |
+| 64 moving, no room | 364 (359 to 367) | 1763 (1744 to 1806) | 603 (588 to 652) | 0.2 % | 0.2 % | 1.75 | 8.46 | 2.89 |
+| 64 moving, a hall and the ground | 413 (408 to 429) | 1886 (1863 to 1931) | 668 (655 to 701) | 0.5 % | 0.0 % | 1.98 | 9.05 | 3.20 |
+| 64 moving, a hall and five walls | 446 (443 to 459) | 2014 (1996 to 2080) | 723 (706 to 747) | 0.2 % | 1.3 % | 2.14 | 9.67 | 3.47 |
+| 64 moving, rooms that change | 468 (464 to 485) | 2045 (2021 to 2121) | 745 (736 to 773) | 0.5 % | 0.8 % | 2.24 | 9.82 | 3.58 |
+| 48 moving and 16 notes, no room | 356 (351 to 370) | 1516 (1489 to 1542) | 581 (573 to 597) | 0.4 % | 0.2 % | 1.71 | 7.28 | 2.79 |
+| 48 moving and 16 notes, five walls | 443 (436 to 449) | 1761 (1735 to 1816) | 705 (692 to 726) | 0.4 % | 1.0 % | 2.13 | 8.45 | 3.39 |
+
+Every voice is placed, heard through the two ears and going round the listener,
+except the notes. The eight loudest have echoes. "Rooms that change" has five
+walls and is between two rooms in every block, which is the dearest a room gets.
+"The reverb alone" has no voices.
+
+The budget of the plan is 0.6 % of one 3 GHz core for the reverb and the echoes
+together, which is 375 cycles a frame. The clock of this machine is not fixed,
+and it ran between 3.1 and 3.4 GHz here. So the native program was timed again
+beside a loop of known length that measures the clock, in 15 more interleaved
+rounds of it and a byte-identical copy. "What the room adds" is a row less the
+row without a room, taken in each round:
+
+| what plays | cycles a frame | A-vs-A | what the room adds | the same, by the copy | % of a core at 3 GHz, added |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the reverb alone | 46 (45 to 51) | 0.0 % | | | |
+| 64 moving, no room | 1,198 (1,167 to 1,228) | 0.1 % | | | |
+| 64 moving, a hall and the ground | 1,366 (1,329 to 1,402) | 0.5 % | 170 (133 to 207) | 164 (5 to 189) | 0.27 |
+| 64 moving, a hall and five walls | 1,474 (1,440 to 1,544) | 0.6 % | 279 (244 to 330) | 286 (175 to 329) | 0.45 |
+| 64 moving, rooms that change | 1,550 (1,509 to 1,650) | 0.3 % | 351 (320 to 435) | 359 (215 to 413) | 0.56 |
+| 48 moving and 16 notes, no room | 1,172 (1,160 to 1,244) | 0.1 % | | | |
+| 48 moving and 16 notes, five walls | 1,462 (1,434 to 1,627) | 0.2 % | 288 (197 to 424) | 286 (249 to 323) | 0.46 |
+
+**A room that stays as it is meets the budget. A room that is changing is at it**:
+its median is 4 to 6 % under, and single rounds go over. A second run of the
+same two programs put that row at 359 and 351 cycles. Before that, a cheaper
+form of the row, in which two blocks of ten had settled, read 348, 353 and once
+404, which is over the 375.
+
+The other budget is 3 % of a 3 GHz core, 1,875 cycles, for 64 voices with the
+room and a full song. The dearest row takes 1,550. There is no song in it, only
+16 notes in place of 16 voices in the last two rows, so WP112 S8 has to measure
+that budget again.
+
+A page with SIMD is to stay under 5 % and takes at most 3.6 % of this core. A
+page without SIMD has no budget and takes 9.8 %.
+
+What the room adds to a linked program, built on the same machine and by the
+commands in [WP112 S3](#wp112-s3-what-the-voices-of-nishsoundmixer-cost). These
+programs are not in the repository. "Before" is `main` at `a9dfd8d67`:
+
+| program | native, `--profile speed`, bytes: before | after | native, `--profile size`, bytes: before | after | wasm, `--profile wasm-host`, bytes: before | after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| no sound | 19,336 | 19,336 | 18,776 | 18,776 | 1,325 | 1,325 |
+| one placed sound | 51,688 | 76,808 | 45,432 | 61,944 | 27,271 | 43,321 |
+| one placed sound in a hall | | 76,824 | | 61,960 | | 43,432 |
+| every method that S3 had | 57,056 | 81,120 | 49,904 | 65,792 | 31,568 | 47,607 |
+| every method | | 81,360 | | 66,032 | | 48,264 |
+
+These are file sizes, which are exact and have no band. The three files without
+sound are byte for byte the same before and after. A program that uses the mixer
+carries the room whether it sets one or not.
+
 ## WP112 S6: what a footstep, an impact and an effect cost
 
 `bench/sound-foley.ts` with any argument prints what each kind of sound in
@@ -10531,3 +10618,75 @@ Nish portable has the ChaCha20 vector kernel off, and keeps the 64-bit limbs. It
 is still 1.84x to 2.14x slower than OpenSSL's scalar assembly from 1,350 bytes.
 
 <!-- mul-high-poly:end -->
+
+## WP112 S8: what a whole song costs beside 64 voices
+
+`bench/sound-music.ts` with any argument prints what
+[`nish/sound/music` and `nish/sound/instruments`](guide/using-nish/game-sound.md#music-that-follows-the-game)
+cost: the nanoseconds a stereo frame takes to mix in four scenes, and the time to
+make each instrument and to write the song. The song has seven tracks, one for
+each instrument, in four layers. The 64 other voices are placed in the world and
+move all the time, so each is heard through the ears of `nish/sound/ears`, which
+is the dearest way to mix one:
+
+```sh
+nish bench/sound-music.ts --profile speed --allow-panics --link /tmp/sound-music
+cp /tmp/sound-music /tmp/sound-music-copy
+taskset -c 2 /tmp/sound-music time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `e1981641b`.
+
+| scene, ns a frame | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| nothing playing | 4.20 | 3.33 to 4.39 | 4.20 | 3.31 to 4.84 | 0.0 % |
+| the song, 12 voices heard on average | 64.3 | 50.7 to 66.0 | 63.9 | 50.6 to 74.1 | -0.6 % |
+| 64 moving voices | 370 | 292 to 377 | 370 | 290 to 385 | +0.2 % |
+| 64 moving voices and the song | 368 | 291 to 373 | 369 | 289 to 381 | +0.1 % |
+
+| made once, as a game loads | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| the bass, ms | 4.68 | 3.65 to 4.85 | 4.67 | 3.66 to 5.06 | -0.2 % |
+| the plucked string, ms | 3.75 | 2.98 to 3.83 | 3.76 | 2.97 to 4.07 | +0.3 % |
+| the pad, ms | 12.26 | 9.65 to 15.93 | 12.19 | 9.65 to 12.48 | -0.5 % |
+| the lead, ms | 5.11 | 3.99 to 5.84 | 5.06 | 4.01 to 5.20 | -1.0 % |
+| the electric piano, ms | 8.89 | 6.98 to 9.92 | 8.86 | 7.00 to 8.97 | -0.3 % |
+| the bells, ms | 2.02 | 1.61 to 2.07 | 2.03 | 1.63 to 2.10 | +0.1 % |
+| the drum kit, ms | 3.84 | 3.06 to 4.00 | 3.82 | 3.01 to 3.92 | -0.7 % |
+| the song's text, us | 25.9 | 21.6 to 43.2 | 25.0 | 19.8 to 41.2 | -3.6 % |
+
+The machine is shared, so the spreads are wide and a gap between two rows that
+lies inside them says nothing. The third and fourth scenes are such a pair: the
+mixer hears 64 voices at the most, so a song beside 64 others takes some of
+their places instead of adding to them.
+
+The budget is 3 % of one core for 64 voices, a room and a full song, which is
+625 ns a frame at 48,000 frames a second. The fourth scene takes 368 ns, or
+1.8 %, and its slowest round of 42 takes 381 ns. `nish/sound` has no room yet, so
+this does not count one. What is left for it is about 257 ns a frame.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one note: `new SoundWorld()`, `add` of 128 samples, `playNote` and one `mix`.
+- one song: a bass, a `Song` of one track, one section and one pattern, then
+  `play`, `update` and one `mix`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one note | 50,616 | 45,256 | 27,525 |
+| one song | 120,576 | 115,504 | 66,011 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files, and the second row's two native ones, are byte for byte what the compiler
+at `e1981641b` builds, before the modules existed. The second row's wasm file is
+the same size there.

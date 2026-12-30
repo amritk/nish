@@ -66,6 +66,7 @@ import {
   genConstraintIfaceMethodSections,
 } from "./suite/cases.js"
 import {
+  ajvAnswersSections,
   stdTemporalTzdataSections,
   poolLinkSelectedSections,
   crossLinkSections,
@@ -274,7 +275,7 @@ sandboxGrantsSections()
 await wasiLinksSections()
 sizeBudgetsSections()
 pgoSections()
-licencesSections()
+await licencesSections()
 await faultEvalSections()
 sqliteWalFullSections()
 gfxSections()
@@ -332,6 +333,7 @@ wasmHostExportsSections()
 gfxMat4AllocSections()
 fnrefEscapeJoinHeapSections()
 guideJsonLinesSections()
+ajvAnswersSections()
 jsonTokLanesSections()
 fbS4CountedPanicsSections()
 speedFlagsSections()
