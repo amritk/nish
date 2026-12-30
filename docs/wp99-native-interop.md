@@ -343,6 +343,8 @@ clang 18.1.3. The rows of the other ten headers do not move:
   ([LANGUAGE.md](LANGUAGE.md#c-struct-layouts)) only where they are needed.
 - **Bitfields on Windows follow Microsoft's rule**, not the Itanium one §6.3
   names, because clang does so for both Windows triples.
+- **An enum member of an untagged union is its integer**, as an enum is
+  everywhere else in an import, so a read of it has no range check.
 
 #### After S7
 
@@ -365,8 +367,6 @@ The fixture `tests/c-import/survey.h` moves too: 32 → 33 bound, 26 → 27 type
   named arguments alone. A variable argument is passed as it is, or widened by
   the one instruction C's promotion is.
 - **The functions with a `va_list` stay in the lists**, as §6.4 says.
-- **An enum member of an untagged union is its integer**, as an enum is
-  everywhere else in an import, so a read of it has no range check.
 
 ## 4. What "first-class" means here
 
