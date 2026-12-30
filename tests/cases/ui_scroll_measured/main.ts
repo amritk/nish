@@ -1,9 +1,9 @@
 // nish/ui/virtual-list with rows as high as what is in them: a height is known once a row was
 // near the view, and what is in view stays where it is while the heights come in.
 import { Rt, Signal, signal, Store } from 'nish/signals'
-import { ACTION_PRESS, KEY_END, KEY_TAB } from 'nish/term'
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, KEY_END, KEY_TAB } from 'nish/term'
 import { Suite } from 'nish/testing'
-import { holds, Input } from 'nish/ui/events'
+import { holds, Input, isNode } from 'nish/ui/events'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 import { measuredList, Row, VirtualList } from 'nish/ui/virtual-list'
 
@@ -28,12 +28,15 @@ const higher = (by: i32): void => {
 const LOW: i32 = 20
 const ODD: i32 = 101
 
-const high = (i: i32): i32 => (i >= 0 ? LOW + (i % 5) * 10 : 0)
+// How high every row is instead, or 0.
+const FLAT = new Array<i32>(1)
+
+const high = (i: i32): i32 => (i < 0 ? 0 : FLAT[0] > 0 ? FLAT[0] : LOW + (i % 5) * 10)
 
 const height = (row: Row): i32 => {
   const more: i32 = MORE[0]?.get() ?? 0
   const i = high(row.index.get())
-  return more >= 0 && more < 1000 && i >= 0 && i < 1000 ? i + more : 0
+  return more > -20 && more < 1000 && i >= 0 && i < 1000 ? i + more : 0
 }
 
 // Where to scroll while a frame is laid out, before the list hears of it, or 0.
@@ -64,20 +67,20 @@ class Page {
   readonly count: Signal<i32>
   readonly list: VirtualList
 
-  constructor(items: i32, estimate: i32) {
+  constructor(items: i32, estimate: i32, room: i32 = 100) {
     const rt = new Rt()
     const rows = new Store<Row>(rt, rt.addStore(updateRows))
     ROWS[0] = rows
     MORE[0] = signal(rt, toI32(0))
     const ui = makeUi(rt)
-    ui.viewport(200, 600, 1)
+    ui.viewport(200, 2400, 1)
     this.rt = rt
     this.ui = ui
     this.count = signal(rt, items)
     ui.dirty.afterLayout(rows.handler(new Row(ui), jump))
     this.list = measuredList(ui, this.count, estimate, buildRow)
     Y[0] = this.list.scroll.y
-    this.list.view.height(100)
+    this.list.view.height(room)
     this.input = new Input(ui)
     this.input.move(10, 10)
     ui.dirty.frame()
@@ -259,6 +262,90 @@ const resizes = (t: Suite): void => {
   t.ok('a row that got its item after the layout has no height for it yet', isRight)
 }
 
+// Rows of `high` where the estimate says 100, in a view of `room`.
+const isFull = (rowHeight: i32, room: i32): boolean => {
+  FLAT[0] = rowHeight
+  const p = new Page(1000, 100, room)
+  const { list } = p
+  const last = rowOf(list, list.last())
+  if (last === null || topOf(list, 0) !== 0) {
+    return false
+  }
+  for (const row of list.rows) {
+    if (row.index.peek() >= 0 && row.slot.h() !== toF64(rowHeight)) {
+      return false
+    }
+  }
+  return last.slot.y() < toF64(room) && last.slot.y() + last.slot.h() >= toF64(room)
+}
+
+// Rows much lower than the estimate: how many it takes is known only from the ones there are.
+const lows = (t: Suite): void => {
+  t.ok('rows of 10 fill a view of 1000 in one frame', isFull(10, 1000))
+  t.ok('and rows of 40 one of 2000', isFull(40, 2000))
+  t.ok('and rows of 77 one of 1000', isFull(77, 1000))
+  FLAT[0] = 0
+}
+
+const flick = (p: Page): void => {
+  const { input, ui } = p
+  input.touch(1, 50, 90, ACTION_PRESS, 1000)
+  input.touch(1, 50, 70, ACTION_MOVE, 1010)
+  input.touch(1, 50, 50, ACTION_MOVE, 1020)
+  input.touch(1, 50, 30, ACTION_MOVE, 1030)
+  input.touch(1, 50, 30, ACTION_RELEASE, 1030)
+  input.tick(1040)
+  ui.dirty.frame()
+}
+
+const glides = (t: Suite): void => {
+  const p = new Page(ALL, 30)
+  const { input, list, ui } = p
+  const { routing } = ui
+  p.to(30000)
+  flick(p)
+  const from = list.scroll.y.peek()
+  let isRight = isNode(routing.gliding, list.view)
+  for (let ms = 1050; ms < 1500; ms += 10) {
+    input.tick(toF64(ms))
+    ui.dirty.frame()
+    isRight = isRight && isFilled(p) && routing.gliding !== null
+  }
+  t.ok('a glide goes on while the heights come in', isRight && list.scroll.y.peek() > from + 200)
+  list.scrollToIndex(5000)
+  for (let ms = 1500; ms < 1600; ms += 10) {
+    input.tick(toF64(ms))
+    ui.dirty.frame()
+  }
+  t.ok('scrollToIndex ends it on the item', topOf(list, 5000) === 0 && isFilled(p) && routing.gliding === null)
+  flick(p)
+  p.to(700)
+  input.tick(1050)
+  ui.dirty.frame()
+  t.ok('and a write to the signal where it says', routing.gliding === null && isFilled(p) && list.first() < 30)
+}
+
+// The rows turn out lower than the estimate, and so there are more of them in a view of one size.
+const keeps = (t: Suite): void => {
+  const p = new Page(1000, 30)
+  const { input, list, ui } = p
+  list.scrollToIndex(60)
+  ui.dirty.frame()
+  const item: i32 = 61
+  const row = rowOf(list, item)
+  if (row === null) {
+    t.ok('the second in view has a row', false)
+    return
+  }
+  input.focus.focus(row.slot.children[0])
+  const size = list.rows.length
+  higher(-15)
+  ui.dirty.frame()
+  t.ok('lower rows take more of them', list.rows.length > size)
+  t.ok('and one in view stays on its item', row.index.peek() === item && row.slot.y() === 5 && row.slot.h() === 15)
+  t.ok('with the focus', holds(row.slot, input.focus.node()))
+}
+
 const odd = (t: Suite): void => {
   const p = new Page(1000, -5)
   t.ok('an estimate below 1 is 1', isFilled(p))
@@ -292,6 +379,9 @@ export const main = (): i32 => {
   jumps(t)
   firsts(t)
   resizes(t)
+  lows(t)
+  glides(t)
+  keeps(t)
   odd(t)
   return t.done()
 }

@@ -354,6 +354,72 @@ const tabs = (t: Suite): void => {
   t.eqStr('up to where it came', p.range(), '10-14')
 }
 
+// A finger that goes up 60 in 30 ms from 90, and lets go on the way.
+const flick = (p: Page): void => {
+  const { input, ui } = p
+  input.touch(1, 50, 90, ACTION_PRESS, 1000)
+  input.touch(1, 50, 70, ACTION_MOVE, 1010)
+  input.touch(1, 50, 50, ACTION_MOVE, 1020)
+  input.touch(1, 50, 30, ACTION_MOVE, 1030)
+  input.touch(1, 50, 30, ACTION_RELEASE, 1030)
+  input.tick(1040)
+  ui.dirty.frame()
+}
+
+const glides = (t: Suite): void => {
+  const p = new Page(1000, 20, 100)
+  const { input, list, ui } = p
+  const { routing } = ui
+  flick(p)
+  const { at } = list.scroll.down
+  t.ok('a finger leaves the list on its way', isNode(routing.gliding, list.view) && at.peek() > 60)
+  list.scrollToIndex(500)
+  t.ok('scrollToIndex ends that', routing.gliding === null)
+  input.tick(1050)
+  ui.dirty.frame()
+  input.tick(1060)
+  ui.dirty.frame()
+  t.ok('and the item is at the top', list.first() === 500 && isAt(list, 500, 0))
+  flick(p)
+  input.tick(1050)
+  ui.dirty.frame()
+  p.to(400)
+  input.tick(1060)
+  ui.dirty.frame()
+  input.tick(1070)
+  ui.dirty.frame()
+  t.ok('so does a write to the signal', at.peek() === 400 && routing.gliding === null)
+  t.eqStr('which is where the list is', p.range(), '20-24')
+}
+
+// More rows are made for a larger view, and the items that had one keep it.
+const grows = (t: Suite): void => {
+  const p = new Page(1000, 20, 100)
+  const { input, list, ui } = p
+  p.to(340)
+  TALLY[0] = new Tally()
+  const before = new Array<Row | null>(5)
+  for (let i: i32 = 0; i < 5; i++) {
+    before[i] = rowOf(list, 17 + i)
+  }
+  input.press(10, 50)
+  t.ok('a press is on item 19', holds(rowOf(list, 19)?.slot ?? list.view, input.focus.node()))
+  const focused = input.focus.node()
+  const size = list.rows.length
+  list.view.height(400)
+  ui.dirty.frame()
+  t.ok('a larger view makes rows', list.rows.length > size)
+  let isKept = true
+  for (let i: i32 = 0; i < 5; i++) {
+    const row = before[i]
+    isKept = isKept && row !== null && row.index.peek() === 17 + i && isAt(list, 17 + i, toF64(i) * 20)
+  }
+  t.ok('and leaves the ones in view on their items', isKept)
+  t.ok('with the focus', focused !== null && isNode(input.focus.node(), focused))
+  input.release(10, 50)
+  t.eqI32('and the press', clicked(), 19)
+}
+
 // Two lists over two graphs, one after the other.
 const graphs = (t: Suite): void => {
   const a = new Page(100, 20, 100)
@@ -375,6 +441,8 @@ export const main = (): i32 => {
   sizes(t)
   holding(t)
   tabs(t)
+  glides(t)
+  grows(t)
   graphs(t)
   return t.done()
 }
