@@ -11738,9 +11738,13 @@
         "runtime/shim.mjs",
         "scripts/build.sh",
         "std/array.ts",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
-        "std/compress/**",
+        "std/compress/checksum.ts",
+        "std/compress/deflate.ts",
+        "std/compress/gzip.ts",
+        "std/compress/zlib.ts",
         "std/crypto/*.ts",
         "std/crypto/pki-roots-host.darwin.ts",
         "std/crypto/pki-roots-host.windows.ts",
@@ -11779,7 +11783,17 @@
         "std/net/router.ts",
         "std/net/tls-tcp.ts",
         "std/net/tls.ts",
-        "std/net/tls/**",
+        "std/net/tls/client.ts",
+        "std/net/tls/client12.ts",
+        "std/net/tls/codec.ts",
+        "std/net/tls/prf12.ts",
+        "std/net/tls/record-client.ts",
+        "std/net/tls/record-server.ts",
+        "std/net/tls/record.ts",
+        "std/net/tls/record12.ts",
+        "std/net/tls/schedule.ts",
+        "std/net/tls/ticket.ts",
+        "std/net/tls/verify.ts",
         "std/net/url.ts",
         "std/net/websocket.ts",
         "std/secret.ts",
@@ -11797,6 +11811,8 @@
         "tests/cases/ct_asm_primitives.ts",
         "tests/cases/ct_asm_refused.ts",
         "tests/cases/ct_asm_rsa.ts",
+        "tests/cases/ct_asm_tls_record.ts",
+        "tests/cases/ct_asm_x25519.out",
         "tests/cases/ct_asm_x25519.ts",
         "tests/cases/ct_u64.out",
         "tests/cases/gen_box_i32.ts",
@@ -11868,9 +11884,8 @@
         "tests/link/crypto_bcrypt_batch/main.ts",
         "tests/link/crypto_bcrypt_width/expected.out",
         "tests/link/crypto_bcrypt_width/main.ts",
-        "tests/link/crypto_chacha20poly1305/hex.ts",
-        "tests/link/crypto_chacha20poly1305/suite.ts",
-        "tests/link/crypto_chacha20poly1305/vectors.ts",
+        "tests/link/crypto_chacha20poly1305/*.ts",
+        "tests/link/crypto_chacha20poly1305/expected.out",
         "tests/link/crypto_chacha20poly1305_f64/main.ts",
         "tests/link/crypto_ed25519/*.ts",
         "tests/link/crypto_ed25519_f64/main.ts",
@@ -11891,10 +11906,11 @@
         "tests/link/crypto_wycheproof/ed25519_verify.ts",
         "tests/link/crypto_wycheproof/hkdf.ts",
         "tests/link/crypto_wycheproof/pbkdf2.ts",
+        "tests/link/crypto_wycheproof/x25519.ts",
         "tests/link/crypto_wycheproof_aead/chacha20_poly1305.ts",
         "tests/link/crypto_wycheproof_rsa/hex.ts",
-        "tests/link/crypto_x25519/hex.ts",
-        "tests/link/crypto_x25519/plain.ts",
+        "tests/link/crypto_x25519/*.ts",
+        "tests/link/crypto_x25519/expected.out",
         "tests/link/crypto_x509/hex.ts",
         "tests/link/json_enum_string/*.ts",
         "tests/link/net_http1_server/checks.ts",
@@ -11925,9 +11941,11 @@
         "tests/link/std_scram/main.ts",
         "tests/link/thread_bcrypt_batcher/main.ts",
         "tests/runtime/shim-exports.txt",
-        "tests/runtime/web-context.mjs"
+        "tests/runtime/web-context.mjs",
+        "tests/speed-link.txt"
       ],
       "lists": [
+        ".",
         "runtime",
         "std/crypto",
         "tests/cases"
@@ -60069,7 +60087,6 @@
     },
     "wasiLinks": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -60171,6 +60188,9 @@
       ],
       "lists": [
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "wasmHost": {
