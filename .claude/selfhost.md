@@ -383,7 +383,8 @@ node tests/run.js self                 # all of them, as the suite runs them
 
 Each program is independent of every other, so the corpus-wide tools compare
 `--jobs` at a time: one job per two cores, capped at eight and at one per 3 GB
-of half the machine's memory (`tests/pool.js`).
+of half the machine's memory, or of all its cores and memory on a runner GitHub
+hosts (`tests/pool.js`).
 Results are walked in corpus order whatever order they finish in, so the
 summary and the named failures are the same at any width: **`--jobs 1` is the
 sequential runner, and is the first thing to reach for when a parallel run says
