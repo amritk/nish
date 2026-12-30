@@ -245,7 +245,7 @@ export class Dirty {
   /**
    * Calls a handler in each frame that laid something out, before the frame paints. The
    * handler reads the new boxes, and what it marks is laid out in the same frame, after
-   * which it is called again. After 8 times the rest waits for the next frame.
+   * which it is called again, at most 8 times in one frame.
    *
    * @param h - the handler. It is dropped once it is disposed.
    */
@@ -286,13 +286,6 @@ export class Dirty {
     for (let n = takeLast(this.latePaint); n !== null; n = takeLast(this.latePaint)) {
       this.paint(n)
     }
-    if (this.isBehind()) {
-      this.ask()
-    }
-  }
-
-  private isBehind(): boolean {
-    return this.layoutDirty.length > 0 || this.shifted.length > 0
   }
 
   // How high the last layout made a node, before it was rounded to the pixels of the screen.
@@ -324,7 +317,7 @@ export class Dirty {
       }
       this.busy = true
       this.isSettling = false
-      if (!this.isBehind()) {
+      if (this.layoutDirty.length === 0 && this.shifted.length === 0) {
         return
       }
       this.layout()
