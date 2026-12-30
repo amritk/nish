@@ -4748,17 +4748,21 @@ function Plan.constructor(this: Plan, fn: ExternalFunction, readers: Reader[], b
   pointer box: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:16 r: Reader (const)
-function napiParamNames(names: string[], callee: string): string[] -> @napiParamNames
+function napiParamNames(names: string[], name: string, callee: string): string[] -> @napiParamNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: callee
-  calls: cNamesBeside nish_arena_release nish_array_grow nish_str_at nish_str_concat
+  calls: cNamesBeside nish_arena_release nish_array_grow nish_str_at nish_str_concat pushAll
   pointer names: size=0 writesThrough=true captured=false passedTo=cNamesBeside#0
-  stackSites=1 stackLocals=1
-  local +0:9 beside: string[] (const)
-  local +1:14 name: string (const)
-  local +2:9 clashes: boolean (let)
-  local +3:16 other: string (const)
-  callee +10:10 cNamesBeside -> @cNamesBeside
+  stackSites=2 stackLocals=2
+  local +0:9 own: string[] (const)
+  local +9:9 beside: string[] (const)
+  callee +10:3 pushAll -> @pushAll
+  local +11:14 param: string (const)
+  local +13:9 clashes: boolean (let)
+  local +14:16 other: string (const)
+  local +20:16 needed: string (const)
+  local +21:11 spelled: string (let)
+  callee +28:10 cNamesBeside -> @cNamesBeside
 function napiBridges(table: TypeTable, fn: ExternalFunction): boolean -> @napiBridges [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
