@@ -583,9 +583,9 @@ fails. It fails too when any code file lists
 see a path built at run time: a section that builds one has to be recorded as
 naming everything.
 
-**The deal.** `planTests` deals the selection by the seconds in
-`tests/shard-costs.json` over one to nine machines and writes `plan`, one entry
-a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
+**The deal.** `planTests` deals the selection by its cost in seconds
+([below](#what-a-shard-is-dealt-by)) over one to nine machines and writes `plan`,
+one entry a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
 `words` (filters for a second run) and `needs`. A shard with lists gets no
 `--shard`, so a section that runs only in shard 1 of a whole run still runs
 wherever it is dealt; the check proves that every selected name is on one shard
@@ -858,11 +858,13 @@ what every program is built with runs them all (`BUILT_WITH` in
 from the changed paths and hands it on as `unkeyed`, and only the word `false`
 leaves a program out.
 
-The sections, golden cases and filters stay on the shard `scope` gave them,
-because the steps of `test` go by them. A shard left with nothing is dropped
-(`drop`), and one the programs need is added (`more`). When `scope` chose the
-whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
-every program. The item that names every golden case checks the floor on how
+`moved` deals the sections, golden cases and filters `scope` chose again,
+together with those programs, over as few machines as they need. Its plan takes
+the place of `scope`'s: the shards are numbered from 1, a number `scope` had and
+the new deal does not is dropped (`drop`), one only the new deal has is added
+(`more`), and every step of `test` reads the new plan. When `scope` chose the
+whole suite, this plan has exact lists too, since `--shard <i>/9` would run every
+program. The item that names every golden case checks the floor on how
 many functions the `--emit-panics` oracle read (`tests/suite/cases.js`), and an
 item that names some of them does not. The names travel as files in the
 `moved-programs` artifact, which `--links @<file>` and `--share @<file>` read,
@@ -1418,6 +1420,54 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
 A check in `tests/run.js` holds each job's `shard:` list to the `n` its
 `--shard` names. A list shorter than `n` would be a green run in which one
 shard's programs ran nowhere.
+
+### What a shard is dealt by
+
+`planTests` and `dealMoved` price each piece with `costsOf`
+(`scripts/ci-scope.mjs`) and deal the dearest first, each to the machine with the
+least (`spread`). They add machines, up to nine, until none has more than a shard
+of the whole suite, unless one piece alone is dearer.
+
+- **A section** costs its row in `tests/shard-costs.json`, or in `OWN_ROWS` of
+  `tests/suite-budget.js`. The sections with neither share what is left of
+  `shardOne`.
+- **A link program** costs 1.1 times its own seconds in
+  `tests/runner-costs.json`, and at least half a second. One the compiler refuses
+  costs a twentieth.
+- **Programs that share one link** are one piece.
+
+The whole suite's `--shard <i>/9` keeps `linkShard`, which prices a program by its
+row in `tests/shard-costs.json`. That row is the gap before the program's last
+line in a log where several ran at once: over a whole shard the gaps add up to the
+time it took, but for a few programs out of 948 they say little.
+
+**Why.** Until December 2026 the test shards of one pull request ended far apart:
+the longest and the shortest `Test` step of run 52693731734 took 1,223 and 372 s.
+Seven green runs that dealt shards from the moved list gave three causes:
+
+1. `scope` dealt the sections first, and `moved` left them where they were. A
+   machine that only link programs needed stayed short beside them.
+2. A section outside `tests/shard-costs.json` cost 13.8 s whatever it was.
+   `playground`, 298 s, was on the longest shard of four of the seven runs.
+3. The gaps mispriced the programs. Over the 22 shards with more than 90
+   programs, the estimate was off by a factor of 2.0 at the median, and by 1.2
+   with their own seconds.
+
+The deal below is an estimate: each shard's measured seconds are split over its
+pieces by the new costs and dealt again. Golden cases and filters are left out.
+
+| Run | Machines | Longest `Test` step, s | Dealt again: machines | Longest, s |
+| --- | --- | --- | --- | --- |
+| 52690197800 | 7 | 1,513 | 7 | 1,244 |
+| 52693731734 | 4 | 1,223 | 3 | 1,130 |
+| 52694518489 | 5 | 1,249 | 5 | 905 |
+| 52700979252 | 5 | 1,210 | 5 | 917 |
+| 52689728244 | 5 | 1,915 | 5 | 1,352 |
+| 52688265096 | 5 | 1,447 | 5 | 1,119 |
+| 52676516241 | 7 | 1,567 | 7 | 1,302 |
+
+What stays uneven is the runners, one of which can take nearly twice as long as
+another.
 
 ### Two shards on one machine
 
