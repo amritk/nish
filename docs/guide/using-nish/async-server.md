@@ -241,7 +241,8 @@ itself carry none: a `refuse(req)` (404, or 405 with its `Allow`) and 400, 413,
 
 `serve` and `serveOn` return -22 (EINVAL) as they start, serving nothing, when
 the limits cannot be served with: a `connections` or `inFlight` below 1, a
-negative `responseBytes`, or a `server` holding a control byte such as CR or
+negative `responseBytes`, a cap the HTTP/1.1 connection refuses, such as a
+`headerBytes` below its minimum, or a `server` holding a control byte such as CR or
 LF. They return a failed poll set's or wake socket's negative error the same
 way, and `serve` returns `tcpListen`'s.
 

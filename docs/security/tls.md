@@ -1034,10 +1034,12 @@ Evidence:
   has used slot 0 alone, and slot 1's connection is not made (1 made)", "and
   a second fills the pool, accepted into slot 1", "and has made one slot's
   connection, slot 0's (1)" and "and names slot 0's connection, making none
-  for itself". The bad config is refused in the constructor:
-  `net_http2_bad_config_tls` makes a server on the defaults, then one with a
-  `maxFrameSize` of 1,024, which panics there and exits 1 with no socket to
-  accept on.
+  for itself". A bad config is known in the constructor and answered, not a
+  panic: `net_http2_bad_config_tls` makes a server on the defaults, whose
+  `whyRefused` is empty, then one with a `maxFrameSize` of 1,024, whose
+  `whyRefused` names the cap. A client that connects to it is sent
+  `close_notify` and closed, `accept` answers `TLS_TCP_POOL_FULL`, and no slot
+  is taken.
 - Start-up is a ceiling, `tests/run.js`'s templated check "`${unit}: a
   16,384-slot ${name} takes at most ${ceilingName} before its first
   connection`", run for `TlsTcpServer` under `TLS_TCP_START_BYTES` (41,728

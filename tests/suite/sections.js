@@ -83,6 +83,7 @@ export const KEYED_SECTIONS = [
   "gfxMat4Alloc",
   "fnrefEscapeJoinHeap",
   "guideJsonLines",
+  "ajvAnswers",
   "jsonTokLanes",
   "fbS4CountedPanics",
   "speedFlags",

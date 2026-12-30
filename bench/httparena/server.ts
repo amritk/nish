@@ -507,7 +507,10 @@ export class ArenaServer {
       return false
     }
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       if (r.socket) {
         this.socket(r)
       } else {
@@ -1001,6 +1004,15 @@ export const arenaMain = (
     server.listenH3(h3Fd, quic, slots > 0 && slots < H3_SLOTS ? slots : H3_SLOTS, entropy)
   }
   server.h.watch(signalFd(), SIGNAL_ID)
+  // A listener or a watch the server refused leaves its reason here.
+  const refused: string = server.h.whyRefused()
+  if (refused.length > 0) {
+    console.log(`server refused: ${refused}`)
+    if (key !== null) {
+      wipe(key)
+    }
+    return 1
+  }
   listening(worker, portOf(h1), portOf(h2c), portOf(tlsFd), portOf(h2Fd))
   while (server.turn(key)) {
     // Each turn serves one poll's worth of events; the loop ends on SIGTERM.

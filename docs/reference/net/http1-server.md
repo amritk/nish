@@ -31,6 +31,7 @@ import {
   http1ConfigChecked,
   http1ConnectionChecked,
   http1ServerChecked,
+  http1ServerConfigFault,
 } from "nish/net/http1-server";
 ```
 
@@ -64,19 +65,25 @@ else if (server.rearm(slot, wants)) { pollModify(loop, server.fd(slot), wants & 
 
 <scalar-card title="http1​Config​Checked" icon="phosphor/regular/function" href="#http1configchecked">
 
-`config` when every cap is one a connection can work with, the twin of the check `Http1Connection`'s constructor panics on: a program reading its caps from a file or flags checks them here, and refuses the bad one with the message the constructor would panic with, rather than panicking.
+`config` when every cap is one a connection can work with: a program reading its caps from a file or flags checks them here, before it builds anything, and refuses the bad one with the message `Http1Connection.whyRefused` would answer.
 
 </scalar-card>
 
 <scalar-card title="http1​Connection​Checked" icon="phosphor/regular/function" href="#http1connectionchecked">
 
-A connection under a copy of `config`, checked once, the twin of `Http1Connection`'s constructor that refuses a cap outside what the connection can work with as an `Err` rather than panicking.
+A connection under a copy of `config`, checked once, the twin of `Http1Connection`'s constructor that refuses a cap outside what the connection can work with as an `Err` rather than making a refused one.
 
 </scalar-card>
 
 <scalar-card title="http1​Server​Checked" icon="phosphor/regular/function" href="#http1serverchecked">
 
-A server pool under a copy of `config`, checked once, the twin of `Http1Server`'s constructor: a cap outside what a connection can work with is an `Err` here, where the constructor's pool would panic building its first connection.
+A server pool under a copy of `config`, checked once, the twin of `Http1Server`'s constructor: a cap outside what a connection can work with is an `Err` here, where the constructor makes a pool that serves nobody.
+
+</scalar-card>
+
+<scalar-card title="http1​Server​Config​Fault" icon="phosphor/regular/function" href="#http1serverconfigfault">
+
+The first cap of `config` outside what a connection can work with, as the message `Http1Connection.whyRefused` answers with, or "" when every cap is inside.
 
 </scalar-card>
 
@@ -262,10 +269,10 @@ implementation.
 
 ### http1ConfigChecked
 
-`config` when every cap is one a connection can work with, the twin of the
-check `Http1Connection`'s constructor panics on: a program reading its
-caps from a file or flags checks them here, and refuses the bad one with
-the message the constructor would panic with, rather than panicking.
+`config` when every cap is one a connection can work with: a program
+reading its caps from a file or flags checks them here, before it builds
+anything, and refuses the bad one with the message
+`Http1Connection.whyRefused` would answer.
 
 ```ts
 const http1ConfigChecked: (
@@ -289,8 +296,8 @@ the caps to check, returned as they are when they pass
 
 A connection under a copy of `config`, checked once, the twin of
 `Http1Connection`'s constructor that refuses a cap outside what the
-connection can work with as an `Err` rather than panicking. The connection
-keeps the copy, so a later change to `config` does not reach it.
+connection can work with as an `Err` rather than making a refused one. The
+connection keeps the copy, so a later change to `config` does not reach it.
 
 ```ts
 const http1ConnectionChecked: (
@@ -321,8 +328,8 @@ the connection, or the first cap outside its range, named with the range it must
 
 A server pool under a copy of `config`, checked once, the twin of
 `Http1Server`'s constructor: a cap outside what a connection can work
-with is an `Err` here, where the constructor's pool would panic building
-its first connection. The pool keeps the copy, so a later change to
+with is an `Err` here, where the constructor makes a pool that serves
+nobody. The pool keeps the copy, so a later change to
 `config` reaches none of its connections.
 
 ```ts
@@ -354,6 +361,30 @@ how many connections the pool serves at once; less than 1 counts as 1
 <scalar-field name="returns" type="Result&lt;Http1Server, string&gt;">
 
 the pool, or the first cap outside its range, named with the range it must lie in
+
+</scalar-field>
+
+### http1ServerConfigFault
+
+The first cap of `config` outside what a connection can work with, as the
+message `Http1Connection.whyRefused` answers with, or "" when every cap is
+inside.
+
+```ts
+const http1ServerConfigFault: (
+  config: Http1Config,
+) => string
+```
+
+<scalar-field name="config" type="Http1Config" required>
+
+the caps to check
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the message, or ""
 
 </scalar-field>
 
@@ -396,7 +427,7 @@ class Http1Connection
 
 | Member | |
 | --- | --- |
-| `new Http1Connection(config: Http1Config, date: HttpDate \| null = null)` | A connection under `config`. A cap outside what the connection can work with panics; `http1ConfigChecked` refuses the same caps as a `Result`. |
+| `new Http1Connection(config: Http1Config, date: HttpDate \| null = null)` | A connection under `config`. With a cap outside what the connection can work with it is refused: it takes no input, sends nothing, `next` answers `H1_ERROR`, `isDone` is true, and `whyRefused` names the cap. `http1ConfigChecked` refuses the same caps as a `Result`. |
 | `bufferLimit: i32` | The most input the connection buffers, unread: the cap `inputRoom` holds it to. |
 | `closeAfter: boolean` | The connection closes once this exchange is over. |
 | `data: u8[]` | `H1_BODY`'s and `H1_WS_MESSAGE`'s bytes. |
@@ -456,6 +487,7 @@ class Http1Connection
 | `unlendParsed(): boolean` | Ends `lendParsed`: the reader is done, and the parser's head and spans are its own again. A connection resting meanwhile parks them now, as `park` gives no lent head to the pool. |
 | `unpark(): void` | Takes back the buffers `park` gave away, before bytes are fed. A parked buffer is `noOutput` itself, which a pointer compare finds without loading the empty array's header from a line the request touches nowhere else; any other empty buffer is still swapped for a lent one. |
 | `wantsWrite(): boolean` | Whether the output holds bytes to send. |
+| `whyRefused(): string` | Why this connection is refused: the cap of its `Http1Config` that no connection can work with. `restart` keeps a refused connection refused. |
 | `write(buf: readonly u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of the response body, as much as the output has room for, and answers how much: a chunk of a chunked body, or bytes of one with a length (more than it still owes is `H1_INVALID`). When not everything was taken, `H1_WRITE` says when to try the rest; `H1_AGAIN` when nothing was. A response with no body takes everything and sends nothing. `H1_CLOSED` with no response under way. A window outside `buf` is `H1_INVALID`, before anything else is looked at. Once the bytes taken reach the `Content-Length`, the response is finished whether or not `end` follows; a chunked body still needs `end`. |
 
 ### Http1OutputPool
@@ -509,7 +541,7 @@ class Http1Server
 | `heads: Http1OutputPool` | The head buffers resting slots lend, beside `inputs`; `made` counts how many the slots ever needed. |
 | `inputs: Http1OutputPool` | The input and head buffers resting slots lend, with `Http1Config.idleInput`. |
 | `outputs: Http1OutputPool` | The output buffers the slots borrow while they write. |
-| `accept(): i32` | Accepts the next waiting connection into a free slot and answers the slot, which the program adds to its loop with `H1_WANT_READ`; -11 when none is waiting, `H1_POOL_FULL` when every slot is busy (the connection is closed), or `tcpAccept`'s own failure. |
+| `accept(): i32` | Accepts the next waiting connection into a free slot and answers the slot, which the program adds to its loop with `H1_WANT_READ`; -11 when none is waiting, `H1_POOL_FULL` when every slot is busy or `whyRefused` names a cap (the connection is closed), or `tcpAccept`'s own failure. |
 | `busy(): i32` | How many slots hold a connection. |
 | `close(slot: i32): void` | Closes `slot`'s socket, whatever is left unsent, and frees the slot. Its connection, when it holds one, is aborted and restarted, and is spare. |
 | `connection(slot: i32): Http1Connection` | The connection of `slot`. A resting slot is given one here, a spare or a new one, which it keeps until it rests again at a `flush`: so a program holds the answer only within a serve call, and asks again in the next. A free slot, or one out of range, names the first connection built, which this builds when none has been; it is another slot's or spare, so read nothing from it. |
@@ -525,7 +557,8 @@ class Http1Server
 | `size(): i32` | How many slots the pool has, built or not. |
 | `spares(): i32` | How many connections no slot holds now, of the `connections` built. |
 | `tick(now: i64): void` | Sets the instant, in `monotonicNanos`, that the server stamps activity with until the next `tick`: a loop that calls it once a pass spares every `readable` and `flush` of the pass its own clock read, and a timeout, counted in seconds, moves by the pass's length at most. 0 goes back to reading the clock at each stamp, which is what a server that is never ticked does. |
-| `tryConnection(slot: i32): Http1Connection \| null` | The connection `slot` holds, as `connection` answers it, or null where `connection` would panic: the twin for a pool made by `new Http1Server` whose caps no connection can work with (`http1ServerChecked` makes a pool that never answers null). A free slot, or one out of range, names the first connection built, as `connection`'s does. |
+| `tryConnection(slot: i32): Http1Connection \| null` | The connection `slot` holds, as `connection` answers it, or null where `connection` answers a refused one: a pool made by `new Http1Server` whose caps no connection can work with (`http1ServerChecked` makes a pool that never answers null). A free slot, or one out of range, names the first connection built, as `connection`'s does. |
+| `whyRefused(): string` | Why this pool serves nobody: the cap of its `Http1Config` that no connection can work with. Each socket it accepts is closed. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: sends, and begins a serve call as `readable` does. Answers the interest. |
 
 ### Http1TlsServer
@@ -550,7 +583,7 @@ class Http1TlsServer
 | `expireScans: i32` | How many calls of `expire` walked every slot. |
 | `outputs: Http1OutputPool` | The output buffers the slots borrow while they write. |
 | `tls: TlsTcpServer` | The TLS 1.3 pool underneath, one slot beside each connection; read it for a slot's TLS connection. |
-| `accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32` | Accepts the next waiting connection as `TlsTcpServer.accept` does, with the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh connection, building the slot's on its first accept. Answers the slot, or what `TlsTcpServer.accept` answers. |
+| `accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32` | Accepts the next waiting connection as `TlsTcpServer.accept` does, with the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh connection, building the slot's on its first accept. Answers the slot, or what `TlsTcpServer.accept` answers. A pool `whyRefused` names a cap of closes the client and answers `TLS_TCP_POOL_FULL`, with `ephemeralPrivate` wiped. |
 | `alpn(slot: i32): string` | The ALPN protocol `slot`'s handshake chose, or empty. |
 | `busy(): i32` | How many slots hold a connection. |
 | `close(slot: i32): void` | Ends `slot`'s connection and frees the slot at once, as `TlsTcpServer.close` does. |
@@ -564,6 +597,7 @@ class Http1TlsServer
 | `refused(slot: i32): boolean` | Whether `slot`'s handshake is done and chose a protocol other than `http/1.1`. |
 | `signP256(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with `key`, as `TlsTcpServer.signP256` does. Answers the interest. |
 | `size(): i32` | How many slots the pool has, built or not. |
+| `whyRefused(): string` | Why this pool serves nobody: the cap of its `Http1Config` that no connection can work with. `accept` closes each client it takes. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable. Answers the interest. |
 
 ### HttpDate

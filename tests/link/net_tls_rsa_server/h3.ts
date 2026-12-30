@@ -48,7 +48,10 @@ export class Received {
 export const turnServer = (h: HttpServer, key: Secret<u8[]>): void => {
   h.waitSigned(n32(5), key);
   while (h.ready()) {
-    const r: HttpServerRequest = h.take();
+    const r: HttpServerRequest | null = h.take();
+    if (r === null) {
+      break;
+    }
     h.send(r, n32(200), ascii("text/plain"), ascii("hello\n"), ZERO, n32(6));
   }
 };

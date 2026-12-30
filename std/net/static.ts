@@ -719,7 +719,7 @@ export class StaticFiles {
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
    * @param pathEnd one past its last byte
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, or `STATIC_NOT_FOUND` with nothing sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, `STATIC_NOT_FOUND` with nothing sent, or `HANDLER_REFUSED`, leaving `r` as it was, when its answer had started or `server` did not hand it out
    */
   serve(server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32 {
     const ae: i32 = r.header("accept-encoding")
@@ -746,7 +746,13 @@ export class StaticFiles {
     const names: u8[][] = []
     const values: u8[][] = []
     this.staticFields(status, names, values)
+    const before: i32 = r.state
     let sent: i32 = server.start(r, status, names, values, toI32(this.staticBodyLength(status)))
+    if (sent !== HANDLER_SENT && r.state === before) {
+      // The server declined: `r`'s answer is the program's own, to end itself.
+      this.staticClose()
+      return sent
+    }
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
       server.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from

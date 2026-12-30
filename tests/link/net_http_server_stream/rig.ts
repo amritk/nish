@@ -79,7 +79,11 @@ export class StreamRig {
   step(wait: i32, key: Secret<u8[]>): void {
     this.h.waitSigned(wait, key)
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
   }
 

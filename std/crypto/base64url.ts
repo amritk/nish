@@ -17,13 +17,14 @@
  * `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, which read and
  * write a caller's buffer and allocate nothing, for the WebSocket handshake
  * (`nish/net/websocket`). `base64StdPadEncodeRange` and
- * `base64StdPadDecodeRange` work in buffers too and answer -1 where those
- * panic, for the credential store (`nish/credential`). It is as strict and as
- * constant-time as the URL alphabet, by the same masks, and it refuses a `=`
- * anywhere but the last one or two characters of a text whose length is a
- * multiple of four. They are not `nish/base64`'s `base64Encode`, which encodes
- * only, indexes its alphabet and is for pixels; the `StdPad` names keep the two
- * apart in the program's one namespace.
+ * `base64StdPadDecodeRange` work in buffers too and answer -1 where
+ * `base64StdPadEncodeInto` panics, for the credential store
+ * (`nish/credential`). It is as strict and as constant-time as the URL
+ * alphabet, by the same masks, and it refuses a `=` anywhere but the last one
+ * or two characters of a text whose length is a multiple of four. They are not
+ * `nish/base64`'s `base64Encode`, which encodes only, indexes its alphabet and
+ * is for pixels; the `StdPad` names keep the two apart in the program's one
+ * namespace.
  *
  * **Decoding is strict, so that each byte string has exactly one spelling.**
  * `base64urlDecode` answers `null` for a `=` anywhere, for any character outside
@@ -349,22 +350,22 @@ export const base64StdPadEncodeInto = (data: u8[], start: i32, length: i32, out:
  * decodes to, or -1 unless it is their one canonical spelling, by
  * `base64StdPadDecode`'s rules and its masks; nothing is decoded or allocated.
  * A WebSocket server checks a handshake's `Sec-WebSocket-Key` this way, where
- * it lies in the request (RFC 6455 §4.2.1, item 5). A range outside `text`
- * panics.
+ * it lies in the request (RFC 6455 §4.2.1, item 5). It never panics.
  *
  * @param text The buffer holding the text, one character a byte.
  * @param start Where in `text` the base64 starts.
  * @param length How many characters it is.
- * @returns The decoded length, or -1 when the text is not canonical.
+ * @returns The decoded length, or -1 when the text is not canonical, the range
+ *   is not inside `text`, or `text` is longer than 2^31 - 1 bytes.
  */
 export const base64StdPadDecodedLength = (text: u8[], start: i32, length: i32): i32 => {
   if (text.length > 2147483647) {
-    panic("base64StdPadDecodedLength: a buffer longer than 2^31 - 1 bytes")
+    return -1
   }
-  // The room before the range's end; a negative `length` panics below.
+  // The room before the range's end; a negative `length` is refused below.
   const before: i32 = length < 0 ? -1 : toI32(text.length) - length
   if (start < 0 || length < 0 || start > before) {
-    panic("base64StdPadDecodedLength: text outside its buffer")
+    return -1
   }
   // What follows the range in `text`, never negative after the test above.
   const rest: i32 = before - start
