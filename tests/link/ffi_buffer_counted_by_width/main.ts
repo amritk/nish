@@ -15,4 +15,10 @@ declare function signed_field(dst: CountedBy<u8[], "n">, n: SignedLen): i32
 declare function two_fields(dst: CountedBy<u8[], "n">, n: TwoFields): i32
 declare function maybe_count(dst: CountedBy<u8[], "n">, n: SignedLen | null): i32
 
+// Three bits of a `u32` are not the `u32` C would write a length to.
+declare class BitLen {
+  value: CBits<u32, 3>
+}
+declare function bit_field(dst: CountedBy<u8[], "n">, n: BitLen): i32
+
 export const main = (): i32 => 0

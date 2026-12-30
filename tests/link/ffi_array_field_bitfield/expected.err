@@ -1,1 +1,1 @@
-has type `integer<0, 7>`, which has no C layout
+a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`

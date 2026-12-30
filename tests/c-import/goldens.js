@@ -9,9 +9,9 @@
  *
  * Each `<name>.h` is imported with `<name>.overrides.json` when there is one,
  * for `--target x86_64-unknown-linux-gnu` unless the header's name ends in
- * `-wasm32` or `-darwin`, from this directory with relative paths, so the module's
- * `Regenerate:` line and every answer clang gives are the same on any host
- * clang runs on. The golden is `<name>.ts.expected`: the module is written
+ * `-wasm32`, `-darwin` or `-windows`, from this directory with relative paths,
+ * so the module's `Regenerate:` line and every answer clang gives are the same
+ * on any host clang runs on. The golden is `<name>.ts.expected`: the module is written
  * as `<name>.ts`, so its `Regenerate:` line reads as a user's would, then
  * moved aside, since a `.ts` file here would be a module no program imports.
  *
@@ -30,6 +30,8 @@
  * A header may also have `<name>.refusals.json`: a list of
  * `{ "overrides": {...}, "message": "..." }`, each an override file the
  * import must refuse, exiting 1, writing nothing and printing the message.
+ * An entry's `"flags": ["-D", "BAD"]` are that import's own arguments, for a
+ * refusal of what the header itself says.
  *
  * Prints one line per header, `ok <name>` or `FAIL <name>` with the first
  * differing line, and exits 1 when any fails (2 when clang is missing).
@@ -66,6 +68,9 @@ const flagsOf = (name) => {
 const targetOf = (name) => {
   if (name.endsWith("-wasm32")) {
     return "wasm32-unknown-unknown"
+  }
+  if (name.endsWith("-windows")) {
+    return "x86_64-w64-windows-gnu"
   }
   return name.endsWith("-darwin") ? "aarch64-apple-darwin" : "x86_64-unknown-linux-gnu"
 }
@@ -142,11 +147,24 @@ for (const header of headers) {
   }
   const out = path.join(scratch, `${name}.ts`)
   const file = path.join(scratch, `${name}.overrides.json`)
-  for (const [at, { overrides, message }] of JSON.parse(fs.readFileSync(listed, "utf8")).entries()) {
+  for (const [at, { overrides, flags = [], message }] of JSON.parse(
+    fs.readFileSync(listed, "utf8")
+  ).entries()) {
     fs.writeFileSync(file, JSON.stringify(overrides))
     fs.rmSync(out, { force: true })
     const target = targetOf(name)
-    const args = ["c-import", header, "--overrides", file, ...flagsOf(name), "--target", target, "-o", out]
+    const args = [
+      "c-import",
+      header,
+      "--overrides",
+      file,
+      ...flagsOf(name),
+      ...flags,
+      "--target",
+      target,
+      "-o",
+      out,
+    ]
     const run = spawnSync(nish, args, { cwd: here, encoding: "utf8", timeout: 120_000 })
     const companion = takeCompanion(path.join(scratch, `${name}.c`))
     if (run.status === 1 && run.stderr.includes(message) && !fs.existsSync(out) && companion === null) {

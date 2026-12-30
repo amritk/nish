@@ -469,26 +469,34 @@ export const gfxMat4AllocSections = () => {
   if (!picks("gfxMat4Alloc")) {
     return
   }
-  // --- nish/gfx/mat4, quat, cull, ray and ease: no function allocates ---
-  // Each of the five says no function of it allocates on any path. This reads
-  // each module's IR as tests/link/gfx_math compiles it: every `call` there must
-  // be an LLVM intrinsic, a function the module itself defines, or one of the
-  // runtime's named for it below, so a call into the rest of the runtime (an
-  // allocation is one) fails it, by name.
-  if (!only || "gfx_mat4_alloc".includes(only) || only === "gfx_math") {
-    const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
+  // --- nish/gfx/mat4, quat, cull, ray, ease and noise: no function allocates ---
+  // Each of the six says no function of it allocates on any path. This reads
+  // each module's IR as the program of tests/link/ named beside it compiles it:
+  // every `call` there must be an LLVM intrinsic, a function the module itself
+  // defines, or one of the runtime's named for it below, so a call into the rest
+  // of the runtime (an allocation is one) fails it, by name.
+  //
+  // What of the runtime each module may call. Those of ease and noise are
+  // `Math.floor` and the constructor that hands it libm's: a rounding
+  // instruction, and three stores into static storage (runtime/runtime-simd.c).
+  const floor = ["nish_floor", "nish_round_init"]
+  const programs = [
+    ["gfx_math", { mat4: [], quat: [], cull: [], ray: [], ease: floor }],
+    ["gfx_noise", { noise: floor }],
+  ]
+  for (const [program, allowed] of programs) {
+    if (only && !"gfx_mat4_alloc".includes(only) && only !== program) {
+      continue
+    }
+    const dir = path.join(buildDir, "gfx_mat4_alloc", program) + path.sep
     fs.rmSync(dir, { recursive: true, force: true })
     const built = spawnNish(
-      [path.join(root, "tests", "link", "gfx_math", "main.ts"), "--deny-panics", "-o", dir],
+      [path.join(root, "tests", "link", program, "main.ts"), "--deny-panics", "-o", dir],
       {
         cwd: root,
         encoding: "utf8",
       }
     )
-    // What of the runtime each module may call. ease's are `Math.floor` and the
-    // constructor that hands it libm's: a rounding instruction, and three stores
-    // into static storage (runtime/runtime-simd.c).
-    const allowed = { mat4: [], quat: [], cull: [], ray: [], ease: ["nish_floor", "nish_round_init"] }
     for (const [module, runtime] of Object.entries(allowed)) {
       const ll = path.join(dir, `${module}.ll`)
       const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""

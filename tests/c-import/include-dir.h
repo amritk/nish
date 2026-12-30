@@ -7,3 +7,6 @@
 
 /** Takes a type the included header names. */
 int include_dir_use(part_size n);
+/** Holds a tagged union of the included header. */
+struct holds_part { int kind; union part_tagged data; };
+int include_dir_holds(struct holds_part *p);
