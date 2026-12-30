@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 84dbfd5ee5e99e0ec44b6946727030e8ffb65b5740e1bd799aaf211fec9bcbce
+// vector-contract-sha256: ef455555d974297495f02b96cbc42a7d764d45957c54ed0e5ebf6c118f36d03f
 
 import { Suite } from "nish/testing";
-import { tlsBinderKey, tlsDeriveSecret, tlsEarlySecret, tlsEmptyHash, tlsExpandLabel, tlsExtract, tlsFinishedVerifyData, tlsHandshakeSalt, tlsHandshakeSecret, tlsMasterSecret, tlsPskEarlySecret, tlsResumptionPsk, tlsSuiteHashLength, tlsSuiteKeyLength, tlsTrafficIv, tlsTrafficKey } from "nish/net/tls/schedule";
+import { tlsBinderKey, tlsDeriveSecret, tlsEarlySecret, tlsEmptyHash, tlsExpandLabel, tlsExtract, tlsFinishedVerifyData, tlsFinishedVerifyDataHeld, tlsHandshakeSalt, tlsHandshakeSecret, tlsMasterSecret, tlsPskEarlySecret, tlsResumptionPsk, tlsSuiteHashLength, tlsSuiteKeyLength, tlsTrafficIv, tlsTrafficKey } from "nish/net/tls/schedule";
 import { Secret, expose, secret, wipe } from "nish:secret";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
@@ -126,6 +126,14 @@ const plain_tlsExtract = (a_hashLength: i32, a_salt: u8[], a_ikm: u8[]): u8[] =>
 const plain_tlsFinishedVerifyData = (a_hashLength: i32, a_baseKey: u8[], a_transcriptHash: u8[]): u8[] | null => {
   const s_baseKey: Secret<u8[]> = secret(copyBytes(a_baseKey));
   const r: u8[] | null = tlsFinishedVerifyData(a_hashLength, s_baseKey, a_transcriptHash);
+  wipe(s_baseKey);
+  return r;
+};
+
+/** tlsFinishedVerifyDataHeld on plain bytes: secrets are copied in, wiped after. */
+const plain_tlsFinishedVerifyDataHeld = (a_hashLength: i32, a_baseKey: u8[], a_transcriptHash: u8[], a_hashOff: i32): u8[] | null => {
+  const s_baseKey: Secret<u8[]> = secret(copyBytes(a_baseKey));
+  const r: u8[] | null = tlsFinishedVerifyDataHeld(a_hashLength, s_baseKey, a_transcriptHash, a_hashOff);
   wipe(s_baseKey);
   return r;
 };
@@ -253,24 +261,20 @@ const clause_EARLY_384 = (t: Suite): boolean => t.eqStr("[EARLY-384] the SHA-384
 /**
  * Section 3's hash for "derived": SHA-256 of no message
  *
- * R-TRANSCRIPT — RFC 8446 §4.4.1, DEFINITION:
- *   This value is computed by hashing the concatenation of each included
- *   handshake message, including the handshake message header carrying the
- *   handshake message type and length fields, but not including record layer
- *   headers.
+ * R-HASH — RFC 8446 §7.1, DEFINITION:
+ *   The Hash function used by Transcript-Hash and HKDF is the cipher suite
+ *   hash algorithm.
  */
-const clause_EMPTY_S3 = (t: Suite): boolean => t.eqStr("[EMPTY-S3] Section 3's hash for \"derived\": SHA-256 of no message (R-TRANSCRIPT)", hexOf(tlsEmptyHash(32)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+const clause_EMPTY_S3 = (t: Suite): boolean => t.eqStr("[EMPTY-S3] Section 3's hash for \"derived\": SHA-256 of no message (R-HASH)", hexOf(tlsEmptyHash(32)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 
 /**
  * SHA-384 of no message
  *
- * R-TRANSCRIPT — RFC 8446 §4.4.1, DEFINITION:
- *   This value is computed by hashing the concatenation of each included
- *   handshake message, including the handshake message header carrying the
- *   handshake message type and length fields, but not including record layer
- *   headers.
+ * R-HASH — RFC 8446 §7.1, DEFINITION:
+ *   The Hash function used by Transcript-Hash and HKDF is the cipher suite
+ *   hash algorithm.
  */
-const clause_EMPTY_384 = (t: Suite): boolean => t.eqStr("[EMPTY-384] SHA-384 of no message (R-TRANSCRIPT)", hexOf(tlsEmptyHash(48)), "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b");
+const clause_EMPTY_384 = (t: Suite): boolean => t.eqStr("[EMPTY-384] SHA-384 of no message (R-HASH)", hexOf(tlsEmptyHash(48)), "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b");
 
 /**
  * Section 3's Handshake Secret as one HKDF-Extract
@@ -429,26 +433,6 @@ const clause_LABEL_384_256 = (t: Suite): boolean => t.eqStr("[LABEL-384-256] a l
 const clause_LABEL_NEG = (t: Suite): boolean => t.eqStr("[LABEL-NEG] a length of -1 (R-WRONG-LABEL)", hexOrNull(plain_tlsExpandLabel(32, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"), "key", unhex(""), (-1))), "null");
 
 /**
- * a length past 255 blocks of SHA-256
- *
- * R-WRONG-LABEL — rfc8448-tls-schedule §9, MUST:
- *   tlsExpandLabel MUST return null for a length below 0 or above 255, an
- *   empty label, a label longer than 249 bytes, a context longer than 255
- *   bytes, or a label holding a character outside ASCII.
- */
-const clause_LABEL_BLOCKS = (t: Suite): boolean => t.eqStr("[LABEL-BLOCKS] a length past 255 blocks of SHA-256 (R-WRONG-LABEL)", hexOrNull(plain_tlsExpandLabel(32, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"), "key", unhex(""), 8161)), "null");
-
-/**
- * a length past 255 blocks of SHA-384
- *
- * R-WRONG-LABEL — rfc8448-tls-schedule §9, MUST:
- *   tlsExpandLabel MUST return null for a length below 0 or above 255, an
- *   empty label, a label longer than 249 bytes, a context longer than 255
- *   bytes, or a label holding a character outside ASCII.
- */
-const clause_LABEL_384_BLOCKS = (t: Suite): boolean => t.eqStr("[LABEL-384-BLOCKS] a length past 255 blocks of SHA-384 (R-WRONG-LABEL)", hexOrNull(plain_tlsExpandLabel(48, unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"), "key", unhex(""), 12241)), "null");
-
-/**
  * the longest label, 255 bytes with its prefix
  *
  * R-LABEL-INFO — RFC 8446 §7.1, DEFINITION:
@@ -507,16 +491,12 @@ const clause_LABEL_EMPTY = (t: Suite): boolean => t.eqStr("[LABEL-EMPTY] an empt
 /**
  * a label outside ASCII
  *
- * R-ASCII — RFC 8446 §7.1, DEFINITION:
- *   The labels specified in this document are all ASCII strings and do not
- *   include a trailing NUL byte.
- *
  * R-WRONG-LABEL — rfc8448-tls-schedule §9, MUST:
  *   tlsExpandLabel MUST return null for a length below 0 or above 255, an
  *   empty label, a label longer than 249 bytes, a context longer than 255
  *   bytes, or a label holding a character outside ASCII.
  */
-const clause_LABEL_UTF8 = (t: Suite): boolean => t.eqStr("[LABEL-UTF8] a label outside ASCII (R-ASCII, R-WRONG-LABEL)", hexOrNull(plain_tlsExpandLabel(32, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"), "clé", unhex(""), 32)), "null");
+const clause_LABEL_UTF8 = (t: Suite): boolean => t.eqStr("[LABEL-UTF8] a label outside ASCII (R-WRONG-LABEL)", hexOrNull(plain_tlsExpandLabel(32, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"), "clé", unhex(""), 32)), "null");
 
 /**
  * the longest context
@@ -550,8 +530,10 @@ const clause_CONTEXT_256 = (t: Suite): boolean => t.eqStr("[CONTEXT-256] a conte
  * a secret of 31 bytes for SHA-256
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_LABEL_SHORT = (t: Suite): boolean => t.eqStr("[LABEL-SHORT] a secret of 31 bytes for SHA-256 (R-WRONG-SECRET)", hexOrNull(plain_tlsExpandLabel(32, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"), "key", unhex(""), 16)), "null");
 
@@ -559,8 +541,10 @@ const clause_LABEL_SHORT = (t: Suite): boolean => t.eqStr("[LABEL-SHORT] a secre
  * a secret of 47 bytes for SHA-384
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_LABEL_384_SHORT = (t: Suite): boolean => t.eqStr("[LABEL-384-SHORT] a secret of 47 bytes for SHA-384 (R-WRONG-SECRET)", hexOrNull(plain_tlsExpandLabel(48, unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e"), "key", unhex(""), 32)), "null");
 
@@ -643,6 +627,90 @@ const clause_DERIVE_S3_EXP = (t: Suite): boolean => t.eqStr("[DERIVE-S3-EXP] Sec
 const clause_DERIVE_S3_RES = (t: Suite): boolean => t.eqStr("[DERIVE-S3-RES] Section 3's resumption master secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"), "res master", unhex("209145a96ee8e2a122ff810047cc952684658d6049e86429426db87c54ad143d"))), "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c");
 
 /**
+ * Section 4's client early traffic secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_CETS = (t: Suite): boolean => t.eqStr("[DERIVE-S4-CETS] Section 4's client early traffic secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"), "c e traffic", unhex("08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"))), "3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62");
+
+/**
+ * Section 4's early exporter master secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_EEXP = (t: Suite): boolean => t.eqStr("[DERIVE-S4-EEXP] Section 4's early exporter master secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"), "e exp master", unhex("08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"))), "b2026866610937d7423e5be90862ccf24c0e6091186d34f812089ff5be2ef7df");
+
+/**
+ * Section 4's client handshake traffic secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_CHS = (t: Suite): boolean => t.eqStr("[DERIVE-S4-CHS] Section 4's client handshake traffic secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"), "c hs traffic", unhex("f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"))), "2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f");
+
+/**
+ * Section 4's server handshake traffic secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_SHS = (t: Suite): boolean => t.eqStr("[DERIVE-S4-SHS] Section 4's server handshake traffic secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"), "s hs traffic", unhex("f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"))), "fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803");
+
+/**
+ * Section 4's salt for the Master Secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ *
+ * R-DERIVED — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(., "derived", "")
+ */
+const clause_DERIVE_S4_DM = (t: Suite): boolean => t.eqStr("[DERIVE-S4-DM] Section 4's salt for the Master Secret (R-DERIVE, R-DERIVED)", hexOrNull(plain_tlsDeriveSecret(32, unhex("005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"), "derived", unhex("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"))), "e2f16030251df0874ba19b9aba257610bc6d531c1dd206df0ca6e84ae2a26742");
+
+/**
+ * Section 4's client application traffic secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_CAP = (t: Suite): boolean => t.eqStr("[DERIVE-S4-CAP] Section 4's client application traffic secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"), "c ap traffic", unhex("b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"))), "2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1");
+
+/**
+ * Section 4's server application traffic secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_SAP = (t: Suite): boolean => t.eqStr("[DERIVE-S4-SAP] Section 4's server application traffic secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"), "s ap traffic", unhex("b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"))), "cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691");
+
+/**
+ * Section 4's exporter master secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_EXP = (t: Suite): boolean => t.eqStr("[DERIVE-S4-EXP] Section 4's exporter master secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"), "exp master", unhex("b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"))), "3fd93d4ffddc98e64b14dd107aedf8ee4add23f4510f58a4592d0b201bee56b4");
+
+/**
+ * Section 4's resumption master secret
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_S4_RES = (t: Suite): boolean => t.eqStr("[DERIVE-S4-RES] Section 4's resumption master secret (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"), "res master", unhex("c3c122e0bd907a4a3ff6112d8fd53dbf89c773d9552e8b6b9d56d361b3a97bf6"))), "5e95bdf1f89005ea2e9aa0ba85e728e3c19c5fe0c699e3f5bee59faebd0b5406");
+
+/**
  * a SHA-384 traffic secret
  *
  * R-DERIVE — RFC 8446 §7.1, DEFINITION:
@@ -656,11 +724,22 @@ const clause_DERIVE_S3_RES = (t: Suite): boolean => t.eqStr("[DERIVE-S3-RES] Sec
 const clause_DERIVE_384 = (t: Suite): boolean => t.eqStr("[DERIVE-384] a SHA-384 traffic secret (R-DERIVE, R-HASH)", hexOrNull(plain_tlsDeriveSecret(48, unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"), "c hs traffic", unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"))), "043be9b69ed6cb4984000839cf3b6f1c95e01d84b2e2e3b33c50f6bd983957824137d4b54b5456f4245391308b42ccbf");
 
 /**
+ * a transcript hash of 3 bytes, which is not refused
+ *
+ * R-DERIVE — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret,
+ *   Label, Transcript-Hash(Messages), Hash.length)
+ */
+const clause_DERIVE_3 = (t: Suite): boolean => t.eqStr("[DERIVE-3] a transcript hash of 3 bytes, which is not refused (R-DERIVE)", hexOrNull(plain_tlsDeriveSecret(32, unhex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"), "c hs traffic", unhex("860c06"))), "44be821c9eabcc64fccce4ef3410f1ab81bd4508e9a10a4a444ff5baa892334b");
+
+/**
  * a secret of 31 bytes for SHA-256
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_DERIVE_SHORT = (t: Suite): boolean => t.eqStr("[DERIVE-SHORT] a secret of 31 bytes for SHA-256 (R-WRONG-SECRET)", hexOrNull(plain_tlsDeriveSecret(32, unhex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe"), "c hs traffic", unhex("860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"))), "null");
 
@@ -668,8 +747,10 @@ const clause_DERIVE_SHORT = (t: Suite): boolean => t.eqStr("[DERIVE-SHORT] a sec
  * a secret of 32 bytes for SHA-384
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_DERIVE_384_SHORT = (t: Suite): boolean => t.eqStr("[DERIVE-384-SHORT] a secret of 32 bytes for SHA-384 (R-WRONG-SECRET)", hexOrNull(plain_tlsDeriveSecret(48, unhex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"), "c hs traffic", unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"))), "null");
 
@@ -727,8 +808,10 @@ const clause_BINDER_384 = (t: Suite): boolean => t.eqStr("[BINDER-384] a SHA-384
  * an Early Secret of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_BINDER_SHORT = (t: Suite): boolean => t.eqStr("[BINDER-SHORT] an Early Secret of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsBinderKey(32, unhex("9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d833"))), "null");
 
@@ -760,8 +843,10 @@ const clause_SALT_384 = (t: Suite): boolean => t.eqStr("[SALT-384] the SHA-384 \
  * an Early Secret of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_SALT_SHORT = (t: Suite): boolean => t.eqStr("[SALT-SHORT] an Early Secret of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsHandshakeSalt(32, unhex("33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9"))), "null");
 
@@ -802,8 +887,10 @@ const clause_HANDSHAKE_384 = (t: Suite): boolean => t.eqStr("[HANDSHAKE-384] a S
  * an Early Secret of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_HANDSHAKE_SHORT = (t: Suite): boolean => t.eqStr("[HANDSHAKE-SHORT] an Early Secret of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsHandshakeSecret(32, unhex("33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9"), unhex("8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"))), "null");
 
@@ -820,6 +907,20 @@ const clause_HANDSHAKE_SHORT = (t: Suite): boolean => t.eqStr("[HANDSHAKE-SHORT]
  *   "0" indicates a string of Hash.length bytes set to zero.
  */
 const clause_MASTER_S3 = (t: Suite): boolean => t.eqStr("[MASTER-S3] Section 3's Master Secret (R-MASTER, R-DERIVED, R-ZEROS)", hexOrNull(plain_tlsMasterSecret(32, unhex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"))), "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919");
+
+/**
+ * Section 4's Master Secret
+ *
+ * R-MASTER — RFC 8446 §7.1, DEFINITION:
+ *   0 -> HKDF-Extract = Master Secret
+ *
+ * R-DERIVED — RFC 8446 §7.1, DEFINITION:
+ *   Derive-Secret(., "derived", "")
+ *
+ * R-ZEROS — RFC 8446 §7.1, DEFINITION:
+ *   "0" indicates a string of Hash.length bytes set to zero.
+ */
+const clause_MASTER_S4 = (t: Suite): boolean => t.eqStr("[MASTER-S4] Section 4's Master Secret (R-MASTER, R-DERIVED, R-ZEROS)", hexOrNull(plain_tlsMasterSecret(32, unhex("005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"))), "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece");
 
 /**
  * a SHA-384 Master Secret
@@ -839,8 +940,10 @@ const clause_MASTER_384 = (t: Suite): boolean => t.eqStr("[MASTER-384] a SHA-384
  * a Handshake Secret of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_MASTER_SHORT = (t: Suite): boolean => t.eqStr("[MASTER-SHORT] a Handshake Secret of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsMasterSecret(32, unhex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe"))), "null");
 
@@ -902,8 +1005,10 @@ const clause_RESUME_256 = (t: Suite): boolean => t.eqStr("[RESUME-256] a nonce o
  * a resumption master secret of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_RESUME_SHORT = (t: Suite): boolean => t.eqStr("[RESUME-SHORT] a resumption master secret of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsResumptionPsk(32, unhex("7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec19"), unhex("0000"))), "null");
 
@@ -950,13 +1055,128 @@ const clause_FINISHED_S4 = (t: Suite): boolean => t.eqStr("[FINISHED-S4] Section
 const clause_FINISHED_384 = (t: Suite): boolean => t.eqStr("[FINISHED-384] a SHA-384 Finished (R-FINISHED-KEY, R-VERIFY-DATA)", hexOrNull(plain_tlsFinishedVerifyData(48, unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"), unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"))), "d72bc9a44b4c8b6200ee19a1703f28f1676f100ce3f0527d648e8c31a7c38dea1ce41d81b56e3643876466630575f6bc");
 
 /**
+ * a transcript hash of 3 bytes, which is not refused
+ *
+ * R-VERIFY-DATA — RFC 8446 §4.4.4, DEFINITION:
+ *   verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context,
+ *   Certificate*, CertificateVerify*))
+ */
+const clause_FINISHED_3 = (t: Suite): boolean => t.eqStr("[FINISHED-3] a transcript hash of 3 bytes, which is not refused (R-VERIFY-DATA)", hexOrNull(plain_tlsFinishedVerifyData(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"), unhex("960810"))), "7347358735d8df2e50a3f7c7081655371817b207374db8d227ec755a4b4a3ca1");
+
+/**
  * a base key of 31 bytes
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_FINISHED_SHORT = (t: Suite): boolean => t.eqStr("[FINISHED-SHORT] a base key of 31 bytes (R-WRONG-SECRET)", hexOrNull(plain_tlsFinishedVerifyData(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"))), "null");
+
+/**
+ * Section 3's client Finished, from the held key
+ *
+ * R-FINISHED-KEY — RFC 8446 §4.4.4, DEFINITION:
+ *   finished_key = HKDF-Expand-Label(BaseKey, "finished", "", Hash.length)
+ *
+ * R-VERIFY-DATA — RFC 8446 §4.4.4, DEFINITION:
+ *   verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context,
+ *   Certificate*, CertificateVerify*))
+ */
+const clause_HELD_S3 = (t: Suite): boolean => t.eqStr("[HELD-S3] Section 3's client Finished, from the held key (R-FINISHED-KEY, R-VERIFY-DATA)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "a8ec436d677634ae525ac1fcebe11a039ec17694fac6e98527b642f2edd5ce61");
+
+/**
+ * Section 4's PSK binder, from the held key
+ *
+ * R-FINISHED-KEY — RFC 8446 §4.4.4, DEFINITION:
+ *   finished_key = HKDF-Expand-Label(BaseKey, "finished", "", Hash.length)
+ *
+ * R-VERIFY-DATA — RFC 8446 §4.4.4, DEFINITION:
+ *   verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context,
+ *   Certificate*, CertificateVerify*))
+ *
+ * R-PSK-BINDER — RFC 8446 §4.2.11.2, DEFINITION:
+ *   The PskBinderEntry is computed in the same way as the Finished message
+ *   (Section 4.4.4) but with the BaseKey being the binder_key derived via
+ *   the key schedule from the corresponding PSK which is being offered (see
+ *   Section 7.1).
+ */
+const clause_HELD_S4 = (t: Suite): boolean => t.eqStr("[HELD-S4] Section 4's PSK binder, from the held key (R-FINISHED-KEY, R-VERIFY-DATA, R-PSK-BINDER)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256"), unhex("63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14"), 0)), "3add4fb2d8fdf822a0ca3cf7678ef5e88dae990141c5924d57bb6fa31b9e5f9d");
+
+/**
+ * a transcript hash at offset 1 of a longer array
+ *
+ * R-FINISHED-KEY — RFC 8446 §4.4.4, DEFINITION:
+ *   finished_key = HKDF-Expand-Label(BaseKey, "finished", "", Hash.length)
+ *
+ * R-VERIFY-DATA — RFC 8446 §4.4.4, DEFINITION:
+ *   verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context,
+ *   Certificate*, CertificateVerify*))
+ */
+const clause_HELD_OFFSET = (t: Suite): boolean => t.eqStr("[HELD-OFFSET] a transcript hash at offset 1 of a longer array (R-FINISHED-KEY, R-VERIFY-DATA)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"), unhex("ff9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff"), 1)), "a8ec436d677634ae525ac1fcebe11a039ec17694fac6e98527b642f2edd5ce61");
+
+/**
+ * a SHA-384 Finished, from the held key
+ *
+ * R-FINISHED-KEY — RFC 8446 §4.4.4, DEFINITION:
+ *   finished_key = HKDF-Expand-Label(BaseKey, "finished", "", Hash.length)
+ *
+ * R-VERIFY-DATA — RFC 8446 §4.4.4, DEFINITION:
+ *   verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context,
+ *   Certificate*, CertificateVerify*))
+ */
+const clause_HELD_384 = (t: Suite): boolean => t.eqStr("[HELD-384] a SHA-384 Finished, from the held key (R-FINISHED-KEY, R-VERIFY-DATA)", hexOrNull(plain_tlsFinishedVerifyDataHeld(48, unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"), unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"), 0)), "d72bc9a44b4c8b6200ee19a1703f28f1676f100ce3f0527d648e8c31a7c38dea1ce41d81b56e3643876466630575f6bc");
+
+/**
+ * an offset of -1
+ *
+ * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
+ *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
+ *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
+ *   hashOff from which transcriptHash does not hold hashLength bytes.
+ */
+const clause_HELD_NEG = (t: Suite): boolean => t.eqStr("[HELD-NEG] an offset of -1 (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), (-1))), "null");
+
+/**
+ * a window one byte past the array
+ *
+ * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
+ *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
+ *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
+ *   hashOff from which transcriptHash does not hold hashLength bytes.
+ */
+const clause_HELD_PAST = (t: Suite): boolean => t.eqStr("[HELD-PAST] a window one byte past the array (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 1)), "null");
+
+/**
+ * a base key of 31 bytes
+ *
+ * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
+ *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
+ *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
+ *   hashOff from which transcriptHash does not hold hashLength bytes.
+ */
+const clause_HELD_SHORT = (t: Suite): boolean => t.eqStr("[HELD-SHORT] a base key of 31 bytes (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "null");
+
+/**
+ * a base key of 33 bytes
+ *
+ * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
+ *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
+ *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
+ *   hashOff from which transcriptHash does not hold hashLength bytes.
+ */
+const clause_HELD_LONG = (t: Suite): boolean => t.eqStr("[HELD-LONG] a base key of 33 bytes (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(32, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "null");
+
+/**
+ * a hash length of 20
+ *
+ * R-WRONG-WINDOW — rfc8448-tls-schedule §9, MUST:
+ *   tlsFinishedVerifyDataHeld MUST return null for a hashLength other than
+ *   32 and 48, a baseKey that does not hold exactly hashLength bytes, or a
+ *   hashOff from which transcriptHash does not hold hashLength bytes.
+ */
+const clause_HELD_HASH = (t: Suite): boolean => t.eqStr("[HELD-HASH] a hash length of 20 (R-WRONG-WINDOW)", hexOrNull(plain_tlsFinishedVerifyDataHeld(20, unhex("b3eddb126e067f35a780b3abf45e2d8f3b1a9507"), unhex("9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"), 0)), "null");
 
 /**
  * Section 3's server handshake write key
@@ -1023,6 +1243,86 @@ const clause_KEY_S3_CAP = (t: Suite): boolean => t.eqStr("[KEY-S3-CAP] Section 3
 const clause_IV_S3_CAP = (t: Suite): boolean => t.eqStr("[IV-S3-CAP] Section 3's client application write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"))), "5b78923dee08579033e523d9");
 
 /**
+ * Section 4's client early data write key
+ *
+ * R-KEY — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_key = HKDF-Expand-Label(Secret, "key", "", key_length)
+ */
+const clause_KEY_S4_CETS = (t: Suite): boolean => t.eqStr("[KEY-S4-CETS] Section 4's client early data write key (R-KEY)", hexOrNull(plain_tlsTrafficKey(4865, unhex("3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"))), "920205a5b7bf2115e6fc5c2942834f54");
+
+/**
+ * Section 4's client early data write IV
+ *
+ * R-IV — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_iv = HKDF-Expand-Label(Secret, "iv", "", iv_length)
+ */
+const clause_IV_S4_CETS = (t: Suite): boolean => t.eqStr("[IV-S4-CETS] Section 4's client early data write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"))), "6d475f0993c8e564610db2b9");
+
+/**
+ * Section 4's server handshake write key
+ *
+ * R-KEY — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_key = HKDF-Expand-Label(Secret, "key", "", key_length)
+ */
+const clause_KEY_S4_SHS = (t: Suite): boolean => t.eqStr("[KEY-S4-SHS] Section 4's server handshake write key (R-KEY)", hexOrNull(plain_tlsTrafficKey(4865, unhex("fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"))), "27c6bdc0a3dcea39a47326d79bc9e4ee");
+
+/**
+ * Section 4's server handshake write IV
+ *
+ * R-IV — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_iv = HKDF-Expand-Label(Secret, "iv", "", iv_length)
+ */
+const clause_IV_S4_SHS = (t: Suite): boolean => t.eqStr("[IV-S4-SHS] Section 4's server handshake write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"))), "9569ecdd4d0536705e9ef725");
+
+/**
+ * Section 4's client handshake write key
+ *
+ * R-KEY — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_key = HKDF-Expand-Label(Secret, "key", "", key_length)
+ */
+const clause_KEY_S4_CHS = (t: Suite): boolean => t.eqStr("[KEY-S4-CHS] Section 4's client handshake write key (R-KEY)", hexOrNull(plain_tlsTrafficKey(4865, unhex("2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"))), "b1530806f4adfeac83f1413032bbfa82");
+
+/**
+ * Section 4's client handshake write IV
+ *
+ * R-IV — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_iv = HKDF-Expand-Label(Secret, "iv", "", iv_length)
+ */
+const clause_IV_S4_CHS = (t: Suite): boolean => t.eqStr("[IV-S4-CHS] Section 4's client handshake write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"))), "eb50c16be7654abf99dd06d9");
+
+/**
+ * Section 4's server application write key
+ *
+ * R-KEY — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_key = HKDF-Expand-Label(Secret, "key", "", key_length)
+ */
+const clause_KEY_S4_SAP = (t: Suite): boolean => t.eqStr("[KEY-S4-SAP] Section 4's server application write key (R-KEY)", hexOrNull(plain_tlsTrafficKey(4865, unhex("cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"))), "e857c690a34c5a9129d833619684f95e");
+
+/**
+ * Section 4's server application write IV
+ *
+ * R-IV — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_iv = HKDF-Expand-Label(Secret, "iv", "", iv_length)
+ */
+const clause_IV_S4_SAP = (t: Suite): boolean => t.eqStr("[IV-S4-SAP] Section 4's server application write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"))), "0685d6b561aab9ef1013faf9");
+
+/**
+ * Section 4's client application write key
+ *
+ * R-KEY — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_key = HKDF-Expand-Label(Secret, "key", "", key_length)
+ */
+const clause_KEY_S4_CAP = (t: Suite): boolean => t.eqStr("[KEY-S4-CAP] Section 4's client application write key (R-KEY)", hexOrNull(plain_tlsTrafficKey(4865, unhex("2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"))), "3cf122f301c6358ca7989553250efd72");
+
+/**
+ * Section 4's client application write IV
+ *
+ * R-IV — RFC 8446 §7.3, DEFINITION:
+ *   [sender]_write_iv = HKDF-Expand-Label(Secret, "iv", "", iv_length)
+ */
+const clause_IV_S4_CAP = (t: Suite): boolean => t.eqStr("[IV-S4-CAP] Section 4's client application write IV (R-IV)", hexOrNull(plain_tlsTrafficIv(4865, unhex("2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"))), "ab1aec26aa78b8fc1176b9ac");
+
+/**
  * an AES-256-GCM key, with SHA-384
  *
  * R-KEY — RFC 8446 §7.3, DEFINITION:
@@ -1074,8 +1374,10 @@ const clause_IV_1303 = (t: Suite): boolean => t.eqStr("[IV-1303] a ChaCha20-Poly
  * a traffic secret of 31 bytes for SHA-256
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_KEY_SHORT = (t: Suite): boolean => t.eqStr("[KEY-SHORT] a traffic secret of 31 bytes for SHA-256 (R-WRONG-SECRET)", hexOrNull(plain_tlsTrafficKey(4865, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"))), "null");
 
@@ -1083,8 +1385,10 @@ const clause_KEY_SHORT = (t: Suite): boolean => t.eqStr("[KEY-SHORT] a traffic s
  * a traffic secret of 32 bytes for SHA-384
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_KEY_1302_SHORT = (t: Suite): boolean => t.eqStr("[KEY-1302-SHORT] a traffic secret of 32 bytes for SHA-384 (R-WRONG-SECRET)", hexOrNull(plain_tlsTrafficKey(4866, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"))), "null");
 
@@ -1092,8 +1396,10 @@ const clause_KEY_1302_SHORT = (t: Suite): boolean => t.eqStr("[KEY-1302-SHORT] a
  * a traffic secret of 31 bytes for SHA-256
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_IV_SHORT = (t: Suite): boolean => t.eqStr("[IV-SHORT] a traffic secret of 31 bytes for SHA-256 (R-WRONG-SECRET)", hexOrNull(plain_tlsTrafficIv(4865, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"))), "null");
 
@@ -1101,8 +1407,10 @@ const clause_IV_SHORT = (t: Suite): boolean => t.eqStr("[IV-SHORT] a traffic sec
  * a traffic secret of 32 bytes for SHA-384
  *
  * R-WRONG-SECRET — rfc8448-tls-schedule §9, MUST:
- *   Every function that expands a secret MUST return null when that secret
- *   is shorter than Hash.length.
+ *   tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt,
+ *   tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk,
+ *   tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null
+ *   when the secret they expand is shorter than Hash.length.
  */
 const clause_IV_1302_SHORT = (t: Suite): boolean => t.eqStr("[IV-1302-SHORT] a traffic secret of 32 bytes for SHA-384 (R-WRONG-SECRET)", hexOrNull(plain_tlsTrafficIv(4866, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"))), "null");
 
@@ -1125,6 +1433,26 @@ const clause_KEY_1304 = (t: Suite): boolean => t.eqStr("[KEY-1304] no key for 0x
  *   return no bytes.
  */
 const clause_IV_1304 = (t: Suite): boolean => t.eqStr("[IV-1304] no IV for 0x1304, a suite the module does not offer (R-WRONG-SUITE)", hexOrNull(plain_tlsTrafficIv(4868, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"))), "");
+
+/**
+ * no key for 0x1304, even from a secret of 31 bytes
+ *
+ * R-WRONG-SUITE — rfc8448-tls-schedule §9, MUST:
+ *   For a suite that is not 0x1301, 0x1302 or 0x1303, tlsSuiteHashLength and
+ *   tlsSuiteKeyLength MUST return 0, and tlsTrafficKey and tlsTrafficIv MUST
+ *   return no bytes.
+ */
+const clause_KEY_1304_SHORT = (t: Suite): boolean => t.eqStr("[KEY-1304-SHORT] no key for 0x1304, even from a secret of 31 bytes (R-WRONG-SUITE)", hexOrNull(plain_tlsTrafficKey(4868, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"))), "");
+
+/**
+ * no IV for 0x1304, even from a secret of 31 bytes
+ *
+ * R-WRONG-SUITE — rfc8448-tls-schedule §9, MUST:
+ *   For a suite that is not 0x1301, 0x1302 or 0x1303, tlsSuiteHashLength and
+ *   tlsSuiteKeyLength MUST return 0, and tlsTrafficKey and tlsTrafficIv MUST
+ *   return no bytes.
+ */
+const clause_IV_1304_SHORT = (t: Suite): boolean => t.eqStr("[IV-1304-SHORT] no IV for 0x1304, even from a secret of 31 bytes (R-WRONG-SUITE)", hexOrNull(plain_tlsTrafficIv(4868, unhex("b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"))), "");
 
 /**
  * the hash length of 0x1301
@@ -1232,8 +1560,6 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LABEL_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LABEL_384_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LABEL_NEG(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_LABEL_BLOCKS(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_LABEL_384_BLOCKS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LABEL_249(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LABEL_250(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LABEL_1(t) ? "1" : "0"}`;
@@ -1251,7 +1577,17 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DERIVE_S3_SAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DERIVE_S3_EXP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DERIVE_S3_RES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_CETS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_EEXP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_CHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_SHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_DM(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_CAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_SAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_EXP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_S4_RES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DERIVE_384(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DERIVE_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DERIVE_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DERIVE_384_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PSK_S4(t) ? "1" : "0"}`;
@@ -1268,6 +1604,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_HANDSHAKE_384(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HANDSHAKE_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MASTER_S3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MASTER_S4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MASTER_384(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MASTER_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_RESUME_S3(t) ? "1" : "0"}`;
@@ -1279,7 +1616,17 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FINISHED_S3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FINISHED_S4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FINISHED_384(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FINISHED_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FINISHED_SHORT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_S3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_S4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_OFFSET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_384(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_NEG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_PAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_SHORT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HELD_HASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_S3_SHS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_IV_S3_SHS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_S3_CHS(t) ? "1" : "0"}`;
@@ -1288,6 +1635,16 @@ export const main = (): i32 => {
   ran = `${ran}${clause_IV_S3_SAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_S3_CAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_IV_S3_CAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_S4_CETS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_S4_CETS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_S4_SHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_S4_SHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_S4_CHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_S4_CHS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_S4_SAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_S4_SAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_S4_CAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_S4_CAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_1302(t) ? "1" : "0"}`;
   ran = `${ran}${clause_IV_1302(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_1303(t) ? "1" : "0"}`;
@@ -1298,6 +1655,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_IV_1302_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEY_1304(t) ? "1" : "0"}`;
   ran = `${ran}${clause_IV_1304(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_KEY_1304_SHORT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_IV_1304_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HASHLEN_1301(t) ? "1" : "0"}`;
   ran = `${ran}${clause_KEYLEN_1301(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HASHLEN_1302(t) ? "1" : "0"}`;

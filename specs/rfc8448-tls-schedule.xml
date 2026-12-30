@@ -23,8 +23,8 @@
 
 <t>Status: proposed. Module: std/net/tls/schedule.ts (nish/net/tls/schedule). The
 key schedule of TLS 1.3: the secrets, traffic keys, IVs, Finished values and
-PSK binder key of RFC 8446 Section 7.1, held to the handshake traces RFC 8448
-prints in Sections 3 and 4.</t>
+PSK binder key of RFC 8446, held to values printed in the handshake traces of
+RFC 8448 Sections 3 and 4.</t>
     </abstract>
   </front>
   <middle>
@@ -41,9 +41,9 @@ appear in all capitals, as shown here.</t>
 
 <t>RFC 8448 Section 3 prints every secret of a 1-RTT handshake under
 TLS_AES_128_GCM_SHA256, and Section 4 those of a handshake resumed from its
-ticket. The rows below are those values. RFC 8448 has no SHA-384 trace, so the
-rows for SHA-384 take their answers from a reference, as do the arguments at
-each limit and past it.</t>
+ticket. Of the Finished values, the rows hold Section 3's client Finished and
+Section 4's PSK binder: the traces do not print the transcript hash of the
+others. RFC 8448 has no SHA-384 trace.</t>
     </section>
     <section anchor="interface">
       <name>Interface</name>
@@ -63,12 +63,15 @@ export const tlsResumptionPsk = (hashLength: i32, resumptionMasterSecret: Secret
 export const tlsHandshakeSecret = (hashLength: i32, earlySecret: Secret<u8[]>, ecdhe: Secret<u8[]>): Secret<u8[]> | null
 export const tlsMasterSecret = (hashLength: i32, handshakeSecret: Secret<u8[]>): Secret<u8[]> | null
 export const tlsFinishedVerifyData = (hashLength: i32, baseKey: Secret<u8[]>, transcriptHash: u8[]): u8[] | null
+export const tlsFinishedVerifyDataHeld = (hashLength: i32, baseKey: Secret<u8[]>, transcriptHash: u8[], hashOff: i32): u8[] | null
 export const tlsTrafficKey = (suite: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> | null
 export const tlsTrafficIv = (suite: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> | null
 ]]></sourcecode>
       <t>hashLength is Hash.length of the cipher suite's hash: 32 for SHA-256, 48 for
-SHA-384. No row gives another. transcriptHash is a Transcript-Hash the caller
-has computed; the functions do not check that its length is Hash.length.
+SHA-384. One row gives another, to tlsFinishedVerifyDataHeld. transcriptHash is
+a Transcript-Hash the caller has computed; tlsDeriveSecret and
+tlsFinishedVerifyData do not check that its length is Hash.length.
+tlsFinishedVerifyDataHeld reads Hash.length bytes of it, from hashOff on.
 suite is a cipher suite as the number its two bytes make: 0x1301 for
 TLS_AES_128_GCM_SHA256, 0x1302 for TLS_AES_256_GCM_SHA384 and 0x1303 for
 TLS_CHACHA20_POLY1305_SHA256, which a row writes in decimal as 4865, 4866 and
@@ -84,10 +87,6 @@ TLS_CHACHA20_POLY1305_SHA256, which a row writes in decimal as 4865, 4866 and
         <t>A symmetric cipher suite defines the pair of the AEAD algorithm and hash algorithm to be used with HKDF.
 <xref section="B.4" sectionFormat="of" target="RFC8446"/></t>
       </blockquote>
-      <blockquote anchor="R-TRANSCRIPT">
-        <t>This value is computed by hashing the concatenation of each included handshake message, including the handshake message header carrying the handshake message type and length fields, but not including record layer headers.
-<xref section="4.4.1" sectionFormat="of" target="RFC8446"/></t>
-      </blockquote>
     </section>
     <section anchor="hkdf">
       <name>HKDF</name>
@@ -101,10 +100,6 @@ TLS_CHACHA20_POLY1305_SHA256, which a row writes in decimal as 4865, 4866 and
       </blockquote>
       <blockquote anchor="R-LABEL-INFO">
         <t>struct { uint16 length = Length; opaque label&lt;7..255&gt; = "tls13 " + Label; opaque context&lt;0..255&gt; = Context; } HkdfLabel;
-<xref section="7.1" sectionFormat="of" target="RFC8446"/></t>
-      </blockquote>
-      <blockquote anchor="R-ASCII">
-        <t>The labels specified in this document are all ASCII strings and do not include a trailing NUL byte.
 <xref section="7.1" sectionFormat="of" target="RFC8446"/></t>
       </blockquote>
       <blockquote anchor="R-DERIVE">
@@ -190,10 +185,14 @@ module has no function for an external PSK.</t>
       <name>Arguments Refused</name>
       <t anchor="R-WRONG-LABEL">tlsExpandLabel <bcp14>MUST</bcp14> return null for a length below 0 or above 255, an empty label, a label longer than 249 bytes, a context longer than 255 bytes, or a label holding a character outside ASCII.</t>
       <t>RFC 8446 bounds the label to 255 bytes with its "tls13 " prefix and the context
-to 255. The bound on the length is the module's own: HKDF-Expand itself allows
-255 blocks of the hash.</t>
+to 255. Two refusals are the module's own. HKDF-Expand allows a length of up to
+255 blocks of the hash, and RFC 8446 says that its own labels are ASCII without
+saying what to do with one that is not.</t>
       <t anchor="R-WRONG-NONCE">tlsResumptionPsk <bcp14>MUST</bcp14> return null for a ticketNonce longer than 255 bytes.</t>
-      <t anchor="R-WRONG-SECRET">Every function that expands a secret <bcp14>MUST</bcp14> return null when that secret is shorter than Hash.length.</t>
+      <t anchor="R-WRONG-SECRET">tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt, tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk, tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv <bcp14>MUST</bcp14> return null when the secret they expand is shorter than Hash.length.</t>
+      <t>RFC 5869 asks for a PRK of at least Hash.length bytes. Answering null for a
+shorter one is the module's own choice.</t>
+      <t anchor="R-WRONG-WINDOW">tlsFinishedVerifyDataHeld <bcp14>MUST</bcp14> return null for a hashLength other than 32 and 48, a baseKey that does not hold exactly hashLength bytes, or a hashOff from which transcriptHash does not hold hashLength bytes.</t>
       <t anchor="R-WRONG-SUITE">For a suite that is not 0x1301, 0x1302 or 0x1303, tlsSuiteHashLength and tlsSuiteKeyLength <bcp14>MUST</bcp14> return 0, and tlsTrafficKey and tlsTrafficIv <bcp14>MUST</bcp14> return no bytes.</t>
     </section>
     <section anchor="out-of-scope">
@@ -207,22 +206,25 @@ to 255. The bound on the length is the module's own: HKDF-Expand itself allows
       <t>Out of scope: tlsHandshakeSaltInto, tlsHandshakeSalt through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire</t>
       <t>Out of scope: tlsResumptionPskInto, tlsResumptionPsk through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire</t>
       <t>Out of scope: tlsTrafficKeysInto, tlsTrafficKey and tlsTrafficIv through an HkdfScratch, which writes its answers to its arguments and returns a boolean (amritk/vector#290), held by tests/link/net_tls_memory</t>
-      <t>Out of scope: tlsBinderVerify, a comparison made through an HkdfScratch the caller owns, held by tests/link/net_tls_psk_wire</t>
+      <t>Out of scope: tlsBinderVerify, a comparison whose first argument is an HkdfScratch, an object a row cannot make (amritk/vector#282), held by tests/link/net_tls_psk_wire</t>
       <t>Out of scope: tlsDeriveSecretHeld, tlsDeriveSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive</t>
       <t>Out of scope: tlsHandshakeSecretHeld, tlsHandshakeSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive</t>
       <t>Out of scope: tlsMasterSecretHeld, tlsMasterSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive</t>
-      <t>Out of scope: tlsFinishedVerifyDataHeld, tlsFinishedVerifyData over a held key and a window of an array, held by tests/link/crypto_held_derive</t>
       <t>Out of scope: tlsTrafficKeysFromHeld, tlsTrafficKeysInto over a held secret, which writes its answers to its arguments and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive</t>
+      <t>Out of scope: TLS_AES_128_GCM_SHA256, a constant a vector or property cannot call; the rows with suite 4865 use its value</t>
+      <t>Out of scope: TLS_AES_256_GCM_SHA384, a constant a vector or property cannot call; the rows with suite 4866 use its value</t>
+      <t>Out of scope: TLS_CHACHA20_POLY1305_SHA256, a constant a vector or property cannot call; the rows with suite 4867 use its value</t>
+      <t>Out of scope: TLS_IV_SIZE, a constant a vector or property cannot call; a tlsTrafficIv row that derives an IV expects that many bytes</t>
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
-      <t>A row with S3 or S4 in its Id holds RFC 8448's own
-values, from its Section 3 or Section 4: the arguments and the answer are both
-printed there. EARLY-S3
+      <t>A row with S3 or S4 in its Id holds RFC 8448's own values, from its Section 3
+or Section 4: the arguments and the answer are both printed there. EARLY-S3
 cites the trace. The trace prints the other rows' arguments apart from their
 answers, so their Source is a command: a reference written from RFC 8446 and
-RFC 5869 that shares no code with the module. The rows with neither in their Id
-have no print in an RFC and take their answer from it.</t>
+RFC 5869 that shares no code with the module. The rows with neither in their
+Id, SHA-384 and the arguments at and past each limit among them, have no print
+in an RFC and take their answer from it.</t>
       <table>
         <thead>
           <tr>
@@ -263,7 +265,7 @@ have no print in an RFC and take their answer from it.</t>
               <tt>tlsEmptyHash(32)</tt></td>
             <td align="left">
               <tt>[e3 b0 c4 42 98 fc 1c 14 9a fb f4 c8 99 6f b9 24 27 ae 41 e4 64 9b 93 4c a4 95 99 1b 78 52 b8 55]</tt></td>
-            <td align="left">R-TRANSCRIPT</td>
+            <td align="left">R-HASH</td>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py empty 32</tt></td>
             <td align="left">Section 3's hash for "derived": SHA-256 of no message</td>
@@ -274,7 +276,7 @@ have no print in an RFC and take their answer from it.</t>
               <tt>tlsEmptyHash(48)</tt></td>
             <td align="left">
               <tt>[38 b0 60 a7 51 ac 96 38 4c d9 32 7e b1 b1 e3 6a 21 fd b7 11 14 be 07 43 4c 0c c7 bf 63 f6 e1 da 27 4e de bf e7 6f 65 fb d5 1a d2 f1 48 98 b9 5b]</tt></td>
-            <td align="left">R-TRANSCRIPT</td>
+            <td align="left">R-HASH</td>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py empty 48</tt></td>
             <td align="left">SHA-384 of no message</td>
@@ -423,28 +425,6 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">a length of -1</td>
           </tr>
           <tr>
-            <td align="left">LABEL-BLOCKS</td>
-            <td align="left">
-              <tt>tlsExpandLabel(32, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad 38], "key", [], 8161)</tt></td>
-            <td align="left">
-              <tt>null</tt></td>
-            <td align="left">R-WRONG-LABEL</td>
-            <td align="left">
-              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key "" 8161</tt></td>
-            <td align="left">a length past 255 blocks of SHA-256</td>
-          </tr>
-          <tr>
-            <td align="left">LABEL-384-BLOCKS</td>
-            <td align="left">
-              <tt>tlsExpandLabel(48, [00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f], "key", [], 12241)</tt></td>
-            <td align="left">
-              <tt>null</tt></td>
-            <td align="left">R-WRONG-LABEL</td>
-            <td align="left">
-              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f key "" 12241</tt></td>
-            <td align="left">a length past 255 blocks of SHA-384</td>
-          </tr>
-          <tr>
             <td align="left">LABEL-249</td>
             <td align="left">
               <tt>tlsExpandLabel(32, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad 38], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", [], 32)</tt></td>
@@ -494,7 +474,7 @@ have no print in an RFC and take their answer from it.</t>
               <tt>tlsExpandLabel(32, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad 38], "clé", [], 32)</tt></td>
             <td align="left">
               <tt>null</tt></td>
-            <td align="left">R-ASCII, R-WRONG-LABEL</td>
+            <td align="left">R-WRONG-LABEL</td>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 "clé" "" 32</tt></td>
             <td align="left">a label outside ASCII</td>
@@ -632,6 +612,105 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">Section 3's resumption master secret</td>
           </tr>
           <tr>
+            <td align="left">DERIVE-S4-CETS</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [9b 21 88 e9 b2 fc 6d 64 d7 1d c3 29 90 0e 20 bb 41 91 50 00 f6 78 aa 83 9c bb 79 7c b7 d8 33 2c], "c e traffic", [08 ad 0f a0 5d 7c 72 33 b1 77 5b a2 ff 9f 4c 5b 8b 59 27 6b 7f 22 7f 13 a9 76 24 5f 5d 96 09 13])</tt></td>
+            <td align="left">
+              <tt>[3f bb e6 a6 0d eb 66 c3 0a 32 79 5a ba 0e ff 7e aa 10 10 55 86 e7 be 5c 09 67 8d 63 b6 ca ab 62]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c "c e traffic" 08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913</tt></td>
+            <td align="left">Section 4's client early traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-EEXP</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [9b 21 88 e9 b2 fc 6d 64 d7 1d c3 29 90 0e 20 bb 41 91 50 00 f6 78 aa 83 9c bb 79 7c b7 d8 33 2c], "e exp master", [08 ad 0f a0 5d 7c 72 33 b1 77 5b a2 ff 9f 4c 5b 8b 59 27 6b 7f 22 7f 13 a9 76 24 5f 5d 96 09 13])</tt></td>
+            <td align="left">
+              <tt>[b2 02 68 66 61 09 37 d7 42 3e 5b e9 08 62 cc f2 4c 0e 60 91 18 6d 34 f8 12 08 9f f5 be 2e f7 df]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c "e exp master" 08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913</tt></td>
+            <td align="left">Section 4's early exporter master secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-CHS</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [00 5c b1 12 fd 8e b4 cc c6 23 bb 88 a0 7c 64 b3 ed e1 60 53 63 fc 7d 0d f8 c7 ce 4f f0 fb 4a e6], "c hs traffic", [f7 36 cb 34 fe 25 e7 01 55 1b ee 6f d2 4c 1c c7 10 2a 7d af 94 05 cb 15 d9 7a af e1 6f 75 7d 03])</tt></td>
+            <td align="left">
+              <tt>[2f aa c0 8f 85 1d 35 fe a3 60 4f cb 4d e8 2d c6 2c 9b 16 4a 70 97 4d 04 62 e2 7f 1a b2 78 70 0f]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 "c hs traffic" f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03</tt></td>
+            <td align="left">Section 4's client handshake traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-SHS</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [00 5c b1 12 fd 8e b4 cc c6 23 bb 88 a0 7c 64 b3 ed e1 60 53 63 fc 7d 0d f8 c7 ce 4f f0 fb 4a e6], "s hs traffic", [f7 36 cb 34 fe 25 e7 01 55 1b ee 6f d2 4c 1c c7 10 2a 7d af 94 05 cb 15 d9 7a af e1 6f 75 7d 03])</tt></td>
+            <td align="left">
+              <tt>[fe 92 7a e2 71 31 2e 8b f0 27 5b 58 1c 54 ee f0 20 45 0d c4 ec ff aa 05 a1 a3 5d 27 51 8e 78 03]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 "s hs traffic" f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03</tt></td>
+            <td align="left">Section 4's server handshake traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-DM</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [00 5c b1 12 fd 8e b4 cc c6 23 bb 88 a0 7c 64 b3 ed e1 60 53 63 fc 7d 0d f8 c7 ce 4f f0 fb 4a e6], "derived", [e3 b0 c4 42 98 fc 1c 14 9a fb f4 c8 99 6f b9 24 27 ae 41 e4 64 9b 93 4c a4 95 99 1b 78 52 b8 55])</tt></td>
+            <td align="left">
+              <tt>[e2 f1 60 30 25 1d f0 87 4b a1 9b 9a ba 25 76 10 bc 6d 53 1c 1d d2 06 df 0c a6 e8 4a e2 a2 67 42]</tt></td>
+            <td align="left">R-DERIVE, R-DERIVED</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 derived e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</tt></td>
+            <td align="left">Section 4's salt for the Master Secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-CAP</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [e2 d3 2d 4e d6 6d d3 78 97 a0 e8 0c 84 10 75 03 ce 58 bf 8a ad 4c b5 5a 50 02 d7 7e cb 89 0e ce], "c ap traffic", [b0 ae ff c4 6a 2c fe 33 11 4e 6f d7 d5 1f 9f 04 b1 ca 3c 49 7d ab 08 93 4a 77 4a 9d 9a d7 db f3])</tt></td>
+            <td align="left">
+              <tt>[2a bb f2 b8 e3 81 d2 3d be be 1d d2 a7 d1 6a 8b f4 84 cb 49 50 d2 3f b7 fb 7f a8 54 70 62 d9 a1]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece "c ap traffic" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3</tt></td>
+            <td align="left">Section 4's client application traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-SAP</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [e2 d3 2d 4e d6 6d d3 78 97 a0 e8 0c 84 10 75 03 ce 58 bf 8a ad 4c b5 5a 50 02 d7 7e cb 89 0e ce], "s ap traffic", [b0 ae ff c4 6a 2c fe 33 11 4e 6f d7 d5 1f 9f 04 b1 ca 3c 49 7d ab 08 93 4a 77 4a 9d 9a d7 db f3])</tt></td>
+            <td align="left">
+              <tt>[cc 21 f1 bf 8f eb 7d d5 fa 50 5b d9 c4 b4 68 a9 98 4d 55 4a 99 3d c4 9e 6d 28 55 98 fb 67 26 91]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece "s ap traffic" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3</tt></td>
+            <td align="left">Section 4's server application traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-EXP</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [e2 d3 2d 4e d6 6d d3 78 97 a0 e8 0c 84 10 75 03 ce 58 bf 8a ad 4c b5 5a 50 02 d7 7e cb 89 0e ce], "exp master", [b0 ae ff c4 6a 2c fe 33 11 4e 6f d7 d5 1f 9f 04 b1 ca 3c 49 7d ab 08 93 4a 77 4a 9d 9a d7 db f3])</tt></td>
+            <td align="left">
+              <tt>[3f d9 3d 4f fd dc 98 e6 4b 14 dd 10 7a ed f8 ee 4a dd 23 f4 51 0f 58 a4 59 2d 0b 20 1b ee 56 b4]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece "exp master" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3</tt></td>
+            <td align="left">Section 4's exporter master secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-S4-RES</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [e2 d3 2d 4e d6 6d d3 78 97 a0 e8 0c 84 10 75 03 ce 58 bf 8a ad 4c b5 5a 50 02 d7 7e cb 89 0e ce], "res master", [c3 c1 22 e0 bd 90 7a 4a 3f f6 11 2d 8f d5 3d bf 89 c7 73 d9 55 2e 8b 6b 9d 56 d3 61 b3 a9 7b f6])</tt></td>
+            <td align="left">
+              <tt>[5e 95 bd f1 f8 90 05 ea 2e 9a a0 ba 85 e7 28 e3 c1 9c 5f e0 c6 99 e3 f5 be e5 9f ae bd 0b 54 06]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece "res master" c3c122e0bd907a4a3ff6112d8fd53dbf89c773d9552e8b6b9d56d361b3a97bf6</tt></td>
+            <td align="left">Section 4's resumption master secret</td>
+          </tr>
+          <tr>
             <td align="left">DERIVE-384</td>
             <td align="left">
               <tt>tlsDeriveSecret(48, [00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f], "c hs traffic", [80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f 90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 aa ab ac ad ae af])</tt></td>
@@ -641,6 +720,17 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f "c hs traffic" 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf</tt></td>
             <td align="left">a SHA-384 traffic secret</td>
+          </tr>
+          <tr>
+            <td align="left">DERIVE-3</td>
+            <td align="left">
+              <tt>tlsDeriveSecret(32, [1d c8 26 e9 36 06 aa 6f dc 0a ad c1 2f 74 1b 01 04 6a a6 b9 9f 69 1e d2 21 a9 f0 ca 04 3f be ac], "c hs traffic", [86 0c 06])</tt></td>
+            <td align="left">
+              <tt>[44 be 82 1c 9e ab cc 64 fc cc e4 ef 34 10 f1 ab 81 bd 45 08 e9 a1 0a 4a 44 4f f5 ba a8 92 33 4b]</tt></td>
+            <td align="left">R-DERIVE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac "c hs traffic" 860c06</tt></td>
+            <td align="left">a transcript hash of 3 bytes, which is not refused</td>
           </tr>
           <tr>
             <td align="left">DERIVE-SHORT</td>
@@ -819,6 +909,17 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">Section 3's Master Secret</td>
           </tr>
           <tr>
+            <td align="left">MASTER-S4</td>
+            <td align="left">
+              <tt>tlsMasterSecret(32, [00 5c b1 12 fd 8e b4 cc c6 23 bb 88 a0 7c 64 b3 ed e1 60 53 63 fc 7d 0d f8 c7 ce 4f f0 fb 4a e6])</tt></td>
+            <td align="left">
+              <tt>[e2 d3 2d 4e d6 6d d3 78 97 a0 e8 0c 84 10 75 03 ce 58 bf 8a ad 4c b5 5a 50 02 d7 7e cb 89 0e ce]</tt></td>
+            <td align="left">R-MASTER, R-DERIVED, R-ZEROS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py master 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6</tt></td>
+            <td align="left">Section 4's Master Secret</td>
+          </tr>
+          <tr>
             <td align="left">MASTER-384</td>
             <td align="left">
               <tt>tlsMasterSecret(48, [00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f])</tt></td>
@@ -940,6 +1041,17 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">a SHA-384 Finished</td>
           </tr>
           <tr>
+            <td align="left">FINISHED-3</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyData(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [96 08 10])</tt></td>
+            <td align="left">
+              <tt>[73 47 35 87 35 d8 df 2e 50 a3 f7 c7 08 16 55 37 18 17 b2 07 37 4d b8 d2 27 ec 75 5a 4b 4a 3c a1]</tt></td>
+            <td align="left">R-VERIFY-DATA</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 960810</tt></td>
+            <td align="left">a transcript hash of 3 bytes, which is not refused</td>
+          </tr>
+          <tr>
             <td align="left">FINISHED-SHORT</td>
             <td align="left">
               <tt>tlsFinishedVerifyData(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13])</tt></td>
@@ -949,6 +1061,105 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13</tt></td>
             <td align="left">a base key of 31 bytes</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-S3</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)</tt></td>
+            <td align="left">
+              <tt>[a8 ec 43 6d 67 76 34 ae 52 5a c1 fc eb e1 1a 03 9e c1 76 94 fa c6 e9 85 27 b6 42 f2 ed d5 ce 61]</tt></td>
+            <td align="left">R-FINISHED-KEY, R-VERIFY-DATA</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0</tt></td>
+            <td align="left">Section 3's client Finished, from the held key</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-S4</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [69 fe 13 1a 3b ba d5 d6 3c 64 ee bc c3 0e 39 5b 9d 81 07 72 6a 13 d0 74 e3 89 db c8 a4 e4 72 56], [63 22 4b 2e 45 73 f2 d3 45 4c a8 4b 9d 00 9a 04 f6 be 9e 05 71 1a 83 96 47 3a ef a0 1e 92 4a 14], 0)</tt></td>
+            <td align="left">
+              <tt>[3a dd 4f b2 d8 fd f8 22 a0 ca 3c f7 67 8e f5 e8 8d ae 99 01 41 c5 92 4d 57 bb 6f a3 1b 9e 5f 9d]</tt></td>
+            <td align="left">R-FINISHED-KEY, R-VERIFY-DATA, R-PSK-BINDER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256 63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14 0</tt></td>
+            <td align="left">Section 4's PSK binder, from the held key</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-OFFSET</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [ff 96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13 ff], 1)</tt></td>
+            <td align="left">
+              <tt>[a8 ec 43 6d 67 76 34 ae 52 5a c1 fc eb e1 1a 03 9e c1 76 94 fa c6 e9 85 27 b6 42 f2 ed d5 ce 61]</tt></td>
+            <td align="left">R-FINISHED-KEY, R-VERIFY-DATA</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 ff9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff 1</tt></td>
+            <td align="left">a transcript hash at offset 1 of a longer array</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-384</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(48, [00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f], [80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f 90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 aa ab ac ad ae af], 0)</tt></td>
+            <td align="left">
+              <tt>[d7 2b c9 a4 4b 4c 8b 62 00 ee 19 a1 70 3f 28 f1 67 6f 10 0c e3 f0 52 7d 64 8e 8c 31 a7 c3 8d ea 1c e4 1d 81 b5 6e 36 43 87 64 66 63 05 75 f6 bc]</tt></td>
+            <td align="left">R-FINISHED-KEY, R-VERIFY-DATA</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf 0</tt></td>
+            <td align="left">a SHA-384 Finished, from the held key</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-NEG</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], -1)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-WINDOW</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 -1</tt></td>
+            <td align="left">an offset of -1</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-PAST</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 1)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-WINDOW</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 1</tt></td>
+            <td align="left">a window one byte past the array</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-SHORT</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-WINDOW</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0</tt></td>
+            <td align="left">a base key of 31 bytes</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-LONG</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(32, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07 38 f5 2e 96 00 74 6a 0e 27 a5 5a 21 00], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-WINDOW</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0</tt></td>
+            <td align="left">a base key of 33 bytes</td>
+          </tr>
+          <tr>
+            <td align="left">HELD-HASH</td>
+            <td align="left">
+              <tt>tlsFinishedVerifyDataHeld(20, [b3 ed db 12 6e 06 7f 35 a7 80 b3 ab f4 5e 2d 8f 3b 1a 95 07], [96 08 10 2a 0f 1c cc 6d b6 25 0b 7b 7e 41 7b 1a 00 0e aa da 3d aa e4 77 7a 76 86 c9 ff 83 df 13], 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-WINDOW</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 20 b3eddb126e067f35a780b3abf45e2d8f3b1a9507 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0</tt></td>
+            <td align="left">a hash length of 20</td>
           </tr>
           <tr>
             <td align="left">KEY-S3-SHS</td>
@@ -1037,6 +1248,116 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5</tt></td>
             <td align="left">Section 3's client application write IV</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-S4-CETS</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4865, [3f bb e6 a6 0d eb 66 c3 0a 32 79 5a ba 0e ff 7e aa 10 10 55 86 e7 be 5c 09 67 8d 63 b6 ca ab 62])</tt></td>
+            <td align="left">
+              <tt>[92 02 05 a5 b7 bf 21 15 e6 fc 5c 29 42 83 4f 54]</tt></td>
+            <td align="left">R-KEY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62</tt></td>
+            <td align="left">Section 4's client early data write key</td>
+          </tr>
+          <tr>
+            <td align="left">IV-S4-CETS</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4865, [3f bb e6 a6 0d eb 66 c3 0a 32 79 5a ba 0e ff 7e aa 10 10 55 86 e7 be 5c 09 67 8d 63 b6 ca ab 62])</tt></td>
+            <td align="left">
+              <tt>[6d 47 5f 09 93 c8 e5 64 61 0d b2 b9]</tt></td>
+            <td align="left">R-IV</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62</tt></td>
+            <td align="left">Section 4's client early data write IV</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-S4-SHS</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4865, [fe 92 7a e2 71 31 2e 8b f0 27 5b 58 1c 54 ee f0 20 45 0d c4 ec ff aa 05 a1 a3 5d 27 51 8e 78 03])</tt></td>
+            <td align="left">
+              <tt>[27 c6 bd c0 a3 dc ea 39 a4 73 26 d7 9b c9 e4 ee]</tt></td>
+            <td align="left">R-KEY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803</tt></td>
+            <td align="left">Section 4's server handshake write key</td>
+          </tr>
+          <tr>
+            <td align="left">IV-S4-SHS</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4865, [fe 92 7a e2 71 31 2e 8b f0 27 5b 58 1c 54 ee f0 20 45 0d c4 ec ff aa 05 a1 a3 5d 27 51 8e 78 03])</tt></td>
+            <td align="left">
+              <tt>[95 69 ec dd 4d 05 36 70 5e 9e f7 25]</tt></td>
+            <td align="left">R-IV</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803</tt></td>
+            <td align="left">Section 4's server handshake write IV</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-S4-CHS</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4865, [2f aa c0 8f 85 1d 35 fe a3 60 4f cb 4d e8 2d c6 2c 9b 16 4a 70 97 4d 04 62 e2 7f 1a b2 78 70 0f])</tt></td>
+            <td align="left">
+              <tt>[b1 53 08 06 f4 ad fe ac 83 f1 41 30 32 bb fa 82]</tt></td>
+            <td align="left">R-KEY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f</tt></td>
+            <td align="left">Section 4's client handshake write key</td>
+          </tr>
+          <tr>
+            <td align="left">IV-S4-CHS</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4865, [2f aa c0 8f 85 1d 35 fe a3 60 4f cb 4d e8 2d c6 2c 9b 16 4a 70 97 4d 04 62 e2 7f 1a b2 78 70 0f])</tt></td>
+            <td align="left">
+              <tt>[eb 50 c1 6b e7 65 4a bf 99 dd 06 d9]</tt></td>
+            <td align="left">R-IV</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f</tt></td>
+            <td align="left">Section 4's client handshake write IV</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-S4-SAP</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4865, [cc 21 f1 bf 8f eb 7d d5 fa 50 5b d9 c4 b4 68 a9 98 4d 55 4a 99 3d c4 9e 6d 28 55 98 fb 67 26 91])</tt></td>
+            <td align="left">
+              <tt>[e8 57 c6 90 a3 4c 5a 91 29 d8 33 61 96 84 f9 5e]</tt></td>
+            <td align="left">R-KEY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691</tt></td>
+            <td align="left">Section 4's server application write key</td>
+          </tr>
+          <tr>
+            <td align="left">IV-S4-SAP</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4865, [cc 21 f1 bf 8f eb 7d d5 fa 50 5b d9 c4 b4 68 a9 98 4d 55 4a 99 3d c4 9e 6d 28 55 98 fb 67 26 91])</tt></td>
+            <td align="left">
+              <tt>[06 85 d6 b5 61 aa b9 ef 10 13 fa f9]</tt></td>
+            <td align="left">R-IV</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691</tt></td>
+            <td align="left">Section 4's server application write IV</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-S4-CAP</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4865, [2a bb f2 b8 e3 81 d2 3d be be 1d d2 a7 d1 6a 8b f4 84 cb 49 50 d2 3f b7 fb 7f a8 54 70 62 d9 a1])</tt></td>
+            <td align="left">
+              <tt>[3c f1 22 f3 01 c6 35 8c a7 98 95 53 25 0e fd 72]</tt></td>
+            <td align="left">R-KEY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1</tt></td>
+            <td align="left">Section 4's client application write key</td>
+          </tr>
+          <tr>
+            <td align="left">IV-S4-CAP</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4865, [2a bb f2 b8 e3 81 d2 3d be be 1d d2 a7 d1 6a 8b f4 84 cb 49 50 d2 3f b7 fb 7f a8 54 70 62 d9 a1])</tt></td>
+            <td align="left">
+              <tt>[ab 1a ec 26 aa 78 b8 fc 11 76 b9 ac]</tt></td>
+            <td align="left">R-IV</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1</tt></td>
+            <td align="left">Section 4's client application write IV</td>
           </tr>
           <tr>
             <td align="left">KEY-1302</td>
@@ -1147,6 +1468,28 @@ have no print in an RFC and take their answer from it.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38</tt></td>
             <td align="left">no IV for 0x1304, a suite the module does not offer</td>
+          </tr>
+          <tr>
+            <td align="left">KEY-1304-SHORT</td>
+            <td align="left">
+              <tt>tlsTrafficKey(4868, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad])</tt></td>
+            <td align="left">
+              <tt>[]</tt></td>
+            <td align="left">R-WRONG-SUITE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad</tt></td>
+            <td align="left">no key for 0x1304, even from a secret of 31 bytes</td>
+          </tr>
+          <tr>
+            <td align="left">IV-1304-SHORT</td>
+            <td align="left">
+              <tt>tlsTrafficIv(4868, [b6 7b 7d 69 0c c1 6c 4e 75 e5 42 13 cb 2d 37 b4 e9 c9 12 bc de d9 10 5d 42 be fd 59 d3 91 ad])</tt></td>
+            <td align="left">
+              <tt>[]</tt></td>
+            <td align="left">R-WRONG-SUITE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad</tt></td>
+            <td align="left">no IV for 0x1304, even from a secret of 31 bytes</td>
           </tr>
           <tr>
             <td align="left">HASHLEN-1301</td>
@@ -1310,272 +1653,330 @@ have no print in an RFC and take their answer from it.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA+1963bbRrbmfz5FjfPjxD2SAhQKBcDdnbMUW25rxZeMpWQ6
-08lyF4BCxGOJ1CEpO54kveYh5gHm77zGzJvMk8z37QJIkKIcXyiJOZ0sL4UE
-gbrs/e1rVW3s7u4OZsPZqb+n7oyG05PPRn722ex0+tm0OvH1xalX/+9//E91
-/PhIxXuJeunfqO6HOwNXlhP/6p5a+9ygHlcjd4Z264lrZruTpsqNyXdxz253
-z24UDSo38z+MJ2/uqeGoGQ+G55N7aja5mM50FBWRHkwvyrPhdDocj2Zvzj3v
-qv25x5/RbIC+k0GNBu4pHWm7G+vdJBq4i9nJeHJvoNSuCiN4igGqfbk8xWWl
-xpMfwrAHo/HkzM2Grzzvf/7wfprbov2I4drFx/zeYHd3V7lyOpu4ajYYHM3c
-7GJ6T51Pxufjqa/31JMxJ3VPTWf1JXLszabq07WEurunjk/8oE9aNW46koMY
-J15NfTXxs+kOKOOaZliREfh2+A3+PByyWV+rV+70wk+VG9WDr46+VCUpNRGW
-oTlMQnFC6shXMxBTZXvxjjrxp7WajaWPEzw4PXEvPTup0FD7SD44nwxHGP5w
-1D08VQm7UWZvIEQ5G9Y1OD74RB2OZhNQQe4aDDAv6f/1eFJP1Z0nXx8d39kJ
-/1dPn8nn5wf/5evD5wcP+Pno0f7jx/MPg/aOo0fPvn78YPFp8eT9Z0+eHDx9
-EB7GVbV0aXDnyf63+IUDvfPsq+PDZ0/3H9/hLGYnw6kCPC/OACLlJp4kKD1+
-mvnJOQgNYrrpoPbTajIs8QXPfHH/q//zv2KjfvrpP4EuOo6LX35pv+RxZvDl
-9Ykfhd7Go9M37VcQ9s3AnZ97N2Er7vRUVe58OHOn4JybqunJ+PUIbJh4kPIP
-fyNlvr+n/lRW57H5vL3ACS9d7Gi2dFFodvnKpYcDEddcWtPNnJpL11covTze
-/W+Xvnd0713807+eDkde7cb5v34+GAw6lM2BmagWb/6Vn7xpoU8IOxXvPj8+
-7gH1gggfQFK+e7F/gD+xzr978Zf7T757gbnr1AZ2dA0bcAOCGppaNDLxUwCh
-Vs1kfKaGsynUYfXSz0Qq1WT8egponI5fB5xIA0HQ9uYCgsamajRW6HQ3yU2Q
-nx01FbkaSBPNeLL4WWTsxA8nGN70tZ9MQ98OQ2mAhBEfdkSoyKWb/CBAhWTP
-Bt5VJ+p0eDacydTO3XSGMe+1oucnDXoeDP7xj3+o2XR3OL/y2WfqrFVO65W1
-//F8PJmpCrI9U/jl6GI484/c9OSxH/0wO1F/Vp9OeQn6N9F35e/6Z770b97j
-kYMfzzGNxw4U5v0n8w7l9h0g4eU98g8I+NNF/rfvP99Rp7yZOhYg+WGHTc38
-j7N7ij/j18XTd5efVD+r0cXp6ZohiD5f2/3Unc5W+x++PFu+tNLP5Q7Ozmdv
-SMo1XdwN4770zAM/gUkKzX4gYTCrEfXX+Yx9h37elSRucvrmys5/bb5fTV++
-vQGMfvry/Wj4hdgyYGttc37R3VubvWq+jzpdcAR+X0sPz6ljzqmFQJ21PUzm
-dzyBTPvJus7AVFFNT8dQEe/F0cUMr2bKlXPET1V94j9o4v3JrO31ZHlkH9RJ
-5wF9A6lp3jxwM7e2q9JNqZ4u0XS9oPB/V3V4HLywFo8LLTf3zz5iMm3bh68+
-vmmYgcFgQQYFr4dT3AtKknaQ9qUansP/UNLVv0xpy0CERM9NlthRGDl8H7Qm
-bE89HdM0qh+gpehxjtHQZG+FlOzPqeP5tV25KF3CD4LhptmsxmfnF3C4/ig/
-NBej1sGE8UOrCvapeomfHM3ctFXvKxPZG8jYQ3f92dCIstXRxVmJa2xg9hqe
-3psZBn0GzN1T0Y9xEsUyt7e5EXJbIMniNvyyuI2GnRZZ7kwWDd5/tI9/Ovru
-xVfPHn+L39JFq69PhrDmTij5ejLkqOAj1r4anrlTDt7kNiXtrRWvHh+yPbXf
-8hq8EteCFAy+iW+nBufgZHxaT8UtEKJzZPcDZcRKTweDz8W/kV87qqsLhDFo
-4xLP+PijLx88JIlXISOAgWOLGG44OznbQ8M//dQLMtrgg7HHL78MfrqnPnm+
-+2j/6BGw8+c75em4evnvF+OZv/MLh7Svpm/OzjxMWLXcSe0bOI2h93MHz6kF
-7/7B/oNF5zLQ5fG0rr3M7DUuyDyWB/nFnlk3yKOvD48P1o7ymPGDOIEkSIdg
-Eo59w/oGIkFLIzQdOekEHYjvNhxVpxe1r3sO6JmfTt0P8PnCb93zl25AmOAY
-0VVuMnlz9V0Mk4UQrbA0QwR5iDbKi5mI1KKXia8QmMFxeINWQ+PTZdKYPbOe
-g8fP958e3X9++NXxGgp9IkQmpb56/iXU2KMn+/cFSJ/SoULY+uWTu0vd6D3d
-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
-shV0s1bE85uzTN8vUfKjzbvZCCVHY2mRNAut7rAe6AUDJK7Ano3Zt6rHoOto
-TDo3ftJDqVmHz98cTTtwboykiC3fn6Isff344Omu6JxA1iM+9shNTx770Q+z
-E9GjYebhVYWt+/IxhbNP0PruqTTf6rtuJzB/Ue0vkK9WGbYStW6gEKlL4wzv
-v/w4d3b98AjbtaPr0VFfTcf2xaEmvy466rfRUa/QUV9JR7uG35ugo34LHfUq
-HZOr6ZhdNx6Tt9ExWaFjciUd141zE3RM3kLHZJWO5mo65mF80UYU2iUimlYx
-9Wm40FArRDRXEnGjg1ylpOnZo3VD/P/dieS0o+QAAA==
+H4sIAAAAAAAAA+197XbbRrblfz0Fxv3jJnckBSgUCoC7b89SbLmtFX9kLCd9
++6az3AVUVcyxJOqStB1PJ3fNQ8wDzN95jZk3mSeZvU+BJEhRimxTFJN22ktN
+gkCh6px9PutU1d7e3s5kMDnxd5M7Z4Pxyy/O/OSLycn4i3H70rvXJz75f//j
+fybPHx0n2X6evPLvkukPd3Zs04z8m7vJyud23LA9s6do141smOyNQltpXe3h
+nr3pPXtputPaif9hOHp3NxmcheHO4Hx0N5mMXo8nKk3rVO2MXzeng/F4MDyb
+vDv3vMv5c48/Z5MdvDvfcWjgbqJSZfYytZenO/b15OVwdHcnSfaS2IMn6GBy
+IJfHuJwkw9EPsds7Z8PRqZ0M3nje/+zBvaIydfcR3TXzj9Xdnb29vcQ248nI
+tpOdneOJnbwe303OR8Pz4di7/eTxkIO6m4wn7gI59ifj5LOVhPp8P3n+0u/0
+SZsMw5TkIMZLn4x9O/KT8S4oY0MYtGQEvh19iz8PBmzWu+SNPXntx4k9cztf
+H3+VNKTUSFiG5jCIhAPaTV76E5dMhtPbz0eDswmeHpzJm17i8fFL+8rzVS1+
+H4ad7tkqOfbtBIwYJznfkuj9HaHJ6cA5MHznd8nR2WQEIshdOzsYlrz+7XDk
+xsmdx98cP7+zG/8/efJUPj87/K/fHD07vM/Pxw8PHj2afdjp7jh++PSbR/fn
+n+ZP3nv6+PHhk/vxYVxNFi7t3Hl88Bf8wo7eefr186OnTw4e3YnDHIwToPP1
+KTCU2JEnNRqfkA6jc9AZ1LDjHefH7WjQRNJ8ee/r//O/Mp38/e//CdRQWVb/
+/HP3pcpKjS9vX/qz+Lbh2cm77iso+m7Hnp97O2Ir9uQkae35YGJPwDg7TsYv
+h2/PwJGRByn/+TtS5vu7yR+a9jzTf+wucMALF6c0W7goNLt45cLDkYgrLq14
+zYyaC9eXKL3Y34O/LHyf0r138Q//5WRw5pO9rPovf9zZuYAtQEsQOU78Gz96
+1yGfCLZJtvfs+fMeQl8T4DsQlL++ODjEn0xVf33xp3uP//oCY1eFieyYNqzB
+DchpbGreyMiPAQSXhNHwNBlMxtCG7Ss/2U+eBhGIJfESniaj4dtx8nJ4Mm89
+/6dx0p4MiKjZE5TE2dvx+1wqo1R3EuaGydlwEoc9vX5G7J1P0E9orqH0ZGeI
+P6PxfjIjGX7EkwkGu5dXOja334mhHwV829n5j//4j2Qy3hvMrnzxRXLa6anV
+etv/eD4cTZIWco7unIyPXw8m/iH68cif/TB5mfxL8tmYl6CKc/W5/F39zFf+
+3Xs8cvjjOej1yDb+hPe/nL1Qbt8FeV7dJbWBhj+8rr77/o+7yQlvproF5X7Y
+ZVMT/+PkbsKf8ev86c8Xn0x+Ss5en5ys6IKo9pWvH9uTyfL7B69OFy8tvefi
+C07PJ+9IyhWv+Dz2+8Iz9/0I1ik2+4GEmeOJ747vuS5J7Ojk3aUv/6Xxfj1+
+dXUD6P341fvR8EsRIGBrZXN+/rorm71svA+neuEY/L6RNzyjvjmnTgB1Vr5h
+NLvjsR1DbFe9DEwVNfVkeNb69+LofISXM+XSMeKn1r30HzTw/mBWvvXlYs8+
+6CVT3fstpCa8u28nduWrGjumerpA09WCwv+7/gsf0r/6yJfuiuJ/GkJfNVzW
+hefRJ+xEYq5oZ97iR9Cza/vozcc3DUu0szMnSgInjAPej3q6M3JJOziHlUvk
+VTCZL4UkuUrCcCSGTsw6bB++73SGD6b6TExy8gM0JR1gsZS7dOsu5dD+Et3R
+nR2bPJ9d25OL0iN4begRjW07PD1/Dffw9xcUM039avh11h3WtX2F9uyETkZn
+nJZosL+6CQHUyFu3SLDm3UTcc7S3G72XDjNwQPd3hIBs3y6QlE4nB3X2+rTB
+NXZl8nbYtXUK2bubpD9meZoJga9yreS2yJf5bfhlfht9Ejpgcmc+b/DewwP8
+U+lfX3z99NFf8Fsxb/Xty0H7En0mN9+OBuwV/Gbn28GpPWHndWUKAsAYoTk+
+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
+xzEVjvPxqxdvB6NVo5hZwtkAepHHlvd9wW7P+r84sbrtY1hwImZjWPSPtn0M
+c8s0no3gKmv1nuMZc0DydRZErGdIp/50OHp3qVBEbRRjBc7yDMawY9HihcFo
+PJlTmJNfS2PB92jurmfnPpT0fTtGD+uicUOENIqNz0r7tkeHLvnZsxEslw5s
+9SD6dng2ggXjvNXd70nvA7jIsxEsSXUchO0PY3MS+8sDubI2L1YZWNIzia+i
+X85yWj+avJvKJn3V38+L7iR6jf49p4KZXZMxSXXe5a9fnphez+vNNV5/1Wz3
+OvpQXqMPR9/inUf/dvieb7SLBoIKMwZ6wmvRrkffMgpGO10+4tSevYuBjmTb
+gJXkW3kLvh/EWX32/jjnW481k8vs+pGL0/OzeKILXqc1l9PizHm55c5wNK/s
+jOWUi7CWK1F6mRVpEMLOap0nUnGbyFzd3nG+04qkzEoyJUEbP06LUflbDILJ
+gn/qvws2aDLLUg9GO52wyayjXEmOh69H7bQYY3gKGrm7kjpmvpohGUV14s9i
+K7MsD+sbZpkCoS6U70iCYjTj/Dy7HgP+2O05RM78QHocE/jo2RFUyLRYdEai
++UCiXjtn8sFbKJCTwekA106HMWN/yqKkN55vF6LssKD5TLorjUnNuIy3I3vH
+tP2dnZ/I4J+Se6x//ik5FMB4uUL1NcaHjkQ/Jc+5FiH5aeenPfwnf2b/t/Dx
+wgc8MmMo2vnbYvHiZ7n6/G+83OVv8D0ZohMTmd/Oc+tSm7UmLX2b5k1ae9O6
+uqpzU6WtV1lqXcjT1NosKGNSnzVK+SwNWZmGWlm23E397ibdbCw/TOsZfupl
+aHv52ernn/ETubAwadDl/ZaqnXenKT3mio6/SubjJTsvDlhXccDflT7xVaLS
+xISkKJIyTVKV5D4xLmnLpMiSGtKRJWmZ5E3S6sSXSZ0l1iV5mTRF0uZJpRJr
+kyxNGvytEo/H0Y5PyiwBMvE31EluEhUS1fIvbrBlYpokuKSsEocrbaKBtRoN
+fv/LxPrb+TuM9CxP9o6S/f0vxoDL+ItV60f2IUL75+9ivSKU4d86ck5BvjS9
+f4F8j79+3ofLtDp3BpbvfJ40KYmiVVJXSWiTDP90UtskYHg6aaukrknZpk6U
+TlSZWGjlLPE6MbitSeo80W1i8bngnVlDihQqafB3Sgup/fmQYUtqPVdspV+H
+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
+Ae+BcWY1lbidzOzUdA5TKTAMEvCajLFVLeEtrsMaQN8bK7GnlHPZwOvsWkV/
+MpV4DfZB2S23CYu6MS5ynirHHsekePEWufZr0wRS4TKViIXNGXpE/eb5g+oW
+adqe/N//fSldt4eS0s0V+qW/B4UQ9d7TJ88P//X5dsx4bFlU+wHVSDdah8Tc
+uplm6o2WSR3J45uKvIFqNQ15YxynLkxgfg8+e6mYcys1GVZKqq2smA4trfC1
+JWtZMB+SLatp6KaIGiWTBJKpAxabkhMnXf1kQ5A1jsBqApOxQCeTwDkr9DjL
+JYV5nJQSawWYtkCwk2RjYALTZUx4OsmsukKyfzLjBdQ6MVWulbSnl5UCqcys
+SBKY5TtS1OxL1vEA9MzrNjRz3jGP6gPT1EGy0yFnfQSiqGAkSykJ0hDr9Fsp
+mvZ96wpGaUkxeknughW5VJOByaR3yjRnLZWnwE4Z09IycQ4spBJ6VVLhATID
+yxgfOMAK6pQjruvttq7MDdx+9drHla6Z1GRGmdxoUxhjSlOZ2ljTmNY4400o
+0zIrVZmXuixKU5ZlVdalBeHa0pW+DDddY9KkTdaoJm90UzSmKZuqqRvbNE3b
+uMY3oU3brFVt3uq2aE1btlVbt7Zt2rZ1rW+DS13mwE+nXeGMK13lamdd41rn
+wNjgU5955XOvfeGNL33la29941vvvPchgIUBbAggZQA5AoYU0K2ApoNfEXf2
+a17mJmsLks+fTNYnk/WParJghn5N4cUnw/KPbljgNk3joalBuSrjcvzw6bPn
+t2FiVteTL8eZcce2W5SpxZJw29t/lgUWkh7unYywNLl5GXG3bnpzdb3quplx
+43ObixWkfWbB2i8yazqdGXe/3jvOZ/tgR3b1N4sRYbiRdesL+3Xf+GLnaRXy
+DS+djZCJ5NxNnvUJ+764icSJrt7HUXq2x7HHs63Wqq4C1HSma2pO3cIGmNDU
+wFVpvc48DBcsQq5bSytRZ01ZFaqpYhlJf2XIjIGz3V8wrJOT6dEOy/sOLWLu
+3sPjy/B24+uCV633MKJxDF0lsryiywufiaWQlawDLYlN+JqF1GXBLWukRRYg
+5eJ11XSIgSf8inbghQdxzvBuV81WJObycENlBo+Y0XygF88STimWtIJ2ONdQ
+TpUs4og1San4+JyoldVo0KClDBoKkrJQ0DdX2QIAPw51mWsrZTxAlhprTXAt
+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
+qC8l4lo7uUxJ3TNFq7r4/wHuR1z7FSUBAA==
 
 -->
 
