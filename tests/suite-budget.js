@@ -19,8 +19,9 @@ import fs from "node:fs"
  * programs' own times in four set the two. The furthest a section went was 2.7
  * times its row, two thirds of the way to its limit, which leaves half as much
  * again for a slower runner; 3 times would leave a tenth. The slowest link
- * program took 80.6 s, so a new one like it passes before it has a row; at 45 s
- * it would not.
+ * program but one took 80.6 s, so a new one like it passes before it has a row;
+ * at 45 s it would not. The slowest, `httparena_entry`, took up to 119 s and
+ * passes by its row alone: a new program like it needs one.
  */
 export const TIMES = 4
 export const OVER = 90

@@ -137,7 +137,7 @@ which the page links to, lists them. The last column is where each one is in
 | `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
-| The phone test page's font: `phone-test/mono-subset.ttf`, cut from JetBrains Mono Regular 2.304 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Copyright 2020 The JetBrains Mono Project Authors | OFL-1.1 | `fonts/LICENSE-jetbrains-mono.txt` |
+| The phone test page's font: `phone-test/mono-subset.ttf`, cut from Cousine Regular 1.21 | [Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine), Digitized data copyright (c) 2010-2012 Google Corporation | Apache-2.0 | `fonts/LICENSE-cousine.txt` |
 | `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
 | The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
 
@@ -860,18 +860,19 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
-### `playground/fonts/LICENSE-jetbrains-mono`
+### `playground/fonts/LICENSE-cousine`
 
-[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) Regular, version
-2.304, Copyright 2020 The JetBrains Mono Project Authors, under the SIL Open Font
-License, Version 1.1. The licence text is that tag's `OFL.txt`, verbatim, and it
-declares no Reserved Font Name. The file here is modified: it is cut to 375
-glyphs, its hinting and its layout features are removed, and its name table says
+[Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine)
+Regular, version 1.21, Digitized data copyright (c) 2010-2012 Google Corporation,
+under the Apache License, Version 2.0. The font and the licence text come from
+google/fonts at `b8df781`; later versions of Cousine are under another licence.
+The file here is modified: it is cut to 248 glyphs, its hinting and its layout
+features are removed, its box-drawing lines are longer, and its name table says
 so. [`playground/fonts/README.md`](playground/fonts/README.md) has the steps. The
 playground's site serves it to the phone test page, and it ships in no package.
 
 ```notice
-JetBrains Mono Regular 2.304 (https://github.com/JetBrains/JetBrainsMono). Copyright 2020 The JetBrains Mono Project Authors. Modified: cut to 375 glyphs, with the hinting and layout features removed. Used under the SIL Open Font License, Version 1.1; see playground/fonts/LICENSE-jetbrains-mono.
+Cousine Regular 1.21 (https://github.com/google/fonts/tree/b8df781/apache/cousine). Digitized data copyright (c) 2010-2012 Google Corporation. Modified: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer. Used under the Apache License, Version 2.0; see playground/fonts/LICENSE-cousine.
 ```
 
 ### `playground/llvm/LICENSE-yowasp-clang.txt`
@@ -1007,7 +1008,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
-| `playground/fonts/mono-subset.ttf` | JetBrains Mono Regular 2.304, `JetBrainsMono-Regular`: cut to 375 glyphs, with the hinting and layout features removed | OFL-1.1 | `playground/fonts/LICENSE-jetbrains-mono` |
+| `playground/fonts/mono-subset.ttf` | Cousine Regular 1.21, `Cousine-Regular`: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer | Apache-2.0 | `playground/fonts/LICENSE-cousine` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
@@ -1078,6 +1079,9 @@ against, so a modified copy is caught.
 `rfcs/rfc6570.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6570.txt>, notices intact.
 
+`rfcs/rfc9557.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9557.txt>, notices intact.
+
 `rfcs/rfc1123.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc1123.txt>, notices intact.
 
@@ -1125,6 +1129,7 @@ against, so a modified copy is caught.
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
+| 9557 | Date and Time on the Internet: Timestamps with Additional Information | IETF | © 2024 IETF Trust and the persons identified as the document authors |
 | 1123 | Requirements for Internet Hosts -- Application and Support | IETF | none printed; published in 1989, before the IETF Trust |
 | 2673 | Binary Labels in the Domain Name System | IETF | © The Internet Society (1999) |
 | 4291 | IP Version 6 Addressing Architecture | IETF | © The Internet Society (2006) |
@@ -1187,6 +1192,9 @@ possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
 before the IETF Trust's Legal Provisions and carry The Internet Society's
 notice, so their excerpts rely on §3.c.iii alone.
 
+Portions of the rfc9557-temporal contract, spec and test are likewise derived
+from IETF RFC 9557; please reproduce this note if possible.
+
 Portions of the json-format contracts, specs and tests of host names, addresses
 and email are likewise derived from IETF RFC 1123, 2673, 4291, 5321 and 5322;
 please reproduce this note if possible. All five were published before the IETF
@@ -1217,6 +1225,9 @@ RFC 4122 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.6570.xml` is the same: the `<reference>` element for
 RFC 6570 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.9557.xml` is the same: the `<reference>` element for
+RFC 9557 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.1123.xml` is the same: the `<reference>` element for
 RFC 1123 from the IETF BibXML Service, kept unedited.

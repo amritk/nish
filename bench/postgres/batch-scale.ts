@@ -22,7 +22,8 @@
 //
 // One untimed round first connects, prepares and warms the plan. It prints
 // `keys K rows R missing M wrong W ns T cpu U built B peak P`: K the
-// requests the timed rounds answered, R the rows and M the requests with
+// requests the timed rounds answered, counted as each one's last event is
+// routed, R the rows and M the requests with
 // none; W the requests answered otherwise than the statement says (a row of
 // another key, rows out of order, a wrong count, a failure); T the timed
 // rounds' wall time in nanoseconds; U this process's user + system CPU time
@@ -135,6 +136,7 @@ class Driver {
   connected: boolean = false
   mask: i32 = 0
   run: i32 = -1
+  answered: i64 = 0
   rows: i64 = 0
   missing: i64 = 0
   wrong: i64 = 0
@@ -186,6 +188,7 @@ class Driver {
         }
       } else {
         this.ended[t] = true
+        this.answered += 1
         const want: i32 = rowsOf(this.keys[t])
         if (event === PG_BATCH_MISSING) {
           this.missing += 1
@@ -352,6 +355,7 @@ export const main = (): i32 => {
   if (!driver.round(mode)) {
     return 1
   }
+  driver.answered = 0
   driver.rows = 0
   driver.missing = 0
   const cpu0: i64 = cpuMicros()
@@ -364,7 +368,7 @@ export const main = (): i32 => {
   const ns: i64 = monotonicNanos() - t0
   const cpu: i64 = cpuMicros() - cpu0
   console.log(
-    `keys ${toI64(n) * toI64(rounds)} rows ${driver.rows} missing ${driver.missing} wrong ${driver.wrong} ns ${ns} cpu ${cpu} built ${built} peak ${peakKiB()}`
+    `keys ${driver.answered} rows ${driver.rows} missing ${driver.missing} wrong ${driver.wrong} ns ${ns} cpu ${cpu} built ${built} peak ${peakKiB()}`
   )
   const conn = pool.connection(0)
   conn.terminate()
