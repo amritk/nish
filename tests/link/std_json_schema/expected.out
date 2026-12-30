@@ -332,6 +332,7 @@ PASS  cycle: into an item is no cycle
 PASS  depth: a $dynamicRef to itself
 PASS  depth: well below the cap
 PASS  depth: past the cap
+PASS  depth: a value nested 100,000 deep
 PASS  work: a schema that doubles
 PASS  work: a $dynamicRef to itself, on a smaller budget
 PASS  work: a budget below zero is zero
@@ -805,4 +806,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 807 passed, 0 failed, 0 skipped
+std/json-schema: 808 passed, 0 failed, 0 skipped
