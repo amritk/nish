@@ -3,7 +3,7 @@
 // about a small value and a large one under one budget, so a charge that went
 // missing would answer the large one too.
 import { JSON_SCHEMA_MAX_NAME_BYTES, JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
-import { JsonLimits } from "nish/json-tokenizer";
+import { JSON_TOK_ERR_DEPTH, JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { jsuAsk, jsuCompile, jsuCompiler, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
@@ -237,6 +237,15 @@ const jsuRunCaps = (t: Suite): void => {
   jsuSame(t, "depth: a $dynamicRef to itself", jsuAsk(compiler, '{"$dynamicAnchor":"a","$dynamicRef":"#a"}', "1"), deeper);
   jsuSame(t, "depth: well below the cap", jsuAsk(compiler, jsuDeep(3000), "1"), "valid");
   jsuSame(t, "depth: past the cap", jsuAsk(compiler, jsuDeep(5000), "1"), deeper);
+  // The value's own depth is stopped where it is parsed, so the schema never follows it down.
+  const nested = new JsuText(`${jsuTimes(100000, "[", "")}${jsuTimes(100000, "]", "")}`);
+  const followed = jsuCompile(compiler, '{"items":{"$ref":"#"}}');
+  jsuSame(
+    t,
+    "depth: a value nested 100,000 deep",
+    `${nested.doc.failed === JSON_TOK_ERR_DEPTH}, ${followed.isErr() ? followed.error : jsuShow(followed.value.validate(nested.doc, nested.root))}`,
+    "true, unusable: the handle names no value in this document",
+  );
   // Each definition asks the next one twice, so the steps double at each.
   const twice: string[] = ['"d40":true'];
   for (let i: i32 = 0; i < 40; i++) {

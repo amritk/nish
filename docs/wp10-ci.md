@@ -17,8 +17,9 @@ workflow's comments point at.
 
 | Run | What it runs |
 | --- | --- |
-| A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code, and two macOS jobs, `gfx-macos` (Metal) and `cross-macos`, not even then. |
-| A pull request with the `ci:full` label | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
+| A draft pull request | [`scope`, `lint` and `quick`](#a-draft-runs-the-cheap-jobs), and a `ci-gate` that is red however they ended |
+| A pull request that is ready | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code, and two macOS jobs, `gfx-macos` (Metal) and `cross-macos`, not even then. |
+| A pull request with the `ci:full` label, draft or ready | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
 | `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
 | The Release PR (`release/next`), once approved | everything: every lane, every platform row, the `runner` job and Interop, with no link result replayed and the crypto benchmarks timed |
 | The release's tag | everything again, unless [the Release PR's run](#the-release-reuses-the-release-prs-run) tested the same tree |
@@ -58,6 +59,47 @@ dispatched runs share the group `refs/heads/release/next`, so approving a
 rebuilt Release PR cancels the older commit's run too. `release.yml`'s call
 runs at the tag's ref and is never cancelled. `interop.yml` follows the same
 rule.
+
+#### A draft runs the cheap jobs
+
+From 28 to 30 December 2026, 374 of the 546 machine hours `ci.yml` spent on pull
+requests went to runs that were not the last of their branch: a merged pull
+request had had 3.1 runs on average, and only the last one could merge it
+(#4516). So a pull request is opened as a draft, and the shards and the side
+lanes wait until it is made ready.
+
+- **A draft's run** is `scope`, `lint`, and `quick` with the sections the ready
+  run would give it. Nothing else takes a machine but `ci-gate`.
+- **Making it ready** starts a run of all the change needs, on the head it has
+  (`ready_for_review` in the `types:` of `ci.yml`), and so does every push after.
+  It cancels the draft's run if that is still going.
+- **Making it a draft again** starts nothing. The head keeps the verdict it has,
+  which a full run gave, and the next push gets a draft's run.
+
+**The gate of a draft is red, however its jobs ended.** GitHub looks the required
+check up by name on the head commit, and takes a skipped or neutral one for a
+pass; making a pull request ready does not change the head. A green gate from a
+draft would therefore be the ready pull request's until its own run began.
+`ci-gate` fails when `scope` says `draft=true`, and when `scope` does not say.
+It says why in an annotation: "This is a draft and its cheap jobs are green", or
+which job failed, and in both cases how to make the pull request ready.
+
+`scripts/ci-scope.mjs` decides it (`isDraft`, `decide`), and a run counts as a
+draft's only when its event **and** the API both say so. A re-run carries the
+event of the first run, so the event of a draft's run still says "draft" after
+the pull request is ready, and re-running all its jobs then runs everything the
+change needs. Re-running only its failed jobs does not repeat `scope`, and the
+gate stays red. An answer that is missing or cannot be read counts as ready.
+What runs everything wins over a draft: the `ci:full` label, `NISH_CI_SCOPE`,
+the Release PR and every event but `pull_request`.
+
+**`ci:full` is the way out** for an agent that cannot make its pull request
+ready. Adding the label starts no `ci.yml` run by itself. The next push, or
+**Re-run all jobs**, then runs everything on the draft, and the gate is green
+when all of it is. A cloud session may not re-run all jobs or dispatch the
+workflow (HTTP 403, 30 December 2026), so without a push to make it asks a
+person, and "Ready for review" is the button to ask for: it starts the full run
+too, and no draft can merge.
 
 ### The jobs
 
@@ -349,7 +391,7 @@ macOS. Every lane runs on:
 - a pull request from `release/next`, the Release PR itself;
 - the `ci:full` label (add it, then use **Re-run all jobs**: `scope` reads the
   labels again from the API, and re-running only the failed jobs does not
-  repeat `scope`), or the `NISH_CI_SCOPE` repository variable set
+  repeat `scope`; the next push reads it too, and it works on a draft), or the `NISH_CI_SCOPE` repository variable set
   to `full` (the kill switch for every pull request at once). Both match
   without regard to case;
 - a changed-file list that is empty, truncated or cannot be read, a deleted
@@ -402,7 +444,8 @@ empty. `release.yml`'s call and
 `release-lock.yml`'s dispatch select every job, and `node tests/run.js
 ci-scope` pins that.
 
-**The gate to merge on is `ci-gate`, green on the current head.** A pull
+**The gate to merge on is `ci-gate`, green on the current head.** On a
+[draft](#a-draft-runs-the-cheap-jobs) it is red. A pull
 request creates as many `test` rows as its files need, from none to nine, so
 counting nine is wrong and the rows alone prove nothing: the gate is what fails
 when a selected row is missing. That is one check that is red whenever any
@@ -539,15 +582,26 @@ that answered "not a link". Any other call, a `stat` included, makes it a read, 
 so does a call the trace did not see end. An edit selects by `files` alone; a
 deleted or renamed file runs everything, as before.
 
-**Nor is a copy of its directory.** Five sections copy, list or compile the whole of
-`src/`, `src/README.md` with it, and look at the code there alone. `COPIED` in
-`scripts/ci-scope.mjs` names the document, the glob and those five, and the glob then
-does not select them for it. `node tests/run.js ci-scope` fails when a sixth section
-has the glob, when a row names the document and when code does. It does not see one
-of the five start to open the document through its own copy or listing, so whoever
-widens one past the `.ts` files takes it off the list. No link program is compiled
-from the document either, so an edit to it alone starts neither the comparison nor
-a shard.
+**Nor is a copy of its directory.** The documents under `src/`, `std/` and
+`runtime/` sit among sources, so sections that copy, pack, list or compile a whole
+directory open them too, and look at the code there alone. `COPIED` in
+`scripts/ci-scope.mjs` names each document with its directory's glob, the sections
+that have the glob and only copy, and the sections that do read the document. The
+glob then does not select the first list, and an edit to the document alone runs the
+second. No link program is compiled from a document, so such an edit starts neither
+the comparison nor the programs with no key:
+
+| Document | Runs |
+| --- | --- |
+| `src/README.md`, `std/README.md`, `std/molecules/README.md`, `runtime/gfx/README.md` | no section |
+| `runtime/sqlite/README.md` | `sqliteObjects`, which holds its hashes to the vendored files |
+| `runtime/sqlite/LICENSE.md` | `licences`, in `quick` |
+
+`node tests/run.js ci-scope` fails when one more section has the glob, when a row
+names the document and is not listed as a reader, and when code names a document
+nobody reads. It does not see a listed section start to open the document through
+its own copy or listing, so whoever widens one that way moves it to the readers. A
+document there that `COPIED` does not name is treated as the source beside it is.
 
 **A listing is not a read.** Several rows name a directory because the section
 lists it. Such a row is selected when a file is added to that directory and not
@@ -583,9 +637,9 @@ fails. It fails too when any code file lists
 see a path built at run time: a section that builds one has to be recorded as
 naming everything.
 
-**The deal.** `planTests` deals the selection by the seconds in
-`tests/shard-costs.json` over one to nine machines and writes `plan`, one entry
-a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
+**The deal.** `planTests` deals the selection by its cost in seconds
+([below](#what-a-shard-is-dealt-by)) over one to nine machines and writes `plan`,
+one entry a shard: `args` (`--sections`, `--links` and `--cases` with exact names),
 `words` (filters for a second run) and `needs`. A shard with lists gets no
 `--shard`, so a section that runs only in shard 1 of a whole run still runs
 wherever it is dealt; the check proves that every selected name is on one shard
@@ -858,11 +912,13 @@ what every program is built with runs them all (`BUILT_WITH` in
 from the changed paths and hands it on as `unkeyed`, and only the word `false`
 leaves a program out.
 
-The sections, golden cases and filters stay on the shard `scope` gave them,
-because the steps of `test` go by them. A shard left with nothing is dropped
-(`drop`), and one the programs need is added (`more`). When `scope` chose the
-whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
-every program. The item that names every golden case checks the floor on how
+`moved` deals the sections, golden cases and filters `scope` chose again,
+together with those programs, over as few machines as they need. Its plan takes
+the place of `scope`'s: the shards are numbered from 1, a number `scope` had and
+the new deal does not is dropped (`drop`), one only the new deal has is added
+(`more`), and every step of `test` reads the new plan. When `scope` chose the
+whole suite, this plan has exact lists too, since `--shard <i>/9` would run every
+program. The item that names every golden case checks the floor on how
 many functions the `--emit-panics` oracle read (`tests/suite/cases.js`), and an
 item that names some of them does not. The names travel as files in the
 `moved-programs` artifact, which `--links @<file>` and `--share @<file>` read,
@@ -915,10 +971,13 @@ and `nish-cmp` wait for it. No other job does.
 **The limit is 8 minutes, set-up included.** The job's first run
 ([52515701668](https://github.com/amritk/nish/actions/runs/52515701668)) took
 7 min 56 s with all six sections: 182 s to reach the Test step, 134 s of it the
-compiler's build, and 288 s of tests. A run that finds the compiler in the cache
-saves most of those 134 s. In a 4-core cloud session the six sections took
-276 s, and 332 s with `sizeBudgets` as well, which does not fit. A section added
-to the job has to fit, or the slowest one goes back to the shards.
+compiler's build, and 288 s of tests. As the sections grew it reached 9 min 18 s
+([52690197800](https://github.com/amritk/nish/actions/runs/52690197800)). With
+their child processes run side by side it took 4 min 47 s
+([52722165105](https://github.com/amritk/nish/actions/runs/52722165105)), 231 s
+of it tests. That run found the compiler in the cache. One that does not builds
+it first, which took 80 to 140 s in a sample of 30 runs. A section added to the
+job has to fit, or the slowest one goes back to the shards.
 `timeout-minutes` is 15, which ends a hung job and is not the limit.
 
 **In the job or in a shard, never both and never neither.** `QUICK` in
@@ -1418,6 +1477,54 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
 A check in `tests/run.js` holds each job's `shard:` list to the `n` its
 `--shard` names. A list shorter than `n` would be a green run in which one
 shard's programs ran nowhere.
+
+### What a shard is dealt by
+
+`planTests` and `dealMoved` price each piece with `costsOf`
+(`scripts/ci-scope.mjs`) and deal the dearest first, each to the machine with the
+least (`spread`). They add machines, up to nine, until none has more than a shard
+of the whole suite, unless one piece alone is dearer.
+
+- **A section** costs its row in `tests/shard-costs.json`, or in `OWN_ROWS` of
+  `tests/suite-budget.js`. The sections with neither share what is left of
+  `shardOne`.
+- **A link program** costs 1.1 times its own seconds in
+  `tests/runner-costs.json`, and at least half a second. One the compiler refuses
+  costs a twentieth.
+- **Programs that share one link** are one piece.
+
+The whole suite's `--shard <i>/9` keeps `linkShard`, which prices a program by its
+row in `tests/shard-costs.json`. That row is the gap before the program's last
+line in a log where several ran at once: over a whole shard the gaps add up to the
+time it took, but for a few programs out of 948 they say little.
+
+**Why.** Until December 2026 the test shards of one pull request ended far apart:
+the longest and the shortest `Test` step of run 52693731734 took 1,223 and 372 s.
+Seven green runs that dealt shards from the moved list gave three causes:
+
+1. `scope` dealt the sections first, and `moved` left them where they were. A
+   machine that only link programs needed stayed short beside them.
+2. A section outside `tests/shard-costs.json` cost 13.8 s whatever it was.
+   `playground`, 298 s, was on the longest shard of four of the seven runs.
+3. The gaps mispriced the programs. Over the 22 shards with more than 90
+   programs, the estimate was off by a factor of 2.0 at the median, and by 1.2
+   with their own seconds.
+
+The deal below is an estimate: each shard's measured seconds are split over its
+pieces by the new costs and dealt again. Golden cases and filters are left out.
+
+| Run | Machines | Longest `Test` step, s | Dealt again: machines | Longest, s |
+| --- | --- | --- | --- | --- |
+| 52690197800 | 7 | 1,513 | 7 | 1,244 |
+| 52693731734 | 4 | 1,223 | 3 | 1,130 |
+| 52694518489 | 5 | 1,249 | 5 | 905 |
+| 52700979252 | 5 | 1,210 | 5 | 917 |
+| 52689728244 | 5 | 1,915 | 5 | 1,352 |
+| 52688265096 | 5 | 1,447 | 5 | 1,119 |
+| 52676516241 | 7 | 1,567 | 7 | 1,302 |
+
+What stays uneven is the runners, one of which can take nearly twice as long as
+another.
 
 ### Two shards on one machine
 

@@ -377,16 +377,33 @@ const patternOf = (file) => {
   return dir === "" || dot === -1 ? undefined : `${dir}/*${base.slice(dot)}`
 }
 
-/** Whether `name`, an entry of a row's `files`, stands for `file`. */
-const standsFor = (name, file) =>
-  name === file ||
-  (name.endsWith("/**")
-    ? file.startsWith(name.slice(0, -2))
-    : name.includes("/*.") && name === patternOf(file))
+/**
+ * What a row's `files` stand for, kept for each list: a change asks every row
+ * about every file it names, and the backtest does that for hundreds of them.
+ * A name is a file, a directory's `dir/**` or a `dir/*.ext` as {@link patternOf} writes it.
+ */
+const namesOf = new WeakMap()
 
 /** Whether the section with this `row` reads `file`, as `rowOf` writes a row. */
-export const readsFile = (row, file) =>
-  row.everything === true || (row.files ?? []).some((name) => standsFor(name, file))
+export const readsFile = (row, file) => {
+  if (row.everything === true) {
+    return true
+  }
+  if (row.files === undefined) {
+    return false
+  }
+  let names = namesOf.get(row.files)
+  if (names === undefined) {
+    const dirs = row.files.filter((name) => name.endsWith("/**")).map((name) => name.slice(0, -2))
+    names = { listed: new Set(row.files), dirs }
+    namesOf.set(row.files, names)
+  }
+  return (
+    names.listed.has(file) ||
+    names.listed.has(patternOf(file)) ||
+    names.dirs.some((dir) => file.startsWith(dir))
+  )
+}
 
 /** Whether the section with this `row` lists the directory `dir`, so that a new name in it changes what it sees. */
 export const listsDirectory = (row, dir) => (row.lists ?? []).some((name) => name === "**" || name === dir)
