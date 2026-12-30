@@ -31006,6 +31006,7 @@
     "guideJsonLines": {
       "files": [
         "docs/guide/using-nish/json-lines.md",
+        "docs/guide/using-nish/json-schema.md",
         "docs/guide/using-nish/typed-json.md",
         "package.json",
         "runtime/nish.h",
@@ -31030,14 +31031,28 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
+        "std/json-equal.ts",
+        "std/json-format.ts",
         "std/json-lines.ts",
         "std/json-number.ts",
+        "std/json-pointer.ts",
+        "std/json-schema-file.ts",
+        "std/json-schema.ts",
         "std/json-tokenizer.ts",
         "std/json-typed.ts",
+        "std/json-value.ts",
         "std/json.ts",
-        "std/threads.ts"
+        "std/net/url.ts",
+        "std/regex.ts",
+        "std/text.ts",
+        "std/threads.ts",
+        "std/yaml-json.ts",
+        "std/yaml-lines.ts",
+        "std/yaml.ts",
+        "tests/speed-link.txt"
       ],
       "resolves": [
         "docs/AI.md"

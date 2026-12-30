@@ -332,6 +332,7 @@ PASS  cycle: into an item is no cycle
 PASS  depth: a $dynamicRef to itself
 PASS  depth: well below the cap
 PASS  depth: past the cap
+PASS  depth: a value nested 100,000 deep
 PASS  work: a schema that doubles
 PASS  work: a $dynamicRef to itself, on a smaller budget
 PASS  work: a budget below zero is zero
@@ -482,4 +483,4 @@ PASS  and does not compile again
 PASS  4,096 resources in one document
 PASS  and one more in another
 PASS  one resource however often it is named
-std/json-schema: 484 passed, 0 failed, 0 skipped
+std/json-schema: 485 passed, 0 failed, 0 skipped
