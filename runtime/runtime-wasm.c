@@ -1147,12 +1147,17 @@ uint32_t nish_exchange(uint64_t bytes) {
   if (nish_x_off - base > nish_x_high) nish_x_high = nish_x_off - base;
   return at;
 }
-enum nish_mirror_way { NISH_MIRROR_IN, NISH_MIRROR_OUT, NISH_MIRROR_END };
-static void nish_mirror(enum nish_mirror_way way);
+static void nish_mirror(_Bool out);
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void);
+#endif
 /** Ends an export call's crossing: copies the program's storage out to the
     page's mirror of it, empties the hulls, then releases every exchange block. */
 void nish_exchange_reset(void) {
-  nish_mirror(NISH_MIRROR_END);
+  nish_mirror(1);
+#ifdef NISH_WASM_HULLS
+  nish_hulls_empty();
+#endif
   nish_x_off = nish_x_base();
   nish_lent_result = 0;
   nish_lent_args = 0;
@@ -1274,31 +1279,47 @@ uint32_t nish_arms_out(const unsigned char *r) {
  * that this call has brought into memory 0. Only those are synced, so a call
  * pays nothing for a storage it leaves alone. The program brings bytes in with
  * `nish_touch` before it uses them (src/features/module-storage/mirror.ts); the
- * end of the call empties the hull. A row with no hull is copied whole. */
-struct nish_mirror_region { unsigned char *at; uint32_t bytes; uint32_t *hull; };
+ * end of the call empties the hull. A row with no hull is copied whole, and
+ * scripts/build.sh defines NISH_WASM_HULLS only for a program that has one, so
+ * any other page carries none of this code. */
+struct nish_mirror_region {
+  unsigned char *at;
+  uint32_t bytes;
+#ifdef NISH_WASM_HULLS
+  uint32_t *hull;
+#endif
+};
 extern const struct nish_mirror_region nish_mirror_regions[];
 extern const uint32_t nish_mirror_count;
-/* Every sync in one loop: in for `nish_mirror_in`, out for a host import's
-   start, and out with the hulls emptied for `nish_exchange_reset`. */
-static void nish_mirror(enum nish_mirror_way way) {
+/* Both directions in one loop: in for `nish_mirror_in`, out for
+   `nish_exchange_reset` and a host import's start. */
+static void nish_mirror(_Bool out) {
   for (uint32_t i = 0; i < nish_mirror_count; i++) {
-    const struct nish_mirror_region *r = &nish_mirror_regions[i];
-    unsigned char *at = r->at;
-    uint32_t n = r->bytes;
-    if (r->hull) {
-      at += r->hull[0];
-      n = r->hull[1] - r->hull[0];
-      if (way == NISH_MIRROR_END) r->hull[0] = r->hull[1] = 0;
+    unsigned char *at = nish_mirror_regions[i].at;
+    uint32_t n = nish_mirror_regions[i].bytes;
+#ifdef NISH_WASM_HULLS
+    const uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) {
+      at += hull[0];
+      n = hull[1] - hull[0];
     }
-    if (way == NISH_MIRROR_IN)
-      nish_mem_in(at, (uint32_t)(uintptr_t)at, n);
-    else
+#endif
+    if (out)
       nish_mem_out((uint32_t)(uintptr_t)at, at, n);
+    else
+      nish_mem_in(at, (uint32_t)(uintptr_t)at, n);
   }
 }
 /** Copies the page's storage writes into the program's storage. The hulls are
     empty when an export starts, so only a host import's end brings one in. */
-void nish_mirror_in(void) { nish_mirror(NISH_MIRROR_IN); }
+void nish_mirror_in(void) { nish_mirror(0); }
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void) {
+  for (uint32_t i = 0; i < nish_mirror_count; i++) {
+    uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) hull[0] = hull[1] = 0;
+  }
+}
 /** Widens the hull of the `bytes`-long storage at `at` to cover `[lo, hi)`,
     `lo < hi <= bytes`, copying in only the bytes the hull did not hold: those it
     held may be newer here than on the page. The new edges are rounded outward to
@@ -1316,6 +1337,7 @@ void nish_touch(uint32_t *hull, unsigned char *at, uint32_t bytes, uint32_t lo, 
   nish_mem_in(at + lo, (uint32_t)(uintptr_t)(at + lo), was_lo - lo);
   nish_mem_in(at + was_hi, (uint32_t)(uintptr_t)(at + was_hi), hi - was_hi);
 }
+#endif
 
 /* ---- A host import's crossing (§5.3, §5.5): the compiler wraps each host
  * import, and the linker sends every call through the wrapper
@@ -1336,7 +1358,7 @@ uint32_t nish_import_begin(void) {
   uint32_t base = nish_x_base();
   if (nish_x_off < base) nish_x_off = base;
   nish_lent_count = 0;
-  nish_mirror(NISH_MIRROR_OUT);
+  nish_mirror(1);
   return nish_x_off;
 }
 /** A string argument's `n` bytes at `p`, copied into the exchange area. */

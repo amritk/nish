@@ -19,7 +19,7 @@
  * **A touch is a write.** It stores into the storage's bytes and its hull, so
  * a function that touches is not `readonly`, nor is any caller of one: LLVM could
  * otherwise carry an element across the host import that changes it
- * (`Collector.collectStorageTouch`, `src/analysis/attributes.ts`).
+ * (`FactCollector.collectStorageTouch`, `src/analysis/attributes.ts`).
  *
  * **Two arrays are touched by element**, `touchesByElement`: gfx sizes its pass
  * recorder for the largest frame, and most frames fill a little of it.

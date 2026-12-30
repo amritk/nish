@@ -277,7 +277,8 @@ into memory 0. A function that names the storage touches it first, at its
 entry, and only the hull is synced, so a call that leaves a storage alone pays
 nothing for its length. The compiler writes the touches
 (`src/features/module-storage/mirror.ts`), and `nish_touch` widens a hull
-(`runtime/runtime-wasm.c`).
+(`runtime/runtime-wasm.c`). `scripts/build.sh` compiles the code for hulls
+only into a page that has one.
 
 | Rule | What breaks without it |
 | --- | --- |
