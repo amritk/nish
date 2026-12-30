@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"read","symbol":"read$","module":"tests/cases/panics_ffi_union_tag.ts","line":26,"panics":[{"kind":"ffi-tag","line":27,"column":16,"proven":false},{"kind":"oom","line":27,"column":16,"allowed":true}]},
+{"name":"put","symbol":"put","module":"tests/cases/panics_ffi_union_tag.ts","line":31,"panics":[]},
+{"name":"readTagged","symbol":"readTagged","module":"tests/cases/panics_ffi_union_tag.ts","line":36,"panics":[{"kind":"call","line":39,"column":10,"callee":"read","via":"ffi-tag"}]},
+{"name":"writeOne","symbol":"writeOne","module":"tests/cases/panics_ffi_union_tag.ts","line":42,"panics":[{"kind":"oom","line":44,"column":18,"allowed":true}]}
+]}

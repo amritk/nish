@@ -28,7 +28,7 @@
 // `extern "C"` wrappers for them (WP99 S19).
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer it returns, a variadic, a union by value — is
+// say — a function pointer it returns, a variadic, a union's pointer — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
@@ -38,6 +38,8 @@
 // The security record is `docs/security/c-import.md`.
 
 import { builtinTypeName } from "../../checker/annotations"
+import { ALIGN_MAX, OFFSET_MAX, isLayoutMarker } from "../../checker/c-layout"
+import { roundUpTo } from "../../checker/structs"
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
@@ -47,6 +49,7 @@ import { resolveTarget } from "../../codegen/target"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
+import { annotationTexts, tagNote } from "./annotations"
 import {
   COMPANION_MARKER,
   WRAPPER_LINES,
@@ -78,6 +81,17 @@ import {
 import { cppPrefix, shimHead } from "./cpp"
 import { CppImporter } from "./cpp-import"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
+import {
+  LAYOUT_PROBE,
+  LaidField,
+  LayoutForm,
+  LayoutNode,
+  RecordLayouts,
+  fillsBytes,
+  holdsAligned,
+  layoutForm,
+  readRecordLayouts,
+} from "./layout"
 import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
@@ -177,7 +191,7 @@ const isCReservedWord = (name: string): boolean =>
   name === "implements" ||
   name === "instanceof"
 
-/** The words Nish's parser refuses as a field name (checked against the compiler). */
+/** The words Nish refuses as a field name (checked against the compiler). */
 const isFieldReserved = (name: string): boolean =>
   name === "if" ||
   name === "do" ||
@@ -208,7 +222,10 @@ const isFieldReserved = (name: string): boolean =>
   name === "undefined" ||
   name === "interface" ||
   name === "prototype" ||
-  name === "implements"
+  name === "implements" ||
+  name === "eval" ||
+  name === "arguments" ||
+  name === "globalThis"
 
 /** The names a function, constant or parameter may not have. */
 const isNameReserved = (name: string): boolean =>
@@ -216,13 +233,10 @@ const isNameReserved = (name: string): boolean =>
   isFieldReserved(name) ||
   name === "var" ||
   name === "catch" ||
-  name === "eval" ||
   name === "Symbol" ||
   name === "Function" ||
   name === "Proxy" ||
-  name === "Reflect" ||
-  name === "globalThis" ||
-  name === "arguments"
+  name === "Reflect"
 
 /** The out classes a module may declare, whose names nothing else may take. */
 const isOutName = (name: string): boolean =>
@@ -236,6 +250,18 @@ const isOutName = (name: string): boolean =>
   name === "OutI16" ||
   name === "OutF32" ||
   name === "OutF64"
+
+/**
+ * The names a function, constant or variable may not have at the top of a
+ * module: every module already has Nish's failure types, and `Error`.
+ */
+const isTopReserved = (name: string): boolean =>
+  isNameReserved(name) ||
+  isOutName(name) ||
+  name === "Error" ||
+  name === "FailureCode" ||
+  name === "FailureField" ||
+  name === "PublicFailure"
 
 /** The names a `declare class` may not have: reserved words, Nish's own types and the runtime's prefix. */
 export const isClassReserved = (name: string): boolean =>
@@ -255,7 +281,8 @@ export const isClassReserved = (name: string): boolean =>
   name === "Error" ||
   name === "Record" ||
   name === "CountedBy" ||
-  name === "ByValue"
+  name === "ByValue" ||
+  isLayoutMarker(name)
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
 export const nishName = (name: string): string => (isNameReserved(name) ? `${name}_` : name)
@@ -726,6 +753,8 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
+  /** For an enum, the scalar a bitfield of it reads as, which can differ from `scalar`. */
+  bitScalar: string = ""
   /** Every word of the spelling was understood, so a refused type is still known not to be `volatile`. */
   known: boolean = false
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
@@ -984,8 +1013,157 @@ const bufferWhy = (t: CType): string => {
   return ""
 }
 
+/** The bytes of a value of the Nish scalar `type`, which are its alignment too, or 0 for a pointer. */
+const scalarBytes = (type: string): i32 => {
+  if (type === "i8" || type === "u8") {
+    return 1
+  }
+  if (type === "i16" || type === "u16") {
+    return 2
+  }
+  if (type === "i32" || type === "u32" || type === "f32") {
+    return 4
+  }
+  return type === "i64" || type === "u64" || type === "f64" ? 8 : 0
+}
+
 /** How the nullable refusal names a buffer: its own array type when it has one. */
 const nonNullBuffer = (element: string): string => (element.length > 0 ? `a \`${element}[]\`` : "an array")
+
+/** What `Importer.noteRecords` holds for an annotation that is not on a field. */
+const NOTE_LOOSE: i32 = -1
+const NOTE_COPY: i32 = -2
+
+/** Whether the integer type `type`, of at most 32 bits, holds `value`. */
+const holdsInteger = (type: string, value: i32): boolean => {
+  if (type === "i32") {
+    return true
+  }
+  if (type === "i8") {
+    return value >= -128 && value <= 127
+  }
+  if (type === "i16") {
+    return value >= -32768 && value <= 32767
+  }
+  if (value < 0) {
+    return false
+  }
+  if (type === "u8") {
+    return value <= 255
+  }
+  return type === "u32" || value <= 65535
+}
+
+/** What `text`, an annotation the header wrote, is called in a message. */
+const shownNote = (text: string): string => {
+  if (text.length > 80) {
+    return "a `nish:` annotation"
+  }
+  for (let i = 0; i < text.length; i++) {
+    if (!isPrintable(text.charCodeAt(i))) {
+      return "a `nish:` annotation"
+    }
+  }
+  return `the annotation \`${text}\``
+}
+
+/**
+ * A member of a struct or union as C reaches it: one of a C11 anonymous member
+ * is the outer struct's own, at its offset from the start of that struct.
+ */
+class CMember {
+  name: string
+  /** Its C type's spelling, for `resolve`. */
+  type: string
+  offset: i32 = 0
+  /** For a bitfield, its first bit in the byte at `offset`. */
+  bit: i32 = 0
+  /** The bits of a bitfield, or -1. */
+  bits: i32 = -1
+  /** Whether it is in a union, so another member can write its bytes. */
+  shared: boolean
+  /** Why the class leaves it out, or empty. */
+  left: string = ""
+  /** The union it is, as an index into `Importer.records`, when the header tags that union, or -1. */
+  union: i32 = -1
+  /** What the module writes for that union, once `Importer.taggedType` has read it. */
+  tagged: CTagged | null = null
+
+  constructor(name: string, type: string, shared: boolean) {
+    this.name = name
+    this.type = type
+    this.shared = shared
+  }
+}
+
+/** The value of an enumerator that fits an `i32`. */
+class CInteger {
+  value: i32
+
+  constructor(value: i32) {
+    this.value = value
+  }
+}
+
+/** One member of a tagged union, for one value of its tag. */
+class CVariant {
+  /** The member, at the offset of the union. */
+  member: CMember
+  /** The enumerator the tag has while the member is there. */
+  value: string
+  /** The member's Nish type. */
+  type: string
+  /** The value of the enumerator. */
+  code: i32
+  /** Whether the class holds a `CPtr` in the member. */
+  pointer: boolean
+
+  constructor(member: CMember, value: string, code: i32, type: string, pointer: boolean) {
+    this.member = member
+    this.value = value
+    this.code = code
+    this.type = type
+    this.pointer = pointer
+  }
+}
+
+/** A union whose header says, member by member, which value of a field beside it means that member. */
+class CTagged {
+  /** The field beside the union that holds the tag. */
+  field: string
+  variants: CVariant[]
+  /** The members no variant stands for, and why, for the report. */
+  lostNames: string[]
+  lostWhys: string[]
+
+  constructor(field: string) {
+    this.field = field
+    this.variants = []
+    this.lostNames = []
+    this.lostWhys = []
+  }
+}
+
+/**
+ * A struct or union that is no field of the class it is in: the class has the
+ * members of a C11 anonymous one, and the variants of a tagged union. clang
+ * passes the outer record by what it knows of this one too.
+ */
+class CDrop {
+  /** The index in `Importer.records`, which has its size and alignment. */
+  record: i32
+  offset: i32
+  /** Its members in the `members` of the outer record: from `from` up to `to`. */
+  from: i32
+  to: i32
+
+  constructor(record: i32, offset: i32, from: i32, to: i32) {
+    this.record = record
+    this.offset = offset
+    this.from = from
+    this.to = to
+  }
+}
 
 /** A struct or union declared in the header or one it includes. */
 class CRecord {
@@ -995,7 +1173,20 @@ class CRecord {
   fieldTypes: string[]
   /** The nameless structs and unions it holds by value, which no field's spelling can look up. */
   unnamed: i32[]
+  /** Per field, the nameless struct or union it holds by value, as an index into `Importer.records`, or -1. */
+  fieldRecords: i32[]
   fieldBitfields: boolean[]
+  /** The C expression `readLayouts` measures it by, or empty when it has none. */
+  lvalue: string = ""
+  /** What the header reaches it as, `outer.field` for a nameless one. */
+  scope: string = ""
+  members: CMember[]
+  /** The records in it that its class does not show. */
+  drops: CDrop[]
+  /** How its class spells the layout, once `fit` is `FIT_YES`. */
+  form: LayoutForm | null = null
+  /** Why it does not cross by value though it has a class, or empty. */
+  byValueWhy: string = ""
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
   /** The attribute that gives it other than natural layout, or empty. */
@@ -1010,7 +1201,36 @@ class CRecord {
   opaqueWhy: string = ""
   /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
   doc: string = ""
+  /** For a union, the field its header says holds the tag, or empty. */
+  tagField: string = ""
+  /** `f32` or `f64` when its class holds that and nothing else, or empty. */
+  floatLeaf: string = ""
+  /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
+  tagMembers: i32[]
+  tagValues: string[]
+  /** The value of each of `tagValues`. */
+  tagCodes: i32[]
+  size: i32 = 0
+  align: i32 = 0
   fit: i32
+  /** `members`, `size` and `align` are clang's own layout of it. */
+  laid: boolean = false
+  /** A field of it carries its own `aligned` attribute. */
+  fieldAligned: boolean = false
+  /** `packed` or `#pragma pack` is on it or a field of it. */
+  packs: boolean = false
+  /** An unnamed bitfield is in it, whose type can raise its alignment. */
+  unnamedBits: boolean = false
+  /** An unnamed bitfield with bits is a member of a union in it, or of itself when it is one. */
+  unionBits: boolean = false
+  /** A `transparent_union`, which C passes as its first member. */
+  transparent: boolean = false
+  /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
+  nameless: boolean = false
+  /** Its class holds a pointer, its own or one of a struct inside it. */
+  holdsPointer: boolean = false
+  /** A union none of whose members a class can hold: a struct leaves its field of one out. */
+  hollow: boolean = false
   isUnion: boolean = false
   complete: boolean = false
   /** Whether a field of its own is `volatile` or, once `volatileKnown`, one of a struct inside it. */
@@ -1030,13 +1250,33 @@ class CRecord {
   handle: i32 = -1
 
   constructor() {
+    this.tagMembers = []
+    this.tagValues = []
+    this.tagCodes = []
     this.fieldNames = []
     this.fieldTypes = []
     this.unnamed = []
+    this.fieldRecords = []
+    this.members = []
+    this.drops = []
     this.fieldBitfields = []
     this.fit = FIT_UNKNOWN
   }
 }
+
+/** How many members of `r` are called `name`. */
+const membersNamed = (r: CRecord, name: string): i32 => {
+  let count: i32 = 0
+  for (const member of r.members) {
+    if (member.name === name) {
+      count++
+    }
+  }
+  return count
+}
+
+/** The class of the nameless struct at `scope`: `outer_field` for `outer.field`. */
+const scopeClass = (scope: string): string => splitByte(scope, 46).join("_")
 
 /** An enum: its underlying type's spelling and its enumerators. */
 export class CEnum {
@@ -1045,6 +1285,8 @@ export class CEnum {
   inHeader: boolean = false
   /** Packed (`__attribute__((packed))`): as narrow as its values allow, not an `int`. */
   packed: boolean = false
+  /** Its own `aligned` attribute, which a value of it keeps in a struct. */
+  aligned: boolean = false
   constNames: string[]
   constValues: i64[]
   constLines: i64[]
@@ -1483,6 +1725,8 @@ export class Importer {
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
+  /** Where the annotations of the declaration being read start in `noteRecords` and `noteFields`. */
+  noteBase: i32 = 0
   /** The header is C++ (`--lang c++`), and so is every file clang reads. */
   cxx: boolean = false
   /**
@@ -1490,6 +1734,8 @@ export class Importer {
    * layout stays in this module (NL2756), so the function is not exported.
    */
   pendingLayout: boolean
+  /** clang listed the layouts of the header's structs, as `readLayouts` asked. */
+  measured: boolean = false
   lp64: boolean
   charUnsigned: boolean
   /** Whether `valueType` read a plain `char` since this was last cleared. */
@@ -1504,6 +1750,17 @@ export class Importer {
 
   /** Per `OwnershipAttr` of the JSON dump, in order, the function it is on. */
   ownMarks: i32[]
+  /** The `AnnotateAttr` nodes of the declaration being read, in order. */
+  itemNotes: i32[]
+  /**
+   * Per `AnnotateAttr` of the JSON dump, in order, the record and the field it
+   * is on: `NOTE_LOOSE` for one on anything else, `NOTE_COPY` for one clang
+   * copied from a member of an anonymous union.
+   */
+  noteRecords: i32[]
+  noteFields: i32[]
+  /** The names the header gives something, which a class named after a field may not take. */
+  takenNames: StringSet
   /** The handle classes `decideHandles` makes. */
   handles: HandleClass[]
   /** The names, types and result `functionDecl` last wrote. */
@@ -1519,6 +1776,10 @@ export class Importer {
 
   constructor(triple: string, headerAbs: string) {
     this.ownMarks = []
+    this.itemNotes = []
+    this.noteRecords = []
+    this.noteFields = []
+    this.takenNames = new StringSet()
     this.wrappers = new StringBuilder()
     this.handles = []
     this.lastNames = []
@@ -1952,6 +2213,7 @@ export class Importer {
       if (node < 0) {
         break
       }
+      this.noteAnnotations()
       this.trackLoc(this.member(node, "loc"))
       this.file = this.boundFile(this.curFile)
       if (this.file >= 0) {
@@ -1966,16 +2228,57 @@ export class Importer {
     }
     this.endDump(ast, answer, this.headerAbs)
     this.readOwnership()
+    this.nameNameless()
+    this.readLayouts()
   }
 
   /**
-   * Reads what each `OwnershipAttr` the JSON dump counted says, which only
-   * clang's text dump spells. The two dumps list the same declarations in the
-   * same order, so the marks pair by position; a count that differs would pair
-   * a mark with another function, and stops the import.
+   * Lists the `AnnotateAttr` nodes of the declaration just parsed. The parser
+   * numbers a value once it has read all of it, and no annotation holds
+   * another, so the numbers rise in the order clang lists them.
+   */
+  noteAnnotations(): void {
+    this.noteBase = toI32(this.noteRecords.length)
+    this.itemNotes = []
+    const values = toI32(this.doc.kinds.length)
+    let any = false
+    for (let v = 0; v < values && !any; v++) {
+      any = this.doc.kind(v) === CJ_STRING && this.doc.stringEquals(v, "AnnotateAttr")
+    }
+    if (!any) {
+      return
+    }
+    for (let v = 0; v < values; v++) {
+      if (this.doc.kind(v) === CJ_OBJECT && this.kindIs(v, "AnnotateAttr")) {
+        this.itemNotes.push(v)
+        this.noteRecords.push(NOTE_LOOSE)
+        this.noteFields.push(0)
+      }
+    }
+  }
+
+  /** Says that the annotation at node `at` is on field `field` of record `record`. */
+  claimNote(at: i32, record: i32, field: i32): void {
+    const note = this.itemNotes.indexOf(at)
+    if (note < 0) {
+      return
+    }
+    const i = this.noteBase + note
+    if (i >= 0 && i < this.noteRecords.length && i < this.noteFields.length) {
+      this.noteRecords[i] = record
+      this.noteFields[i] = field
+    }
+  }
+
+  /**
+   * Reads what each `OwnershipAttr` and each `AnnotateAttr` the JSON dump
+   * counted says, which only clang's text dump spells. The two dumps list the
+   * same declarations in the same order, so the marks pair by position; a count
+   * that differs would pair a mark with another declaration, and stops the
+   * import.
    */
   readOwnership(): void {
-    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+    if (this.failure.length > 0 || (this.ownMarks.length === 0 && this.noteRecords.length === 0)) {
       return
     }
     const argv = this.clangArgs()
@@ -1992,7 +2295,12 @@ export class Importer {
       this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
       return
     }
-    const marks = ownershipMarks(clangText(run.out))
+    const dump = clangText(run.out)
+    this.applyNotes(dump)
+    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+      return
+    }
+    const marks = ownershipMarks(dump)
     if (marks === null || marks.length !== this.ownMarks.length) {
       this.fail(`cannot read the ownership attributes clang lists for ${this.headerAbs}`, 1)
       return
@@ -2003,6 +2311,73 @@ export class Importer {
         this.funcs[at].own.add(marks[i])
       }
     }
+  }
+
+  /** Gives each union its tag, from the text dump `dump` spells the annotations in. */
+  applyNotes(dump: string): void {
+    if (this.noteRecords.length === 0) {
+      return
+    }
+    const texts = annotationTexts(dump)
+    if (texts === null || texts.length !== this.noteRecords.length) {
+      this.fail(`cannot read the annotations clang lists for ${this.headerAbs}`, 1)
+      return
+    }
+    let refused = ""
+    let why = ""
+    for (let i = 0; i < texts.length && i < this.noteRecords.length && i < this.noteFields.length; i++) {
+      const record = this.noteRecords[i]
+      if (record !== NOTE_COPY && texts[i].startsWith("nish:")) {
+        why = this.applyNote(texts[i], record, this.noteFields[i])
+        if (why.length > 0) {
+          refused = texts[i]
+          break
+        }
+      }
+    }
+    if (why.length > 0) {
+      this.fail(`${shownNote(refused)} in ${this.headerAbs} ${why}`, 1)
+    }
+  }
+
+  /** Reads the annotation `text` on field `field` of record `record`, and answers why it cannot, or empty. */
+  applyNote(text: string, record: i32, field: i32): string {
+    const note = tagNote(text)
+    if (note === null) {
+      return "is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"
+    }
+    if (record < 0 || record >= this.records.length || !this.records[record].isUnion) {
+      return "is not on a member of a union"
+    }
+    const code = this.enumerator(note.value)
+    if (code === null) {
+      return "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"
+    }
+    const r = this.records[record]
+    if (r.tagField.length > 0 && r.tagField !== note.field) {
+      return `names another tag than \`${r.tagField}\`, which a member before it names`
+    }
+    const taken = toI32(r.tagCodes.indexOf(code.value))
+    if (taken >= 0 && taken < r.tagValues.length) {
+      return `names the value of \`${r.tagValues[taken]}\`, which another annotation of the union has`
+    }
+    r.tagField = note.field
+    r.tagMembers.push(field)
+    r.tagValues.push(note.value)
+    r.tagCodes.push(code.value)
+    return ""
+  }
+
+  /** The value of the enumerator `name`, or `null` when the header has none an `i32` holds. */
+  enumerator(name: string): CInteger | null {
+    for (const e of this.enums) {
+      const i = toI32(e.constNames.indexOf(name))
+      if (i >= 0 && i < e.constValues.length && i < e.constWhys.length && e.constWhys[i].length === 0) {
+        const value = e.constValues[i]
+        return value >= -2147483648 && value <= 2147483647 ? new CInteger(toI32(value)) : null
+      }
+    }
+    return null
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -2501,6 +2876,9 @@ export class Importer {
         const type = this.qualType(child)
         if (isUnnamed(type) && !isUnnamedEnum(type) && type.indexOf("*", lastIndexOf(type, ")") + 1) < 0) {
           r.unnamed.push(nameless)
+          r.fieldRecords.push(nameless)
+        } else {
+          r.fieldRecords.push(-1)
         }
         r.fieldNames.push(this.text(child, "name"))
         r.fieldTypes.push(type)
@@ -2509,9 +2887,20 @@ export class Importer {
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
+          if (this.kindIs(at, "AnnotateAttr")) {
+            this.claimNote(at, index, toI32(r.fieldNames.length) - 1)
+          }
+          r.fieldAligned = r.fieldAligned || this.kindIs(at, "AlignedAttr")
+          r.packs = r.packs || this.kindIs(at, "PackedAttr")
           if (r.layout.length === 0 && (this.kindIs(at, "AlignedAttr") || this.kindIs(at, "PackedAttr"))) {
             r.layout = `${this.kindIs(at, "AlignedAttr") ? "AlignedAttr" : "PackedAttr"} on field \`${r.fieldNames[r.fieldNames.length - 1]}\``
           }
+        }
+      } else if (this.kindIs(child, "IndirectFieldDecl")) {
+        // clang repeats here what the member of the anonymous union carries.
+        const attrs = this.inner(child)
+        for (let j = 0; j < this.count(attrs); j++) {
+          this.claimNote(this.doc.at(attrs, j), NOTE_COPY, 0)
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
@@ -2523,7 +2912,10 @@ export class Importer {
         this.kindIs(child, "AlignedAttr") ||
         this.kindIs(child, "MaxFieldAlignmentAttr")
       ) {
+        r.packs = r.packs || !this.kindIs(child, "AlignedAttr")
         r.layout = r.layout.length > 0 ? r.layout : this.text(child, "kind")
+      } else if (this.kindIs(child, "TransparentUnionAttr")) {
+        r.transparent = true
       }
     }
   }
@@ -2563,6 +2955,8 @@ export class Importer {
       this.trackLoc(this.member(child, "loc"))
       if (this.kindIs(child, "PackedAttr")) {
         e.packed = true
+      } else if (this.kindIs(child, "AlignedAttr")) {
+        e.aligned = true
       } else if (this.kindIs(child, "EnumConstantDecl")) {
         let v = next
         let why = nextWhy
@@ -2982,11 +3376,15 @@ export class Importer {
     let t = new CType()
     if (refusedWord.length > 0) {
       t = refusedType(`\`${refusedWord}\`, which has no Nish type`)
-    } else if ((tagWord.length > 0 && !isIdent(tagName)) || (named.length > 0 && !isIdent(named))) {
+    } else if (
+      (tagWord.length > 0 && !isIdent(tagName) && !this.isNameless(`${tagWord} ${tagName}`)) ||
+      (named.length > 0 && !isIdent(named))
+    ) {
       t = refusedType("a type the generator cannot read")
     } else if (tagWord === "enum") {
       t = this.enumType(tagName)
       t.enumBase = true
+      t.aligned = t.aligned && pointers === 0
     } else if (tagWord.length > 0 && tagName.startsWith("__va_list")) {
       // A `va_list` parameter decays to a pointer to clang's own tag: the
       // pointer is the decay, not the C type the header wrote.
@@ -3037,7 +3435,9 @@ export class Importer {
     } else {
       t = this.builtinType(isShort ? "short" : builtin, longs, isUnsigned, isSigned)
     }
-    t.known = named.length === 0 && (tagWord.length === 0 || isIdent(tagName))
+    t.known =
+      named.length === 0 &&
+      (tagWord.length === 0 || isIdent(tagName) || this.isNameless(`${tagWord} ${tagName}`))
     t.pointers = pointers
     t.constBase = constBase
     t.constPointee = pointers > 0 && pointeeConst
@@ -3061,7 +3461,9 @@ export class Importer {
       t.scalar = "i32"
       return t
     }
-    return this.enumScalar(this.enums[index])
+    const t = this.enumScalar(this.enums[index])
+    t.aligned = t.aligned || this.enums[index].aligned
+    return t
   }
 
   /** `enumType` for an enum in hand: the one decision its type and its constants' types share. */
@@ -3089,6 +3491,9 @@ export class Importer {
       return refusedType("an enum whose values need more than 4 bytes, or cannot be read")
     }
     t.scalar = aboveInt ? "u32" : "i32"
+    // An enum of its own width is an `int` in an expression and `unsigned` in
+    // a bitfield when no value is negative, on every target c-import knows.
+    t.bitScalar = negative ? t.scalar : "u32"
     return t
   }
 
@@ -3200,12 +3605,12 @@ export class Importer {
   /**
    * The Nish type of a parameter or result of type `t` (no pointer), or `!` and
    * the reason it has none. A struct crosses as `ByValue` of its class, so it
-   * needs the class: a union, or a struct whose layout or fields no class
-   * holds, has nothing to copy into.
+   * needs the class, and all of it: a class that leaves a member out would
+   * pass zeros in its place, and lose it from a result.
    */
   crossingType(t: CType): string {
     const passed = this.valueType(t)
-    if (t.base !== BASE_RECORD || t.tag.startsWith("union")) {
+    if (t.base !== BASE_RECORD) {
       return passed
     }
     if (t.aligned) {
@@ -3219,56 +3624,618 @@ export class Importer {
     if (!this.fits(index)) {
       return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
     }
+    if (r.transparent) {
+      return `${passed} with the \`transparent_union\` attribute, which C passes as its first member`
+    }
+    if (r.byValueWhy.length > 0) {
+      return `${passed}, and ${r.byValueWhy}`
+    }
     this.pendingLayout = true
     return `ByValue<${this.word(r.className, WordKind.Ident)}>`
   }
 
   /** Why a struct cannot be a `declare class`, or the empty string when it can. */
   whyNotClass(r: CRecord): string {
-    if (r.isUnion) {
-      return "a union, which has no Nish type"
-    }
     if (!r.complete || !r.inHeader) {
       return "not defined in the header"
     }
     if (r.nameClash.length > 0) {
       return r.nameClash
     }
-    if (r.layout.length > 0) {
-      return `packed or aligned layout (${r.layout}), which a declare class does not follow`
+    if (!r.laid && (this.measured || this.needsLayout(r))) {
+      return "a layout clang did not list"
     }
     if (r.fieldNames.length === 0) {
       return "no fields"
     }
-    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length && i < r.fieldBitfields.length; i++) {
-      const field = `field \`${r.fieldNames[i]}\` is `
-      if (r.fieldNames[i].length === 0) {
-        return "an anonymous member"
-      }
-      if (!isIdent(r.fieldNames[i])) {
-        return `field ${i + 1}'s name is not an ASCII identifier`
-      }
-      if (r.fieldBitfields[i]) {
-        return `${field}a bitfield`
-      }
-      if (isFieldReserved(r.fieldNames[i])) {
-        return `${field}named with a word Nish reserves`
-      }
-      const type = this.fieldType(this.resolve(r.fieldTypes[i]))
+    if (!r.laid) {
+      this.plainMembers(r)
+    }
+    if (r.align > ALIGN_MAX || r.size > OFFSET_MAX) {
+      return `${r.size} bytes aligned to ${r.align}, more than a declare class can be`
+    }
+    const laid: LaidField[] = []
+    let floatLeaf = ""
+    let overlaid = false
+    let bitfields = false
+    for (let i = 0; i < r.members.length; i++) {
+      const m = r.members[i]
+      const type = m.union >= 0 ? this.taggedType(r, m) : this.memberType(m, i)
       if (type.startsWith("!")) {
-        return `${field}${type.slice(1)}`
+        m.left = type.slice(1)
+        if (!m.shared && m.union < 0 && !this.isHollow(m)) {
+          return m.left
+        }
+        overlaid = true
+        continue
+      }
+      overlaid = overlaid || m.shared
+      bitfields = bitfields || m.bits >= 0
+      r.holdsPointer = r.holdsPointer || this.carriesPointer(m)
+      this.noteByValue(r, m)
+      if (r.laid) {
+        laid.push(this.laidField(m, type))
+      }
+      const leaf = this.floatLeafOf(m, type)
+      floatLeaf = i === 0 || leaf === floatLeaf ? leaf : ""
+    }
+    r.floatLeaf = floatLeaf
+    if (laid.length === 0 && r.laid) {
+      r.hollow = r.isUnion
+      return r.isUnion
+        ? "a union with no member a declare class can hold"
+        : "no field a declare class can hold"
+    }
+    for (const m of r.members) {
+      if (m.left.length > 0) {
+        this.keepByValueWhy(r, `its class leaves \`${m.name}\` out`)
+      }
+      const tagged = m.tagged
+      if (tagged !== null && tagged.lostNames.length > 0) {
+        this.keepByValueWhy(r, `its class leaves \`${m.name}.${tagged.lostNames[0]}\` out`)
+      }
+    }
+    if (r.fieldAligned && r.align >= 16) {
+      // AAPCS64 asks the attribute of the field, which the class does not say.
+      this.keepByValueWhy(r, "a field of it has its own `aligned` attribute")
+    }
+    if (r.unnamedBits && r.align >= 16) {
+      this.keepByValueWhy(r, "an unnamed bitfield can be what aligns it to 16")
+    }
+    if (r.packs && r.align >= 16 && holdsAligned(laid, 16)) {
+      // AAPCS64 asks how the field was aligned once packed, and the class says its type's alignment.
+      this.keepByValueWhy(r, "it packs a field whose type is aligned to 16")
+    }
+    if (r.laid && r.byValueWhy.length === 0) {
+      this.keepByValueWhy(r, this.dropWhy(r, laid))
+    }
+    if (r.laid) {
+      // Under `#pragma pack` the Microsoft rule packs bitfields as no marker
+      // says, so a class for Windows gives each one its place.
+      const windows = this.triple.indexOf("windows") >= 0
+      r.form = layoutForm(laid, r.size, r.align, overlaid || (windows && bitfields))
+    }
+    return ""
+  }
+
+  /**
+   * Why clang passes `r` by something its class does not say, or empty. `laid`
+   * has a field for each of its members.
+   *
+   * The class has the members of an anonymous record and not the record, so
+   * what clang asks of the record has to follow from the members:
+   * - its alignment: x86-64 passes a record that is not on it in memory, and
+   *   AAPCS64 gives an argument aligned to 16 an even register;
+   * - for AAPCS64's records of up to four floats, that every record in it is
+   *   filled by them, and that a union has no other member.
+   *
+   * The answer is the same for every target, as the class is.
+   */
+  dropWhy(r: CRecord, laid: LaidField[]): string {
+    const floats =
+      r.floatLeaf.length > 0 && r.size <= 32 && fillsBytes(laid, 0, toI32(laid.length), 0, r.size)
+    if (floats && r.unionBits) {
+      return "an unnamed bitfield is a member of a union in it"
+    }
+    for (const d of r.drops) {
+      if (d.record < 0 || d.record >= this.records.length) {
+        continue
+      }
+      const inner = this.records[d.record]
+      let what = `an anonymous ${inner.isUnion ? "union" : "struct"} in it`
+      // One without a member of its own can be past the last.
+      if (inner.tagField.length > 0 && d.from >= 0 && d.from < r.members.length) {
+        what = `its union \`${r.members[d.from].name}\``
+      }
+      if (inner.align <= 0) {
+        return `clang's layouts do not tell ${what} from another`
+      }
+      let shown = false
+      for (let i = d.from; i >= 0 && i < d.to && i < laid.length; i++) {
+        const f = laid[i]
+        shown =
+          shown || (f.bits < 0 && f.align >= inner.align && ((f.offset - d.offset) & (inner.align - 1)) === 0)
+      }
+      const off = r.size <= 16 && ((d.offset & (inner.align - 1)) !== 0 || r.align < inner.align)
+      if (!shown && (off || (r.align >= 16 && inner.align >= 16))) {
+        return `${what} is aligned to ${inner.align}, which its class does not say`
+      }
+      if (floats && !fillsBytes(laid, d.from, d.to, d.offset, inner.size)) {
+        return `${what} has padding, which its class does not say`
       }
     }
     return ""
   }
 
-  /** The Nish type of a struct field, or `!` and the reason it has none. */
-  fieldType(t: CType): string {
-    if (t.base === BASE_FNPTR || (t.pointers > 0 && t.base !== BASE_REFUSED)) {
-      return "CPtr | null"
+  /** `f32` or `f64` when member `m` of Nish type `type` holds that and nothing else, or empty. */
+  floatLeafOf(m: CMember, type: string): string {
+    if (m.tagged !== null || m.bits >= 0) {
+      return ""
     }
+    const t = this.resolve(m.type)
+    const inner = this.heldRecord(t)
+    if (inner !== null) {
+      return inner.floatLeaf
+    }
+    const leaf = t.base === BASE_ARRAY ? this.valueType(this.resolve(t.element)) : type
+    return leaf === "f32" || leaf === "f64" ? leaf : ""
+  }
+
+  /** Keeps `r` from crossing by value because of `why`. The first reason is the one reported. */
+  keepByValueWhy(r: CRecord, why: string): void {
+    if (r.byValueWhy.length === 0) {
+      r.byValueWhy = why
+    }
+  }
+
+  /** The members of a struct no layout was read for: its fields, which the natural rule places. */
+  plainMembers(r: CRecord): void {
+    r.members = []
+    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
+      r.members.push(new CMember(r.fieldNames[i], r.fieldTypes[i], false))
+    }
+  }
+
+  /** Whether `m` is a union of which a class holds nothing, so the struct around it can do without. */
+  isHollow(m: CMember): boolean {
+    if (m.union >= 0) {
+      return false
+    }
+    const inner = this.heldRecord(this.resolve(m.type))
+    return inner !== null && inner.hollow
+  }
+
+  /** The struct or union a member declared with `t` embeds, or `null`. */
+  heldRecord(t: CType): CRecord | null {
+    const index = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+    return index >= 0 && index < this.records.length ? this.records[index] : null
+  }
+
+  /** Whether the class holds a `CPtr` in `m`, which has a Nish type. */
+  carriesPointer(m: CMember): boolean {
+    const tagged = m.tagged
+    if (tagged !== null) {
+      return tagged.variants.some((v) => v.pointer)
+    }
+    const t = this.resolve(m.type)
+    if (t.pointers > 0 || t.base === BASE_FNPTR) {
+      return true
+    }
+    const inner = this.heldRecord(t)
+    return inner !== null && inner.holdsPointer
+  }
+
+  /** Keeps `r` from crossing by value when the class of its member `m` does not cross either. */
+  noteByValue(r: CRecord, m: CMember): void {
+    const tagged = m.tagged
+    if (tagged !== null) {
+      for (const v of tagged.variants) {
+        this.noteByValue(r, v.member)
+      }
+      return
+    }
+    const inner = this.heldRecord(this.resolve(m.type))
+    if (inner !== null && inner.byValueWhy.length > 0) {
+      this.keepByValueWhy(r, `in its field \`${m.name}\`, ${inner.byValueWhy}`)
+    }
+  }
+
+  /** The Nish type of member `m`, the one at `index`, or `!` and why the class cannot hold it. */
+  memberType(m: CMember, index: i32): string {
+    if (m.name.length === 0) {
+      return "!an anonymous member"
+    }
+    if (!isIdent(m.name)) {
+      return `!field ${index + 1}'s name is not an ASCII identifier`
+    }
+    const field = `!field \`${m.name}\` is `
+    if (m.bits === 0) {
+      return `${field}a bitfield`
+    }
+    if (isFieldReserved(m.name)) {
+      return `${field}named with a word Nish reserves`
+    }
+    const t = this.resolve(m.type)
+    const type = m.bits > 0 ? this.bitfieldType(t) : this.fieldType(t)
+    if (type.startsWith("!")) {
+      return `${field}${type.slice(1)}`
+    }
+    if (m.shared && this.carriesPointer(m)) {
+      return `${field}a pointer in a union, which a write to another member would forge`
+    }
+    return type
+  }
+
+  /**
+   * Fills `m.tagged` from what the header says of union `m` of struct `r`, and
+   * answers `tagged`, or `!` and why no class can hold the union.
+   */
+  taggedType(r: CRecord, m: CMember): string {
+    if (m.union < 0 || m.union >= this.records.length || !isIdent(m.name)) {
+      return "!a tagged union whose name is not an ASCII identifier"
+    }
+    const u = this.records[m.union]
+    // The name made up for an anonymous union gives way to a member that has it.
+    while (m.type.length === 0 && membersNamed(r, m.name) > 1) {
+      m.name = `${m.name}_`
+    }
+    const field = `!field \`${m.name}\` is `
+    if (isFieldReserved(m.name)) {
+      return `${field}named with a word Nish reserves`
+    }
+    if (m.type.length > 0 && this.resolve(m.type).aligned) {
+      return `${field}a typedef with its own \`aligned\` attribute`
+    }
+    if (m.shared) {
+      return `${field}a tagged union in another union`
+    }
+    const tag = this.tagTypeOf(r, m, u.tagField)
+    if (tag.startsWith("!")) {
+      return `${field}a tagged union, and ${tag.slice(1)}`
+    }
+    const tagged = new CTagged(u.tagField)
+    for (let k = 0; k < u.fieldNames.length; k++) {
+      if (u.tagMembers.indexOf(k) < 0) {
+        tagged.lostNames.push(u.fieldNames[k].length > 0 ? u.fieldNames[k] : "(anonymous)")
+        tagged.lostWhys.push("the header does not say which value of the tag means it")
+      }
+    }
+    for (let i = 0; i < u.tagMembers.length && i < u.tagValues.length; i++) {
+      this.addVariant(tagged, u, m, u.tagMembers[i], u.tagValues[i], tag)
+    }
+    if (tagged.variants.length < 2) {
+      const lost =
+        tagged.lostNames.length > 0 ? `: \`${tagged.lostNames[0]}\` has none, ${tagged.lostWhys[0]}` : ""
+      return `${field}a tagged union with fewer than two members a declare class can hold${lost}`
+    }
+    m.tagged = tagged
+    const width = this.laidField(m, "").width
+    if (width > u.size) {
+      // Nish would write the bytes past the union, which are another field's.
+      m.tagged = null
+      return `${field}a tagged union of ${u.size} bytes, which its members make ${width} in Nish`
+    }
+    return "tagged"
+  }
+
+  /** The Nish type of the field `name` of `r`, which tags union `m`, or `!` and why it cannot. */
+  tagTypeOf(r: CRecord, m: CMember, name: string): string {
+    let tag: CMember | null = null
+    let at = 0
+    for (let i = 0; i < r.members.length; i++) {
+      const other = r.members[i]
+      if (other.name === name && other.union < 0) {
+        tag = other
+        at = i
+      }
+      const tagged = other.tagged
+      if (tagged !== null && tagged.field === name && other.name !== m.name) {
+        return `!its tag \`${name}\` is the tag of \`${other.name}\` too`
+      }
+    }
+    if (tag === null) {
+      return `!the struct has no field \`${name}\` to hold its tag`
+    }
+    if (tag.shared || tag.bits >= 0) {
+      return `!its tag \`${name}\` is ${tag.shared ? "in a union" : "a bitfield"}`
+    }
+    const type = this.memberType(tag, at)
+    if (type.startsWith("!")) {
+      return type
+    }
+    return ["i8", "i16", "i32", "u8", "u16", "u32"].indexOf(type) >= 0
+      ? type
+      : `!its tag \`${name}\` is a \`${type}\`, not an integer of at most 32 bits`
+  }
+
+  /**
+   * Adds the member of `u` at `index` to `tagged`, for the value `name` of a
+   * tag of type `tag`, or notes why the module does without it.
+   */
+  addVariant(tagged: CTagged, u: CRecord, m: CMember, index: i32, name: string, tag: string): void {
+    if (
+      index < 0 ||
+      index >= u.fieldNames.length ||
+      index >= u.fieldTypes.length ||
+      index >= u.fieldBitfields.length
+    ) {
+      return
+    }
+    const member = new CMember(u.fieldNames[index], u.fieldTypes[index], false)
+    member.offset = m.offset
+    member.bits = u.fieldBitfields[index] ? 0 : -1
+    const value = this.enumerator(name)
+    const code = value === null ? 0 : value.value
+    const type = this.memberType(member, index)
+    let why = type.startsWith("!") ? type.slice(1) : ""
+    if (why.length === 0 && member.name === tagged.field) {
+      why = "it has the name of its tag"
+    }
+    if (why.length === 0 && isFieldReserved(name)) {
+      why = `its value \`${name}\` is a word Nish reserves`
+    }
+    if (why.length === 0 && !holdsInteger(tag, code)) {
+      why = `its value ${code} does not fit the tag, a \`${tag}\``
+    }
+    if (why.length > 0) {
+      tagged.lostNames.push(member.name.length > 0 ? member.name : "(anonymous)")
+      tagged.lostWhys.push(why)
+      return
+    }
+    tagged.variants.push(new CVariant(member, name, code, type, this.carriesPointer(member)))
+  }
+
+  /** The type a bitfield declared with `t` reads as, or `!` and the reason it has none. */
+  bitfieldType(t: CType): string {
     if (t.aligned) {
       return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.bitScalar.length > 0) {
+      return t.bitScalar
+    }
+    const value = this.valueType(t)
+    return value === "boolean" ? "u8" : value
+  }
+
+  /** Member `m` of Nish type `type` with the width and alignment Nish gives that type. */
+  laidField(m: CMember, type: string): LaidField {
+    const tagged = m.tagged
+    if (tagged !== null) {
+      let width = 0
+      let align = 1
+      for (const v of tagged.variants) {
+        const field = this.laidField(v.member, v.type)
+        width = Math.max(width, field.width)
+        align = Math.max(align, field.align)
+      }
+      // C ends a union on its own alignment, and Nish gives the field that size.
+      return new LaidField(m.offset, 0, -1, roundUpTo(width, align), align)
+    }
+    const t = this.resolve(m.type)
+    if (t.base === BASE_ARRAY) {
+      const width = this.bytesOf(this.valueType(this.resolve(t.element)))
+      return new LaidField(m.offset, m.bit, m.bits, width * t.length, width)
+    }
+    const inner = this.heldRecord(t)
+    if (inner !== null) {
+      return new LaidField(m.offset, m.bit, m.bits, inner.size, inner.align)
+    }
+    const bytes = this.bytesOf(type)
+    return new LaidField(m.offset, m.bit, m.bits, bytes, bytes)
+  }
+
+  /** The bytes of the scalar or pointer `type`, which are its alignment too. */
+  bytesOf(type: string): i32 {
+    const bytes = scalarBytes(type)
+    if (bytes > 0) {
+      return bytes
+    }
+    return this.triple.startsWith("wasm32") ? 4 : 8
+  }
+
+  /**
+   * Names each nameless struct and union after the field it is the type of,
+   * `outer.field` in the report and `outer_field` as a class, and gives the
+   * field that name to look it up by. A C11 anonymous one has no field, and
+   * its members are the outer struct's.
+   */
+  nameNameless(): void {
+    for (const r of this.records) {
+      if (!r.complete) {
+        continue
+      }
+      if (r.key.length > 0 && !r.nameless) {
+        r.scope = r.className
+        r.lvalue = r.nameClash.length > 0 ? "" : `(*(${r.typedefNamed ? r.className : r.key}*)0)`
+      }
+      if (r.lvalue.length === 0) {
+        continue
+      }
+      for (let i = 0; i < r.fieldRecords.length && i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
+        const index = r.fieldRecords[i]
+        if (index < 0 || index >= this.records.length || !r.fieldTypes[i].endsWith(")")) {
+          continue
+        }
+        const inner = this.records[index]
+        const name = r.fieldNames[i]
+        inner.nameless = true
+        inner.scope = name.length > 0 ? `${r.scope}.${name}` : r.scope
+        inner.lvalue = name.length > 0 ? `${r.lvalue}.${name}` : r.lvalue
+        if (name.length > 0) {
+          inner.key = `${inner.isUnion ? "union" : "struct"} ${inner.scope}`
+          inner.className = scopeClass(inner.scope)
+          this.tags.set(inner.key, index)
+          r.fieldTypes[i] = inner.key
+        }
+      }
+    }
+  }
+
+  /** Whether `key` is a name `nameNameless` made up, which no C source can spell. */
+  isNameless(key: string): boolean {
+    const index = this.recordOf(key)
+    return index >= 0 && index < this.records.length && this.records[index].nameless
+  }
+
+  /** Whether the natural rule may not place the fields of `r`, so clang has to say where they are. */
+  needsLayout(r: CRecord): boolean {
+    return (
+      r.inHeader &&
+      r.complete &&
+      (r.isUnion ||
+        r.layout.length > 0 ||
+        r.fieldBitfields.some((bitfield) => bitfield) ||
+        r.fieldRecords.some((index) => index >= 0))
+    )
+  }
+
+  /**
+   * Asks clang where it puts each member of the header's structs and unions,
+   * when any of them needs asking. All of them are then measured, since a
+   * struct's place in another needs its size, and so is a tagged union of an
+   * included header, which a struct here can hold. One that clang does not
+   * list stays without a class.
+   */
+  readLayouts(): void {
+    let needed = false
+    for (const r of this.records) {
+      needed = needed || this.needsLayout(r)
+    }
+    if (this.failure.length > 0 || !needed) {
+      return
+    }
+    const probe = new StringBuilder()
+    probe.add(`#include "${this.headerAbs}"\n`)
+    const undone = new StringSet()
+    const structs = new StringBuilder()
+    for (let i = 0; i < this.records.length; i++) {
+      const r = this.records[i]
+      const asked = r.inHeader || r.tagField.length > 0
+      if (!asked || !r.complete || r.key.length === 0 || r.lvalue.length === 0) {
+        continue
+      }
+      // A macro of the header may have the name of a tag or a field.
+      for (const name of splitByte(r.scope, 46)) {
+        if (isIdent(name) && !undone.has(name)) {
+          undone.add(name)
+          probe.add(`#undef ${name}\n`)
+        }
+      }
+      structs.add(`${LAYOUT_PROBE}${i} { __typeof__(${r.lvalue}) m; };\n`)
+      structs.add(`_Static_assert(sizeof(${LAYOUT_PROBE}${i}) >= 0, "");\n`)
+    }
+    probe.add(structs.toText())
+    const argv = this.clangArgs()
+    argv.push("-fsyntax-only")
+    argv.push("-w")
+    argv.push("-fno-color-diagnostics")
+    argv.push("-Xclang")
+    argv.push("-fdump-record-layouts")
+    this.addSource(argv, this.probePath())
+    const run = this.clang(argv, probe.toText(), false)
+    if (run.status !== 0) {
+      return
+    }
+    this.measured = true
+    const layouts = readRecordLayouts(clangText(run.out))
+    for (const layout of layouts.probed) {
+      if (layout.id < 0 || layout.id >= this.records.length) {
+        continue
+      }
+      const r = this.records[layout.id]
+      if (this.collectMembers(r, r, layout.root, r.isUnion, layouts)) {
+        r.size = layout.size
+        r.align = layout.align
+        r.laid = true
+      }
+    }
+  }
+
+  /**
+   * Adds the members of `r` that `node` lists to `outer`, those of a C11
+   * anonymous struct or union in its place, and answers whether the two agree
+   * on every field.
+   */
+  collectMembers(
+    outer: CRecord,
+    r: CRecord,
+    node: LayoutNode,
+    shared: boolean,
+    layouts: RecordLayouts
+  ): boolean {
+    if (node.children.length !== r.fieldNames.length) {
+      return false
+    }
+    outer.fieldAligned = outer.fieldAligned || r.fieldAligned
+    outer.packs = outer.packs || r.packs
+    for (let i = 0; i < r.fieldNames.length && i < node.children.length; i++) {
+      const child = node.children[i]
+      const name = r.fieldNames[i]
+      if (
+        !child.isNamed(name) ||
+        i >= r.fieldTypes.length ||
+        i >= r.fieldRecords.length ||
+        i >= r.fieldBitfields.length ||
+        r.fieldBitfields[i] !== child.bits >= 0
+      ) {
+        return false
+      }
+      const index = r.fieldRecords[i]
+      if (name.length === 0 && r.fieldBitfields[i]) {
+        // `unsigned : 3;` is padding, which no name reaches. In a union clang
+        // still counts it a member when it picks the registers.
+        outer.unnamedBits = true
+        outer.unionBits = outer.unionBits || (r.isUnion && child.bits > 0)
+        continue
+      }
+      const from = toI32(outer.members.length)
+      if (name.length === 0 && index >= 0 && index < this.records.length) {
+        const inner = this.records[index]
+        const own = layouts.anonymousAt(child)
+        if (own !== null) {
+          inner.size = own.size
+          inner.align = own.align
+        }
+        // A union the header tags is one field of the class, not one per member.
+        const tagged = inner.tagField.length > 0
+        const into = tagged ? new CRecord() : outer
+        if (!this.collectMembers(into, inner, child, shared || inner.isUnion, layouts)) {
+          return false
+        }
+        if (tagged) {
+          outer.fieldAligned = outer.fieldAligned || into.fieldAligned
+          outer.packs = outer.packs || into.packs
+          outer.unnamedBits = outer.unnamedBits || into.unnamedBits
+          const m = new CMember(`by_${inner.tagField}`, "", shared)
+          m.offset = child.offset
+          m.union = index
+          outer.members.push(m)
+        }
+        outer.drops.push(new CDrop(index, child.offset, from, toI32(outer.members.length)))
+        continue
+      }
+      const m = new CMember(name, r.fieldTypes[i], shared)
+      m.offset = child.offset
+      m.bit = child.bit
+      m.bits = child.bits
+      const t = this.resolve(m.type)
+      const union = t.base === BASE_RECORD && t.pointers === 0 ? this.recordOf(t.tag) : -1
+      outer.members.push(m)
+      if (union >= 0 && union < this.records.length && this.records[union].tagField.length > 0) {
+        m.union = union
+        outer.drops.push(new CDrop(union, child.offset, from, from + 1))
+      }
+    }
+    return true
+  }
+
+  /** The Nish type of a struct field, or `!` and the reason it has none. */
+  fieldType(t: CType): string {
+    if (t.aligned) {
+      return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.base === BASE_FNPTR || (t.pointers > 0 && t.base !== BASE_REFUSED)) {
+      return "CPtr | null"
     }
     if (t.base === BASE_RECORD) {
       const index = this.recordOf(t.tag)
@@ -3932,7 +4899,7 @@ export class Importer {
     if (unbound.length > 0) {
       return unbound
     }
-    if (isNameReserved(f.name) || isOutName(f.name)) {
+    if (isTopReserved(f.name)) {
       return "its name is a word or type Nish reserves"
     }
     const decl = this.functionDecl(f, true)
@@ -4811,20 +5778,80 @@ export class Importer {
     }
     done.add(r.key)
     const fields: string[] = []
-    for (let i = 0; i < r.fieldNames.length && i < r.fieldTypes.length; i++) {
-      const t = this.resolve(r.fieldTypes[i])
+    const form = r.form
+    const placed = form !== null && form.placed
+    for (const m of r.members) {
+      if (m.left.length > 0) {
+        continue
+      }
+      const tagged = m.tagged
+      if (tagged !== null) {
+        const type = this.emitTagged(r, m, tagged, out, done)
+        fields.push(`  ${this.word(m.name, WordKind.Ident)}: ${this.atPlace(m, type, placed)}\n`)
+        continue
+      }
+      const t = this.resolve(m.type)
       if (t.base === BASE_RECORD && t.pointers === 0) {
         this.emitClass(this.recordOf(t.tag), out, done)
       }
-      fields.push(`  ${this.word(r.fieldNames[i], WordKind.Ident)}: ${this.fieldType(t)}\n`)
+      fields.push(`  ${this.word(m.name, WordKind.Ident)}: ${this.placedType(m, t, placed)}\n`)
     }
+    const markers = form === null || form.markers.length === 0 ? "" : ` implements ${form.markers.join(", ")}`
     out.add(
-      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)} {\n`
+      `${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, WordKind.Ident)}${markers} {\n`
     )
     for (const fieldsItem of fields) {
       out.add(fieldsItem)
     }
     out.add("}\n\n")
+  }
+
+  /**
+   * Writes what stands for the tagged union `m` of `r`, an enum of the values
+   * its tag takes and an interface for each, and answers the union of them.
+   */
+  emitTagged(r: CRecord, m: CMember, tagged: CTagged, out: StringBuilder, done: StringSet): string {
+    const tag = this.word(tagged.field, WordKind.Ident)
+    const name = this.word(this.unusedClassName(`${r.className}_${m.name}_tag`), WordKind.Ident)
+    const names: string[] = []
+    const values = new StringBuilder()
+    const variants = new StringBuilder()
+    for (const v of tagged.variants) {
+      const value = this.word(v.value, WordKind.Ident)
+      const member = this.word(v.member.name, WordKind.Ident)
+      const variant = this.word(this.unusedClassName(`${r.className}_${v.value}`), WordKind.Ident)
+      const t = this.resolve(v.member.type)
+      // Asked of every member, since it notes a plain `char` for the module's header.
+      const plain = this.fieldType(t)
+      let type = v.type
+      if (t.pointers > 0 || t.base === BASE_FNPTR || t.base === BASE_ARRAY) {
+        // An interface of the program holds no C pointer and no C array.
+        type = this.word(this.unusedClassName(`${r.className}_${v.value}_${v.member.name}`), WordKind.Ident)
+        out.add(`declare class ${type} {\n  value: ${plain}\n}\n\n`)
+      } else if (t.base === BASE_RECORD) {
+        this.emitClass(this.recordOf(t.tag), out, done)
+      }
+      names.push(variant)
+      values.add(`  ${value} = ${this.word(`${v.code}`, WordKind.Integer)},\n`)
+      variants.add(`interface ${variant} {\n  readonly ${tag}: ${name}.${value}\n  ${member}: ${type}\n}\n\n`)
+    }
+    out.add(`enum ${name} {\n${values.toText()}}\n\n`)
+    out.add(variants.toText())
+    return names.join(" | ")
+  }
+
+  /** The type of member `m`, declared with `t`, with its bits and, when `placed`, its offset. */
+  placedType(m: CMember, t: CType, placed: boolean): string {
+    if (m.bits > 0) {
+      const bits = `CBits<${this.bitfieldType(t)}, ${this.word(`${m.bits}`, WordKind.Integer)}`
+      return placed ? `${bits}, ${this.word(`${m.offset * 8 + m.bit}`, WordKind.Integer)}>` : `${bits}>`
+    }
+    return this.atPlace(m, this.fieldType(t), placed)
+  }
+
+  /** `type`, with the offset of the member `m` when `placed`. */
+  atPlace(m: CMember, type: string, placed: boolean): string {
+    return placed ? `CAt<${type}, ${this.word(`${m.offset}`, WordKind.Integer)}>` : type
   }
 
   /**
@@ -4838,6 +5865,9 @@ export class Importer {
     }
     if (isOutName(name)) {
       return "the name of an out class the module may declare"
+    }
+    if (isTopReserved(name)) {
+      return "the name of a type every Nish module has"
     }
     const owner = names.get(name, -1)
     if (owner >= 0 && owner < owners.length) {
@@ -4874,12 +5904,12 @@ export class Importer {
     this.namesDecided = true
     const candidates = this.fnNames
     for (const f of this.funcs) {
-      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
+      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isTopReserved(f.name)) {
         candidates.add(f.symbol)
       }
     }
     for (const r of this.records) {
-      if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
+      if (!r.inHeader || !r.complete || r.className.length === 0 || r.nameless || r.nameClash.length > 0) {
         continue
       }
       r.nameClash = this.classNameWhy(r)
@@ -4887,27 +5917,84 @@ export class Importer {
         this.classNames.add(r.className)
       }
     }
+    this.decideNameless()
     // A class decided before now saw the old names: decide it again.
     for (const recordsItem of this.records) {
       recordsItem.fit = FIT_UNKNOWN
       recordsItem.why = ""
+      recordsItem.byValueWhy = ""
+      recordsItem.holdsPointer = false
+      recordsItem.hollow = false
+      for (const m of recordsItem.members) {
+        m.left = ""
+        m.tagged = null
+      }
+    }
+  }
+
+  /**
+   * Gives each nameless struct a class name nothing else in the header has.
+   * The generator made the name up, so it is the one to change.
+   */
+  decideNameless(): void {
+    const taken = new StringSet()
+    this.takenNames = taken
+    for (const r of this.records) {
+      if (!r.nameless) {
+        taken.add(r.className)
+      }
+    }
+    for (const e of this.enums) {
+      for (const name of e.constNames) {
+        taken.add(name)
+      }
+    }
+    for (const m of this.macros) {
+      taken.add(m.name)
+    }
+    for (const v of this.vars) {
+      taken.add(v.name)
+    }
+    for (const r of this.records) {
+      if (!r.nameless || !r.inHeader || r.className.length === 0) {
+        continue
+      }
+      r.className = this.unusedClassName(r.className)
+      r.nameClash = isIdent(r.className) ? "" : this.classNameWhy(r)
     }
   }
 
   /** Why no class can take struct `r`'s name, or empty. */
   classNameWhy(r: CRecord): string {
-    if (!isIdent(r.className)) {
+    return this.nameWhy(r.className)
+  }
+
+  /** Why no class can be called `name`, or empty. */
+  nameWhy(name: string): string {
+    if (!isIdent(name)) {
       return "its name is not an ASCII identifier"
     }
-    if (isClassReserved(r.className)) {
-      return `its name \`${r.className}\` is a word or type Nish reserves`
+    if (isClassReserved(name)) {
+      return `its name \`${name}\` is a word or type Nish reserves`
     }
-    if (this.fnNames.has(r.className)) {
-      return `the module gives \`${r.className}\` to the function \`${r.className}\``
+    if (this.fnNames.has(name)) {
+      return `the module gives \`${name}\` to the function \`${name}\``
     }
-    return this.classNames.has(r.className)
-      ? `the module already gives \`${r.className}\` to another struct`
-      : ""
+    return this.classNames.has(name) ? `the module already gives \`${name}\` to another struct` : ""
+  }
+
+  /**
+   * `base`, made longer until nothing in the header or the module has it, and
+   * then claimed. Every name that starts with `nish_` is the runtime's, however
+   * long, so one made from a struct called that starts with `_` instead.
+   */
+  unusedClassName(base: string): string {
+    const name = base.startsWith("nish_") ? `_${base}` : base
+    if (isIdent(name) && (this.takenNames.has(name) || this.nameWhy(name).length > 0)) {
+      return this.unusedClassName(`${name}_`)
+    }
+    this.classNames.add(name)
+    return name
   }
 
   /** Notes that struct `index` stays a `CPtr`, with the first reason found. */
@@ -4920,6 +6007,18 @@ export class Importer {
   /** The struct a pointer of type `t` points to, or -1. */
   pointee(t: CType): i32 {
     return t.base === BASE_RECORD && t.pointers > 0 ? this.recordOf(t.tag) : -1
+  }
+
+  /** Keeps what the field `m` of `r` points to a `CPtr`, and marks it in `named`. */
+  keepFieldCPtr(named: boolean[], r: CRecord, m: CMember): void {
+    const index = this.pointee(this.resolve(m.type))
+    if (index >= 0 && index < named.length) {
+      named[index] = true
+    }
+    this.keepCPtr(
+      index,
+      `the field \`${m.name}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
+    )
   }
 
   /**
@@ -4945,7 +6044,7 @@ export class Importer {
       named.push(false)
     }
     for (const f of this.funcs) {
-      if (!this.isSelected(f) || isNameReserved(f.name) || isOutName(f.name)) {
+      if (!this.isSelected(f) || isTopReserved(f.name)) {
         continue
       }
       const decl = this.functionDecl(f, true)
@@ -4991,8 +6090,7 @@ export class Importer {
     for (const v of this.vars) {
       if (
         !this.selected(v.name, v.inHeader) ||
-        isNameReserved(v.name) ||
-        isOutName(v.name) ||
+        isTopReserved(v.name) ||
         this.variableDecl(v).startsWith("!")
       ) {
         continue
@@ -5018,15 +6116,16 @@ export class Importer {
       if (!r.inHeader || !r.complete || !this.fits(i)) {
         continue
       }
-      for (let j = 0; j < r.fieldTypes.length && j < r.fieldNames.length; j++) {
-        const index = this.pointee(this.resolve(r.fieldTypes[j]))
-        if (index >= 0 && index < named.length) {
-          named[index] = true
+      for (const m of r.members) {
+        const tagged = m.tagged
+        if (m.left.length === 0) {
+          this.keepFieldCPtr(named, r, m)
         }
-        this.keepCPtr(
-          index,
-          `the field \`${r.fieldNames[j]}\` of \`${r.key}\` points to it, and a field holds only a \`CPtr\``
-        )
+        if (tagged !== null) {
+          for (const v of tagged.variants) {
+            this.keepFieldCPtr(named, r, v.member)
+          }
+        }
       }
     }
     for (let i = 0; i < this.records.length && i < named.length && i < returned.length; i++) {
@@ -5254,7 +6353,7 @@ export class Importer {
     if (r.nameClash.length > 0) {
       return r.nameClash
     }
-    if (r.inHeader && r.complete && !r.isUnion && r.className.length > 0) {
+    if (r.inHeader && r.complete && r.className.length > 0) {
       // `decideNames` gave it the name.
       return ""
     }
@@ -5604,7 +6703,7 @@ export class Importer {
         this.pendingLayout = false
         this.sawPlainChar = false
         let decl = this.functionDecl(f, true)
-        if (!decl.startsWith("!") && (isNameReserved(f.name) || isOutName(f.name))) {
+        if (!decl.startsWith("!") && isTopReserved(f.name)) {
           decl = "!its name is a word or type Nish reserves"
         }
         if (decl.startsWith("!")) {
@@ -5672,6 +6771,10 @@ export class Importer {
       if (r.handle >= 0) {
         continue
       }
+      if (r.nameless && r.tagField.length > 0) {
+        // The struct around it has its members, as interfaces.
+        continue
+      }
       if (r.inHeader && r.complete && r.className.length > 0) {
         if (this.fits(i)) {
           this.sawPlainChar = false
@@ -5679,6 +6782,20 @@ export class Importer {
           plainChar = plainChar || this.sawPlainChar
           names.set(r.className, owners.length)
           owners.push(`the struct \`${r.key}\``)
+          for (const m of r.members) {
+            if (m.left.length > 0) {
+              report.push(reportLine(`${r.key}.${m.name}`, `left out of the class: ${m.left}`))
+              reportLines.push(r.line)
+            }
+            const tagged = m.tagged
+            if (tagged !== null) {
+              for (let k = 0; k < tagged.lostNames.length && k < tagged.lostWhys.length; k++) {
+                const lost = `${r.key}.${m.name}.${tagged.lostNames[k]}`
+                report.push(reportLine(lost, `left out of the class: ${tagged.lostWhys[k]}`))
+                reportLines.push(r.line)
+              }
+            }
+          }
         } else {
           report.push(reportLine(r.key, r.why))
           reportLines.push(r.line)

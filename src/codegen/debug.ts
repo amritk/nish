@@ -65,8 +65,9 @@ import { internalErrorFor } from "../support/ice"
 import { IRFunction, IRModule, paramSuffix } from "./ir"
 import { StringMap } from "../support/map"
 import { Node } from "../syntax/nodes"
-import { CheckedProgram, EnumInfo, FunctionSig, StructInfo } from "../checker/program"
+import { CheckedProgram, EnumInfo, FieldInfo, FunctionSig, StructInfo } from "../checker/program"
 import { ResultLayout, resultLayout } from "../checker/result"
+import { fieldWidth } from "../checker/structs"
 import { StringBuilder } from "../support/strings"
 import { Local } from "../checker/symbols"
 import {
@@ -456,6 +457,14 @@ export class DebugInfo {
     )
   }
 
+  /** The member of a C bitfield, whose size and offset are in bits of the struct (`CBits`). */
+  bitMember(name: string, scope: string, type: string, field: FieldInfo, file: string, line: i32): string {
+    const offset = field.offset * 8 + field.bitOffset
+    return this.module.addMetadata(
+      `!DIDerivedType(tag: DW_TAG_member, name: ${quote(name)}, scope: ${scope}, file: ${file}, line: ${line}, baseType: ${type}, size: ${field.bitWidth}, offset: ${offset}, flags: DIFlagBitField)`
+    )
+  }
+
   /** One `DW_TAG_member`; an empty `file` is a member with no declaration to point at. */
   member(
     name: string,
@@ -507,6 +516,12 @@ export class DebugInfo {
         )
         continue
       }
+      if (f.tagged.length > 0) {
+        // WP99 S6: C's union, whose members all start where it does.
+        const bits = fieldWidth(this.table, f, this.pointerBits / 8) * 8
+        members.push(this.member(f.name, ref, this.cUnionType(f, bits, file), bits, f.offset * 8, file, line))
+        continue
+      }
       if (f.cLength >= 0) {
         // WP66 S4: C's `T name[N]` inline, where `f.type` is the element `T`.
         const bits = bitsOfIn(this.table, f.type) * f.cLength
@@ -524,6 +539,10 @@ export class DebugInfo {
         continue
       }
       const base = this.typeRef(f.type)
+      if (f.bitWidth >= 0) {
+        members.push(this.bitMember(f.name, ref, base, f, file, line))
+        continue
+      }
       members.push(this.member(f.name, ref, base, this.memberBits(f.type), f.offset * 8, file, line))
     }
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
@@ -632,6 +651,28 @@ export class DebugInfo {
     this.module.setMetadata(
       ref,
       `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(name)}, file: ${this.file}, size: 192, align: 64, elements: ${elements})`
+    )
+    return ref
+  }
+
+  /**
+   * The union of a C tagged union's members, each of which starts at its first
+   * bit. They are C's own members, which the debugger reads in place, and not
+   * the Nish objects a read copies them into.
+   */
+  cUnionType(field: FieldInfo, bits: i32, file: string): string {
+    const ref = this.module.reserveMetadata()
+    const members: string[] = []
+    for (const payload of field.tagged) {
+      const nested = payload.nested
+      const width = nested !== null ? nested.size * 8 : this.memberBits(payload.type)
+      const type = nested !== null ? this.byValue(nested) : this.typeRef(payload.type)
+      members.push(this.member(payload.name, ref, type, width, 0, file, 0))
+    }
+    const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_union_type, name: ${quote(field.name)}, file: ${file}, size: ${bits}, elements: ${elements})`
     )
     return ref
   }
