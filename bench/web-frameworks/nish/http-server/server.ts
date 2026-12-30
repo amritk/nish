@@ -220,7 +220,11 @@ export class EntryServer {
       return false
     }
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
     return true
   }

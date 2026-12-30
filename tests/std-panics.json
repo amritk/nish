@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 263,
+  "total": 223,
   "explicit": {
-    "kept": 142,
+    "kept": 104,
     "toFix": 0
   },
   "modules": {
@@ -38,10 +38,6 @@
     },
     "std/net/http-compress.ts": {
       "fault": 1
-    },
-    "std/net/http-server.ts": {
-      "array-length": 2,
-      "panic": 38
     },
     "std/net/http3-server.ts": {
       "fault": 1
@@ -177,96 +173,6 @@
       "module": "std/net/grpc.ts",
       "function": "GrpcServer.held",
       "reason": "the request must be one open or call read; next, begin, send and finish each document the panic on a request neither read"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.checkHttp1",
-      "reason": "config caps within limits.maxHead/maxFields, slots at least 1 and at most 1048576 over both HTTP/1.1 listeners; static listener configuration contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.checkHttp2",
-      "reason": "maxHeaderListSize within limits.maxHead, no extended CONNECT, slots at least 1; static listener configuration contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.end",
-      "reason": "response must be started and the declared body length fully written; the caller controls its own response framing"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.field",
-      "reason": "field requires a request taken and not yet answered, and at most HANDLER_MAX_ADDED fields per answer; a caller sequencing contract and a static cap"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.clearHttp2",
-      "reason": "an h2c listener, by listenH2c or listenHttp1's h2c, may be configured only once; the caller controls its setup sequence statically"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.listenHttp1",
-      "reason": "one HTTP/1.1 listener only, config caps within limits.maxHead/maxFields, slots at least 1; all static setup contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.listenHttp1Tls",
-      "reason": "an HTTP/1.1 over TLS listener may be configured only once; the caller controls its setup sequence"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.listenHttp2Tls",
-      "reason": "an HTTP/2 over TLS listener may be configured only once; the caller controls its setup sequence"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.listenHttp3",
-      "reason": "single HTTP/3 listener, field section size within maxHead, no webtransport sessions, slots at least 1; static configuration contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.own",
-      "reason": "the request must belong to this server; passing another server's request is a caller bug"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.sendJson",
-      "reason": "a json() value must have been begun before sendJson; a static call-order contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.take",
-      "reason": "take may be called only when ready() is true; the caller checks ready() first"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.wait",
-      "reason": "TLS or QUIC listeners must use waitSigned instead of wait; a static API-choice contract"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.write",
-      "reason": "response must be started, window inside buf, and bytes within the declared length; all caller-controlled preconditions"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.consume",
-      "reason": "the request must be the program's and n within its bodyLength; a caller sequencing contract and a window the caller owns"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.constructor",
-      "reason": "a limit out of range or a failed pollCreate, which the constructor's doc states it panics on; openHttpServer answers both as an Err"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.start",
-      "reason": "the request must be taken and unanswered, the status 200 to 599, the body length HTTP1_CHUNKED or more, and as many names as values; a caller sequencing contract like end and field (fields a carrier refuses are answered 500, HTTPSRV-40)"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.trailers",
-      "reason": "trailers follow a started response whose body is as long as it declared; a caller sequencing contract like end (a client's version, or a head that declared 0 on HTTP/2, ends the response without them, HTTPSRV-42 and HTTPSRV-44; fields the carrier refuses reset the stream, HTTPSRV-40)"
     },
     {
       "module": "std/net/postgres-async.ts",
@@ -636,9 +542,6 @@
       "httpContentEncoding": 1,
       "httpSegments": 1
     },
-    "std/net/http-server.ts": {
-      "HttpServer.watch": 1
-    },
     "std/net/http1-codec.ts": {
       "http1Chunk": 1,
       "Http1Parser.feed": 1,
@@ -680,7 +583,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 233,
+    "total": 189,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -692,7 +595,7 @@
         "panic": 2
       },
       "std/crypto/base64url.ts": {
-        "panic": 7
+        "panic": 5
       },
       "std/net/buffer-pool.ts": {
         "panic": 1
@@ -700,13 +603,6 @@
       "std/net/grpc.ts": {
         "overflow": 2,
         "panic": 5
-      },
-      "std/net/http-server.ts": {
-        "array-length": 2,
-        "panic": 38
-      },
-      "std/net/http1-server.ts": {
-        "fault": 2
       },
       "std/net/oidc.ts": {
         "overflow": 3,

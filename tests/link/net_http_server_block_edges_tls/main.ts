@@ -27,7 +27,11 @@ const overTls = (t: Suite, rig: Rig, key: Secret<u8[]>, edge: i32): void => {
   for (let turn: i32 = 0; turn < TURNS && !h.ready(); turn++) {
     h.waitSigned(1, key)
   }
-  const r: HttpServerRequest = h.take()
+  const r: HttpServerRequest | null = h.take()
+  if (r === null) {
+    t.ok("HTTP/1.1 over TLS: a request", false)
+    return
+  }
   h.start(r, 200, names(), values(), HTTP1_CHUNKED)
   const total: i32 = fill(h, r, edge)
   h.end(r)

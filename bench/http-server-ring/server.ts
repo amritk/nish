@@ -140,7 +140,10 @@ export const main = (): i32 => {
   while (true) {
     server.wait(WAIT_MS)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.route === BASELINE || r.route === UPLOAD) {
         const a: i32 = decimal(value, r.query("a", value))
         const b: i32 = decimal(value, r.query("b", value))

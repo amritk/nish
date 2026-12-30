@@ -19,9 +19,6 @@
 // sender's id (bytes 1 to 4) as the client wrote it, so a client can post
 // under any id, and it reads no `Origin` header, so any page open in a
 // browser on this machine can connect to `/ws`. It listens on 127.0.0.1 only.
-// `HttpServer` panics on a misused request (one answered twice, say), so
-// the build relaxes the examples' no-panic default.
-// smoke: args --allow-panics
 // smoke: skip a server: it waits for connections (node tests/run.js game-net-chat runs it)
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { readSignal, signalFd } from "nish:process"
@@ -200,7 +197,10 @@ export const main = (): i32 => {
   while (running) {
     server.wait(TURN_MS)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.socket) {
         serve(server, players, r)
       } else {

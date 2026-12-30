@@ -49,7 +49,10 @@ export const main = (): i32 => {
   while (answered < args.requests) {
     server.wait(WAIT_MS)
     while (server.ready() && answered < args.requests) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       answered += 1
       let s: i32 = HANDLER_NEXT
       if (args.steps) {

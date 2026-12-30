@@ -133,7 +133,7 @@ import {
   Router,
   routerDecode,
 } from "nish/net/router"
-import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
+import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, tryPercentDecode } from "nish/net/url"
 import {
   NET_LISTEN_RING,
   pollAdd,
@@ -3317,7 +3317,7 @@ const handlerFormIs = (bytes: u8[], start: i32, end: i32, name: string): boolean
  * route parameter's does.
  */
 const handlerFormDecode = (bytes: u8[], start: i32, len: i32, out: u8[]): i32 => {
-  const length: i32 = percentDecode(
+  const length: i32 = tryPercentDecode(
     bytes,
     start,
     len,

@@ -162,7 +162,10 @@ const serve = (batched: boolean): i32 => {
   while (answered < CLIENTS && monotonicNanos() < deadline) {
     server.wait(50)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.route === ROOT) {
         server.empty(r, 200)
         answered += 1
@@ -248,8 +251,8 @@ const queued = (): i32 => {
   while (monotonicNanos() < settle) {
     server.wait(0)
   }
-  const one: HttpServerRequest = server.take()
-  if (one.route === ROOT) {
+  const one: HttpServerRequest | null = server.take()
+  if (one !== null && one.route === ROOT) {
     server.empty(one, 200)
   } else {
     server.refuse(one)

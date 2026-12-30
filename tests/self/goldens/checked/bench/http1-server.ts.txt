@@ -7882,7 +7882,7 @@ import routerDecode from "nish/net/router" -> function @nish.routerDecode
 import URL_DECODE_ALLOW_NUL from "nish/net/url" -> const URL_DECODE_ALLOW_NUL
 import URL_DECODE_ERR_SPACE from "nish/net/url" -> const URL_DECODE_ERR_SPACE
 import URL_DECODE_FORM from "nish/net/url" -> const URL_DECODE_FORM
-import percentDecode from "nish/net/url" -> function @nish.percentDecode
+import tryPercentDecode from "nish/net/url" -> function @nish.tryPercentDecode
 import NET_LISTEN_RING from "nish:net" -> builtin NET_LISTEN_RING
 import pollAdd from "nish:net" -> builtin pollAdd
 import pollCreate from "nish:net" -> builtin pollCreate
@@ -8377,7 +8377,7 @@ function HttpRequest.paramFault(this: HttpRequest, k: i32): string -> @nish.Http
   pointer this: size=168 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpRequest.query(this: HttpRequest, name: string, out: u8[]): i32 -> @nish.HttpRequest.query [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpRequest.queryScan
   escaping: name
   calls: nish.HttpRequest.queryScan
@@ -8386,7 +8386,7 @@ function HttpRequest.query(this: HttpRequest, name: string, out: u8[]): i32 -> @
   stackSites=0 stackLocals=0
   callee +0:12 HttpRequest.queryScan -> @nish.HttpRequest.queryScan
 function HttpRequest.hasQuery(this: HttpRequest, name: string): boolean -> @nish.HttpRequest.hasQuery [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpRequest.queryIndex
   escaping: name
   calls: nish.HttpRequest.queryIndex
@@ -8394,7 +8394,7 @@ function HttpRequest.hasQuery(this: HttpRequest, name: string): boolean -> @nish
   stackSites=0 stackLocals=0
   callee +0:12 HttpRequest.queryIndex -> @nish.HttpRequest.queryIndex
 function HttpRequest.queryIndex(this: HttpRequest, name: string): i32 -> @nish.HttpRequest.queryIndex [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpRequest.queryScan
   escaping: name
   calls: nish.HttpRequest.queryScan
@@ -8402,7 +8402,7 @@ function HttpRequest.queryIndex(this: HttpRequest, name: string): i32 -> @nish.H
   stackSites=0 stackLocals=0
   callee +0:12 HttpRequest.queryScan -> @nish.HttpRequest.queryScan
 function HttpRequest.queryScan(this: HttpRequest, name: string, out: u8[], decode: boolean): i32 -> @nish.HttpRequest.queryScan [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: name
   calls: nish.handlerFormDecode nish.handlerFormIs
@@ -9789,15 +9789,15 @@ function handlerFormIs(bytes: u8[], start: i32, end: i32, name: string): boolean
   local +5:11 packed: i32 (const)
   callee +5:25 handlerFormByte -> @nish.handlerFormByte
 function handlerFormDecode(bytes: u8[], start: i32, len: i32, out: u8[]): i32 -> @nish.handlerFormDecode
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.percentDecode
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tryPercentDecode
   escaping: len start
-  calls: nish.percentDecode
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.percentDecode#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.percentDecode#3
+  calls: nish.tryPercentDecode
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryPercentDecode#3
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
-  callee +0:23 percentDecode -> @nish.percentDecode
+  callee +0:23 tryPercentDecode -> @nish.tryPercentDecode
 function handlerWithAdded(byLength: u8[][][], given: u8[][], added: u8[][], count: i32): u8[][] -> @nish.handlerWithAdded
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

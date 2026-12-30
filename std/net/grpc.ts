@@ -13,6 +13,9 @@
  *     // ... after server.wait(...):
  *     while (server.ready()) {
  *       const r = server.take();
+ *       if (r === null) {
+ *         break;
+ *       }
  *       if (r.route === getSum && grpc.call(r) === GRPC_CALL) {
  *         const msg = new ProtoReader(r.body, grpc.messageStart(r), grpc.messageEnd(r));
  *         // ... decode, compute, encode the reply into w ...
