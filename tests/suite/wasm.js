@@ -9,6 +9,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import zlib from "node:zlib"
 import { createRequire } from "node:module"
+import { tsUnder } from "../self/corpus.js"
 import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -165,11 +166,8 @@ export const nishRunnerSections = () => {
   // program that opens a file under the first directory passes here and fails in
   // CI's `runner` job, which runs on the Release PR alone.
   if (dealtHere("nishRunner")) {
-    const sources = ["cases", "link"].flatMap((dir) =>
-      fs
-        .readdirSync(path.join(root, "tests", dir), { recursive: true })
-        .filter((file) => file.endsWith(".ts"))
-        .map((file) => path.join("tests", dir, file))
+    const sources = [path.join("tests", "cases"), path.join("tests", "link")].flatMap((dir) =>
+      tsUnder(path.join(root, dir)).map((file) => path.join(dir, file))
     )
     const named = sources.flatMap((file) =>
       fs
@@ -7791,22 +7789,7 @@ export const run = (x: i32): i32 => {
       const typed = typeCheckProject(config, root)
       check("page-frame: a page type-checks against runtime/page-frame.d.ts", typed.ok, typed.output)
 
-      // The package ships both files, under the export a page imports.
-      const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-        cwd: root,
-        encoding: "utf8",
-      })
-      let packed = []
-      try {
-        packed = JSON.parse(pack.stdout)[0].files.map((f) => f.path)
-      } catch {
-        packed = []
-      }
-      check(
-        "page-frame: npm pack ships runtime/page-frame.mjs and runtime/page-frame.d.ts",
-        packed.includes("runtime/page-frame.mjs") && packed.includes("runtime/page-frame.d.ts"),
-        shown(pack)
-      )
+      // The export a page imports. tests/suite/release.js holds the package to shipping both files.
       const exported = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).exports[
         "./page/frame"
       ]
@@ -8028,43 +8011,7 @@ export const run = (x: i32): i32 => {
       const typed = typeCheckProject(config, root)
       check("game-page: a page type-checks against runtime/page-game.d.ts", typed.ok, typed.output)
 
-      // The package ships both files, under the export a page imports.
-      const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-        cwd: root,
-        encoding: "utf8",
-      })
-      let packed = []
-      try {
-        packed = JSON.parse(pack.stdout)[0].files.map((f) => f.path)
-      } catch {
-        packed = []
-      }
-      // ... and what examples/game-starter/build.mjs reads from the installed package.
-      const shipped = [
-        "runtime/page-game.mjs",
-        "runtime/page-game.d.ts",
-        "runtime/page-frame.mjs",
-        "runtime/page-parts.mjs",
-        "runtime/page-parts.d.ts",
-        "runtime/page-socket.mjs",
-        "runtime/page-socket.d.ts",
-        "runtime/page-datagram.mjs",
-        "runtime/page-datagram.d.ts",
-        "runtime/page-fetch.mjs",
-        "runtime/page-fetch.d.ts",
-        "runtime/page-device.mjs",
-        "runtime/page-device.d.ts",
-        "runtime/page-save.mjs",
-        "runtime/page-save.d.ts",
-        "runtime/page.mjs",
-        "runtime/runtime-wasm.c",
-        "scripts/build.sh",
-      ]
-      check(
-        "game-page: npm pack ships nish/page/game, its imports and what build.mjs links with",
-        shipped.every((f) => packed.includes(f)),
-        `missing: ${shipped.filter((f) => !packed.includes(f)).join(", ")}\n${shown(pack)}`
-      )
+      // The export a page imports. tests/suite/release.js holds the package to shipping its files.
       const exported = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).exports[
         "./page/game"
       ]
