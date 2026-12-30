@@ -28,18 +28,18 @@ workflow's comments point at.
 estimated 550 hours), and of the last hundred CI runs on `main` 80 had been
 cancelled by the next merge before they answered.
 
-**What that costs.** A pull request's own run tests its head merged with
-`main` as `main` stood when the run began, so two pull requests each green
-that way can be red together: the self-goldens and the `.ll` they share move
-without a textual conflict (#549 after #547). Nothing tests `main` between
-the merges, so the next pull request to run those checks finds it, or else the
-Release PR's run does, and a failure there blocks the release rather than
-development. The same holds for a deferred lane. Merging `main` in (`npm run
-sync-main`, which regenerates `tests/self/goldens/` and the differential
-register and stages them for review) is what keeps the pair from landing, so a
-pull request that changes `src/`, `std/`, `tests/cases/` or a golden does that
-before it merges when a `src/` or `std/` change has landed on `main` since its
-run was created.
+**What that costs.** A pull request's own run tests its head merged with `main`
+as `main` stood when the run began, so two pull requests each green that way can
+be red together: the self-goldens and the `.ll` they share move without a
+textual conflict (#549 after #547). Nothing tests `main` between the merges, so
+the next pull request to run those checks finds it, or else the Release PR's run
+does, and a failure there blocks the release rather than development. The same
+holds for a deferred lane. Merging `main` in (`npm run sync-main`, which
+regenerates `tests/self/goldens/`, the differential register and every other
+generated file that moved, and stages them for review) is what keeps the pair
+from landing, so a pull request that changes `src/`, `std/`, `tests/cases/` or a
+golden does that before it merges when a `src/` or `std/` change has landed on
+`main` since its run was created.
 
 Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
 the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
@@ -483,8 +483,9 @@ whole suite, nine machines and some 140 runner-minutes, unless every file was
 one the suite never reads.
 
 `relatedChecks` in `scripts/ci-scope.mjs` takes the union over the changed
-files. A link program the table selects runs only if it moved, unless the
-`moved` job is off or gave no list:
+files. A link program the table selects runs only if it moved, if it has no key
+to compare, or if it is in the sample a change to `tests/suite/link.js` takes.
+When the `moved` job is off or gave no list, every one selected runs:
 
 | The changed file | What it selects |
 | --- | --- |
@@ -803,19 +804,26 @@ deals the shards again (`dealMoved`):
 | --- | --- |
 | compiles to something else, or has a key on one side only | alone |
 | compiles to the same, and what it links or reads moved | in a shared program where its group has five such, else alone |
-| has no key, and a changed path selects it | alone |
-| has no key, and none does | no |
+| has no key, and the pull request changes `src/`, `std/` or `runtime/` | alone |
+| has no key, and it changes none of them | alone if a changed path selects it, else no |
 | has the base's key | no |
+
+A program has no key when nothing can say that its result is the base's: the
+compiler refuses it, or it reads something the key does not hash. So a change to
+what every program is built with runs them all (`BUILT_WITH` in
+`scripts/ci-scope.mjs`), whether or not a path selects them. `scope` decides it
+from the changed paths and hands it on as `unkeyed`, and only the word `false`
+leaves a program out.
 
 The sections, golden cases and filters stay on the shard `scope` gave them,
 because the steps of `test` go by them. A shard left with nothing is dropped
 (`drop`), and one the programs need is added (`more`). When `scope` chose the
 whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
-every program. A run dealt that way does not check the floor on how many
-functions the `--emit-panics` oracle read (`tests/suite/cases.js`), so the
-Release PR alone does. The names travel as files in the `moved-programs` artifact, which
-`--links @<file>` and `--share @<file>` read, because a job's outputs cannot
-hold them.
+every program. The item that names every golden case checks the floor on how
+many functions the `--emit-panics` oracle read (`tests/suite/cases.js`), and an
+item that names some of them does not. The names travel as files in the
+`moved-programs` artifact, which `--links @<file>` and `--share @<file>` read,
+because a job's outputs cannot hold them.
 
 **What ignores the keys**, so that every program `scope` selected runs:
 
@@ -1364,10 +1372,10 @@ shard's programs ran nowhere.
 ### Two shards on one machine
 
 **Each `test` job runs one shard, and that stays (#3978).** A flag that runs a
-second shard beside the first, and half as many jobs, would be built only if both
-of these held: the total machine time falls by at least 15%, and the longest job
-stays within 20 minutes. The first probably holds. The second does not, so
-neither the flag nor the workflow change was built.
+second shard beside the first, so that nine jobs run 18 shards, would be built
+only if both of these held: the total machine time falls by at least 15%, and
+the longest job stays within 20 minutes. The first probably holds. The second
+does not, so neither the flag nor the workflow change was built.
 
 **The time saved.** Shards 10 and 11 of 18 ran one after the other, then at the
 same time, for three rounds. Round 2 ran them at the same time first. The commit
@@ -1397,10 +1405,15 @@ first, 52557970532 the last), its job took this long:
 | As it is | 15 min | 29 min | 40 min | 31 of 32 |
 | Without any link program | 13 min | 24 min | 34 min | 26 of 32 |
 
-The second row takes the link programs' time out of each job. It is what would
-be left if shard 1 were dealt none of them, and it still counts set-up and a few
-short sections that could move too. So the limit is missed before a second shard
-starts.
+The second row takes the link programs' time out of each job. It still counts
+set-up and a few short sections that could move too. It also leaves out the
+programs only shard 1 can run, at least 28 of them and about 70 s in run
+52537417298, so what would really be left is about a minute more. So the limit is
+missed before a second shard starts.
+
+**Both tables are from before a pull request ran only the link programs that
+moved** (#4420). The decision stands after it: in run 52589207587, with almost no
+link program in shard 1, its job still took 24.7 minutes.
 
 **Shard 1 beside another shard was not measured.** That does not change the
 answer: a second shard on the same machine can only take cores from shard 1, and
@@ -1784,16 +1797,17 @@ on stderr, with the same exit code:
 
 `code` is the stable identifier of the broken rule and the field to key on:
 `message` may improve between releases, the code may not. The registry is
-`src/diagnostics/codes.ts`, **kept by hand**: a new diagnostic takes the next free number
-in its band (`node scripts/gen-diagnostic-codes.mjs` with no flag prints
-them), a number is never moved or reused, and a retired rule keeps its entry so
-its number stays reserved. `--check`, run by `npm test` and by CI, validates
-the format, the bands, the longest-fragment-first order, the pairing, that the
-`NL7xxx`, `NL8xxx` and `NL9xxx` runs have no gaps, and that every code is
-unique. The script generated the registry from stage0's sources until R6 and
-is frozen now. `tests/diagnostic-coverage.js` requires every code to be
-provoked by a program in `tests/wordings/` or explained in
-`tests/wordings/unreachable.txt`.
+`src/diagnostics/codes.ts`, **kept by hand**: a new diagnostic takes the number
+its plan reserves, or else the next free number in its band that no plan
+reserves (`node scripts/gen-diagnostic-codes.mjs` with no flag prints them), a
+number is never moved or reused, and a retired rule keeps its entry so its
+number stays reserved. `--check`, run by `npm test` and by CI, validates the
+format, the bands, the longest-fragment-first order, the pairing, that the
+`NL7xxx`, `NL8xxx` and `NL9xxx` runs have no gaps, that every code is unique,
+and that no plan reserves a code another one does. The script generated the
+registry from stage0's sources until R6 and is frozen now.
+`tests/diagnostic-coverage.js` requires every code to be provoked by a program
+in `tests/wordings/` or explained in `tests/wordings/unreachable.txt`.
 
 The band says which phase refused the program:
 

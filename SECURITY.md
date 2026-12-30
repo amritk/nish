@@ -110,7 +110,7 @@ allocation) on attacker input. Low: hardening and documentation drift.
 The first audit (#363) went over the repository area by area. Each record
 says what was checked, how, what was found, its severity and what became of
 it, and names the test that pins each property. The index lists every
-area's record, its counts and every finding still open:
+area's record and every finding still open:
 **[`docs/security/README.md`](docs/security/README.md)**. A new
 attacker-facing module lands with its record, and
 `node scripts/security-scope.mjs` (run by CI) refuses a `std/net`,

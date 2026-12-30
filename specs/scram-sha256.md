@@ -45,14 +45,6 @@ from a command that `spec check --run-sources` runs:
   literal, so the printed text never equals a hex or byte-array Expected.
 - S4, the refusal this profile adds in {{refused-count}}.
 
-The iteration counts 4096 (S1) and 0 (S4) carry no label. vector 0.7.0
-checks a labelled argument of a command-sourced or cross-referenced vector
-against this profile's own Test Vectors section. There `i` is printed more
-than once, since S2's and S3's AuthMessage holds `i=4096`, and with
-"pencil" on the same rows vector refuses: "nothing pairs a printed string
-with one of several labelled values". The integer is left bare, and
-`spec check` warns that it has no label to find it by.
-
 The arguments are the exchange's: the password 'pencil', the salt the server
 sends as `s=W22ZaJ0SNY7soEsUEjb6gQ==` (the 16 bytes `[5b 6d 99 68 9d 12 35 8e
 ec a0 4b 14 12 36 fa 81]`), the iteration count 4096, and the AuthMessage
@@ -175,7 +167,7 @@ no vector here tests them; the module's security record does.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
-| S1 | `scramSha256SaltedPassword("pencil", [5b 6d 99 68 9d 12 35 8e ec a0 4b 14 12 36 fa 81], 4096)` | `[c4 a4 95 10 32 3a b4 f9 52 ca c1 fa 99 44 19 39 e7 8e a7 4d 6b e8 1d df 70 96 e8 75 13 dc 61 5d]` | R-SHA256, R-SALTED, R-HI | `python3 -c 'import base64, hashlib; print(hashlib.pbkdf2_hmac("sha256", b"pencil", base64.b64decode("W22ZaJ0SNY7soEsUEjb6gQ=="), 4096).hex())'` | RFC 7677 §3: SaltedPassword for 'pencil' under the exchange's salt and count |
+| S1 | `scramSha256SaltedPassword("pencil", [5b 6d 99 68 9d 12 35 8e ec a0 4b 14 12 36 fa 81], i = 4096)` | `[c4 a4 95 10 32 3a b4 f9 52 ca c1 fa 99 44 19 39 e7 8e a7 4d 6b e8 1d df 70 96 e8 75 13 dc 61 5d]` | R-SHA256, R-SALTED, R-HI | `python3 -c 'import base64, hashlib; print(hashlib.pbkdf2_hmac("sha256", b"pencil", base64.b64decode("W22ZaJ0SNY7soEsUEjb6gQ=="), 4096).hex())'` | RFC 7677 §3: SaltedPassword for 'pencil' under the exchange's salt and count |
 | S2 | `scramSha256ClientProof([c4 a4 95 10 32 3a b4 f9 52 ca c1 fa 99 44 19 39 e7 8e a7 4d 6b e8 1d df 70 96 e8 75 13 dc 61 5d], "n=user,r=rOprNGfwEbeRWgbNEkqO,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096,c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0")` | `[74 7c db 65 aa 56 22 4e 23 52 13 7e 52 d7 bd ca d6 a0 f7 38 df 30 78 2c aa 69 a2 cf b0 27 75 54]` | R-SHA256, R-CLIENT-KEY, R-PROOF | `python3 -c 'import base64; print(base64.b64decode("dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ=").hex())'` | RFC 7677 §3: the client-final message's p= |
 | S3 | `scramSha256ServerSignature([c4 a4 95 10 32 3a b4 f9 52 ca c1 fa 99 44 19 39 e7 8e a7 4d 6b e8 1d df 70 96 e8 75 13 dc 61 5d], "n=user,r=rOprNGfwEbeRWgbNEkqO,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096,c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0")` | `[ea ba e2 4d 10 62 db 75 a9 45 1f f0 b6 ea 7e 98 c8 54 65 49 ff 74 1e 67 2d 32 51 b2 39 7d e4 6e]` | R-SHA256, R-SERVER-SIG | `python3 -c 'import base64; print(base64.b64decode("6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=").hex())'` | RFC 7677 §3: the server-final message's v= |
-| S4 | `scramSha256SaltedPassword("pencil", [5b 6d 99 68 9d 12 35 8e ec a0 4b 14 12 36 fa 81], 0)` | `null` | R-COUNT | {{refused-count}} | an iteration count of 0 is null |
+| S4 | `scramSha256SaltedPassword("pencil", [5b 6d 99 68 9d 12 35 8e ec a0 4b 14 12 36 fa 81], i = 0)` | `null` | R-COUNT | {{refused-count}} | an iteration count of 0 is null |

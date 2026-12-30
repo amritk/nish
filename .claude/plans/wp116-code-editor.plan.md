@@ -252,7 +252,7 @@ S1, S2 and S3 need no open stage of another plan. S2 and S3 are plain modules wi
 Nothing blocks this stage. It uses what `nish/ui` has today: the CPU painter, `std/ui/text.ts` and `std/gfx/touch.ts`.
 
 - **The page** is `https://playground.nishlang.com/phone-test/`. Nothing links to it, and it carries `<meta name="robots" content="noindex">`. The site deploys from `main` only, with no preview addresses, so this is how the owner reaches it from a phone. `playground/build.mjs` compiles `playground/phone-test/main.ts` with `build/nish --target wasm32` and `scripts/build.sh --profile wasm-host`, as `examples/gfx/demos/build.mjs` builds a page, and bundles the page script.
-- **The font** is a subset of JetBrains Mono (OFL-1.1): ASCII, Latin-1, arrows and box-drawing characters, made the way `tests/fonts/README.md` describes, with its licence file and a row in `THIRD_PARTY_NOTICES.md`. It is `playground/fonts/mono-subset.ttf`, with a README beside it that records the exact commands. S4's example and S9's page read it from there. It stays under `playground/` because `.github/workflows/playground.yml` already watches that folder.
+- **The font** is a subset of Cousine 1.21 (Apache-2.0): ASCII, Latin-1, 7 arrows and 40 box-drawing characters, made the way `tests/fonts/README.md` describes, with its licence file and a row in `THIRD_PARTY_NOTICES.md`. It is `playground/fonts/mono-subset.ttf`, with a README beside it that records the exact commands. S4's example and S9's page read it from there. It stays under `playground/` because `.github/workflows/playground.yml` already watches that folder.
 - **The mirror,** `playground/phone-test/mirror.mjs`, is a module of its own with no drawing in it, because S5 moves it into the runtime.
   - The `<textarea>` is transparent, sits at the cursor's line and has a font size of at least 16 px, or iPhone zooms the page. It sets `autocapitalize`, `autocorrect` and `autocomplete` to off and `spellcheck` to false.
   - It holds whole lines round the cursor, at most 2 KB, so Backspace at a line's start and the keyboard's own space bar drag have text to work on.
@@ -478,7 +478,7 @@ If the live page breaks for visitors, the change is one revert.
 - **It goes ahead of everything else in the queue.** Asked 2026-12-27.
 - **A browser without WebGPU gets a plain text box** that still writes, runs and shares programs. Asked 2026-12-27: that, a WebGL 2 fallback for `nish/ui` only as one more stage, or a message. The owner chose the text box now and WebGL as a possible follow-up. `nish/gfx` stays WebGPU only ([#3795](https://github.com/amritk/nish/issues/3795)).
 - **Assumed:** S2 and S3 go ahead while the first phone test waits, because they hold no phone code and a desktop editor needs them too.
-- **Assumed:** the font is a subset of JetBrains Mono.
+- **The font** is a subset of Cousine 1.21, which is under Apache-2.0. The plan assumed JetBrains Mono, whose licence (OFL-1.1) `.claude/licensing.md` does not allow. The owner chose to replace the font on 2026-12-29 ([#4417](https://github.com/amritk/nish/issues/4417)).
 - **Assumed:** English only for the editor's own words, one file, one cursor.
 - **If WP92's stages are not done:** S4 waits for them. This plan does not build its own scrolling, focus or painter.
 - **If our editor misses a limit in Acceptance 5 or 6:** S9 stays open and the owner is told the numbers. CodeMirror stays.

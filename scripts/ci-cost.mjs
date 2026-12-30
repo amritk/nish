@@ -22,8 +22,9 @@
  * counts back from then however often it is resumed, so what is asked for later
  * is about the same runs and merges as what the file has. A list is recorded
  * when all its pages are there and agree with their count, so no list is half
- * old and half new. A run that was still going stays so in the file. Another
- * period, or a later week, needs another file.
+ * old and half new. A run that was still going stays so in the file. Its jobs
+ * are read a little after the run itself, so its minutes can hold a job that
+ * ended in between. Another period, or a later week, needs another file.
  *
  * **Why it refuses instead of estimating.** A low number looks like a good
  * week. `gh api --paginate` can stop after a page without an error, and a query
@@ -577,7 +578,12 @@ if (options.record !== undefined && options.replay !== undefined) {
 /** The recording that is resumed or replayed, or undefined when this run starts one or needs none. */
 const openRecording = () => {
   const file = options.replay ?? options.record
-  if (file === undefined || (options.record !== undefined && !fs.existsSync(file))) {
+  if (file === undefined) {
+    return undefined
+  }
+  // A `--record` file that is empty is one to start, like one that is not there:
+  // `mktemp` makes it, and so does a run stopped before its first line.
+  if (options.record !== undefined && (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) === 0) {
     return undefined
   }
   try {

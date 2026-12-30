@@ -166,13 +166,16 @@ only.
 
 | Id | Severity | File | What is left | Follow-up |
 | --- | --- | --- | --- | --- |
+| CG-15 | High | `src/checker/arrays.ts` (`collectMutations`) | A method that pushes to `this.ps`, or a call handed an object that holds the array, is not taken as a mutation of it, so an element reference can be held across one | — |
 | CAPS-19 | Medium | `src/capabilities/capabilities.ts` (`refuseNarrowGrants`), the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox` | — |
 | PKI-17 | Medium | `std/crypto/pki.ts` | Revocation is not checked: no CRL, OCSP or stapled response is read, so a revoked certificate chains until it expires | — |
 | REGEX-9 | Medium | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; the time goes to iterating every match (REGEX-4), not to one search | — |
 | SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | The expression depth limit is checked on each expression as written; one SQLite builds out of several is not bounded and can overflow the stack, which ends a native process and can corrupt a wasi module's memory | — |
 | HTTPSRV-38 | Medium | `std/net/http-server.ts` (`h3Expire`) | An HTTP/3 response waiting for its client's window has no deadline but QUIC's `maxIdleTimeout`, so it holds its request until the connection ends | — |
+| ASYNC-22 | Medium | `runtime/runtime-async.c` (`nish_async_wait_fd`, `_WIN32`) | On Windows a wait registers the program's socket number itself, so a socket closed under a wait and a new one given the same number share that wait. Untested | — |
+| PIC-2 | Medium | `runtime/page-gfx-picture.mjs` (`loaded`) | A picture's size is known only after the browser has decoded it, so a small file that claims a large picture costs the browser that memory before it is refused | — |
+| JSON-32 | Medium | `std/json-schema.ts` (`unique`, `equals`) | `validate` takes memory that stays until the program or an enclosing scope ends, and a call of it is refused inside a `using` arena block | — |
 | HC-1 | Low | `std/net/http1-client-codec.ts` (`http1ClientFieldLine`) | In the default strings mode each response's fields and reason are kept as strings, about 59 bytes a response of three fields, until the program resets its arena; bounded for each response by `maxHeaderBytes`. Spans mode (`fieldsAsSpans`) allocates nothing per response | Move `fetch.ts` and `websocket.ts` to spans mode |
-| H2C-1 | Low | `std/net/http2-cleartext.ts` | Cleartext by design: no confidentiality or integrity on the path. Serve h2c only behind a TLS-terminating proxy, on loopback or a private network | — |
 | H2CL-1 | Low | `std/net/http2-client.ts` (`expired`) | A response that keeps moving without finishing (a byte of body, an interim head or a PING now and then) passes neither of the connection's deadlines and holds its stream; a deadline on the whole request is the program's or the carrier's. Memory does not grow | — |
 | H2CL-2 | Low | `std/net/http2-client.ts` (`feed`, `gather`, `sendHead`, `frameData`) | The connection's buffers and HPACK table keep the octets last written to them, credentials included, until they are overwritten or the connection is dropped; they hold one program's own exchanges and no key | — |
 | AEAD-4 | Low | `runtime/runtime-aes.c` (`nish_aes_schedule`, `nish_aes_block`, `nish_aes_ctr`, `nish_aes_ghash`) | Each kernel now clears every vector register and caller-saved general register before it returns (`nish_aes_clear`), spills no vector register, and wipes the two stack buffers it owns; tests/run.js reads all three in the `-O2` assembly on x86-64, x86-64-v3 and aarch64. What is left: the `debug` profile's `-O0` stack, a signal frame taken while a kernel runs, and the operating system's saved context, none of which a store or clear in the kernel reaches | — |
@@ -184,7 +187,6 @@ only.
 | NURING-13 | Low | `runtime/runtime-uring.c` (`ur_top_up`), `runtime/runtime-net.c` (`nr_dispatch`) | Accepts stay queued whether or not the program calls `tcpAccept`, so the listen backlog no longer bounds held peers; bounded by the set's slots (NURING-6) | — |
 | TLS-7 | Low | `std/net/tls/client.ts` | TLS 1.2 is spoken only when a program asks for it (`allowTls12`, or fetch's `minTlsVersion`), under the profile of [tls12.md](tls12.md); by default it is refused (`protocol_version`, or `illegal_parameter` for the downgrade sentinel), and TLS 1.1 and below always are; 0-RTT and client resumption are not offered | — |
 | TLS-9 | Low | `std/net/tls/record-client.ts` (`fail`, `pump`) | A handshake that fails within the `receive` that delivered the ServerHello seals its fatal alert in the clear, before the client's handshake write keys are installed | — |
-| CT-16 | Low | `tests/run.js` | The check reads `clang -O2` for the baseline CPU and `x86-64-v3` (the one level `--cpu` accepts). CI reads no other level: others were read once, by hand, with `tests/ct-asm-runtime.js`'s `--fixtures` and `--modules-at`. Documented in [`docs/LANGUAGE.md`](../reference/language/builtins.md#constant-time-ctselect-and-cteq) | — |
 | JSON-2 | Low | `std/json-tokenizer.ts` (`reset`, `JsonTokEnd`) | A window ending within 64 bytes of 2^31 − 1 is refused so that no offset can overflow; no test reaches it, since it takes a 2 GiB array | — |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | — |
 | SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record (the header length at most the record's, and the 8-byte load only for a record of at least 8 bytes) are read from the code only; no check fails without either | — |
@@ -235,6 +237,98 @@ only.
 | HV-2 | Low | `runtime/page-device.mjs` (`ask`, `onTap`) | No real share sheet was opened and no phone was vibrated: a stand-in pins the page half in CI, and a tap was run by hand in Chromium alone | — |
 | SV-3 | Low | `std/host/save.ts` (`storeSave`) | A save is not flushed to the disk, so a power cut soon after a write can lose it and the one it replaced, and a crash halfway through a write leaves one temporary file behind | — |
 | SV-4 | Low | `std/host/save-place.ts` (`saveFolders`) | No save was written on macOS: its folder is pinned as text alone. On Windows itself CI runs a few writes, and not the rest of the desktop checks | — |
+| ASYNC-2 | Low | `runtime/runtime-async.c` (`nish_async_done`) | A task's generation is 32 bits, so a wait that stays pending while its node is reused 2^32 - 1 times resumes the wrong task | — |
+| ASYNC-9 | Low | `runtime/runtime-async.c` (`nish_async_wait_fd`) | Two tasks that wait on one descriptor are both woken by one byte, and the second's blocking read stops the thread | — |
+| ASYNC-23 | Low | `runtime/runtime-async.c` (`nish_async_wait_fd`, `_WIN32`) | `WSAPoll` waits on sockets only, so a wait on a file, a pipe or the console answers `false` at once on Windows. Untested | — |
+| COMP-20 | Low | `std/net/http-compress.ts` (`HttpCompressor`) | A `maxLength` past 2,146,664,726 bytes gives an empty output buffer, so the compressor silently declines instead of being refused | — |
+| JWT-1 | Low | `std/crypto/jwt.ts` (`jwtVerifyPublic`) | A caller that keeps its key or its verifier cannot free what a public-key verify allocates | — |
+| JWT-14 | Low | `std/crypto/jwt.ts` (`JwtKey.verifyOnce`) | An application can call `verifyOnce`, which accepts any issuer, subject and `typ` | — |
+| K1-11 | Low | `std/crypto/hkdf.ts` (`hkdfExtractInto`, `hkdfExpandWindow`) | Under `--number-mode f64`, a salt or PRK longer than 2^31 − 1 bytes is keyed as its first 2^31 − 1 bytes. Untested | — |
+| K1-12 | Low | `std/crypto/hmac.ts` (`hmacWipeSha256`) | A `digest` of a wiped `Sha256` answers 32 bytes of zero state where it used to panic | — |
+| MLDSA-5 | Low | `std/crypto/mldsa.ts` (`mldsa65Verify`) | A caller cannot free the memory a call allocates, about 8 KB each | — |
+| MLKEM-4 | Low | `std/crypto/mlkem.ts` | The loops over whole polynomials are constant time by reading only: `ct_asm` checks the arithmetic on one coefficient | — |
+| MLKEM-5 | Low | `std/crypto/mlkem.ts` (`mlkemEncaps`, `mlkemDecapsExposed`, `mlkemKeyGen`) | A caller cannot free the memory a call allocates. Untested | — |
+| MLKEM-6 | Low | `std/crypto/mlkem.ts` (`mlkemEncaps`, `mlkemDecapsExposed`, `mlkemSampleNtt`) | That the data-dependent branches see public data only is read, not checked | — |
+| MLKEM-7 | Low | `std/crypto/mlkem.ts` | Which array each wipe reaches is read, not checked: the `-O2` check counts wipes for each function | — |
+| PKI-R10 | Low | `std/crypto/pki-roots-host.ts` and its platform readers | The bounds of the store readers are untested | — |
+| SHA3-4 | Low | `std/crypto/sha3.ts` (`sha3AbsorbWhole`) | The path for an array over 2^31 − 1 bytes is untested | — |
+| SHA3-6 | Low | `std/crypto/sha3.ts` (`sha3OneShot`) | `shake128` and `shake256` allocate the length the caller asks for, up to 2 GiB. No test asks for a large one | — |
+| SHA3-7 | Low | `std/crypto/sha3.ts` | The sponge around the permutation is constant time by reading only | — |
+| CT-24 | Low | `tests/cases/ct_asm_p256.ts` | Seven P-256 kernels read above the timing threshold twice on one Ice Lake CPU, and no reading has been taken on it since: no verdict | — |
+| DNS-9 | Low | `runtime/runtime-net.c` (`nishdns_config_read`), `std/net/dns-host.windows.ts` | On Windows, a machine whose only DNS servers are IPv6 loads none. That, the 64 KiB cap and a missing `SystemRoot` are untested | — |
+| ERRR-3 | Low | `runtime/runtime-wasm.c` (`nish_chain_buf`) | On `wasm32` a cause chain longer than 4,096 bytes is cut with no line that says so. No test reaches the cut | — |
+| ERRR-4 | Low | `runtime/core/result.mjs` (`Result.expect`) | Under `--emit-ts`, `expect` panics with its message alone, without the error and its causes | — |
+| ERRR-6 | Low | `runtime/runtime-wasm.c` (`nish_chain_escaped`), `runtime/runtime.c` (`nish_panic_chain`) | Three escapes of a cause chain have no check that fails without them | — |
+| HF-2 | Low | `std/net/fetch.ts` (`FetchSyncClient.fetch`) | With `crossOriginRedirects` set, a credential sent under a name of the caller's own (`X-Api-Key`) goes on to the new origin | — |
+| HF-3 | Low | `std/net/fetch.ts` (`FetchSyncClient.fetch`, `send`, `dial`) | What each fetch allocates stays in the arena until the program resets it | — |
+| HF-18 | Low | `std/net/fetch.ts` (`FetchPool`, `httpClientJoinAsync`) | An async fetch through a pool holds descriptors and about 6 KB until the function that made the pool returns, so a process can reach its `ulimit -n` before `maxParked` | — |
+| HF-W1 | Low | `trusting("")` in the Windows section of the tests | Under Wine, the "system roots" check passes whichever roots it reads | — |
+| PIC-1 | Low | `runtime/page-gfx-picture.mjs` (`fetched`) | A load has no time limit, so four servers that stop answering hold every later load | — |
+| GFX-2 | Low | `runtime/gfx/nish-gfx.c` (`nishgfx_adapter_request`, `nishgfx_device_request`, `nishgfx_offscreen_read`) | A request wgpu-native leaves unanswered for 1000 rounds aborts the process. Untested | — |
+| GFX-3 | Low | every call into wgpu-native | Some malformed input makes wgpu-native panic, which aborts; the shim screens the inputs known to | — |
+| GFX-4 | Low | `src/driver/run-cache.ts` (`gfxFingerprint`) | The run cache does not key on the graphics archives' bytes, so one replaced by hand keeps the old binary | — |
+| GFX-5 | Low | `runtime/gfx/nish-gfx.c` (`nishgfx_device_release`) | A buffer, pipeline or pass used after its device is released can fire a callback into freed memory. Untested | — |
+| GFX-6 | Low | `std/gpu/*.ts`, `nishgfx_device_lost` | The paths for a lost device have never run | — |
+| GFX-7 | Low | `runtime/page.mjs` (`HostTable`) | A handle kept after its object is released names whatever object takes the slot next. Untested | — |
+| GFX-10 | Low | `runtime/gfx/nish-gfx.c` (`event_take`, `nishgfx_event_read`) | The pad slots, a dropped touch event, four masks and three functions are read only from the code | — |
+| GFX-12 | Low | `std/gfx.ts` (`GfxNative.presentMode`), `std/gfx/scale.ts` (`ScaleController.side`) | Two bounds, on the present mode and on a side past 16384, are read only from the code | — |
+| GFX-13 | Low | `std/gfx.ts` (`runApp`, `gfxTakeRefresh`) | Reading the display's refresh rate, at the start and on another display, is untested | — |
+| GFX-14 | Low | `runtime/page-gpu.mjs` (`runGpu`, `gpuBufferRead`) | A buffer map the browser never settles hangs `runGpu`, which has no bound. Untested | — |
+| GFX-15 | Low | `std/gfx/pass.ts` (`gfxTargetScaled`) | No check that declares passes resizes a real window | — |
+| GFX-16 | Low | `std/gfx.ts` (`gfxPassesDrawable`), `std/gfx/pass.ts` (`GFX_MAX_TARGET_SIDE`) | The replay's second look at each record, and a target past the adapter's limit, are read only from the code | — |
+| GFX-17 | Low | `std/gfx.ts` (`GfxPassGroups.groupFor`) | A frame whose draws bind more than 16 distinct sets makes up to 64 bind groups every frame | — |
+| GFX-18 | Low | `std/gfx.ts` (`GfxPassCompute`), `runtime/page-gfx.mjs` (`buildPassComputes`) | A compute shader that declares a binding the layout lacks fails as a device error, not a compile error. Untested | — |
+| GFX-19 | Low | `std/gfx.ts` (`GfxPassStorages`), `runtime/page-gfx.mjs` (`buildPassStorages`) | A storage the device refuses, and an adapter that allows none, are untested | — |
+| GFX-21 | Low | `runtime/page-gfx.mjs` (`startGfx`, `createGfxLoop`) | Stopping the game when the browser loses the device is untested | — |
+| GFX-22 | Low | `runtime/runtime-parallel.c` (`nish_jobs_run`), `runtime/runtime-wasm.c` (`nish_wasm_replay`) | A worker terminated from outside in the middle of a piece hangs the page's frame. Untested | — |
+| GFX-23 | Low | `runtime/runtime-parallel.c` (`nish_worker_run`), `runtime/runtime-wasm.c` (`nish_thread_block`) | A wasm worker's stack has no guard page: its canary is read after the piece, when the heap below may already be written | — |
+| GFX-24 | Low | `runtime/gfx/nish-gfx.c` (`nishgfx_window_open`, `event_take`) | The mouse's scaling on a HiDPI display and a failed first size query are untested | — |
+| GFX-25 | Low | `std/gfx.ts` (`gfxDivided`, `runApp`) | The rounding of a divided scene at an odd side is untested for a game that records passes | — |
+| GFX-26 | Low | `runtime/gfx/nish-gfx.c` (`nishgfx_pad_rumble`, `rumble_window`) | No pad is attached in any check, so the native rumble path is untested | — |
+| GFX-27 | Low | `runtime/gfx/nish-gfx.c` (`event_take`) | The shim's wheel scaling and its focus case are untested | — |
+| GFX-28 | Low | `std/gfx/framebuffer.ts`, `runtime/gfx/nish-gfx.c` (`nishPageGfxPresent`) | The hosts' own bounds on a lent frame are untested: std's cap comes first | — |
+| GFX-29 | Low | `std/gfx/audio.ts`, `runtime/page-gfx-audio.mjs` | Guards on the sound and voice tables that a later bound backs, and a missing or failing audio device, are untested | — |
+| GFX-30 | Low | `runtime/gfx/nish-gfx.c` (the depth states) | The native depth states are read from the code, or run in CI with no mutant that shows a check would fail | — |
+| GFX-31 | Low | `std/gfx/pass.ts` (`gfxStorageWrite`, `gfxUniform`) | The native guards of a storage write and the wide uniform's size have no failing check | — |
+| GFX-32 | Low | `examples/gfx/demos/trails-draw.ts` | What the neon trails demo says of the GPU objects it makes has no mutant that fails its checks | — |
+| GFX-33 | Low | `std/ui/app.ts` (`UiApp`) | Parts of the `nish/ui/app` runner have no failing mutant | — |
+| GFX-34 | Low | `std/gfx/input.ts` (`gfxReadInput`) | A program that uses `nish/ui/node` keeps about 1 KB for each call of `gfxReadInput` until it ends | — |
+| GFX-35 | Low | `runtime/page-gfx-image.mjs` (`make`), `std/gfx/image.ts` (`gfxImage`) | A game in a page is not told that the browser had no memory for a texture | — |
+| HS-2 | Low | `runtime/page-socket.mjs` (`onMessage`) | The browser holds a whole message before the page can refuse it for its size | — |
+| HS-4 | Low | `runtime/page-socket.mjs`, `std/host/socket*.ts` | No test opens a connection from a real browser, so its event order is pinned only as a stand-in plays it | — |
+| HS-7 | Low | `std/host/socket.wasm32.ts` (`socketReceive`) | A corrupt `SOCKET_IN` writes the fail request over a close or connect request made earlier in the same step | — |
+| HTTPSRV-6 | Low | `std/net/http-server.ts` | The cap on requests bounds a connection, not a peer, so one client with a few connections can hold the whole pool until `bodyTimeout` | — |
+| HTTPSRV-25 | Low | `std/net/http-server.ts` (`h1Sniff`) | A read that fails while a slot decides its protocol is untested | — |
+| HTTPSRV-29 | Low | `std/net/http-server.ts` (`acceptWebSocket`, `obtain`) | A WebSocket keeps its pool request until it closes, so a client with many can hold the pool | — |
+| HTTPSRV-31 | Low | `std/net/http-server.ts` (`drawHandshake`) | The branch for a draw that fails after the client random, and the wipe of its key share, are untested | — |
+| HTTPSRV-34 | Low | `std/net/http-server.ts` (`h2TakeTable`, `h2Opened`) | Closing a connection for which no stream table can be made is untested | — |
+| H1-7 | Low | `std/net/http1-server.ts` (`Http1Connection.sameHead`) | How long `respond` takes can tell a peer whether two of its own responses share a head | — |
+| H3-11 | Low | `std/net/http3-server.ts` (`build`, `unowned`) | A built slot's connection holds all-zero entropy until an accept seeds it. Untested | — |
+| JSON-16 | Low | `src/features/collections/emit.ts` (`hashOf`) | A `Map` or `Set` keyed by an `f64` or `f32` hashes without a key, so a peer that chooses the floats can make them collide | — |
+| JSON-43 | Low | `std/json-schema-file.ts` (`readFile`) | A file replaced with a symbolic link between the root check and the open is followed out of the root | — |
+| JSON-47 | Low | `std/json-schema.ts` (`load`) | A compile's memory grows with the absent URIs times the documents opened one after another | — |
+| MP-13 | Low | `std/net/multipart.ts` | The parser's cost bound is read from the code, not tested | — |
+| MP-20 | Low | `std/net/multipart.ts` (`finish`, `putBytes`, `multipartFinish`) | Three of the writer's bounds have no check that fails without them | — |
+| NURING-44 | Low | `runtime/runtime-uring.c` (`nish_uring_send`, `ur_record`) | The bound on a slot's memory past its unsent bytes is read from the code only | — |
+| NURING-58 | Low | `runtime/runtime-uring.c` (`ur_pool_cap`, `ur_release`) | The cap on a ring's list of free send buffers is untested | — |
+| NURING-59 | Low | `runtime/runtime-uring.c` (`ur_record`, `ur_release`) | A `ring` server's memory rose from 55 to 75 MB in one bench run, and no later run has reproduced it | — |
+| NURING-66 | Low | `runtime/runtime-net.c` (`nr_batch`, `nish_poll_wait_batch`) | A descriptor that becomes ready during a batch's second wait is left to the next call | — |
+| OB-5 | Low | `std/net/fetch.ts` (`FetchSyncClient.dial`) | A name the attacker chose is still looked up, so the lookup reaches their nameserver and can carry data out | — |
+| OB-6 | Low | `std/net` | The outbound policy covers `nish/net/fetch` alone: no other client checks an address | — |
+| OB-7 | Low | `OutboundPolicy.permit` | A permitted prefix is permitted for every name, an attacker's included | — |
+| OB-9 | Low | `outboundCarriedV4` | Only the well-known NAT64 prefix is read as carrying an IPv4 address, so a network's own prefix is judged as a global IPv6 address | — |
+| PG-1 | Low | `playground/page/main.mjs` | A program's output reaches the playground's terminal unescaped, so it can print escape sequences and text shaped like a diagnostic's link | — |
+| PG-3 | Low | `playground/page/main.mjs` (`handOver`) | A paste past 64 KiB reaches the program in parts. Untested | — |
+| PG-47 | Low | `pgCarrierTlsStart` | A TLS start whose later draw fails after the client random was drawn is untested | — |
+| PG-51 | Low | `PgPool.wanted`, `PgPool.connect`, `pgAsyncDial` | The branches for a pool whose lifecycle rules are wrong are read only from the code: no input reaches them | — |
+| REL-2 | Low | `install.sh`, `releaseFetchInstaller` | No signature is checked on a release, so a compromised one installs what it says | — |
+| REL-3 | Low | `src/driver/upgrade.ts` (`updateNotice`) | The cache's owner and mode are checked before it is read, so a file swapped between the two is read unchecked | — |
+| RT-34 | Low | `runtime/runtime-net.c` (`nish_unix_stale`) | Between the probe of a stale socket file and its unlink another process may bind the path, and its file is the one removed | — |
+| SECRET-6 | Low | `runtime/core/result.mjs` (`wipe`, `secureZero`) | Under `--emit-ts` a wipe is a loop of plain stores, and the JavaScript engine may have copied the bytes first | — |
+| SQL-12 | Low | `runtime/sqlite/nish-sqlite.c` | Three points of an SQL function's call are read from the code only: a failed text conversion, a wrapped call number and the copy of its result | — |
+| WH-8 | Low | module storage, as the module reads it | A page can write a value outside its type into an enum, ranged or `boolean` storage element | — |
+| WH-12 | Low | `runtime/runtime-wasm.c` (`nish_fields`) | A page can forge a descriptor in the static data, and the trace then reads a word anywhere in memory. Untested | — |
+| WH-13 | Low | `runtime/runtime-wasm.c` (`nish_mark_at`) | A page that instantiates a two-memory module itself can call exports that take an address and hand them any. Untested by the suite | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in
@@ -280,10 +374,16 @@ not list.
   `Informational`.** The last two are not counted, nor is a conditional one
   ("High if it failed"). A finding listed in two records counts in each.
 - **Every finding has an id and a row.** `--check` refuses a section, a list
-  item or a bold paragraph that opens with `ID (Severity` and has no row in its
-  record, a list item that opens with a severity and no id, one id listed twice
-  with two answers, and a `|` in a cell that is not written `\|`. It cannot see
-  an open item that states no severity, so give one.
+  item, a task, a quotation or a bold paragraph that opens with an id and a
+  severity (`ID (Severity`, `ID: Severity`, `ID — Severity`) and has no row in
+  its record, any of these that opens with a severity and no id, one id listed
+  twice with two answers, and a `|` in a cell that is not written `\|`. It
+  cannot see an open item that states no severity, so give one.
+- **An open finding is also a row under "Open findings"**, with the severity its
+  record gives it. `--check` refuses an open finding with no row there, and a
+  row whose finding the record no longer has open at that severity. It counts
+  the rows of each id and severity, so where two records share an id it does
+  not see that a row describes the wrong one.
 - **A record states the commit its `file:line` anchors are at.** A row
   rewritten after that commit names the commit its own anchors are at, rather
   than moving them silently (CG-5).
