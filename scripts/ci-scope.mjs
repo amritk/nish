@@ -633,10 +633,19 @@ const RUNTIME_COPIES = [
 
 /**
  * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES},
- * for the same reasons, the scripts that read the `.ts` files of a copy, and
- * `licences`, which looks for copied notices in the `.ts` files.
+ * for the same reasons, the scripts that read the `.ts` files of a copy,
+ * `licences`, which looks for copied notices in the `.ts` files, and
+ * `caseMapping`, which looks for the names they declare.
  */
-const STD_COPIES = [...RUNTIME_COPIES, "bench", "cliChecks", "licences", "stdPanics", "wasmSymbols"]
+const STD_COPIES = [
+  ...RUNTIME_COPIES,
+  "bench",
+  "caseMapping",
+  "cliChecks",
+  "licences",
+  "stdPanics",
+  "wasmSymbols",
+]
 
 /**
  * The documents among the sources that a section opens without reading them: it

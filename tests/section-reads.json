@@ -7398,7 +7398,6 @@
     },
     "caseMapping": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -7427,7 +7426,11 @@
         "runtime/runtime.c",
         "runtime/shim.mjs",
         "scripts/build.sh",
-        "std/**"
+        "std/**",
+        "tests/speed-link.txt"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "caseReaders": {
