@@ -10662,10 +10662,10 @@ samples, which `main` prints; the wasm build exports the function and has no
 | --- | ---: | ---: | ---: |
 | no sound | 19,336 | 18,776 | 1,325 |
 | one song | 111,344 | 106,400 | 61,470 |
-| composed music | 140,352 | 134,304 | 79,190 |
+| composed music | 140,256 | 134,672 | 79,370 |
 
 These are file sizes, which are exact and have no band. The composer, its band
-of seven instruments and its player add 29,008, 27,904 and 17,720 bytes to a
+of seven instruments and its player add 28,912, 28,272 and 17,900 bytes to a
 program that plays a song already. The first two rows' files are byte for byte
 what the compiler at `29dd620aa` builds, before the module existed. The programs
 are not the ones WP112 S8 measured, so their sizes are near its rows and not
