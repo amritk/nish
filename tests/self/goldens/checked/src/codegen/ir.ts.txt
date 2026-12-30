@@ -21,7 +21,7 @@ struct IRParam (class) size=24 align=8 exported
   field type: string index=1 offset=8
   field attrs: string[] index=2 offset=16
   constructor -> @IRParam.constructor
-struct IRFunction (class) size=184 align=8 exported
+struct IRFunction (class) size=192 align=8 exported
   field name: string index=0 offset=0
   field params: IRParam[] index=1 offset=8
   field returnType: string index=2 offset=16
@@ -29,22 +29,23 @@ struct IRFunction (class) size=184 align=8 exported
   field current: IRBlock index=4 offset=32
   field nextTemp: i32 index=5 offset=40
   field entryPrelude: string[] index=6 offset=48
-  field labelCounts: StringMap index=7 offset=56
-  field allocaCounts: StringMap index=8 offset=64
-  field attrGroup: string index=9 offset=72
-  field returnAttrs: string[] index=10 offset=80
-  field linkage: string index=11 offset=88
-  field subprogram: string index=12 offset=96
-  field sites: PanicSiteTable | null index=13 offset=104
-  field siteAt: string index=14 offset=112
-  field overflowSiteAts: string[] index=15 offset=120
-  field dbgLocation: string index=16 offset=128
-  field overflowFails: IRBlock[] index=17 offset=136
-  field overflowLocations: string[] index=18 offset=144
-  field overflowEdges: string[] index=19 offset=152
-  field overflowOwners: i32[] index=20 offset=160
-  field overflowCodes: i32[] index=21 offset=168
-  field overflowCallee: string index=22 offset=176
+  field entryTouches: string[] index=7 offset=56
+  field labelCounts: StringMap index=8 offset=64
+  field allocaCounts: StringMap index=9 offset=72
+  field attrGroup: string index=10 offset=80
+  field returnAttrs: string[] index=11 offset=88
+  field linkage: string index=12 offset=96
+  field subprogram: string index=13 offset=104
+  field sites: PanicSiteTable | null index=14 offset=112
+  field siteAt: string index=15 offset=120
+  field overflowSiteAts: string[] index=16 offset=128
+  field dbgLocation: string index=17 offset=136
+  field overflowFails: IRBlock[] index=18 offset=144
+  field overflowLocations: string[] index=19 offset=152
+  field overflowEdges: string[] index=20 offset=160
+  field overflowOwners: i32[] index=21 offset=168
+  field overflowCodes: i32[] index=22 offset=176
+  field overflowCallee: string index=23 offset=184
   constructor -> @IRFunction.constructor
   method branchOnOverflow -> @IRFunction.branchOnOverflow
   method overflowFailAt -> @IRFunction.overflowFailAt
@@ -56,6 +57,7 @@ struct IRFunction (class) size=184 align=8 exported
   method emit -> @IRFunction.emit
   method emitValue -> @IRFunction.emitValue
   method emitAlloca -> @IRFunction.emitAlloca
+  method addEntryTouch -> @IRFunction.addEntryTouch
   method currentBlock -> @IRFunction.currentBlock
   method newBlock -> @IRFunction.newBlock
   method placeBlock -> @IRFunction.placeBlock
@@ -180,18 +182,18 @@ function IRFunction.constructor(this: IRFunction, name: string, params: IRParam[
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: name params returnType
   calls: IRBlock.constructor StringMap.constructor nish_alloc_struct
-  pointer this: size=184 writesThrough=true captured=false
+  pointer this: size=192 writesThrough=true captured=false
   pointer params: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:20 new IRBlock -> @IRBlock.constructor
-  callee +4:24 new StringMap -> @StringMap.constructor
-  callee +5:25 new StringMap -> @StringMap.constructor
+  callee +5:24 new StringMap -> @StringMap.constructor
+  callee +6:25 new StringMap -> @StringMap.constructor
 function IRFunction.branchOnOverflow(this: IRFunction, flag: string, code: i32, callee: string): void -> @IRFunction.branchOnOverflow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: callee code
   calls: IRFunction.emit IRFunction.newBlock IRFunction.overflowFailAt IRFunction.placeBlock nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=184 writesThrough=true captured=false passedTo=IRFunction.overflowFailAt#0 IRFunction.newBlock#0 IRFunction.emit#0 IRFunction.placeBlock#0
+  pointer this: size=192 writesThrough=true captured=false passedTo=IRFunction.overflowFailAt#0 IRFunction.newBlock#0 IRFunction.emit#0 IRFunction.placeBlock#0
   stackSites=0 stackLocals=0
   local -4:11 key: string (const)
   local -3:11 owner: i32 (const)
@@ -206,7 +208,7 @@ function IRFunction.overflowFailAt(this: IRFunction, location: string): i32 -> @
   sharedWrite: +0:5
   escaping: location
   calls: IRFunction.newBlock nish_array_grow nish_str_eq
-  pointer this: size=184 writesThrough=false captured=false passedTo=IRFunction.newBlock#0
+  pointer this: size=192 writesThrough=false captured=false passedTo=IRFunction.newBlock#0
   stackSites=0 stackLocals=0
   local -7:9 k: i32 (let)
   callee +0:29 IRFunction.newBlock -> @IRFunction.newBlock
@@ -214,7 +216,7 @@ function IRFunction.overflowFailText(this: IRFunction): string -> @IRFunction.ov
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.tagSite
   calls: IRBlock.constructor IRBlock.toText IRFunction.tagSite StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new
-  pointer this: size=184 writesThrough=false captured=false passedTo=IRFunction.tagSite#0
+  pointer this: size=192 writesThrough=false captured=false passedTo=IRFunction.tagSite#0
   stackSites=4 stackLocals=4
   local +0:11 out: StringBuilder (const)
   callee +0:17 new StringBuilder -> @StringBuilder.constructor
@@ -240,25 +242,25 @@ function IRFunction.newTemp(this: IRFunction): string -> @IRFunction.newTemp [ex
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer this: size=184 writesThrough=true captured=false
+  pointer this: size=192 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 temp: string (const)
 function IRFunction.location(this: IRFunction): string -> @IRFunction.location [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=184 writesThrough=false captured=false
+  pointer this: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function IRFunction.setLocation(this: IRFunction, ref: string): void -> @IRFunction.setLocation [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: ref
-  pointer this: size=184 writesThrough=true captured=false
+  pointer this: size=192 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function IRFunction.tagSite(this: IRFunction, instr: string, at: string): string -> @IRFunction.tagSite [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via PanicSiteTable.add
   escaping: at instr
   calls: PanicSiteTable.add nish_str_concat nish_str_from_i32 panicCallKind
-  pointer this: size=184 writesThrough=false captured=false
+  pointer this: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 sites: PanicSiteTable | null (const)
   local +4:11 kind: string (const)
@@ -269,7 +271,7 @@ function IRFunction.emit(this: IRFunction, raw: string): void -> @IRFunction.emi
   sharedWrite: +0:7
   escaping: raw
   calls: IRFunction.tagSite nish_array_grow nish_str_concat
-  pointer this: size=184 writesThrough=false captured=false passedTo=IRFunction.tagSite#0
+  pointer this: size=192 writesThrough=false captured=false passedTo=IRFunction.tagSite#0
   stackSites=0 stackLocals=0
   local -2:11 instr: string (const)
   callee -2:19 IRFunction.tagSite -> @IRFunction.tagSite
@@ -277,7 +279,7 @@ function IRFunction.emitValue(this: IRFunction, instr: string): string -> @IRFun
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newTemp
   calls: IRFunction.emit IRFunction.newTemp nish_str_concat
-  pointer this: size=184 writesThrough=true captured=false passedTo=IRFunction.newTemp#0 IRFunction.emit#0
+  pointer this: size=192 writesThrough=true captured=false passedTo=IRFunction.newTemp#0 IRFunction.emit#0
   stackSites=0 stackLocals=0
   local +0:11 temp: string (const)
   callee +0:18 IRFunction.newTemp -> @IRFunction.newTemp
@@ -287,23 +289,30 @@ function IRFunction.emitAlloca(this: IRFunction, name: string, type: string, ali
   sharedWrite: +0:5
   escaping: name
   calls: StringMap.get StringMap.set nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer this: size=184 writesThrough=false captured=false
+  pointer this: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 n: i32 (const)
   callee -4:15 StringMap.get -> @StringMap.get
   callee -3:5 StringMap.set -> @StringMap.set
   local -2:11 slot: string (const)
   local -1:11 suffix: string (const)
+function IRFunction.addEntryTouch(this: IRFunction, text: string): void -> @IRFunction.addEntryTouch [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: text
+  calls: nish_array_grow nish_str_eq
+  pointer this: size=192 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function IRFunction.currentBlock(this: IRFunction): IRBlock -> @IRFunction.currentBlock [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  pointer this: size=184 writesThrough=false captured=false
+  pointer this: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function IRFunction.newBlock(this: IRFunction, base: string): IRBlock -> @IRFunction.newBlock [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via StringMap.set
   escaping: base
   calls: IRBlock.constructor StringMap.get StringMap.set nish_alloc_struct nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer this: size=184 writesThrough=false captured=false
+  pointer this: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 StringMap.get -> @StringMap.get
@@ -314,14 +323,14 @@ function IRFunction.placeBlock(this: IRFunction, block: IRBlock): void -> @IRFun
   sharedWrite: +0:5
   escaping: block
   calls: nish_array_grow
-  pointer this: size=184 writesThrough=true captured=false
+  pointer this: size=192 writesThrough=true captured=false
   pointer block: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function IRFunction.toText(this: IRFunction, inlineAttrs: string): string -> @IRFunction.toText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.overflowFailText
-  calls: IRBlock.constructor IRBlock.toText IRFunction.overflowFailText StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat paramValue
-  pointer this: size=184 writesThrough=false captured=false passedTo=IRFunction.overflowFailText#0
+  calls: IRBlock.constructor IRBlock.toText IRFunction.overflowFailText StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat paramValue
+  pointer this: size=192 writesThrough=false captured=false passedTo=IRFunction.overflowFailText#0
   stackSites=5 stackLocals=5
   local +0:11 params: string[] (const)
   local +1:16 p: IRParam (const)
@@ -344,16 +353,17 @@ function IRFunction.toText(this: IRFunction, inlineAttrs: string): string -> @IR
   callee +27:29 new IRBlock -> @IRBlock.constructor
   local +28:20 instr: string (const)
   local +31:20 instr: string (const)
-  callee +34:9 StringBuilder.add -> @StringBuilder.add
-  callee +34:17 IRBlock.toText -> @IRBlock.toText
-  callee +36:9 StringBuilder.add -> @StringBuilder.add
-  callee +36:17 IRBlock.toText -> @IRBlock.toText
-  local +40:11 fail: string (const)
-  callee +40:18 IRFunction.overflowFailText -> @IRFunction.overflowFailText
-  callee +42:7 StringBuilder.add -> @StringBuilder.add
-  callee +43:7 StringBuilder.add -> @StringBuilder.add
-  callee +45:5 StringBuilder.add -> @StringBuilder.add
-  callee +46:12 StringBuilder.toText -> @StringBuilder.toText
+  local +34:20 instr: string (const)
+  callee +37:9 StringBuilder.add -> @StringBuilder.add
+  callee +37:17 IRBlock.toText -> @IRBlock.toText
+  callee +39:9 StringBuilder.add -> @StringBuilder.add
+  callee +39:17 IRBlock.toText -> @IRBlock.toText
+  local +43:11 fail: string (const)
+  callee +43:18 IRFunction.overflowFailText -> @IRFunction.overflowFailText
+  callee +45:7 StringBuilder.add -> @StringBuilder.add
+  callee +46:7 StringBuilder.add -> @StringBuilder.add
+  callee +48:5 StringBuilder.add -> @StringBuilder.add
+  callee +49:12 StringBuilder.toText -> @StringBuilder.toText
 function IRModule.constructor(this: IRModule, sourceFileName: string): void -> @IRModule.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: sourceFileName
@@ -460,7 +470,7 @@ function IRModule.addFunction(this: IRModule, fn: IRFunction): void -> @IRModule
   escaping: fn
   calls: nish_array_grow
   pointer this: size=120 writesThrough=false captured=false
-  pointer fn: size=184 writesThrough=true captured=true
+  pointer fn: size=192 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function IRModule.attrGroupFor(this: IRModule, attrs: string[]): string -> @IRModule.attrGroupFor [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
