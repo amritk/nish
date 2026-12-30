@@ -100,6 +100,7 @@ export const KEYED_SECTIONS = [
   "ctAsmConstantTime",
   "interopLib",
   "hpp",
+  "rust",
   "tfbLockStress",
   "cryptoDit",
   "netRelayF64",
@@ -118,11 +119,13 @@ export const KEYED_SECTIONS = [
   "tiers",
   "pageC",
   "pageJolt",
+  "pageBox3d",
   "outputKey",
   "linkGroups",
   "syncMain",
   "ciCost",
   "codeReservations",
+  "suiteBudget",
 ]
 
 /**

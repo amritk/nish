@@ -111,8 +111,8 @@ not answer yet, NL4015).
 
 Two more are about `nish:async`: an `await` of `readable` or `writable`
 (NL4017), and anything that cancels a task (NL4018). The second is a call of
-`readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, an import of `WaitOutcome`, or an `awaitAll` whose every call
+`readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled`,
+`cancelAfter` or `raceAll`, an import of `WaitOutcome`, or an `awaitAll` whose every call
 answers a `Result`, which cancels the others when one fails.
 
 An `async` program is written as the async/await it already is and runs on

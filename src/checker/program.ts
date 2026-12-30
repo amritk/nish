@@ -2452,6 +2452,8 @@ export class CheckedProgram {
   asyncSpawns: ParallelCall[]
   /** Every call `awaitAll` starts, which runs interleaved with the others (`src/features/builder/check.ts`). */
   awaitedLanes: ParallelCall[]
+  /** Every call `raceAll` starts, kept apart from `awaitedLanes` so that a refusal names the join it is in. */
+  racedLanes: ParallelCall[]
   /** `nish:region`: every `Channel.send`, whose value may not hold a `Region` (`Compilation.checkRegions`). */
   channelSends: ParallelCall[]
   /** `nish:secret`: what each `secret(v)` asks of the whole-program facts (`Compilation.checkSecrets`). */
@@ -2850,6 +2852,7 @@ export class CheckedProgram {
     this.regionCalls = []
     this.asyncSpawns = []
     this.awaitedLanes = []
+    this.racedLanes = []
     this.channelSends = []
     this.secretNeeds = []
     this.spawnCalls = []

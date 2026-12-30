@@ -1,0 +1,20 @@
+// WP103 S5: an `orReturn()` in the arguments of a later call would return while
+// the calls before it wait, so a race refuses it as `awaitAll` does (NL2962).
+import { raceAll, sleep } from "nish:async"
+
+const parse = (text: string): Result<i32, string> => (text === "1" ? Ok(1) : Err("not one"))
+
+async function slow(value: i32): Promise<i32> {
+  await sleep(1)
+  return value
+}
+
+async function either(text: string): Promise<Result<i32, string>> {
+  const [i, a, b] = await raceAll(slow(parse(text).orReturn()), slow(parse(text).orReturn()))
+  return Ok(i === 0 ? a : b)
+}
+
+export async function main(): Promise<i32> {
+  const r = await either("2")
+  return r.isOk() ? 0 : 1
+}

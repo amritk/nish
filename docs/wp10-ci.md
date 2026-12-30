@@ -256,6 +256,7 @@ is, which is the better trade.
 | `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
 | `simd` | `simd-arm64` | the same as `sha256_macos`, and `docs/LANGUAGE.md` (the `crc32 kernel` section gzips it) |
 | `postgres` | `postgres-live` | the compiler, `tests/self/` (the compiler-cache action), `tests/postgres/`, `bench/techempower/` |
+| `rust` | `rust` | the same as `sha256_macos` (its `tests/run.js rust` section compiles and links the Rust hosts of `tests/rust/`, which every shard skips for want of a toolchain, so a pull request that reaches it runs it); its 4 runner-minutes is an estimate, not a measured run |
 | `gfx` | `gfx` | the same as `sha256_macos` (its `tests/run.js gfx` section, `scripts/fetch-gfx.sh` under the compiler's `scripts/`, and the `bench/` and `examples/` programs it builds); about 3.2 runner-minutes a run, from [run 45857452100](https://github.com/amritk/nish/actions/runs/45857452100) |
 | `gfx_macos` | `gfx-macos` | the same as `gfx`; a release check; 4.5 runner-minutes on that run, and more since (below) |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
@@ -1359,6 +1360,55 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
 A check in `tests/run.js` holds each job's `shard:` list to the `n` its
 `--shard` names. A list shorter than `n` would be a green run in which one
 shard's programs ran nowhere.
+
+### Two shards on one machine
+
+**Each `test` job runs one shard, and that stays (#3978).** A flag that runs a
+second shard beside the first, and half as many jobs, would be built only if both
+of these held: the total machine time falls by at least 15%, and the longest job
+stays within 20 minutes. The first probably holds. The second does not, so
+neither the flag nor the workflow change was built.
+
+**The time saved.** Shards 10 and 11 of 18 ran one after the other, then at the
+same time, for three rounds. Round 2 ran them at the same time first. The commit
+is `d1fd1fcc`, and the machine was a cloud session with 4 cores (Intel Xeon at
+2.30 GHz) and nothing else running:
+
+| Round | 10 alone | 11 alone | One after the other | 10 beside 11 | 11 beside 10 | Both at once | Saved |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 566 s | 927 s | 1,493 s | 624 s | 1,031 s | 1,031 s | 31% |
+| 2 | 567 s | 906 s | 1,473 s | 621 s | 1,049 s | 1,049 s | 29% |
+| 3 | 587 s | 921 s | 1,508 s | 577 s | 962 s | 962 s | 36% |
+| Median | 567 s | 921 s | 1,493 s | 621 s | 1,031 s | 1,031 s | 31% |
+
+One after the other took 1,473 to 1,508 s, and both at once 962 to 1,049 s. Alone,
+shard 10 keeps about 2.1 of the 4 cores busy and shard 11 about 1.1, which is why
+there is room for both. Every run passed, with the same counts of passed and
+skipped checks each time. This is one pair of shards on one machine that is not a
+GitHub runner, so it shows that 15% is within reach and does not promise 31% for
+a whole run.
+
+**The longest job.** Shard 1 also runs everything that cannot be dealt to another
+shard. In 32 whole runs that passed, all started on 2026-12-29 (52415115978 the
+first, 52557970532 the last), its job took this long:
+
+| Shard 1's job | Shortest | Median | Longest | Over 20 minutes |
+| --- | --- | --- | --- | --- |
+| As it is | 15 min | 29 min | 40 min | 31 of 32 |
+| Without any link program | 13 min | 24 min | 34 min | 26 of 32 |
+
+The second row takes the link programs' time out of each job. It is what would
+be left if shard 1 were dealt none of them, and it still counts set-up and a few
+short sections that could move too. So the limit is missed before a second shard
+starts.
+
+**Shard 1 beside another shard was not measured.** That does not change the
+answer: a second shard on the same machine can only take cores from shard 1, and
+shard 1 is already over the limit without one.
+
+**What would reopen it.** The work only shard 1 can run has to be split first, so
+that its job without link programs is well under 20 minutes. Then measure shard
+1 beside another shard before building anything.
 
 ### The macOS `test` row
 

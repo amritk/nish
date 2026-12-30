@@ -68,9 +68,9 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       macos-keychain, ref32-macos, cross-macos, fuzz-smoke, postgres-live and
-#       windows-native are then skipped by their own `if:`, before they take a
-#       machine.
+#       macos-keychain, ref32-macos, cross-macos, fuzz-smoke, postgres-live,
+#       rust and windows-native are then skipped by their own `if:`, before they
+#       take a machine.
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
 #       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
 #       windows-native, postgres-live, bootstrap and nish-cmp-elision, unless
@@ -216,6 +216,7 @@ jobs:
       cross_macos: ${{ steps.scope.outputs.cross_macos }}
       fuzz: ${{ steps.scope.outputs.fuzz }}
       postgres: ${{ steps.scope.outputs.postgres }}
+      rust: ${{ steps.scope.outputs.rust }}
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
       gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
@@ -1759,6 +1760,11 @@ jobs:
           BASE: ${{ steps.base.outputs.tree }}
         run: |
           set -o pipefail
+          # A log that lost its tail may have lost refused rows with it (#3858).
+          if ! grep -Eq '^nish-cmp: [0-9]+/[0-9]+ programs agree ' "$RUNNER_TEMP/nish-cmp.log"; then
+            echo "::error title=nish-cmp log lost its tail::nish-cmp.log has no summary line, so the refused programs it names may not be all of them"
+            exit 1
+          fi
           mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' "$RUNNER_TEMP/nish-cmp.log")
           if [ "${#refused[@]}" -eq 0 ]; then
             echo "nish-cmp: no program was refused by both, so the IR-only pass has nothing more to compare"
@@ -3192,6 +3198,79 @@ jobs:
           node tests/postgres/live/run.mjs | tee "$RUNNER_TEMP/postgres-live.log"
           grep -E '^[1-9][0-9]* passed, 0 failed, 0 skipped$' "$RUNNER_TEMP/postgres-live.log"
 
+  # The one job with a Rust toolchain: `--emit-rust` bindings called from
+  # hosts rustc compiles, the ones the borrow checker must refuse, a cargo
+  # package built through `--emit-cargo`, a Rust static library linked into a
+  # Nish program, and the guide's Rust page as printed. Everywhere else the
+  # section skips and says so, so NISH_REQUIRE_RUST makes a missing toolchain
+  # fail here.
+  rust:
+    name: rust
+    needs: scope
+    if: needs.scope.outputs.rust != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18 + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      # The runner image's rustup, at a stable release this file names: a new
+      # rustc must not turn a warning into a failure on its own day.
+      - name: Install Rust
+        timeout-minutes: 5
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustup default 1.100.1
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      # The `test` job's stage1, through the same cache and key; the section
+      # below copies it from build/cache.
+      - name: The compiler under test
+        timeout-minutes: 10
+        uses: ./.github/actions/compiler-cache
+        with:
+          save: "false"
+
+      # Checks that passed, and no SKIP line.
+      - name: The Rust checks
+        timeout-minutes: 10
+        env:
+          NISH_REQUIRE_RUST: "1"
+        run: |
+          set -o pipefail
+          node tests/run.js rust | tee "$RUNNER_TEMP/rust.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed' "$RUNNER_TEMP/rust.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/rust.log"; then exit 1; fi
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -3335,6 +3414,7 @@ jobs:
       - windows-native
       - fuzz-smoke
       - postgres-live
+      - rust
       - lint
     runs-on: ubuntu-latest
     timeout-minutes: 5

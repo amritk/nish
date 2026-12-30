@@ -22,31 +22,40 @@ import { Scope } from "../../checker/symbols"
 import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, TypeTable, isNumeric } from "../../checker/types"
 import { Node, NodeKind, isPlainSlot } from "../../syntax/nodes"
 
-/** `awaitAll`'s arity, WP24 §9.3's fixed-arity join. */
+/** The arity of `awaitAll` and `raceAll`, WP24 §9.3's fixed-arity join. */
 const AWAIT_ALL_MIN: i32 = 2
 const AWAIT_ALL_MAX: i32 = 8
 
 const AWAIT_ALL_FORM: string =
   "`awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls"
 
-/** An `orReturn()` that would leave the function with earlier calls of the join started. */
-const AWAIT_ALL_OR_RETURN: string =
-  "`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`"
+const RACE_ALL_FORM: string =
+  "`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls"
+
+/** What a join written any other way than its one form is told: `what` is `awaitAll` or `raceAll`. */
+const joinFormMessage = (what: string): string => (what === "raceAll" ? RACE_ALL_FORM : AWAIT_ALL_FORM)
+
+/** Whether `name`, a member of `nish:async`, joins calls into a pattern of names: `awaitAll` or `raceAll`. */
+const isJoin = (name: string): boolean => name === "awaitAll" || name === "raceAll"
+
+/** An `orReturn()` that would leave the function with earlier calls of the join `what` started. */
+const joinOrReturnMessage = (what: string): string =>
+  `\`orReturn()\` in the arguments of a later call of \`${what}\` would return with the calls before it already started: bind the value on a line before the join, \`const v = r.orReturn()\`, and pass \`v\``
 
 /** `what` written outside an `async` function, where there is no task to suspend. */
 export const outsideAsyncMessage = (what: string): string =>
   `\`${what}\` is only written inside an \`async\` function: make the function that holds it \`async\`, and \`await\` its calls`
 
-/** An `await` (or `awaitAll`) somewhere other than an await site (`isAwaitSite`). */
+/** An `await` (or a join) somewhere other than an await site (`isAwaitSite`). */
 const AWAIT_SITE_MESSAGE: string =
   "`await` stands at the top of a statement — an expression statement, a declaration's initializer, a `return` or the right side of `=` — and not inside another expression, which would hold a value across the wait"
 
-/** The callee an `await`, a `spawn` or an `awaitAll` takes, refused as not a direct call. */
+/** The callee an `await`, a `spawn` or a join takes, refused as not a direct call. */
 const directCallMessage = (what: string): string =>
   `\`${what}\` takes a direct call to an \`async\` function, written where it is made: a promise is never a value to hold and await later`
 
 /**
- * The one call to an async function `await`, `spawn` or `awaitAll` takes:
+ * The one call to an async function `await`, `spawn`, `awaitAll` or `raceAll` takes:
  * `f(args)`, parenthesised or not, with a plain name for its callee. Null for
  * anything else.
  */
@@ -56,7 +65,7 @@ const directCall = (operand: Node): Node | null => {
 }
 
 /**
- * Check `call` as the one an `await` (or `spawn`, `awaitAll`) takes, and
+ * Check `call` as the one an `await` (or `spawn`, `awaitAll`, `raceAll`) takes, and
  * answer its callee when that is an async function — null, having said why,
  * when it is not.
  */
@@ -87,7 +96,7 @@ const recordAwait = (ctx: CheckContext, callee: FunctionSig, site: Node): void =
   }
 }
 
-/** The function being checked is an async one: an `await`, `spawn` or `awaitAll` may stand in it. */
+/** The function being checked is an async one: an `await`, `spawn`, `awaitAll` or `raceAll` may stand in it. */
 const insideAsync = (ctx: CheckContext): boolean => {
   const current = ctx.current
   return current !== null && current.isAsync()
@@ -128,7 +137,7 @@ const isAwaitSite = (ctx: CheckContext, expr: Node): boolean => {
 }
 
 /**
- * Whether `expr`, an `await` (of a call or of an `awaitAll`), stands where
+ * Whether `expr`, an `await` (of a call or of a join), stands where
  * none may — outside an async function, or not at an await site — having
  * said why. Every form of `await` passes this one gate.
  */
@@ -272,7 +281,9 @@ export const refuseUnawaitedCall = (ctx: CheckContext, expr: Node, isAsync: bool
 export const promiseMethodMessage = (ctx: CheckContext, callee: Node, scope: Scope): string => {
   const receiver = unwrapParens(callee.children[0])
   if (receiver.kind === NodeKind.Ident && receiver.text === "Promise" && scope.lookup("Promise") === null) {
-    return `\`Promise.${callee.text}\` is not supported: a promise is never a value — \`await\` each call where it is made, or \`awaitAll(f(x), g(y))\` from \`nish:async\` to wait on several together`
+    const race =
+      callee.text === "race" ? ", or `raceAll(f(x), g(y))` to cancel the rest when the first ends" : ""
+    return `\`Promise.${callee.text}\` is not supported: a promise is never a value — \`await\` each call where it is made, or \`awaitAll(f(x), g(y))\` from \`nish:async\` to wait on several together${race}`
   }
   if (
     (callee.text === "then" || callee.text === "catch" || callee.text === "finally") &&
@@ -377,14 +388,14 @@ const checkLend = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   return type
 }
 
-/** The `nish:async` builtin a call is to: `spawn`, `awaitAll`, or "" for another. */
+/** The `nish:async` builtin a call is to: `spawn`, `awaitAll`, `raceAll`, or "" for another. */
 export const asyncBuiltinOf = (imported: BuiltinExport): string =>
   imported.namespace === "async" ? imported.member : ""
 
 /**
- * A call to `spawn` or `awaitAll` from `nish:async`. `spawn(f(x))` starts a
+ * A call to `spawn`, `awaitAll` or `raceAll` from `nish:async`. `spawn(f(x))` starts a
  * task whose answer is dropped, so `f` answers `void` or a `Result`;
- * `awaitAll` is legal only as the initializer `checkAwaitAllDeclaration`
+ * a join is legal only as the initializer `checkAwaitAllDeclaration`
  * takes, and reaching it here means it is written anywhere else.
  */
 export const checkAsyncBuiltin = (
@@ -401,8 +412,8 @@ export const checkAsyncBuiltin = (
   if (what === "lend") {
     return checkLend(ctx, expr, scope)
   }
-  if (what === "awaitAll") {
-    return ctx.errorType(expr, AWAIT_ALL_FORM)
+  if (isJoin(what)) {
+    return ctx.errorType(expr, joinFormMessage(what))
   }
   if (isKernelWait(what)) {
     return ctx.errorType(expr, waitSiteMessage(what))
@@ -466,10 +477,10 @@ const isSpawnable = (ctx: CheckContext, type: i32): boolean =>
   ctx.table.sharedWithTask(type)
 
 /**
- * `const [a, b] = await awaitAll(f(x), g(y))`, read off the tree: a
+ * `const [a, b] = await awaitAll(f(x), g(y))`, or `raceAll`'s, read off the tree: a
  * declarator whose pattern is a list of plain names and whose initializer is
  * an `await` of a call. The checker decides whether the call
- * is to `awaitAll`; the sweep that refuses every other pattern leaves this
+ * is to one of the two, and how many names it takes; the sweep that refuses every other pattern leaves this
  * one to it.
  */
 export const isAwaitAllShape = (decl: Node): boolean => {
@@ -487,11 +498,16 @@ export const isAwaitAllShape = (decl: Node): boolean => {
 }
 
 /**
- * Whether the `awaitAll` of `calls` cancels its other calls when one answers
- * `Err`: every one of them answers a `Result`.
+ * Whether `join`, a checked call, is a join that cancels its other calls as
+ * one ends: every `raceAll`, and an `awaitAll` whose every call answers a
+ * `Result`, which cancels on the first `Err`.
  */
-export const cancelsOnErr = (program: CheckedProgram, table: TypeTable, calls: Node[]): boolean => {
-  for (const call of calls) {
+export const joinCancels = (program: CheckedProgram, table: TypeTable, join: Node): boolean => {
+  const canonical = program.nodeBuiltins[join.id]
+  if (canonical !== "async.awaitAll") {
+    return canonical === "async.raceAll"
+  }
+  for (const call of join.children[1].children) {
     const callee = program.nodeCallees[unwrapParens(call).id]
     if (callee === null || !table.isResult(callee.returnType)) {
       return false
@@ -500,14 +516,14 @@ export const cancelsOnErr = (program: CheckedProgram, table: TypeTable, calls: N
   return true
 }
 
-/** NL2193: a pattern over an `await` that is not `awaitAll(...)`'s. */
+/** NL2193: a pattern over an `await` that is not a join's. */
 const AWAIT_PATTERN: string =
-  "A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name"
+  "A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name"
 
 /**
  * What to say of a pattern over an `await` that `isAwaitAllShape` turned
- * down: NL2193 when the call is not `awaitAll`'s, and when it is, the slot
- * or the brace in the way, under `AWAIT_ALL_FORM`'s code.
+ * down: NL2193 when the call is not a join's, and when it is, the slot
+ * or the brace in the way, under the code of that join's form.
  */
 export const awaitPatternMessage = (ctx: CheckContext, decl: Node, pattern: Node): string => {
   const init = unwrapParens(decl.children[2])
@@ -517,24 +533,25 @@ export const awaitPatternMessage = (ctx: CheckContext, decl: Node, pattern: Node
   }
   // The pass 1 sweep runs before imports are bound, so the import is read
   // as written.
-  let awaitAll = false
+  let form = ""
   for (const imp of ctx.program.imports) {
     if (imp.localName === call.children[0].text) {
-      awaitAll = imp.specifier === "nish:async" && imp.importedName === "awaitAll"
+      form =
+        imp.specifier === "nish:async" && isJoin(imp.importedName) ? joinFormMessage(imp.importedName) : ""
     }
   }
-  if (!awaitAll) {
+  if (form.length === 0) {
     return AWAIT_PATTERN
   }
   if (pattern.text !== "[") {
-    return `${AWAIT_ALL_FORM}; the answers are read by position, so the pattern is an array, not an object`
+    return `${form}; the answers are read by position, so the pattern is an array, not an object`
   }
   for (const slot of pattern.children) {
     if (slot.kind === NodeKind.Empty && slot.flags === 0) {
-      return `${AWAIT_ALL_FORM}; a hole would drop a call's answer, so name it (\`_b\` if it goes unread)`
+      return `${form}; a hole would drop a call's answer, so name it (\`_b\` if it goes unread)`
     }
   }
-  return `${AWAIT_ALL_FORM}; each slot is a plain name, with no default, rest or nested pattern`
+  return `${form}; each slot is a plain name, with no default, rest or nested pattern`
 }
 
 /** The first `orReturn()` that runs when `node`, a checked expression, is evaluated: one in an arrow's body does not. */
@@ -555,8 +572,9 @@ const orReturnIn = (ctx: CheckContext, node: Node): Node | null => {
 }
 
 /**
- * The declarator `isAwaitAllShape` read: the answer type of each call, one
- * per name, or null having refused. The calls are awaited together, so each
+ * The declarator `isAwaitAllShape` read: the type of each name, or null
+ * having refused. A name per call takes that call's answer, after the `i32` of
+ * the winner's position in a `raceAll`. The calls are awaited together, so each
  * is an await edge of its own.
  */
 export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: Scope): i32[] | null => {
@@ -564,11 +582,8 @@ export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: S
   const init = unwrapParens(decl.children[2])
   const call = unwrapParens(init.children[0])
   const imported = ctx.program.builtinImport(call.children[0].text)
-  if (
-    scope.lookup(call.children[0].text) !== null ||
-    imported === null ||
-    asyncBuiltinOf(imported) !== "awaitAll"
-  ) {
+  const what = imported === null ? "" : asyncBuiltinOf(imported)
+  if (scope.lookup(call.children[0].text) !== null || imported === null || !isJoin(what)) {
     ctx.error(decl, AWAIT_PATTERN)
     return null
   }
@@ -577,29 +592,39 @@ export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: S
     return null
   }
   const args = call.children[1].children
-  if (args.length < AWAIT_ALL_MIN || args.length > AWAIT_ALL_MAX || args.length !== pattern.children.length) {
-    ctx.error(call, AWAIT_ALL_FORM)
+  const types: i32[] = []
+  const race = what === "raceAll"
+  if (race) {
+    types.push(T_I32)
+  }
+  if (
+    args.length < AWAIT_ALL_MIN ||
+    args.length > AWAIT_ALL_MAX ||
+    args.length + types.length !== pattern.children.length
+  ) {
+    ctx.error(call, joinFormMessage(what))
     return null
   }
-  const types: i32[] = []
+  let first = true
   for (const arg of args) {
     const taken = directCall(arg)
     if (taken === null) {
-      ctx.error(arg, directCallMessage("awaitAll"))
+      ctx.error(arg, directCallMessage(what))
       return null
     }
-    const callee = checkTakenCall(ctx, taken, scope, "awaitAll")
+    const callee = checkTakenCall(ctx, taken, scope, what)
     if (callee === null) {
       return null
     }
     // The first call's arguments run before any call of the join has started.
-    const early: Node | null = types.length > 0 ? orReturnIn(ctx, taken) : null
+    const early: Node | null = first ? null : orReturnIn(ctx, taken)
     if (early !== null) {
-      ctx.error(early, AWAIT_ALL_OR_RETURN)
+      ctx.error(early, joinOrReturnMessage(what))
       return null
     }
     recordAwait(ctx, callee, taken)
-    recordRegionCall(ctx.program.awaitedLanes, taken, callee)
+    recordRegionCall(race ? ctx.program.racedLanes : ctx.program.awaitedLanes, taken, callee)
+    first = false
     types.push(callee.returnType)
   }
   return types

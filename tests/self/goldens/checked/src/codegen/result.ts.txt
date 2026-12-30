@@ -4571,7 +4571,7 @@ function emitCountResult(emitter: Emitter, type: i32, count: string, site: Node)
 function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isResultConstructorCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4732,7 +4732,7 @@ function unpackResult(emitter: Emitter, type: i32, word: string, stack: boolean)
   callee +15:3 storeSlot -> @src_codegen_result$.storeSlot
 function privateAbi(opts: Options, exported: boolean): boolean -> @privateAbi [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer opts: size=296 writesThrough=false captured=false
+  pointer opts: size=304 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function armsFor(isOk: boolean, slot: string): string -> @armsFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -5082,7 +5082,7 @@ function emitResultMethod(emitter: Emitter, expr: Node, receiver: i32): string -
 function resultMethodName(program: CheckedProgram, table: TypeTable, call: Node): string -> @resultMethodName [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

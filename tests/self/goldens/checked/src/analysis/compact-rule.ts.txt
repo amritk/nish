@@ -4406,14 +4406,14 @@ function LayoutModule.constructor(this: LayoutModule, program: CheckedProgram, s
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: program std
   pointer this: size=16 writesThrough=true captured=false
-  pointer program: size=1152 writesThrough=true captured=true
+  pointer program: size=1160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function CallNode.constructor(this: CallNode, key: string, program: CheckedProgram, owner: StructInfo | null, body: Node): void -> @CallNode.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: body key owner program
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=64 writesThrough=true captured=false
-  pointer program: size=1152 writesThrough=true captured=true
+  pointer program: size=1160 writesThrough=true captured=true
   pointer owner: size=224 writesThrough=true captured=true
   pointer body: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4518,7 +4518,7 @@ function calleeIndex(graph: CallGraph, self: CallNode, callee: Node): i32 -> @ca
 function madeClass(program: CheckedProgram, node: Node): string -> @madeClass
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.struct CheckedProgram.structTemplate classKey nish_panic_index nish_str_concat
-  pointer program: size=1152 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -4599,7 +4599,7 @@ function collectClasses(m: i32, program: CheckedProgram, instances: StructInfo[]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow nish_panic_overflow reportable
-  pointer program: size=1152 writesThrough=false captured=false
+  pointer program: size=1160 writesThrough=false captured=false
   pointer instances: size=0 writesThrough=false captured=false
   pointer homes: size=0 writesThrough=false captured=false
   pointer into: size=0 writesThrough=true captured=false
@@ -4621,7 +4621,7 @@ function displayName(table: TypeTable, info: StructInfo): string -> @displayName
 function notNative(opts: Options, programs: CheckedProgram[]): string -> @notNative
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: buildModeOf isWasmBuild
-  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0 buildModeOf#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=isWasmBuild#0 buildModeOf#0
   pointer programs: size=0 writesThrough=false captured=false passedTo=buildModeOf#1
   stackSites=0 stackLocals=0
   callee +0:7 isWasmBuild -> @isWasmBuild
@@ -4664,7 +4664,7 @@ function explainLayout(opts: Options, table: TypeTable, modules: LayoutModule[],
   sharedWrite: +0:9
   escaping: pointers
   calls: LayoutReport.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText buildGraph classKey collectClasses collectInstances displayName forbidden isWasmBuild linksTo madeInLoop narrowedSize nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 notNative pays
-  pointer opts: size=296 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
   pointer table: size=256 writesThrough=true captured=true passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
   pointer modules: size=0 writesThrough=false captured=false passedTo=collectInstances#0 buildGraph#0
   stackSites=8 stackLocals=8

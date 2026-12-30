@@ -292,6 +292,16 @@ exported functions and the runtime's `nish_` entry points. It needs
 flag, or when both name one file
 ([From C++](building-a-library.md#from-c)).
 
+**`--emit-rust <file.rs>`** — writes Rust bindings over what
+`--emit-header <file.h>` declares, and exits 2 without that flag, or when the
+file is a module of the program or another output of the same command
+([Nish and Rust](rust.md)).
+
+**`--emit-cargo <file.rs>`** — writes a module for a cargo build script, which
+builds the library and its Rust bindings with the rest of the project. It
+exits 2 beside a flag the build script chooses, such as `--lib`, `--link` or
+`--target`, or when the file is a module of the program ([Nish and Rust](rust.md#calling-nish-from-rust)).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
@@ -350,7 +360,7 @@ The rules are in the language reference, [Profile-guided
 builds](../../LANGUAGE.md#profile-guided-builds).
 
 The sidecars that let C, Node and WebAssembly call your code —
-`--emit-header`, `--emit-hpp`, `--emit-napi`, `--emit-dts` — and host modules have a page of
+`--emit-header`, `--emit-hpp`, `--emit-rust`, `--emit-napi`, `--emit-dts` — and host modules have a page of
 their own: [Calling Nish from other languages](interop.md).
 
 ### SQLite is linked when your program calls it
@@ -538,7 +548,7 @@ app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
 app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
-app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled, cancelAfter, raceAll or an awaitAll whose every call answers a Result from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -581,8 +591,8 @@ The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
 The seventh (NL4017) is a program that awaits `readable` or `writable` from
 `nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
-`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`, imports
-`WaitOutcome`, or has an `awaitAll` whose every call answers a `Result`: Node has no
+`writableWithin`, `taskId`, `cancel`, `cancelled`, `cancelAfter` or `raceAll`,
+imports `WaitOutcome`, or has an `awaitAll` whose every call answers a `Result`: Node has no
 wait on a descriptor and a Node promise is not a task the executor can cancel,
 so keep that program native. An `async` function that only awaits other
 `async` functions and `sleep` is written as Node async/await.
@@ -602,7 +612,7 @@ when a program is [run under Node](terminal.md#where-it-runs).
 
 `--emit-ts` writes a directory instead of IR, so it exits 2 if you also
 pass `-o`, `--link`, `--emit-ast`, `--emit-checked`, `--emit-header`,
-`--emit-hpp`, `--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
+`--emit-hpp`, `--emit-rust`, `--emit-cargo`, `--emit-dts`, `--emit-napi` or `--emit-napi-async`, or give it an empty
 directory. It also exits 2 when a
 module lies above the directory of the others (`../shared/s.ts`), or when two
 modules would land on one file — a module of your own at `nish/pair.ts` and

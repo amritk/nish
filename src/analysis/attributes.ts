@@ -65,7 +65,7 @@ import {
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { isExecutorCall, netOption } from "../checker/nish-modules"
+import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
@@ -5769,7 +5769,7 @@ class FactCollector {
     // looking like no call at all, and the function would keep a `willreturn`
     // it has not earned.
     const imported = this.unit.program.nodeBuiltins[node.id]
-    // WP49: `spawn` and `awaitAll` are operators on the direct call they are
+    // WP49: `spawn`, `awaitAll` and `raceAll` are operators on the direct call they are
     // given, whose facts are that call's; they carry no capability row
     // (tests/capabilities.js). `spawn` allocates its task's frame and files
     // it on the driver's queue, a write no caller may drop, and a task that
@@ -5782,7 +5782,7 @@ class FactCollector {
       }
       return
     }
-    if (imported === "async.awaitAll") {
+    if (isAsyncJoin(imported)) {
       return
     }
     // WP49 stage 6: `lend(x)` is `x`. The argument is walked like any other

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 953 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 954 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2743,7 +2743,7 @@ export const main = async (): Promise<i32> => {
 ```
 
 ```log
-A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
+A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
 ```
 
 ## NL2194
@@ -17679,5 +17679,13 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`orReturn()` in the arguments of a later call of `awaitAll` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`
+` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`
+```
+
+## NL2963
+
+The message of an error contains:
+
+```log
+`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls
 ```

@@ -49,6 +49,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
+| `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -152,8 +153,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your exported functions, `memory`, and the
-runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+profile instead. It exports your program's own exported functions, `memory`,
+and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
 others), and one whose loader calls the arena's entry points has those without
@@ -1188,7 +1189,8 @@ add(2, 3) = 5
 
 For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
 that close themselves and text and buffers in the C++ library's types:
-[From C++](building-a-library.md#from-c).
+[From C++](building-a-library.md#from-c). For a Rust one, `--emit-rust` does the
+same, and cargo can build the library: [Nish and Rust](rust.md).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function

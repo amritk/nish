@@ -632,7 +632,7 @@ const declareSlots = (
 }
 
 /**
- * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, the one pattern a
+ * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, or `raceAll`'s, the one pattern a
  * declaration takes (the sweep refused every other). Each name is a `const`
  * of its call's answer type; a refused declarator still declares them, as
  * `T_ERROR`, so later uses stay silent (#275).
@@ -1295,7 +1295,7 @@ const refuseStructHeader = (ctx: CheckContext, node: Node): void => {
  * (NL2273).
  */
 const refuseDeclarator = (ctx: CheckContext, owner: Node, decl: Node): void => {
-  // WP49: `const [a, b] = await awaitAll(...)` is the checker's to decide.
+  // WP49: `const [a, b] = await awaitAll(...)`, or `raceAll`'s, is the checker's to decide.
   const awaitAll = owner.kind === NodeKind.Var && (owner.flags & FLAG_CONST) !== 0 && isAwaitAllShape(decl)
   const pattern = patternOf(decl)
   if (pattern !== null && !awaitAll) {

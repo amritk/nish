@@ -3,6 +3,7 @@ target triple = "wasm32-unknown-unknown"
 
 %struct.View = type { i32 }
 
+
 declare i32 @hCanvas(i32) #2
 declare i32 @hSame(i32) #3
 

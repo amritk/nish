@@ -14,6 +14,7 @@ import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
+import { runPageBox3dChecks } from "../page-box3d/check.js"
 import { runPageJoltChecks } from "../page-jolt/check.js"
 import { runWasmSymbolChecks } from "../wasm-symbols/check.js"
 import {
@@ -5569,16 +5570,17 @@ export const wasiLinksSections = async () => {
         // (#2385) moved both: add and arrays answer their overflows instead of panicking.
         // #3293 moved both native pins: `add` and `sumI32` return a word-sized
         // Result as its arms in a plain native build; wasm32 keeps the packed word.
+        // A page module names its exports on a `; nish.exports` line, which the wasm32 pins hold.
         for (const [src, native, wasm32] of [
           [
             "examples/add.ts",
             "9b50150967cae80705f25f46c41f23ad6429430123fee4812b3bd99fe0a60e16",
-            "bf638279fc79dc874a8e2f9a8f6c2d7cd247f1bf3899f3b6b2deeb3fdb59fdce",
+            "3bb92022a214c353e8fa5166c0c4d98ef35c7c6dc95781f6a72f34e349b54ded",
           ],
           [
             "examples/arrays.ts",
             "7a55114aa992119f79b08986ee0ea21e95b99fa57550ee8565d7c703b0a4d3e4",
-            "709fb6dd012b5f9ccb67a757f795175ba0fada94d13a9825bbd6097b66336703",
+            "520cd4886623b39b947e919a944ebaabbbaefa0c41de77b78b2b17b56e20c723",
           ],
         ]) {
           const stem = path.basename(src, ".ts")
@@ -8096,9 +8098,9 @@ export const wasmHostExportsSections = () => {
   if (!picks("wasmHostExports")) {
     return
   }
-  // ---- wasm-host: a standard library function is no export, so the link drops the unused ones
-  // scripts/build.sh's wasm-host list leaves out every `nish.`-prefixed define: no loader
-  // names one, and an export is a root `--gc-sections` keeps. The program below calls two
+  // ---- wasm-host: a dependency's function is no export, so the link drops the unused ones
+  // scripts/build.sh's wasm-host list holds the root package's functions alone: no loader
+  // names another, and an export is a root `--gc-sections` keeps. The program below calls two
   // of nish/host/ring's functions; the rest of that module must not ship.
   if (!only || "wasm-host-exports".includes(only)) {
     const why = wasmHostTools()
@@ -8186,6 +8188,25 @@ export const waiting = (): i32 => {
           functions.sort().join(" ") === "put waiting" && !exported.some((e) => e.name.startsWith("nish.")),
           exported.map((e) => `${e.kind} ${e.name}`).join(", ")
         )
+        // IR without the compiler's `; nish.exports` line (a host compile with no loader, or not
+        // the compiler's) exports its external defines, less the standard library's.
+        const plain = ["main", "ring"].map((name) => {
+          const text = fs.readFileSync(at(`ll/${name}.ll`), "utf8")
+          fs.writeFileSync(at(`${name}.plain.ll`), text.replace(/^; nish\.exports.*\n/m, ""))
+          return [text, at(`${name}.plain.ll`)]
+        })
+        const plainLink = wasmHostLink(
+          plain.map(([, file]) => file),
+          ["-o", at("plain.wasm"), "--profile", "wasm-host", "--memories", "1"]
+        )
+        check(
+          "wasm-host-exports: the compiler names each module's exports in its IR, and the same IR without that line links to the same module",
+          plain[0][0].includes("\n; nish.exports put waiting\n") &&
+            plain[1][0].includes("\n; nish.exports\n") &&
+            plainLink.status === 0 &&
+            fs.readFileSync(at("plain.wasm")).equals(bytes),
+          shown(plainLink)
+        )
         // The function section (id 3) holds one entry per function the module defines.
         const defined = (() => {
           const leb = (start) => {
@@ -8228,6 +8249,190 @@ export const waiting = (): i32 => {
           "wasm-host-exports: the two it calls still work: words queue, the count follows, and a full ring refuses",
           seen.join(",") === "0,1,1,2,8,0",
           seen.join(",")
+        )
+      }
+
+      // The same rule for a package of node_modules, whose symbols carry its own name and so
+      // read like a class's methods: `fmtlib.widen` beside the program's `Point.shifted`. The
+      // compiler names the program's functions on each module's `; nish.exports` line, and the
+      // link exports those alone.
+      const app = path.join(dir, "packages")
+      const write = (name, text) => {
+        fs.mkdirSync(path.dirname(path.join(app, name)), { recursive: true })
+        fs.writeFileSync(path.join(app, name), text)
+      }
+      const manifest = (name) =>
+        JSON.stringify({ name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })
+      write("package.json", JSON.stringify({ name: "app", private: true }))
+      write("node_modules/fmtlib/package.json", manifest("fmtlib"))
+      write(
+        "node_modules/fmtlib/index.ts",
+        `import { deep } from "./inner"
+
+const SCRATCH = new Int32Array(8)
+
+export class Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+  unusedMethod(): i32 {
+    return this.side
+  }
+}
+
+export const widen = (n: i32): i32 => {
+  SCRATCH[0] = n
+  return deep(SCRATCH[0]) * 2
+}
+
+export const unusedExport = (n: i32): string => \`unused \${n}\`
+`
+      )
+      write("node_modules/fmtlib/inner.ts", "export const deep = (n: i32): i32 => n + 7\n")
+      write("node_modules/@scope/tools/package.json", manifest("@scope/tools"))
+      write(
+        "node_modules/@scope/tools/index.ts",
+        `export const measure = (values: i32[]): i32 => toI32(values.length)
+
+export const pick = <T>(value: T, other: T): T => value
+
+export const neverCalled = (values: i32[]): i32 => toI32(values.length) * 2
+`
+      )
+      write(
+        "main.ts",
+        `import { measure, pick } from "@scope/tools"
+import { Shape, widen } from "fmtlib"
+
+const CACHE = new Int32Array(4)
+
+export class Point {
+  x: i32
+  constructor(x: i32) {
+    this.x = x
+  }
+  shifted(by: i32): i32 {
+    return this.x + by
+  }
+}
+
+const helper = (n: i32): i32 => n * 3
+
+export const format = (n: i32): i32 => {
+  CACHE[0] = n
+  return widen(helper(new Point(n).shifted(1))) + new Shape(n).area() + pick(n, 2)
+}
+
+export const lengths = (values: i32[]): i32 => measure(values)
+
+export const each = (n: i32, f: (at: i32) => i32): i32 => f(n)
+
+export const weighed = (values: i32[], n: i32): i32 => each(n, (at) => at + toI32(values.length))
+
+export const main = (): i32 => format(1)
+`
+      )
+      const arena = [
+        "nish_alloc_array",
+        "nish_arena_mark",
+        "nish_arena_release",
+        "nish_free_arena",
+        "nish_reset_arena",
+      ]
+      const crossing = [
+        "nish_alloc_array_from",
+        "nish_exchange",
+        "nish_exchange_high",
+        "nish_exchange_reset",
+        "nish_export_out",
+        "nish_memory_bytes",
+        "nish_mirror_in",
+        "nish_page_copy_in",
+        "nish_page_copy_out",
+        "nish_page_fill",
+        "nish_page_grow",
+      ]
+      // Neither the entry `main` nor `each` specialised to `weighed`'s arrow: no loader names one.
+      const program = ["Point.constructor", "Point.shifted", "format", "lengths", "weighed"]
+      // The loader's `layout` reads a dependency's storage as well as the program's.
+      const storage = ["nish_storage_0_CACHE.data", "nish_storage_2_SCRATCH.data"]
+      for (const memories of ["1", "2"]) {
+        const out = path.join(app, memories)
+        const named = memories === "1" ? "one memory" : "two memories"
+        const built = spawnNish(
+          [
+            path.join(app, "main.ts"),
+            "--target",
+            "wasm32",
+            "--memories",
+            memories,
+            "--emit-dts",
+            path.join(out, "main.d.ts"),
+            "-o",
+            `${path.join(out, "ll")}/`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        const lls =
+          built.status === 0
+            ? fs
+                .readdirSync(path.join(out, "ll"))
+                .filter((name) => name.endsWith(".ll"))
+                .map((name) => path.join(out, "ll", name))
+            : []
+        const wasm = path.join(out, "main.wasm")
+        const link =
+          built.status === 0
+            ? wasmHostLink(
+                [...lls, path.join(root, "runtime", "runtime-wasm.c")],
+                ["-o", wasm, "--profile", "wasm-host", "--memories", memories]
+              )
+            : built
+        if (
+          !check(
+            `wasm-host-exports: a program over a package and a scoped package builds for ${named}`,
+            lls.length === 4 && link.status === 0,
+            `${lls.join(" ")}\n${shown(link)}`
+          )
+        ) {
+          continue
+        }
+        const names = WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(wasm)))
+          .map((e) => e.name)
+          .sort()
+        const want = [
+          "memory",
+          ...program,
+          ...storage,
+          ...arena,
+          ...(memories === "2" ? crossing : []),
+        ].sort()
+        check(
+          `wasm-host-exports: over ${named} it exports the program's functions and methods, the runtime's entry points and module storage, and no function of either package`,
+          names.join(" ") === want.join(" "),
+          `want ${want.join(" ")}\ngot  ${names.join(" ")}`
+        )
+        const ran = spawnSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import fs from "node:fs"
+const { loadSync } = await import(${JSON.stringify(pathToFileURL(path.join(out, "main.mjs")).href)})
+const app = loadSync(fs.readFileSync(${JSON.stringify(wasm)}))
+const { CACHE, SCRATCH } = app.views().storage
+console.log(app.format(5), app.lengths(new Int32Array(3)), app.weighed(new Int32Array(3), 4), app.views().storage.CACHE[0], app.views().storage.SCRATCH[0], CACHE.length, SCRATCH.length)`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        check(
+          `wasm-host-exports: over ${named} its generated loader calls every export it lists and reads both packages' storage`,
+          ran.status === 0 && ran.stdout === "80 3 7 5 18 4 8\n",
+          shown(ran)
         )
       }
     }
@@ -8995,6 +9200,28 @@ export const pageJoltSections = async () => {
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const pageBox3dSections = () => {
+  if (!picks("pageBox3d")) {
+    return
+  }
+  // ---- page-box3d: a page that runs a C library, with no C written for it ------
+  //
+  // examples/box3d-page runs Box3D through the bindings `nish c-import` writes,
+  // as a page and as a native program (WP115 S7). The checks are
+  // tests/page-box3d/check.js.
+  if (!selects("page-box3d")) {
+    return
+  }
+  if (!HAS_CLANG || !WASI_SYSROOT || !has("wasm-ld")) {
+    skip("skipped: page-box3d needs clang, wasm-ld and a WASI sysroot (set WASI_SYSROOT) to build Box3D")
+    return
+  }
+  const out = path.join(buildDir, "page-box3d")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  runPageBox3dChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
 }
 
 export const wasmSymbolsSections = async () => {

@@ -1,0 +1,2611 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc4291-json-format-ipv6",
+  "source": {
+    "title": "IPv6 Addresses in Text for nish/json-format",
+    "main": "rfc4291-json-format-ipv6",
+    "sha256": "ffdae80ac5e8dbeec3785a388fee6abe7229125bb05ddb1b9a7867fadb5916d0"
+  },
+  "sources": [
+    {
+      "id": "rfc4291-json-format-ipv6",
+      "path": "../specs/rfc4291-json-format-ipv6.xml"
+    },
+    {
+      "id": "rfc4291",
+      "rfc": 4291,
+      "path": "../rfcs/rfc4291.txt",
+      "file": "rfcs/rfc4291.txt",
+      "sha256": "4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-PREFERRED",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "The preferred form is x:x:x:x:x:x:x:x, where the 'x's are one to four hexadecimal digits of the eight 16-bit pieces of the address."
+    },
+    {
+      "id": "R-NUMERAL",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "Note that it is not necessary to write the leading zeros in an individual field, but there must be at least one numeral in every field (except for the case described in 2.)."
+    },
+    {
+      "id": "R-COMPRESSED",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "The use of \"::\" indicates one or more groups of 16 bits of zeros."
+    },
+    {
+      "id": "R-ONCE",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "The \"::\" can only appear once in an address."
+    },
+    {
+      "id": "R-LEADING-TRAILING",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "The \"::\" can also be used to compress leading or trailing zeros in an address."
+    },
+    {
+      "id": "R-MIXED",
+      "source": "rfc4291",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "x:x:x:x:x:x:d.d.d.d, where the 'x's are the hexadecimal values of the six high-order 16-bit pieces of the address, and the 'd's are the decimal values of the four low-order 8-bit pieces of the address (standard IPv4 representation)."
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "4",
+      "level": "MUST",
+      "quote": "isIpv6 MUST answer true when the whole string is one of the three forms, and false for every other string."
+    },
+    {
+      "id": "R-QUAD-ZERO",
+      "section": "4",
+      "level": "MUST",
+      "quote": "isIpv6 MUST answer false when a decimal value of more than one digit starts with 0."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isIpv6",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "A-FULL",
+      "title": "the first example of the preferred form",
+      "covers": ["R-PREFERRED", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"ABCD:EF01:2345:6789:ABCD:EF01:2345:6789\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "ABCD:EF01:2345:6789:ABCD:EF01:2345:6789"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-SHORT-FIELDS",
+      "title": "the second, with no leading zeros",
+      "covers": ["R-PREFERRED", "R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:DB8:0:0:8:800:200C:417A\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:DB8:0:0:8:800:200C:417A"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MULTICAST",
+      "title": "the multicast address in full",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"FF01:0:0:0:0:0:0:101\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "FF01:0:0:0:0:0:0:101"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-LOOPBACK-FULL",
+      "title": "the loopback address in full",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"0:0:0:0:0:0:0:1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "0:0:0:0:0:0:0:1"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-UNSPECIFIED-FULL",
+      "title": "the unspecified address in full",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"0:0:0:0:0:0:0:0\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "0:0:0:0:0:0:0:0"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-UNICAST",
+      "title": "the unicast address compressed",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:DB8::8:800:200C:417A\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:DB8::8:800:200C:417A"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MULTICAST-SHORT",
+      "title": "the multicast address compressed",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"FF01::101\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "FF01::101"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-LOOPBACK",
+      "title": "the loopback address compressed",
+      "covers": ["R-LEADING-TRAILING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-UNSPECIFIED",
+      "title": "the unspecified address compressed",
+      "covers": ["R-LEADING-TRAILING", "R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MIXED",
+      "title": "the first example of the mixed form",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"0:0:0:0:0:0:13.1.68.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "0:0:0:0:0:0:13.1.68.3"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MIXED-FFFF",
+      "title": "the second",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"0:0:0:0:0:FFFF:129.144.52.38\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "0:0:0:0:0:FFFF:129.144.52.38"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MIXED-SHORT",
+      "title": "the first, compressed",
+      "covers": ["R-MIXED", "R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::13.1.68.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::13.1.68.3"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MIXED-FFFF-SHORT",
+      "title": "the second, compressed",
+      "covers": ["R-MIXED", "R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::FFFF:129.144.52.38\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::FFFF:129.144.52.38"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-LOWER",
+      "title": "lower-case digits",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:db8::8:800:200c:417a\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:db8::8:800:200c:417a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-LEADING-ZEROS",
+      "title": "four digits in every field",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:0db8:0000:0000:0008:0800:200c:417a\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:0db8:0000:0000:0008:0800:200c:417a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TRAILING",
+      "title": "trailing zeros compressed",
+      "covers": ["R-LEADING-TRAILING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:db8::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:db8::"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-ONE-LAST",
+      "title": ":: for one group at the end",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7::"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-ONE-FIRST",
+      "title": ":: for one group at the start",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::2:3:4:5:6:7:8\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::2:3:4:5:6:7:8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-ONE-MIDDLE",
+      "title": ":: for one group in the middle",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3::5:6:7:8\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3::5:6:7:8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-MIXED-ONE",
+      "title": ":: for one group before four decimal bytes",
+      "covers": ["R-MIXED", "R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5::1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5::1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-SEVEN",
+      "title": "seven groups",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-NINE",
+      "title": "nine groups",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:8:9\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:8:9"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TEN",
+      "title": "ten groups",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:8:9:a\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:8:9:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-EIGHT-AND",
+      "title": "eight groups and ::, which must stand for one or more",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:8::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:8::"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-EIGHT-MIDDLE",
+      "title": "eight groups around ::",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4::5:6:7:8\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4::5:6:7:8"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-EIGHT-FIRST",
+      "title": "eight groups after ::",
+      "covers": ["R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1:2:3:4:5:6:7:8\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1:2:3:4:5:6:7:8"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TWICE",
+      "title": ":: twice",
+      "covers": ["R-ONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1::2::3\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1::2::3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TWICE-ENDS",
+      "title": ":: at both ends",
+      "covers": ["R-ONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1::"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TRIPLE",
+      "title": "three colons",
+      "covers": ["R-ONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\":::1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ":::1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-TRIPLE-END",
+      "title": "three colons at the end",
+      "covers": ["R-ONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:::"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON",
+      "title": "one colon",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\":\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ":"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON-GROUP",
+      "title": "one colon before a last group",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\":1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ":1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON-FIRST",
+      "title": "an empty first field",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\":1:2:3:4:5:6:7\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ":1:2:3:4:5:6:7"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON-LAST",
+      "title": "an empty last field",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON-NINTH",
+      "title": "a colon after eight groups",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:8:\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:8:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-COLON-AFTER",
+      "title": "an empty last field after ::",
+      "covers": ["R-NUMERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1::2:\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1::2:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-FIVE-DIGITS",
+      "title": "a field of five digits",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"12345::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "12345::"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-FIVE-LAST",
+      "title": "a last field of five digits",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::12345\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::12345"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-FIVE-ZERO",
+      "title": "five digits whose value fits",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::00001\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::00001"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-G",
+      "title": "the letter after f",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::g\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::g"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-G-UPPER",
+      "title": "the letter after F",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::G\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::G"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-AT",
+      "title": "the character before A",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::@\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::@"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-SLASH",
+      "title": "the character before 0",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::/\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-SEMICOLON",
+      "title": "a semicolon for a colon",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1;2:3:4:5:6:7:8\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1;2:3:4:5:6:7:8"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-ONE-FIELD",
+      "title": "one field",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-ALONE",
+      "title": "four decimal bytes and no group",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-SEVEN",
+      "title": "seven groups and four decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6:7:1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6:7:1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-FIVE",
+      "title": "five groups and four decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-SIX-AND",
+      "title": "six groups, :: and four decimal bytes",
+      "covers": ["R-MIXED", "R-COMPRESSED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1:2:3:4:5:6::1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1:2:3:4:5:6::1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-FIRST",
+      "title": "decimal bytes that are not the low-order ones",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"1.2.3.4::\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "1.2.3.4::"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-MIDDLE",
+      "title": "decimal bytes before a group",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.4:5\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.4:5"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-256",
+      "title": "a decimal value of more than 8 bits",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.256\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.256"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-256-FIRST",
+      "title": "the same in the first",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::256.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::256.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-THREE",
+      "title": "three decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-FIVE-BYTES",
+      "title": "five decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.4.5\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.4.5"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-ZERO",
+      "title": "a leading zero in a decimal byte",
+      "covers": ["R-QUAD-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::01.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::01.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-ZERO-LAST",
+      "title": "a leading zero in the last decimal byte",
+      "covers": ["R-QUAD-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.04\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.04"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-HEX",
+      "title": "a hexadecimal digit in a decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::a.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::a.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-DOTS",
+      "title": "an empty decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1..3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1..3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-LONG",
+      "title": "a decimal byte of four digits",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.1000\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.1000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-COMMA",
+      "title": "a comma for a dot between decimal bytes",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2,3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2,3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-SLASH-AFTER",
+      "title": "the character before 0 after a digit of a decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.1/\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.1/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-WRAP",
+      "title": "a decimal byte that is 1 in 32 bits",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.4294967297\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.4294967297"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-ZEROS",
+      "title": "decimal bytes of zero",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::0.0.0.0\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::0.0.0.0"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-ONES",
+      "title": "decimal bytes at their greatest value",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::255.255.255.255\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::255.255.255.255"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-NO-BYTE",
+      "title": "the character after 9 for a decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3.:\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3.:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-QUAD-SLASH",
+      "title": "the character before 0 for a decimal byte",
+      "covers": ["R-MIXED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::1.2.3./\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::1.2.3./"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-ZONE",
+      "title": "a zone, which RFC 4291 does not have",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"fe80::1%eth0\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "fe80::1%eth0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-PREFIX",
+      "title": "a prefix of Section 2.3, which is no address",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"2001:db8::/32\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "2001:db8::/32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-BRACKETS",
+      "title": "in the brackets of a URI",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"[::1]\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "[::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-FULLWIDTH",
+      "title": "a fullwidth digit one, which is no digit of the grammar",
+      "covers": ["R-PREFERRED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc4291-json-format-ipv6.ref.py ipv6 '\"::１\"'"
+      },
+      "section": "5",
+      "call": "isIpv6",
+      "args": [
+        {
+          "str": "::１"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FULL",
+      "title": "eight fields of one to four digits are an address, and seven or nine are not",
+      "covers": ["R-PREFERRED", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "op": "strConcat",
+                                            "args": [
+                                              {
+                                                "op": "strConcat",
+                                                "args": [
+                                                  {
+                                                    "op": "strConcat",
+                                                    "args": [
+                                                      {
+                                                        "op": "strConcat",
+                                                        "args": [
+                                                          {
+                                                            "op": "strConcat",
+                                                            "args": [
+                                                              {
+                                                                "op": "strConcat",
+                                                                "args": [
+                                                                  {
+                                                                    "op": "strConcat",
+                                                                    "args": [
+                                                                      {
+                                                                        "var": "a"
+                                                                      },
+                                                                      {
+                                                                        "str": ":"
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "var": "b"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              {
+                                                                "str": ":"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "var": "a"
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "str": ":"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "var": "b"
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "str": ":"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "var": "a"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "str": ":"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "var": "b"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": ":"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ":"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "op": "strConcat",
+                                            "args": [
+                                              {
+                                                "op": "strConcat",
+                                                "args": [
+                                                  {
+                                                    "op": "strConcat",
+                                                    "args": [
+                                                      {
+                                                        "op": "strConcat",
+                                                        "args": [
+                                                          {
+                                                            "op": "strConcat",
+                                                            "args": [
+                                                              {
+                                                                "op": "strConcat",
+                                                                "args": [
+                                                                  {
+                                                                    "var": "a"
+                                                                  },
+                                                                  {
+                                                                    "str": ":"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              {
+                                                                "var": "b"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "str": ":"
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "var": "a"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "str": ":"
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "var": "b"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "str": ":"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "a"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "str": ":"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "b"
+                              }
+                            ]
+                          },
+                          {
+                            "str": ":"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "op": "strConcat",
+                                            "args": [
+                                              {
+                                                "op": "strConcat",
+                                                "args": [
+                                                  {
+                                                    "op": "strConcat",
+                                                    "args": [
+                                                      {
+                                                        "op": "strConcat",
+                                                        "args": [
+                                                          {
+                                                            "op": "strConcat",
+                                                            "args": [
+                                                              {
+                                                                "op": "strConcat",
+                                                                "args": [
+                                                                  {
+                                                                    "op": "strConcat",
+                                                                    "args": [
+                                                                      {
+                                                                        "op": "strConcat",
+                                                                        "args": [
+                                                                          {
+                                                                            "op": "strConcat",
+                                                                            "args": [
+                                                                              {
+                                                                                "op": "strConcat",
+                                                                                "args": [
+                                                                                  {
+                                                                                    "var": "a"
+                                                                                  },
+                                                                                  {
+                                                                                    "str": ":"
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              {
+                                                                                "var": "b"
+                                                                              }
+                                                                            ]
+                                                                          },
+                                                                          {
+                                                                            "str": ":"
+                                                                          }
+                                                                        ]
+                                                                      },
+                                                                      {
+                                                                        "var": "a"
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "str": ":"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              {
+                                                                "var": "b"
+                                                              }
+                                                            ]
+                                                          },
+                                                          {
+                                                            "str": ":"
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "var": "a"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "str": ":"
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "var": "b"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "str": ":"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "a"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "str": ":"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "b"
+                              }
+                            ]
+                          },
+                          {
+                            "str": ":"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 100
+    },
+    {
+      "kind": "property",
+      "id": "P-ELIDED",
+      "title": "`::` may stand before, between and after fields",
+      "covers": ["R-COMPRESSED", "R-LEADING-TRAILING"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "::"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "::"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ":"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": ":"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "::"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-TWICE",
+      "title": "a second `::` is refused",
+      "covers": ["R-ONCE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "var": "a"
+                              },
+                              {
+                                "str": "::"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "::"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "::"
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "::"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "var": "a"
+                                  },
+                                  {
+                                    "str": "::"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "b"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "::"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LONG-FIELD",
+      "title": "a field of five digits or more is refused",
+      "covers": ["R-PREFERRED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 5,
+          "maxLen": 9,
+          "alphabet": ["hexdigit", "HEXDIGIT"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "::"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "::"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "1:2:3:"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ":5:6:7:8"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NO-DIGIT",
+      "title": "a character that is no hexadecimal digit is refused in a field",
+      "covers": ["R-PREFERRED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": ["hexdigit"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "-"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "::"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "c"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "::"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv6",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "1:2:3:4:"
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ":6:7:8"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-CASE",
+      "title": "the case of the digits does not change the answer",
+      "covers": ["R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 12,
+          "alphabet": [
+            "0",
+            "1",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "f",
+            "A",
+            "B",
+            "C",
+            "F",
+            ":"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "::"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIpv6",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "::"
+                  },
+                  {
+                    "op": "lower",
+                    "args": [
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format; see specs/rfc2673-json-format-ipv4.md."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format; see specs/rfc1123-json-format-hostname.md."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 and RFC 5322 format; see specs/rfc5321-json-format-email.md and specs/rfc5322-json-format-email.md."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 408,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 410,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 417,
+      "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 423,
+      "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 427,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 446,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    }
+  ]
+}

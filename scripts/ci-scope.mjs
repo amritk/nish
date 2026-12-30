@@ -370,6 +370,35 @@ export const LANES = [
     inert: [...INERT, "tests/**", "examples/**", "bench/**", "CHANGELOG.md", "changelog/**"],
   },
   {
+    name: "rust",
+    jobs: ["rust"],
+    names: ["rust"],
+    // An estimate until a run records the job: a toolchain, a seed fetch and
+    // the section.
+    minutes: 4,
+    // tests/run.js "rust", which skips on every shard for want of a toolchain,
+    // so this lane is not deferred, and `harness` holds what the section reads
+    // of its own. The modules tests/run.js only imports for other sections are
+    // left to the shards, which fail to start without them. So is the guide's
+    // page: a shard holds its code to tests/rust/guide.md, which the job builds.
+    // The libraries it builds import std/, which no shard links to a Rust host.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+    harness: [
+      ...SEED_BUILD,
+      "tests/run.js",
+      "tests/pool.js",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+      "tests/suite/link.js",
+      "std/**",
+      "tests/rust/**",
+      "tests/hpp/**",
+      "tests/link/rust_static_library/**",
+    ],
+  },
+  {
     name: "gfx",
     jobs: ["gfx"],
     names: ["gfx (ubuntu-latest, lavapipe)"],
@@ -1325,6 +1354,7 @@ export const RUNTIME_AREAS = [
   { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks", "wasmSymbols"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
   { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
+  { files: ["examples/box3d-page/*"], sections: ["pageBox3d"], links: [] },
   {
     files: ["runtime/sqlite/*"],
     sections: ["sqliteObjects", "sqliteWalFull"],

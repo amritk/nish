@@ -81,8 +81,8 @@ TypeScript's syntax, with these restrictions:
   is WP24 §9.3's fixed-arity join: two to eight calls, each answer bound to a
   name of its own (`const [user, orders] = awaitAll(...)`). When every call
   answers a `Result`, the first `Err` cancels the others
-  ([WP103](wp103-async-outcomes.md)). An array of
-  promises (WP24's A4) stays out.
+  ([WP103](wp103-async-outcomes.md)). `raceAll` is the same join for the first
+  call to end. An array of promises (WP24's A4) stays out.
 - **No recursion through `async`.** A cycle in the call graph that runs
   through an `await` is refused. This is Rust's rule without `Box::pin`. It
   makes every task's frame a size the compiler knows (§3).

@@ -434,3 +434,103 @@ program they are made once, over all its members:
 SQLite is built for threads when any part of the program starts one. `g11` holds
 14 `std_sqlite` tests beside 4 that use threads, so those 14 run on a SQLite
 built with `SQLITE_THREADSAFE=2`, where alone they run on one built with 0.
+
+## Two shards on one machine
+
+Each `test` job runs one shard on one machine with 4 cores. The question is
+whether one machine should run two shards at the same time (issue #3978). It is
+built only if total machine time falls by at least 15% and the longest job stays
+within 20 minutes.
+
+The start is what a whole run costs today. These are the nine `test` jobs of
+[run 52537417298](https://github.com/amritk/nish/actions/runs/52537417298),
+which passed on 2026-12-29:
+
+| Shard | Job | The tests | Set-up |
+| --- | --- | --- | --- |
+| 1 | 1,991 s | 1,894 s | 97 s |
+| 2 | 1,673 s | 1,603 s | 70 s |
+| 3 | 843 s | 738 s | 105 s |
+| 4 | 1,655 s | 1,581 s | 74 s |
+| 5 | 989 s | 910 s | 79 s |
+| 6 | 950 s | 887 s | 63 s |
+| 7 | 828 s | 759 s | 69 s |
+| 8 | 1,724 s | 1,656 s | 68 s |
+| 9 | 1,178 s | 1,108 s | 70 s |
+| All | 11,831 s | 11,136 s | 695 s |
+
+Set-up is 5.9% of the total. Halving the number of machines saves half of it,
+about 3%. The rest of the 15% has to come from two shards running at once taking
+less time than the same two one after the other.
+
+**It was not built.** Two shards at once took 31% less time than the same two one
+after the other, but shard 1's job is already over 20 minutes in most runs. The
+rounds and the reasons are in
+[wp10-ci.md](wp10-ci.md#two-shards-on-one-machine).
+
+## What CI cost in the first two hours after the output check
+
+Two hours cannot show a trend, and these do not test the plan's target of 2
+machine hours a merge. The section records what there was to see on the day the
+output check merged, and gives the command that answers the question a week later.
+
+The output check (o6, #4420) merged on 2026-12-29 at 18:11:47 UTC. This is the
+report from 18:11:50 to 19:58:37, 1 hour 47 minutes, beside the
+[baseline](#what-ci-cost-from-21-to-28-december-2026). It was read at 19:58:37, so the
+same command now counts the runs that were still going then in full:
+
+```sh
+node scripts/ci-cost.mjs --since 2026-12-29T18:11:50Z --until 2026-12-29T19:58:37Z
+```
+
+| Figure | Eight days before | 1 h 47 min after |
+| --- | ---: | ---: |
+| merged pull requests | 353 | 1 |
+| machine minutes of its own runs, median | 475 | 657 |
+| machine minutes of its own runs, mean | 692 | 657 |
+| all machine minutes, divided by merges | 769 | 558 |
+| runs of `ci.yml` a merge, mean | 3.8 | 4.0 |
+| runs of every workflow | 5867 | 18 |
+| runs of `ci.yml` on pull requests | 1251 | 4 |
+| their hours in failed runs | 21.2% | 33.2% |
+| their hours in cancelled runs | 15.5% | 0.0% |
+| most machines in use at once | 41 | 16 |
+| jobs cancelled before a machine took them | 3539 | 1 |
+| `test` shard queue, median | 87 s | 7 s |
+| `test` shard queue, p90 | 1670 s | 19 s |
+
+**No merge in the second column was tested by the new CI.** The one merge, #4415,
+ran all its CI before 18:11, so its 657 minutes are the old cost. Two of the
+four `ci.yml` runs were still going, and one failed run is the whole 33.2%. The
+short queues are those of two quiet hours, with 16 machines in use at most.
+
+What can be read is single runs. Machine minutes are the sum over a run's jobs:
+
+| Run | Result | Shards | Shard minutes | `moved` | All jobs | Start to end |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 52575093983, #4420 before it merged | passed | 9 | 178 | skipped | 215 | 43 min |
+| 52585400192, #4421 | one shard failed | 7 | 123 | 15 | 179 | 43 min |
+| 52589207587, #4422 | passed | 9 | 190 | skipped | 233 | 33 min |
+
+These are three different changes, so the rows are not a before and an after.
+Two things in them are worth watching over the week:
+
+- **`moved` chose few programs.** In both runs of #4421 it compared 2,387 link
+  programs with the base commit's and left 47 for the shards. It skipped 1,399
+  because their output and link inputs were the base's, and 941 because
+  they have no key and no changed path selects them.
+- **`moved` is not free.** It took 15 minutes in the first of those runs and 21
+  in the second, and the shards wait for it.
+
+Seven whole days from 30 December are the first fair comparison. Run this on or
+after 6 January 2027:
+
+```sh
+node scripts/ci-cost.mjs --since 2026-12-30 --until 2027-01-06 --record ci-after.jsonl
+```
+
+Like the baseline it can need more requests than GitHub allows in an hour. If it
+exits 1, run it again an hour later and it goes on from the file. The plan's own
+pull requests opened on 29 December, which is in neither period. One that
+merges after midnight UTC counts in the second, and the figures for each merge then
+take in all its runs, those of 29 December too.

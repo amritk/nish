@@ -27,6 +27,7 @@ import {
   cEnumMember,
   cEnumName,
   cFieldType,
+  cLayoutFieldType,
   cFunctionName,
   cNamesBeside,
   cPrototype,
@@ -50,7 +51,7 @@ import {
   tsKeyword,
   tsSignatureLine,
 } from "./abi"
-import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
+import { CheckedProgram, inlineElementStruct, StructInfo, STRUCT_CLASS } from "../checker/program"
 import { isCollectionStruct } from "../checker/generics"
 import { handleFreeSymbol } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
@@ -256,12 +257,6 @@ const layoutMember = (type: string, field: string, length: i32): string =>
 
 const layoutOffsetAssert = (name: string, field: string, offset: i32): string =>
   `NISH_LAYOUT_ASSERT(offsetof(struct ${name}, ${field}) == ${offset}, "${name}.${field} is at ${offset}");`
-
-/** C spelling of a `declare class` field, whose nested struct is embedded where a class's is a pointer. */
-const cLayoutFieldType = (table: TypeTable, field: FieldInfo): string => {
-  const nested = field.nested
-  return nested !== null ? `struct ${cStructName(nested.symbol)}` : cFieldType(table, field.type)
-}
 
 /**
  * `struct <Name> { ... };` for every class and interface of every module but

@@ -1460,8 +1460,8 @@ whose symbol carries the package, may have any of these names
 linear memory as `memory` (the second one, where a `wasm-host` module has
 two), and `scripts/build.sh --profile wasm` links with `--export-all`
 (or `--export-dynamic`, for a module that seeds a hash key;
-`--profile wasm-host` with an export list of the module's exported
-functions and `memory`), so in that module an exported
+`--profile wasm-host` with an export list of the root package's
+exported functions and `memory`), so in that module an exported
 function of that name, or any function under `--no-strict-exports`, is a
 second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
 `wasi` command module exports only `memory` and `_start`, so the function
@@ -3103,6 +3103,16 @@ class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
 signature reaches keeps its function-typed field
 (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
 `fnref_sidecar_wasm32`), since no host is handed one to store into.
+Every export of the root package is host-visible, not only the entry's, so
+an export two of its modules share is refused too. Where only such an
+export lets a host reach the reference, the message goes on to name it and
+its file
+(`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+`tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+does not when the entry's own signature reaches it
+(`fnref_host_export_hint_entry`), where neither would help, or under
+`--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+with no `export` is public too.
 `--emit-header` follows the same rule
 (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
 its header lists every class's layout, and spells the field as the
@@ -3293,19 +3303,21 @@ declaration's initializer, a `return` or the right side of a plain `=`.
 Inside another expression — an argument, a condition, an operand, a
 compound assignment — it would hold a value across the wait, and is NL2642
 (`reject_async_await_nested`, `_condition`, `_compound`); a `for`
-initializer is not a declaration statement, for `awaitAll` too
+initializer is not a declaration statement, for `awaitAll` and `raceAll` too
 (`reject_async_await_all_for`). Bind the answer to a `const` first.
 
 **A call to an `async` function is awaited where it is made**, or handed to
-`spawn` or `awaitAll`. Anything else would make a promise a value:
+`spawn`, `awaitAll` or `raceAll`. Anything else would make a promise a value:
 `` `load` is `async`: a call to it is awaited where it is made `` (NL2645,
 `reject_async_unawaited_call`, `reject_async_unawaited_argument`).
-`.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`), and `for await` is
+`.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`;
+`Promise.race` names `raceAll` too, `reject_async_promise_race`), though either one
+under an `await` is NL2643, which names neither join, and `for await` is
 `` `for await` is not supported here `` (NL2133,
 `reject_for_await_template`, `tests/wordings/nl2133_for_await`).
 
-**`nish:async` exports `spawn` and `awaitAll`**, reached only through the
-import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
+**`nish:async` exports `spawn`, `awaitAll` and `raceAll`**, reached only
+through the import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
 it; it takes a direct call to an `async` function (NL2644), and since
 nothing reads its answer, `f` answers `void` or a `Result` it reports
 itself (NL2646, `reject_async_spawn_answer`). `awaitAll(f(x), g(y))` waits
@@ -3324,14 +3336,37 @@ The error types may differ. The join still waits for every call and binds
 every answer. An `Ok` cancels nothing, and neither does a join where any call
 answers something other than a `Result`.
 
-**A call the join cancels is told, not stopped**: a
+**`raceAll(f(x), g(y))` cancels the others when the first call ends**, and
+says which it was: `const [i, a, b] = await raceAll(f(x), g(y))` binds the
+position of the call that ended first, an `i32` counted from 0, and then
+every answer in order (`async_race_all`, `tests/link/async_race_all`). It
+takes two to eight direct calls, whose answers may differ in type. Ending is
+what wins, whatever the answer, so a call that ends with `Err` wins too.
+
+**A `raceAll` still waits for every call**, so the answer of a call that lost
+is what it returned once told. Two calls that end in the same turn of the
+task go to the lower position. A call that ends without waiting ends
+before a later one starts, so it wins unless an earlier one has already ended;
+the later one still runs, cancelled.
+
+**Any other shape of `raceAll` is NL2963**: one not destructured, one call,
+nine, a count of names that is not one more than the calls, a hole, or an
+object pattern (`reject_async_race_all_bare`, `_one`, `_nine`, `_names`,
+`_names_over`, `_hole`, `_object`).
+
+**A race against `sleep` is a timeout.** `sleep` is a wait and not a call to
+an `async` function, so it is raced from inside one:
+`async function expires(ms: i32): Promise<boolean> { return await sleep(ms) }`
+(`tests/link/async_race_all`).
+
+**A call a join cancels is told, not stopped**: a
 `sleep`, `readable` or `writable` it has pending answers `false` and a
 bounded wait `WaitOutcome.Cancelled`, its later waits answer the same at
 once, `cancelled()` is true in it and in every call it awaits, and it runs on
 to its own `return`. A call that had ended keeps its answer, and so does a
 wait that had already fired. A call that ends with `Err` before a later one
-starts cancels that one too, which then runs with `cancelled()` true from its
-first statement.
+starts cancels that one too, as any end does in a `raceAll`; it then runs with
+`cancelled()` true from its first statement.
 
 **The cancel stays inside the join.** It reaches the calls of the join
 and what they await: not the caller, not a call joined elsewhere, and not a
@@ -3341,10 +3376,11 @@ reads its spawner's cancel (all three
 `tests/link/async_lane_spawn`). A deadline a cancelled call set with
 `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 
-**`orReturn()` is refused in the arguments of every call of an `awaitAll` but
-the first** (NL2962, `reject_async_await_all_or_return`,
-`reject_async_await_all_or_return_plain`): it would return with the earlier
-calls started and nothing left to wait for them. Bind the value on a line
+**`orReturn()` is refused in the arguments of every call of an `awaitAll` or
+a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
+`reject_async_await_all_or_return_plain`,
+`reject_async_race_all_or_return`): it would return with the earlier calls
+started and nothing left to wait for them. Bind the value on a line
 before the join. In the first call's arguments nothing has started, and
 inside an arrow it returns from the arrow, so both are kept
 (`async_await_all_or_return`).
@@ -3501,8 +3537,8 @@ arrow at one call site is not hidden by an admitted one at another.
 runs and freed when it finishes, so what a task allocates is given back
 when it ends, not when `main` does (`tests/link/async_region_per_task`).
 
-**Each `awaitAll` call has a region of its own**, made before it first
-runs and entered whenever it runs. When the call finishes, what it allocated joins the
+**Each call of an `awaitAll` or a `raceAll` has a region of its own**, made
+before it first runs and entered whenever it runs. When the call finishes, what it allocated joins the
 caller's memory, so an answer that points into it (a `string`, an array, a
 class) stays readable, and is given back when the caller's would be. So two
 calls that each hold memory across an `await` never free or overwrite each
@@ -3706,10 +3742,12 @@ Node counterpart a task can await, so a program that calls either is `--emit-ts
 cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, imports `WaitOutcome`, or joins calls that all answer a `Result`
-with `awaitAll`, since a Node promise is not a task the executor can cancel
+`cancelAfter`, imports `WaitOutcome`, joins calls that all answer a `Result`
+with `awaitAll`, or calls `raceAll`, since a Node promise is not a task the
+executor can cancel
 (NL4018, `tests/emit-ts/async/refused-cancel`,
-`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`).
+`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`,
+`tests/emit-ts/async/refused-race-all`).
 A program whose spawned tasks print in an interleaving prints the same lines in
 another order (`async_spawn`, the `order` row of
 `tests/differential/emit-ts-known.txt`).
@@ -7247,6 +7285,14 @@ member:
 `` every handle's class has a member `release`, so the C++ header
 `--emit-hpp` writes would not compile: rename it `` (NL4023,
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+
+**`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+which has the exported methods, less those that could leave its pointer in an
+object that outlives it. It borrows the library's one `Nish` value, so
+it cannot outlive it, and it can be neither cloned nor sent to another thread
+(`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+one the host passed borrows that one too. A name that is a Rust keyword or
+one the file uses itself takes a `_` at its end (`tests/rust/names`).
 
 **A JavaScript host is given none,** because it runs no close. In a build
 that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
