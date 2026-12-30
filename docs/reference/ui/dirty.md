@@ -50,14 +50,16 @@ export const main = (): i32 => {
 | --- | --- |
 | gap, text, font size, children, and how the children are placed | the node, then its ancestors up to the nearest fixed box |
 | width, height, their limits, padding, border, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
-| colour, background, opacity, checked, pressed | the node, for paint only |
+| colour, background, opacity, checked, pressed, clip | the node, for paint only |
+| shift | the node and what is in it, for paint only |
 
 A **fixed box** has a width and a height in pixels, each at least its padding and
 border, no `grow` and no `basis`, and nothing above it had to look inside it. What
 is inside it cannot move what is around it, so a walk marks the box and stops there.
 A parent looks inside to find how far a child without a least size can shrink when
 the room runs out. Any row above that lines up by baseline, not only the parent,
-looks inside when the baseline it takes comes through the box.
+looks inside when the baseline it takes comes through the box. A walk stops at an
+`absolute` node with an inset on each axis too: its parent takes nothing from it.
 
 <scalar-detail title="The order of one change">
 
@@ -65,7 +67,8 @@ looks inside when the baseline it takes comes through the box.
 due, in one queue, and bindings mark nodes. The first mark since the last frame
 calls `requestRedraw`. The frame then lays out, and then paints, so any number
 of writes between two frames is one layout. What is marked during a frame, by a
-measure function, waits for the next one and asks for it.
+measure function, waits for the next one and asks for it. What the handlers of
+`afterLayout` mark is laid out in the same frame.
 
 </scalar-detail>
 
@@ -90,10 +93,11 @@ class Dirty
 | `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. One that only moved is here. |
 | `requestRedraw: Redraw` | Called at the first mark after a frame. It does nothing until a runner sets it. Set it before the first node is made, or draw a frame after: a mark that was made before is not told to it. |
 | `waiting: boolean` | Whether something was marked since the last frame, and so a redraw was asked for. |
+| `afterLayout(h: Handler): void` | Calls a handler in each frame that laid something out, before the frame paints. The handler reads the new boxes, and what it marks is laid out in the same frame, after which it is called again, at most 8 times in one frame. When that was not enough, the frame asks for another one, which goes on from there. |
 | `content(n: UiNode): boolean` | Marks a node whose content changed, and its ancestors up to the nearest fixed box. |
 | `frame(): void` | Lays out and paints what is marked, and clears the marks. The runner calls it once for each frame it draws. A call from inside a frame does nothing. |
 | `paint(n: UiNode): boolean` | Marks a node that looks different and is the same size. |
-| `size(n: UiNode): boolean` | Marks a node whose own size changed. That moves its siblings, so its parent is marked too, even when the node is a fixed box. |
+| `size(n: UiNode): boolean` | Marks a node whose own size changed. That moves its siblings, so its parent is marked too, even when the node is a fixed box. One that is out of the flow with an inset on each axis moves none, and is marked alone. |
 
 ## Types
 

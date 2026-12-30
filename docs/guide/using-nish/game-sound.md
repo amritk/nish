@@ -520,6 +520,43 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Ears measured from a dummy head
+
+`nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
+measured: from microphones in the ears of a dummy head at the University of York.
+A `SoundWorld` uses the ears it works out unless you give it others when you make
+it:
+
+<!-- nish:ok -->
+```ts
+import { Ears } from "nish/sound/ears"
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
+import { SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const ears = new Ears(measuredTaps(), measuredDelays())
+  const world = new SoundWorld(2880000, ears) // room for a minute of sounds
+  const out = new Float32Array(256)
+  world.mix(out, 128)
+  console.log(`${ears.given}`)
+  return 0
+}
+```
+
+```
+true
+```
+
+`ears.given` is `false` when a table has the wrong size, and the ears are then the
+ones a world works out for itself. A world keeps the ears it was made with.
+
+The table is not an exact copy of that head. Its filters are cut short, so between
+500 and 1000 Hz they are typically 2 dB from what was measured, and 10 dB in the
+worst direction.
+
+A program that imports it must ship a notice: see [Licences](#licences). One that
+does not import it has none of the data in it.
+
 ### Rooms and echoes
 
 `world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
@@ -543,9 +580,13 @@ itself when you go to `Room.None`.
 
 The first **echo** tells a listener how near the walls are. In a room, up to
 eight sounds with a place each give one off the ground, which `setGround` puts
-at a height. The loudest of those that start have them first. A sound that grows
-louder later may go without. Name up to five walls with `setWall`, by a place on
-the wall and the way it faces, and they give one off each wall as well. Your
+at a height. At most two echoes change hands in a block, and a sound already
+playing takes one only from a sound it is a quarter louder than. So a sound that
+starts while eight others have an echo may go without, and so may one that grows
+louder later.
+
+Name up to five walls with `setWall`, by a place on the wall and the way it
+faces, and they give one off each wall as well. Your
 game knows its walls, so keep naming the nearest ones as the player goes about:
 
 <!-- nish:ok -->
@@ -1190,3 +1231,150 @@ instrument's range. `fullBand` takes about 45 of the 60 seconds of sound a
 
 Every call and its limits are in the reference for
 [`nish/sound/compose`](../../reference/sound/compose.md).
+
+## A place that is never silent
+
+`nish/sound/ambience` makes the sounds that go on all the time: `Wind`, `Rain`,
+`Stream`, `Fire`, `Thunder`, `Machine` (a hum), `Vent` (moving air) and
+`Battle` (a fight far away). They are worked out as they play, so there is no
+recording to load and no loop for the player to notice.
+
+All but [`Battle`](#a-battle-far-away) are **beds**. Make one once, with a seed.
+The first number of `set` says how strong it is, from 0 to 1, and the second what
+it is like. Then call `feed` before each `mix`, and it keeps a live voice
+supplied. It makes at most 3,968 frames ahead, so a voice runs out part of
+the way through a longer mix. A stream is over there, so it has one voice.
+Rain is all around, so it has two, one on each side of the listener:
+
+<!-- nish:ok -->
+```ts
+import { feed, Rain, Stream } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const stream = new Stream(SOUND_RATE, 1)
+  const rainLeft = new Rain(SOUND_RATE, 2)
+  const rainRight = new Rain(SOUND_RATE, 3) // another seed
+
+  const overThere = world.playLive(12.0, 0.0, -5.0, 4.0)
+  const left = world.playLive(-1.0, 0.0, 0.0, 0.5)
+  const right = world.playLive(1.0, 0.0, 0.0, 0.5)
+
+  stream.set(0.8, 0.5) // fast, and neither shallow nor deep
+  const out = new Float32Array(1600) // 800 frames, left and right
+  for (let step: i32 = 0; step < 60; step++) {
+    // A storm comes in over one second.
+    const storm = toF64(step) / 60.0
+    rainLeft.set(storm, 0.7)
+    rainRight.set(storm, 0.7)
+
+    feed(stream, world, overThere, 800)
+    feed(rainLeft, world, left, 800)
+    feed(rainRight, world, right, 800)
+    world.mix(out, 800)
+  }
+  console.log(`it is raining: ${world.playing(left) && world.playing(right)}`)
+  return 0
+}
+```
+
+```
+it is raining: true
+```
+
+Give the two sides different seeds. With one seed they are the same sound twice,
+and the player hears one point in the middle instead of rain all around. When the
+listener moves, move both voices along with `moveTo`.
+
+You can call `set` as often as you like. The bed moves to its new loudness over
+its next 128 samples, so even a jump from silence to full strength does not
+click. At strength 0 a bed falls silent. `Thunder` strikes no more, but a clap
+that has begun rumbles to its end.
+
+| Bed | The second number of `set`, from 0 to 1 but for `Thunder` |
+| --- | --- |
+| `Wind` | gust: how much it comes and goes |
+| `Rain` | size: from drizzle to big drops |
+| `Stream` | depth: from a trickle over stones to a deep river |
+| `Fire` | crackle: how much it spits |
+| `Thunder` | distance, in metres from 100 to 15,000: far thunder is duller and rumbles for longer |
+| `Machine` | load: how hard it works. Its pitch is the last number of `new Machine` |
+| `Vent` | narrow: from an open grille to a thin gap |
+
+`Thunder` strikes by itself, as often as its strength says. To follow a flash
+that your game draws, leave the strength at 0 and call `strike(distance)`. Its
+sound starts then, so call it about 3 seconds after the flash for each kilometre.
+A strike further off than the last one is not heard while that one is still
+louder.
+
+### A battle far away
+
+`Battle` has no sound of its own. It plays sounds from your bank in bursts,
+each from its own place near the spot you name. Tell it which sounds, and how
+many metres from the spot a burst can be. Then call `play` before each `mix`:
+
+<!-- nish:ok -->
+```ts
+import { Battle } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Decay, multiplyInto, Noise } from "nish/sound/parts"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const shot = new Array<f32>(9600)
+  const curve = new Array<f32>(9600)
+  const fade = new Decay(SOUND_RATE, 0.1)
+  new Noise(SOUND_RATE, 1).brown(shot)
+  fade.strike(1.0)
+  fade.fill(curve)
+  multiplyInto(shot, curve)
+
+  const battle = new Battle(1, [world.add(shot)], 150.0)
+  battle.set(0.7, 0.5) // busy, with bursts of a middling length
+  const out = new Float32Array(1600)
+  let most: i32 = 0
+  for (let step: i32 = 0; step < 600; step++) {
+    battle.play(world, 800.0, 0.0, -300.0, 300.0, 800)
+    world.mix(out, 800)
+    most = Math.max(most, world.voiceCount())
+  }
+  console.log(`shots were fired: ${most > 0}`)
+  return 0
+}
+```
+
+```
+shots were fired: true
+```
+
+A shot far away takes time to arrive, about 3 seconds for each kilometre, and
+holds one of the world's 256 voices until it has been heard. While 128 are in use, a battle
+leaves its shots out, so the other half stays free for your game.
+
+All eight at full strength take under half of one percent of a core to make on a
+server processor. The [`nish/sound/ambience` reference](../../reference/sound/ambience.md)
+gives every range.
+
+## Licences
+
+`nish/sound` is part of Nish, under the MIT licence. We claim no rights in the
+sounds and music your game makes with it: they are yours to sell, publish and
+record.
+
+One module holds other people's work. A game that imports
+`nish/sound/ears-measured` must ship two things with it, in its credits or in a
+file beside it:
+
+- the text of the Apache License 2.0, which is `std/sound/LICENSE-sadie2` in the
+  Nish package;
+- this notice, which also says that the data was changed:
+
+```
+This product includes data developed at The Audio Lab, University of York, UK
+(Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE Project.
+https://doi.org/10.3390/app8112029
+Copyright 2018, University of York. The data was modified for Nish.
+```
+
+No other module of `nish/sound` asks for a notice of its own.

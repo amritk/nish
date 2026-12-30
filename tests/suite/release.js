@@ -7182,6 +7182,20 @@ export const licencesSections = async () => {
         leaked.length === 0,
         leaked.join("\n")
       )
+
+      // The measured ears are under a licence that asks for a notice, so only a program that
+      // imports them itself may carry them: no module of std/ brings them in.
+      const carriers = sources.filter(
+        (file) =>
+          file.startsWith("std/") &&
+          // An example in a comment imports nothing.
+          /\bfrom\s+"[^"]*ears-measured(?:\.ts)?"/.test(readRel(file).replace(/^\s*(?:\*|\/\/).*$/gm, ""))
+      )
+      check(
+        "third-party-licence: no module of std/ imports nish/sound/ears-measured",
+        sources.includes("std/sound/ears-measured.ts") && carriers.length === 0,
+        carriers.join("\n")
+      )
     }
 
     // ---- No tool attribution: the hook ---------------------------------------------------

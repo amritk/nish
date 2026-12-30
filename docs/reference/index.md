@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 75 modules.
+Drawing into a frame of pixels and making short sounds: 79 modules.
 
 </scalar-card>
 
@@ -231,7 +231,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/png`](png.md) | Reads a PNG picture into pixels: 4 bytes a pixel, red, green, blue and alpha, in rows from the top. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
+| [`nish/sound/ambience`](sound/ambience.md) | The sounds a place makes all the time: wind, rain, a stream, a fire, thunder, a humming machine, ventilation and a distant battle. |
 | [`nish/sound/compose`](sound/compose.md) | Music that writes itself, for as long as a game lasts. |
+| [`nish/sound/ears-measured`](sound/ears-measured.md) | What a head does to a sound, measured from a dummy head. |
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |
@@ -260,9 +262,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
+| [`nish/ui/scroll`](ui/scroll.md) | A view onto a node that is larger than its place. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
 | [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
 | [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
+| [`nish/ui/virtual-list`](ui/virtual-list.md) | A list of any number of items that has nodes only for the ones in view. |
 
 ### Concurrency
 

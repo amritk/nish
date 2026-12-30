@@ -12,13 +12,17 @@
  * `tabIndex` above 0 come first, the lowest first, and one below 0 is passed over.
  * After the last comes the first.
  *
+ * **In a scrolled view**, a node that `focus`, `next` or `previous` gives the focus is
+ * brought into view, through `Ui.reveal`. A press leaves the view as it is.
+ *
  * **The ring** is a tree of its own, made when a node first takes the focus. It is
  * drawn over the trees that were made before it, and never takes the pointer. Its colour
- * is `Theme.focus` of the tree's theme, and its corners follow those of the node.
+ * is `Theme.focus` of the tree's theme, and its corners follow those of the node. When a
+ * node with `clip(true)` cuts some of the node off, the ring is around the rest.
  */
 
 import { Signal } from "../signals"
-import { drawnOrder, isDrawn, isNode, statesOf } from "./events"
+import { drawnOrder, isDrawn, isNode, Sides, statesOf } from "./events"
 import { Ui, UiNode } from "./node"
 
 /** How thick the focus ring is, in pixels. */
@@ -64,6 +68,7 @@ export class Focus {
   private ringInner: i32 = 0
   private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
+  private readonly sides: Sides = new Sides()
 
   /** @internal */
   constructor(ui: Ui) {
@@ -91,6 +96,7 @@ export class Focus {
       return false
     }
     this.moveTo(n)
+    this.ui.reveal(n)
     return true
   }
 
@@ -138,17 +144,18 @@ export class Focus {
       return false
     }
     const n = this.ui.routing.focused
-    if (n === null || !isDrawn(n) || !(n.w() > 0) || !(n.h() > 0)) {
+    const sides = n === null ? this.sides : this.sides.of(n)
+    if (n === null || !isDrawn(n) || !(sides.right > sides.left) || !(sides.bottom > sides.top)) {
       const wasShown = ring.alpha > 0
       ring.opacity(0)
       return wasShown
     }
-    const x = Math.floor(n.x()) - RING_OUT
-    const y = Math.floor(n.y()) - RING_OUT
+    const x = Math.floor(sides.left) - RING_OUT
+    const y = Math.floor(sides.top) - RING_OUT
     const left = toI32(x)
     const top = toI32(y)
-    const w = toI32(Math.ceil(n.x() + n.w()) + RING_OUT - x)
-    const h = toI32(Math.ceil(n.y() + n.h()) + RING_OUT - y)
+    const w = toI32(Math.ceil(sides.right) + RING_OUT - x)
+    const h = toI32(Math.ceil(sides.bottom) + RING_OUT - y)
     const inner = n.cornerPx
     if (
       ring.alpha > 0 &&
@@ -181,6 +188,7 @@ export class Focus {
       return false
     }
     this.moveTo(to)
+    ui.reveal(to)
     return true
   }
 

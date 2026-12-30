@@ -346,7 +346,7 @@ const uiTokensProgramChecks = () => {
 export const uiProgramsSections = () => {
   // --- WP92 S3, S4 and S6 to S9: std/ui/node, dirty, app, layout, paint, atlas, text, events, focus and controls, std/font and std/png ---
   // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_input_*/`, `ui_layout_*/`,
-  // `ui_paint_*/`, `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
+  // `ui_paint_*/`, `ui_scenario_*/`, `ui_scroll_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
   // because it imports `nish/ui/node`, `nish/font/ttf` or `nish/png`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is. It
@@ -357,13 +357,14 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|text|tokens)|font|png)_/.test(name) &&
-          fs.existsSync(path.join(casesDir, name, "main.ts"))
+          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|scroll|text|tokens)|font|png)_/.test(
+            name
+          ) && fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ ui_tokens_ font_ png_".includes(
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_scroll_ ui_text_ ui_tokens_ font_ png_".includes(
         only
       )
     ) {
@@ -574,6 +575,14 @@ export const gfxMat4AllocSections = () => {
         : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
     )
   }
+  // --- nish/sound/ears-measured: the table without its download ---
+  // Its size, its symmetry and its delays.
+  if (!only || "sound_mixer_ears".includes(only)) {
+    const run = spawnSync(process.execPath, [path.join(root, "tests", "sound", "ear-table.mjs"), "--check"], {
+      encoding: "utf8",
+    })
+    check("nish/sound/ears-measured: the table is whole", run.status === 0, shown(run))
+  }
   // --- nish/sound/mixer: only set-up allocates ---
   // The same reading of the mixer and its ears, whose bodies are taken together
   // because one calls the other. `add` and `addLoop` are set-up and still only copy
@@ -716,6 +725,66 @@ export const gfxMat4AllocSections = () => {
       "nish/sound/guns: shotInWorld allocates nothing",
       read && bodies.has("nish.shotInWorld") && world && outside.length === 0,
       read ? `${[...reached].join(", ")} read; ${outside.join(", ") || "no call allocates"}` : shown(built)
+    )
+  }
+
+  // --- nish/sound/ambience: a bed allocates nothing once it is made ---
+  // A game fills every bed every frame, so std/sound/ambience.ts says that only a
+  // constructor allocates. This follows every call its public methods and `feed` make
+  // through the IR of the modules it is made of, as tests/link/sound_ambience compiles
+  // them, and fails on one that reaches the allocator or leaves for anything but an
+  // LLVM intrinsic, `nish_floor` or its start-up call.
+  if (!only || "sound_ambience_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_ambience_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_ambience", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["ambience.ll", "parts.ll", "mixer.ll", "ears.ll", "random.ll"].map((name) =>
+      path.join(dir, name)
+    )
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    // Every public method of every exported class, so a bed added later is read too.
+    let owner = ""
+    const starts = fs
+      .readFileSync(path.join(root, "std", "sound", "ambience.ts"), "utf8")
+      .split("\n")
+      .flatMap((line) => {
+        owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
+        const method = /^ {2}(\w+)\(/.exec(line)?.[1]
+        return owner === "" || method === undefined || method === "constructor"
+          ? []
+          : [`nish.${owner}.${method}`]
+      })
+    // `feed` is one function for each kind of bed it was called with.
+    const feeds = [...bodies.keys()].filter((name) => /\bfeed\b/.test(name))
+    const reached = new Set([...starts, ...feeds])
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init"].includes(to)) {
+          continue
+        }
+        // The inlined allocator is defined in the module, so it is named here.
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/ambience: only a constructor allocates",
+      read && starts.length >= 17 && feeds.length > 0 && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read, ${feeds.length} of them feed; not defined: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
     )
   }
 

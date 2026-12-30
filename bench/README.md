@@ -451,14 +451,14 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the 121 programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 122 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `builder-loop` and eighty programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `sound-ears-measured` (`tests/link/sound_mixer/measured.ts`, the table of `nish/sound/ears-measured`), `builder-loop` and eighty programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
@@ -471,7 +471,8 @@ read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
 a browser game draws and plays through, `sound-foley` for every kind of sound
 `nish/sound/foley` and `nish/sound/effects` make, `sound-guns` for every kind of sound
-`nish/sound/guns` makes and a shot in the world, `sound-parts` for every part of `nish/sound/parts` over
+`nish/sound/guns` makes and a shot in the world, `sound-ambience` for a second of
+each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
 played by every instrument of `nish/sound/instruments`, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
@@ -498,6 +499,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
+`std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
 `std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,

@@ -20,7 +20,7 @@ PASS  which damage is measured in
 PASS  a rectangle that is not there has no size
 PASS  the first update makes the list, even of an empty black window
 PASS  eight rectangles are kept apart
-PASS  nine are the whole window
+PASS  nine are one around them
 PASS  and the eight of the frame before are gone
 PASS  one across three others takes them all in
 PASS  all that was drawn there is walked
