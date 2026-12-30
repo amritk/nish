@@ -429,7 +429,9 @@ the staged diff before `git commit --no-edit`. When your pull request changes
 lands after your CI run was created, sync even if git reports no conflict, and
 merge only once CI is green on that head: the goldens and the `.ll` the two
 changes share move without a textual conflict, and no run on `main` catches that
-pair afterwards: the next pull request does, or the Release PR. A new positive
+pair afterwards: the next pull request does, or the Release PR. Sync the same way
+when it changes `std/` or what a test section compiles and
+`tests/section-reads.json` has changed on `main` since. A new positive
 `tests/cases/*` is registered with
 `node tests/differential/goldens.js --update` in the same commit, or
 `differential: the frozen rewrites` fails.
