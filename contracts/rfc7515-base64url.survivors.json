@@ -38,7 +38,7 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 107,
-      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold and each changed one holds too."
+      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold, and so does each changed one that survives."
     },
     {
       "file": "std/crypto/base64url.ts",
@@ -78,22 +78,22 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 215,
-      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 216,
-      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 217,
-      "reason": "Equivalent: `i2` is at least 2 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i2` is at least 2 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 218,
-      "reason": "Equivalent: `i3` is at least 3 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i3` is at least 3 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
@@ -103,17 +103,17 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 232,
-      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 233,
-      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 236,
-      "reason": "Equivalent: `i2` is at least 2, and it is below `n` exactly when the tail is 3 (with a tail of 2 it is `n`), so either test alone decides, and each changed one answers the same."
+      "reason": "Equivalent: `i2` is at least 2, and it is below `n` exactly when the tail is 3 (with a tail of 2 it is `n`), so either test alone decides, and each changed one that survives answers the same."
     },
     {
       "file": "std/crypto/base64url.ts",

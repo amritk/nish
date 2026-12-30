@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/base64url — the unpadded base64url of JWS",
     "main": "rfc7515-base64url",
-    "sha256": "5aea11251e02f93640d0c6be6bce535950fe65bed84d6d51b59107309443b0c7"
+    "sha256": "53c224a73a9caaf16fea2653c62d20899f1930431a9424d682f23b6560664d1e"
   },
   "sources": [
     {
@@ -249,6 +249,25 @@
     },
     {
       "kind": "vector",
+      "id": "E-ALPHABET",
+      "title": "the 64 sextets in order are the 64 characters in order",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode 00108310518720928b30d38f41149351559761969b71d79f8218a39259a7a29aabb2dbafc31cb3d35db7e39ebbf3dfbf"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "00108310518720928b30d38f41149351559761969b71d79f8218a39259a7a29aabb2dbafc31cb3d35db7e39ebbf3dfbf"
+        }
+      ],
+      "expect": {
+        "str": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "D-APPENDIX",
       "title": "Appendix C's example, decoded",
       "covers": ["R-DEFINITION", "R-EXAMPLE", "R-DECODE"],
@@ -340,6 +359,25 @@
       ],
       "expect": {
         "hex": "03ecff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-ALPHABET",
+      "title": "the 64 characters in order are the 64 sextets in order",
+      "covers": ["R-DEFINITION", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        }
+      ],
+      "expect": {
+        "hex": "00108310518720928b30d38f41149351559761969b71d79f8218a39259a7a29aabb2dbafc31cb3d35db7e39ebbf3dfbf"
       }
     },
     {
@@ -450,6 +488,25 @@
       "args": [
         {
           "str": "A-z 4ME"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-WIDE",
+      "title": "U+00F3, whose UTF-8 bytes C3 B3 are C and 3 in their low seven bits",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_4Mó\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_4Mó"
         }
       ],
       "expect": {
@@ -1020,7 +1077,11 @@
           "maxLen": 1,
           "alphabet": [
             " ",
+            "\t",
+            "\n",
+            "\r",
             "!",
+            "\"",
             "#",
             "$",
             "%",
@@ -1041,6 +1102,7 @@
             "?",
             "@",
             "[",
+            "\\",
             "]",
             "^",
             "`",
@@ -1153,6 +1215,85 @@
         ]
       },
       "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-WHITESPACE",
+      "title": "whitespace before or after an encoding is refused, never trimmed",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "forall": [
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 24
+        },
+        {
+          "name": "w",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 2,
+          "alphabet": [" ", "\t", "\n", "\r"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "base64urlDecode",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "call": "base64urlEncode",
+                        "args": [
+                          {
+                            "var": "x"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "w"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "base64urlDecode",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "w"
+                      },
+                      {
+                        "call": "base64urlEncode",
+                        "args": [
+                          {
+                            "var": "x"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 128
     }
   ],
   "outOfScope": [
@@ -1220,7 +1361,7 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 107,
-      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold and each changed one holds too."
+      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold, and so does each changed one that survives."
     },
     {
       "file": "std/crypto/base64url.ts",
@@ -1260,22 +1401,22 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 215,
-      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 216,
-      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 217,
-      "reason": "Equivalent: `i2` is at least 2 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i2` is at least 2 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 218,
-      "reason": "Equivalent: `i3` is at least 3 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i3` is at least 3 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
@@ -1285,17 +1426,17 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 232,
-      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 233,
-      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, so does each changed test that survives, and the value for a failed test is never read. The test is the shape that proves the read."
     },
     {
       "file": "std/crypto/base64url.ts",
       "line": 236,
-      "reason": "Equivalent: `i2` is at least 2, and it is below `n` exactly when the tail is 3 (with a tail of 2 it is `n`), so either test alone decides, and each changed one answers the same."
+      "reason": "Equivalent: `i2` is at least 2, and it is below `n` exactly when the tail is 3 (with a tail of 2 it is `n`), so either test alone decides, and each changed one that survives answers the same."
     },
     {
       "file": "std/crypto/base64url.ts",
