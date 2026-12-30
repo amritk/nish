@@ -5,7 +5,9 @@
 //
 // `sound-compose time` prints instead what one bar costs to write, in
 // nanoseconds, by the tension, by the length of the bar, and for the bar that
-// starts a passage, which draws the chords and the tunes as well. The target is
+// starts a passage, which draws the chords and the tunes as well. The mood is
+// action, except that a bar can only be made to start a passage by a new mood, so
+// there action and victory take turns. The target is
 // a tenth of a millisecond, 100,000. docs/BENCHMARKS.md keeps the figures.
 import { Composer, fullBand, Mood, Score } from "nish/sound/compose"
 

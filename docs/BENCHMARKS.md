@@ -10609,10 +10609,10 @@ the same size there.
 `bench/sound-compose.ts` with any argument prints what
 [`nish/sound/compose`](guide/using-nish/game-sound.md#music-that-writes-itself)
 takes to write one bar for its five parts: the nanoseconds of one
-`Composer.write`, in the action mood, over 200,000 bars. A bar that starts a
-passage draws the chords and the tunes of the whole passage as well, and that
-row makes every bar such a bar by changing the mood each time. Sixteen beats is
-the longest bar there is:
+`Composer.write`, over 200,000 bars. A bar that starts a passage draws the chords
+and the tunes of the whole passage as well. The two rows for it make every bar
+such a bar by changing the mood each time, between action and victory. The other
+rows are in the action mood. Sixteen beats is the longest bar there is:
 
 ```sh
 nish bench/sound-compose.ts --profile speed --allow-panics --link /tmp/sound-compose
@@ -10642,9 +10642,10 @@ at full tension as well.
 The budget is a tenth of a millisecond a bar, which is 100,000 ns. The dearest
 row takes 8,179 ns, and its slowest round of 42 takes 8,475 ns, so what is left
 is more than ten times what is used. A bar of four beats at 120 beats a minute
-lasts two seconds, and a game writes one bar in that time. Playing the notes
-costs what a written song's do, which
-[WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices) measures.
+lasts two seconds, and a game writes one bar in that time. Playing the notes is
+not in these figures. `Music` plays them, and
+[WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices) measures it for a
+written song.
 
 What the module adds to a linked program. These programs are not in the
 repository. Each has one function that makes a sound and returns the sum of its

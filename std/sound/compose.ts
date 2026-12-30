@@ -25,27 +25,27 @@
  * is heard from the next bar.
  *
  * The same seed gives the same music: the notes are a function of the mood,
- * the key, the seed, the band's ranges, and the tension at each bar. The
- * tension takes no part in the random choices, so two games with one seed and
- * different tensions hear one piece, thinner or fuller.
+ * the key, the seed, the beats of a bar, the band's ranges, and the tension at
+ * each bar. The tension takes no part in the random choices, so two games with
+ * one seed and different tensions hear one piece, thinner or fuller.
  *
  * How it writes. Music comes in passages of 16 bars. A passage has eight
  * chords, played twice: a walk that starts at home, where each step is drawn
  * from the weights the mood gives the chords and the weights of the distance
  * between two of them. A tune of two bars is stated, varied, answered by
- * another and brought back, and it stays for two passages. Its beats are notes
- * of the chord and the notes between them are steps, the oldest rule of
- * counterpoint.
+ * another and brought back, and it stays for two passages. It is made with notes
+ * of the chord on the beats and steps between them, the oldest rule of
+ * counterpoint; a mood or a tension that wants fewer notes leaves some out.
  *
  * The bass, the chords, the pulse and the drums play rhythms whose strokes are
- * spread as evenly as they go. Toussaint showed that these
- * are the rhythms of much of the world's music ("The Euclidean Algorithm
- * Generates Traditional Musical Rhythms", 2005); here a stroke falls where the
- * line of a slope crosses a whole number, which gives the same rhythms from
- * another starting point. The random numbers are Marsaglia's xorshift ("Xorshift
+ * spread as evenly as they go. Toussaint showed that these are the rhythms of
+ * much of the world's music ("The Euclidean Algorithm Generates Traditional
+ * Musical Rhythms", 2005); here a stroke falls where the line of a slope crosses
+ * a whole number, which gives the same rhythms from another starting point. The random numbers are Marsaglia's xorshift ("Xorshift
  * RNGs", 2003). No tune or pattern is taken from anyone.
  *
- * After the constructors, nothing here allocates. The suite's
+ * After the constructors, nothing here allocates, as long as a `Score` is made
+ * for as many beats as the composer that writes in it. The suite's
  * "nish/sound/compose: only set-up allocates" pins it on the emitted IR. Every
  * index is guarded by a length test, so a `--deny-panics` program can call all
  * of it.
@@ -394,7 +394,7 @@ const needAt = (slot: i32, size: Size, place: f64): f64 => {
 /** The notes of a chord around its first one, in notes of the scale and an `OCTAVE` more. */
 const chordStep = (n: i32): Small => small(entry(CHORD_STEPS, n % 5))
 
-/** How well a chord follows one that is `up` notes of the scale below it: up four is strongest. */
+/** How well a chord follows one that is `up` notes of the scale below it: up 3, a fourth, is strongest. */
 const follows = (up: i32): f64 => {
   switch (up) {
     case 0:
@@ -500,7 +500,9 @@ export class Score {
   /**
    * Empty bars, with room for all a `Composer` writes in one.
    *
-   * @param beats how many beats the composer's bars have; held to 1 to 16
+   * @param beats how many beats the composer's bars have; held to 1 to 16. A
+   *   score made for fewer works too, but its bars may grow while they are
+   *   written, which allocates
    */
   constructor(beats: i32 = 4) {
     const size = sizeOf(beatsOf(beats))
@@ -559,7 +561,7 @@ export class Composer {
     this.band = band
     this.key = pitchClass(key)
     this.beats = beatsOf(beats)
-    this.size = sizeOf(beatsOf(beats))
+    this.size = sizeOf(this.beats)
     this.dice = new Dice(seed)
     // All of them now, so that a change of mood allocates nothing.
     this.recipes = [
@@ -702,17 +704,22 @@ export class Composer {
     this.again = !again
   }
 
+  /** How likely the mood makes one chord after another. */
+  private weight(from: i32, to: i32): f64 {
+    const below = small(from)
+    const above = small(to)
+    return amount(this.recipe.likes, to) * follows(rest(above + OCTAVE - below, OCTAVE))
+  }
+
   /** A chord to follow this one, by the mood's weights. */
   private after(chord: i32): i32 {
-    const { likes } = this.recipe
-    const from = small(chord)
     let total: f64 = 0.0
     for (let to: i32 = 0; to < 7; to++) {
-      total += amount(likes, to) * follows(rest(to + OCTAVE - from, OCTAVE))
+      total += this.weight(chord, to)
     }
     let left: f64 = this.dice.roll() * total
     for (let to: i32 = 0; to < 7; to++) {
-      left -= amount(likes, to) * follows(rest(to + OCTAVE - from, OCTAVE))
+      left -= this.weight(chord, to)
       if (left < 0.0) {
         return to
       }
@@ -797,7 +804,10 @@ export class Composer {
     const count = this.strokes(BASS)
     const lift = this.lift(root, bass)
     open(bar)
-    for (let i: i32 = 0; i < size && this.plays(BASS); i++) {
+    if (!this.plays(BASS)) {
+      return
+    }
+    for (let i: i32 = 0; i < size; i++) {
       const slot = small(i)
       const above = small(entry(this.riff, i))
       if (strikes(slot, count, size)) {
@@ -812,7 +822,10 @@ export class Composer {
     const { pads } = this.band
     const count = this.strokes(PADS)
     open(bar)
-    for (let i: i32 = 0; i < size && this.plays(PADS); i++) {
+    if (!this.plays(PADS)) {
+      return
+    }
+    for (let i: i32 = 0; i < size; i++) {
       const slot = small(i)
       if (strikes(slot, count, size)) {
         // Each note as near the middle as it can be, so that chords move little.
@@ -833,7 +846,10 @@ export class Composer {
     let turn: Small = this.falls ? 3 : 0
     const next: i32 = this.falls ? 3 : 1
     open(bar)
-    for (let i: i32 = 0; i < size && this.plays(PULSE); i++) {
+    if (!this.plays(PULSE)) {
+      return
+    }
+    for (let i: i32 = 0; i < size; i++) {
       const slot = small(i)
       if (strikes(slot, count, size)) {
         const above = chordStep(turn)
@@ -876,7 +892,10 @@ export class Composer {
     const fill = wild && at === CHORDS - 1 ? size - BEAT_SLOTS : size
     // Drums end on their own, and a crash rings over the bar.
     bar.clear()
-    for (let i: i32 = 0; i < size && this.plays(KIT); i++) {
+    if (!this.plays(KIT)) {
+      return
+    }
+    for (let i: i32 = 0; i < size; i++) {
       const slot = small(i)
       if (slot === 0 && wild && at === 0) {
         this.hit(bar, slot, Drum.Crash)
@@ -907,6 +926,14 @@ const open = (bar: Bar): void => {
   bar.add(0, REST, 0.0)
 }
 
+/**
+ * How far past the time of a bar an update has to end to need it. `Music` starts
+ * a bar on the frame nearest to its time, up to half a frame later. This is a
+ * little less, because `Music` adds the time up in another way, and a bar that
+ * is late would play the old notes again.
+ */
+const EARLY: f64 = 0.499
+
 /** The name of the one section of an `EndlessMusic`'s song. */
 const ENDLESS: string = "endless"
 
@@ -916,7 +943,8 @@ const ENDLESS: string = "endless"
  *
  * The players are in layers of their own, named `bass`, `pads`, `pulse`,
  * `tune` and `drums`. For a stinger, play a `Song` of your own at the same
- * time, from the layer five after this one's first.
+ * time, from the layer five after this one's first. There is one when this
+ * one's first is 10 or less.
  */
 export class EndlessMusic {
   private readonly world: SoundWorld
@@ -1041,7 +1069,7 @@ export class EndlessMusic {
       const made = framesOf(done)
       done = held(made + step, 0, end)
       const next = this.origin + (this.count + 1.0) * size
-      if (this.playing() && !this.ready && now + toF64(done) >= next) {
+      if (this.playing() && !this.ready && now + toF64(done) > next + EARLY) {
         this.composer.write(this.at === 0 ? this.odd : this.even)
         this.ready = true
       }

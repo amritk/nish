@@ -26,18 +26,23 @@ class Stage {
   }
 }
 
+/** Mix the next `part` frames, and add the left ear's samples to `out`. */
+const collect = (world: SoundWorld, block: f32[], part: i32, out: f32[]): void => {
+  world.mix(block, part)
+  for (let i: i32 = 0; i < 192000 && i < toI32(block.length) && i / 2 < part; i += 2) {
+    out.push(block[i])
+  }
+}
+
 /** Mix `frames`, in frames of `size`, and give the left ear's samples. */
 const listen = (world: SoundWorld, music: EndlessMusic, frames: i32, size: i32): f32[] => {
   const out: f32[] = []
-  const block = new Array<f32>(16384)
+  const block = new Array<f32>(192000)
   while (toI32(out.length) < frames) {
     const left = toF64(frames) - toF64(out.length)
     const part = left < toF64(size) ? toI32(left) : size
     music.update(part)
-    world.mix(block, part)
-    for (let i: i32 = 0; i < 16384 && i < toI32(block.length) && i / 2 < part; i += 2) {
-      out.push(block[i])
-    }
+    collect(world, block, part, out)
   }
   return out
 }
@@ -102,10 +107,7 @@ const asSong = (scores: Score[], beats: i32, tempo: f64, frames: i32, piece: i32
     left = left > 0.0 ? left : toF64(piece)
     const part = left < toF64(size) ? toI32(left) : size
     music.update(part)
-    world.mix(block, part)
-    for (let i: i32 = 0; i < 192000 && i < toI32(block.length) && i / 2 < part; i += 2) {
-      out.push(block[i])
-    }
+    collect(world, block, part, out)
     left -= toF64(part)
   }
   return out
@@ -147,46 +149,28 @@ const follows = (t: Suite): void => {
   t.ok("and there is something to hear", heard > 0.05 && heard < 1.0)
 }
 
+/** The music `long` plays, in bars of one beat. */
+const victory = (band: Band, tension: f64): Composer => {
+  const composer = new Composer(band, Mood.Victory, 2, 6, 1)
+  composer.setTension(tension)
+  return composer
+}
+
+/** How far that music, in updates of `size` frames, is from a song of its first `bars` bars. */
+const drift = (tension: f64, bars: i32, frames: i32, size: i32): f64 => {
+  const wanted = asSong(writeBars(victory(fullBand(), tension), bars), 1, 347.0, frames, frames, size)
+  const { world, band } = new Stage()
+  const music = new EndlessMusic(world, victory(band, tension), 347.0)
+  music.play()
+  return apart(listen(world, music, frames, size), wanted)
+}
+
 /** A bar that is no whole number of frames, over two hundred times, and an update longer than many bars. */
 const long = (t: Suite): void => {
-  const frames: i32 = 42 * SECOND
-  const twin = new Composer(fullBand(), Mood.Victory, 2, 6, 1)
-  twin.setTension(0.7)
-  const wanted = asSong(writeBars(twin, 250), 1, 347.0, frames, frames, 799)
-  const stage = new Stage()
-  const composer = new Composer(stage.band, Mood.Victory, 2, 6, 1)
-  const music = new EndlessMusic(stage.world, composer, 347.0)
-  composer.setTension(0.7)
-  music.play()
-  t.nearF64("two hundred bars later it is still on the beat", apart(listen(stage.world, music, frames, 799), wanted), 0.0, ROUNDING)
-
+  t.nearF64("two hundred bars later it is still on the beat", drift(0.7, 250, 42 * SECOND, 799), 0.0, ROUNDING)
   // Every frame ends an update, so a bar has to be ready on the very one it starts.
-  const close = new Composer(fullBand(), Mood.Victory, 2, 6, 1)
-  close.setTension(0.7)
-  const fine = asSong(writeBars(close, 6), 1, 347.0, 36000, 36000, 1)
-  const near = new Stage()
-  const careful = new Composer(near.band, Mood.Victory, 2, 6, 1)
-  const slow = new EndlessMusic(near.world, careful, 347.0)
-  careful.setTension(0.7)
-  slow.play()
-  t.nearF64("in updates of one frame no bar is late", apart(listen(near.world, slow, 36000, 1), fine), 0.0, ROUNDING)
-
-  const second = new Composer(fullBand(), Mood.Victory, 2, 6, 1)
-  second.setTension(0.3)
-  const whole = asSong(writeBars(second, 20), 1, 347.0, 2 * SECOND, 2 * SECOND, 2 * SECOND)
-  const other = new Stage()
-  const quick = new Composer(other.band, Mood.Victory, 2, 6, 1)
-  const once = new EndlessMusic(other.world, quick, 347.0)
-  quick.setTension(0.3)
-  once.play()
-  const block = new Array<f32>(192000)
-  once.update(2 * SECOND)
-  other.world.mix(block, 2 * SECOND)
-  let far: f64 = toI32(whole.length) === 2 * SECOND ? 0.0 : 9.0
-  for (let i: i32 = 0; i < 192000 && i < toI32(block.length); i += 2) {
-    far = Math.max(far, Math.abs(toF64(block[i]) - sampleAt(whole, i / 2)))
-  }
-  t.nearF64("one update can pass many bars", far, 0.0, ROUNDING)
+  t.nearF64("in updates of one frame no bar is late", drift(0.7, 6, 36000, 1), 0.0, ROUNDING)
+  t.nearF64("one update can pass many bars", drift(0.3, 20, 2 * SECOND, 2 * SECOND), 0.0, ROUNDING)
 }
 
 const controls = (t: Suite): void => {
@@ -266,6 +250,18 @@ const tempos = (t: Suite): void => {
   t.ok("an update of any length is safe", low.playing())
 }
 
+/** Whether updates that end on the frame the second bar starts on, which have none of it in them, write one bar. */
+const waits = (beats: i32, tempo: f64, frames: i32, size: i32): boolean => {
+  const { world, band } = new Stage()
+  const composer = new Composer(band, Mood.Bright, 0, 2, beats)
+  const twin = new Composer(band, Mood.Bright, 0, 2, beats)
+  const music = new EndlessMusic(world, composer, tempo)
+  music.play()
+  listen(world, music, frames, size)
+  writeBars(twin, 1)
+  return textFrom(composer, 3) === textFrom(twin, 3)
+}
+
 const inTime = (t: Suite): void => {
   const { world, band } = new Stage()
   const composer = new Composer(band, Mood.Bright, 0, 2)
@@ -275,6 +271,9 @@ const inTime = (t: Suite): void => {
   listen(world, music, SECOND - 800, 800)
   writeBars(twin, 1)
   t.ok("no bar is written before it is needed", textFrom(composer, 3) === textFrom(twin, 3))
+  t.ok("nor by an update that ends where a bar of 4 starts", waits(4, FAST, SECOND, 800))
+  // At 347 beats a minute a bar of one beat is 8,299.7 frames, so it starts on frame 8,300.
+  t.ok("nor by an update that ends where a bar of 1 starts", waits(1, 347.0, 8300, 100))
   // Started between an update and its mix, a bar begins where the update ended.
   const second = new Composer(band, Mood.Bright, 0, 2)
   const other = new Composer(band, Mood.Bright, 0, 2)

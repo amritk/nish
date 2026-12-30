@@ -1020,7 +1020,7 @@ tension 0.9375, beat 3.0333333333333337
 
 Call `update` just before every `mix`, with the same number of frames, as for a
 song. Each bar is written just before it starts, so a new tension or mood is
-heard from the next bar and never cuts a tune in the middle.
+heard from the next bar.
 
 ### Moods and tension
 
@@ -1076,15 +1076,15 @@ you make it. Leave the tempo out and it is the one in the table.
 
 ### One seed, one piece
 
-The same mood, key, seed and band, with the same tension at each bar, give the
-same music every time. The tension takes no part in the random choices, so two
+The same mood, key, seed, band and number of beats, with the same tension at each
+bar, give the same music every time. The tension takes no part in the random choices, so two
 players with one seed and different tensions hear one piece, thinner or fuller.
 Give each level its own seed and it has its own theme.
 
 A tune is stated, varied, answered by another and brought back, and it stays for
 32 bars before a new one takes over. `composer.inKey(note)` says whether a note
-fits the bar that was written last, for a pickup or a menu sound that should
-match the music.
+is in the scale of the bar that was written last, for a pickup or a menu sound
+that should match the music.
 
 ### Layers and stingers
 

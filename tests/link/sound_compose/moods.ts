@@ -2,7 +2,7 @@
 import { Band, Composer, fullBand, Mood, Score } from "nish/sound/compose"
 import { Bar, REST } from "nish/sound/music"
 import { Suite } from "nish/testing"
-import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreText, slotsOf, textFrom, writeBars } from "./reading"
+import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreText, textFrom, tuneSlots, writeBars } from "./reading"
 
 /** What 32 bars at one tension have. */
 class Measure {
@@ -136,15 +136,6 @@ const moodsDiffer = (t: Suite, band: Band): void => {
   t.ok("and its own music from one seed", apart && toI32(texts.length) === 6)
 }
 
-/** Where the tune's notes fall in the next `count` bars. */
-const tuneFrom = (composer: Composer, count: i32): string => {
-  let text = ""
-  for (const score of writeBars(composer, count)) {
-    text = `${text}${slotsOf(score.tune)}|`
-  }
-  return text
-}
-
 const changingMood = (t: Suite, band: Band): void => {
   const composer = new Composer(band, Mood.Calm, 0, 9)
   const twin = new Composer(band, Mood.Calm, 0, 9)
@@ -179,7 +170,7 @@ const changingMood = (t: Suite, band: Band): void => {
     writeBars(other, 3)
     other.setMood(Mood.Action)
     // Two passages have one tune, so the first of them has to be its first.
-    fresh = fresh && tuneFrom(other, 16) === tuneFrom(other, 16)
+    fresh = fresh && tuneSlots(writeBars(other, 16)) === tuneSlots(writeBars(other, 16))
   }
   t.ok("with a tune of its own", fresh)
 }

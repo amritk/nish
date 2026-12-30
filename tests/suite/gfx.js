@@ -950,7 +950,8 @@ export const gfxMat4AllocSections = () => {
   // The bars are written while the game plays, so what is said of `Music` above holds
   // for a composer and its player too. This follows their calls in the same way.
   // It stops at `Bar.add`, which allocates only for a note past the room a bar has:
-  // tests/link/sound_compose/bars.ts checks that no bar goes past its room.
+  // tests/link/sound_compose/bars.ts checks that no bar goes past its room, when the
+  // score is made for as many beats as the composer.
   if (!only || "sound_compose_alloc".includes(only)) {
     const dir = path.join(buildDir, "sound_compose_alloc") + path.sep
     fs.rmSync(dir, { recursive: true, force: true })

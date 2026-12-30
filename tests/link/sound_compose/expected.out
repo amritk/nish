@@ -124,5 +124,7 @@ PASS  or over 400
 PASS  a first layer too high still has them all
 PASS  an update of any length is safe
 PASS  no bar is written before it is needed
+PASS  nor by an update that ends where a bar of 4 starts
+PASS  nor by an update that ends where a bar of 1 starts
 PASS  not even when it starts over in the middle of one
-nish/sound/compose: 127 passed, 0 failed, 0 skipped
+nish/sound/compose: 129 passed, 0 failed, 0 skipped

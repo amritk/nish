@@ -90,6 +90,15 @@ export const slotsOf = (bar: Bar): string => {
   return text
 }
 
+/** Where the tune's notes fall in each of these bars, as text. */
+export const tuneSlots = (scores: Score[]): string => {
+  let text = ""
+  for (const score of scores) {
+    text = `${text}${slotsOf(score.tune)}|`
+  }
+  return text
+}
+
 /** All of a bar, as text. */
 export const textOf = (bar: Bar): string => {
   let text = ""

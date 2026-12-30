@@ -3,25 +3,28 @@ import { Band, Composer, fullBand, Mood, Score } from "nish/sound/compose"
 import { BEAT_STEPS, REST } from "nish/sound/music"
 import { Instrument, Timbre } from "nish/sound/instruments"
 import { Suite } from "nish/testing"
-import { aboveChord, degreeOf, firstPitch, inUse, scaleOf, slotsOf, textOf, writeBars } from "./reading"
+import { aboveChord, degreeOf, firstPitch, inUse, scaleOf, textOf, tuneSlots, writeBars } from "./reading"
+
+/** Two bars, from `from`. */
+const pair = (scores: Score[], from: i32): Score[] => {
+  const two: Score[] = []
+  for (let i = from; i <= from + 1 && i >= 0 && i < toI32(scores.length); i++) {
+    two.push(scores[i])
+  }
+  return two
+}
 
 /** The slots of the tune in two bars from `from`. */
-const slots = (scores: Score[], from: i32): string => {
-  let text = ""
-  for (let i = from; i <= from + 1 && i >= 0 && i < toI32(scores.length); i++) {
-    text = `${text}${slotsOf(scores[i].tune)}|`
-  }
-  return text
-}
+const slots = (scores: Score[], from: i32): string => tuneSlots(pair(scores, from))
 
 /** The notes of the tune in two bars from `from`, by how far each is above its chord. */
 const shape = (scores: Score[], from: i32): string => {
+  const scale = scaleOf(Mood.Action)
   let text = ""
-  for (let i = from; i <= from + 1 && i >= 0 && i < toI32(scores.length); i++) {
-    const { bass, tune } = scores[i]
-    const chord = degreeOf(scaleOf(Mood.Action), 0, firstPitch(bass))
+  for (const { bass, tune } of pair(scores, from)) {
+    const chord = degreeOf(scale, 0, firstPitch(bass))
     for (const note of inUse(tune)) {
-      text = text + (note.pitch === REST ? "" : `${aboveChord(degreeOf(scaleOf(Mood.Action), 0, note.pitch), chord)} `)
+      text = text + (note.pitch === REST ? "" : `${aboveChord(degreeOf(scale, 0, note.pitch), chord)} `)
     }
     text = `${text}|`
   }
@@ -31,8 +34,8 @@ const shape = (scores: Score[], from: i32): string => {
 /** The tune of two bars from `from`, note for note. */
 const exact = (scores: Score[], from: i32): string => {
   let text = ""
-  for (let i = from; i <= from + 1 && i >= 0 && i < toI32(scores.length); i++) {
-    text = `${text}${textOf(scores[i].tune)}|`
+  for (const score of pair(scores, from)) {
+    text = `${text}${textOf(score.tune)}|`
   }
   return text
 }

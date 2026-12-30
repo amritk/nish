@@ -33,11 +33,8 @@ const fits = (bar: Bar, composer: Composer, scale: i32[], instrument: Instrument
   let last: i32 = 0
   const end = toF64(composer.beats) * toF64(BEAT_STEPS)
   for (const note of inUse(bar)) {
-    if (first !== (note.pitch === REST && note.start === 0)) {
-      // The one other rest is the tune's breath.
-      if (note.pitch !== REST) {
-        return false
-      }
+    if (first && (note.pitch !== REST || note.start !== 0)) {
+      return false
     }
     first = false
     if (note.start < last || toF64(note.start) >= end) {

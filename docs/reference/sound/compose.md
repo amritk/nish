@@ -83,27 +83,27 @@ player more notes, and moves them higher and louder. A new tension or mood
 is heard from the next bar.
 
 The same seed gives the same music: the notes are a function of the mood,
-the key, the seed, the band's ranges, and the tension at each bar. The
-tension takes no part in the random choices, so two games with one seed and
-different tensions hear one piece, thinner or fuller.
+the key, the seed, the beats of a bar, the band's ranges, and the tension at
+each bar. The tension takes no part in the random choices, so two games with
+one seed and different tensions hear one piece, thinner or fuller.
 
 How it writes. Music comes in passages of 16 bars. A passage has eight
 chords, played twice: a walk that starts at home, where each step is drawn
 from the weights the mood gives the chords and the weights of the distance
 between two of them. A tune of two bars is stated, varied, answered by
-another and brought back, and it stays for two passages. Its beats are notes
-of the chord and the notes between them are steps, the oldest rule of
-counterpoint.
+another and brought back, and it stays for two passages. It is made with notes
+of the chord on the beats and steps between them, the oldest rule of
+counterpoint; a mood or a tension that wants fewer notes leaves some out.
 
 The bass, the chords, the pulse and the drums play rhythms whose strokes are
-spread as evenly as they go. Toussaint showed that these
-are the rhythms of much of the world's music ("The Euclidean Algorithm
-Generates Traditional Musical Rhythms", 2005); here a stroke falls where the
-line of a slope crosses a whole number, which gives the same rhythms from
-another starting point. The random numbers are Marsaglia's xorshift ("Xorshift
+spread as evenly as they go. Toussaint showed that these are the rhythms of
+much of the world's music ("The Euclidean Algorithm Generates Traditional
+Musical Rhythms", 2005); here a stroke falls where the line of a slope crosses
+a whole number, which gives the same rhythms from another starting point. The random numbers are Marsaglia's xorshift ("Xorshift
 RNGs", 2003). No tune or pattern is taken from anyone.
 
-After the constructors, nothing here allocates. The suite's
+After the constructors, nothing here allocates, as long as a `Score` is made
+for as many beats as the composer that writes in it. The suite's
 "nish/sound/compose: only set-up allocates" pins it on the emitted IR. Every
 index is guarded by a length test, so a `--deny-panics` program can call all
 of it.
@@ -179,7 +179,8 @@ before it starts, so it has the tension of that moment.
 
 The players are in layers of their own, named `bass`, `pads`, `pulse`,
 `tune` and `drums`. For a stinger, play a `Song` of your own at the same
-time, from the layer five after this one's first.
+time, from the layer five after this one's first. There is one when this
+one's first is 10 or less.
 
 ```ts
 class EndlessMusic
