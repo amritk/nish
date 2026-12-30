@@ -15,7 +15,6 @@ const moved = {
     "sound-music.ll",
   ],
   "bench/sound-room.ts": ["ears.ll", "mixer.ll", "sound-room.h", "sound-room.ll"],
-  "examples/sound/wav.ts": ["ears.ll", "guns.ll", "mixer.ll"],
   "tests/link/sound_guns/main.ts": ["ears.ll", "guns.ll", "main.h", "main.ll", "mixer.ll"],
   "tests/link/sound_music/main.ts": [
     "changes.ll",

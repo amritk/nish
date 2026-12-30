@@ -75,6 +75,8 @@ the same on both sides. The tone common to every direction is taken out, and a
 deep sound is made as loud from everywhere. Each filter is made
 minimum-phase, with its delay apart. It is cut to 20 samples and the delays
 are 4 % shorter, both to fit an `Ear`.
+Between 500 and 1000 Hz that leaves a filter typically 2 dB from what was
+measured, and 10 dB in the worst direction.
 `scripts/gen-ear-table.mjs` does all of it from the download.
 
 Making a table allocates it, and nothing else here does. Pure: no capability,

@@ -550,6 +550,10 @@ true
 `ears.given` is `false` when a table has the wrong size, and the ears are then the
 ones a world works out for itself. A world keeps the ears it was made with.
 
+The table is not an exact copy of that head. Its filters are cut short, so between
+500 and 1000 Hz they are typically 2 dB from what was measured, and 10 dB in the
+worst direction.
+
 A program that imports it must ship a notice: see [Licences](#licences). One that
 does not import it has none of the data in it.
 
