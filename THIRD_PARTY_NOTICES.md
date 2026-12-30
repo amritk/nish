@@ -1052,6 +1052,9 @@ against, so a modified copy is caught.
 `rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
 
+`rfcs/rfc8448.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8448.txt>, notices intact.
+
 `rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
 
