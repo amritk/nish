@@ -14865,6 +14865,7 @@ const WASM_THREADS_DECLARED = [
   "tests/link/mem_capture_parallel_forward/main.ts",
   "tests/link/mem_using_arena_map/main.ts",
   "tests/link/module_private_spawn/main.ts",
+  "tests/link/napi_async_bytes/main.ts",
   "tests/link/panics_parallel_length/main.ts",
   "tests/link/panics_thread_stack/main.ts",
   "tests/link/par_alloc/main.ts",

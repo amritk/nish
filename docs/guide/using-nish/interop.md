@@ -87,6 +87,10 @@ the caller's array in place. A returned array is a fresh typed array, and a
 string crosses as a copy. The addon links against Node's stable ABI, so it
 keeps working across Node upgrades.
 
+The promise-returning form, `<name>Async`, works on a copy of each typed array,
+made when you call it. What the function writes to an array parameter stays in
+the copy, so return the array you want back.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the
