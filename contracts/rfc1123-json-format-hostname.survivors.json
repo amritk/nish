@@ -19,6 +19,11 @@
       "file": "std/json-format.ts",
       "line": 511,
       "reason": "Equivalent: an empty range has no unit to read and its one label is refused as empty, and `isHostname` passes a range that starts at 0, where the sum and the difference are one number."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 554,
+      "reason": "Equivalent: with the guard at `i >= 0` or `i > -1` the loop reads one unit more, at -1, where `jfUnitAt` answers -1, which is no digit, so it stops at the same `i`. The guard is what lets the compiler prove `i - 1` and `i -= 1` in range."
     }
   ]
 }
