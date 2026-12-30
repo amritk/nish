@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 52f7ce6a8843d4352bb96c5ad0bd67b82a8fef4d922999a1a49d0bdcbf9ac95b
+// vector-contract-sha256: b6d400cd5e8a9afc0b83d557dd63b21a97b964ca5961a8b5faeaaa9331ab5d70
 
 import { Suite } from "nish/testing";
 import { rsaParsePrivateKey, rsaPrivateKeyBits, rsaPrivateKeyExponent, rsaPrivateKeyModulus, rsaSignPssSha256, rsaSignPssSha256Salted, rsaSignRaw } from "nish/crypto/rsa-sign";
@@ -530,6 +530,36 @@ const clause_P_RAW_CARRY = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-RAW-CARRY] RSASP1 of s^e mod n is s, for an s whose bits 1024 to 1055 are zero and whose low 1024 bits are less than s mod q (R-RSASP1-S) — 1 samples");
+};
+
+/**
+ * s = m^d mod n for m = (n - 1) / 2, the inverse of -2, whose square in Montgomery form modulo each prime is 2^1022, a run of zero digits
+ *
+ * R-RSASP1-HALVES — RFC 8017 §5.2.1, DEFINITION:
+ *   Let s_1 = m^dP mod p and s_2 = m^dQ mod q.
+ *
+ * R-RSASP1-H — RFC 8017 §5.2.1, DEFINITION:
+ *   Let h = (s_1 - s_2) * qInv mod p.
+ *
+ * R-RSASP1-S — RFC 8017 §5.2.1, DEFINITION:
+ *   Let s = s_2 + q * h.
+ */
+const clause_P_RAW_HALF = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = bytesEq(u.get(plain_rsaSignRaw(u.get(plain_rsaParsePrivateKey(unhex("308204a40201000282010100effa362abb6255975ec058513e05a2d821a892d96cae0d167cc8236400fed07e2c1b96bc61e69463cee376659baef39264581c19ddb7546c5b1ee706875c0e0f058c5b9395fc3634ea2cbf58e24b4a77c9bd4ce2a9d74fa98e26b8e66fdaebfc7137bb92e9790a16cc846597add30c799f434d3b6f62483813552f40b67715ec0aa6d3b0f9e54d2e2e5b7a18e50f37c4fec440ed6e9ee23f3b2cb9f1fae7a39c33234b07827b05eb00d72c4b833e4c6fa3a306cb28dcfcabfd46cc7efe34f573c1da09f970c2060fd32dde85e944e2c0876672fbc7050e8c5df9f695ed5f8e3957ce1c994a8e622aaa2aba9741981eeadcbb2c7cedb5d55f233e30160b44af1b0203010001028201006da0bd6c0a0c6313728aa60dff2a6df9146f411ea8825ea23e40e3c2049e63bab005ae77c2b5a6666e1605796784a5eae38248dc1c286b1dd106adfd928aa0358690572975e431133d4351ea95fe5537a1e6a3a00c7cbafcb75ec32b2a40357c2e708a7513c962ad85a29a128fab1150e24bc995744dceb62746cbfe611cc7db197e5152f78fa24873ea418d5f8b2a948fb3bd4884d2062ed5fee4a230243366c03ff192aca61ecf4cf7ebf72a62197aab06e56d7218acb2add23fa0c7595ecb2b5764f0613139eccb54edbd76732f4707dbb96fd9e1c154133b8e158871a5791a82072e2784af167f767ead39c18376e5b5f3eb26d8e02f100b34e50ea4e24102818100fe2e9c445b671dd3ffbc200b50b73ba40d7bf0d443a21f074f5a1d0a845dc227d2c13de34c40c97413c369fcd540cabf3bcf8a79363ed9c11180ef872e674e185cc980881fc4b4cb81cf332680f0fceae59a56c4fdf9194655220c601b331bc9a27fab08dc33c77a837eea2cfe11a78498b3ef5a39d39c5ad93426e7c552a1e102818100f1b197e87e8f33c5b27a2061b12c0f0b92647f05bf93be1b3702f1dad81726aa1ee9aad1eaf50e93ea3826c4dd5e169151c2abc84041d9a91e66ff649a4cda5fe1fc5d03d9535861820007899cbcf44abba3c1c042d685d9c081eae6efa34b4f76b039482326d7707c7a4983455b7ae4a935d158235bf35433c9b5962f7de87b02818100c551f1c5af1f31acadcea121a79b571557d26b769cba7253fe69fa397be03d25251b16ac2939f229c65de11d817f36e595ccdbb69541dd51600133f14138b90b789c84c727c25087db51ba679d9976fdf318095c0bbd20bdd4c105d265cb1b3b4086d383a14e21011eab9ba729e512a280d8ce6ac09161c3b4f22371b161208102818077150b458fe5ba9a737f5ca9058431bd7fd968044b09de26c689fae3da883d92a03c7cdf84a64d126fda4eafbc69f9308c5a200d402bb1b473b847a927a52a0b07eb31610e18d478e67661405a2b7729c31dc1fe9a6fdbef17bc6b22717bc1455bb323e5f8fbd03629fe8e6dd1246b7e72288406ab1548e479c7ae625aefec3502818100d622d2914b1a8871b5bbb30a3b1e0c16ed11fa830c49d570d10d8a4b3f4bcbf26abd0dcdbeaf5596b5ae55e798f8af7353025c0efaf335f8e2e7026fbfdc8e5e3df7d8993278847c283854e7da9d93652bbc44834fb3e296ec704a497938fcfa78c94129bdab0d74b8091a1a734ed6597b3b06b97800fda8a45bb76cef69ff2c"), 0, 1192)), unhex("77fd1b155db12acbaf602c289f02d16c10d4496cb657068b3e6411b2007f683f160dcb5e30f34a31e771bb32cdd779c9322c0e0ceedbaa362d8f738343ae070782c62dc9cafe1b1a75165fac7125a53be4dea67154eba7d4c7135c7337ed75fe389bddc974bc850b664232cbd6e9863ccfa1a69db7b1241c09aa97a05b3b8af6055369d87cf2a697172dbd0c72879be27f622076b74f711f9d965cf8fd73d1ce1991a583c13d82f5806b9625c19f2637d1d18365946e7e55fea3663f7f1a7ab9e0ed04fcb8610307e996ef42f4a2716043b3397de38287462efcfb4af6afc71cabe70e4ca547311555155d4ba0cc0f756e5d963e76daeaaf919f180b05a2578d"))), unhex("9d49c070b44198df20b844b83c544fa855549ced6ecc8499ad71204f73ea38652c61f9edb0f2ff3b424357c7102b1eccdd4a1668f1e52352cf121a8497d9fc75e096e533cc9f0b5f249e60a356c1384190781fc583837c2e790ac2dd0bb69acccbe4778cbf284e4060b1a849b6018b9f9ac2fd74a7edc8b063a90612a37758e2df97991917e1fa8d8bfeba5165679e2e223bd05469f1d112f7c8c118e3ae6782bac66a7a238ceeb5ce1919f4b9cd86d46b9b57a1f7fcd3fb0eed8bb8cc109b88c0c77463a93121a0fbbfd409e59d15b66482b12aa4b6859823aedf5b9f6516eacd57724bc4526b89457966c50d7691de46e1621402ee7e45ffa7e4d5e91addc0"));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-RAW-HALF] s = m^d mod n for m = (n - 1) / 2, the inverse of -2, whose square in Montgomery form modulo each prime is 2^1022, a run of zero digits (R-RSASP1-HALVES, R-RSASP1-H, R-RSASP1-S)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-RAW-HALF] s = m^d mod n for m = (n - 1) / 2, the inverse of -2, whose square in Montgomery form modulo each prime is 2^1022, a run of zero digits (R-RSASP1-HALVES, R-RSASP1-H, R-RSASP1-S) — 1 samples");
 };
 
 /**
@@ -1962,6 +1992,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_RAW_FIXED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RAW_KNOWN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RAW_CARRY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_RAW_HALF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_KEY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_4096(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_4097(t) ? "1" : "0"}`;
