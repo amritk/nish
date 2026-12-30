@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 524cff15892f907c37d81e803326e2ba1b6c119597c28cb7805c812e0431f9e2
+// vector-contract-sha256: 15a0a941ae58f856c9fa6df431bf784ff0b867f657beb74a5738179cb8e1a33a
 
 import { Suite } from "nish/testing";
 import { rsaParsePrivateKey, rsaPrivateKeyBits, rsaPrivateKeyExponent, rsaPrivateKeyModulus, rsaSignPssSha256, rsaSignPssSha256Salted, rsaSignRaw } from "nish/crypto/rsa-sign";
@@ -1008,6 +1008,60 @@ const clause_P_KEY_2049 = (t: Suite): boolean => {
 };
 
 /**
+ * the 2049-bit key with p - 1 added to dP, q - 1 to dQ or p to qInv, which solves the same congruence but is not below its prime, is refused
+ *
+ * R-PRIV-CRT — RFC 8017 §3.2, DEFINITION:
+ *   In a valid RSA private key with the second representation, the two
+ *   factors p and q are the first two prime factors of the RSA modulus n
+ *   (i.e., r_1 and r_2); the CRT exponents dP and dQ are positive integers
+ *   less than p and q, respectively, satisfying
+ *
+ * R-PRIV-QINV — RFC 8017 §3.2, DEFINITION:
+ *   and the CRT coefficient qInv is a positive integer less than p
+ *   satisfying
+ */
+const clause_P_KEY_REDUCED = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const v_der: u8[] = unhex("308204a4020100028201010126eeffce8ece36213dca7967679454d668dd3070e1244ba62fcbbe8cc0b1b8a2371847c35a2e5f87414d49b084c4d3c6f9169a83a0ee78aaadd4bc1624a297eb38909ac4fbbb08ebd6cdb653c4d060011645acfbb762397b92b591c6020be213a3502b72b4a6cbcdd7804ee3f56f50e88fbcfcc61491c9f74a25f868f11bde8a18c25bf0c878a39e86984fb48abe5f0bd81ec6fe228f436dae4fb8152b0f2d4abf48b6d1776f960ddb9596f9f4608085956a4aae1650af11a9d82a91082a178ee02696a2bc81861733cff5966bf981be5c46cf21e81743b568ae4dffd524203542284f08b0751497186d6458315cd672970b41465dad839cd201555259b6eacd02030100010282010067e3760e1f7579d1b9bf51866010fad54fb8e23050ce052bb3d853f5a686b39fc842703cdace4cee0acd9bb0670422090b82afc8bfee6068d6b481d056f543082333a4a0d07f30844a74c9cdb61d24441dc14b4e9b692910633c3bee009888f91be4c8792e3336c4fa2d031cff3e47c4b3a50171109bce05a283bf7dcfb85e698ad893b06afd79974a1cdecfc408b782d921f747a33b3f79c53166687b38ed1496d50e4ce0c8e9c6c684710f52f30d92c2370e4178ec13dc1bacde84294e6c2c55a8e0c69e5fd1d17c0ed8fd0207fda5f0675694f0de0d27b0b1a3f48f74260b2168d8e0d4df56b7bd01f5f2122f921a44d4a1eaaaafdca8ed2d2dab15aca221028181011d7052d1511154a4cfa998003a5492d9644d026ef14025d4f261606edf62c2560f757de93df6e3c2a9fcf1f4e9b89c09d40cba61dc53d59337b6e5a97607bab63fc882ca24b774143392e79ee8118acf584f87dc98dbe608f8aefd19798beb4ffef005d476427b91de6c0bbc89281440472d94e6a3c914c4fa6c979a26ad4f85028181010883fcd8d1af185ccd57ae1adc283de9c3d7cbbfecd26552af8aced172e19c4c53e5c0550e31103f3c6da220c10a34af36760869b0706a496eab98cbc2ad6872ce109460de9a0a30b688c8ae7adb6d0c55de9ac297d880d1a4ef48d8bf1a7ae0c42dea0406355a3b285aac13f70e5a449966b2894e0d78a05a3101189b757ca902818100a5fceebc38776a90990e578d325e82331727cd5574c7c7f848a725ebf3cdbb934e5415cf7030458cab4ba3ecb7899a7c00ab122bdc73880c9f66a5b16128e7841a1d61296a26a0c32aa6b038f15d5a2a6f8178516936df53b242187f1af6a9f5901c4657a219d14027670f8029067c98508c0a3e015aead00d8cdeb04ef393fd028180245fa2015eb4293179bb38e1d0ac67f7214b276578f7659f7d2c254c7ff3ae3e80baf33bbefbd83419e729883f835bc34c45e6da41bcf3a0ad6b4353a1ad9ed34aaad4fc8d1fb98f014ac5edd84f1c2bba13264ce3fc8d9a4687f1087d1ef30ebd6b62e6b2c3db688f2008d1a6037f3e37a9fb9b0df4a445c8a13c7959c74a2102818100919c84cf45a36ed26d8c11bf17089052a34a019e6a51265b995bf047f1b360fd2b115c2db5e82da60a533e30b0a1a6b17e924e9419bab370a0fee78f31f857ee65c729be0ae18e4ed07b06ca05224e2bc639610207875fd1cdab4257e96ecfe777104400e422288d81abc0d36d0ba189507fcd082b50fa1ffce2a2ed8c848040");
+    const holds: boolean = (isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 797), unhex("02818101c36d418d8988bf3568b7ef8d6cb3150c7b74cfc46607edcd3b08865ad3307de95dc993b8ae27294f554895e1a1423685d4b7cc8db8c75d9fd71d8b5ad730a23a59e5e3f38ede14d75e3997d7d96ee4f9c7d1002e0212c55caaf11598948295458f0c4c2c185c4cd205d31b3cb22e90d897b99f24a523ff9507f9764a75a0e381")), sliceBytes(v_der, 929, 1192)), 0, 1192)) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(concatBytes(unhex("308204a5"), sliceBytes(v_der, 4, 929)), unhex("028181012ce39eda3063418e4712e6fcacd4a5e0e522f32565c9caf22cb6f41df2d54a8ad4a0b390cd2ce8735654cba9008d907282bbef43f22d5dea1c16dc1f645b074618bb695d6bb9c3bfb7d38e9c532a89380ff1c10f7bd50e6beb7739e13c396def81994ceab8f935a3b77ab4e59d11d982d110ae245c021ce622d23d91f53cc6c9")), sliceBytes(v_der, 1060, 1192)), 0, 1193)) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 1060), unhex("02818101af0cd7a096b4c3773d35a9bf515d232c0797040d5b914c308bbd50b6d11623533a86da16f3df1168b45030259a5a42bb529f08f5f60e8903d8b5cd38a80012a4a58fac882f990263040dee68ed33d8fb1e88e8dea06345dac65a3f7162fabb37760049d55a64a41f6017cc8ff633b5c997ad61eecf1a0ee4f74f3a87b331cfc5")), sliceBytes(v_der, 1192, 1192)), 0, 1192)));
+    if (!holds) {
+      return t.fail("[P-KEY-REDUCED] the 2049-bit key with p - 1 added to dP, q - 1 to dQ or p to qInv, which solves the same congruence but is not below its prime, is refused (R-PRIV-CRT, R-PRIV-QINV)", `sample ${i + 1} of 1 (i = ${v_i}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-KEY-REDUCED] the 2049-bit key with p - 1 added to dP, q - 1 to dQ or p to qInv, which solves the same congruence but is not below its prime, is refused (R-PRIV-CRT, R-PRIV-QINV) — 1 samples");
+};
+
+/**
+ * of the 2049-bit key's private exponents d + j lcm(p - 1, q - 1), the largest below n is read and signs n - 1 as itself, and the next, above n, is refused
+ *
+ * R-PRIV-D — RFC 8017 §3.2, DEFINITION:
+ *   The RSA private exponent d is a positive integer less than n satisfying
+ */
+const clause_P_KEY_D_RANGE = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const v_der: u8[] = unhex("308204a4020100028201010126eeffce8ece36213dca7967679454d668dd3070e1244ba62fcbbe8cc0b1b8a2371847c35a2e5f87414d49b084c4d3c6f9169a83a0ee78aaadd4bc1624a297eb38909ac4fbbb08ebd6cdb653c4d060011645acfbb762397b92b591c6020be213a3502b72b4a6cbcdd7804ee3f56f50e88fbcfcc61491c9f74a25f868f11bde8a18c25bf0c878a39e86984fb48abe5f0bd81ec6fe228f436dae4fb8152b0f2d4abf48b6d1776f960ddb9596f9f4608085956a4aae1650af11a9d82a91082a178ee02696a2bc81861733cff5966bf981be5c46cf21e81743b568ae4dffd524203542284f08b0751497186d6458315cd672970b41465dad839cd201555259b6eacd02030100010282010067e3760e1f7579d1b9bf51866010fad54fb8e23050ce052bb3d853f5a686b39fc842703cdace4cee0acd9bb0670422090b82afc8bfee6068d6b481d056f543082333a4a0d07f30844a74c9cdb61d24441dc14b4e9b692910633c3bee009888f91be4c8792e3336c4fa2d031cff3e47c4b3a50171109bce05a283bf7dcfb85e698ad893b06afd79974a1cdecfc408b782d921f747a33b3f79c53166687b38ed1496d50e4ce0c8e9c6c684710f52f30d92c2370e4178ec13dc1bacde84294e6c2c55a8e0c69e5fd1d17c0ed8fd0207fda5f0675694f0de0d27b0b1a3f48f74260b2168d8e0d4df56b7bd01f5f2122f921a44d4a1eaaaafdca8ed2d2dab15aca221028181011d7052d1511154a4cfa998003a5492d9644d026ef14025d4f261606edf62c2560f757de93df6e3c2a9fcf1f4e9b89c09d40cba61dc53d59337b6e5a97607bab63fc882ca24b774143392e79ee8118acf584f87dc98dbe608f8aefd19798beb4ffef005d476427b91de6c0bbc89281440472d94e6a3c914c4fa6c979a26ad4f85028181010883fcd8d1af185ccd57ae1adc283de9c3d7cbbfecd26552af8aced172e19c4c53e5c0550e31103f3c6da220c10a34af36760869b0706a496eab98cbc2ad6872ce109460de9a0a30b688c8ae7adb6d0c55de9ac297d880d1a4ef48d8bf1a7ae0c42dea0406355a3b285aac13f70e5a449966b2894e0d78a05a3101189b757ca902818100a5fceebc38776a90990e578d325e82331727cd5574c7c7f848a725ebf3cdbb934e5415cf7030458cab4ba3ecb7899a7c00ab122bdc73880c9f66a5b16128e7841a1d61296a26a0c32aa6b038f15d5a2a6f8178516936df53b242187f1af6a9f5901c4657a219d14027670f8029067c98508c0a3e015aead00d8cdeb04ef393fd028180245fa2015eb4293179bb38e1d0ac67f7214b276578f7659f7d2c254c7ff3ae3e80baf33bbefbd83419e729883f835bc34c45e6da41bcf3a0ad6b4353a1ad9ed34aaad4fc8d1fb98f014ac5edd84f1c2bba13264ce3fc8d9a4687f1087d1ef30ebd6b62e6b2c3db688f2008d1a6037f3e37a9fb9b0df4a445c8a13c7959c74a2102818100919c84cf45a36ed26d8c11bf17089052a34a019e6a51265b995bf047f1b360fd2b115c2db5e82da60a533e30b0a1a6b17e924e9419bab370a0fee78f31f857ee65c729be0ae18e4ed07b06ca05224e2bc639610207875fd1cdab4257e96ecfe777104400e422288d81abc0d36d0ba189507fcd082b50fa1ffce2a2ed8c848040");
+    const v_n: u8[] = sliceBytes(v_der, 11, 268);
+    const v_top: u8[] = concatBytes(sliceBytes(v_n, 0, 256), unhex("cc"));
+    const holds: boolean = (bytesEq(u.get(plain_rsaSignRaw(u.get(plain_rsaParsePrivateKey(concatBytes(concatBytes(concatBytes(unhex("308204a5"), sliceBytes(v_der, 4, 273)), unhex("0282010100fb5af5f566dc94e258a48e3a13db254084277a68c1602afecbbe333c06df8ff0e3ce941e87e57cb1ab744088a9668bec880dfd0a90659cbe2d9edfdb69468efdbf7bf2034e5cb4fa35dba4f798855444a8e421cc771a45ce2c9704d1019e7a02ed8cde3288869cabe5ed2a8ef9f5f038fb837fd41ae4b3014796bbb248464dad843f99d3bdd994e5bee8639c7e297ea7311ef3af45799b9ccb632ad2e79e5468c4cbca96766cbaccc119f28177c1e57907aad232bdb24b769d67b4921108e65f3ecfa0827af7d5baa0e8fba1868e42974773acd64c8f7b951639a7fb5db3030d60ee0878eeddf61cc5d54c35eac2c61120101ed5e09b57c4abdf0bfae176b171")), sliceBytes(v_der, 533, 1192)), 0, 1193)), v_top)), v_top) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(concatBytes(unhex("308204a5"), sliceBytes(v_der, 4, 273)), unhex("02820101014516b5e90a90226aa8172c93edc03a761e5ec684f9a93de857b122df370bfe197194a60f5e7114937bc792f4ca97c0de4653a3ab78a13ae8d9140ee0f26f34f88da018b48d4b77352b8f128c89b96c44ee758d0b64f2d42d1144694282217287d660e90f35b04f9f5bcd3e47f751c4731f72bf05a009257f1a2039cc848d454f80f31ce56747a28cf94e2602db39e2395d1d71e31698c9ae4e7c0d081dd10812dbc728bb413ea34fbe64b33a8a29516c2a64b42b60156743de451f9904e62378b36300606943d7af33560cf3c8d1650ff2f9d7f6fa6832cbc8fda9fec4d2718e80b0a044fbdd45cf4a3ef757d70c600c8daddd4b7b9115528b37fb22c75bb919")), sliceBytes(v_der, 533, 1192)), 0, 1193)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-KEY-D-RANGE] of the 2049-bit key's private exponents d + j lcm(p - 1, q - 1), the largest below n is read and signs n - 1 as itself, and the next, above n, is refused (R-PRIV-D)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-KEY-D-RANGE] of the 2049-bit key's private exponents d + j lcm(p - 1, q - 1), the largest below n is read and signs n - 1 as itself, and the next, above n, is refused (R-PRIV-D) — 1 samples");
+};
+
+/**
  * under the 2049-bit key, where EM is one octet less than k, the empty-salt signature of "sample" is OpenSSL's
  *
  * R-PSS-ENCODE — RFC 8017 §8.1.1, DEFINITION:
@@ -1474,6 +1528,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_SALT_DISTINCT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EM_ROOM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_2049(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_REDUCED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_D_RANGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PSS_2049(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROOM_2049(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_2054(t) ? "1" : "0"}`;
