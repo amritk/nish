@@ -4,7 +4,7 @@
   "source": {
     "title": "PBKDF2-HMAC-SHA-256",
     "main": "rfc7914-pbkdf2-sha256",
-    "sha256": "99234d9ea4b86e9777b37f2301a83e4833f026ab81b2f257c81ed80d9cbc1251"
+    "sha256": "4a52b65b5b39980707e794997699211c07194a7876683799d4c4aefa2b708315"
   },
   "sources": [
     {
@@ -17,6 +17,13 @@
       "path": "../rfcs/rfc7914.txt",
       "file": "rfcs/rfc7914.txt",
       "sha256": "df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197"
+    },
+    {
+      "id": "rfc8018",
+      "rfc": 8018,
+      "path": "../rfcs/rfc8018.txt",
+      "file": "rfcs/rfc8018.txt",
+      "sha256": "cf96b02e68216f618ea33b20b49d476edba9d70f2333597ec516629d22971cda"
     }
   ],
   "target": {
@@ -38,6 +45,20 @@
       "quote": "The password and salt strings are passed as sequences of ASCII [RFC20] octets."
     },
     {
+      "id": "R-BLOCK",
+      "source": "rfc8018",
+      "section": "5.2",
+      "level": "DEFINITION",
+      "quote": "the function F is defined as the exclusive-or sum of the first c iterates of the underlying pseudorandom function PRF applied to the password P and the concatenation of the salt S and the block index i"
+    },
+    {
+      "id": "R-CONCAT",
+      "source": "rfc8018",
+      "section": "5.2",
+      "level": "DEFINITION",
+      "quote": "Concatenate the blocks and extract the first dkLen octets to produce a derived key DK"
+    },
+    {
       "id": "R-REFUSE",
       "section": "3.1",
       "level": "MUST",
@@ -46,6 +67,20 @@
   ],
   "exclusions": [],
   "functions": [
+    {
+      "name": "hmacSha256",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    },
     {
       "name": "pbkdf2HmacSha256",
       "params": [
@@ -76,9 +111,11 @@
       "title": "RFC 7914 §11: one iteration, a 64-byte key",
       "covers": ["R-PBKDF2", "R-ASCII"],
       "source": {
-        "command": "python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac(\"sha256\", b\"passwd\", b\"salt\", 1, 64).hex())'"
+        "cite": {
+          "source": "rfc7914",
+          "section": "11"
+        }
       },
-      "section": "5",
       "call": "pbkdf2HmacSha256",
       "args": [
         {
@@ -95,7 +132,8 @@
         }
       ],
       "expect": {
-        "hex": "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783"
+        "hex": "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783",
+        "label": "PBKDF2-HMAC-SHA-256 (P=\"passwd\", S=\"salt\", c=1, dkLen=64)"
       }
     },
     {
@@ -104,9 +142,11 @@
       "title": "RFC 7914 §11: 80,000 iterations, a 64-byte key",
       "covers": ["R-PBKDF2", "R-ASCII"],
       "source": {
-        "command": "python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac(\"sha256\", b\"Password\", b\"NaCl\", 80000, 64).hex())'"
+        "cite": {
+          "source": "rfc7914",
+          "section": "11"
+        }
       },
-      "section": "5",
       "call": "pbkdf2HmacSha256",
       "args": [
         {
@@ -123,14 +163,15 @@
         }
       ],
       "expect": {
-        "hex": "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d"
+        "hex": "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d",
+        "label": "PBKDF2-HMAC-SHA-256 (P=\"Password\", S=\"NaCl\", c=80000, dkLen=64)"
       }
     },
     {
       "kind": "property",
       "id": "P-PREFIX",
       "title": "dkLen bytes, a prefix of every longer key",
-      "covers": ["R-PBKDF2"],
+      "covers": ["R-PBKDF2", "R-CONCAT"],
       "forall": [
         {
           "name": "pw",
@@ -275,6 +316,290 @@
                     },
                     {
                       "var": "a"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 32
+    },
+    {
+      "kind": "property",
+      "id": "P-BLOCK",
+      "title": "U_1 xor U_2 xor U_3, for blocks 1 and 2",
+      "covers": ["R-BLOCK", "R-CONCAT"],
+      "forall": [
+        {
+          "name": "pw",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 80
+        },
+        {
+          "name": "salt",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 80
+        },
+        {
+          "name": "i",
+          "type": "i32",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "u1",
+            "value": {
+              "call": "hmacSha256",
+              "args": [
+                {
+                  "var": "pw"
+                },
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "salt"
+                    },
+                    {
+                      "op": "be32",
+                      "args": [
+                        {
+                          "var": "i"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "u2",
+            "value": {
+              "call": "hmacSha256",
+              "args": [
+                {
+                  "var": "pw"
+                },
+                {
+                  "var": "u1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "u3",
+            "value": {
+              "call": "hmacSha256",
+              "args": [
+                {
+                  "var": "pw"
+                },
+                {
+                  "var": "u2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "at",
+            "value": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "var": "i"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                },
+                {
+                  "int": 32
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "call": "pbkdf2HmacSha256",
+                          "args": [
+                            {
+                              "var": "pw"
+                            },
+                            {
+                              "var": "salt"
+                            },
+                            {
+                              "int": 1
+                            },
+                            {
+                              "int": 64
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "var": "at"
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "at"
+                        },
+                        {
+                          "int": 32
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "u1"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "call": "pbkdf2HmacSha256",
+                          "args": [
+                            {
+                              "var": "pw"
+                            },
+                            {
+                              "var": "salt"
+                            },
+                            {
+                              "int": 2
+                            },
+                            {
+                              "int": 64
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "var": "at"
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "at"
+                        },
+                        {
+                          "int": 32
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "xor",
+                  "args": [
+                    {
+                      "var": "u1"
+                    },
+                    {
+                      "var": "u2"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "call": "pbkdf2HmacSha256",
+                          "args": [
+                            {
+                              "var": "pw"
+                            },
+                            {
+                              "var": "salt"
+                            },
+                            {
+                              "int": 3
+                            },
+                            {
+                              "int": 64
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "var": "at"
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "at"
+                        },
+                        {
+                          "int": 32
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "xor",
+                  "args": [
+                    {
+                      "op": "xor",
+                      "args": [
+                        {
+                          "var": "u1"
+                        },
+                        {
+                          "var": "u2"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "u3"
                     }
                   ]
                 }
