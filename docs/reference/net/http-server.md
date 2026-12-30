@@ -23,7 +23,10 @@ server.listenHttp3(udpFd, quicConfig, new Http3Config(), 64, entropy)
 for (;;) {
   server.waitSigned(1000, key)
   while (server.ready()) {
-    const r: HttpServerRequest = server.take()
+    const r = server.take()
+    if (r === null) {
+      break
+    }
     if (r.route === HELLO) {
       server.send(r, 200, TEXT_PLAIN, HELLO_BODY, 0, HELLO_BODY.length)
     } else {

@@ -954,7 +954,7 @@ function HttpServer.listenHttp1Tls(this: HttpServer, fd: i32, tls: TlsServerConf
   calls: nish.Http1TlsServer.constructor nish.Http1TlsServer.whyRefused nish.HttpServer.declined nish.HttpServer.h1Total nish.HttpServer.http1Fault nish_alloc_struct nish_poll_add
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.declined#0 nish.HttpServer.http1Fault#0 nish.HttpServer.declined#0 nish.HttpServer.declined#0 nish.HttpServer.h1Total#0
   pointer tls: size=40 writesThrough=true captured=true passedTo=nish.Http1TlsServer.constructor#1
-  pointer config: size=48 writesThrough=true captured=true passedTo=nish.HttpServer.http1Fault#2 nish.Http1TlsServer.constructor#2
+  pointer config: size=48 writesThrough=true captured=false passedTo=nish.HttpServer.http1Fault#2 nish.Http1TlsServer.constructor#2
   stackSites=0 stackLocals=0
   callee -7:14 HttpServer.declined -> @nish.HttpServer.declined
   local -5:11 bad: string (const)
@@ -11212,19 +11212,20 @@ function Http1Server.expire(this: Http1Server, now: i64): i32 -> @nish.Http1Serv
 function Http1TlsServer.constructor(this: Http1TlsServer, tlsConfig: TlsServerConfig, config: Http1Config, listener: i32, size: i32): void -> @nish.Http1TlsServer.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.TlsTcpServer.constructor
-  escaping: config listener size
-  calls: nish.Http1OutputPool.constructor nish.HttpDate.constructor nish.TlsTcpServer.constructor nish.http1ServerBytes nish.http1ServerConfigFault nish_alloc_struct
+  escaping: listener size
+  calls: nish.Http1OutputPool.constructor nish.HttpDate.constructor nish.TlsTcpServer.constructor nish.http1ConfigCopy nish.http1ServerBytes nish.http1ServerConfigFault nish_alloc_struct
   pointer this: size=96 writesThrough=true captured=false
   pointer tlsConfig: size=40 writesThrough=true captured=true passedTo=nish.TlsTcpServer.constructor#1
-  pointer config: size=48 writesThrough=true captured=true passedTo=nish.http1ServerConfigFault#0
+  pointer config: size=48 writesThrough=false captured=false passedTo=nish.http1ConfigCopy#0 nish.http1ServerConfigFault#0
   stackSites=0 stackLocals=0
-  callee +0:16 new TlsTcpServer -> @nish.TlsTcpServer.constructor
-  callee +2:20 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +3:19 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +4:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +5:17 new HttpDate -> @nish.HttpDate.constructor
-  callee +6:18 http1ServerConfigFault -> @nish.http1ServerConfigFault
-  callee +8:20 http1ServerBytes -> @nish.http1ServerBytes
+  callee +0:19 http1ConfigCopy -> @nish.http1ConfigCopy
+  callee +1:16 new TlsTcpServer -> @nish.TlsTcpServer.constructor
+  callee +3:20 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +4:19 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +5:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +6:17 new HttpDate -> @nish.HttpDate.constructor
+  callee +7:18 http1ServerConfigFault -> @nish.http1ServerConfigFault
+  callee +9:20 http1ServerBytes -> @nish.http1ServerBytes
 function Http1TlsServer.whyRefused(this: Http1TlsServer): string -> @nish.Http1TlsServer.whyRefused [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
