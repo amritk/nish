@@ -1182,6 +1182,17 @@ class CRecord {
   laid: boolean = false
   /** A field of it carries its own `aligned` attribute. */
   fieldAligned: boolean = false
+  /** Its own declaration carries an `aligned` attribute, which it loses in the record it is anonymous in. */
+  ownAligned: boolean = false
+  /** An unnamed bitfield is in it, whose type can raise its alignment. */
+  unnamedBits: boolean = false
+  /** A `transparent_union`, which C passes as its first member. */
+  transparent: boolean = false
+  /**
+   * Why clang passes it as its class does not say, or empty. `collectMembers`
+   * finds it once, and `whyNotClass` makes it the `byValueWhy`.
+   */
+  passWhy: string = ""
   /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
   nameless: boolean = false
   /** Its class holds a pointer, its own or one of a struct inside it. */
@@ -1241,6 +1252,8 @@ export class CEnum {
   inHeader: boolean = false
   /** Packed (`__attribute__((packed))`): as narrow as its values allow, not an `int`. */
   packed: boolean = false
+  /** Its own `aligned` attribute, which a value of it keeps in a struct. */
+  aligned: boolean = false
   constNames: string[]
   constValues: i64[]
   constLines: i64[]
@@ -2865,7 +2878,10 @@ export class Importer {
         this.kindIs(child, "AlignedAttr") ||
         this.kindIs(child, "MaxFieldAlignmentAttr")
       ) {
+        r.ownAligned = r.ownAligned || this.kindIs(child, "AlignedAttr")
         r.layout = r.layout.length > 0 ? r.layout : this.text(child, "kind")
+      } else if (this.kindIs(child, "TransparentUnionAttr")) {
+        r.transparent = true
       }
     }
   }
@@ -2905,6 +2921,8 @@ export class Importer {
       this.trackLoc(this.member(child, "loc"))
       if (this.kindIs(child, "PackedAttr")) {
         e.packed = true
+      } else if (this.kindIs(child, "AlignedAttr")) {
+        e.aligned = true
       } else if (this.kindIs(child, "EnumConstantDecl")) {
         let v = next
         let why = nextWhy
@@ -3332,6 +3350,7 @@ export class Importer {
     } else if (tagWord === "enum") {
       t = this.enumType(tagName)
       t.enumBase = true
+      t.aligned = t.aligned && pointers === 0
     } else if (tagWord.length > 0 && tagName.startsWith("__va_list")) {
       // A `va_list` parameter decays to a pointer to clang's own tag: the
       // pointer is the decay, not the C type the header wrote.
@@ -3408,7 +3427,9 @@ export class Importer {
       t.scalar = "i32"
       return t
     }
-    return this.enumScalar(this.enums[index])
+    const t = this.enumScalar(this.enums[index])
+    t.aligned = t.aligned || this.enums[index].aligned
+    return t
   }
 
   /** `enumType` for an enum in hand: the one decision its type and its constants' types share. */
@@ -3569,6 +3590,9 @@ export class Importer {
     if (!this.fits(index)) {
       return r.why.length > 0 ? `${passed} that is not a declare class (${r.why})` : passed
     }
+    if (r.transparent) {
+      return `${passed} with the \`transparent_union\` attribute, which C passes as its first member`
+    }
     if (r.byValueWhy.length > 0) {
       return `${passed}, and ${r.byValueWhy}`
     }
@@ -3637,6 +3661,12 @@ export class Importer {
       // AAPCS64 asks the attribute of the field, which the class does not say.
       this.keepByValueWhy(r, "a field of it has its own `aligned` attribute")
     }
+    if (r.unnamedBits && r.align >= 16) {
+      this.keepByValueWhy(r, "an unnamed bitfield can be what aligns it to 16")
+    }
+    if (r.passWhy.length > 0) {
+      this.keepByValueWhy(r, r.passWhy)
+    }
     if (r.laid) {
       // Under `#pragma pack` the Microsoft rule packs bitfields as no marker
       // says, so a class for Windows gives each one its place.
@@ -3696,6 +3726,11 @@ export class Importer {
     if (tagged !== null) {
       for (const v of tagged.variants) {
         this.noteByValue(r, v.member)
+      }
+      // No class is written for the union, so what it says of itself is asked here.
+      const passWhy = m.union >= 0 && m.union < this.records.length ? this.records[m.union].passWhy : ""
+      if (passWhy.length > 0) {
+        this.keepByValueWhy(r, `in its field \`${m.name}\`, ${passWhy}`)
       }
       return
     }
@@ -4032,7 +4067,12 @@ export class Importer {
       }
       const index = r.fieldRecords[i]
       if (name.length === 0 && r.fieldBitfields[i]) {
-        // `unsigned : 3;` is padding, which no name reaches.
+        // `unsigned : 3;` is padding, which no name reaches. In a union clang
+        // still counts it a member when it picks the registers.
+        r.unnamedBits = true
+        if (shared) {
+          this.notePass(r, "an unnamed bitfield is a member of a union in it")
+        }
         continue
       }
       if (name.length === 0 && index >= 0 && index < this.records.length) {
@@ -4050,6 +4090,14 @@ export class Importer {
           out.push(m)
         }
         r.fieldAligned = r.fieldAligned || inner.fieldAligned
+        r.unnamedBits = r.unnamedBits || inner.unnamedBits
+        if (inner.ownAligned) {
+          this.notePass(
+            r,
+            `an anonymous ${inner.isUnion ? "union" : "struct"} in it has its own \`aligned\` attribute`
+          )
+        }
+        this.notePass(r, inner.passWhy)
         continue
       }
       const m = new CMember(name, r.fieldTypes[i], shared)
@@ -4066,13 +4114,20 @@ export class Importer {
     return true
   }
 
+  /** Notes on `r` why clang passes it as its class does not say. The first reason is kept. */
+  notePass(r: CRecord, why: string): void {
+    if (r.passWhy.length === 0) {
+      r.passWhy = why
+    }
+  }
+
   /** The Nish type of a struct field, or `!` and the reason it has none. */
   fieldType(t: CType): string {
-    if (t.base === BASE_FNPTR || (t.pointers > 0 && t.base !== BASE_REFUSED)) {
-      return "CPtr | null"
-    }
     if (t.aligned) {
       return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.base === BASE_FNPTR || (t.pointers > 0 && t.base !== BASE_REFUSED)) {
+      return "CPtr | null"
     }
     if (t.base === BASE_RECORD) {
       const index = this.recordOf(t.tag)

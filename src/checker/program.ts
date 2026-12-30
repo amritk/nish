@@ -2239,6 +2239,20 @@ export class StructRegistry {
   }
 }
 
+/** An argument of a `declare function` that may be a struct nested in another (`checkNestedLoan`). */
+export class NestedLoan {
+  arg: Node
+  type: i32
+  /** The types of the nodes in `arg`: the module's, or those of the instantiation it was checked in. */
+  nodeTypes: i32[]
+
+  constructor(arg: Node, type: i32, nodeTypes: i32[]) {
+    this.arg = arg
+    this.type = type
+    this.nodeTypes = nodeTypes
+  }
+}
+
 /**
  * Everything the checker knows about one module.
  *
@@ -2288,6 +2302,8 @@ export class CheckedProgram {
    * (`newNode`), and the compilation takes the count back after checking.
    */
   nodeCount: i32
+  /** WP99 S6: the members this module passes to a `declare function`, which a build for Windows judges again. */
+  nestedLoans: NestedLoan[]
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`). `""` is
    * the root package — the program being compiled — which is where every
@@ -2849,6 +2865,7 @@ export class CheckedProgram {
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1
+    this.nestedLoans = []
     this.structs = new StringMap()
     this.structTypes = []
     this.structList = []

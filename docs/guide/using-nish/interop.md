@@ -2170,7 +2170,7 @@ export const main = (): i32 => {
 }
 ```
 
-A field is a plain `u32` or `f64` to the rest of the program. Three rules keep
+A field is a plain `u32` or `f64` to the rest of the program. Four rules keep
 this safe:
 
 - A pointer may not share its bytes with another field (NL2972), since writing
@@ -2180,6 +2180,9 @@ this safe:
   before the field needs one class per target. Windows places bitfields by
   another rule, so a class with them may be refused there, for example when
   its fields no longer fit in `CSized` (NL2973).
+- A class passed with `ByValue` lists every member C has, since the members
+  choose the register. A missing one is not refused, and C then reads a wrong
+  value. A field you only read through a pointer may be left out.
 
 When the struct has a tag that says which member of the union is there, make
 the field a [discriminated union](../language/unions.md)

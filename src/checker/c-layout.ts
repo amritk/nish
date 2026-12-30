@@ -10,15 +10,14 @@
 // A marked class is laid out twice where the target is Windows: its bitfields
 // follow Microsoft's rule there and the Itanium one everywhere else, and a
 // module is checked before the triple is known. So the pass that knows it
-// (`src/features/fnrefs/fnrefs.ts`) checks the Windows layouts again. What it
-// leaves is `refuseMisalignedNested`, which judges a nested address by the
-// Itanium offsets: a packed class whose bitfields state no place can pass an
-// address there that only Windows misaligns. x86-64 reads one all the same.
+// (`src/features/fnrefs/fnrefs.ts`) checks the Windows layouts again, and with
+// them every nested struct lent to C (`refuseMisalignedLoans`), whose address
+// the Itanium offsets may align and Windows's not.
 
 import { declaresType } from "./annotations"
 import { heldBits, isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { CheckContext } from "./context"
-import { CheckedProgram, FieldInfo, STRUCT_INTERFACE, StructInfo } from "./program"
+import { CheckedProgram, FieldInfo, NestedLoan, STRUCT_INTERFACE, StructInfo } from "./program"
 import {
   collectStructMembers,
   fieldAlign,
@@ -500,9 +499,10 @@ export const relayoutForWindows = (table: TypeTable, info: StructInfo, pointer: 
  * Refuses `arg`, the argument of a `declare function`, when it names a struct
  * nested where a packed one leaves it misaligned. C is handed the interior
  * address and compiled to read an aligned one, so the call would trap on some
- * machines. The offsets are the Itanium ones (see the top of this file).
+ * machines. It judges by the offsets `info` has now: the Itanium ones while
+ * checking, and Windows's once `relayoutForWindows` has run.
  */
-export const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32): void => {
+const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32): void => {
   const info = ctx.program.structByType(ctx.table.stripNull(type))
   if (info === null) {
     return
@@ -514,6 +514,29 @@ export const refuseMisalignedNested = (ctx: CheckContext, arg: Node, type: i32):
       `\`${ctx.textOf(arg)}\` sits at an address that is only a multiple of ${place}, and C reads a \`${info.name}\` at a multiple of ${info.align}: copy its fields into a new \`${info.name}\` and pass that`
     )
   }
+}
+
+/**
+ * Checks `arg`, an argument of type `type` to a `declare function`, as a nested
+ * struct lent to C, and keeps it for `refuseMisalignedLoans`.
+ */
+export const checkNestedLoan = (ctx: CheckContext, arg: Node, type: i32): void => {
+  if (unwrapParens(arg).kind === NodeKind.Member) {
+    refuseMisalignedNested(ctx, arg, type)
+    ctx.program.nestedLoans.push(new NestedLoan(arg, type, ctx.program.nodeTypes))
+  }
+}
+
+/** Judges again every nested struct the module lends to C, once Windows has moved the fields. */
+export const refuseMisalignedLoans = (ctx: CheckContext): void => {
+  const program = ctx.program
+  const own = program.nodeTypes
+  for (const loan of program.nestedLoans) {
+    program.nodeTypes = loan.nodeTypes
+    ctx.errored = false
+    refuseMisalignedNested(ctx, loan.arg, loan.type)
+  }
+  program.nodeTypes = own
 }
 
 /**

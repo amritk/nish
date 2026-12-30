@@ -297,9 +297,14 @@ const show = (e: ev): void => {
 - A member with no annotation is left out and listed.
 - The value is an enumerator the header declares, and the field a plain integer
   of the same struct, not a bitfield.
-- An annotation the command cannot use is an error, exit code 1: a `nish:` word
-  it does not know, a field or an enumerator that is not there, or one value on
-  two members.
+- An annotation the command cannot read is an error, exit code 1: a `nish:`
+  word it does not know, an enumerator that is not there, two members that name
+  different fields, or one value on two members.
+- A field that is not in the struct, or is not a plain integer of up to 32
+  bits, leaves the union out, and a value the field cannot hold leaves its
+  member out. Both are listed, and the exit code is 0, so read the list.
+- A tag belongs to a struct. A named union bound on its own is a plain union,
+  and its annotations are not read there.
 
 The overrides file has no key for this: which member a tag means is a fact of
 the C code, so it stays in the header.
@@ -438,8 +443,9 @@ bind today:
   an integer macro wider than 8 bytes (`((__int128)1)`), and a string macro
   with an escape, two pieces or a byte that is not printable ASCII (`"café"`);
 - a pointer member of a union, unless the header [tags the
-  union](#a-union-with-a-tag). The class keeps the union's other members, and a
-  union with no other member is left out, with the structs that hold it;
+  union](#a-union-with-a-tag). The class keeps the union's other members. A
+  union with no other member is left out, and the struct that holds it is bound
+  without that field;
 - a struct with an array field whose element is not an `i32`, `i64`, `i8`,
   `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
   `_Bool`, or an `aligned` typedef), a flexible array

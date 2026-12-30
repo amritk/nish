@@ -18,5 +18,19 @@ void ev_key(struct ev *e, int code) {
   e->data.key.row = 10;
 }
 
+struct handle {
+  int type;
+  union {
+    void *at;
+    int64_t t;
+  } data;
+};
+
+/* Every other turn holds a pointer. */
+void handle_set(struct handle *h, int turn) {
+  h->type = 1;
+  h->data.at = turn % 2 == 0 ? h : 0;
+}
+
 int run(void);
 int main(void) { return run(); }

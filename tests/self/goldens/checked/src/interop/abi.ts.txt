@@ -4547,7 +4547,7 @@ function handedToHost(opts: Options, program: CheckedProgram, sig: FunctionSig):
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign nish_str_eq privateAbi
   pointer opts: size=304 writesThrough=false captured=false passedTo=privateAbi#0
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 FunctionSig.foreign#0 FunctionSig.compileTimeOnly#0
   stackSites=0 stackLocals=0
   local +0:9 entryMain: FunctionSig | null (const)
@@ -5868,6 +5868,6 @@ function (h) => ...(h: HeaderRecord): string -> @refuseHeaderNameClashes$arrow5
   callee +0:36 cFunctionName -> @cFunctionName
   callee +0:50 handleFreeSymbol -> @handleFreeSymbol
 function (unit) => ...(unit: ModuleUnit): CheckedProgram -> @refuseBuilders$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1160
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1168
   pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0

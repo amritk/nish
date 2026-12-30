@@ -4991,7 +4991,7 @@ function emitFfiNullTest(emitter: Emitter, ptr: string, message: string): void -
 function readCBytesChecked(program: CheckedProgram, table: TypeTable, opts: Options, call: Node): boolean -> @readCBytesChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: newArrayLengthChecked nish_panic_index unwrapParens
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=newArrayLengthChecked#4
   pointer opts: size=304 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
@@ -5230,7 +5230,7 @@ function builtinCalleesNamed(program: CheckedProgram, table: TypeTable, opts: Op
   sharedWrite: via absIntrinsic
   escaping: name
   calls: TypeTable.baseOf absIntrinsic bitCountIntrinsic copysignIntrinsic f64UnaryIntrinsic isFloat minMaxIntrinsic nish_array_grow nish_panic_index nish_str_at nish_str_eq nish_str_new roundingCallee stringifyCallee
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=absIntrinsic#0 TypeTable.baseOf#0 minMaxIntrinsic#0 minMaxIntrinsic#0
   pointer opts: size=304 writesThrough=false captured=false passedTo=roundingCallee#0 roundingCallee#0
   pointer call: size=40 writesThrough=false captured=false
@@ -5257,7 +5257,7 @@ function builtinCalleesNamed(program: CheckedProgram, table: TypeTable, opts: Op
 function isIdentifierBuiltinCall(program: CheckedProgram, call: Node): boolean -> @isIdentifierBuiltinCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuiltinFunction nish_panic_index
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:10 isBuiltinFunction -> @isBuiltinFunction
@@ -5530,7 +5530,7 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
 function isSpawnCall(program: CheckedProgram, call: Node): boolean -> @isSpawnCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: builtinNameOf nish_panic_index nish_str_eq
-  pointer program: size=1160 writesThrough=false captured=false passedTo=builtinNameOf#0
+  pointer program: size=1168 writesThrough=false captured=false passedTo=builtinNameOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=builtinNameOf#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -5684,7 +5684,7 @@ function emitWriteFileSync(emitter: Emitter, expr: Node): string -> @emitWriteFi
 function writeFileSyncRuntime(program: CheckedProgram, args: Node): string -> @writeFileSyncRuntime
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 second: i32 (const)
@@ -5693,7 +5693,7 @@ function identifierBuiltinCallees(program: CheckedProgram, table: TypeTable, cal
   sharedWrite: via identifierBuiltinCalleesNamed
   escaping: wasm
   calls: identifierBuiltinCalleesNamed nish_panic_index
-  pointer program: size=1160 writesThrough=false captured=false passedTo=identifierBuiltinCalleesNamed#0
+  pointer program: size=1168 writesThrough=false captured=false passedTo=identifierBuiltinCalleesNamed#0
   pointer table: size=256 writesThrough=false captured=false passedTo=identifierBuiltinCalleesNamed#1
   pointer call: size=40 writesThrough=false captured=false passedTo=identifierBuiltinCalleesNamed#2
   stackSites=0 stackLocals=0
@@ -5703,7 +5703,7 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   sharedWrite: via conversionIntrinsic
   escaping: name
   calls: conversionIntrinsic conversionTarget isBuiltinFunction isNetExport isSimdAccess isSimdExport netRangeBuffer netSymbol nish_array_grow nish_panic_index nish_str_eq panicTailCallees writeFileSyncRuntime
-  pointer program: size=1160 writesThrough=false captured=false passedTo=writeFileSyncRuntime#0
+  pointer program: size=1168 writesThrough=false captured=false passedTo=writeFileSyncRuntime#0
   pointer table: size=256 writesThrough=false captured=false passedTo=conversionIntrinsic#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

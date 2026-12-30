@@ -8,7 +8,7 @@
 // each place can hold and gives every call a dispatcher of its own set, a
 // generated function whose `switch` makes the direct calls (§2.3).
 
-import { checkMarkedLayout, relayoutForWindows } from "../../checker/c-layout"
+import { checkMarkedLayout, refuseMisalignedLoans, relayoutForWindows } from "../../checker/c-layout"
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
 import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "../../checker/generics"
@@ -745,7 +745,9 @@ const WINDOWS_POINTER: i32 = 8
 /**
  * Checks each marked C layout again with the offsets Windows gives it, where a
  * bitfield can push a later field past the size the class states, or onto a
- * pointer. Both would write outside the field, so the build stops.
+ * pointer. Both would write outside the field, so the build stops. Then, with
+ * every class laid out again, so does an address C is lent that Windows alone
+ * misaligns.
  */
 const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void => {
   if (mode.cAbi !== C_ABI_WIN64) {
@@ -759,6 +761,9 @@ const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void =
         checkMarkedLayout(ctx, info, WINDOWS_POINTER)
       }
     }
+  }
+  for (const ctx of contexts) {
+    refuseMisalignedLoans(ctx)
   }
 }
 

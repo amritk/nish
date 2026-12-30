@@ -4512,8 +4512,8 @@ function classifyArgument(table: TypeTable, info: StructInfo, abi: i32, register
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via classifySysvArgument
   calls: CPart.constructor classifySysvArgument fitsWinRegister floatsPart holdsWide homogeneousFloats inInteger inMemory inOneScalar inParts isOneScalar leavesOf nish_alloc_struct
-  pointer table: size=256 writesThrough=false captured=false passedTo=classifySysvArgument#0 leavesOf#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=classifySysvArgument#1 leavesOf#1 isOneScalar#0 holdsWide#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=classifySysvArgument#0 leavesOf#0 homogeneousFloats#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=classifySysvArgument#1 leavesOf#1 isOneScalar#0 holdsWide#0 homogeneousFloats#1
   pointer registers: size=8 writesThrough=true captured=false passedTo=classifySysvArgument#2
   stackSites=0 stackLocals=0
   callee +0:12 classifySysvArgument -> @classifySysvArgument
@@ -4542,8 +4542,8 @@ function classifyResult(table: TypeTable, info: StructInfo, abi: i32, body: stri
   sharedWrite: via leavesOf
   escaping: body
   calls: CPart.constructor eightbytesOf fitsWinRegister floatsPart homogeneousFloats inInteger inMemory inOneScalar inParts isOneScalar leavesAligned leavesOf nish_alloc_struct
-  pointer table: size=256 writesThrough=false captured=false passedTo=leavesOf#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=leavesOf#1 isOneScalar#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=leavesOf#0 homogeneousFloats#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=leavesOf#1 isOneScalar#0 homogeneousFloats#1
   stackSites=0 stackLocals=0
   callee +0:12 fitsWinRegister -> @fitsWinRegister
   callee +0:41 inInteger -> @inInteger
@@ -4646,7 +4646,31 @@ function leavesAligned(leaves: CLeaf[]): boolean -> @leavesAligned
   pointer leaves: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 leaf: CLeaf (const)
-function homogeneousFloats(leaves: CLeaf[], size: i32): i32 -> @homogeneousFloats
+function homogeneousFloats(table: TypeTable, info: StructInfo, leaves: CLeaf[]): i32 -> @homogeneousFloats
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nestedFilled
+  calls: floatsFilling nestedFilled
+  pointer table: size=256 writesThrough=false captured=false passedTo=nestedFilled#0
+  pointer info: size=232 writesThrough=false captured=false
+  pointer leaves: size=0 writesThrough=false captured=false passedTo=floatsFilling#0
+  stackSites=0 stackLocals=0
+  local +0:9 count: i32 (const)
+  callee +0:17 floatsFilling -> @floatsFilling
+  callee +1:23 nestedFilled -> @nestedFilled
+function nestedFilled(table: TypeTable, fields: FieldInfo[]): boolean -> @nestedFilled
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via addLeaves
+  calls: addLeaves floatsFilling nestedFilled
+  pointer table: size=256 writesThrough=false captured=false passedTo=addLeaves#1 nestedFilled#0
+  pointer fields: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:14 field: FieldInfo (const)
+  local +1:11 nested: StructInfo | null (const)
+  local +3:13 leaves: CLeaf[] (const)
+  callee +4:7 addLeaves -> @addLeaves
+  callee +5:11 floatsFilling -> @floatsFilling
+  callee +5:56 nestedFilled -> @nestedFilled
+function floatsFilling(leaves: CLeaf[], size: i32): i32 -> @floatsFilling
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_div nish_panic_overflow nish_str_eq
   pointer leaves: size=0 writesThrough=false captured=false

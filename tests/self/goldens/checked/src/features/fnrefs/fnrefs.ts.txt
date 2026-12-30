@@ -4420,6 +4420,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import checkMarkedLayout from "../../checker/c-layout" -> function @checkMarkedLayout
+import refuseMisalignedLoans from "../../checker/c-layout" -> function @refuseMisalignedLoans
 import relayoutForWindows from "../../checker/c-layout" -> function @relayoutForWindows
 import CheckContext from "../../checker/context" -> struct CheckContext
 import checkExpression from "../../checker/expressions" -> function @checkExpression
@@ -4965,7 +4966,7 @@ function refuseCharSign(contexts: CheckContext[], mode: BuildMode): void -> @ref
 function refuseWindowsLayouts(contexts: CheckContext[], mode: BuildMode): void -> @refuseWindowsLayouts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: checkMarkedLayout relayoutForWindows
+  calls: checkMarkedLayout refuseMisalignedLoans relayoutForWindows
   pointer contexts: size=0 writesThrough=false captured=false
   pointer mode: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4973,6 +4974,8 @@ function refuseWindowsLayouts(contexts: CheckContext[], mode: BuildMode): void -
   local -3:16 info: StructInfo (const)
   callee -1:9 relayoutForWindows -> @relayoutForWindows
   callee +1:9 checkMarkedLayout -> @checkMarkedLayout
+  local +5:14 ctx: CheckContext (const)
+  callee +6:5 refuseMisalignedLoans -> @refuseMisalignedLoans
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign

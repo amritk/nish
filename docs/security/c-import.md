@@ -38,7 +38,7 @@ One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
-and CI-10, both Low). Six more
+and CI-10, both Low). Seven more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9 to CI-A11) and are not
 counted as findings; three of a C callback (CI-A5 to CI-A7) are under
@@ -383,8 +383,14 @@ An annotation goes the same way. `annotationTexts` reads the text of every
 `annotate` attribute, and the import is refused when it lists another number of
 them than the JSON dump has, or a line it cannot read. A text that starts with
 `nish:` is read as `nish:tag(field, VALUE)` and nothing else: another word, a
-field or value the header does not define, and two members with one value each
-fail the import (`tests/c-import/tagged.refusals.json`). The names a variant
+value the header does not define, two members with one value and two that name
+different fields each fail the import (`tests/c-import/tagged.refusals.json`).
+
+A field the struct does not have, or one that is not a plain integer of up to
+32 bits, leaves the union unbound, and a value the field cannot hold leaves its
+member unbound; both are listed and the import exits 0. The annotations of a
+union bound on its own are not checked against a field, since it has none: it
+is a plain union, whose pointer members are left out. The names a variant
 class and its enum get are made from names that passed `word`, and from none of
 the annotation's own text.
 

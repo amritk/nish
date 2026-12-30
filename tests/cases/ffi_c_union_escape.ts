@@ -34,6 +34,21 @@ declare class Reading {
   type: i32
   data: NumShort | NumLong
 }
+declare class Held {
+  value: CPtr | null
+}
+interface PtrHeld {
+  readonly type: Tag.KEY
+  at: Held
+}
+interface PtrNone {
+  readonly type: Tag.TXT
+  t: i64
+}
+declare class Handle {
+  type: i32
+  data: PtrHeld | PtrNone
+}
 class Link {
   code: i32
   next: Link | null
@@ -45,6 +60,7 @@ class Link {
 }
 
 declare function ev_key(e: Event, code: i32): void
+declare function handle_set(h: Handle, turn: i32): void
 
 // Only numbers leave, the tag among them, once whole and once narrowed.
 const total = (ev: Event): i32 => {
@@ -131,6 +147,19 @@ const walk = (ev: Event, head: Link): i32 => {
   return keys + at.code
 }
 
+// A C pointer read out of the copy is a number too, so each pass frees its copy.
+const held = (h: Handle, passes: i32): i32 => {
+  let set: i32 = 0
+  for (let i: i32 = 0; i < passes; i++) {
+    handle_set(h, i)
+    const d = h.data
+    if (d.type === Tag.KEY && d.at.value !== null) {
+      set = set + 1
+    }
+  }
+  return set
+}
+
 const put = (r: Reading, d: NumShort | NumLong): void => {
   r.data = d
 }
@@ -148,6 +177,7 @@ export const run = (): i32 => {
   const short: NumShort = { type: Tag.KEY, n: 9 }
   put(r, short)
   console.log(`narrowed ${narrowed(ev)}, last of ${lastOf(r, 3)}`)
+  console.log(`held ${held(new Handle(), 5)}`)
   console.log(`walked ${walk(ev, new Link(1, new Link(2, new Link(3, null))))}`)
   return 0
 }

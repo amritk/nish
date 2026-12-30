@@ -124,6 +124,15 @@ const MARKED = Object.fromEntries([
   ["NumRealsBack", { union: true, fields: ["f64", "f32"] }],
   ["NumOne", { union: true, fields: ["f64"] }],
   ["HoldsNumOne", { fields: ["NumOne"] }],
+  ["PaddedFloat", { aligned: 8, fields: ["f32"] }],
+  ["PaddedDouble", { aligned: 16, fields: ["f64"] }],
+  // Two floats first: clang types a lone float before padding as a `double`
+  // on SysV, which is the same register.
+  ["HoldsPaddedFloat", { fields: ["f32", "f32", "PaddedFloat"] }],
+  // Floats fill the union, but a struct in it has padding.
+  ["NumPaddedFloat", { union: true, fields: ["f32[2]", "PaddedFloat"] }],
+  ["NumPaddedDouble", { union: true, fields: ["f64[4]", "PaddedDouble"] }],
+  ["NumPaddedDeep", { union: true, fields: ["f32[4]", "HoldsPaddedFloat"] }],
 ])
 
 /** A shape in the form of {@link MARKED}, whichever table it is from. */

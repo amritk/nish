@@ -155,7 +155,7 @@ export const classifyArgument = (
     return isOneScalar(info, leaves) ? inOneScalar(leaves) : inMemory(PASS_BYVAL, info.align)
   }
   const wide = holdsWide(info)
-  const floats = homogeneousFloats(leaves, info.size)
+  const floats = homogeneousFloats(table, info, leaves)
   if (floats > 0) {
     // AAPCS64 gives the aggregate's stack slot 8-byte alignment, or 16 when a
     // member has it; Apple packs stack arguments to their natural alignment.
@@ -188,7 +188,7 @@ export const classifyResult = (table: TypeTable, info: StructInfo, abi: i32, bod
       ? inMemory(PASS_SRET, info.align)
       : inParts(eightbytesOf(leaves, info.size), "")
   }
-  const floats = homogeneousFloats(leaves, info.size)
+  const floats = homogeneousFloats(table, info, leaves)
   if (floats > 0) {
     // A body of bytes would come back in integer registers, so it is spelled out.
     return inParts([info.byteBody ? floatsPart(leaves, floats) : new CPart(body, 0)], "")
@@ -320,13 +320,40 @@ const leavesAligned = (leaves: CLeaf[]): boolean => {
 }
 
 /**
- * How many `float`s, or `double`s, fill a struct of `size` bytes that holds
- * nothing else (AAPCS64's HFA), or 0 when it is no such struct or more than
- * four. The members of a union share their bytes, so this counts the places
- * and not the leaves. Where a place is misaligned for a nested struct, as in a
- * packed one, it still counts.
+ * How many `float`s, or `double`s, a struct with these `leaves` is made of
+ * (AAPCS64's HFA), or 0 when it is no such struct or has more than four.
  */
-const homogeneousFloats = (leaves: CLeaf[], size: i32): i32 => {
+const homogeneousFloats = (table: TypeTable, info: StructInfo, leaves: CLeaf[]): i32 => {
+  const count = floatsFilling(leaves, info.size)
+  return count > 0 && nestedFilled(table, info.fields) ? count : 0
+}
+
+/**
+ * Whether floats fill every struct nested in `fields` too: clang takes one with
+ * padding of its own for no HFA, though a union member beside it has a float in
+ * those bytes.
+ */
+const nestedFilled = (table: TypeTable, fields: FieldInfo[]): boolean => {
+  for (const field of fields) {
+    const nested = field.nested
+    if (nested !== null) {
+      const leaves: CLeaf[] = []
+      addLeaves(leaves, table, nested, 0, 8, true)
+      if (floatsFilling(leaves, nested.size) === 0 || !nestedFilled(table, nested.fields)) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+/**
+ * How many floats of one type fill `size` bytes, at most four, or 0 when they do
+ * not or something else is there. The members of a union share their bytes, so
+ * this counts the places and not the leaves. Where a place is misaligned for a
+ * nested struct, as in a packed one, it still counts.
+ */
+const floatsFilling = (leaves: CLeaf[], size: i32): i32 => {
   if (leaves.length === 0) {
     return 0
   }

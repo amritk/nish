@@ -459,8 +459,8 @@ other.
   crossing is a copy, reading the tag to choose the variant, as `ByValue<T>`
   is. A union whose header names no tag binds only its members that hold no
   pointer, each as a copying accessor (a wrong read swaps bits, as `f64` to
-  `u64` does, and cannot reach memory; an enum member is range-checked on
-  read). A member holding a pointer is not bound: a wrong read would make
+  `u64` does, and cannot reach memory; an enum member is read as its integer,
+  with no range check). A member holding a pointer is not bound: a wrong read would make
   one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
@@ -470,8 +470,8 @@ other.
   spelling today (NL4009). S26 writes it as the same tag-plus-union struct,
   so the copy runs both ways.
 - **Bitfields** become accessor properties that mask and shift on read and
-  write. They follow the target's bitfield layout (the Itanium rule on every
-  target Nish has), and c-import reads the offsets clang reports rather than
+  write. They follow the target's bitfield layout (Microsoft's rule on Windows,
+  the Itanium rule on every other target), and c-import reads the offsets clang reports rather than
   recomputing them.
 - **Anonymous nested structs and unions** (`yaml.h`'s six) are flattened
   into the parent with their offsets, as C does.

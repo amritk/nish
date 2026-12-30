@@ -4765,7 +4765,7 @@ function isAwaitAllShape(decl: Node): boolean -> @isAwaitAllShape [exported]
 function joinCancels(program: CheckedProgram, table: TypeTable, join: Node): boolean -> @joinCancels [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq unwrapParens
-  pointer program: size=1160 writesThrough=false captured=false
+  pointer program: size=1168 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer join: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

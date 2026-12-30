@@ -9363,8 +9363,16 @@ is a load or a store, except that a bitfield's masks and shifts too
   write as any do.
 - **By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
   one, and `node tests/run.js abi-conformance` compares the size, the
-  alignment, every field and the call of each shape with clang on every target
+  offset of every field and the call of each shape with clang on every target
   of the table under [Structs by value](#structs-by-value).
+- **By value, the class has to say every member C has.** Which register C
+  passes a struct in depends on its members, and a class written by hand can
+  give the right offsets and leave one out: for `union val { float f; int *p; }`,
+  a class with `f` alone passes a float register where C reads a general one,
+  and nothing refuses it. List every member that is not padding, and do not
+  pass by value a struct with a member the class cannot say: a pointer in a
+  union, one whose own attribute aligns it, or an unnamed bitfield in a union.
+  `nish c-import` leaves out each function that takes such a struct by value.
 - **It does not cross an export.** The C header `--emit-header` writes
   describes a struct by its fields alone, so an exported function may not name
   a marked class, one with a C union, or one that holds either: `` export a function that takes the
