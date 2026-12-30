@@ -104,7 +104,8 @@ beats. A step is one of these:
 
 `!` after a note makes it louder and `?` makes it quieter. The next note of a
 bass or a lead ends what the track played before it, and a closed hi-hat ends
-an open one. Notes written together sound together on every instrument.
+an open one of the same track. Notes written together sound together on every
+instrument.
 
 Text is read once, when it is given. A mistake is refused with a `SongError`
 that names the section, the track and the place in the text. Nothing fails
@@ -155,7 +156,7 @@ class Music
 | `bar(): i32` | The bar that plays. |
 | `beat(): f64` | How far into the bar the world is, for a game that moves with the music. |
 | `fade(layer: string, gain: f64, beats: f64): boolean` | Bring a layer of the song to a gain, such as the drums in when a fight starts. It changes evenly, and is there on a beat. |
-| `goTo(section: string): boolean` | Go to a section when the bar that plays ends. The last one asked for before then is the one that plays, from its first bar, and so is the section that plays already. When no section plays, it starts now. |
+| `goTo(section: string): boolean` | Go to a section when the bar that plays ends. The last one asked for before then is the one that plays, from its first bar, and so is the section that plays already. When no section plays, this is `play`. |
 | `play(section: string): boolean` | Start a section from its first bar, now. What played before stops. |
 | `section(): string` | The section that plays. |
 | `sting(stinger: string): boolean` | Play a stinger over the top, from the next beat, or now when no section plays. One that is playing already goes on until there and starts again. |
@@ -208,6 +209,7 @@ class Song
 | `readonly tracks: Player[]` | What plays, which `Music` reads. |
 | `follow(section: string, next: string): Result<void, SongError>` | Say what plays after a section ends. |
 | `layer(name: string): i32` | The number of a layer, counted in the order the tracks named them. |
+| `layerCount(): i32` | How many layers the song uses. When it plays from the world's layer 0, a second song at the same time can take the layers from this one on. |
 | `part(section: string, track: string, text: string): Result<void, SongError>` | Write what a track plays in a section. |
 | `place(section: string, track: string, pattern: Pattern): Result<void, SongError>` | Give a track a pattern that is not text, which a program made and can go on changing: see `Bar`. |
 | `section(name: string, bars: i32): Result<void, SongError>` | Add a section, which starts again when it ends unless `follow` says what comes next. |
