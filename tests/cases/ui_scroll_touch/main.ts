@@ -104,27 +104,26 @@ const drags = (t: Suite): void => {
 
 // How long a glide takes and how far it goes, in milliseconds and pixels, for the speed the
 // finger had: what the web does on a phone.
-const curve = (t: Suite): void => {
-  const speeds: readonly f64[] = [0.5, 1, 2, 5]
-  const times: readonly f64[] = [333, 555, 925, 1816]
-  const ways: readonly f64[] = [58, 194, 647, 3178]
+const glide = (t: Suite, speed: f64, time: f64, way: f64): void => {
   const rt = new Rt()
   const ui = makeUi(rt)
   ui.viewport(200, 600, 1)
   const s = view(ui, ui.column().height(100000), 600)
   const input = new Input(ui)
   ui.dirty.frame()
-  let start: f64 = 0
-  for (let i: i32 = 0; i < toI32(speeds.length); i++) {
-    const far = 100 * speeds[i]
-    s.y.set(0)
-    const up = swipe(input, 550, 550 - far, start, 10)
-    const took = settle(input, up, 1)
-    const went = s.y.peek() - far
-    const isRight = isNear(took, times[i]) && isNear(went, ways[i])
-    t.ok(`${speeds[i]} pixels a millisecond: ${times[i]} ms, ${ways[i]} pixels`, isRight)
-    start = up + 10000
-  }
+  const far = 100 * speed
+  const up = swipe(input, 550, 550 - far, 0, 10)
+  const took = settle(input, up, 1)
+  const went = s.y.peek() - far
+  const isRight = isNear(took, time) && isNear(went, way)
+  t.ok(`${speed} pixels a millisecond: ${time} ms, ${way} pixels`, isRight)
+}
+
+const curve = (t: Suite): void => {
+  glide(t, 0.5, 333, 58)
+  glide(t, 1, 555, 194)
+  glide(t, 2, 925, 647)
+  glide(t, 5, 1816, 3178)
 }
 
 const glides = (t: Suite): void => {

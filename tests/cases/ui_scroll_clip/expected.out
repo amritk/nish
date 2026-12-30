@@ -10,6 +10,17 @@ PASS  a node somewhere else is damage there
 PASS  and a node that clips is not walked for it
 PASS  a node that no longer clips shows all of its child
 PASS  the board is under all of it
+PASS  there is a second picture
+PASS  a tree of its own shows its child
+PASS  in a node that clips it shows there
+PASS  and no more where it was
+PASS  there is a third picture
+PASS  a border is not drawn over
+PASS  and the child begins inside it
+PASS  round corners do not curve what is in the node
+PASS  there is a fourth picture
+PASS  what comes after a node that clips shows
+PASS  and so does what comes after both
 PASS  a shift asks for a frame
 PASS  which moves the node and what is in it
 PASS  and lays out nothing
@@ -19,10 +30,12 @@ PASS  and NaN is none
 PASS  a node with an inset on each axis changes without its parent
 PASS  what a handler marks is laid out in the same frame, so many times
 PASS  and the last of it is in its place
+PASS  a frame that ends before the handler is done asks for another
+PASS  which goes on until it is
 PASS  a frame with nothing to lay out asks no handler
 PASS  the focus has a ring
 PASS  which is around what shows of the node
 PASS  and around nothing when none of it does
 PASS  a slider keeps a key that moves it
 PASS  and passes on one it has no use for
-ui_scroll_clip: 27 passed, 0 failed, 0 skipped
+ui_scroll_clip: 40 passed, 0 failed, 0 skipped

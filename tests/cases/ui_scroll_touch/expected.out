@@ -3,15 +3,33 @@ PASS  the child follows the finger from where it went down
 PASS  both ways
 PASS  one that waits before it lets go leaves no glide
 PASS  one that is nowhere leaves the view in range
+PASS  and one that lifts nowhere leaves no glide
+PASS  0.5 pixels a millisecond: 333 ms, 58 pixels
+PASS  1 pixels a millisecond: 555 ms, 194 pixels
+PASS  2 pixels a millisecond: 925 ms, 647 pixels
+PASS  5 pixels a millisecond: 1816 ms, 3178 pixels
 PASS  the finger scrolled as far as it went
-PASS  it glides on and comes to rest
-PASS  and stays there
-PASS  however many frames it takes
+PASS  it goes on at the speed of the finger
+PASS  and stays where it came to rest
+PASS  it is at the same place at any time
+PASS  and at the end, however many frames it takes
 PASS  a view glides
 PASS  until a finger goes down, and stays there
+PASS  a clock that goes back does not stop it
+PASS  or bring it further
 PASS  a glide that comes to the end stops there
 PASS  a swipe at the end neither glides nor asks for a frame
 PASS  moves with no time between them have no speed
+PASS  a finger is never faster than a finger
+PASS  a second flick the same way goes on at both speeds
+PASS  one the other way at its own
+PASS  and so does one that is slow
+PASS  or that waited on the way
+PASS  or nearly did
+PASS  a finger leaves the view around on its way
+PASS  and a flick of the one inside has its own speed
+PASS  a view in a row glides
+PASS  until the row has another item
 PASS  a finger that comes up where it went down clicks
 PASS  a button under a finger is pressed
 PASS  until the finger scrolls
@@ -32,4 +50,25 @@ PASS  a finger scrolls in the frame that reads it
 PASS  and leaves nothing to draw when it waited
 PASS  a glide asks for the next frame
 PASS  and stops asking once it is at rest
-ui_scroll_touch: 34 passed, 0 failed, 0 skipped
+PASS  where the finger sent it
+PASS  a tap is one press and one click
+PASS  and so is one within a frame
+PASS  and a click of the mouse after them
+PASS  no pointer is left where a finger was
+PASS  a tap on a view that glides stops it
+PASS  and presses and clicks nothing
+PASS  a tap beside it is a tap
+PASS  a finger held still and then let go leaves no glide
+PASS  a flick may be one move
+PASS  in the frame in which it lifts
+PASS  a flick goes as far in a frame each 8 ms
+PASS  each 16 ms
+PASS  and each 32 ms
+PASS  a write of the signal
+PASS  the wheel
+PASS  a key
+PASS  a press of the mouse
+PASS  Scroll.by, however little
+PASS  Scroll.show of what is in view
+PASS  a finger on the thumb, which it takes
+ui_scroll_touch: 73 passed, 0 failed, 0 skipped

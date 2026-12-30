@@ -27,9 +27,19 @@ PASS  an item near the end is at the top once the last one is measured
 PASS  a list whose items were all seen is as high as they are
 PASS  and stays so while the view changes and rows go to other items
 PASS  a row that got its item after the layout has no height for it yet
+PASS  rows of 10 fill a view of 1000 in one frame
+PASS  and rows of 40 one of 2000
+PASS  and rows of 77 one of 1000
+PASS  a glide goes on while the heights come in
+PASS  and one the other way, with those above
+PASS  scrollToIndex ends it on the item
+PASS  and a write to the signal where it says
+PASS  lower rows take more of them
+PASS  and one in view stays on its item
+PASS  with the focus
 PASS  an estimate below 1 is 1
 PASS  and the rows are right
 PASS  rows with no height count as 1 high
 PASS  until they have one
 PASS  Tab brings every item into view, whole
-ui_scroll_measured: 34 passed, 0 failed, 0 skipped
+ui_scroll_measured: 44 passed, 0 failed, 0 skipped

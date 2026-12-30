@@ -322,8 +322,10 @@ export class VirtualList {
     const { from, heights, size } = this
     if (heights !== null) {
       between = first >= 0 && last >= first ? last - first : ZERO
-      const isKnown = size > 0 && size <= MOST_ROWS && from >= 0 && from < MOST_HEIGHTS
-      const height = isKnown ? heights.at(from + size) - heights.at(from) : NONE
+      let height: f64 = 0
+      if (size > 0 && size <= MOST_ROWS && from >= 0 && from < MOST_HEIGHTS) {
+        height = heights.at(from + size) - heights.at(from)
+      }
       if (height > 0) {
         // What is not measured yet is likely as high as what is, and not as the estimate says.
         const others = (this.scroll.down.room * toF64(size)) / height
@@ -361,11 +363,11 @@ export class VirtualList {
     const { rows } = this
     const all = toI32(rows.length)
     let k: i32 = 0
-    for (let turn: i32 = 0; turn < 2 * MOST_ROWS && k >= 0 && k < all; turn++) {
+    for (let turn: i32 = 0; turn < 2 * MOST_ROWS && k >= 0 && k < toI32(rows.length); turn++) {
       const row = rows[k]
       const i = row.index.peek()
-      const at = i >= 0 ? i % all : k
-      if (at !== k && at >= 0 && at < toI32(rows.length)) {
+      const at = i >= 0 && all > 0 ? i % all : k
+      if (at !== k && at >= 0 && at < toI32(rows.length) && k < toI32(rows.length)) {
         rows[k] = rows[at]
         rows[at] = row
       } else {

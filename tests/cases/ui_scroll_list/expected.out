@@ -65,6 +65,16 @@ PASS  then to every item in turn, and each is in view
 PASS  which scrolled no further than it had to
 PASS  and back
 PASS  up to where it came
+PASS  a finger leaves the list on its way
+PASS  scrollToIndex ends that
+PASS  and the item is at the top
+PASS  so does a write to the signal
+PASS  which is where the list is
+PASS  a press is on item 19
+PASS  a larger view makes rows
+PASS  and leaves the ones in view on their items
+PASS  with the focus
+PASS  and the press
 PASS  one graph leaves the list of another alone
 PASS  both ways
-ui_scroll_list: 69 passed, 0 failed, 0 skipped
+ui_scroll_list: 79 passed, 0 failed, 0 skipped

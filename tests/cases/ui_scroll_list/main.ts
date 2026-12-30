@@ -398,9 +398,9 @@ const grows = (t: Suite): void => {
   const { input, list, ui } = p
   p.to(340)
   TALLY[0] = new Tally()
-  const before = new Array<Row | null>(5)
+  const before: (Row | null)[] = []
   for (let i: i32 = 0; i < 5; i++) {
-    before[i] = rowOf(list, 17 + i)
+    before.push(rowOf(list, 17 + i))
   }
   input.press(10, 50)
   t.ok('a press is on item 19', holds(rowOf(list, 19)?.slot ?? list.view, input.focus.node()))
@@ -410,7 +410,7 @@ const grows = (t: Suite): void => {
   ui.dirty.frame()
   t.ok('a larger view makes rows', list.rows.length > size)
   let isKept = true
-  for (let i: i32 = 0; i < 5; i++) {
+  for (let i: i32 = 0; i < toI32(before.length); i++) {
     const row = before[i]
     isKept = isKept && row !== null && row.index.peek() === 17 + i && isAt(list, 17 + i, toF64(i) * 20)
   }
