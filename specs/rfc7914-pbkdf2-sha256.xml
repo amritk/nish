@@ -123,6 +123,10 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
+      <t>RFC 7914 prints two vectors, both with a short password. The last two rows
+hold the password lengths either side of the point where HMAC starts to hash
+its key. P-BLOCK cannot hold them alone, since the hmacSha256 it compares
+with keys itself through the same code.</t>
       <table>
         <thead>
           <tr>
@@ -156,6 +160,28 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
             <td align="left">
               <xref section="11" sectionFormat="of" target="RFC7914"/></td>
             <td align="left">RFC 7914 §11: 80,000 iterations, a 64-byte key</td>
+          </tr>
+          <tr>
+            <td align="left">PBKDF2-PW-64</td>
+            <td align="left">
+              <tt>pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)</tt></td>
+            <td align="left">
+              <tt>[a8 58 73 6c 17 61 ff 7f f7 53 51 b0 0e 83 14 76 1c 19 9f 7c c2 8e ea 96 74 95 34 0c 34 22 8e 87]</tt></td>
+            <td align="left">R-PBKDF2, R-BLOCK</td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 64, b"salt", 2, 32).hex())'</tt></td>
+            <td align="left">a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is</td>
+          </tr>
+          <tr>
+            <td align="left">PBKDF2-PW-65</td>
+            <td align="left">
+              <tt>pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)</tt></td>
+            <td align="left">
+              <tt>[dd ff 3f 4b ef bd 87 f4 43 c0 d3 2a bc ea 24 6f 26 aa 53 3b e4 6c aa 88 29 e6 db a1 e8 56 67 28]</tt></td>
+            <td align="left">R-PBKDF2, R-BLOCK</td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 65, b"salt", 2, 32).hex())'</tt></td>
+            <td align="left">a password one byte longer than the block, which HMAC hashes first</td>
           </tr>
         </tbody>
       </table>
@@ -222,60 +248,69 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
     </references>
   </back>
   <!-- ##markdown-source:
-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
-biP9H+rRxx8cFgAA
+H4sIAAAAAAAAA7VYbW7bSBL936eoUYCJlBVlNklRlBNn4DgJYsSOvXayu4Mg
+mDTJpkWYIjX8iC3YDvYQe4D9t/eYo+xJtqqbpChLGQeYHf+Q2c3+qlevXlXT
+MAxWxmUid6F3+uLty9eW8eZ4/8A4f7NvWGO3x4Tv5/LLLqRxMdsJ8uWizHZm
+cxGwMAtSMcd5YS6i0sijYDLljrHwL8PIMoqZwOmGabJAlPIiy5e7EKdRxuJF
+vgtlXhWlZZpT02JF5c/jooiztFwuJI0K5ULiT1oy3NdmIS6wC5ZpuQbnBveY
+qMpZlu8yAAP0Ed7h4WBfdRfYDZDlF/rILM3yuSjjL5LGn70+oEPWj57JvV1m
+GAYIvyhzEZSM7cMiz6I4kZBFNAZo/OMCNDZQyqKELzIocSOIshy0uW8QkHNl
+MR6f3YcK+kUZdjtGZTEYtatDKKM4lQUUashTiMuCneMeCAlwjgeK07LY3HqL
+u4ZQziREVaon6wVZXIBfxUkJWToEkYYgv8h8iS1lJM6YAw6ZySTEn1yO4H13
+ETyNTCIagQdmhNnjQi9DezVozbIkxDWyKxoPzenHI0ttja9ocChzdEQIl3I5
+Ygr4eRyGiWTsERymZZ6FlZrHGJ0AR8FVluPc3vGH8/e9of4P707U89mrv344
+PHv1kp7R/KOj9oHVI87fnHw4erl6Ws08ODk+fvXupZ6MvbDWxXrH+z/3tI29
+k9P3hyfv9o966Fk0AmFA4ldzZCeIXEKZgS/xVSnzRS5LNE4ULJSIfOxjA+e8
+ODj97d/o5ZubHxBAi/Pp3V3d8PjEwcbVTNaOydJkWTcRryUTi4UUOa0ikgQC
+sYhLkRD6SBbEOtX+YuzJR0Lm0y4884MFd57XHWTwWmeD2VqnwmyzZ2OyBnFL
+15ZtWjTX+u8hvX7e/Z/X2g3unc5nPyUYJ4AS8NNzxjbDTF4vsrxsY/UqLmfQ
+jQ6Cjdi5KGQVZjkCns1Zw/MhZBgVIGAhioJopwMCpwj4jHxG535G4KEQSUnO
+wpVkLhTLg6xCrSL/iYbiBpE3kelFORvB+cHZ/nFzCNSSz2/izxRPik1tnKnj
+CmZbhr8sMTKrclHhTlezOJip+MTYUianstxZZEV5kaNmVIUko5AD7yQugBa0
+soLKpxoUsjBThvgornF6AQXSV6aB1JyW1C6UGCBZgTtsJS9DKLK1QA8SEc8L
+SOvdakjnAlcqsioPUI3phaQjpxkLsvkiwbhAfSsoWIKZDC5HdcDLPBIBRv/X
+r1+hLIy47dnZgTmKAWWljbyjvYygp6iHs5Xw7kEfQd+Fyvv4aQiYNIR+Huh/
+6/M2ZBtnN47fBe3uZzTt+VB5vFm2dXqBicpGdLSPVWOwPhFuIa2ShIwjc0nR
+Xte+Zuy5aq9Jui8T9HCAzEJBQbeGBBdSMo6WygFb5B4+kqJ4U+9TS6MRLn1z
+08keOo0RIe7u2M0uPDoz6vi4iPd6fpIFl79WWSl7d82p2gAgRpPxgMkRWVMo
+waO3SuWQNL9WRKKC9tg/Pzg81OcxP0EWlLIsvucset62o6xlstdEJ50n1d70
+Ul4HSVVgtBnI1qKa18kMojhHWIPaV/p41F9hTZEnS+J/VwFWm5yevQZU3CTW
+2JddLE7bjIcEopIm1bFfr61gOm/HKFtUJXMN8RoKlBE1DBSWLQwvjk4O3m6F
+4aDdTq6WLnQav1ZFS8fo8PJIpjX6ZMJCpVS50iWVVF++/Z4jHZy8O9h/v+VM
+jx7BPuQyUhyNU1QpuHlUtw3VvtMJ/J5CtuhsaqRmVlbEVKipbHohsZLrf/uQ
+A50wW30LM0l6g1wVlEEF7rZy7AWumqJAZ0qyvoikQkjS4gr3oGIHqUW1kDZB
+q+mGPqh0irFd5akKa5WllTX3rUQyYjfbYiTukygZnGGQ81GN89mr1x/OXxGu
+cCSuCsbq8CTlrEqp9VVng5pX/lI/DEEKzA26M8qRyl3KDllDzGHN264P1CTM
+RZqjIkEAlNQLKixyNEkxBU8sGNY1UXxN6AvAcegZBZcKp5r8c6mJUOjasZE0
+KgrBdXRCw/WKp+pMmEIQ6FrwdOFI3RolUhk8aQirfNmkRHXmUZsukNwLmZdL
+yhanxiniePgPtBIlE0tVo0lfLZH/+89/1fFBi1ERBSvLdEVcW4cnpTXRLExd
+KPS2RQmRKrD+4kpnAth5AuZoZDnwZKebIdb7U5UXqI+PRrbqEt0ux1R9fttn
+1n0D2MMIxVuKzlaXmJ7uMxKPMqy9S8Uj/AX8wVOcUXP0En7Y29NM/fFH9NVV
+Lhb9y8GopuIevlRzOm8f2GEwULNWSxVJHMi+Sa+esjud5/Yb6dsi0Q/IM6rv
+cDWANTcTVZW1EvsN+tKFqMobx86xOIIivkjjKMZ8WjK1oqbmGvfaEFudq7zK
+GolVEbUqML5FPC3dLe9U8x7tPvzC4RoR+PCLVf+3h+oKV+/ElV3Wd5LOM7eT
+ru6PuwyzNslUcWTTbNPLI53Y+r60rX48GCg21VOszSkV7w6wtwywOgNQj7HC
+ivHCzgfwBI3rUPVh+vEhqsigYZyg+rtE8mLJpSnJkcXq2v/wUtbvL4Xe6Vdc
+Hf7717QfXrOzLv7Yq4DZSimdElacqttEJbHKMqLJK5rMXFXcVHF2aeR4f1i7
+DEvzSBW7G73ELsQpnlPdVPRTeIYnub2lsfQ4fEC4cJhGiU5eY75a6/kekG/V
+YvT8Xas1wjdoS28qs/+mcxJj7f2o+a5ylTUJC6UYS4T6JqYTYZtOtXwkotaI
+PMNUrfLbWpnY5LD6dlTEYfONBcsb3I7KBix1qIjHqlrkukzDy9mMUZqnDyMr
+SREpFTTNJvM2S8d0c6MlO7efuFRqhnVUwdT5Kd02327KGabUi9kqWQdZSJ8N
+buEwxGvKAdHjFl5dLxAGqXo0827hXF3p8OE9fSOEW3Zr4J/6af+tPW484JTm
+6oK8gM8bDuwp8EL6EkN+7DXh/plGb7v09E/3VnPO95pZwR7OUwl+D2ej3IzH
+IjAdV45daZveNJIBd6c8sKyx4/iuOY6mDvfGFnfDUOK4sXQ9fxqOJ4FlhiLw
+A2caiGkQBBGfTH3XGU+n3HUd356Gk4mMbD4JJtz3nLHPcX0/HJtTzi3T4aEt
++HTi2WRAtw7RV53bb1+JaHxDzt/+w/muqrPa+pKyfKeYgg6y1nZkT2taqq9c
+4iDB/56Jfw/j25mJCNdzg716dhdlJwyD0Itc0596vrS4Z5uBlGMZWdbE5NHU
+dbhwEOjQdNAb3BEyikzPm7i+7Qh/7AoeOtZYcHSLZ9tjZypCBJX7Yx5MfQTZ
+FdbE8kPp+zjSnHjOBDez0AuTyLYDL/w/oOyZQzSrc7f/HaRP/264zna0L//g
+XycC0BLMHspDH4UHYw8mNrgB8Am4HKIIJhFEExjbMObgm2BK8GxAgyYucBw2
+hSmOCSCwwMMqTMDUhYkD0zHYDpgB/VrqlTf5dB9ALT5k4bKcZakNRgCPUZJJ
+DEmokth/qrWzXzdHGotfSI76Pf3lH43we5c9zPWuQ49rho1m8ro/GDymrTsf
+3KgOv8YLbbLsFP+NH+obj7ooUJmOOqxUVOmc+gpF+e+ep8Z/jqe+5aowJN/Y
+ETg+yAj8EPGFyAHHhsCE0AZLgB+QPzDJuhFYLghBXrRxvEMOxqbngTUF6ULo
+g+Ag0f0uuBOwvD/fVePvdhUKk3JLfWVSV9q2MG++WioH0c5YYuvy+pb9D818
+OtlxGgAA
 
 -->
 

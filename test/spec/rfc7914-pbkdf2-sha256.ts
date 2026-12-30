@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 9765700ddc0df481cd4fb18b032aa40eba0d66ae45183939b203e0fc9c3fd329
+// vector-contract-sha256: 6ceba554f3596fafddf66179be597294356cc2998ec79c93cca9f1291a7705f4
 
 import { Suite } from "nish/testing";
 import { hmacSha256, pbkdf2HmacSha256 } from "nish/crypto/hmac";
@@ -224,6 +224,34 @@ const clause_PBKDF2_1 = (t: Suite): boolean => t.eqStr("[PBKDF2-1] RFC 7914 §11
  *   octets.
  */
 const clause_PBKDF2_2 = (t: Suite): boolean => t.eqStr("[PBKDF2-2] RFC 7914 §11: 80,000 iterations, a 64-byte key (R-PBKDF2, R-ASCII)", hexOrNull(plain_pbkdf2HmacSha256(unhex("50617373776f7264"), unhex("4e61436c"), 80000, 64)), "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d");
+
+/**
+ * a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is
+ *
+ * R-PBKDF2 — RFC 7914 §11, DEFINITION:
+ *   The test vectors below can be used to verify the PBKDF2-HMAC-SHA-256
+ *   [RFC2898] function.
+ *
+ * R-BLOCK — RFC 8018 §5.2, DEFINITION:
+ *   the function F is defined as the exclusive-or sum of the first c
+ *   iterates of the underlying pseudorandom function PRF applied to the
+ *   password P and the concatenation of the salt S and the block index i
+ */
+const clause_PBKDF2_PW_64 = (t: Suite): boolean => t.eqStr("[PBKDF2-PW-64] a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is (R-PBKDF2, R-BLOCK)", hexOrNull(plain_pbkdf2HmacSha256(unhex("6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b"), unhex("73616c74"), 2, 32)), "a858736c1761ff7ff75351b00e8314761c199f7cc28eea967495340c34228e87");
+
+/**
+ * a password one byte longer than the block, which HMAC hashes first
+ *
+ * R-PBKDF2 — RFC 7914 §11, DEFINITION:
+ *   The test vectors below can be used to verify the PBKDF2-HMAC-SHA-256
+ *   [RFC2898] function.
+ *
+ * R-BLOCK — RFC 8018 §5.2, DEFINITION:
+ *   the function F is defined as the exclusive-or sum of the first c
+ *   iterates of the underlying pseudorandom function PRF applied to the
+ *   password P and the concatenation of the salt S and the block index i
+ */
+const clause_PBKDF2_PW_65 = (t: Suite): boolean => t.eqStr("[PBKDF2-PW-65] a password one byte longer than the block, which HMAC hashes first (R-PBKDF2, R-BLOCK)", hexOrNull(plain_pbkdf2HmacSha256(unhex("6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b"), unhex("73616c74"), 2, 32)), "ddff3f4befbd87f443c0d32abcea246f26aa533be46caa8829e6dba1e8566728");
 
 /**
  * dkLen bytes, a prefix of every longer key
@@ -571,6 +599,8 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_PBKDF2_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PBKDF2_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PBKDF2_PW_64(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PBKDF2_PW_65(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PREFIX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_BLOCK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_REFUSE(t) ? "1" : "0"}`;

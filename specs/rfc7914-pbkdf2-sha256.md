@@ -115,7 +115,14 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
 
 # Test Vectors
 
+RFC 7914 prints two vectors, both with a short password. The last two rows
+hold the password lengths either side of the point where HMAC starts to hash
+its key. P-BLOCK cannot hold them alone, since the hmacSha256 it compares
+with keys itself through the same code.
+
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
 | PBKDF2-1 | `pbkdf2HmacSha256("passwd", "salt", 1, 64)` | `PBKDF2-HMAC-SHA-256 (P="passwd", S="salt", c=1, dkLen=64) = 55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783` | R-PBKDF2, R-ASCII | {{Section 11 of RFC7914}} | RFC 7914 §11: one iteration, a 64-byte key |
 | PBKDF2-2 | `pbkdf2HmacSha256("Password", "NaCl", 80000, 64)` | `PBKDF2-HMAC-SHA-256 (P="Password", S="NaCl", c=80000, dkLen=64) = 4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d` | R-PBKDF2, R-ASCII | {{Section 11 of RFC7914}} | RFC 7914 §11: 80,000 iterations, a 64-byte key |
+| PBKDF2-PW-64 | `pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)` | `[a8 58 73 6c 17 61 ff 7f f7 53 51 b0 0e 83 14 76 1c 19 9f 7c c2 8e ea 96 74 95 34 0c 34 22 8e 87]` | R-PBKDF2, R-BLOCK | `python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 64, b"salt", 2, 32).hex())'` | a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is |
+| PBKDF2-PW-65 | `pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)` | `[dd ff 3f 4b ef bd 87 f4 43 c0 d3 2a bc ea 24 6f 26 aa 53 3b e4 6c aa 88 29 e6 db a1 e8 56 67 28]` | R-PBKDF2, R-BLOCK | `python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 65, b"salt", 2, 32).hex())'` | a password one byte longer than the block, which HMAC hashes first |
