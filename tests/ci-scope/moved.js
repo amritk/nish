@@ -254,6 +254,30 @@ export const dealFailures = (ciScope, tree) => {
 }
 
 /**
+ * What is wrong with the plan the `scope` job makes of a decision, on a
+ * checkout where a run that compares is dealt otherwise than one that does not:
+ * its two programs cost more than its section, so only the comparison puts the
+ * section first.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const scopePlanFailures = ({ planDecision }) => {
+  const tree = { ...small, costs: { ...small.costs, link: { pair: 100, solo: 100 }, alpha: 60 } }
+  const nothing = { everything: null, closed: false, examples: false, why: [], cases: [], words: [] }
+  const suite = { ...nothing, sections: ["alpha"], links: ["pair", "solo"] }
+  const wants = [
+    [true, "--sections alpha | --links pair | --links solo"],
+    [false, "--links pair | --links solo | --sections alpha"],
+  ]
+  return wants.flatMap(([compare, want]) => {
+    const { shards, plan } = planDecision({ suite, lanes: {}, compare, unkeyed: false }, tree).planned
+    const got = shards.map((n) => plan[`s${n}`].args).join(" | ")
+    return got === want ? [] : [`compare ${compare}: scope plans ${got}, not ${want}`]
+  })
+}
+
+/**
  * What is wrong with `ci-scope.mjs --moved`, the command the `moved` job runs.
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
@@ -341,8 +365,9 @@ export const commandFailures = (ciScope, script, tree) => {
         wrong.push(`with a program of the sample moved the summary says ${both.summary}, not ${said}`)
       }
     }
-    // What `scope` writes for the job to read: whether there is a sample, and the
-    // plan of a run that compares, which is not the one of a run that does not.
+    // What `scope` writes for the job to read: whether there is a sample, and its plan. Whether
+    // that plan differs from the one of a run that does not compare is up to the programs this
+    // repository holds, so `scopePlanFailures` asks that of a checkout made for it.
     for (const [file, sample] of [
       ["tests/suite/link.js", true],
       ["std/json.ts", false],
@@ -365,11 +390,8 @@ export const commandFailures = (ciScope, script, tree) => {
       })
       const written = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n") : []
       const { suite, lanes } = ciScope.decide({ event: "pull_request", files: [{ path: file }], tree })
-      const planOf = (compare) => JSON.stringify(ciScope.planTests(suite, lanes, tree, compare).plan)
-      if (planOf(true) === planOf(false)) {
-        wrong.push(`${file} has the same plan whether or not the run compares, so it shows nothing`)
-      }
-      for (const line of ["compare=true", `sample=${sample}`, `plan=${planOf(true)}`]) {
+      const { plan } = ciScope.planTests(suite, lanes, tree, true)
+      for (const line of ["compare=true", `sample=${sample}`, `plan=${JSON.stringify(plan)}`]) {
         if (!written.includes(line)) {
           wrong.push(`a change to ${file} does not write ${line.slice(0, 300)}`)
         }

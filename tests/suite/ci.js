@@ -1245,6 +1245,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         movedCases.dealFailures(ciScope, tree),
       ],
       [
+        "scope plans a run that compares with its sections first, and one that does not by cost alone",
+        movedCases.scopePlanFailures(ciScope),
+      ],
+      [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
         movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],

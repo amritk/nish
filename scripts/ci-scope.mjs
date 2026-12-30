@@ -2610,10 +2610,28 @@ const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
  * out empty. That job's list replaces the program, so it runs only when it
  * is on it.
  */
-const withStandIn = ({ suite, compare, unkeyed }, lanes) =>
-  compare && unkeyed && planTests(suite, lanes, checkout, compare).shards.length === 0
-    ? { ...suite, links: [[...checkout.links].sort()[0]] }
+const withStandIn = ({ suite, compare, unkeyed }, lanes, tree) =>
+  compare && unkeyed && planTests(suite, lanes, tree, compare).shards.length === 0
+    ? { ...suite, links: [[...tree.links].sort()[0]] }
     : suite
+
+/**
+ * What the `scope` job plans from a decision: the lanes as it writes them, the
+ * suite it plans for, and that plan. Apart from {@link emit} so that the suite
+ * can hold it to a checkout made for the question.
+ *
+ * @param {ReturnType<typeof decide>} decision the decision
+ * @param {ReturnType<typeof readTree>} [tree] the checkout it was made on
+ * @returns {{built: boolean, written: Record<string, boolean>, suite: Selection, planned: ReturnType<typeof planTests>}}
+ *   `built` is whether a shard builds the programs `windows-native` runs
+ */
+export const planDecision = (decision, tree = checkout) => {
+  const { lanes, compare } = decision
+  const built = decision.suite.everything !== null || decision.suite.sections.includes(WINDOWS_SECTION)
+  const written = { ...lanes, windows: lanes.windows && built }
+  const suite = withStandIn(decision, written, tree)
+  return { built, written, suite, planned: planTests(suite, written, tree, compare) }
+}
 
 /**
  * Writes the decision for the `scope` job, or prints it.
@@ -2623,11 +2641,7 @@ const withStandIn = ({ suite, compare, unkeyed }, lanes) =>
  */
 const emit = (decision) => {
   const { full, lanes, rows, deferred: deferredOff, runner, compare, sample, unkeyed } = decision
-  // `windows-native` runs the programs a section of the suite builds.
-  const built = decision.suite.everything !== null || decision.suite.sections.includes(WINDOWS_SECTION)
-  const written = { ...lanes, windows: lanes.windows && built }
-  const suite = withStandIn(decision, written)
-  const planned = planTests(suite, written, checkout, compare)
+  const { built, written, suite, planned } = planDecision(decision)
   const { shards, plan, quick } = planned
   const sharded = withoutSections(suite, quick)
   const { examples } = suite
