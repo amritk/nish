@@ -10312,25 +10312,25 @@ The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
 interleaved rounds after one that was thrown away. The second side is a
 byte-identical copy of the first, so A-vs-A is the gap between two medians of
 the same code. The bench code is the squash commit on `main` that adds this
-section, on top of `main` at `b7bcd3561`.
+section, on top of `main` at `e1981641b`.
 
 | scene, ns a frame | median | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
-| nothing playing | 4.96 | 3.88 to 6.83 | 4.99 | 3.87 to 9.38 | +0.6 % |
-| the song, 12 voices heard on average | 65.4 | 51.3 to 93.9 | 65.5 | 51.5 to 104.9 | +0.1 % |
-| 64 moving voices | 375 | 293 to 414 | 380 | 293 to 662 | +1.3 % |
-| 64 moving voices and the song | 367 | 292 to 631 | 374 | 288 to 638 | +1.8 % |
+| nothing playing | 4.28 | 3.34 to 7.47 | 4.26 | 3.34 to 5.76 | -0.3 % |
+| the song, 12 voices heard on average | 65.1 | 53.1 to 85.9 | 65.0 | 51.2 to 93.7 | -0.2 % |
+| 64 moving voices | 377 | 292 to 516 | 376 | 295 to 639 | -0.4 % |
+| 64 moving voices and the song | 374 | 294 to 590 | 377 | 293 to 525 | +0.9 % |
 
 | made once, as a game loads | median | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
-| the bass, ms | 4.74 | 3.68 to 5.43 | 4.73 | 3.68 to 6.09 | -0.2 % |
-| the plucked string, ms | 3.77 | 2.97 to 4.34 | 3.79 | 2.98 to 4.82 | +0.6 % |
-| the pad, ms | 12.32 | 9.62 to 14.23 | 12.24 | 9.61 to 14.63 | -0.6 % |
-| the lead, ms | 5.16 | 4.06 to 6.14 | 5.17 | 4.04 to 6.39 | +0.1 % |
-| the electric piano, ms | 8.91 | 6.99 to 12.99 | 8.91 | 6.96 to 12.57 | +0.0 % |
-| the bells, ms | 2.03 | 1.60 to 2.44 | 2.04 | 1.59 to 2.51 | +0.5 % |
-| the drum kit, ms | 3.87 | 3.01 to 5.47 | 3.87 | 3.07 to 5.32 | -0.0 % |
-| the song's text, us | 27.6 | 20.2 to 128.9 | 25.1 | 20.4 to 33.0 | -9.3 % |
+| the bass, ms | 4.71 | 3.72 to 7.43 | 4.66 | 3.62 to 5.36 | -1.0 % |
+| the plucked string, ms | 3.82 | 2.97 to 6.02 | 3.79 | 2.97 to 4.29 | -0.7 % |
+| the pad, ms | 12.33 | 9.73 to 14.57 | 12.25 | 9.65 to 13.62 | -0.6 % |
+| the lead, ms | 5.18 | 4.08 to 6.06 | 5.18 | 4.04 to 5.90 | -0.2 % |
+| the electric piano, ms | 8.95 | 7.20 to 11.19 | 8.90 | 6.94 to 11.24 | -0.6 % |
+| the bells, ms | 2.05 | 1.60 to 2.19 | 2.04 | 1.60 to 2.21 | -0.6 % |
+| the drum kit, ms | 3.87 | 3.08 to 4.36 | 3.86 | 3.01 to 4.37 | -0.2 % |
+| the song's text, us | 25.1 | 20.9 to 34.6 | 26.1 | 21.2 to 43.0 | +4.1 % |
 
 The machine is shared, so the spreads are wide and a gap between two rows that
 lies inside them says nothing. The third and fourth scenes are such a pair: the
@@ -10338,10 +10338,9 @@ mixer hears 64 voices at the most, so a song beside 64 others takes some of
 their places instead of adding to them.
 
 The budget is 3 % of one core for 64 voices, a room and a full song, which is
-625 ns a frame at 48,000 frames a second. The fourth scene takes 367 ns, or
-1.8 %. Its slowest round of 42, at 638 ns, is over by 2 %. `nish/sound` has no
-room yet, so this does not count one. What is left for it is about 258 ns a
-frame.
+625 ns a frame at 48,000 frames a second. The fourth scene takes 374 ns, or
+1.8 %, and its slowest round of 42 takes 590 ns. `nish/sound` has no room yet, so
+this does not count one. What is left for it is about 251 ns a frame.
 
 What the modules add to a linked program, built the way
 [WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
@@ -10358,9 +10357,9 @@ build exports the function and has no `main`. The sound comes from:
 | --- | ---: | ---: | ---: |
 | no sound | 19,048 | 18,808 | 1,313 |
 | one note | 50,616 | 45,256 | 27,525 |
-| one song | 120,960 | 117,200 | 66,530 |
+| one song | 120,240 | 115,920 | 65,947 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files, and the second row's two native ones, are byte for byte what the compiler
-at `b7bcd3561` builds, before the modules existed. The second row's wasm file is
+at `e1981641b` builds, before the modules existed. The second row's wasm file is
 the same size there.
