@@ -2,7 +2,8 @@
 // that stands for the environment's proxy. The loader's client blocks its
 // thread, so the checks run in a child process and this one serves until the
 // child ends. Answers are chosen by path; `/count?/x` says how many requests
-// for `/x` came, and `/proxied` how many connections the proxy's listener had.
+// for `/x` came, `/proxied` how many connections the proxy's listener had,
+// and `/authorized` how many requests came with an Authorization header.
 import { netClose, netLocalPort, netRead, netWrite, pollAdd, pollCreate, pollWait, tcpAccept, tcpListen } from "nish:net";
 import { kill, monotonicNanos, waitPid } from "nish:process";
 
@@ -26,8 +27,9 @@ class Conn {
   at: i32 = 0;
   due: i64 = 0;
   stepMs: i64 = 0;
-  /** Spaces still to be written, as fast as the socket takes them. */
+  /** Bytes still to be written after the head, as fast as the socket takes them: spaces, or ones. */
   pad: i32 = 0;
+  ones: boolean = false;
   constructor(fd: i32) {
     this.fd = fd;
   }
@@ -42,6 +44,15 @@ const write = (fd: i32, text: string): boolean => {
   return netWrite(fd, bytes, 0, toI32(bytes.length)) === toI32(bytes.length);
 };
 
+/** `text`, `n` times over. */
+const times = (text: string, n: i32): string => {
+  let out: string = "";
+  for (let i: i32 = 0; i < n; i += 1) {
+    out = `${out}${text}`;
+  }
+  return out;
+};
+
 const nowMs = (): i64 => monotonicNanos() / 1000000;
 
 export class Server {
@@ -50,12 +61,15 @@ export class Server {
   private listen: i32 = -1;
   private proxy: i32 = -1;
   private proxied: i32 = 0;
+  private authorized: i32 = 0;
   private seen: string[] = [];
   private conns: Conn[] = [];
   private readonly spaces: u8[] = new Array<u8>(PAD_CHUNK);
+  private readonly ones: u8[] = new Array<u8>(PAD_CHUNK);
 
   constructor() {
     this.spaces.fill(32);
+    this.ones.fill(49);
   }
 
   /** Listens on every IPv4 address, so `127.0.0.2` is this server too; false when it cannot. */
@@ -105,6 +119,26 @@ export class Server {
     if (path === "/file.json") {
       return '{ "$ref": "file:///etc/hostname" }';
     }
+    if (path.startsWith("/text")) {
+      // 40 bytes and 100 aliases of them, so 4,040 of text and the two keys' 7.
+      return `const: &a ${times("x", 40)}\nxs: [${times("*a, ", 99)}*a]\n`;
+    }
+    if (path.startsWith("/values")) {
+      // 100 lists of 1,000, each and all of it a value: 101,103 with the root.
+      return `a: &a [${times("~, ", 999)}~]\nb: [${times("*a, ", 99)}*a]\n`;
+    }
+    if (path === "/many-text.json") {
+      return '{ "allOf": [{ "$ref": "text1" }, { "$ref": "text2" }, { "$ref": "text3" }] }';
+    }
+    if (path === "/many-values.json") {
+      return '{ "allOf": [{ "$ref": "values1" }, { "$ref": "values2" }, { "$ref": "values3" }] }';
+    }
+    if (path === "/mixed.json") {
+      return '{ "allOf": [{ "$ref": "text1" }, { "$ref": "string.json" }] }';
+    }
+    if (path === "/authorized") {
+      return `${this.authorized}`;
+    }
     if (path.startsWith("/count?")) {
       return `${this.count(path.substring(7, path.length))}`;
     }
@@ -137,7 +171,7 @@ export class Server {
       const body: string = target === "/slow1.json" ? '{ "$ref": "slow2.json" }' : STRING;
       conn.rest = `${head}Content-Length: ${body.length}\r\n\r\n${body}`;
       conn.stepMs = 0;
-      conn.due = nowMs() + 1000;
+      conn.due = nowMs() + 1500;
       return;
     }
     if (target === "/empty.json") {
@@ -151,6 +185,15 @@ export class Server {
     if (target === "/big.json") {
       write(conn.fd, `${head}Content-Length: ${toI32(STRING.length) + BIG_PAD}\r\n\r\n${STRING}`);
       conn.pad = BIG_PAD;
+      return;
+    }
+    // `/key/<n>` and the two beside it: YAML that ends in a key, a string or a number of `n` bytes.
+    const kind: string = target.startsWith("/key/") ? "? 1" : target.startsWith("/string/") ? "description: a" : "maximum: 1";
+    if (target.startsWith("/key/") || target.startsWith("/string/") || target.startsWith("/number/")) {
+      const n: i32 = toI32(Number(target.substring(target.startsWith("/key/") ? 5 : 8, target.length)));
+      write(conn.fd, `${head}Content-Length: ${toI32(kind.length) - 1 + n}\r\n\r\n${kind}`);
+      conn.pad = n - 1;
+      conn.ones = true;
       return;
     }
     let to: string = "";
@@ -193,6 +236,9 @@ export class Server {
       conn.text = `${conn.text}${String.fromBytes(buf, 0, n)}`;
       if (conn.text.endsWith("\r\n\r\n")) {
         const from: i32 = toI32(conn.text.indexOf(" ")) + 1;
+        if (conn.text.includes("uthorization:")) {
+          this.authorized += 1;
+        }
         const line: string = conn.text.substring(from, conn.text.length);
         conn.text = "";
         this.answer(conn, line.substring(0, line.indexOf(" ")));
@@ -203,12 +249,13 @@ export class Server {
   /** Writes what is due on `conn`: padding, a byte of a drip, or the whole of a late answer. */
   private step(conn: Conn): void {
     while (conn.pad > 0) {
-      const wrote: i32 = netWrite(conn.fd, this.spaces, 0, conn.pad < PAD_CHUNK ? conn.pad : PAD_CHUNK);
+      const wrote: i32 = netWrite(conn.fd, conn.ones ? this.ones : this.spaces, 0, conn.pad < PAD_CHUNK ? conn.pad : PAD_CHUNK);
       if (wrote <= 0) {
         return;
       }
       conn.pad -= wrote;
     }
+    conn.ones = false;
     const left: i32 = toI32(conn.rest.length) - conn.at;
     if (left <= 0 || nowMs() < conn.due) {
       return;

@@ -1484,7 +1484,7 @@ it refers to, JSON or YAML. It can be held to one directory. See
 
 `nish/json-schema-http` compiles a schema and fetches the documents it refers to
 at `http` and `https` URLs, JSON or YAML. It fetches nothing until you name the
-hosts, and refuses private addresses unless you allow them. See
+hosts or set `remote`, and refuses private addresses unless you allow them. See
 [From URLs](json-schema.md#from-urls).
 
 ## `nish/yaml`

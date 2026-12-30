@@ -90,11 +90,15 @@ milliseconds after `compile` began. Finding a host and connecting to it have
 10 seconds of that at most. A redirect is not counted as a fetch, nor its body
 as bytes, but a redirect whose `Content-Length` is over `maxBytes` fails. The
 compiler's own limits, on patterns and on the work of one compile, hold over
-all the documents together, and each is held to what `JsonDocument` takes with
-the default `JsonLimits`: 262,144 values, 64 levels, 1,048,576 bytes in a
-string and 256 in the text of a number.
+all the documents together.
 
 </scalar-callout>
+
+What the documents of one `compile` hold is capped over all of them too, once
+the aliases of a YAML document are copied out: 262,144 values, and `maxBytes`
+bytes of text in their strings, keys and numbers. Each is held to 64 levels,
+1,048,576 bytes in a string or a key and 256 in the text of a number, however
+it is written.
 
 A fetched document stays in the compiler, so a URL is fetched once however
 many schemas refer to it, and a change to it is not seen. Use a new compiler
@@ -130,7 +134,7 @@ class SchemaHttpLoader
 | `new SchemaHttpLoader(compiler: SchemaCompiler)` | A loader that is off, and fetches for `compiler` once it is on. |
 | `allowedHosts: string[]` | The only hosts fetched from, by a reference or a redirect, or any when the list is empty. `schemas.example.com` is that host, `.example.com` is `example.com` and every host under it, and an address is itself only. An entry has no scheme and no port. |
 | `allowPrivateHosts: boolean` | Whether a host may be at a private, loopback or other special-purpose address. It does not turn fetching on. |
-| `maxBytes: i32` | The most bytes one `compile` fetches, over all its documents. At 0 or less none is fetched. |
+| `maxBytes: i32` | The most bytes one `compile` fetches, over all its documents, and the most bytes of text they hold. At 0 or less none is fetched. |
 | `maxFetches: i32` | The most documents one `compile` fetches. At 0 or less none is fetched. |
 | `remote: boolean` | Whether to fetch from any public host. A host in `allowedHosts` turns fetching on by itself. |
 | `timeoutMs: i32` | How long after it began one `compile` may still be fetching, in milliseconds. At 0 or less nothing is fetched. |

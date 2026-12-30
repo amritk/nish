@@ -462,13 +462,14 @@ schema. Use `https` where that matters.
 
 The answer must have the status 200. A URL whose path ends in `.json` must hold
 JSON. Any other is read as JSON if it is JSON, and as one YAML document if it is
-not. The server's `Content-Type` is not looked at. The limits on
-[one file](#from-files), such as 262,144 values, hold for each document.
+not. The server's `Content-Type` is not looked at. Each document is held to 64
+levels, 1,048,576 bytes in a string or a key, and 256 in a number.
 
 One `compile` fetches at most 64 documents and 16,777,216 bytes over all of
 them, and fetches nothing once 30 seconds have passed since it began. Set
 `web.maxFetches`, `web.maxBytes` and `web.timeoutMs` to change that; at 0 nothing
-is fetched. A host that has not been reached after 10 seconds is an error,
+is fetched. The documents may hold 262,144 values and `web.maxBytes` bytes of
+text between them, where each use of a YAML alias counts again. A host that has not been reached after 10 seconds is an error,
 whatever `timeoutMs` is. The thread waits while a document is fetched.
 
 A document that was fetched stays in the compiler and is not fetched again, so a

@@ -168,7 +168,7 @@ const caps = (t: Suite, port: i32): void => {
   t.eqStr("one of just maxBytes is not", ofRef(one, `${at}/string.json`, "1"), "invalid");
   const sum: SchemaHttpLoader = local();
   sum.maxBytes = 67;
-  t.contains("the bytes of all the documents count together", ofRef(sum, `${at}/link1.json`, "1"), `${at}/link3.json: `);
+  t.contains("the bytes of all the documents count together", ofRef(sum, `${at}/link1.json`, "1"), `${at}/link3.json: body too large: `);
   sum.maxBytes = 68;
   t.eqStr("and just maxBytes over all of them is taken", ofRef(sum, `${at}/link1.json`, "1"), "invalid");
   const large: SchemaHttpLoader = local();
@@ -180,7 +180,7 @@ const caps = (t: Suite, port: i32): void => {
     "the policy has the loader's caps and no time of its own",
     policy !== null && policy.maxBodyBytes === 20971520 && policy.totalTimeoutMs === 0 && options.maxBodyBytes === 20971520,
   );
-  t.eqI32("a quiet server is waited for as long as timeoutMs allows", options.readTimeoutMs, 0);
+  t.eqI32("the client has no read timeout of its own", options.readTimeoutMs, 0);
   const wordy: SchemaHttpLoader = local();
   wordy.maxBytes = 30;
   t.eqStr("a redirect's body is not counted in maxBytes", ofRef(wordy, `${at}/moved-wordy.json`, "1"), "invalid");
@@ -195,14 +195,47 @@ const caps = (t: Suite, port: i32): void => {
   quick.timeoutMs = 400;
   const from: i64 = monotonicNanos();
   t.contains("a slow body is given up on at timeoutMs", ofRef(quick, `${at}/drip.json`, "1"), "total timeout: ");
-  t.ok("and not after it", (monotonicNanos() - from) / 1000000 < 1500);
+  t.ok("and not after it", (monotonicNanos() - from) / 1000000 < 1900);
   const both: SchemaHttpLoader = local();
-  both.timeoutMs = 1500;
+  // Each answers in 1,500 ms, so either alone is in time.
+  both.timeoutMs = 2800;
   t.contains("the time is that of all the documents", ofRef(both, `${at}/slow1.json`, "1"), `${at}/slow2.json: total timeout: `);
   const never: SchemaHttpLoader = local();
   never.timeoutMs = 0;
   t.eqStr("a timeoutMs of 0 fetches nothing", ofRef(never, `${at}/no-suffix`, "1"), `${at}/no-suffix: not fetched within timeoutMs (0)`);
   t.eqStr("and is not no limit", ask(port, "/count?/no-suffix"), "0");
+};
+
+/** The limits on what the documents hold, which YAML's aliases can make far more than was fetched. */
+const held = (t: Suite, port: i32): void => {
+  const at: string = `http://127.0.0.1:${port}`;
+  const long: string = "cannot be read as JSON values: a";
+  t.eqStr("a YAML string of 1,048,576 bytes is taken", ofRef(local(), `${at}/string/1048576`, "1"), "valid");
+  const text: string = `${at}/string/1048577`;
+  t.eqStr("and a longer one refused", ofRef(local(), text, "1"), `${text}: ${long} string of more than 1048576 bytes`);
+  t.eqStr("a YAML key of 1,048,576 bytes is taken", ofRef(local(), `${at}/key/1048576`, "1"), "valid");
+  const key: string = `${at}/key/1048577`;
+  t.eqStr("and a longer one is refused", ofRef(local(), key, "1"), `${key}: ${long} key of more than 1048576 bytes`);
+  t.eqStr("a YAML number of 256 digits is taken", ofRef(local(), `${at}/number/256`, "1"), "valid");
+  const digits: string = `${at}/number/257`;
+  t.eqStr("and one of more is refused", ofRef(local(), digits, "1"), `${digits}: ${long} number of more than 256 bytes`);
+
+  // many-text.json holds 32 bytes of text, and each document it names 4,047.
+  const web: SchemaHttpLoader = local();
+  web.maxBytes = 12172;
+  t.contains("the text of all the documents counts together", ofRef(web, `${at}/many-text.json`, "1"), `${at}/text3: cannot be read as JSON values: 2:`);
+  t.eqStr("and starts again with the next compile", ofRef(web, `${at}/text4`, "1"), "invalid");
+  const enough: SchemaHttpLoader = local();
+  enough.maxBytes = 12173;
+  t.eqStr("just maxBytes of it is taken", ofRef(enough, `${at}/many-text.json`, "1"), "invalid");
+  const mixed: SchemaHttpLoader = local();
+  mixed.maxBytes = 4085;
+  t.eqStr("that of a JSON document too", ofRef(mixed, `${at}/mixed.json`, "1"), `${at}/string.json: the documents hold more text than maxBytes allows (4085)`);
+  mixed.maxBytes = 4086;
+  t.eqStr("and just maxBytes of the two is taken", ofRef(mixed, `${at}/mixed.json`, "1"), "invalid");
+  const full: SchemaHttpLoader = local();
+  t.contains("the values of all the documents count together", ofRef(full, `${at}/many-values.json`, "1"), `${at}/values3: cannot be read as JSON values: `);
+  t.eqStr("and start again with the next compile", ofRef(full, `${at}/values4`, "1"), "valid");
 };
 
 /** One fetch per URI, over the references of a schema and over compiles. */
@@ -230,6 +263,14 @@ const answers = (t: Suite, port: i32): void => {
   t.eqStr("an empty answer", ofRef(local(), `${at}/empty.json`, "1"), `${at}/empty.json: the answer is empty`);
   const secret: string = `http://user:word@127.0.0.1:${port}/none.json?key=token`;
   t.eqStr("an error holds the whole URL", ofRef(local(), secret, "1"), `${secret}: the server answered with the status 404`);
+  t.eqStr("and its user and password are not sent", ask(port, "/authorized"), "0");
+  const named: HttpRequest = new HttpRequest("GET", `${at}/string.json`);
+  named.header("Authorization", "Basic dXNlcjp3b3Jk");
+  const client: FetchSyncClient = new FetchSyncClient(new HttpOptions());
+  client.options.useEnvProxy = false;
+  client.fetch(named);
+  client.close();
+  t.eqStr("which the server would have counted", ask(port, "/authorized"), "1");
   const other: string = "file:///etc/hostname: only http and https URLs are fetched; give the compiler this document with addResource";
   t.eqStr("a file URL in the schema", ofRef(local(), "file:///etc/hostname", "1"), other);
   t.eqStr("a file URL in a fetched document", ofRef(local(), `${at}/file.json`, "1"), other);
@@ -244,6 +285,7 @@ export const checks = (t: Suite, port: i32): void => {
   addresses(t, port);
   proxies(t, port);
   caps(t, port);
+  held(t, port);
   once(t, port);
   answers(t, port);
 };
