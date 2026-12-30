@@ -1,0 +1,4 @@
+refused: Http1Config.chunkSize: 0 is outside 1 to 1073741824
+accept answers H1_POOL_FULL: true, 0 busy
+the client reads 0: its end of stream
+the defaults: [], accept answers slot 0, 1 busy

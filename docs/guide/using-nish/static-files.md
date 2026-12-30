@@ -16,16 +16,12 @@ leave the directory.
 
 ## A first file server
 
-The example builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/http-server`
-and `nish/net/static` keep panic sites no proof removes yet, so a call to
-them is refused by default until the standard library is made panic-free. The
-code around the calls builds under the default: it makes the router with
-`routerChecked`, which gives `Err` for a limit outside its range where
-`new Router` panics.
+The example builds without a flag: nothing it calls in `nish/net/http-server`
+or `nish/net/static` can panic. It makes the router with `routerChecked`, which
+gives `Err` for a limit outside its range, where a `new Router` takes no
+route.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and `std/net/static.ts` code that reaches them, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
 import { Http1Config } from "nish/net/http1-server";
@@ -57,11 +53,17 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   while (true) {
     server.wait(1000);
     while (server.ready()) {
       const r = server.take();
+      if (r === null) {
+        break;
+      }
       switch (r.route) {
         case FILES:
         case FILES_HEAD: {

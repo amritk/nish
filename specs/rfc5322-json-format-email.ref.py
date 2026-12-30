@@ -50,7 +50,7 @@ def in_profile(local, domain):
     for label in domain.split("."):
         if not LDH_LABEL.fullmatch(label):
             return False
-        if label[2:4] == "--" and not re.fullmatch("[Xx][Nn]--(?:.*-)?[^-]{2,}", label):
+        if label[:4].lower() == "xn--" and not re.fullmatch("....(?:.*-)?[^-]{2,}", label):
             return False
     return True
 

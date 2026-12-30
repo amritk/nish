@@ -1,1 +1,3 @@
-a header-list limit of 0
+a header-list limit of 0: 1
+a header-list limit of -1: -11
+and again: -11

@@ -61,7 +61,11 @@ class GeneratedSum {
   step(wait: i32): void {
     this.h.wait(wait)
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
   }
 

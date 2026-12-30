@@ -110,7 +110,10 @@ const child = (port: i32): i32 => {
   while ((answered < CLIENTS || most < CLIENTS) && monotonicNanos() < deadline) {
     server.wait(20)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.route === ROOT) {
         server.empty(r, 200)
         answered += 1

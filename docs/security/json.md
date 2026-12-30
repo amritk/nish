@@ -1407,15 +1407,13 @@ it loads.
 from the packs in `tests/json-schema-suite`, required and optional, and each
 verdict is the suite's ("suite: the tests that agree" for 2020-12, and the same
 line under `draft4`, `draft6`, `draft7` and `draft2019-09`) except in the tests
-that are listed: 7,901 of 8,095 agree. Of the other 194:
+that are listed: 7,903 of 8,095 agree. Of the other 192:
 
 - 6 are the tests of one group in 2019-09 and in 2020-12 whose metaschema turns
   the assertions off by `$vocabulary`, which is not read. One answer in each is
   not the suite's: a valid value is refused;
 - 6 ask `format: "regex"` for a backreference or a lookbehind, which `nish/regex`
   does not have;
-- 2 are the host name with `--` third and fourth that draft-04 and draft-06
-  allow, and which is refused;
 - 4 are draft-07's `contentEncoding` and `contentMediaType`, which that draft
   lets a validator leave alone, so the invalid content is let through;
 - 176 are the 88 below, run again in draft-07 and in 2019-09.
@@ -1434,12 +1432,26 @@ and so does a listed one that has come to agree ("formats: every case agrees
 with upstream or is listed", "formats: the listed cases"). A program that acts
 on an internationalised name must not take `format` as proof that IDNA allows it.
 
+**On the OpenAPI and AsyncAPI schemas the answers are ajv's, but for one keyword.**
+1,167 cases, made from 77 published documents and most of them with one thing
+broken, are checked against the published schemas of OpenAPI 2.0, 3.0 and 3.1 and
+AsyncAPI 2.0 to 2.6 and 3.0. The verdict is that of ajv 8.21.0, set up as Spectral
+sets it up, and so are the errors: their order, and the keyword, the
+`instancePath` and the place in the schema of each. Its `params`, and how ajv
+spells `schemaPath`, are not compared.
+
+In 105 cases of OpenAPI 3.1 ajv takes a
+`$dynamicRef` to the wrong schema, and the draft's answer is held instead
+([`tests/json-schema-ajv`](https://github.com/amritk/nish/blob/main/tests/json-schema-ajv/README.md)). ajv's answers are
+committed, and `tests/json-schema-ajv/pack.js --check` fails when a schema or a
+document has changed since they were given.
+
 ### Tests
 
 - `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
-  `std_json_schema` and `std_json_schema_file`: every line quoted in this
-  section. Each has a twin under `--number-mode f64`, `std_json_schema_f64` and
-  `std_json_schema_file_f64`, and `std_json_schema_caps` and
-  `std_json_schema_file_caps` pin the capabilities.
+  `std_json_schema`, `std_json_schema_ajv` and `std_json_schema_file`: every line
+  quoted in this section. The first and the last have a twin under
+  `--number-mode f64`, `std_json_schema_f64` and `std_json_schema_file_f64`, and
+  `std_json_schema_caps` and `std_json_schema_file_caps` pin the capabilities.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-schema.ts` and `std/json-schema-file.ts` in both number modes.

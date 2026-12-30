@@ -94,7 +94,10 @@ export class Rig {
   private answer(): void {
     const h: HttpServer = this.h
     while (h.ready()) {
-      const r: HttpServerRequest = h.take()
+      const r: HttpServerRequest | null = h.take()
+      if (r === null) {
+        break
+      }
       const at: i64 = Arena.used()
       if (r.socket) {
         this.serve(r)

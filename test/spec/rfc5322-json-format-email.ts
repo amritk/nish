@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: afc78ccfdbb2abd599f3c700a4eae9cb60366c5d21aa4bbfc20727a0a6c6c0cc
+// vector-contract-sha256: 99613b99f8f836f43944dba4890d80b67e308b4e1b430fa1fddac3167b90f0bd
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -1826,7 +1826,7 @@ const clause_MH_H_HYPHEN = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN] hyphen
  *   name of letters, digits and hyphens, as isHostname reads one but for its
  *   last label, which may be all digits.
  */
-const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyphens third and fourth, with one before them (R-HOST)", isEmail("joe@a---b.example"), false);
+const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyphens third and fourth, with one before them (R-HOST)", isEmail("joe@a---b.example"), true);
 
 /**
  * hyphens fourth and fifth
@@ -2156,7 +2156,7 @@ const clause_MH_H_XN_BARE = (t: Suite): boolean => t.eqBool("[MH-H-XN-BARE] the 
  *   name of letters, digits and hyphens, as isHostname reads one but for its
  *   last label, which may be all digits.
  */
-const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserved label (R-HOST)", isEmail("joe@ab--cd.example"), false);
+const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserved label (R-HOST)", isEmail("joe@ab--cd.example"), true);
 
 /**
  * a reserved label with the right first letter
@@ -2166,7 +2166,17 @@ const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserv
  *   name of letters, digits and hyphens, as isHostname reads one but for its
  *   last label, which may be all digits.
  */
-const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved label with the right first letter (R-HOST)", isEmail("joe@xm--cd.example"), false);
+const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved label with the right first letter (R-HOST)", isEmail("joe@xm--cd.example"), true);
+
+/**
+ * a reserved label with the right first letter and one character after its hyphens
+ *
+ * R-HOST — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain that is no literal is not a host
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
+ */
+const clause_MH_H_XM_SHORT = (t: Suite): boolean => t.eqBool("[MH-H-XM-SHORT] a reserved label with the right first letter and one character after its hyphens (R-HOST)", isEmail("joe@xm--c.example"), true);
 
 /**
  * a reserved label with the right second letter
@@ -2176,7 +2186,7 @@ const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved lab
  *   name of letters, digits and hyphens, as isHostname reads one but for its
  *   last label, which may be all digits.
  */
-const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved label with the right second letter (R-HOST)", isEmail("joe@yn--cd.example"), false);
+const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved label with the right second letter (R-HOST)", isEmail("joe@yn--cd.example"), true);
 
 /**
  * a reserved last label
@@ -2186,7 +2196,7 @@ const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved lab
  *   name of letters, digits and hyphens, as isHostname reads one but for its
  *   last label, which may be all digits.
  */
-const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVED-LAST] a reserved last label (R-HOST)", isEmail("joe@example.ab--cd"), false);
+const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVED-LAST] a reserved last label (R-HOST)", isEmail("joe@example.ab--cd"), true);
 
 /**
  * a tab is refused between quotes, with or without a backslash
@@ -3831,6 +3841,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_XN_BARE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_AB(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_XM(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_XM_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_YN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_RESERVED_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAB(t) ? "1" : "0"}`;
