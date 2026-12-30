@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: e3c712ce1dff19fba4a994669fcda7e1559540f9258ae5572ad1d321fc1c7ff7
+// vector-contract-sha256: fe21dd8fbf23d2032b3fb3931c9eccf6d0d25ce079dddd4bba11608ebed7fb90
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -1673,6 +1673,155 @@ const clause_P_RANGE = (t: Suite): boolean => {
   return t.pass("[P-RANGE] a signature with r or s of 0 is invalid (R-COMPAT) — 30 samples");
 };
 
+/**
+ * a digest above q signs as its value mod q: 2^256 - 1 as 2^256 - 1 - q
+ *
+ * R-BITS2INT — RFC 6979 §2.3.5, DEFINITION:
+ *   bits2int is used during signature generation and verification in
+ *   standard DSA and ECDSA to transform a hash value (computed over the
+ *   input message) into an integer modulo q.
+ *
+ * R-TRUNCATE — RFC 6979 §2.3.2, DEFINITION:
+ *   if qlen < blen, then the qlen leftmost bits are kept, and subsequent
+ *   bits are discarded;
+ */
+const clause_P_REDUCE = (t: Suite): boolean => {
+  const table_x: string[] = [
+    "d4e6522be26bb1ceb9bab4e90331846700cd2283ebd62eba3d854ade39b9460f",
+    "a37c36026d853532a14bbdce31e7ad725d90e63203509eed4935a238b0ff45df",
+    "dbd0661bec956c6a23896196854e4a8a5738e8e5463b10b0cad21fe279648dab",
+    "23ce5733bf90c87840c6b2e7b053ce2186917c75427928f9a71cfbafd5aee651",
+    "806700b0019e957943d6c8d75d0766aa0b18f21ee7f51e4917faec5d0980d25f",
+    "6f957cff9ed7b35a93608ea85411e7da663eddf5ca81d20e9eede33cafb3111d",
+    "3028aa8b8ba1225409b4eeace0f9e39f1dd451f58e7887c49bbb013ab00649d1",
+    "e62ed58b91754a9f82f637cdaad7ff5e40d9573667a17d27efe83692f8bc9b63",
+    "8bcb34ced56796380f0ed19bc45f512aa4816a7604e3a31c482b63cabf8a2867",
+    "3497fe0898bbde0ff347d3f8dc5ffde6f2b50aa22c65451c48e85ef14a93dea9",
+    "3f805a2aab1a55da76b7c5ab205f12af30395f6fc6829ae39e0ec3c1fe239929",
+    "c8d3291689f0dcb05e387ae074a5d94115e073cc286ea5a5790370e283aec025",
+    "f8ff0deb2c04fce4e70aafb7971ccdb715642419e10fc44b0fb2d56f18edef0b",
+    "b80887113a466385e8368d42554f51a96299820050b6d3912a9a496a15904e75",
+    "5c0f83f9c37ebbebb136c17111347e447c9392175b23712825c52c35eb0cff52",
+    "d3f2d4e14bbabd02f278ca66aedcb97254857ce5092c5a1cc1be7ee892af190c",
+    "f7951bd78d47c35cab6d6a6713503b4444ac6c2080a75ef0620344557cfd6048",
+    "3ce2104e6540ffa7121841b44b19cf9bbdfc9fcd8e44fa3cc49face7056f42cc",
+    "620741b5cd83afa4cdfe289e41b19a69e04e12f1dba38f2ea605775aeb92c260",
+    "4d7c92ad84aab663fbcb4923d2a05fcf789c5e94642e11892126d56fd0d5ef00",
+    "aec8713a51f9fb3cea20e96dcb027d3a7ead66af25d1f9d88a87cc8003306099",
+    "2f0242f4507601fc2c593b7ee8d2fa731bec268622bb1b32b4ba15c7afcaca00",
+    "b9fc47140f22222e69ed97cb4ad3989d351db143403b00a4455e6ebfbe771399",
+    "655482043fab41aaa28f880e197a02fc5ed3ccd03d9262633b23357b88c7188f",
+    "f30f056e5ff6d79714905e28773cecfcefc4914cbff05e92fe1bf73ff6c267b7",
+    "51398bb7f4296ea1f3def051e5447a96e6b7c382523bfcfc755797eb34c6c8f6",
+  ];
+  for (let i: i32 = 0; i < 26 && i < table_x.length; i += 1) {
+    const r_x: string = table_x[i];
+    const v_x: u8[] = unhex(r_x);
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = bytesEq(u.get(plain_p256Sign(v_x, fillBytes(255, 32))), u.get(plain_p256Sign(v_x, unhex("00000000ffffffff00000000000000004319055258e8617b0c46353d039cdaae"))));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-REDUCE] a digest above q signs as its value mod q: 2^256 - 1 as 2^256 - 1 - q (R-BITS2INT, R-TRUNCATE)", `sample ${i + 1} of 26 (len(x) = ${toI32(v_x.length)}): ${why}`);
+    }
+  }
+  return t.pass("[P-REDUCE] a digest above q signs as its value mod q: 2^256 - 1 as 2^256 - 1 - q (R-BITS2INT, R-TRUNCATE) — 26 samples");
+};
+
+/**
+ * two private keys that take the scalar arithmetic to within 2^192 below q, where only a borrow out of limb 6 tells a value from one above q, still sign and verify
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_EDGE_KEY = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "7ee456839f676123a3bf00cbb79263cdfeed08eef3524337512f64e8862939cc",
+    "24e7b2cc437c1e60d45ccc1934ba498ec417d022b0b134132fd82748e4f98e01",
+    "48753ffeef008073c54f0004563cc118ade4d39edd75ccfad20ea51a28b6dfcc",
+    "2f42d0358759fdb2dd747516bff824d5b64d12bb96ff3b5be74db97fe49065a5",
+    "dfdba4826111e771974b60263088086568bbb8a688356bba04d748ae5dc57862",
+    "52732c85a4b14e9e561af7d8adb223c27a8b642d6a70de84155e8986186b2a3f",
+    "b2f837fa04b5d802eafa50453dcba5e3b43e4c0487303c0d998a7d67148ee379",
+    "8a24916fb0b752f8bb5d06e029ee17bbeea3a7cfadf3561b6a6c6d47c7b92f8f",
+    "66a0542d92bfe3b493d4155fabc15323354c42a524d3790864a706f6e1267de6",
+    "2ada5abefd5b17bf94f838a951a69e50698c58298ea3a9e36f53ce1da982564d",
+    "97b6322dc492fd0a22140b32234685f085bf9ff0a8f55f73ae486ce870b8f1e9",
+    "eb623a6202dddbdd880c1b69a2ecd4aece91c74ba400e2e1c488967ff328b22a",
+    "66ad2f86fbc3958468215a25f95436531557556cf42ae9b30dd0f89d02fe476c",
+    "e8c586b62d7277034ceb3f10816ccaa5e61e2d96baae3fc2d4d02c639720234e",
+    "d32fbe21cf57162390e63549b1169635a985c46582ab09001f453c300515625b",
+    "bc3c2f271802293a38b662a857a907df2a64d129700a05eb41e1809850693172",
+    "7d34d585fd5f709bb5dd9f5e97b2e1ee56e16ee9f109b3f7a9a95b95fa073043",
+    "7a869e30cae6a1c6814168c2c8ccce769dd7ccc57163ec7f58ad1adb0a3c1040",
+    "f3644d0b2351ce7795d58d12ba4b903e9182e388b53c4acee2b644e7364e8748",
+    "9a54d4681177c107f059241ba8e7a781201f61f45ea26103324547c1ed7f63ca",
+    "67ab759283c79b3a37f5c2089528e9bf64502428ca8e0bf1c8c0390efa783106",
+    "9076b59610c25bcf4065d2fb10aebb3e91b6c75a9ff4b5983ece02facb25d7b4",
+    "d428b8c1a278c3b26dddc414f49992cb5eb312793e6b2ae953fbfacfbac42090",
+    "d7a5661a717c985fffc0a26917e896cc787e82804b71dcea024ed14c6b57841d",
+    "13fe2b68c05ea1a084cbd658fddbb7945655bd12643b09aead7afbc7edab115e",
+    "4430358e49df431d30bdff14f66de5fd39a90fd568a21c4b31d692e086535608",
+  ];
+  for (let i: i32 = 0; i < 26 && i < table_d.length; i += 1) {
+    const r_d: string = table_d[i];
+    const v_d: u8[] = unhex(r_d);
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = ((p256Verify(u.get(plain_p256PublicKey(unhex("72cfa9e437067e3819f7f9b51e607725b62762dd8db736893e8b4b35aa9bb195"))), v_d, u.get(plain_p256Sign(unhex("72cfa9e437067e3819f7f9b51e607725b62762dd8db736893e8b4b35aa9bb195"), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(unhex("fffffeff000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63255102"))), v_d, u.get(plain_p256Sign(unhex("fffffeff000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63255102"), v_d))) === true));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-EDGE-KEY] two private keys that take the scalar arithmetic to within 2^192 below q, where only a borrow out of limb 6 tells a value from one above q, still sign and verify (R-COMPAT)", `sample ${i + 1} of 26 (len(d) = ${toI32(v_d.length)}): ${why}`);
+    }
+  }
+  return t.pass("[P-EDGE-KEY] two private keys that take the scalar arithmetic to within 2^192 below q, where only a borrow out of limb 6 tells a value from one above q, still sign and verify (R-COMPAT) — 26 samples");
+};
+
+/**
+ * two valid signatures whose digest and s make the scalar multiply carry past 288 bits, and one whose s makes the inverse carry into its top limb, verify, and each is invalid once a bit of the digest flips
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_EDGE_CARRY = (t: Suite): boolean => {
+  const table_bit: i32[] = [242, 0, 1, 254, 255, 82, 201, 184, 16, 137, 239, 13, 253, 95, 122, 7, 131, 4, 87, 150, 3, 246, 241, 222, 125, 23, 240, 160, 8];
+  for (let i: i32 = 0; i < 29 && i < table_bit.length; i += 1) {
+    const r_bit: i32 = table_bit[i];
+    const v_bit: i32 = r_bit;
+    const holds: boolean = ((p256Verify(unhex("048d0b5cfe6754207bac9ba27ad3ae338ab0fc4aceb937de59335f0d4405d4fba58b6d142180ff6f13f50994ff25a2d62503d3a5d4288e4ef8305a2217c101a22d"), unhex("000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56")) === true) && (p256Verify(unhex("048d0b5cfe6754207bac9ba27ad3ae338ab0fc4aceb937de59335f0d4405d4fba58b6d142180ff6f13f50994ff25a2d62503d3a5d4288e4ef8305a2217c101a22d"), flipBit(unhex("000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"), v_bit), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56")) === false) && (p256Verify(unhex("0462fce78b348a7e0c1729f18deb42928ea40af2c088ed1b8657e55df18feb9d7caa5398dd311869221fe282445614947dbf8186d01b5030c8efcfd7e5b3e60088"), unhex("00000000ffffffffffffffffffffffffffffffffffffffff0000000000000000"), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56")) === true) && (p256Verify(unhex("0462fce78b348a7e0c1729f18deb42928ea40af2c088ed1b8657e55df18feb9d7caa5398dd311869221fe282445614947dbf8186d01b5030c8efcfd7e5b3e60088"), flipBit(unhex("00000000ffffffffffffffffffffffffffffffffffffffff0000000000000000"), v_bit), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56")) === false) && (p256Verify(unhex("0486988431297271f256c8e02f96724a32dd1583eeb5185cad4ccdf3e951e4726e1b720c6f8f84eeac3cad0a1d24a208a4b0ac7cac959b106a6b9cbf6a0d62428b"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a30e3f742ca5832e29e87ff6d46fc14e4e50b4a6edc56e40573d5060e6e03dc421")) === true) && (p256Verify(unhex("0486988431297271f256c8e02f96724a32dd1583eeb5185cad4ccdf3e951e4726e1b720c6f8f84eeac3cad0a1d24a208a4b0ac7cac959b106a6b9cbf6a0d62428b"), flipBit(unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), v_bit), unhex("8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a30e3f742ca5832e29e87ff6d46fc14e4e50b4a6edc56e40573d5060e6e03dc421")) === false));
+    if (!holds) {
+      return t.fail("[P-EDGE-CARRY] two valid signatures whose digest and s make the scalar multiply carry past 288 bits, and one whose s makes the inverse carry into its top limb, verify, and each is invalid once a bit of the digest flips (R-COMPAT)", `sample ${i + 1} of 29 (bit = ${v_bit}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-EDGE-CARRY] two valid signatures whose digest and s make the scalar multiply carry past 288 bits, and one whose s makes the inverse carry into its top limb, verify, and each is invalid once a bit of the digest flips (R-COMPAT) — 29 samples");
+};
+
+/**
+ * a public key whose x is 5 or p - 3 verifies its valid signature, and the first is invalid once its x is written as p + 5
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ *
+ * R-PUB — RFC 6979 §2.2, DEFINITION:
+ *   For ECDSA, the public key is the curve point: U = xG
+ */
+const clause_P_EDGE_POINT = (t: Suite): boolean => {
+  const table_bit: i32[] = [150, 0, 1, 254, 255, 22, 105, 4, 126, 198, 3, 108, 23, 9, 203, 40, 117, 230, 14, 11, 41, 178, 16, 28, 187, 2, 131, 12, 243];
+  for (let i: i32 = 0; i < 29 && i < table_bit.length; i += 1) {
+    const r_bit: i32 = table_bit[i];
+    const v_bit: i32 = r_bit;
+    const holds: boolean = ((p256Verify(unhex("040000000000000000000000000000000000000000000000000000000000000005459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"), unhex("92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"), unhex("6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e")) === true) && (p256Verify(unhex("040000000000000000000000000000000000000000000000000000000000000005459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"), flipBit(unhex("92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"), v_bit), unhex("6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e")) === false) && (p256Verify(unhex("04ffffffff00000001000000000000000000000000fffffffffffffffffffffffc19719bebf6aea13f25c96dfd7c71f5225d4c8fc09eb5a0ab9f39e9178e55c121"), unhex("63b7635612f9d67d600f7c2ba74072eb8cf2b77269f08dc901878fc8871ad1b4"), unhex("f200be44e75dc5e32015add6b6f3d4167749cb7f3d8d6c4e96d4e733888067b64724ad776a31f7b2e00318d587d9b095752b8a0669ce6f42caa6abb580b2cb01")) === true) && (p256Verify(unhex("04ffffffff00000001000000000000000000000000fffffffffffffffffffffffc19719bebf6aea13f25c96dfd7c71f5225d4c8fc09eb5a0ab9f39e9178e55c121"), flipBit(unhex("63b7635612f9d67d600f7c2ba74072eb8cf2b77269f08dc901878fc8871ad1b4"), v_bit), unhex("f200be44e75dc5e32015add6b6f3d4167749cb7f3d8d6c4e96d4e733888067b64724ad776a31f7b2e00318d587d9b095752b8a0669ce6f42caa6abb580b2cb01")) === false) && (p256Verify(unhex("04ffffffff00000001000000000000000000000001000000000000000000000004459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"), unhex("92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"), unhex("6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e")) === false));
+    if (!holds) {
+      return t.fail("[P-EDGE-POINT] a public key whose x is 5 or p - 3 verifies its valid signature, and the first is invalid once its x is written as p + 5 (R-COMPAT, R-PUB)", `sample ${i + 1} of 29 (bit = ${v_bit}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-EDGE-POINT] a public key whose x is 5 or p - 3 verifies its valid signature, and the first is invalid once its x is written as p + 5 (R-COMPAT, R-PUB) — 29 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc6979-p256-ecdsa");
   let ran: string = "";
@@ -1702,6 +1851,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_TAMPER_KEY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SIZES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RANGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_REDUCE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_EDGE_KEY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_EDGE_CARRY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_EDGE_POINT(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

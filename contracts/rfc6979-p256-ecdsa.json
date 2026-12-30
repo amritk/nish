@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "5b2138035490f6301bb0c33e671449afcf3854f39c91c5974158285c8433070f"
+      "sha256": "d711077a849e7d3b2d27900bd31f444964b50a9ca13e41619af32d9d42630a01"
     },
     {
       "id": "rfc6979",
@@ -1976,6 +1976,494 @@
             }
           ]
         }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-REDUCE",
+      "title": "a digest above q signs as its value mod q: 2^256 - 1 as 2^256 - 1 - q",
+      "covers": ["R-BITS2INT", "R-TRUNCATE"],
+      "forall": [
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "p256Sign",
+                "args": [
+                  {
+                    "var": "x"
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 255
+                      },
+                      {
+                        "int": 32
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "p256Sign",
+                "args": [
+                  {
+                    "var": "x"
+                  },
+                  {
+                    "hex": "00000000ffffffff00000000000000004319055258e8617b0c46353d039cdaae"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EDGE-KEY",
+      "title": "two private keys that take the scalar arithmetic to within 2^192 below q, where only a borrow out of limb 6 tells a value from one above q, still sign and verify",
+      "covers": ["R-COMPAT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "hex": "72cfa9e437067e3819f7f9b51e607725b62762dd8db736893e8b4b35aa9bb195"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "hex": "72cfa9e437067e3819f7f9b51e607725b62762dd8db736893e8b4b35aa9bb195"
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "hex": "fffffeff000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63255102"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "hex": "fffffeff000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63255102"
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EDGE-CARRY",
+      "title": "two valid signatures whose digest and s make the scalar multiply carry past 288 bits, and one whose s makes the inverse carry into its top limb, verify, and each is invalid once a bit of the digest flips",
+      "covers": ["R-COMPAT"],
+      "forall": [
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "048d0b5cfe6754207bac9ba27ad3ae338ab0fc4aceb937de59335f0d4405d4fba58b6d142180ff6f13f50994ff25a2d62503d3a5d4288e4ef8305a2217c101a22d"
+                  },
+                  {
+                    "hex": "000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "048d0b5cfe6754207bac9ba27ad3ae338ab0fc4aceb937de59335f0d4405d4fba58b6d142180ff6f13f50994ff25a2d62503d3a5d4288e4ef8305a2217c101a22d"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0462fce78b348a7e0c1729f18deb42928ea40af2c088ed1b8657e55df18feb9d7caa5398dd311869221fe282445614947dbf8186d01b5030c8efcfd7e5b3e60088"
+                  },
+                  {
+                    "hex": "00000000ffffffffffffffffffffffffffffffffffffffff0000000000000000"
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0462fce78b348a7e0c1729f18deb42928ea40af2c088ed1b8657e55df18feb9d7caa5398dd311869221fe282445614947dbf8186d01b5030c8efcfd7e5b3e60088"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "00000000ffffffffffffffffffffffffffffffffffffffff0000000000000000"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a35cf18f953828428b656736b27d9161c5161c79b10176460f3e3f613f0d5f2f56"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0486988431297271f256c8e02f96724a32dd1583eeb5185cad4ccdf3e951e4726e1b720c6f8f84eeac3cad0a1d24a208a4b0ac7cac959b106a6b9cbf6a0d62428b"
+                  },
+                  {
+                    "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a30e3f742ca5832e29e87ff6d46fc14e4e50b4a6edc56e40573d5060e6e03dc421"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0486988431297271f256c8e02f96724a32dd1583eeb5185cad4ccdf3e951e4726e1b720c6f8f84eeac3cad0a1d24a208a4b0ac7cac959b106a6b9cbf6a0d62428b"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "8e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a30e3f742ca5832e29e87ff6d46fc14e4e50b4a6edc56e40573d5060e6e03dc421"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EDGE-POINT",
+      "title": "a public key whose x is 5 or p - 3 verifies its valid signature, and the first is invalid once its x is written as p + 5",
+      "covers": ["R-COMPAT", "R-PUB"],
+      "forall": [
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "040000000000000000000000000000000000000000000000000000000000000005459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"
+                  },
+                  {
+                    "hex": "92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"
+                  },
+                  {
+                    "hex": "6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "040000000000000000000000000000000000000000000000000000000000000005459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "04ffffffff00000001000000000000000000000000fffffffffffffffffffffffc19719bebf6aea13f25c96dfd7c71f5225d4c8fc09eb5a0ab9f39e9178e55c121"
+                  },
+                  {
+                    "hex": "63b7635612f9d67d600f7c2ba74072eb8cf2b77269f08dc901878fc8871ad1b4"
+                  },
+                  {
+                    "hex": "f200be44e75dc5e32015add6b6f3d4167749cb7f3d8d6c4e96d4e733888067b64724ad776a31f7b2e00318d587d9b095752b8a0669ce6f42caa6abb580b2cb01"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "04ffffffff00000001000000000000000000000000fffffffffffffffffffffffc19719bebf6aea13f25c96dfd7c71f5225d4c8fc09eb5a0ab9f39e9178e55c121"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "63b7635612f9d67d600f7c2ba74072eb8cf2b77269f08dc901878fc8871ad1b4"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "f200be44e75dc5e32015add6b6f3d4167749cb7f3d8d6c4e96d4e733888067b64724ad776a31f7b2e00318d587d9b095752b8a0669ce6f42caa6abb580b2cb01"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "04ffffffff00000001000000000000000000000001000000000000000000000004459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc"
+                  },
+                  {
+                    "hex": "92bcfd10bc24372ff0bfa944a70e2c1ffb517924fb758a76e9c2cbc370d970f2"
+                  },
+                  {
+                    "hex": "6708957e3a991a0f843f869350470a93477c1221839b1c0ae5c665c39f6f28ccea25cc35bf3a7170c9bfeea7549c6f3962fc472beb2a674ef1bb97c313ae013e"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
       }
     }
   ],
