@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 2ffb8e13b79b5a58aac62b894edd0e72aa357187f08968ee321e5c408a5c1860
+// vector-contract-sha256: 9225960d5be2c4c7109c8021fe1876111a819d7b4eb3ed0ddc80226a821a488e
 
 import { Suite } from "nish/testing";
 import { isHostname } from "nish/json-format";
@@ -20,7 +20,7 @@ import { isHostname } from "nish/json-format";
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_DOMAIN = (t: Suite): boolean => t.eqBool("[H-DOMAIN] three labels (R-LIBERAL, R-ANSWER)", isHostname("www.example.com"), true);
 
@@ -30,7 +30,7 @@ const clause_H_DOMAIN = (t: Suite): boolean => t.eqBool("[H-DOMAIN] three labels
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_ONE = (t: Suite): boolean => t.eqBool("[H-ONE] one label (R-ANSWER)", isHostname("localhost"), true);
 
@@ -40,7 +40,7 @@ const clause_H_ONE = (t: Suite): boolean => t.eqBool("[H-ONE] one label (R-ANSWE
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_LETTER = (t: Suite): boolean => t.eqBool("[H-LETTER] one letter (R-ANSWER)", isHostname("a"), true);
 
@@ -50,7 +50,7 @@ const clause_H_LETTER = (t: Suite): boolean => t.eqBool("[H-LETTER] one letter (
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_UPPER = (t: Suite): boolean => t.eqBool("[H-UPPER] upper case (R-ANSWER)", isHostname("WWW.EXAMPLE.COM"), true);
 
@@ -81,7 +81,7 @@ const clause_H_DIGIT_LABEL = (t: Suite): boolean => t.eqBool("[H-DIGIT-LABEL] a 
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[H-DIGIT-LAST] a label that ends with a digit (R-ANSWER)", isHostname("example9"), true);
 
@@ -91,14 +91,14 @@ const clause_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[H-DIGIT-LAST] a la
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
  *   letter, are inside the limits of Section 4 and pass the rule of Section
- *   5, in either case of the letters.
+ *   6, in either case of the letters.
  */
 const clause_H_HYPHEN = (t: Suite): boolean => t.eqBool("[H-HYPHEN] hyphens inside labels (R-ANSWER)", isHostname("a-b.c-d-e.example"), true);
 
 /**
  * hyphens third and fourth, with one before them
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -108,7 +108,7 @@ const clause_H_HYPHENS = (t: Suite): boolean => t.eqBool("[H-HYPHENS] hyphens th
 /**
  * hyphens fourth and fifth
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -118,7 +118,7 @@ const clause_H_HYPHENS_LATER = (t: Suite): boolean => t.eqBool("[H-HYPHENS-LATER
 /**
  * a hyphen third alone
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -128,7 +128,7 @@ const clause_H_HYPHEN_THIRD = (t: Suite): boolean => t.eqBool("[H-HYPHEN-THIRD] 
 /**
  * a hyphen fourth alone
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -371,7 +371,7 @@ const clause_H_UMLAUT = (t: Suite): boolean => t.eqBool("[H-UMLAUT] a letter out
 /**
  * a label with the xn-- prefix
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -381,7 +381,7 @@ const clause_H_XN = (t: Suite): boolean => t.eqBool("[H-XN] a label with the xn-
 /**
  * the same in upper case
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -391,7 +391,7 @@ const clause_H_XN_UPPER = (t: Suite): boolean => t.eqBool("[H-XN-UPPER] the same
 /**
  * the prefix in mixed case
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -401,7 +401,7 @@ const clause_H_XN_MIXED = (t: Suite): boolean => t.eqBool("[H-XN-MIXED] the pref
 /**
  * two characters after the last hyphen
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -411,7 +411,7 @@ const clause_H_XN_TWO = (t: Suite): boolean => t.eqBool("[H-XN-TWO] two characte
 /**
  * one character after the last hyphen
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -421,7 +421,7 @@ const clause_H_XN_ONE = (t: Suite): boolean => t.eqBool("[H-XN-ONE] one characte
 /**
  * the prefix and one character
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -431,7 +431,7 @@ const clause_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[H-XN-ONE-ONLY] th
 /**
  * the prefix and two characters
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -451,7 +451,7 @@ const clause_H_XN_BARE = (t: Suite): boolean => t.eqBool("[H-XN-BARE] the prefix
 /**
  * another reserved label
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -461,7 +461,7 @@ const clause_H_AB = (t: Suite): boolean => t.eqBool("[H-AB] another reserved lab
 /**
  * a reserved label with the right first letter
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -471,7 +471,7 @@ const clause_H_XM = (t: Suite): boolean => t.eqBool("[H-XM] a reserved label wit
 /**
  * a reserved label with the right second letter
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -481,12 +481,115 @@ const clause_H_YN = (t: Suite): boolean => t.eqBool("[H-YN] a reserved label wit
 /**
  * a reserved last label
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
  */
 const clause_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[H-RESERVED-LAST] a reserved last label (R-RESERVED)", isHostname("example.ab--cd"), false);
+
+/**
+ * the dotted-decimal form
+ *
+ * R-ALPHABETIC — RFC 1123 §2, DEFINITION:
+ *   a valid host name can never have the dotted-decimal form #.#.#.#, since
+ *   at least the highest-level component label will be alphabetic.
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_QUAD = (t: Suite): boolean => t.eqBool("[H-QUAD] the dotted-decimal form (R-ALPHABETIC, R-LAST-LABEL)", isHostname("1.2.3.4"), false);
+
+/**
+ * the dotted-decimal form, of no IPv4 address
+ *
+ * R-ALPHABETIC — RFC 1123 §2, DEFINITION:
+ *   a valid host name can never have the dotted-decimal form #.#.#.#, since
+ *   at least the highest-level component label will be alphabetic.
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_QUAD_BIG = (t: Suite): boolean => t.eqBool("[H-QUAD-BIG] the dotted-decimal form, of no IPv4 address (R-ALPHABETIC, R-LAST-LABEL)", isHostname("999.999.999.999"), false);
+
+/**
+ * a last label of one digit
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_LAST_DIGIT = (t: Suite): boolean => t.eqBool("[H-LAST-DIGIT] a last label of one digit (R-LAST-LABEL)", isHostname("a.1"), false);
+
+/**
+ * a last label of digits after two labels of letters
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_LAST_DIGITS = (t: Suite): boolean => t.eqBool("[H-LAST-DIGITS] a last label of digits after two labels of letters (R-LAST-LABEL)", isHostname("www.example.0129"), false);
+
+/**
+ * one label, of digits alone
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_ALL_DIGITS = (t: Suite): boolean => t.eqBool("[H-ALL-DIGITS] one label, of digits alone (R-LAST-LABEL)", isHostname("123"), false);
+
+/**
+ * one digit
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_ONE_DIGIT = (t: Suite): boolean => t.eqBool("[H-ONE-DIGIT] one digit (R-LAST-LABEL)", isHostname("1"), false);
+
+/**
+ * a last label that starts with a digit
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_LAST_LETTER_END = (t: Suite): boolean => t.eqBool("[H-LAST-LETTER-END] a last label that starts with a digit (R-LAST-LABEL)", isHostname("a.1b"), true);
+
+/**
+ * a last label that ends with a digit, after labels of digits
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_LAST_LETTER = (t: Suite): boolean => t.eqBool("[H-LAST-LETTER] a last label that ends with a digit, after labels of digits (R-LAST-LABEL)", isHostname("1.2.3.b4"), true);
+
+/**
+ * a last label of digits and a hyphen
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_H_LAST_HYPHEN = (t: Suite): boolean => t.eqBool("[H-LAST-HYPHEN] a last label of digits and a hyphen (R-LAST-LABEL)", isHostname("a.1-2"), true);
+
+/**
+ * a last label with the xn-- prefix
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ *
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
+ *   isHostname MUST answer false when a label has hyphens third and fourth,
+ *   unless it starts with xn--, in either case, and has two characters or
+ *   more after its last hyphen.
+ */
+const clause_H_LAST_XN = (t: Suite): boolean => t.eqBool("[H-LAST-XN] a last label with the xn-- prefix (R-LAST-LABEL, R-RESERVED)", isHostname("example.xn--9n2bp8q"), true);
 
 /**
  * a label of letters and digits, whichever comes first, is part of a host name
@@ -1278,7 +1381,7 @@ const clause_P_LONG = (t: Suite): boolean => {
 /**
  * hyphens third and fourth are refused after two letters or digits that are not `xn`
  *
- * R-RESERVED — rfc1123-json-format-hostname §5, MUST:
+ * R-RESERVED — rfc1123-json-format-hostname §6, MUST:
  *   isHostname MUST answer false when a label has hyphens third and fourth,
  *   unless it starts with xn--, in either case, and has two characters or
  *   more after its last hyphen.
@@ -1361,6 +1464,97 @@ const clause_P_RESERVED = (t: Suite): boolean => {
   return t.pass("[P-RESERVED] hyphens third and fourth are refused after two letters or digits that are not `xn` (R-RESERVED) — 30 samples");
 };
 
+/**
+ * a last label of digits is refused alone and after any label, and allowed before one or beside a letter
+ *
+ * R-LAST-LABEL — rfc1123-json-format-hostname §5, MUST:
+ *   isHostname MUST answer false when the last label is all digits, whether
+ *   or not a label comes before it.
+ */
+const clause_P_LAST = (t: Suite): boolean => {
+  const table_a: string[] = [
+    "zOmo7XzoO2ycQMKH8QKm",
+    "S",
+    "2k",
+    "KaokW1bpg1uQYOyT1dK",
+    "f2vqVP3zNC1WHQwuaYjm",
+    "tsU0Nn0S627TRg5el",
+    "zESLDEY3pXMTQ1lqA",
+    "BxaPVL6WZ4ywe5",
+    "fCJaj5oplP",
+    "kQox",
+    "nGTvm",
+    "8",
+    "PV4Qy9xr37bckY",
+    "8YKSbEPTLr6",
+    "jJA",
+    "TC800voLkBy2",
+    "t",
+    "CB8a5Inj3E",
+    "vioZhsz",
+    "uR2XBHeSG",
+    "xTZZegRDZ7",
+    "IYnxKenke7tUxL",
+    "q5AqsvX",
+    "y",
+    "a8fK",
+    "lfz7lSXMs",
+    "RK0aoHKNctuyx6sM2P",
+    "rVx",
+    "vQ3Ck3xp6O",
+    "sFHrb2uuBt2rlqoE",
+    "1l",
+    "hiv",
+    "P5DQdh6RW0",
+  ];
+  const table_d: string[] = [
+    "58646",
+    "6",
+    "743",
+    "95170397",
+    "3892",
+    "6",
+    "12",
+    "8128928149617970696",
+    "54258416126056340981",
+    "419934823996707338",
+    "81252623143641144",
+    "617151175",
+    "4659837302361884526",
+    "5043",
+    "151808448903404501",
+    "86659092925821",
+    "8307343",
+    "728452457",
+    "3135546421197",
+    "481176307464041",
+    "68204606892252050",
+    "6136246515622490863",
+    "67259",
+    "470305259576689",
+    "887731748430",
+    "7208",
+    "00745864710",
+    "17425",
+    "703527840",
+    "058987670626256",
+    "74",
+    "1902",
+    "46139032508",
+  ];
+  for (let i: i32 = 0; i < 33 && i < table_a.length && i < table_d.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_d: string = table_d[i];
+    const v_a: string = r_a;
+    const v_d: string = r_d;
+    const holds: boolean = (!isHostname(v_d) && !isHostname(`${`${v_a}${"."}`}${v_d}`) && isHostname(`${v_d}${".example"}`) && isHostname(`${`${v_a}${".x"}`}${v_d}`) && isHostname(`${`${`${v_a}${"."}`}${v_d}`}${"x"}`));
+    if (!holds) {
+      return t.fail("[P-LAST] a last label of digits is refused alone and after any label, and allowed before one or beside a letter (R-LAST-LABEL)", `sample ${i + 1} of 33 (len(a) = ${toI32(v_a.length)}, len(d) = ${toI32(v_d.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-LAST] a last label of digits is refused alone and after any label, and allowed before one or beside a letter (R-LAST-LABEL) — 33 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc1123-json-format-hostname");
   let ran: string = "";
@@ -1412,11 +1606,22 @@ export const main = (): i32 => {
   ran = `${ran}${clause_H_XM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_YN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_RESERVED_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_QUAD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_QUAD_BIG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_DIGIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_DIGITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_ALL_DIGITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_ONE_DIGIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_LETTER_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_LETTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_HYPHEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_LAST_XN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LABEL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HYPHEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WRONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RESERVED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_LAST(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";
