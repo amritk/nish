@@ -99,17 +99,13 @@ while its collection is unlocked.
 
 **The auto backend** tries the system's own store, the Keychain on macOS and
 the Secret Service on Linux, and **keeps the secret in a file, unencrypted,**
-when that store cannot be reached or refuses it. The exception is an account
-whose secret that store already holds: when the old secret cannot be read or
-removed, `set` answers `CRED_E_STORE`. `backendOf` says where an account's
-secret is. A later `set` tries the system's store again, and removes the file
-once the secret is there.
+when that store cannot be reached or refuses it, and always on Android, which
+has none. The exception is an account whose secret that store already holds:
+when the old secret cannot be read or removed, `set` answers `CRED_E_STORE`.
+`backendOf` says where an account's secret is. A later `set` tries the
+system's store again, and removes the file once the secret is there.
 
 </scalar-detail>
-
-On Android there is no such store for a program to ask, so the auto backend is
-files there, and a store made for the Keychain or the Secret Service answers
-`CRED_E_STORE`.
 
 <scalar-detail title="The lock">
 
