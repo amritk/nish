@@ -91,7 +91,7 @@ function Ownership.moves(this: Ownership, at: i32): boolean -> @Ownership.moves 
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 some<OwnershipTake, (take) => ...> -> @nish.some$$OwnershipTake$fn.22.Ownership.moves$arrow0
-function smallNumber(digits: string): i32 -> @smallNumber
+function smallNumber(digits: string): i32 -> @smallNumber [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
