@@ -115,6 +115,13 @@ export class IRBlock {
     this.instructions = []
   }
 
+  /** Adds each of `instructions` to the end of the block. */
+  addAll(instructions: string[]): void {
+    for (const instr of instructions) {
+      this.instructions.push(instr)
+    }
+  }
+
   /**
    * Whether a terminator has been emitted. stage0's `src/` asks this with the regular
    * expression `^(ret|br|switch|unreachable)\b`; the language has no regular
@@ -505,13 +512,9 @@ export class IRFunction {
       const block = this.blocks[i]
       if (i === 0 && this.entryPrelude.length + this.entryTouches.length > 0) {
         const withPrelude = new IRBlock(block.label)
-        withPrelude.instructions = this.entryPrelude.slice(0)
-        for (const instr of this.entryTouches) {
-          withPrelude.instructions.push(instr)
-        }
-        for (const instr of block.instructions) {
-          withPrelude.instructions.push(instr)
-        }
+        withPrelude.addAll(this.entryPrelude)
+        withPrelude.addAll(this.entryTouches)
+        withPrelude.addAll(block.instructions)
         out.add(withPrelude.toText())
       } else {
         out.add(block.toText())

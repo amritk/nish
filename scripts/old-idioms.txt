@@ -229,7 +229,7 @@ loop-push src/codegen/arrays.ts 8
 loop-push src/codegen/builtins.ts 2
 loop-push src/codegen/classes.ts 9
 loop-push src/codegen/emit.ts 10
-loop-push src/codegen/ir.ts 7
+loop-push src/codegen/ir.ts 6
 loop-push src/codegen/strings.ts 1
 loop-push src/codegen/util.ts 1
 loop-push src/compile.ts 11

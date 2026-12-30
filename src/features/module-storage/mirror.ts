@@ -118,7 +118,8 @@ done:
  * Touches element `idx`, an in-range `i64`, of storage `info`, or does nothing
  * for `null`: `elementTouched` says which it is. It stands after the bounds
  * check, which is what keeps a hull inside its storage. Its one test holds for
- * the whole element because both edges of a hull are multiples of its size.
+ * the whole element because both edges of a hull are multiples of its size:
+ * the two arrays hold numbers, whose sizes divide 4 KiB.
  */
 export const touchElement = (emitter: Emitter, info: ConstInfo | null, idx: string): void => {
   if (info === null) {
