@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a2be777a00b9dc2f04026f19964d138d0418fefa1abf081a67a50dfca8768303
+// vector-contract-sha256: ed01b0505821eb10d6b6f415123b13192a659b6ca769b992cd965d3eb129e7ae
 
 import { Suite } from "nish/testing";
 import { hkdfExpandSha256, hkdfExpandSha256Secret, hkdfExpandSha384, hkdfExpandSha384Secret, hkdfExtractSha256, hkdfExtractSha256Secret, hkdfExtractSha384, hkdfExtractSha384Secret, hkdfSha256Secret, hkdfSha384Secret } from "nish/crypto/hkdf";

@@ -53,17 +53,17 @@ rsa_pss_saltlen:0` over "sample", and P-RAW-KNOWN is `openssl rsautl
 -sign -raw` over the 256 octets 00 to ff, also checked against a
 square-and-multiply in BigInt.
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet")
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
 
 Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into
 
 Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here
 
-Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a property cannot call; every property reads a 2048-bit key, which is that minimum
+Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a property cannot call (amritk/vector#291); every property reads a 2048-bit key, which is that minimum
 
-Out of scope: RSA\_SIGN\_MAX\_BITS, an `i32` constant a property cannot call; a 4096-bit key is held by tests/link/crypto\_rsa\_sign
+Out of scope: RSA\_SIGN\_MAX\_BITS, an `i32` constant a property cannot call (amritk/vector#291); a 4096-bit key is held by tests/link/crypto\_rsa\_sign
 
-Out of scope: RSA\_PSS\_SHA256\_SALT\_SIZE, an `i32` constant a property cannot call; P-SALT-DERIVED holds the 32-octet salt
+Out of scope: RSA\_PSS\_SHA256\_SALT\_SIZE, an `i32` constant a property cannot call (amritk/vector#291); P-SALT-DERIVED holds the 32-octet salt
 
 # Interface
 

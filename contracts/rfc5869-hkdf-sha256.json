@@ -2213,15 +2213,15 @@
     },
     {
       "name": "hkdfExtractInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a /* make new HkdfScratch() */, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make (\"hkdfExtractInto(hash) is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) / or / make new HkdfHash(key: u8[]) */\"); an enum has none, and an i32 in its place fails the signatures gate"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a /* make new HkdfScratch() */, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make (\"hkdfExtractInto(hash) is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) / or / make new HkdfHash(key: u8[]) */\"); an enum has none (amritk/vector#305), and an i32 in its place fails the signatures gate"
     },
     {
       "name": "hkdfExpandInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)"
     },
     {
       "name": "hkdfExpandLabelInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's, and it is RFC 8446's Expand-Label, not a construction of RFC 5869"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869"
     },
     {
       "name": "hkdfExpandLabelSha256Held",
@@ -2257,7 +2257,7 @@
     },
     {
       "name": "hkdfHashLength",
-      "reason": "the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's"
+      "reason": "the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)"
     },
     {
       "name": "HkdfHash",

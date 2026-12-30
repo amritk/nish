@@ -42,15 +42,15 @@ private key outside [1, q-1]; verification returns a boolean.
 
 Out of scope: p256Ecdh, Diffie-Hellman on P-256 (SEC 1 Section 3.3.1), which RFC 6979 does not describe
 
-Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto\_p256; its first parameter is the class P256SignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("p256SignSha256Into: a class argument or result beside a Secret or a window is not emitted yet")
+Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto\_p256; its first parameter is the class P256SignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("p256SignSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
 
 Out of scope: P256SignScratch, the class of reusable buffers that only p256SignSha256Into takes, itself out of scope here
 
-Out of scope: P256\_SCALAR\_SIZE, an `i32` constant a vector or property cannot call; every property draws a 32-octet private key
+Out of scope: P256\_SCALAR\_SIZE, an `i32` constant a vector or property cannot call (amritk/vector#291); every property draws a 32-octet private key
 
-Out of scope: P256\_POINT\_SIZE, an `i32` constant a vector or property cannot call; P-PUB-FORM holds the 65-octet public key
+Out of scope: P256\_POINT\_SIZE, an `i32` constant a vector or property cannot call (amritk/vector#291); P-PUB-FORM holds the 65-octet public key
 
-Out of scope: P256\_SIGNATURE\_SIZE, an `i32` constant a vector or property cannot call; P-SIG-FORM holds the 64-octet signature
+Out of scope: P256\_SIGNATURE\_SIZE, an `i32` constant a vector or property cannot call (amritk/vector#291); P-SIG-FORM holds the 64-octet signature
 
 # Interface
 
@@ -159,16 +159,17 @@ or SHA-512. `p256Verify` needs no nonce, so the four over "sample" are
 verification vectors, one for each digest length; the four over "test" have
 the same lengths and add nothing.
 
-`p256Sign` and `p256Verify` take H(m), which Section A.2.5 does not print. A
-computed argument, `p256Sign(x = c9af…, sha256("sample"))`, would cite the
-section all the same, but vector 0.8.1 refuses it here ("argument 2 of
+`p256Sign` and `p256Verify` take H(m), which Section A.2.5 does not print.
+A computed argument, `p256Sign(x = c9af…, sha256("sample"))`, would cite
+the section all the same, but vector 0.8.1 refuses it here ("argument 2 of
 p256Sign: sha256 is a reference function; a computed argument calls a
-function of the module under test"): `sha256` is nish/crypto/sha256's, and
-nish/crypto/p256 exports no hash. Those rows therefore write the digest out
-and take their source from a command, which signs or verifies that digest
-with an independent implementation; the signatures are the ones Section A.2.5
-prints. P-DIGEST holds `p256Sign` over the SHA-256 digest equal to
-`p256SignSha256` over the message, for every key and message.
+function of the module under test", amritk/vector#306): `sha256` is
+nish/crypto/sha256's, and nish/crypto/p256 exports no hash. Those rows
+therefore write the digest out and take their source from a command, which
+signs or verifies that digest with an independent implementation; the
+signatures are the ones Section A.2.5 prints. P-DIGEST holds `p256Sign`
+over the SHA-256 digest equal to `p256SignSha256` over the message, for
+every key and message.
 
 DSA (Sections A.2.1 and A.2.2) and the other curves (Sections A.2.3,
 A.2.4 and A.2.6 to A.2.17) are not implemented.

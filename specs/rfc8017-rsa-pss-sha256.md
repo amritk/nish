@@ -59,15 +59,15 @@ the k-octet signature, or null.
 
 Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet")
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
 
 Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into
 
-Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a vector or property cannot call; P-KEY-2048 holds the smallest modulus accepted
+Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a vector or property cannot call (amritk/vector#291); P-KEY-2048 holds the smallest modulus accepted
 
-Out of scope: RSA\_SIGN\_MAX\_BITS, an `i32` constant a vector or property cannot call; P-KEY-4096 holds the largest modulus accepted
+Out of scope: RSA\_SIGN\_MAX\_BITS, an `i32` constant a vector or property cannot call (amritk/vector#291); P-KEY-4096 holds the largest modulus accepted
 
-Out of scope: RSA\_PSS\_SHA256\_SALT\_SIZE, an `i32` constant a vector or property cannot call; P-TLS-SALT holds the 32-octet salt
+Out of scope: RSA\_PSS\_SHA256\_SALT\_SIZE, an `i32` constant a vector or property cannot call (amritk/vector#291); P-TLS-SALT holds the 32-octet salt
 
 # Interface
 
@@ -435,15 +435,17 @@ take their expected values from a command, not from the RFC.
 
 Verification is not a vector or a property here: `rsaVerifyPss` in
 nish/crypto/rsa takes the class RsaPublicKey. Vector 0.8.1 declares it with
-`/* make rsaParsePublicKey(der: u8[]) */`, but no row can then call it: a
-property is refused ("a property cannot call rsaVerifyPss, which takes or
-returns an object"), and so is a vector ("rsaVerifyPss is a reference
-function of nish/crypto/rsa; a vector tests nish/crypto/rsa-sign, the module
-under test, so call one of its functions"). `rsaVerifyPssDer`, which takes
-the key's DER instead, is the check in the properties of this module's other
-contract, rfc8017-rsassa-pss-sha256. The properties here run RSAVP1 through
-`rsaSignRaw` under the swapped key, and check the encoded message field by
-field, which is what EMSA-PSS-VERIFY (Section 9.1.2) checks.
+`/* make rsaParsePublicKey(der: u8[]) */`, but no row of this contract,
+whose module is nish/crypto/rsa-sign, can then call it: a property is
+refused ("a property cannot call rsaVerifyPss, which takes or returns an
+object", amritk/vector#281), and so is a vector ("rsaVerifyPss is a
+reference function of nish/crypto/rsa; a vector tests nish/crypto/rsa-sign,
+the module under test, so call one of its functions"). `rsaVerifyPssDer`,
+which takes the key's DER instead, is the check in the properties of this
+module's other contract, rfc8017-rsassa-pss-sha256. The properties here run
+RSAVP1 through `rsaSignRaw` under the swapped key, and check the encoded
+message field by field, which is what EMSA-PSS-VERIFY (Section 9.1.2)
+checks.
 
 The salt of `rsaSignPssSha256` is not random (Section 9.1.1 step 4): it is
 derived from the private key and the message, so the signature is the same
