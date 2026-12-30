@@ -305,7 +305,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_cf_compound_widths`)
 - **object literal field of the wrong type**:
   `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-  (`reject_struct_field_f64`, `reject_struct_field_u8`)
+  (`reject_struct_field_type`)
 - **a dotted call that is not a builtin**:
   `` Unknown builtin `foo.bar` (supported: console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, ...) ``
   — the callee is named, not its receiver, whether the receiver is a namespace

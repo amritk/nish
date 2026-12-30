@@ -488,26 +488,30 @@ class integer {
 A literal is the mode's default (`i32`, or `f64` in f64 mode) **unless its
 immediate context demands another numeric type**, and the contexts that do are
 a closed list: an annotated initializer, a `return`, an argument to a user
-*function* or to a constructor, the other operand of a binary operator whose
+*function*, a method or a constructor, the other operand of a binary operator whose
 type is already known (a method call included) or is `f64` / `f32` whatever
 its shape, an operand of `+ - * / %` on literals alone inside a context that
 wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
-`i32` arithmetic), `Math.min` / `Math.max`, the f64-only `Math.*` and
+`i32` arithmetic), `Math.min` / `Math.max` with the
+literal on either side, the f64-only `Math.*` and
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
-that itself has a `T[]` context, a class field's literal initializer, a field
+that itself has a `T[]` or `T[] | null` context, an **object literal's
+property value** (the field's type), a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
-context, and `push` / `indexOf` / `includes` through a receiver that is a **plain name**.
+context, and the argument of `push` / `indexOf` / `includes` / `fill` on any
+receiver (`this.marks.push(1)`).
 
 Everything else leaves the literal at the default, however obvious the intent.
-The three that catch you out: an **object-literal property**, a `Result`
-payload, and a **method's** argument.
+The one that catches you out is a **`Result` payload**: `Ok(3)` for a
+`Result<i32, string>` is refused in f64 mode. A context converts nothing, so a
+literal that does not fit is refused where it is written: `300` in a `u8` field.
 
-<!-- nish:err NL2269 -->
+<!-- nish:err NL2052 -->
 ```ts
 interface Pixel { r: u8; g: u8; b: u8; }
 
 export const main = (): i32 => {
-  const p: Pixel = { r: 255, g: 0, b: 0 };
+  const p: Pixel = { r: 300, g: 0, b: 0 };
   console.log(`${p.r}`);
   return 0;
 };
@@ -518,13 +522,13 @@ export const main = (): i32 => {
 interface Pixel { r: u8; g: u8; b: u8; }
 
 export const main = (): i32 => {
-  const p: Pixel = { r: toU8(255), g: toU8(0), b: toU8(0) };
+  const p: Pixel = { r: 255, g: 0, b: 0 };
   console.log(`${p.r}`);
   return 0;
 };
 ```
 
-The same rule refuses `const b: u8 = 1 + 2` — that is a sum of two `i32`
+`const b: u8 = 1 + 2` is refused — that is a sum of two `i32`
 literals, not a literal in a `u8` context: only a float context reaches an
 operator's operands. Name the value first, or convert.
 
@@ -1911,9 +1915,9 @@ export const main = (): i32 => {
 };
 ```
 
-The context reaches a nested literal and a `null`, and stops there: a numeric
-literal in a property keeps the mode's default type (above), and `[]` has no
-element type at all in that position.
+The context reaches every property value: a nested object literal, a `null`, a
+numeric literal, which takes the field's type (above), and an array literal, so
+`{ xs: [] }` fills an array field.
 
 A class with methods is made only by `new`: a literal typed as one would be a
 plain object under Node, without the methods (NL2556), and so is an
@@ -3220,7 +3224,7 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    [the builtins list](#the-builtins-in-full).
 4. Is every parameter, return type, field and module constant annotated?
 5. Does every numeric type match exactly — no `i32` meeting `i64`, no literal
-   in an object-literal property expecting a width?
+   too big for the width its place wants?
 6. Is every `Result` read, and is every `.value` behind an `isOk()`?
 7. Is every nullable narrowed with `!== null` before it is touched?
 8. Is every local read, and does every statement do something? An unread
