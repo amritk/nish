@@ -122,6 +122,20 @@ separate caches, on one 4-core Intel Xeon at 2.30 GHz:
 
 That is 48% less CPU time. Each side ran once, so there is no noise band.
 
+The acceptance check of this change measured it again on 2026-12-29, with
+`/usr/bin/time -v` around the same command: `df5b21e7^` against `e1981641`, one
+run at a time on a 4-core machine with nothing else running (its CPU model was
+not noted), twice a side:
+
+| | `-O1` | `-O0` |
+| --- | --- | --- |
+| CPU time, user and system | 499 s, 506 s | 217 s, 183 s |
+| Checks passed | 68 of 68, twice | the same 68, twice |
+
+That is 57% and 64% less CPU time. The first measurement ran both sides beside
+each other on one machine, and this one did not, so compare within a table and
+not between the two.
+
 What `-O0` must not lose is a bug that `-O1` catches. One bug per program,
 planted in a scratch copy of `runtime/sqlite/nish-sqlite.c` with the program's
 own flags, failed it at both levels with the same exit code. The unchanged
@@ -152,7 +166,9 @@ everything else its result depends on. The comment at the head of the file lists
 the inputs. `scripts/output-moved.mjs` compares the two hashes in two checkouts
 and prints the programs that have to run.
 
-A program without a key always runs. On the tree of 28 December, 1,436 of the
+On a pull request that changes `src/`, `std/` or `runtime/`, every program without
+a key runs. On any other, one runs when a changed path selects it
+([the rule](wp10-ci.md#only-the-link-programs-that-moved)). On the tree of 28 December, 1,436 of the
 2,369 programs have one, which is 61%:
 
 | Programs | Count |
@@ -190,7 +206,8 @@ happened: the median `src/` merge moves 3.6%.
 
 Both replays below, and the timing above, were made with the earlier rule for
 relative paths, and before the flaky programs were taken out, when 1,472 programs
-had a key. The 36 that have lost theirs since then always run.
+had a key. The 36 that have lost theirs since then run
+on every pull request that changes `src/`, `std/` or `runtime/`.
 
 Thirty merges of December were replayed, in five runs of six in a row. For each,
 one program in four, chosen by its name, had its key made by that merge's own
@@ -267,8 +284,8 @@ programs. No input of the key was missing.
 | `net_proto_getsum` | 2 | It compared a date header with the clock. `cdc9db889` fixed that on 16 December |
 | `net_http1_server_f64` | 1 | It compares the clock with a deadline, which a stalled machine passes. This is read from the source: 3,060 runs here did not fail |
 
-The first, the second and the last are in `FLAKY`, so they have no key and always
-run. `net_http1_server` is there too, because it shares its checks with
+The first, the second and the last are in `FLAKY`, so they have no key and
+run on every pull request that changes `src/`, `std/` or `runtime/`. `net_http1_server` is there too, because it shares its checks with
 `net_http1_server_f64`. `net_proto_getsum` is not, since its fault is fixed.
 
 **One other job runs the link programs, and the replay did not read it.** "The
@@ -290,6 +307,28 @@ In the table below the commit is the one CI tested, and the version is the one i
 `package.json`. The four file counts are what it changed against its base. "No
 key" counts 10 pairs whose program got no key when it was compiled, and 32 that
 needed no compile to tell.
+
+**The 42 were counted as caught because a program without a key was said to run
+always, and that was not so.** The rule first merged ran one only when a changed
+path selected it. On 30 December each of the 42 was put to `scripts/ci-scope.mjs`
+again, by that rule and by today's, with the paths its commit changed. The
+programs and the scripts were those of 30 December, not the commit's own, and
+every program that failed was entered as having no key.
+
+| Rule | Of the 42, run | Not run |
+| --- | ---: | ---: |
+| first merged: a changed path selects the program | 30 | 12 |
+| today: a change to `src/`, `std/` or `runtime/` runs them all | 42 | 0 |
+
+The 12 were `break_gfx` in `c6a6e2b6`, `reject_with_record_routes` in `42830396`,
+`class_import_rename_unbound_type` in `a3329259` and `a431068e`,
+`caller_contract_value_std` in `a317ab44`, four in `72ee7ae1` (`net_relay`,
+`net_relay_f64`, `net_http1_parse_diff` and `std_compress`), two in `5382c2ee` and
+one in `0ac78fbb`. Of the 42, 40 are in commits that changed one of the three
+trees. The other two are `httparena_entry` in `76af6cbc` and `754b6264`, which
+changed that program's own directory. So the 337 above holds by today's rule. It
+does not depend on the `moved` job giving its list either: without one no shard
+starts and the gate is red ([why](wp10-ci.md#only-the-link-programs-that-moved)).
 
 | Commit | Version | `src/` | `std/` | `runtime/` | Other files | Failed | New `output` | New `link` | No key | Not listed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -520,7 +559,8 @@ Two things in them are worth watching over the week:
   because their output and link inputs were the base's, and 941 because
   they have no key and no changed path selects them.
 - **`moved` is not free.** It took 15 minutes in the first of those runs and 21
-  in the second, and the shards wait for it.
+  in the second, and the shards wait for it. Since then four machines share the
+  work ([how](wp10-ci.md#only-the-link-programs-that-moved)).
 
 Seven whole days from 30 December are the first fair comparison. Run this on or
 after 6 January 2027:

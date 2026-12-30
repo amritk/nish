@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 721be0f830875f3831fc6edd3554a5043ba86e1171bd2a600b9565bd4760528c
+// vector-contract-sha256: 7751693860617a8053dc5d5f6ccc1851aa2a594414713fbb53491ec22be135a0
 
 import { Suite } from "nish/testing";
-import { hmacSha256, hmacSha256Secret, hmacSha384, hmacSha384Secret, hmacSha512, hmacSha512Secret } from "nish/crypto/hmac";
+import { hmacSha256, hmacSha256Secret, hmacSha256Verify, hmacSha384, hmacSha384Secret, hmacSha512, hmacSha512Secret } from "nish/crypto/hmac";
 import { sha256 } from "nish/crypto/sha256";
 import { sha384, sha512 } from "nish/crypto/sha512";
 import { Secret, secret, wipe } from "nish:secret";
@@ -93,11 +93,55 @@ const concatBytes = (a: u8[], b: u8[]): u8[] => {
   return out;
 };
 
+/** `b[from, to)`, both ends clamped into the array. */
+const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
+  const n: i32 = toI32(b.length);
+  let lo: i32 = from;
+  if (lo < 0) {
+    lo = 0;
+  }
+  if (lo > n) {
+    lo = n;
+  }
+  let hi: i32 = to;
+  if (hi < lo) {
+    hi = lo;
+  }
+  if (hi > n) {
+    hi = n;
+  }
+  const out: u8[] = [];
+  for (let i: i32 = lo; i < hi; i += 1) {
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
+  }
+  return out;
+};
+
 /** `n` copies of the byte `v` (none when n < 0). */
 const fillBytes = (v: i32, n: i32): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
     out.push(toU8(v & 255));
+  }
+  return out;
+};
+
+/** A copy of `b` with bit `bit` (mod 8 * length) inverted. */
+const flipBit = (b: u8[], bit: i32): u8[] => {
+  const out: u8[] = sliceBytes(b, 0, toI32(b.length));
+  const n: i32 = toI32(b.length);
+  if (n <= 0 || n > 268435455) {
+    return out;
+  }
+  const bits: i32 = n * 8;
+  const r: i32 = bit % bits;
+  const at: i32 = r < 0 ? r + bits : r;
+  const byte: i32 = at >> 3;
+  const mask: i32 = 1 << (at & 7);
+  if (byte >= 0 && byte < out.length) {
+    out[byte] = toU8(toI32(out[byte]) ^ mask);
   }
   return out;
 };
@@ -358,8 +402,13 @@ const clause_TC5_512 = (t: Suite): boolean => t.eqStr("[TC5-512] RFC 4231 test c
  * R-KEY-128 — RFC 4231 §4.7, DEFINITION:
  *   Test with a key larger than 128 bytes (= block-size of SHA-384 and
  *   SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC6_256 = (t: Suite): boolean => t.eqStr("[TC6-256] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-256 (R-HMAC-SHA256, R-KEY-128)", hexOf(hmacSha256(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
+const clause_TC6_256 = (t: Suite): boolean => t.eqStr("[TC6-256] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-256 (R-HMAC-SHA256, R-KEY-128, R-LONG-KEY)", hexOf(hmacSha256(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
 
 /**
  * RFC 4231 test case 6, a 131-byte key, HMAC-SHA-384
@@ -371,8 +420,13 @@ const clause_TC6_256 = (t: Suite): boolean => t.eqStr("[TC6-256] RFC 4231 test c
  * R-KEY-128 — RFC 4231 §4.7, DEFINITION:
  *   Test with a key larger than 128 bytes (= block-size of SHA-384 and
  *   SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC6_384 = (t: Suite): boolean => t.eqStr("[TC6-384] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-384 (R-HMAC-SHA384, R-KEY-128)", hexOf(hmacSha384(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952");
+const clause_TC6_384 = (t: Suite): boolean => t.eqStr("[TC6-384] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-384 (R-HMAC-SHA384, R-KEY-128, R-LONG-KEY)", hexOf(hmacSha384(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952");
 
 /**
  * RFC 4231 test case 6, a 131-byte key, HMAC-SHA-512
@@ -384,8 +438,13 @@ const clause_TC6_384 = (t: Suite): boolean => t.eqStr("[TC6-384] RFC 4231 test c
  * R-KEY-128 — RFC 4231 §4.7, DEFINITION:
  *   Test with a key larger than 128 bytes (= block-size of SHA-384 and
  *   SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC6_512 = (t: Suite): boolean => t.eqStr("[TC6-512] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-512 (R-HMAC-SHA512, R-KEY-128)", hexOf(hmacSha512(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598");
+const clause_TC6_512 = (t: Suite): boolean => t.eqStr("[TC6-512] RFC 4231 test case 6, a 131-byte key, HMAC-SHA-512 (R-HMAC-SHA512, R-KEY-128, R-LONG-KEY)", hexOf(hmacSha512(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374"))), "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598");
 
 /**
  * RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-256
@@ -397,8 +456,13 @@ const clause_TC6_512 = (t: Suite): boolean => t.eqStr("[TC6-512] RFC 4231 test c
  * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
  *   Test with a key and data that is larger than 128 bytes (= block-size of
  *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC7_256 = (t: Suite): boolean => t.eqStr("[TC7-256] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-256 (R-HMAC-SHA256, R-KEY-DATA-128)", hexOf(hmacSha256(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2");
+const clause_TC7_256 = (t: Suite): boolean => t.eqStr("[TC7-256] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-256 (R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY)", hexOf(hmacSha256(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2");
 
 /**
  * RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-384
@@ -410,8 +474,13 @@ const clause_TC7_256 = (t: Suite): boolean => t.eqStr("[TC7-256] RFC 4231 test c
  * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
  *   Test with a key and data that is larger than 128 bytes (= block-size of
  *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC7_384 = (t: Suite): boolean => t.eqStr("[TC7-384] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-384 (R-HMAC-SHA384, R-KEY-DATA-128)", hexOf(hmacSha384(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e");
+const clause_TC7_384 = (t: Suite): boolean => t.eqStr("[TC7-384] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-384 (R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY)", hexOf(hmacSha384(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e");
 
 /**
  * RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-512
@@ -423,8 +492,53 @@ const clause_TC7_384 = (t: Suite): boolean => t.eqStr("[TC7-384] RFC 4231 test c
  * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
  *   Test with a key and data that is larger than 128 bytes (= block-size of
  *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
-const clause_TC7_512 = (t: Suite): boolean => t.eqStr("[TC7-512] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-512 (R-HMAC-SHA512, R-KEY-DATA-128)", hexOf(hmacSha512(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58");
+const clause_TC7_512 = (t: Suite): boolean => t.eqStr("[TC7-512] RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-512 (R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY)", hexOf(hmacSha512(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"))), "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58");
+
+/**
+ * RFC 4231 test case 1, the tag it prints is accepted
+ *
+ * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-256 is the realization of the HMAC message authentication code
+ *   using the SHA-256 hash function
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_TC1_VERIFY = (t: Suite): boolean => t.eqBool("[TC1-VERIFY] RFC 4231 test case 1, the tag it prints is accepted (R-HMAC-SHA256, R-VERIFY)", hmacSha256Verify(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), unhex("4869205468657265"), unhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7")), true);
+
+/**
+ * RFC 4231 test case 1, the last byte of the tag flipped in its low bit
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_TC1_VERIFY_FLIPPED = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-FLIPPED] RFC 4231 test case 1, the last byte of the tag flipped in its low bit (R-VERIFY)", hmacSha256Verify(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), unhex("4869205468657265"), unhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6")), false);
+
+/**
+ * RFC 4231 test case 1, the tag one byte short
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_TC1_VERIFY_SHORT = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-SHORT] RFC 4231 test case 1, the tag one byte short (R-VERIFY)", hmacSha256Verify(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), unhex("4869205468657265"), unhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf")), false);
+
+/**
+ * RFC 4231 test case 1, the tag followed by a zero byte
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_TC1_VERIFY_LONG = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-LONG] RFC 4231 test case 1, the tag followed by a zero byte (R-VERIFY)", hmacSha256Verify(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), unhex("4869205468657265"), unhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700")), false);
 
 /**
  * HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256
@@ -432,6 +546,12 @@ const clause_TC7_512 = (t: Suite): boolean => t.eqStr("[TC7-512] RFC 4231 test c
  * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-256 is the realization of the HMAC message authentication code
  *   using the SHA-256 hash function
+ *
+ * R-PAD — RFC 2104 §2, DEFINITION:
+ *   append zeros to the end of K to create a B byte string
+ *
+ * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
+ *   H(K XOR opad, H(K XOR ipad, text))
  */
 const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -511,10 +631,10 @@ const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha256(v_key, v_text), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(92, 64), 0), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(54, 64), 0), v_text)))));
     if (!holds) {
-      return t.fail("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256) — 33 samples");
+  return t.pass("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256, R-PAD, R-CONSTRUCTION) — 33 samples");
 };
 
 /**
@@ -523,6 +643,11 @@ const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
  * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-256 is the realization of the HMAC message authentication code
  *   using the SHA-256 hash function
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
 const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -602,10 +727,10 @@ const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha256(v_key, v_text), hmacSha256(sha256(v_key), v_text));
     if (!holds) {
-      return t.fail("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256) — 33 samples");
+  return t.pass("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256, R-LONG-KEY) — 33 samples");
 };
 
 /**
@@ -705,6 +830,12 @@ const clause_P_SECRET_256 = (t: Suite): boolean => {
  * R-HMAC-SHA384 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-384 is the realization of the HMAC message authentication code
  *   using the SHA-384 hash function
+ *
+ * R-PAD — RFC 2104 §2, DEFINITION:
+ *   append zeros to the end of K to create a B byte string
+ *
+ * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
+ *   H(K XOR opad, H(K XOR ipad, text))
  */
 const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -784,10 +915,10 @@ const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha384(v_key, v_text), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
     if (!holds) {
-      return t.fail("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384) — 33 samples");
+  return t.pass("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384, R-PAD, R-CONSTRUCTION) — 33 samples");
 };
 
 /**
@@ -796,6 +927,11 @@ const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
  * R-HMAC-SHA384 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-384 is the realization of the HMAC message authentication code
  *   using the SHA-384 hash function
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
 const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -875,10 +1011,10 @@ const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha384(v_key, v_text), hmacSha384(sha384(v_key), v_text));
     if (!holds) {
-      return t.fail("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384) — 33 samples");
+  return t.pass("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384, R-LONG-KEY) — 33 samples");
 };
 
 /**
@@ -978,6 +1114,12 @@ const clause_P_SECRET_384 = (t: Suite): boolean => {
  * R-HMAC-SHA512 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-512 is the realization of the HMAC message authentication code
  *   using the SHA-512 hash function
+ *
+ * R-PAD — RFC 2104 §2, DEFINITION:
+ *   append zeros to the end of K to create a B byte string
+ *
+ * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
+ *   H(K XOR opad, H(K XOR ipad, text))
  */
 const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -1057,10 +1199,10 @@ const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha512(v_key, v_text), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
     if (!holds) {
-      return t.fail("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512) — 33 samples");
+  return t.pass("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512, R-PAD, R-CONSTRUCTION) — 33 samples");
 };
 
 /**
@@ -1069,6 +1211,11 @@ const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
  * R-HMAC-SHA512 — RFC 4231 §1, DEFINITION:
  *   HMAC-SHA-512 is the realization of the HMAC message authentication code
  *   using the SHA-512 hash function
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
  */
 const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
   const table_key: string[] = [
@@ -1148,10 +1295,10 @@ const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
     const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha512(v_key, v_text), hmacSha512(sha512(v_key), v_text));
     if (!holds) {
-      return t.fail("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+      return t.fail("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512) — 33 samples");
+  return t.pass("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512, R-LONG-KEY) — 33 samples");
 };
 
 /**
@@ -1344,6 +1491,445 @@ const clause_P_TAG_LEN = (t: Suite): boolean => {
   return t.pass("[P-TAG-LEN] the tags are 32, 48 and 64 bytes, the hash output, for any key and message (R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512) — 33 samples");
 };
 
+/**
+ * hmacSha256Verify accepts the tag hmacSha256 gives
+ *
+ * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-256 is the realization of the HMAC message authentication code
+ *   using the SHA-256 hash function
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_P_VERIFY_256 = (t: Suite): boolean => {
+  const table_key: string[] = [
+    "f95d2b3ba7fb4a",
+    "",
+    "65",
+    "1e7a75eb562d3645ea41927c4b99a61c0d56ab76601f76023b19eef9fbb354b93d907b927dac508beb1fee0fd08e3690eb17ab33b2802222947f33160ab12f56523840cb4e09eb2ee1bbe7bdb3561b3f8ea2756b14ad4ae30bdec4356bb420810eb4b77636c2a169c9d7a1aa8327f2e66238a4dd547bcf0a05fb8c12d425490145328bac02bcc9ac67bff0beeea86ae8b9cae2f353c54c971dbe0ad334b163fe7ba767be5f87a5937d559b928ce191ae2d66deecb8c72bf41b99cfb05c8f3138579e2b88d64916",
+    "3c27ba936cc1bd097a3eb1d29e4015d35d36a7a2527a22c211e4ee09a8df49eca0323e692bc76b0e7e0a2ed2b597bea2cb0c8a6280f875046e2ec7fd7daebd37337f54f0f16f292015836d04893002d9c4745231e54076a7057fd38338d73df83a913764eae65898394a195da32749d1df02651a50a9a084f1a65d9e3e60c0f3432bd8b5e8795cbb82514a42e558bc867dcad5d77a275d918aa615ccf8944bafe8e490fd21803b3e521834e15820837c1de8de89d4a8410cb092f0414e708786052b039b05fe2fbf",
+    "0c38ae6a1471e6d7cbf97dd1a8e4e27fc696376ed5173dcd591b551f31f1fa39c8403ab632c6434b61222078dbc7dd0cebd0316f38eaaec89e2452459fe45bc390be4dd5c27586f9060d1ff922814a043b1bce8c62a7a8c757fb",
+    "4d33d1642e3071c6c467861e94bfc07072be19a2ee259a7c87574d674628bd1676e381a286d10acddcbba7c465067285198d707c4019e248e8a0a036",
+    "705541d85a14d46602ffe1767a013dedf1a45ec6c57ce9ac48423835259430336efeb3d5ef80f890b21371882959a5077dd8df51c99b746f96dbc2453eeaa0eb1a632d86d02b7fa53ffd1d0efccec21aaab8bf44c164a38ebc2f45c035328f399001091d03ad40432fbd2aeb3eac9c6b82a11d01eff00ccf5e575092d75696ced32f9939b57106ee8e38d492985fe934f6dd5fe88c8a3416939dd6121f4d56460a3a0bf03d0d75732387892a1bcfb45db76760b1ec7cddabc0d399",
+    "464d78cbf602253f65e80172eda24284b0517aa61bc63881d36229f279ef3084eca63d6a84481c8ea3c8dd879f5dca4ebbc255ae50ed72c4efc24980a30cac3a0c38f180b3211fa466267577ea475f9b7b61a640177ae87c2cd2cdf62a4bf0e1d24ec576ae165b6f735a41e33daec755983fa991053454b6a2036c29572ad24fcaf55f9c66711e4a84bbd571d5dcfb8d199eaae7659a1967404263431f9ab17242c8cb952cacf0376dd3406a7a7de6dd5aae2c9a7ab68937d6e03c9a4501112521ce1cea54d479e7",
+    "3111c5d1f0bc72",
+    "05b28c2a8114acdbf3197e8deab74dc5f337ef9ece30bb38dc2c2aa62a1cb0788657305dea6329326121c2085730bb769f8d5b75d885f4bb5d5e3537b5a3ca1f39d6feae95a592c88fb6e5be333006107bab0f4b0d3adcd5ba3c505dda44cf53327430e104fa7d35cb37d2462b298b97cd7be48b01ad34a47e8081bd283f3c9517ff2507c4359fb4c3b36606406316ff5857fd1360f8c666",
+    "aa0bed",
+    "9c6ba8a2ddd7441545584092288a1121c6d1ad28a8e03e50b0aa41443106d30c463cad9d1d06b896e4c43b6b9543dc7081339229c817374e241c82d678862ab9809bc7f7a0439c881d2b6f229b59df5b38df481cb8f73885f71e3912a261a12f2f24b579fc7beb6d66eb381746e437840b9685a10d9d537618d1fce4ad3ccf2027ac644ff8a9c19a99a25181114fa484afd8333e16fc8605f8d7042cc9da670b940f25d46a19f2aaa11a9124f13eeea1cd8cb66fbc2885d173fefb51f481ea3e66f700",
+    "fa45f62615c83f070900c4a4b780c801150eecb9fad8c342b9d94d318d6c5429b9b6d340e0a18dc7223986d9987a4ceb2ffb7f066fba2d57be45872ee50297314958cb0b9903da11c01ee80c263f7a86de9a3c760cab50d16e62c09d8aa1df96860bd0232acd8ea85cf83088bceadf449c90adc14b2f180ea8ec36db70b7b907255c5f99adb51e2dff0b367d1a9211834787f84ffce79861275f569b9aa1372b386238fcbe15b7d13294fb5a4dd66af9ad987197fb3041a40b",
+    "8ce7729b6768cd5f26cc6f2979685253591d3ac0117ac0010e44789602f5cda9696c54ddaa3aa3e6cbec833e4fcbdbd8c0736c1fa7aa2cc7a7f202162d1e653ce2d63a33cf7aa7",
+    "c1f3f95311ae5897011d17a18165273e0b2e8892b18597d0c56dc3fd73b97b31b8f9fb7b4815d83872396e76b577d00d981f2a11b8a3c28905ad77d797e55f94a4da7ad07e7deda0a214c458f8ff050667b0e260b8e3f55ecb403c28d44a6fc8058515297f3878c0fc9cbcab7cee9829d3b34a734d9a246de9593b09e15fed013f56abbf5c65e760a90a47e0dda098208ca7981c212d9972562fb3c8b57226bbb7a75f6fa59724c5239f4741762b49ee56b7a0a6290c91a3bf8abef789fd",
+    "46d7615db57a16bb65e1ff8f3c7a9c0fa273a993c4a202de1b0b39af669566827593431dc6819f24f4def775ed4bd39f49622566b7728c3a5b7c3decee070a96df762bcde0bd2176a33de2a8e039a5c301b343ae2f9f8dfe981b6eb1eab6e4cb27f910963947590d20a6d08c258b02d9621581cba7",
+    "16bc872dbdb4b5d6",
+    "ef2572e22755b4e755c604f6f369c66c6ab418d9cd2d0439723ea89698847a67df0557bfa5fbaef351ce237dbccbce61686cc40bc5ab9c27867e6fb5503df0fbde437c457de2509aa1a03d0332a91d616d9c2f3216fe376d29dd58848a0f91564753affd2474a7f75b3943064a5b55c4d178f8fb44053c203c635763529423d6a7d15ecef0618c6ffc0f918c98335efa40264a9ef2fc57d0929aef22590c412004c1afdbc275afcb90143bd2be952aae3cf9afb1434b885e21",
+    "c7289a941cdfdbd3d37a0b506e8e08ad84cd1275818119d257a3c94b5d98b01c8c502ccd8119e16d3615804706f769",
+    "d75978e484e6decc8a0f01db48498a91a39ee08875ab8c91cceaf1d35ec486",
+    "78ec34d244d3cd5e",
+    "9fafe7ab1db11dcaccbd997911927080",
+    "78b5ab8650df2d505ed85b3d228f31d2a76fb9",
+    "99e69c72c32c90d583e2e7f9",
+    "a4eede90419f7c619b5cce484217719226c63abfe4339c1b1f4dfe36515559476f75f8a21be1cf0ab3d5c90c4e8f0d1f5273aa33c9fc1997e0fe489750a259b15100a24f0fa81099fa9eb0c2096ac4f4043d70713c19661d2edcc6074da8c35d70cbe5d1df45329d860de33ca8343abd05a9417d3f109eb0cbddbce89a8b125aca4edd6d1c1ec71e050b73556e7485352a29e5",
+    "6d9da19398e11efa84682f0a859d",
+    "85e8e48f345a4d9f03652e51a5486316c8ff1187164ddb",
+    "a60393b7eb13356613b665d8df1aee67ebdf01f3cc6725b44872952369842e3ca90360c040afdec2a53b8d2c582c4b6a636b224ae02fb481e10bedf547e137ddee3dffd171a783c89f151e9e90462589ec019343d7fe4ea1ee48750350ffe8ef32df0d1bd29dedaf459af0ef7c65f260ff5e597632f1d3d14027c9ebd00f6acc1c18c9222dd6fc42809a8cca6174610dbf0f58c840c47c6a0705307165cb55624fefe2bdcf47e4beaedd1def6dc5d38b0932e258149dc21a54",
+    "0986065079770916f2643baf53836382f4609703ddab2a74ed345452846f548651d5f5d7cc47ab780b4dd4e770b61f1a94358e33237ead518f68fd322d55883731a4296f904ba0dc1c03119c33fc68b3e0d57fc47fa229c7fdbf5a6ab0ffef1e819bfa15e2841a8e5233c57b6c7bd4c202426c4503797d22ba590ed70e018d627a88125c06f03e63d4cd5e6d66aa533bbdcbcc1e9d21eca79dd39bfc53dc219c6d711d83c4cb2ae4d62437f96747b37609a5e0bd05e29faf11",
+    "f68870b6a8ec2d8c37b32be9a7d8791ba14f5d4e60f27f936bf93cdabb162bf5b414f6e8027fa75d8a54d0aa8d8b3e6e439c7dfaebd6a37d9a59f303be48ec198ed4df04b46ea1445840a4565598dd21645e7fa3f3a85313d0aaa680104000d57aeb4258216fae4675725399c249f460c64694d9827167105eb57ac51d1e76e6b9dbdfa9e724cfc40813bf824544d10ec8f91556c8bf60f419dca0cd15db31ecdae8264d813359fb2e4ea83a64daf5c6ed4584f14e1901f83c58",
+    "d70771a86aa467bcf173f6ddf3703f67cb6b2d1a80547dacac179a6e235b197077f52d132d1ed39bb66121ba422d0c021d2ae8d073990979646ae0539585a6fd652c46b5eaf8650b5d2324d0c8974f8e831cd0aae3fd6a33c2fe90702b55d88eeb1072007fb386aee0ef7efac97d9f12a88c77cb399a74cffe70b65221d7b04ab46cc8bbc6083f3ca193565fba97bc75f32d34a88a763ad9fd7a8aec47ee5c9651d6e9528c3d0bef0ff30759244f742b7c9b88701d6c0bf403",
+    "71c56300bc8693405fe60589671f73dc321e2afe36de8dbdf3cf79786fa72265d3b09e6bf7c9721be9fe81495264eacbfc5dda1781114666c0f9a5ff002cc1c677678f0283c0b5adf28dc26ba206884d6ea9e9badc66de58575e0835bdb8cbce0fbc7b7a173079f39c4586bb61e1102915a24b5f76a56287e7b41079a43f314c17fb283483225fbbe385dd909fdda22e73a159d1303a76d86c227d351ea09350305198eb398f5338ef58f946a441c134796d0323f0ae7d27669590dbbfc6c34032",
+  ];
+  const table_text: string[] = [
+    "8e1be62539a92f266064b4749e39f6f655d4d8b297a1d60ba960aa13d21c94a0ea889415a374391851a9b4a8a5b1d2f2f64700ca95c211e4ada98247d3fba1c646c64c0720dc9d5c0689f04d4427fb2f77dcf077be1a2cfdff13cb67767e8cb0737b5048660081acf349fd2c83dad3c85f68aff8e04631fc07b9141f9ecb93fcd12ea2219d2fd0f6eb67ce02aaa814043f7850f64e00e8d910ed9e292244d895a2fcc292db0c1f3218d7e639fa53663a365948a5a451e57c66e96f7c0a2b8da24a4deea3",
+    "9d7fc920cbd66d0f19b9b71d5a0f8e374d89518e1d4e41c60b5a825fe1563658173d9b4a65c72a12b1800c7320edb63e7bd929f757e8b9b434c67423a63421fcdf4efde9f118ba2712b3ea102816c3685930774479172429f60fbe17714b1a1776eb22afc3bed8e71dc756c3c3cb093d8ffd877a340b2c8fe2d2314916edb26ff1936d8c3c654cd496",
+    "bb622d78e48020d32eed4201a0203b5f3a7d31ed774e51065937604560038562c99db98be9b01721a89bf5b0351a79185cf3414e85d3808edc748832a4d8d4672134a83a4a84dc39655542147c5ab8302f8274d267b65c59fbba218be5cc17b34cf764d25810c342baf68b64de79b8d86c74c64c684c46115437178134175eb4f3fedeb1b3fb60726bface8cfe02069adef73eecf5c7d16c185404253ead37e5c7a6465730581ad04c6a093d70020e91c2e23b084ada08807cff3a5b96",
+    "bd55f84924830cfd638cee63735c1094ce70c776d487fcf9cbf1786fe59df7cff8fc589c8475886be6442214201a3519cf124162e58e1cadd1d3a01ca47f39377abda4a35e9f4ef9d2a89b764d18687068312bf5b9e938546b3fa3ea05991dcaafd52a3e444d7ccb6cb2add037e0316c422d492d811b57691b300c3b618d4cc37e217bebcd95ee50bf76d28054c5dba96387a13d0b9d7700e3a3db52cfbaef51918b7d36",
+    "b7b2687966a94fa4bc64fb421f7d9886f36a8fe58dc62b41291e7ecd6bbea8dec93bd4e226132a6580f840f5ceb931",
+    "",
+    "50",
+    "ef6e8fc4347961b3b62f4c7f70a9456f8237d64c5dc68236d6c7bb9bff30e4207636008ec9a5daeb83806c013546cf7cf10e265c5f2cb181407f6c85b785f5b5f54f79f4550962bc5a24d3cf605ecdbcaa5c44b71450788a01e3666d197887dc6dbb2e6b32b23e8d820cf9e90230f37beaf4e74fce992e7bb8e9569a5b23c2569b44f1a6fb81837550ff632a06efdbc1830ff825981a16e5d086e7ca18eae0d088603447e82520b13cffe1a83592f0cb5f79f31092814eaa77b7835a5b58e53cd3d096cf43e9aa",
+    "00812586ee662b332e9a2d92b5f9785e44b7aa394a1a170eb86771ab4b26c7f6e68e86e53a877e5a2ab3c85230878361ea3c5307df64366d2ed6fa1ab307dbb39036c6236b2c1b060371a20802dee6eb6df467f6de44c760311017dcc4477551070b6488b3f0d6050cb83ec63fc57c7917a0903f040acdebddd604bdaa7ed361f3f4e5b5665bcad0c3b04b6e4cabca3f90dc1a2a9befb5ac66e1dfb613e2001954dc64b4764bdd73b95e5fab16673a86b437b8225713c1bf1391578fd8ef6c550c4a681aa08b5a65",
+    "043213d94e7cbc75032828e7da9f843e8e795779ee0f35c6c2780323802d0ec17e790c1b8b1f11679f3c2917edc5e754e314e63e4361c9f2b6a7f0de500ccef29eca2b39721c0b0d2f9758321d2f575d5974210b3f87ae02a02ababc506f4c6b328a0ffeca435dca6b1b3e441f4b6491bb25017751993690d31849043ecc87433405cb9f5edcf2f460a04f64261bfb98225a829b20a248fb9a86e97640c633ec5bee0ed1e4124a8047d354f4e32df6e6b8c6156045db69",
+    "6f66631cd653604e5ef5035a85f0773007b0b59c3b6de9657f9f922a28c7de7a809d87a77bda3933596a9e3b008e71db537d",
+    "e97c8f3908979b35645018e558d4848170a600c8aa10ad2ae31e82be7278bf417c5f559f2b946f64c29b906f22069a72788c9137095d2408a8ffd81d2c13cf4ee6acdc27373f76a3a0e896a115f74721584d9564c1f7dcdd799d5fc4338bb4accf9238bdec34722dc07f190407ac0a15146e5269517f4d054f5b3d1cde5c868929a27329a70cca294492305e9114b0cb11764ca70bdedde2acdadf689ee5180838f637fdac6af3b9bfba9984c8f882c3559ef55d94030b8f58212e5e366c",
+    "effa4aa1f821497c0fca8931",
+    "fdad9957a2b981381db8db0982320168cca9ca1d5d050c51dcdf077cbd773decc2e77de1988044e46f39a133d30850a1b85da118115c368632aeba40ce45da10",
+    "512b930fe12c5cb7982ce9f218103acb7274e3f15c26a319d1f5f54b6b3983ca3a32f20abcda691b407b68f2d326c6c866f6ed871c1c7da019c144f42f94ea61f7aaf31bb961ed0f2d90ed748692a72e5f0c5d0d5de508b24c3d714feb21bd6ebbb1605c41faa463bcac83caa4243c85c07ce452d18b7bf44bd40b955dcf3a4af0e299e83a3b134ca9bd155728fca5cdc06c38e78151f9f24208a75a2ca70cdc22bee39e752ec8acbd5579a46bc5f37b051d8c80a2fd9e2d498c90c9d920d79a",
+    "29e451c4008bd5a48d547680e293c0c8e96be10797341c80cf2bff30b9794993d8843000958ac39bbda839fd5040e122724bffbc3c3e057142a184157883b43bd468957a28e6464d1a5df59a08c584dfe8f414f5700113d5c0d73caee81f93e3700efa7955962dac35629628c1171986b1aa78378c501ba8c8afdfec221b514dfd96e7a9fd22",
+    "f68403121b4145708ec423143bffab8a2f8ff5c1a6238b1b33161a305580a725cf772e935044aa5b33a26ffe54c42375d0a0f5599206d97ade8440",
+    "af80493941731f8e12e81ad0a721523e12294b8830d8dda196c1ce28d1bb2f890854b2fff7652623a5af61ceaa0fd7c3729ec09c25476df4a47c9bfb1937d450ffe8669f512799580601392e264a52c2b9fce0750cb67eed65016133c564538fbb5c308c8db67a4aa66fd8937be0a22e135f2fe59b8bb479dcd96810a1b4dab8736417c5820076763876a187f62ea3c39415e165aafa62063cb590d760e4389592fca0680a4cc571742e9afe314e4e2987cc293678608e866f36df3e47b66fb3",
+    "57d4",
+    "95c4c592545303071762150be2255be021de2998090fbd917181c735f87d2d55103b928c44d92e43afbaeff7ec041437dbb4b9e24bb34044ce342b57edbdf8dc5b594ea860ac762f724b55d7fcf4d090d0ed6a480e8d6c97c6ef54b797163c5c05e580f269dc0767007402437c789126843b6d1c36add2b440e2c9f0da0e48ba053fd3b4d4e3a7d5db57610337a654d73495c66c1c18f50a643999cba1f2d72d5c0272832f3fd835c0925a47a2bc6feb92338c0e1018b38a15580cd0b28edc475c387b61f97a",
+    "5ab8c6",
+    "c3dc139588be43270bcb85f288ff790787ae08f3d8d616e078321a20fbbf2e22b4d95c19922ed65af2f6ed0bc9f1211956776d5ec4166b6be8ab537006fee49eaf29e5c82d171ebbcbf4fa29b5cc56a5f5d9725055009f606d15fcb2d7dc8836b2acc06fe7891f56066c1b7d5145c43729e48bd7217f44bae1c3a76898d43f96c56f8007f03aded6ee907d7b7cdac9939c02893fcd7592f76fe54192f47fe645fb5b5b6d016b7b87d8d3cd2b768e467cdde9ec9424429a22",
+    "10fb001ba75fd636287773a82633e6103c5526b43dd770459e34bff9aae45dc3da8f44f28dbfa6b975a54c914e855f64ea598271e2fd27a57e495cac975308927eab105176912622b80b51ad595515082f8b6a182649264c31d92048f61f57bb036d35525f7dd6a1d11f58dfd2252a46501b12d821e716",
+    "15ca57",
+    "8dc7bf4dbca6014f2364c32624d4e26d0072921d81a75a4658158236cdb7388c8834f9dcd982a189b9591bbf167757496f9a29fc1c31c188668e690b116049617266c730bdd1237f807f85b04068e48ac22933abaacae0c064a2e64cf11632ab85212fde9abfb41bb839cc46028c85c2e6dbc1ba20efecec0bd94d60acb8914f6abd415163b6e5b4a0245687dc3db87818249576d05787857cf0e01d2daa6f2b243e8a3f9818108bb4aeabf0f10e8c5f4d67163c4e2f7ad2c1877c8d62aafb7fca268a",
+    "63cbd6b962336662744f34edb9f0bc1dff6578263960efc264af815baafbc1842d04de7cd5a419ba84a0449567b7c65390322823b4eb99b053d94642c1786b",
+    "54ef9f78af20476e78588935fb73a5b35aa8f5ee9acdcd50dc95",
+    "a53939ac2b040f6ed662b0d6af126a161da60c0755ed1701977e08135cb55f0b51c0bbd8403fa6d2341618f1675645dc1b6edd503c0ca4680d347824ab0a",
+    "29d3ac45383c4245db0679bdf13fff7ef5b39c456e6a5ed164ee7fceaf0859f4e96326e5b3d7cf0bec787a7d8d01977bd785ebd208955c951fe4ef1b3fa56eb2f36103b8c68ca573bc3c44218feb79eef69e57a3e2637387312172c59d27b610d84a77525969785f88928f492f39f2c36cf47cae229968abdb089a9209fc784a335a7d4f73f3eacd475eb075eef0f4a73c96ae8b8b03618e2f96b88cee10a7ef698d6da013d685c9a413edc3f0eee3ae903b9a9b67f041bf29d7714f776c53808e",
+    "4de7141ee5a8be9b523d639520ab8add9c43f2d21e484a797858d81f08da0522e2ccfb145865a3469f4105a83244d331a0bffffe48969c764a622d0404ba05721d46af9dea96479efedac4caa60f930359aad01aebc49932840d37bc3e5a8bf1425d7412c9547cefe990579bd2ae1a5b4f1b3287c776ad9c6170ff22787c925a06eb8bba75822c74160efb5999688db3e70bafd1f7105d4d032eb6bc318eafeeeb1d59802272fe5e4aabd73582f25e79602baf539f0753c1ae53c76f1deae0",
+    "a3a8f79e7864e62240d8e5bec68d317a5fbc7d23ac2d8264e54acd4ab996538c6a860d48e21392dfe0a3eaf41256f2215433b7c1d09f16c5800445102fd963a86071ce14ae78f84ef04b5a53b1fc9468d726d3b42cc313ba4246786197d5d65174f851714013cd52da6c4d13992024ad",
+    "d529e6d65592ad740d1fd02a15985c3019a9b041f72d29ef20bf9a72d26436f3197bc24545fe7aba33808dc3c90c58b9e0ad5c37e27a99898f10681d4c67c9203c68ab11a36786575fb9fa10fb5265399b600f86",
+    "b4de8b68921852f3bd5e6673cb4cc1dd",
+  ];
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
+    const holds: boolean = (hmacSha256Verify(v_key, v_text, hmacSha256(v_key, v_text)) === true);
+    if (!holds) {
+      return t.fail("[P-VERIFY-256] hmacSha256Verify accepts the tag hmacSha256 gives (R-HMAC-SHA256, R-VERIFY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-VERIFY-256] hmacSha256Verify accepts the tag hmacSha256 gives (R-HMAC-SHA256, R-VERIFY) — 33 samples");
+};
+
+/**
+ * the tag with any one bit flipped is refused
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_P_VERIFY_FLIP_256 = (t: Suite): boolean => {
+  const table_key: string[] = [
+    "3f8f118faa15ca004ff5dd15da3da9c12a986a762ce9313424520b6636ada07e04b581feef7d7ba8835ae3ed249aad36d5def3defccb8b93e3646b69a195155fcd796b5db486006ccafad3ac818718ab08fbeece6eb842ac7e39e6d634",
+    "",
+    "9f",
+    "60eae952f7eb28da22bd2b69c8de94a80815a345b6ba117b3e8ada91a422bdc96e99d793cd2af411c8ffc9ec6d5abf09d9d936f596ef4b05a4d6dcc1ce3a1793f43ffa58fc9ef97371453acd3cb23c77459eb93fc5456978c2ca39e5862872442521ed",
+    "edb16da6ef8e731a79cc8a982d920f7ced3f80066730f187080ee1af610ce78eee4fe34485caa077b35069db80735a9008c973092f7cd159cda7b6daa9a19b2f6779804d6a6b0d2a7ef558d10353d071f716f8dd1a07df198d122eac82ad9126cfd642f1",
+    "8eda4119322e471d5679242bf5a1d5727cb692dbc082ae453782bd36efb7f92eaeaa0c35783c7be627aad9c4a7a09c54525ed3b5083518884a539b5369b2aa19dbfd32d1c065ad4c2919a56818a50899be1ad1ea94878b07",
+    "0378957998e99f9d2a8a45cb72e83c4925101e19878935247e7066257362e6a842c732f5870852df2026e1488bc39627f5b178fa0da3cc04207f903c308e8cf4b3f055caa3b82e0ab87ce1934ea5918f0eeaadbce10e723d8b1362",
+    "3666509416b17063367e383d2bc53d79834fee22dfb9a5f8a4ef828933cae0e86d8bba629f22ed462fc14c2d25dda4bf46eb2677",
+    "2a2056896dab8f76864bbc9e1ab41fa3dfd41c7f72e21f9d2aa28e90b2ec77cdca3373685e5be5214a9863a2f0f1afec9a72be5654ca5e779c4311ef2f3bfe6c8204b18b4b5a9138368cb8c1dc4d867ee88027c7023a52ba01340556537b",
+    "a0ec7a7942f47df5f7c7c6663909450047",
+    "af2f6a9ae3225dbcff68e78762c64636c9199f5468cf7281df5f43ed377570611affd96e9e55bbdf555ac73422ba466e94c1adf6da45416cd078f32f33c407b18688ee74e3b6e0506b6a3525b743eb",
+    "2c5f007ffaea",
+    "1158c708",
+    "c6415e3be247bd04b44861bdae19e776813bad50c4b5f6e68dece1dccefdfa37b541d55f9ee6bdbf9fa10e0852effa13332e43072bafe9d6d3beb81ad7d16a31a9ce28cfcf374738a0b9a15984ef98717d4db75fd10241675c1a0e38319577579515",
+    "df052925b3535884f45f889d2fe9517bd485465b65832b0ea12ebf68c8da80226888c3cbd4cefce7282ca2c2915edbd78370e9810b9d02c154a89a2283f1f4056c9d1fd1e8a2c9b3b46209007442905aa98a22986f83912375263b51ef7ed634",
+    "b378444b",
+    "6b",
+    "51fbd248b8d422934b",
+    "cecf9959c3b706",
+    "36be4cb7",
+    "52d5f81813026ba2069de706d36701e4c046772a9b5567d231368578145c2e557a8254a6dde2430e34892f03c340852f96b06cfb6761709299927cfaf4d567b193385151e94059a17721f6e7c257991cc7e011afd5cd",
+    "4613b053db72f66eff61e28a832ad8e0916db2b0075851d0f79b4b375f3ce82ec6fe0f6ca21fa9",
+    "8d66828ad03b35f0fc9354e210b6701dfdf9045fa4ed8da870313ad92b153731aff7a1dafa807378b7f3371fe8a0f5f90dba6bfd6c1170",
+    "d0cfd599ed3996b7606cb6651559d92d95f5af0df3decf44ed509ae7c6473aa2dea050ec5843407616a68afaa96a",
+    "65dbeb3aa279dadb5f2eca2d65abf72692969efc95e00974f298c3e1a77fa810",
+    "6153ec7320c135a5c10d7bf52689a4e4268ebd2a0c9753152123e1e6",
+    "3cee2b7b8315c9e1dcbd416fd8e88fc677ea2b69d4902354005da3aac58eb39b228c2fe845a71ee89ab13f47dc35cea9c37692984789238c108f100e0aa8698cab2c381497824855f9356b4756c4d9755709759c800ebd43cffa",
+    "59bcfa757ed2a334121416fb92fc27fcd3a78931cdceb48a5f451de2c5283f4247de37f28064d1ba221c83f9",
+    "edd0c12a15a350cd2d2e170258c4e72b8f870df7380b57e3916e7245bbba3fb5c5bde394172916349d35049f4f20ce98d0a0be63a297687ea68c85e298f7c686c2248240181a680875f2347627ba72192f4c1b720ab4b3b38881eb3a67",
+    "b5",
+    "1f65cd3fd43f2a2ee262d0d94eb667",
+    "3b962f848deac2c29f0e24289f0c5fe2fa6bc4",
+    "3450c9a722149846ec81cbfddebda19c59a9f3d408a324c31372c3c5e385da338ddbe1f5357154a6bef2bf526862cf2a1c7059047fd50cc9af18c88beaf4219ded00cd10421c4910f0883aacdd",
+    "1c4784e16924423e76",
+    "ae5bef06a54eb72a2805fd1309ae20d615acb8ac76f1de324ab1f17753175bc820bfd70cfe1430f1fc7904cf",
+    "67988d5fcad6c89c29ddb006f538915d4501b42edb6096504559c8fd0c9c889e8475c4d272f5faaa09cc64370ec93798393a71c2575fdc8528d57508d912044c5f60fc2a909e05eb83bab5607173d684a2c2e8d29571d42c48d39ebfbb3898",
+    "fd5cc6bd477a2f",
+  ];
+  const table_text: string[] = [
+    "a31ed001782d76d40d0babf32260d3ca616c65bbc017b5be07125f610e40190d9e91ea884bc16d7e6475a89b62acdaf9e0c99123e75317388ccedf956512d995c68bfd42f291ef1c6da877d429596c1bbcad73352fb6440f3a233371a170d6e9c27479",
+    "e2e0061f4590aa28060c",
+    "b5dcd3cf47b1450d9719937ac973b5a92652517eaf1902d6b41b76cc0429cc0c3bd5296fc9508eedd3f481da5dbda5b07917c8e9c41d588fd14cd130892d4b129bf7c275ef81004a4b39dc91a4acc453cd575636d74fad",
+    "72b48a79d24229434d4fb79341a215884bb1ae318b4e629dbb1566a18c5f71cf3e6220c689ef00cf73517dfdc16f55b8b68bbecec95e81aab4972bd8f72537bcf7315ad945652226c5c865f3fd2dc5aa7830d7f5",
+    "23ec22bc3813395fb0b000528338",
+    "",
+    "fb",
+    "c112551276e6d7ffc82ce7c1842e6cd44faa0c4a90b265759c3c1fba1abb3947fc061a4f9485cd16dce1360e3bfee9a8169a9e8f2c03be2e205c462a2224eefa8dd81ea78a7d11dec81e24768f8a12e9164ffe29bcf18194b249d217cee5ca5c8bdbe7",
+    "b05a9fd02c384e9be146d12d8ac269a0c0bf4b724ecc74c7bb2be2f571c6bbb91882db7d18102e21a7c83735a20340fee081d7904555f4a4fd53b733f0e118b9e7d4ffc928697866a5147d6f033320be0984758f2153faef2c5db486ae00b05b185bf9ee",
+    "ecd18d4106d65af17cb9af2f3c05d5a5ce3a6efdfea43efb8a1040627ae96ceea144381cd06b97856be3b2bebc13d4b59e6e82c9b8d15cdfa2b85119c9beadc901a276c899efc6e16a1cdc79dc03156b9ea0ba943b79",
+    "c692c6f841d8012990a7c1604b814aaacba128ab3e7c5a23f629c41452999f3138ba4a53fa2f1b0be0f0317fda09c2bb455731ec379ae7cfe2c082711d578f8455e73abdf10c87db39eeb614d0acf85e504df1736d34fd",
+    "",
+    "5782fef7fdc7",
+    "a99e45e2c99fc756d02427f953de481c3c1682092daa36a12a3cf9d2da918d94af4eb8f4a89c3a4bfee7a75e96c606dd5ce825f1836c4a8ab25ac5ab6cab0c921d2cfca3ec02c67936597f0435e3caeafbe5ed1aea868f",
+    "6b6a7b415b33e247db976c127599c1501be308d62db6b4398b4e8c13312e50855f504e4e6f07f433fe114f7b000197f4b9ab11f39f791f63f816fb9fde7a5a90934df4eb7c8e5998c434",
+    "673301c4592122ac0353",
+    "51c39c6e10b471d605d942e4a0fa55c95a59000b1b09c76065c63f5bd7c4e488f8b2a2b358f2f3588edec9a8fb6b21e489b6b2624f7407f8090b333da03824cb33939eb87143c1bbe95bbe053635769f6ef1f4a58c93e68c8df2eebcdda67959eb67",
+    "5dc778e730b38e928fb9eb945e2ec5e71ae49c615aeb98062cafe768facbcb98eb5407951bf1660aa460182a3ed4d488d69b6d08cd74a43fe0132497b08821f4e7d65c2af2558b24bb5394d0c9680723a84ab3875db6",
+    "e66eef5a30f3067a9ebf159e408642f8db4676486f4e43a9b25f5560a3ec50dd80a5e20c65461ae143893a66a15b03dd49b10bfb59f84a29f69f59a455dd44797495643011",
+    "1f7f388f9a72f582f620ff1bda9d0ca73610783c7abb2e2e732bbb022253eec15887b0b64705c7bac68ecd37b9e71083537b74095c347ac933ff37219100e1603cad1e0c7823db0f6932a946d252555baa6afe",
+    "99937ddfcb1c8a468612d2eac8ec57ef8a7144d05063a01722da152f053ef29df81f575027293fcfef3ae63a56fc1259c01c3c2bc87611d1876480fe96a1b482dc4fdddb05c879da8bd692f88ce9bf740ba3f02457ab69b0",
+    "ab0bf9953d0026bb1756d98ebfc829863eb69fb6907cf2852f28b8fd230f2f2db7874741652be28c54479450dca076fc752da556e8",
+    "8fb63db186bc5a6c3c17291e",
+    "f682c442a54871fa04ac92f81d3f99dc416c45c99c2847ef5b7790b92d22d2cdd15447658d93f8b851520602af307ad700c9f19bd091f4098277481a1bde6bf1e608b615a94b5f0acadd056142922190740532ac31439c533f3c",
+    "53faaf0ecd7cb9a97f76d7991de4484b1b8feabc8bd9382f605c05ac6f8df9c7d1ab5eaf0626bf89bc577f70ae12e0e13ed33f976ec75a6e653735ca7e67c4676bf072d806816adb532f9609d9e1b177f218b12bd6",
+    "1494ea3fef985d3f07",
+    "",
+    "0cb5817bbe38e3c4b0aafbe578cb6add8a9150e7beedbd43ba280d68eb44609aefe3ad6170ec107644cbad4b89bc938d4bec131d7d96397b692044f170670d7dcfb4303c28493c7e0eac5d1f63fa823294a8ee0f54de9a7537675bf682ddbdc3",
+    "e7c8f62c876d9ec5be669c29d5de00cc2cdefdeba7084ccdf2728b9492e7ec27dbf3f4506024c06b2c095072c5777d7b9dfc580bbc15720ea099d1851ec0f13e30a925bd97c76f578d767f065314bdd8a7ebc20f491e",
+    "ac2df9a356303256c154b0918bd2ee8627f984a55d1bb4cbee1406524b9be32f671bfcf0857f3e02181be89b6f6a7d7ede269c53148653290ecbcaf7b23a57ec975d92e25b9070536ebe97ca8f34ae4f1f4165b86ea52f",
+    "ca8cd2c6bb4b97586ddeda68ea37dcd658ef575ac7766786da65af28b878eb7c58b23c8812581bee4e0ff1741b4e6451b1da6d80530299eb521b2ac652b0eebca8988c631d34bffda52d6d8354f36172f666188cc25c",
+    "73f36f0e50226649f603a986",
+    "c6d723f9df5567d1acc4a316a064c6fd801e40d4959ad699c062760abf59d3825b529ead92aa9c053548ddd7519294ea091f601b2550d5fa864152e86ada40ff46c609314158a7fb39d940027eb38c984392bfb97d61452b136e8f278be4b8",
+    "16cd84ef1712b0b6edb0392f563eef2cc863374732e30ef9dd07e015d136ca4238f18be7e42341458299eb8e956f70e206ff2c873d84449154444b8c9356daf68df1508451ac4cc4e28f49430df3d29e00272aec",
+    "",
+    "b769a1e08e9823de57db68147e",
+    "9d041130",
+  ];
+  const table_bit: i32[] = [254, 44, 242, 62, 7, 2, 2, 160, 13, 0, 1, 254, 255, 124, 58, 79, 71, 79, 207, 63, 180, 235, 145, 118, 251, 0, 154, 199, 164, 152, 14, 185, 244, 14, 231, 254, 241];
+  for (let i: i32 = 0; i < 37 && i < table_key.length && i < table_text.length && i < table_bit.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const r_bit: i32 = table_bit[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
+    const v_bit: i32 = r_bit;
+    const holds: boolean = (hmacSha256Verify(v_key, v_text, flipBit(hmacSha256(v_key, v_text), v_bit)) === false);
+    if (!holds) {
+      return t.fail("[P-VERIFY-FLIP-256] the tag with any one bit flipped is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, bit = ${v_bit}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-VERIFY-FLIP-256] the tag with any one bit flipped is refused (R-VERIFY) — 37 samples");
+};
+
+/**
+ * a tag cut to fewer than 32 bytes is refused
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_P_VERIFY_SHORT_256 = (t: Suite): boolean => {
+  const table_key: string[] = [
+    "e03e0ef1179c2345b878f71eaf70fec5d50761209a1ebc2ad28bc9cb1c539ae6eda000b18bc6b7fbbc6afeacb04a6aff63ce57bf49f4a6",
+    "",
+    "e4",
+    "535c9df1b3960d6fb67d47d92eb76c5dc9f8ad3bddc4aecd617f5237bd2278971cb39e084e115d3f243f4a957a1e306b976084ad0be7a8375c17059303d58e65f87514e724effa401049e605b4d293a9a578b6853e0b5f5ee3c610566b77dd0ab18ea3",
+    "9f8b950306278c6d372125ecd8638836206988dbfce1f6d472059a78e999054800881816a269ee77c3510f7bfd7635baa3bae75ab8666de511f1a7c6df76e9ddb36cf6535e268048e43ada475e26fb6333917c8ab33b1a8615c0933730552aed3106ad79",
+    "7127",
+    "fc611eb7f598216aee637ebcfa9a76db4cc9be47d53b2a69bfb873f921d47f22d8b7aa03b36dc1cdd0be7e8d24c88e397fe5bf03912fe4c1e6fce25c1373f2d2f70ef425a2e7d25f0299e26cd5acf1d32db396637f9eaafd8b694fe2",
+    "825b863a6be5efe1199fbfc1382d9c978ff26446d483207dfdf39ef14da7dc4c355f387da8625fab1af38f2b38fb9a9af03cd4feb8535757834975e406f62847f5fc57ed08dd312cfd2b93cfe30bb49d7038c89b6551c77aabdd5bc8a7",
+    "fc0d6a4d2ce7b5768dc7c3b236b41bc77d556dd1a4b30e0ef2f70b61751a5114ffee46abebc8bbd576879e084c54ed2a1888bd473d6b683274beaa34c35a95d93cd996d594603c9db7870b17698e33fe77819928",
+    "f6068643ab6dc212dd26df3101e7736e74834195d9ccfd55de85ccfaf12274875142672d19e52a1707d9f26a188635f23cd38807a08782e0686572556db54768126f5a11be155dfc6ed76730ead63fde7d8741336d90991b14",
+    "01ca9aff0643c487e7c863fa83091567dc00b309f4349cc94a33de2251bc778d2ddefbde94de9a142ff01cb1ee72bac7aae1739515a23c85fdb0cad84a9f2d6807c354610a3112abb4b01f88046ae612a410ada35c687ae34015d66c7781d2b29b",
+    "c01f7b176f518931cf1873fca507b64f41f69f642722c0df1e3efc",
+    "7531a69871ab6a88428725",
+    "0855c7b6ea1075ac13b9f9caeea704d0f10040ebdf06e6826e1005c24fc802d61fc911fc6f2ec4831ab282455f55715b5aff45a551218c9ba0720c6ced6aa32bfa32719c76c6689ae9b00310eb7142201a28029f53f0093018",
+    "156d1c5e6ab6886d19b131b5d2ca9323fee6a7c6e94405bfa0005ceb30aae04cff903bba6de7d7e09e683157e298245910d4fd5ded1252799e786c3b1d5f7a289d8213fde4ed027aa94913bdb2e1f970c38e487385894ea533309d",
+    "81e4ce226fc28e",
+    "5d3cd0da69b3a24de241aa070d3433f413f9dd4feb4abc54187b670e5c29f4fb0f77e502d4e22abf632a5e840cb18cfdbaf8c83a9c65df45b19cff1dac3568cc",
+    "40f073381503180587f41508265e0e6679668f425d3810bf627e619e4c64fff4b06de7d6a3fd9fb1c59e67b6fcd26986e0b05b92bc11f4dc9606bce8596e7f0e5cb5513a4508c923b4f1bd2e421d02f1ab161097bd8dd21c1be70f2dca0fbaef",
+    "",
+    "424f",
+    "9c50ad4e197c6b5e5bec5c7195b18eac088ae172a5d9bd0a832baf1350383ebaafc004ed0cef4fff82c8212a73869350e8f0b1a8c665ee200d4fbaef59c5d7",
+    "cf1842b3",
+    "282522b53b3a6acafea29945618d6aef44571008e6e3d80a3bbe163c2952c0f68c1f4fc12a9b8a3a464b0927401011cb68622f348ca05ce40c85bf900115c45bffcaf2180d790be853b4c90c60a9f6d8e866253ea2c7749691570b7bd72c2942b3d6fb",
+    "c4676f9805b55fd13cdf6630072e31bd14af77554ba3a234266d5bb71c350403bf710ac7b5a7e2b108107a2c442e4753663272b50a5402b229ae7180b6382fcae287b504a4dc4f0372876c747552415c9e22b787abe20d0ef7",
+    "16b154fb6b75daaae04bca2623723ff51392d9c3e4914648775f89f17df0ff47867f1206",
+    "dc1cdede56698e0cef0113c6c3310dd63e5105d173d469e1edb0d42b629cc0fc92c1897ea13d873177103e2892aaeab633d9129461a7317c18edab28f4885d139c4471db5fe31f6497f1146f5e3f9ff08898eecfa6",
+    "4a3a084499640b91a3912aa5cfa1b2ef34f3a69927f4d8589394d14effba1c13ba2aca98ad0382f2ea59908a6449b41f85bdfb24c15b1f9711a0725819ee",
+    "f06ed2c7a58b1d097872ef8bfd12538352534a56f63db2b7372b750e067e97e588c5f9e625aeb421b0e44bfdf3957cfe4299b900d0f705410a2cec0d421c12720c4ad693add8152141918c30f7549c514f6e6396c1",
+    "8a9c2e14f8df7470e4fdba4a0c43356b",
+    "e1ab3b974555e8",
+    "1aeca4b53a9d953cfc63e31bef5d58a674222cf06cf0ff413102052b2e6b3c58efe8bb0155d5f0d0aecc726c99f96cbc70db6e450bd1ac34b0b9ae3f240bb5f10f5f88411aad58bde0ec2d0c2498f4f3d969bfdd58f60bd0662b",
+    "fbff37d1c06f58",
+    "5c9fe0aee69680caf290ba2c1f568455144872e14a4838249242d97a51143ac570144516805925a20f75df0260a8a2bf64186b4e026d91848ed36fb77dcf02c64e4e3376a580151c0b3ac8174e150d6896bd492572d93ed13d50a06571a2655a9ebb6d93",
+    "0f",
+    "f0a9a75e9ca617bb6466e079518958932661cdfdebfa77",
+    "95111ed6803062127026c4f7a9fcea31e97f2cb935745bea346ae3c5a76c4aaff38f292470f67cce6e60bae21dc86827d2504401174c1ef9b3defd7866047b315f532e71fe2aaa67311c8c142aef00ddd19c7bc9e8d9fcfd4f",
+    "0282a10aa2bd81ce0115bca149faa0c53f1b6624a7df90168a9ae3d373a4bb96a64889d8ed9c76f718fc3ee06a4e1289707a94da5c56613a2461eb0b7f71cb535674dfd84e14b85f97e525d332ce19b4",
+  ];
+  const table_text: string[] = [
+    "f68e2862f35a5eec9cf260f801a634f544ab6d7effc590e3e5ca87dfc6f795196b83d42afe54322a3247cc50b9eb08b342806f017550fc8107826447655389e30eba16fbd42ca09658af2f9c5e4cf557d2d351dfa6ebeeaf5db694203c696d48eb224c",
+    "35ffb584f936b235de08f2ef",
+    "9daa564f9e6aca97c591401949273b03e3c4eead3ebf6c2951dc52efca63edba319152a4e07ab5583b5b99ffaadd4010906346a7c242e16dcbfa488c08d45b267cc519bdb7860fab6ce81f65303d5f8cdf08db542b8b1c4f86c94769",
+    "d98959ed18815a21b59e78",
+    "2e17d6188a0fd56bf63cb815e33a1a51d35f074b26973aef02e0f516f874b8031888faa925b04811eef36639cc866dce4624b26fde2ab7956efeaea7bccb4b085e2c8e322dd2d90d4b2ff40a7ca6db9e485687634606aba24fc7460e257b0b642a25",
+    "",
+    "33",
+    "37beff34a8a1a4f8443f9db69c75b17a40f97431732e2b7b76540f962c6a80e6f8e72d0c24a9d6ff6fe648ca6753e48a08dda4c86c67ccf340ac9e0f3bfcb5d2b0a92a73eeee75fa66e826e455a82504880024d9a7bc7f82234d01ab9409e798414c7d",
+    "aa4e67ff7001042e10e231968d44ca0304db3a974250600f252885b5f3b3b220f1b0fde5746528ad9cf7cc70e3a801d92932bbe9b053e4a671c117b77ed981616936f08d90877842844e78affa1a688053b103e415a81222ed655bcfc76648f80d63143c",
+    "f6bae1f8f985",
+    "1ca9596533bf39d396ce4e8f56ee6cde81696efba158750659ac436b171ed4129bfddda25fbee087f1f1f9705cc5e55e3d8adf758258ddcb4df9ddc70b2e7ff6a2e72255",
+    "f29a4e8ccc324b38",
+    "bbb5345bec330b26712ae130a0349ed0f39c1ed28c86e7e1d65cc212daca32ee87141b",
+    "bb1a911a91550bc0716bb19094e9fc6ea4b75f4a267fdfc94aa839323056189a686dbfec57625b7fbe777a9370ed9f3d07",
+    "94c473c5a60166cf70d3ac6006ed6f096f52091311f8105abe4c54023d5063bed3cd6bcbe1638207e0a2e83841728541efb95381d7c40e5126c0a3d7fe95bba0fd7f8ed1f6ddf470d5c6e0d8897b095d90f2abcf3b185e383a5ed9d0bff5",
+    "e3cbb0aef4be3bd647662be94c9cb93c510a3e28a6c42c9a5a016d5f254e0987307f4c36f7f45870d56e63fbfd90123f33514510358ac3ebb82e86a9b6201e3f20f9de1f19b7f5e80f6a2a0a9b2529d09ca538a1d8c526818e7daab1",
+    "0582472355da97317e785c7cd8943e5b89675b19510b96b1bc213cba11df0d56def72849e2a99601568413b86c92333380393545eea68e83eaa40687e86e87c40963f30e176f893497043cc9",
+    "ad486833ccb66753bffc7617c36f270b9fd2535e969846c6c36f4c0389baf94d82302e8a602b8bf337ed33204cb73beefa2617f5e43209e31e",
+    "40ef0cfc4d91980ca64b2e75ae7054bc3fe0ad2d33a09a86259dbee2867d8f3380a2b2607618143baa0631906d5625770ac411fb5f3d2dff3fdd38aee8fbf87f224f8f47d641127339e7d2c8520c5062800036f6988d5e47cd1c0a9d20a41c69f8a74e7f",
+    "1b3e79328e7141c9a6d78ddc7cb6d95cb1d87a33d1405f351f3b477a341240a5f924b77083a1a834b4fb452a5a2d0250ab2960e84e79ce75f9e187c94d1cbf44152e9dbeffb2ad98059ea41ca81f",
+    "4fece8169f88f90f24a85406cc8c93f868759232c893932c8fa4532e824aa977397348f4d61fb0a753c070a080d55861a39f7b39dc6d6b97ce6ac8814a0c2c25e600ea03",
+    "410db03fe0b5ae3471b160a71804",
+    "83c48e2010",
+    "c18cf6f51fc4c1a1d9804899e79fca541a84f941be78b28b7c5bda42af83ebae54f77272c07cbfb5d3b110da6e65713c97c7153b6cc2fc21b317774136d9b44069f0e83d5e328da0656e0b5d9038a3e802b2732e60f7",
+    "011d8b70",
+    "9203b1e21ea4b1e4054296c64dfd0303d67b6296f8d5b5146fc6aa2867e2e76d8e49cbe14554653f3efd6d7ed65a1d118e222a254e92be443ef6105b8128ea1bf5a3b27dd0ce759548",
+    "e71f7c9441cf707746c6424bf1ba6ea08b9a67409c0675ae9b2dc099",
+    "5b90c60b032d21",
+    "3952d668b0",
+    "0cc075fe10afa57bf7f7a4ce0cdfe1deec38dbd14d3508168bbfb9d7a98bd561b7434804e6a0961ae52df73d5ce8e32904a223c73f556136c000a1a0d3e728d6aa4f71aa74ce43a64544ee6b487eb3595c7643cef149",
+    "b8352e726e252336a54e",
+    "cf5b0231fd1e1d1227434e4ba9c8df6151aef4356cef16e5fb771c17183de32a2ff9d3712bd2767f09337904458746ac886b9df00a659418c2edaede4366bf75e1b29c37174cb5931ed2cdc2942cd66bee354328c981193cc849d050dde79e",
+    "84979acc21e1c69d6dff47fb46e3fe",
+    "312e300b5d2e19d5058a3586504cd15bc71173a5ec03622c502dac31d1a1694e3111cbc71afa5281053020ea387e3f1aea6e2124d5e4f8f098a501ecf1ca55d1ee10bc92c2a9cada6d4bcdcc12cccbae1d94599779ca4fb1a540c6ee271b5f9e5150",
+    "fe005b11071c6e1e6db6ef8567",
+    "20011452031acd5867031d1dee087739bf453045eacc444797fb6ecf1d10b3a3feda34f76dde1c4dc13c9f97cbada3a838d828bb03cd8f5f126af73247cbad6276",
+    "40b0c99a27fe338346ae5a99d2bae6045876b26ba02c3f3fd0ee9fcd4d532feb43591490304bc643dd120be3159283e889cfc2c219cb2e09ef04d485f7a29d7f8bf8",
+  ];
+  const table_n: i32[] = [1, 5, 3, 22, 21, 6, 25, 17, 7, 0, 1, 30, 31, 1, 23, 15, 20, 8, 17, 6, 7, 23, 5, 6, 14, 0, 15, 5, 0, 18, 27, 30, 22, 7, 8, 19, 2];
+  for (let i: i32 = 0; i < 37 && i < table_key.length && i < table_text.length && i < table_n.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const r_n: i32 = table_n[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
+    const v_n: i32 = r_n;
+    const holds: boolean = (hmacSha256Verify(v_key, v_text, sliceBytes(hmacSha256(v_key, v_text), 0, v_n)) === false);
+    if (!holds) {
+      return t.fail("[P-VERIFY-SHORT-256] a tag cut to fewer than 32 bytes is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, n = ${v_n}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-VERIFY-SHORT-256] a tag cut to fewer than 32 bytes is refused (R-VERIFY) — 37 samples");
+};
+
+/**
+ * the tag followed by one byte or more is refused
+ *
+ * R-VERIFY — RFC 2104 §1, DEFINITION:
+ *   HMAC also uses a secret key for calculation and verification of the
+ *   message authentication values.
+ */
+const clause_P_VERIFY_LONG_256 = (t: Suite): boolean => {
+  const table_key: string[] = [
+    "e990bed86a0ec4ca26b80ecf5cacd49f8b321ef2eb3ad631daa9cb81874bdfd38b0d4bf18b58efa61a5b9a819bbd88ef33dd04a3fd053d554f632b0726c50b64ca986b30b206ff0da8d26ac32200741bc3494e2cc6282f09ee8b6b74d98ce8a0",
+    "",
+    "d7",
+    "ab8c72a15b0ed076f046924e519df525d2ea59624bf774743b64a4768e3485d94eeb78ca2cd557b270918c0e8fa93f9380410932b3e766485c242aaced2d5941613e10fd0e2b1c17a2fea948cf8553305219a66c4a7add80ae1f0a45209d3af3ec2f16",
+    "1e75cade28e6ccbb8881216d26f818658ee3eff6482985ae88b04ee96f193d668f44ba7337d8b29666325271d2ddb30c40f54dd6a24ac78bf899737ff63d668f0fab23e503d82184bbbe2d43328c9aeed2dc92e78940fed48f246c3f8a3620d0cb56e7b0",
+    "e09a0e46fe389656c6e2cb2484f105ce1c8356a5ed019f7fe91769b6d77af402437c64067f26d5cd87a0f5646840363ef811365aa875f8f6efd49cbceeb3393b1910e5c4286ba8c6087a9f5d5752f70261d810563b113f89277e1e303f6cf90f7ebc",
+    "d6baa8772d146673e0e53efc941e341b94b98c13e31240fd718872974358a6f05825fcd78f634800494d10ebf93fca36a02715d50b0e8ddbd267fd793db43f2e53cc7dab2188079eee5ad1a5f099",
+    "6f64c4993d42b07f22b847c1696d75b30ffb6b6080e2fc9b373c174a02305d634b6eecaebeeb9f184cd6fbe1fb3fea90e4447130d420c9adfed9569188f212b4901bdf1a53901c9313e6f575243675b38557583a",
+    "abb0a4f10c0b8e3afc860a93b62292e9344d457b922b6db0490a958b6665fd878aaaecca6daac100775397f4648aeba24e7564a3270ca0668517f89dc60aa661a1c5caa1bf1d99b2fe172f4d81e6cfb6cc8d15c97653881d88",
+    "989373e6f01d11f37f80",
+    "8f42ffecea0576374a601329b6f6a0a84b116705b446556d6031f67f0a19226e91448be6d6e87a3bb71f6da827020afdd87264f4af0bf98555c2bca7e5e355e23342947b4c35380d5d6d7f8b1c4f1776352fe3b61ce7818bde820ea799",
+    "06e3f1",
+    "7964fe3804e59191077f50e73df7a5701bdbe81537f69e6f1e07f0de46f99400",
+    "f10964ca8b1cc75b1fb519ee713f5b2cc47e7442486b1a9da409aed2800917abbcdcc2dd0d9dcf7f4c4433ff67ee4b50fce683899d3e3e027ced0b29d942cc6507d80907d87ce6",
+    "a2db1605740a5a18bd7b4bea0fe0aec44df88c8179e29f7059c246df24eb6da8ce230acb3f6a04486aad593091015dbd0e6079c5af6026a9",
+    "857defb91d601ffc89294fc7a63afc348e66d9efcfe7fa2257d19a3befe5e9b995d2b7f358210b3c7360e06bf135a6efeef4ab50ca29af2758d85b464d8aee24032870b46339c2f2d26ffc9c3214496cccdd22607018f41743da",
+    "625b730965d5b5c1f2f422ed71c458559a5de9f09357ae25e907ab7fc460b1a2e0b3523e6a83b225438cc6a91d1a891c3198531e0c7c4e2172274e845206743a673320ff62c30e7fff",
+    "0e84f068fe1a8dee3e8c11efcb44c4898610b096d38d828a854475fc376acded5ea31aa6961d8adb405bda13c82679c6faa405f78a8134d1b90674c9d17044c562c1d0bd7e4970de",
+    "8ff4b94362a4eb2d3c1db59dd13c0b7f30e1a74717396a66017465b629f018ab09eff8212428180a9fd9b7cbdfef6a07f02860d2c204d6d18804f8bb2292e5e341cb84a239f685e832acb93d3fb7d3f6a9e912f33e15092d13c0b70127d528235cbc61",
+    "033e49aed2e7933a5190e034de819620c20fd6766a01742e9a45261dc11cd30f4a67f3915738e52847398d4e7d7f96bce3257d9d215b0f9ebd9bdf230362057818637226ead85204",
+    "0c707fbc13daa8abad8c59373f0b",
+    "a5ea956d157b5721efc9a4974acd93fe38e4d793e8411cac412d914549ca207d77d1cc6ea81a56ff4b8b03f751e76013944a2e648ca1eba5042e",
+    "2d3fadd34cbc57f156d47c4ee1",
+    "49669763ba67bfda54af484c06c24750663665f78024e5249e0b33ca3ea75be7a9b4844da291afa7d2",
+    "84a1cbd0e474ac28bbb9d1124d9fb24c3ff66a5aef74091d1c20e7c31014b1ab50ba335307d21b32f60cf81371104678fb37a127598f962c7a9049a200",
+    "b792e330f498694e7bafdd54a26d46ee2064347d",
+    "13d37dc07ec90395d15e80b7a2ce1c586ca563712be8db06378b6b3343349d852b532b4acea31ac72a111c6367f9e3995e945c774e90be851a1c93367b2c2cac3a6b07189994bd867626f6abadf4b8b9106bfd11de7eca8f2479cd",
+    "91e9c1b49c53605ffaa29cae692fee4ef928579d85bc584c84800342454172a32c3d47e39972adeb769943506c5dfb3555257c6fa6fc302f3e24873bfc9d3e1a256d4ed257643068875d0a17d3627f67bce10fc26c1c97d7bb430359",
+    "431a6f3f066873b0b2688f57363d9e0f7195aae1a84641e2f07d7f83ca9e4c",
+    "f9e8f30ab5da74fd294a16f156177c85b28fd98bede46198238f08a11e77909f962c7e1d8581d790c6025a53e0f097e3450777a22f441dd74de049738fc9af9fa420f193c0b59c3dda8c6b428f1dbbbda8f5",
+    "eee5c566a9b3c8f8cb24898303ab57422c37c64836dae75343d3429eef3751003abd37f787aa816de49f70b1c0262953",
+    "ac14ec74a73a6b27593404d550d90856d132584ca946db2648322fb9219b6ce4e8bb8abd629b17041c1e0f7a82e48fd90c1da774895fa6587ad24686aed9c6fc1ed158edc081c98d27fe0aca37880ce80e493fae",
+    "bd2f7eeb54c59a33d231b7d7b30e2101f0a93db36ddc567b1fc3617662b04dfbb0f124ccd58936d82f661085603c18068942e114800f10d3fff98a4f44",
+    "f920cf9c2720ecf6350611731a94d06ad1c4e96d87c69d8e0e7442ddd8439c144ab88c813e8429d8be261247518aa8884078a8aea7707efec6e09da8b46810a4d2aaed5cd6cad8c4f69191551d433dda51bfd69ce78a6c7245f1ee6da7",
+    "ddfe0b67532d07d7be06bcefb431abc1da6b820de4fbd6e4545be79f79a89047c17d5b41d4b3895fe64ef57204c1031dc6fd16ec6776ffe446f28af9d7e8d932c85eef1a",
+    "f976f98f340808eaba0d2ffe54841fc48278a676ea40ff3cf96dbc91fbeffa8ce02e65665b6cbe19e0f4c2be79f3bc8efda53af9e1ad2a8ed78e593d6c7d34ab3906d8ca2446e44cbeb845559168",
+    "5cf55079595cd24450ebf767d5537a8df13f260fef9151e1d96cf2e2b2b7e79beff9095e6fd4ff653fb334ebef6e3897",
+  ];
+  const table_text: string[] = [
+    "9ee3e64bff5667789747a9bbf80e58d5bc608d1a57f554e3ee9ca535dc822cca673abfb76e3ed223b0edaae4cf94e7ed28a648be86cfad5eee59734643912f4b",
+    "353f7e9d41b3c5753a053fd448a2ea341c97f42da9816270059d4e6a3f966c79fc7a171cf8026c7b0070bce08893bcdac3955f72b9bd27b3e7111d7c5f5aff1e64e13a882b1fff847f136177946f990f385d793427ac",
+    "b41055db7a5d0603b86eacec9b6b05bb3afa13026ac76b0708",
+    "7090",
+    "8c4fd6aebb6a81bc3db2536a",
+    "",
+    "88",
+    "46a14debadb243aecfd394067bcdea117cef100512a50520d29479fc6aa931e55c0e1d8199bbc67bc71dd3957e09e94afafcb28b3c14c3ee1626425514a60c9179c9ecb069baad334fa7761e0aaaeaff4c9d40c183e84088a5dc6563db121046fcc37d",
+    "8439d351798a3074a0f533075e271d83095bac442bc300b911ed5b352c254dfe1677dd2526f6fa760f2bd54f272e2bc0aa2f4107016904b9644c24ad5239bea6836851047d1a7fdaf4866beb474746139f2284dfcb623de829c40d5c8d096bba393118ee",
+    "5ad3bbe9d98ab41c8a61eb0c3f7642fdb459a5782508ab7d45a57458b5dadc86228dba80aafcf49b6871ae9eba9de8fd8e81c983bdb74c202292489fcd8078f55cae3ede0af233440c44c78b42f436571a8f4787e9c9",
+    "00",
+    "c0a3a15efc205f",
+    "4e496e92280390fd67cf5566c142e43ca1f2a0a570b1d09bed",
+    "",
+    "e97644db71d16a49e518502e341d4ffae9b4ec69ceed937d0e61d96ae1c5f95f5b55295f8c19d3ad46e6d0c9cfaaaa9ca0474235e28973458f72e6ee011b7c95e061108e76489f576600d12f816a44b14a5737b7",
+    "1652490fad",
+    "b286a30208639feafb9e1df421d61e173b30e2474a618cf605a01e2d881fe6274c4ee61f08db3b191ed67a45bcaf00da0fe16b166aff9575888f0a62e26b948008faee130541e148157de05ab66b0f468ba7ada65e36170f1756e9",
+    "898e67c15357574f4ff53fba90",
+    "33d2035bb1ad2b1403801dc067dcf0af79052dad5dc1eba499cb15250a473c799210991fd6bb98a3aa886b18599062539750f637ab098dc8202a563f8f8be1369bed137f0a8655d3e17c45c319ce83bd2cf3fcaff49f9e39bad458",
+    "",
+    "cadbb465454038b18cc25c2e5ac4842452d1f3d49d23d4d2198b12f7ba659c77ed492a4f998f01ddad450d231d63734bfe80bd81ae941b55967b31ab7b3e481292d9521e4e74bf828045a706a667f4f7ca6d23be59f606ebcf291287b660f4d172a57dc9",
+    "dafca3a1c4e58c0e0eff70f0344c13a8321b9cce8e826d1a148d3cb4fc3c7a7b0d7ba14127615396da4b13be9dbf234499938426ac8f17b74be47c85d361bc775faa87fcf4e724302fe31493f6a6a5edca3b1bb9303c2b22f76bf7a270",
+    "bab339c79c1c47478419590ba4f257adbac759bbab3ef4b1201091502b7746a7e284c29adcd2a5393b38",
+    "",
+    "2555a9be",
+    "a81d305f734ea996026c89a55e",
+    "18b50ae164a7bb0c5a4e24422488fe263bf0277d6a4e368a1859912e9a9b1f1e58e13e381365bc932d51e1180655e6d74c087a8232afb05751897d75449c96ce6683e2d09a87ff4b",
+    "a7",
+    "58bc1d6380cd305cf3809817e2e056227f1ecc92ec27a7e076b3f8ac4936ce01b25ac5b0450e0ef446de311f329d11b40a43156dd71089f753f7530d9b7e186539d646f8522b3416a9d3efb21136581d46452d8b33e588",
+    "315f196edf089f93acf1fc2a24240ea136f947d27abe74cb09387a4c0b684d05abaca358b966f56b65706276eef469a792a0a68548462b20aea4610c7dce0442716f706279fff7f36be2b1b9071c147bc1848848ba0de569b8",
+    "5d6902",
+    "622bec2f",
+    "346c21300e1b1b42e1de060bbf4420",
+    "a97e4a3ed7784b4f62f0a434b24407b4218ad8feaa62df42434d222e760b7eb52256895a427bad26e7f92d2d9f45fb7ac815ab07441c76dcd926aefbffa6831bbe7215db3af3c066b1aba935b38c9736f71adb9ef3b05ec1a515510385",
+    "f26bd6",
+    "a0ee65bcc5d2b2fd1db0fc19a8dac1ce083d56429e884db87d6d9b026f6b4785e5ff7a6d4d92239e5f691cea13e0b9efb8570ac8c94ec57f08cb0577015030b37c9c14aa7f1667",
+    "1f1a408bfce280c69c58814cbe42bf426b9afdd2562140930ff259c5873026e1242084f808bbcde8052911b42a734d29fe763a3707099e21c29042ac5b6988c2ae9068a861050af1d24d09f58867aab9cd6a5b82fb",
+  ];
+  const table_extra: string[] = [
+    "521cfb",
+    "6e01",
+    "bc56866a45c31410446db9531a9a3f7fef618f08e4cfbdf1ef88c5f4be20",
+    "36bb683149ee04a486cb4ba1692803",
+    "173da4e9c01701f38e31b902",
+    "f89e89efa2d2f35231a2b969f91f42c4c7c266c1b8729609",
+    "d865df472380fc0375a35b0a",
+    "50bc36d80e6cb3537c78bf46d267c6a80c00e4ca6c",
+    "8dfb5d223ccfb6f9e91e9eff6f751b1e24a3c1c4eed0b2ad91045f",
+    "1e",
+    "6bc6",
+    "0c7a0433a552f843f5053867d771a074b7d5dec4b71b898f4e88774c99bc3db688d3483f841710",
+    "fbe0e99d874e0e6030804983f1312b77e1f7e405768cb6334db4e44d804bda588ee085aefd1a7afd",
+    "9864dccba311a85d844d",
+    "a373670100d1022dcfa7706458174404f117af6946df36f41467f88a47fff3",
+    "6a50e03d03d1a200",
+    "0c164f597d74",
+    "6f1747c6dcaf2180909bdd00f5",
+    "f70ade2c1761fea1",
+    "6073c217da33c613662941362f1efc172f3cb17cb5f764da8086550019f5f175435439e7498385",
+    "4daaec52467b7ee245c449e5de29eb9ef0",
+    "177b3bc270920c776ebda78a0c31c149ad0759e2",
+    "405529ed45892ccf9ab102e816adbb58c9122edbe63056e69fb55244ac88970adf404539991d",
+    "9c251ebd90e0a60006195287a6334be32e6b408d5674aa6f",
+    "903907c2e9d6",
+    "99b3ea06b708362f9c798e352207c41acd787ad75b9d3796ec7264",
+    "c1376a90dfda46fe1def73",
+    "5e56e422",
+    "fd7c5f065fa1a4d1ef5b449fc879ff797fcedba3f82b36571797ea38c71b38e2be92aa55",
+    "4ea0dd9a6e0ceccb5de4bc4d4ca1532451649e29994cf552e2e1746ed671f7d1c3aae913",
+    "276796a9cd269bfebe81ff9f45513204ea33c3b34332",
+    "cb7340d9c4f3b61e93e67eecfbd793bdcba7476e436bf8f14395cceea881971b",
+    "d8613a01b7a48419afdb2e120908587aaced7d1e4862829cd3fc636717bf8832e9c449c8",
+    "b5d574bc8b07da04f2d589fe3a38dab799698f3ead64c7c39214b9636f118f55843d",
+    "2e8bf6bc506217eb0e40ae579f9818515814e632a362e90cb5e32d6a353df6d214a02e815323bc6c",
+    "e0e2c7c5455a98ed42b256088697bdb51057ac507489010820a5e90debe5082139fefc552a491438",
+    "36842893b59adb05e60e983651e1fbb20f78229c602cc8cf76aebf7975d1e1f731409edd1b4f",
+  ];
+  for (let i: i32 = 0; i < 37 && i < table_key.length && i < table_text.length && i < table_extra.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const r_extra: string = table_extra[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
+    const v_extra: u8[] = unhex(r_extra);
+    const holds: boolean = (hmacSha256Verify(v_key, v_text, concatBytes(hmacSha256(v_key, v_text), v_extra)) === false);
+    if (!holds) {
+      return t.fail("[P-VERIFY-LONG-256] the tag followed by one byte or more is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, len(extra) = ${toI32(v_extra.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-VERIFY-LONG-256] the tag followed by one byte or more is refused (R-VERIFY) — 37 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc4231-hmac-sha2");
   let ran: string = "";
@@ -1368,6 +1954,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_TC7_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TC7_384(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TC7_512(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TC1_VERIFY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TC1_VERIFY_FLIPPED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TC1_VERIFY_SHORT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TC1_VERIFY_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CONSTRUCTION_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LONG_KEY_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SECRET_256(t) ? "1" : "0"}`;
@@ -1378,6 +1968,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_LONG_KEY_512(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SECRET_512(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAG_LEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_VERIFY_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_VERIFY_FLIP_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_VERIFY_SHORT_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_VERIFY_LONG_256(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

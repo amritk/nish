@@ -247,8 +247,9 @@ this does not happen silently.
 ([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
 `test (…, shard N/9)` rows CI created: as many as the sections and cases a
 changed file selects need, with the link programs whose output or link inputs
-moved (one with no output key: if a changed path selects it), so nine, fewer or
-none. The step summaries of `scope` and `moved` say why
+moved (one with no output key: if the pull request changes `src/`, `std/` or
+`runtime/`, or a changed path selects it), so nine, fewer or none. The
+step summaries of `scope` and `moved` say why
 ([the related checks](docs/wp10-ci.md#the-related-checks),
 [the programs that moved](docs/wp10-ci.md#only-the-link-programs-that-moved)).
 The shards start after the `quick` job, which runs the cheap sections, so a red

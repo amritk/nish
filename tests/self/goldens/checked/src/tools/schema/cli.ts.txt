@@ -5635,6 +5635,14 @@ function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (line) => ... -> @anyStarts$arrow0
+function some<EmittedModule, (module) => ...>(xs: readonly EmittedModule[], pred: void): boolean -> @nish.some$$EmittedModule$fn.25.anyReadsTrustStore$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: anyReadsTrustStore$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (module) => ... -> @anyReadsTrustStore$arrow0
 function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: void): string[] -> @nish.map$$LinkSource$str$fn.19.linkSetLines$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: linkSetLines$arrow0 nish_array_grow
@@ -5644,6 +5652,15 @@ function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: 
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (source) => ... -> @linkSetLines$arrow0
+function map<string, string, (name) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.24.addDirectoryLines$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: addDirectoryLines$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @addDirectoryLines$arrow0
 function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.underRoot$arrow0
@@ -6431,11 +6448,16 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
   callee +9:17 jfIsLdh -> @nish.jfIsLdh
   callee +14:10 jfIsHostLabel -> @nish.jfIsHostLabel
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfHostnameRange
+  calls: nish.jfHostnameRange nish.jfIsDigit nish.jfUnitAt
   stackSites=0 stackLocals=0
-  callee +0:51 jfHostnameRange -> @nish.jfHostnameRange
+  local +0:9 length: i32 (const)
+  callee +1:8 jfHostnameRange -> @nish.jfHostnameRange
+  local +6:7 i: i32 (let)
+  callee +7:19 jfIsDigit -> @nish.jfIsDigit
+  callee +7:29 jfUnitAt -> @nish.jfUnitAt
+  callee +10:19 jfUnitAt -> @nish.jfUnitAt
 function jfIsAtext(c: i32): boolean -> @nish.jfIsAtext
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c

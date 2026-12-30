@@ -3521,11 +3521,16 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
   callee +9:17 jfIsLdh -> @nish.jfIsLdh
   callee +14:10 jfIsHostLabel -> @nish.jfIsHostLabel
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfHostnameRange
+  calls: nish.jfHostnameRange nish.jfIsDigit nish.jfUnitAt
   stackSites=0 stackLocals=0
-  callee +0:51 jfHostnameRange -> @nish.jfHostnameRange
+  local +0:9 length: i32 (const)
+  callee +1:8 jfHostnameRange -> @nish.jfHostnameRange
+  local +6:7 i: i32 (let)
+  callee +7:19 jfIsDigit -> @nish.jfIsDigit
+  callee +7:29 jfUnitAt -> @nish.jfUnitAt
+  callee +10:19 jfUnitAt -> @nish.jfUnitAt
 function jfIsAtext(c: i32): boolean -> @nish.jfIsAtext
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
@@ -4820,7 +4825,7 @@ function crossesMemories(opts: Options): boolean -> @crossesMemories [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   calls: isFreestandingWasmBuild nish_arena_mark nish_arena_release nish_getenv nish_str_eq
-  pointer opts: size=296 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0
   stackSites=0 stackLocals=0
   local +0:9 flag: string | null (const)
   callee +4:10 isFreestandingWasmBuild -> @isFreestandingWasmBuild
@@ -4828,14 +4833,14 @@ function crossesPage(opts: Options): boolean -> @crossesPage [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesMemories
   calls: buildsPageModule crossesMemories
-  pointer opts: size=296 writesThrough=false captured=false passedTo=buildsPageModule#0 crossesMemories#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=buildsPageModule#0 crossesMemories#0
   stackSites=0 stackLocals=0
   callee +0:56 buildsPageModule -> @buildsPageModule
   callee +0:82 crossesMemories -> @crossesMemories
 function listedToPage(opts: Options, sig: FunctionSig): boolean -> @listedToPage
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: privateAbi
-  pointer opts: size=296 writesThrough=false captured=false passedTo=privateAbi#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=privateAbi#0
   pointer sig: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:21 privateAbi -> @privateAbi
@@ -4843,7 +4848,7 @@ function bridgesPage(table: TypeTable, opts: Options, sig: FunctionSig): boolean
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: listedToPage wasmCarries
   pointer table: size=256 writesThrough=true captured=true passedTo=wasmCarries#0
-  pointer opts: size=296 writesThrough=false captured=false passedTo=listedToPage#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=listedToPage#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=listedToPage#1 wasmCarries#1
   stackSites=0 stackLocals=0
   callee +0:3 listedToPage -> @listedToPage
@@ -4856,7 +4861,7 @@ function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable
   pointer this: size=488 writesThrough=true captured=false
   pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=256 writesThrough=true captured=true passedTo=DebugInfo.constructor#3
-  pointer opts: size=296 writesThrough=true captured=true passedTo=callsWasmC#0 isWasmBuild#0 isWasmBuild#0 isWasmBuild#0
+  pointer opts: size=304 writesThrough=true captured=true passedTo=callsWasmC#0 isWasmBuild#0 isWasmBuild#0 isWasmBuild#0
   pointer runtime: size=16 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true
   pointer libraries: size=0 writesThrough=false captured=false
@@ -6561,7 +6566,7 @@ function emitProgram(unit: AnalysisUnit, table: TypeTable, opts: Options, runtim
   calls: Emitter.constructor Emitter.emitModule nish_alloc_struct
   pointer unit: size=24 writesThrough=false captured=false passedTo=Emitter.constructor#1
   pointer table: size=256 writesThrough=true captured=true passedTo=Emitter.constructor#2
-  pointer opts: size=296 writesThrough=true captured=true passedTo=Emitter.constructor#3
+  pointer opts: size=304 writesThrough=true captured=true passedTo=Emitter.constructor#3
   pointer runtime: size=16 writesThrough=true captured=true passedTo=Emitter.constructor#4
   pointer facts: size=24 writesThrough=true captured=true passedTo=Emitter.constructor#5
   pointer libraries: size=0 writesThrough=false captured=false passedTo=Emitter.constructor#6
@@ -6623,7 +6628,7 @@ function (sig) => ...(sig: FunctionSig, opts: Options, table: TypeTable): boolea
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: listedToPage takesRange
   pointer sig: size=352 writesThrough=false captured=false passedTo=listedToPage#1 takesRange#1
-  pointer opts: size=296 writesThrough=false captured=false passedTo=listedToPage#0
+  pointer opts: size=304 writesThrough=false captured=false passedTo=listedToPage#0
   pointer table: size=256 writesThrough=false captured=false passedTo=takesRange#0
   stackSites=0 stackLocals=0
   callee +0:49 listedToPage -> @listedToPage

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 85446a8960d94022de002a2c18f5ea5b37f696b8abf2924c7c226a41736d9970
+// vector-contract-sha256: 84a137689e4537f8e5b27a5e51e7f590abffc60eac001b5dd952235de41717fd
 
 import { Suite } from "nish/testing";
 import { sha1 } from "nish/crypto/sha1";
@@ -29,6 +29,18 @@ const unhex = (hex: string): u8[] => {
   const n: i32 = toI32(hex.length);
   for (let i: i32 = 0; i < n - 1; i += 2) {
     out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
+  }
+  return out;
+};
+
+/** The bytes a lowercase hex run spells, n times over. */
+const repeatHex = (hex: string, n: i32): u8[] => {
+  const one: u8[] = unhex(hex);
+  const out: u8[] = [];
+  for (let k: i32 = 0; k < n; k++) {
+    for (const b of one) {
+      out.push(b);
+    }
   }
   return out;
 };
@@ -111,6 +123,25 @@ const clause_SHA_1_1 = (t: Suite): boolean => t.eqStr("[SHA-1-1] RFC 6234 §8.5:
  *   with some other character system.
  */
 const clause_SHA_1_2 = (t: Suite): boolean => t.eqStr("[SHA-1-2] RFC 6234 §8.5: SHA-1 test 2, the two-block string (R-SHA1-OUT, R-DRIVER, R-ASCII)", hexOf(sha1(unhex("6162636462636465636465666465666765666768666768696768696a68696a6b696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071"))), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+
+/**
+ * RFC 6234 §8.5: SHA-1 test 3, one million "a"
+ *
+ * R-SHA1-OUT — RFC 6234 §8.2.1, DEFINITION:
+ *   The SHA-1 algorithm produces a 160-bit message digest for a * given data
+ *   stream that can serve as a means of providing a * "fingerprint" for a
+ *   message.
+ *
+ * R-DRIVER — RFC 6234 §8.5, DEFINITION:
+ *   The following code is a main program test driver to exercise the code in
+ *   sha1.c, sha224-256.c, sha384-512.c, hmac.c, and hkdf.c.
+ *
+ * R-ASCII — RFC 6234 §8.5, DEFINITION:
+ *   Note that the tests assume that character values are as in [US-ASCII]
+ *   and a run time check warns if the code appears to have been compiled
+ *   with some other character system.
+ */
+const clause_SHA_1_3 = (t: Suite): boolean => t.eqStr("[SHA-1-3] RFC 6234 §8.5: SHA-1 test 3, one million \"a\" (R-SHA1-OUT, R-DRIVER, R-ASCII)", hexOf(sha1(repeatHex("61", 1000000))), "34aa973cd4c4daa4f61eeb2bdbad27316534016f");
 
 /**
  * RFC 6234 §8.5: SHA-1 test 4, 640 bytes, ten copies of a 64-byte string
@@ -315,6 +346,7 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_SHA_1_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SHA_1_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_8(t) ? "1" : "0"}`;

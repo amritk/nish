@@ -26,21 +26,26 @@
  * state, the keystream block, the Poly1305 one-time key, its `r` and the
  * accumulator, and on open the tag computed for comparison — is zeroed with
  * `wipe`'s volatile stores before the call returns, on the refusal path too,
- * so that no optimiser can drop the zeroing of an array about to die. The
- * caller's own key, and the words the rounds keep in registers, are not this
- * module's to reach.
+ * so that no optimiser can drop the zeroing of an array about to die. Not
+ * wiped here: the caller's own key, and any word of the rounds or of Poly1305
+ * that the compiler keeps in a register or spills to the stack.
  *
- * **Poly1305** keeps its accumulator and its key `r` as five limbs of 26 bits
- * each in `u64`, so limb `i` holds bits `26i` to `26i + 25` of a 130-bit
- * number. RFC 8439 §3 asks for constant-time arithmetic without saying how;
- * 26-bit limbs are the common idea for 64-bit multiplies, and they are what
- * makes the arithmetic fit: a limb product is below 2^56, five of them sum
- * below 2^58, and 2^130 = 5 (mod p) folds the top of a product back into the
- * bottom as a multiply by five.
+ * **Poly1305** has two representations of its accumulator and its key `r`, and
+ * `mulHighIsNative()`, a constant, picks one per target. RFC 8439 §3 asks for
+ * constant-time arithmetic without saying how; both fold the top of a product
+ * back into the bottom as a multiply by five, since 2^130 = 5 (mod p).
  *
- *  `poly1305Block` says why each sum fits. The reduction is by carries and
- *  masks, and the final reduction into `[0, p)` picks between `h` and `h - p`
- *  with `ctSelect` on a mask made from a borrow, never with a comparison.
+ *  - Where the full 64 by 64 multiply is one instruction (x86-64, aarch64), the
+ *    accumulator is two whole 64-bit words and the few bits above them, and a
+ *    block takes four full products. `poly1305Blocks64` says why it fits.
+ *  - Elsewhere (wasm32, Node) it is five limbs of 26 bits each in `u64`, so limb
+ *    `i` holds bits `26i` to `26i + 25`: a limb product is below 2^56 and five
+ *    of them sum below 2^58, with no high half to ask for. `poly1305Block` says
+ *    why each sum fits.
+ *
+ *  Both reduce by carries and masks, and the final reduction into `[0, p)`
+ *  picks between `h` and `h - p` with `ctSelect` on a mask made from a carry or
+ *  a borrow, never with a branch.
  *
  * **Constant time.** Nothing branches on, or indexes by, a key, a keystream
  * word, the accumulator or a tag. Every `if` and every loop bound is on a
@@ -50,14 +55,13 @@
  * decrypts anything, and a mismatch is decided on that one word.
  *
  *  Verified by disassembly (`tests/cases/ct_asm_chacha20poly1305`, read by
- *  `tests/ct-asm.js` for x86-64 and aarch64): the key clamp, one Poly1305 block
- *  (the load, the multiply and the partial reduction), the final reduction and
- *  the addition of `s`, and the tag compare, each straight-line with no
- *  secret-addressed load. The fixture holds copies of those four functions,
- *  because the check reads one compiled module;
- *  `tests/link/crypto_chacha20poly1305` holds the copies to these originals. The
- *  ChaCha20 rounds and the loops that drive both halves are discipline, not
- *  proof: the check refuses a loop's own back-edge, so it cannot read them.
+ *  `tests/ct-asm.js` for x86-64 and aarch64): the key clamp, the block (the
+ *  load, the multiply and the partial reduction) and the final reduction with
+ *  the addition of `s`, each for both representations, and the tag compare,
+ *  with no secret branch and no secret-addressed load. The fixture holds copies
+ *  of those functions, because the check reads one compiled module;
+ *  `tests/link/crypto_chacha20poly1305` holds the copies to these originals, and
+ *  runs both representations natively and on wasm32.
  *
  * Private names carry the `chacha20` / `poly1305` prefix because a `std/`
  * module's private functions share the importing program's flat symbol
@@ -601,6 +605,168 @@ const poly1305Finish = (h: u64[], key: u8[], tag: u8[]): void => {
 }
 
 /**
+ * `poly1305Clamp` for the 64-bit limbs: `r[0]` and `r[1]` are the two halves
+ * of the clamped `r`, and `r[2]` is `r[1] * 5 / 4`, which is what `r[1]` times
+ * 2^128 comes back as (mod p). It is exact because the clamp clears the
+ * bottom two bits of `r[1]`.
+ *
+ * The length guards here, in `poly1305Blocks64` and in `poly1305Finish64`
+ * never fire: they are what lets the range prover discharge every index.
+ */
+const poly1305Clamp64 = (key: u8[], r: u64[]): void => {
+  if (toI32(r.length) < 3) {
+    return
+  }
+  const hi: u64 = poly1305Le64(key, 8) & ((toU64(0x0ffffffc) << 32) | 0x0ffffffc)
+  r[0] = poly1305Le64(key, 0) & ((toU64(0x0ffffffc) << 32) | 0x0fffffff)
+  r[1] = hi
+  r[2] = hi + (hi >>> 2)
+}
+
+/**
+ * The 64-bit-limb path of `poly1305Blocks`: `h` is `h[0]` and `h[1]`, whole
+ * 64-bit words, and `h[2]`, the few bits from 2^128 up. `high` is 1 for a
+ * block with its bit at 2^128 and 0 for one without. Each step multiplies by
+ * the two halves of `r` with four full products, so it is taken only where
+ * `mulHigh` is one instruction.
+ *
+ * **Carries.** `u64` wraps, so a sum lost a carry exactly when it is below
+ * what was just added, and each `k`, `c` is that compare as a 0 or 1: a flag
+ * the target adds, never a branch.
+ *
+ * **Why the rest fits.** `h2` is at most 4 on entry, since each step leaves
+ * two bits and a carry, and at most 6 with the block in: `k0` reaches `k1`
+ * only by turning `h1` into 0, and then `k2` is 0. `r0` and `r1` are below
+ * 2^60 and `s1` below 1.25 * 2^60. So `e0` is at most 2.25 * 2^60, `e1` at
+ * most 9.75 * 2^60, `d2` at most 2^63, and `fold`, five quarters of `d2`,
+ * below 2^64.
+ */
+const poly1305Blocks64 = (h: u64[], r: u64[], m: u8[], end: i32, high: u64): void => {
+  if (toI32(h.length) < 3 || toI32(r.length) < 3) {
+    return
+  }
+  const [r0, r1, s1] = r
+  let h0: u64 = h[0]
+  let h1: u64 = h[1]
+  let h2: u64 = h[2]
+  for (let at: i32 = 0; at < end; at += 16) {
+    const lo: u64 = poly1305Le64(m, at)
+    const hi: u64 = poly1305Le64(m, at + 8)
+    h0 = h0 + lo
+    const k0: u64 = h0 < lo ? 1 : 0
+    h1 = h1 + k0
+    const k1: u64 = h1 < k0 ? 1 : 0
+    h1 = h1 + hi
+    const k2: u64 = h1 < hi ? 1 : 0
+    h2 = h2 + k1 + k2 + high
+
+    // The product in three words, `d0`, `d1` and `d2`, with everything `r1`
+    // would put at 2^128 or above already folded back by `s1`.
+    const p0: u64 = h1 * s1
+    const d0: u64 = h0 * r0 + p0
+    const c0: u64 = d0 < p0 ? 1 : 0
+    const e0: u64 = mulHigh(h0, r0) + mulHigh(h1, s1) + c0
+    const p1: u64 = h1 * r0
+    const t1: u64 = h0 * r1 + p1
+    const c1: u64 = t1 < p1 ? 1 : 0
+    const e1: u64 = h2 * s1 + e0
+    const d1: u64 = t1 + e1
+    const c2: u64 = d1 < e1 ? 1 : 0
+    const d2: u64 = h2 * r0 + mulHigh(h0, r1) + mulHigh(h1, r0) + c1 + c2
+
+    // The bits from 2^130 up come back in at the bottom times five.
+    const fold: u64 = (d2 >>> 2) * 5
+    h0 = d0 + fold
+    const c3: u64 = h0 < fold ? 1 : 0
+    h1 = d1 + c3
+    const c4: u64 = h1 < c3 ? 1 : 0
+    h2 = (d2 & 3) + c4
+  }
+  h[0] = h0
+  h[1] = h1
+  h[2] = h2
+}
+
+/**
+ * `poly1305Finish` for the 64-bit limbs. `h` is at most 2^130 + 2^128 - 1, so
+ * one subtraction of `p` reduces it: `g = h + 5` reaches 2^130 exactly when
+ * `h >= p`, and then its low 128 bits are those of `h - p`. That bit becomes
+ * the mask `ctSelect` picks by, and `s` is added modulo 2^128.
+ */
+const poly1305Finish64 = (h: u64[], key: u8[], tag: u8[]): void => {
+  if (toI32(h.length) < 3 || toI32(tag.length) < 16) {
+    return
+  }
+  const [h0, h1] = h
+  const g0: u64 = h0 + 5
+  const c0: u64 = g0 < 5 ? 1 : 0
+  const g1: u64 = h1 + c0
+  const c1: u64 = g1 < c0 ? 1 : 0
+  const keep: u64 = toU64(0) - ((h[2] + c1) >>> 2)
+
+  const s0: u64 = poly1305Le64(key, 16)
+  const f0: u64 = ctSelect(keep, g0, h0) + s0
+  const c2: u64 = f0 < s0 ? 1 : 0
+  const f1: u64 = ctSelect(keep, g1, h1) + poly1305Le64(key, 24) + c2
+  for (let i: i32 = 0; i < 8; i++) {
+    tag[i] = toU8(f0 >>> toU64(8 * i))
+    tag[8 + i] = toU8(f1 >>> toU64(8 * i))
+  }
+}
+
+/** The clamped `r` of a one-time key, in the limbs this target's `poly1305Blocks` reads. */
+const poly1305Key = (key: u8[], r: u64[]): void => {
+  if (mulHighIsNative()) {
+    poly1305Clamp64(key, r)
+  } else {
+    poly1305Clamp(key, r)
+  }
+}
+
+/** Feeds the 16-byte blocks of `m` before `end` to the accumulator `h`, on 26-bit limbs. */
+const poly1305Blocks26 = (h: u64[], r: u64[], m: u8[], end: i32): void => {
+  for (let at: i32 = 0; at < end; at += 16) {
+    poly1305Block(h, r, m, at, toU64(POLY1305_HIGH_BIT))
+  }
+}
+
+/**
+ * Feeds the whole 16-byte blocks of `m` before `end`, a multiple of 16 the
+ * caller keeps inside `m`, to the accumulator `h`. `mulHighIsNative()` is a
+ * constant, so a target keeps one representation of `h` and `r` and the other
+ * is deleted.
+ */
+const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
+  if (mulHighIsNative()) {
+    poly1305Blocks64(h, r, m, end, 1)
+  } else {
+    poly1305Blocks26(h, r, m, end)
+  }
+}
+
+/**
+ * Feeds the one block in the 16 bytes of `m` to `h`, with its bit at 2^128
+ * when `whole`. Apart from `poly1305Blocks` so that on the 26-bit limbs a
+ * lone block is one direct call, with no loop around it.
+ */
+const poly1305One = (h: u64[], r: u64[], m: u8[], whole: boolean): void => {
+  if (mulHighIsNative()) {
+    poly1305Blocks64(h, r, m, 16, whole ? 1 : 0)
+  } else {
+    poly1305Block(h, r, m, 0, whole ? toU64(POLY1305_HIGH_BIT) : 0)
+  }
+}
+
+/** The tag of the accumulator `poly1305Blocks` left in `h`, into the 16 bytes of `tag`. */
+const poly1305Tag = (h: u64[], key: u8[], tag: u8[]): void => {
+  if (mulHighIsNative()) {
+    poly1305Finish64(h, key, tag)
+  } else {
+    poly1305Finish(h, key, tag)
+  }
+}
+
+/**
  * Feeds the first `len` bytes of `buf` to the accumulator `h`, sixteen at
  * a time. A short last block is padded one of two ways: `zeroPad` is the
  * AEAD's (RFC 8439 §2.8, zeros up to 16 bytes and the block counted as whole),
@@ -610,9 +776,7 @@ const poly1305Finish = (h: u64[], key: u8[], tag: u8[]): void => {
 const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolean): void => {
   const whole: i32 = (len >> 4) & 0x7ffffff
   const end: i32 = 16 * whole
-  for (let off: i32 = 0; off < end; off += 16) {
-    poly1305Block(h, r, buf, off, toU64(POLY1305_HIGH_BIT))
-  }
+  poly1305Blocks(h, r, buf, end)
   const tail: i32 = len & 15
   if (tail > 0) {
     const last: u8[] = new Array<u8>(16)
@@ -622,10 +786,10 @@ const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolea
       k = k + 1
     }
     if (zeroPad) {
-      poly1305Block(h, r, last, 0, toU64(POLY1305_HIGH_BIT))
+      poly1305One(h, r, last, true)
     } else {
       last[tail] = 1
-      poly1305Block(h, r, last, 0, 0)
+      poly1305One(h, r, last, false)
     }
   }
 }
@@ -648,12 +812,12 @@ export const poly1305 = (key: u8[], msg: u8[]): u8[] | null => {
   const entered: boolean = ditEnter()
   const h: u64[] = new Array<u64>(5)
   const r: u64[] = new Array<u64>(5)
-  poly1305Clamp(key, r)
+  poly1305Key(key, r)
   poly1305Absorb(h, r, msg, toI32(msg.length), false)
   // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
-  // `poly1305Finish`'s stores in range.
+  // the stores of both of `poly1305Tag`'s finishes in range.
   const tag: u8[] = new Array<u8>(16)
-  poly1305Finish(h, key, tag)
+  poly1305Tag(h, key, tag)
   wipe(h)
   wipe(r)
   ditLeave(entered)
@@ -693,7 +857,7 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
   const aadLen: i32 = toI32(aad.length)
   const h: u64[] = new Array<u64>(5)
   const r: u64[] = new Array<u64>(5)
-  poly1305Clamp(polyKey, r)
+  poly1305Key(polyKey, r)
   poly1305Absorb(h, r, aad, aadLen, true)
   poly1305Absorb(h, r, ct, len, true)
   const lengths: u8[] = new Array<u8>(16)
@@ -701,11 +865,11 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
     lengths[i] = toU8(aadLen >>> (8 * i))
     lengths[8 + i] = toU8(len >>> (8 * i))
   }
-  poly1305Block(h, r, lengths, 0, toU64(POLY1305_HIGH_BIT))
+  poly1305One(h, r, lengths, true)
   // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
-  // `poly1305Finish`'s stores in range.
+  // the stores of both of `poly1305Tag`'s finishes in range.
   const tag: u8[] = new Array<u8>(16)
-  poly1305Finish(h, polyKey, tag)
+  poly1305Tag(h, polyKey, tag)
   wipe(h)
   wipe(r)
   return tag

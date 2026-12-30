@@ -1148,6 +1148,10 @@ const STD_COUNTED = [
     name: "sound-foley",
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
+  {
+    name: "sound-guns",
+    what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",
@@ -1291,6 +1295,10 @@ const STD_COUNTED = [
   {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
   },
   {
     name: "std-ui-node",

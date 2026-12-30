@@ -24,6 +24,7 @@ const calling = [
   "tests/link/std_postgres_batch_pending_panic/main.ts",
   "tests/link/std_postgres_batch_row_pending_panic/main.ts",
   "tests/link/std_postgres_batch_scale/main.ts",
+  "tests/link/std_postgres_batch_sizing/main.ts",
   "tests/link/std_postgres_batch_unsorted/main.ts",
   "tests/link/std_postgres_binary_array_element_panic/main.ts",
   "tests/link/std_postgres_binary_array_int_none_panic/main.ts",
