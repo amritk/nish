@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 310b1b32f4ba7e50398ecd8a175e36d7d0ebd9988b2110ca17e6774951d6e5f2
+// vector-contract-sha256: 0c30157717e82300258206e938f2d5e71456cc78b787d3d45a46bfd9ed57a947
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -38,14 +38,14 @@ const clause_M_PLAIN = (t: Suite): boolean => t.eqBool("[M-PLAIN] a dot string o
 const clause_M_DOTS = (t: Suite): boolean => t.eqBool("[M-DOTS] three atoms (R-DOT-ATOM)", isEmail("joe.q.smith@example.com"), true);
 
 /**
- * the marks an atom may hold
+ * the marks an atom may hold, but for the backtick and the bar
  *
  * R-ATEXT — RFC 5322 §3.2.3, DEFINITION:
  *   atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters
  *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
  *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
-const clause_M_ATEXT = (t: Suite): boolean => t.eqBool("[M-ATEXT] the marks an atom may hold (R-ATEXT)", isEmail("!#$%&'*+-/=?^_{}~@example.com"), true);
+const clause_M_ATEXT = (t: Suite): boolean => t.eqBool("[M-ATEXT] the marks an atom may hold, but for the backtick and the bar (R-ATEXT)", isEmail("!#$%&'*+-/=?^_{}~@example.com"), true);
 
 /**
  * the first and last letters and digits
@@ -841,8 +841,12 @@ const clause_M4_Q_WRAP = (t: Suite): boolean => t.eqBool("[M4-Q-WRAP] a part tha
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M4_Q_LEAD_FIRST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-FIRST] a leading zero in the first part (R-LITERALS)", isEmail("joe@[01.2.3.4]"), false);
+const clause_M4_Q_LEAD_FIRST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-FIRST] a leading zero in the first part (R-LITERALS, R-ZERO)", isEmail("joe@[01.2.3.4]"), false);
 
 /**
  * a leading zero in the last part
@@ -851,8 +855,12 @@ const clause_M4_Q_LEAD_FIRST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-FIRST
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M4_Q_LEAD_LAST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-LAST] a leading zero in the last part (R-LITERALS)", isEmail("joe@[1.2.3.04]"), false);
+const clause_M4_Q_LEAD_LAST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-LAST] a leading zero in the last part (R-LITERALS, R-ZERO)", isEmail("joe@[1.2.3.04]"), false);
 
 /**
  * a leading zero before two digits
@@ -861,8 +869,12 @@ const clause_M4_Q_LEAD_LAST = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-LAST] 
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M4_Q_LEAD_THREE = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-THREE] a leading zero before two digits (R-LITERALS)", isEmail("joe@[1.2.034.4]"), false);
+const clause_M4_Q_LEAD_THREE = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-THREE] a leading zero before two digits (R-LITERALS, R-ZERO)", isEmail("joe@[1.2.034.4]"), false);
 
 /**
  * two zeros
@@ -871,8 +883,12 @@ const clause_M4_Q_LEAD_THREE = (t: Suite): boolean => t.eqBool("[M4-Q-LEAD-THREE
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M4_Q_ZERO_ZERO = (t: Suite): boolean => t.eqBool("[M4-Q-ZERO-ZERO] two zeros (R-LITERALS)", isEmail("joe@[1.00.3.4]"), false);
+const clause_M4_Q_ZERO_ZERO = (t: Suite): boolean => t.eqBool("[M4-Q-ZERO-ZERO] two zeros (R-LITERALS, R-ZERO)", isEmail("joe@[1.00.3.4]"), false);
 
 /**
  * three parts
@@ -1541,8 +1557,12 @@ const clause_M6_A_QUAD_FIVE_BYTES = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M6_A_QUAD_ZERO = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-ZERO] a leading zero in a decimal byte (R-LITERALS)", isEmail("joe@[IPv6:::01.2.3.4]"), false);
+const clause_M6_A_QUAD_ZERO = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-ZERO] a leading zero in a decimal byte (R-LITERALS, R-ZERO)", isEmail("joe@[IPv6:::01.2.3.4]"), false);
 
 /**
  * a leading zero in the last decimal byte
@@ -1551,8 +1571,12 @@ const clause_M6_A_QUAD_ZERO = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-ZERO] 
  *   isEmail MUST answer false when a domain literal holds none of these: an
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
+ *
+ * R-ZERO — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a number of an IPv4 address, alone or at
+ *   the end of an IPv6 address, has more than one digit and starts with 0.
  */
-const clause_M6_A_QUAD_ZERO_LAST = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-ZERO-LAST] a leading zero in the last decimal byte (R-LITERALS)", isEmail("joe@[IPv6:::1.2.3.04]"), false);
+const clause_M6_A_QUAD_ZERO_LAST = (t: Suite): boolean => t.eqBool("[M6-A-QUAD-ZERO-LAST] a leading zero in the last decimal byte (R-LITERALS, R-ZERO)", isEmail("joe@[IPv6:::1.2.3.04]"), false);
 
 /**
  * a hexadecimal digit in a decimal byte
@@ -1810,6 +1834,15 @@ const clause_MH_H_HYPHEN_FOURTH = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-
  *   name of letters, digits and hyphens, as isHostname reads one.
  */
 const clause_MH_H_63 = (t: Suite): boolean => t.eqBool("[MH-H-63] a label of 63 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"), true);
+
+/**
+ * a name of one label, of 63 characters
+ *
+ * R-HOST — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain that is no literal is not a host
+ *   name of letters, digits and hyphens, as isHostname reads one.
+ */
+const clause_MH_H_63_ONE = (t: Suite): boolean => t.eqBool("[MH-H-63-ONE] a name of one label, of 63 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), true);
 
 /**
  * a label of 64 characters
@@ -2140,6 +2173,60 @@ const clause_P_TAB = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-TAB] a tab is refused between quotes, with or without a backslash (R-NO-CFWS, R-NO-TAB) — 28 samples");
+};
+
+/**
+ * a folded line is refused between quotes, and so is a quoted CR or LF
+ *
+ * R-NO-CFWS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a comment or folding white space stands
+ *   anywhere in the string but for a space inside a quoted string.
+ *
+ * R-NO-OBS — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false for the obsolete forms, such as a quoted
+ *   string that is one of several words of a local part.
+ */
+const clause_P_FOLD = (t: Suite): boolean => {
+  const table_a: string[] = [
+    "2R3R",
+    "",
+    "a",
+    "CbwTTRM",
+    "MXMj7mxm",
+    "p0",
+    "OW0",
+    "2B",
+    "DtJROVg",
+    "0n",
+    "zm",
+    "1Rq9wb7W",
+    "nlD2IbEF",
+    "qu",
+    "DP4kT",
+    "yGkpfFd",
+    "bdET2",
+    "2IG6sgzp",
+    "V5GMJnG",
+    "zhCuyOm7",
+    "k3i7bZC0",
+    "xHH",
+    "vIhBn",
+    "18C8EV",
+    "exeLo0OP",
+    "EcNF",
+    "PFPe",
+    "5",
+    "xWNz",
+  ];
+  for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
+    const r_a: string = table_a[i];
+    const v_a: string = r_a;
+    const holds: boolean = (!isEmail(`${`${`${`${"\""}${v_a}`}${"\r\n "}`}${v_a}`}${"\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\r\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\n\"@example.com"}`));
+    if (!holds) {
+      return t.fail("[P-FOLD] a folded line is refused between quotes, and so is a quoted CR or LF (R-NO-CFWS, R-NO-OBS)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-FOLD] a folded line is refused between quotes, and so is a quoted CR or LF (R-NO-CFWS, R-NO-OBS) — 29 samples");
 };
 
 /**
@@ -3248,205 +3335,205 @@ const clause_P_BACKTICK = (t: Suite): boolean => {
  */
 const clause_P_CONTENT = (t: Suite): boolean => {
   const table_a: string[] = [
-    "A.(Z|>Z|'+Z_",
-    "^",
+    "@-'Z|>Z|&*Z^",
+    "Z",
     "z^",
-    "!_@/&~=?((:z_^(:/#/",
-    "?}Z/>:@,+A~.+~aa|<9a",
-    "z(!!",
-    "<{-(A}={!+(",
-    ",?_-#A|)09>{|9&^^^",
-    ",@+&{(9{!<_'",
-    "@;#Z,`@Z",
-    ":<<Z&a@>|*,",
-    "$z*+%",
-    "##!^9&%$@*-_'+9",
-    "|Z{//!;",
-    "Za$-*{*&",
-    ")A,#~!&!!`A_!$",
-    "_^^+A>|;A=>+$>^0%?_",
-    "@-9^,_$9~z~;/.:}#",
-    ",^Z-`{>'?",
-    "(_0?};;,!*@9,#(%",
-    "'{?%!)",
-    "?-,*",
-    "=~?&-Z~`",
-    "}*z$)@^=z=0?#",
-    "_(",
-    "@%;!?0)0,~>,~9",
-    "z>z$#aZ",
-    "#:A",
-    "$:z-;/&0-A%}z%",
-    ")'{(&Z&<}'{#Zz#`~",
-    "!(`'=*(:{{",
-    "-=9(*a|^~",
-    "+*/'@=+'(",
-    "=>`.",
-    "+#{_;.&#9A&&}z):=}",
-    "(';@+&!;`%%*A'*<A.",
-    ":/,&$}a",
-    ",++?;.a?@-/__Z^",
-    "_|-%~>9##",
+    "!^@.&~<?'':z_^':/\".",
+    "?}Z.=9@++A~-*~aa|;9a",
+    "z'!!",
+    "<{,(@|<{!*'",
+    ",?_,#A|(00>{|9%Z^Z",
+    ",?*%{'0{!<_&",
+    "@:\"Z+`@A",
+    "9<;Z%a?>{),",
+    "#z)*$",
+    "\"\"!^0%$#@),_&*0",
+    "|Z{//!:",
+    "Za#,){*%",
+    "(A+\"~!%!!`A_!#",
+    "_Z^*@>|;@<=*#=^0$?_",
+    "?-0^+_#9~a~;/.:}\"",
+    ",ZZ-`{>&?",
+    "'_0>};:+!)?9+\"'$",
+    "&{?$!(",
+    "?-+)",
+    "=~?%,Z~_",
+    "})z#)@^<z<0>\"",
+    "_'",
+    "?$;!>/(0+~=+~9",
+    "z>z#\"aZ",
+    "\":A",
+    "#9z,;/%/,A$}a$",
+    "(&{(%Z%;}&{\"Zz\"`~",
+    "!'_'=)'9{{",
+    ",<0()a|^~",
+    "**/&@=+&(",
+    "==`-",
+    "*\"{_;-%\"9A%&}z(9<}",
+    "'&;@*%!;`%$)@&)<A-",
+    ":.+%#}a",
+    ",**?:-a?@,.__ZZ",
+    "_|,$~>0\"\"",
     "z",
-    "=`#0,(`.Z&>)`;.%(z:",
+    "=`\"/+'`-A%>(`;-$(z9",
     "a|",
-    "{!??z@{%+|!",
-    "a<|/<^^>*%<%/|",
-    "~`~?`#a?/,_%~",
-    "='&^>~Z^+<,",
-    "A'!a}9-${&z@?-a9?#0+",
-    "<%#^%",
-    "$A=$0",
-    "^!:#.A",
-    "z<#",
-    "=A|@$'99>z(`",
-    "<_~+;A={(=^^A&'?|",
-    "&#;(}-0~?#@^++{.&/",
-    "|)9a;&`+@^?*<!_<",
-    "(?_((A&?$`%_(",
-    "#^~A_a#((.}<)",
-    "*)A`?}%('.?.?,#>#",
-    "*A}",
-    ")9)<%=$",
-    "$-!%@@^",
-    "'",
-    ">*?^+*)>=|?'&",
-    "^^;a&^'A,9#.}:.;|z0",
-    "=$|;'-._'*?/=Z",
-    "*&});&_`-<;{/",
+    "{!??z?{$*|!",
+    "a;|/;^^>)%;$.{",
+    "~`~?`\"a>.+_%~",
+    "=&%^>~A^*;+",
+    "@&!a}9,#{%z@>-a9?\"0*",
+    ";$\"^$",
+    "$A<#/",
+    "Z!:\"-A",
+    "z<\"",
+    "=@|@#&00=a'`",
+    ";_~*:A={'=^^@%&?{",
+    "%\";'},/}?\"@^+*{-%/",
+    "|(0a:%`*?^?)<!_<",
+    "(?_''A%?#_$^(",
+    "\"^~A_a#('-};(",
+    "))A`?}$'&-?.>+\"=\"",
+    ")A}",
+    "(9)<$=#",
+    "#-!$?@Z",
+    "&",
+    "=)>^*)(>={?&%",
+    "ZZ:a&^&A,0\".}9-;|z/",
+    "=#|:&--_&*>/<Z",
+    ")%}(;%_`,<:{/",
     "=*",
-    "';|a-#}__,",
-    "~~~(<^=^+(')=#@",
-    "z+!!/;=*$z*~0",
-    "|$;%}}",
+    "&;|`,\"}__+",
+    "~~~'<Z=Z*'&(=\"@",
+    "z+!!.;<)#z)~/",
+    "|#;%}}",
     "A:!9A",
     "<!:_",
-    ">9z0A9,!*?{a&0",
-    "*.(|9#<$",
-    "@(;0(",
-    "($+z9$|",
-    "@^9'{:/a<$*<$",
+    ">0z0@9+!)>{`%/",
+    ")-(|9\"<#",
+    "@';/(",
+    "'#*z0#|",
+    "?^0&{:.a<#);#",
     ">.}",
-    "(=/9'%^",
-    ",#}%='/Z;z_~^##",
-    "$.%;a$<0-:<#%z@`;)",
-    "^/",
-    ",{${*+|A<==:#`>%",
-    "`0#>>}.*`>;@'#z!,0",
+    "'=/0&$^",
+    ",\"|$=&.A;z_~Z\"\"",
+    "#.$;a#<0-:;\"$z@`:(",
+    "^.",
+    "+{${**|A<<<9\"`=$",
+    "`/#>>}.*`>;@&\"z!,/",
     "#Z|",
-    "@^<<$&#'}(*}|^@>>~Z=",
-    "/<'Z0%>?:0>=^)z<0&",
-    "9<=`=+{Z#9=~:&z",
-    "~.,`%,`=0`}`{'({_,",
-    "^%:",
-    "^a,->'&#,@&`-)=a)+<",
-    "-?;'~",
-    "+?~^_~}Z&__0(.|_^..}",
-    ".9(%_+>'Z??~0_/z",
-    "(0?*'",
-    "=>?+.`&#}.,!'=",
-    "`${&.>{|A&.'?>/%-#",
-    "%./>'^>",
+    "@^<;#%\"&}()}|^@>=~Z=",
+    ".;&Z/$=>:/>=^(z;/%",
+    "0;=`=*{Z\"9=~9&z",
+    "~-+`%+`</`}`{''z_+",
+    "^$9",
+    "^a+,>&%\"+@%_,(=a)*<",
+    ",?;&~",
+    "+>~^_~}Z%__/'.|_^.-}",
+    ".0'$_*>&Z??~/^.z",
+    "(0?)'",
+    "<=>*._%\"}-+!'=",
+    "`#{%.>{|A%-&>>.$-\"",
+    "$-.='^>",
     "(",
-    "/Z~@>${{^*|&-=",
-    ",",
+    ".Z~@>#{{Z)|%-<",
+    "+",
     ";'`@",
-    ":{&{-(z",
-    ",>|&@{|0?;};/9a<a)+",
-    "^%!>#+",
-    "~0<&''/Z*.a;A|",
-    "#=/$9;?'",
-    "..:';=:#Z)=?|Aa|0`",
-    ")0'}:+",
-    "0:|a.%{0_#",
-    "|A/>^.)~#=%",
-    "__||@,~!=|<@:<%;",
-    "`|&-z-=`+-.*9A&%^",
-    "/;^$'?</${Z*^^",
-    "-~._^##)>*$A=>Z=-",
-    ",{,@a}{<<a!^9a.+!",
-    "`a##%9",
+    "9z%{-'z",
+    "+>|%@{|0?:}:/0a<`(*",
+    "^$!>\"*",
+    "~0<%&&.Z*-`:@|",
+    "\"=.#9;?&",
+    "..9&;=9\"Z(=?{Aa|0_",
+    "(0&}9*",
+    "09|`-${0^\"",
+    "{A/=^.(~\"<$",
+    "__||@+~!<|;@:<$:",
+    "_|%-z-=`*-.*9A%$^",
+    ".:^#&?;/#{A*Z^",
+    "-~._Z\"\"(>*#@==A<,",
+    ",{+@`}{<<a!^0a.+!",
+    "_a\"\"$0",
     ",!}",
-    "@+<=&_)+~.",
-    "A?:>>:?;&>{}<",
-    "9{*'z{z&~|$~%~9.},",
-    "Z,*",
-    "*=",
-    "=&0^`",
-    ",!*$!^}(>&=a?z(Z{`9",
-    "}-.0`$<:A-*9}A~!^>Z!",
-    "_%'Az-$`:09*><0$",
-    "%!,;!?|=Z^9+@%`9**!@",
-    "'>^z'}$a*#Z",
-    "^`|<!+$+`,",
-    "^+-^9!$",
-    "@;(?&0>-",
-    "(-Za%.0*Z/|,",
-    "9(9-)z",
-    "~}>`:z,?%/.(`~,*",
-    "`>%a<=}$>')",
+    "?*;=%_)+~.",
+    "A?9>=9>;%>{};",
+    "9{)&z{z%~|$~$~9.}+",
+    "Z+)",
+    ")<",
+    "=%/Z`",
+    "+!*$!^}'=&<`>z'A{`9",
+    "},-0_$<:A,*9}@~!^>Z!",
+    "_$&@z,#`:00)=;/#",
+    "$!+;!>|<A^9+@$`9))!?",
+    "'>Zz&}#a)\"A",
+    "^`|<\"+#*`+",
+    "Z*,^0!#",
+    "@;(>%/=,",
+    "',Za$-/*Z.|+",
+    "0'0,(z",
+    "~}>`9z+>$.-'`~+)",
+    "`=$a<=}#=&(",
     "=@",
-    "z|0{&:*&+",
-    "A%:-#A",
-    "=z<@@??(zZA9}:+09~",
-    "=(^.*+z;,%/&A,;!{9",
-    "<(;:)(+A0%_9!)",
-    "~&*:@>$+?;~=)Z0|^#^,",
-    "%:&{(=^:,'",
+    "z|0{%9*%+",
+    "A$:-\"A",
+    "<a<@@??(zZA0}9+/0~",
+    "=(^.)*z:,$/&@,:!{9",
+    "<';:('*@0$_9!(",
+    "~&)9?=#+?:~<(A/|^\"Z,",
+    "$:%z(<^:+&",
     "@}",
-    ",}z$)./~.@~{_'A~",
-    "_<;-$A=}}#Z(9,(`a=",
-    "Z|$|zz|`/~}%~z?",
-    "'`&'$a$A<_=./-|;,",
-    "@&#/%",
-    "=Z/%~.{{+<),?@0@!.a%",
-    "$-~)-;%>,*!:",
-    "<^",
-    "$z;{!'!')^aAZ",
-    "!#^+$|=^",
-    "*`&a+@_'+_/@9*_*=*/z",
-    "/'!<;{#^+^`=+z",
-    "*)|`^#{^z@",
-    "%A-~|:`",
+    "+}z#(-.~.@~z_&@~",
+    "^<:,#@=}}\"Z'0+'_a<",
+    "Z|#|zz{_.~}$~z>",
+    "&`%&#a#A<_=-.,|:,",
+    "@%\".$",
+    "=A.$~.{z*<(,?@0@\"-a$",
+    "$,~(,;$>+*!9",
+    "<Z",
+    "#z:{!&!&(Z`AZ",
+    "!\"^*#|<^",
+    ")_%a*@^&+_.?0)_)<).z",
+    "/&!<;z\"^+^_=*a",
+    "))|`^\"z^a@",
+    "$@-~|9`",
     "A|",
-    "`-#~*{%:&A}.`",
-    "a=9>{>",
-    "'<Z0{*,>Z:)'|)'{>^9_",
-    "z';&'$/$_{>@",
-    "+0-,/)'/$;;",
-    "%a:}90<@=#^>#0;zz|",
-    "#+/=?'$",
-    "~`!:_0(#=>`#",
-    "%{}<%=+<--",
-    "-_*-",
-    "-=!",
-    "+^/#+(<{<z>z/=}!'$",
-    ".`!",
+    "_-\"~){$9%A}-`",
+    "`<9={>",
+    "&<Z0{*,>Z9(&|(&{>^9_",
+    "z&:%&#/#_{>?",
+    "+0-,.(&.#;;",
+    "$a9}9/<@<\"^=\"0:zz|",
+    "\"*/=>&#",
+    "~`!:_0'\"<=_#",
+    "${};$=+;,-",
+    ",^*,",
+    ",=!",
+    "*Z.#*';{<z>z.=}!&#",
+    "._!",
     "a+",
-    "A)$&>{,^#",
-    "`Z%!9>)%&@`0{A",
-    "Z+@.}*a>.",
-    "%<&}>",
-    "{=Z$&}}%",
-    ":&?z0~=@_9.^;)$",
-    "++;!:>;&=*<?`",
-    ")z;#{.9:!-0Z'",
-    ">:_``A}_{=<;)`:",
-    "*<_",
-    ">_,->:$&_,,~0Z=;Z;~",
-    "'ZZ<}?(@?}!?9~(@",
-    "-(~",
-    "-%.$!",
-    "/+;;#>_%>{a9,;",
-    "@a>@",
-    ".0#+*)_!z&*#}+>)',(",
-    "$_%.z_?'^!,}$!*",
-    "(9&=-&",
-    "Z?:A~;/@",
+    "A(#%>{+Z\"",
+    "_Z$!0=($%?`/{A",
+    "Z+@.})a>-",
+    "%;%}>",
+    "{<Z#%}}$",
+    ":%>a/~=@_9-^;(#",
+    "**;!9>:%=*;>`",
+    ")z:\"{-99!,/Z&",
+    "=:__`@}_{<;:(`:",
+    ")<_",
+    ">_+,>9#%_+,~0Z=:A:~",
+    "&AA;|>'@?}!?0~'@",
+    ",'~",
+    ",$-#!",
+    "/*:;\">_$={a0+:",
+    "@a=@",
+    "-/\"*)(_!z%)\"}+>(&,'",
+    "#_$.z_?&^!+}#!*",
+    "'0%=,%",
+    "Z?9A~:.?",
     "_",
-    "'#'}{&z#A$0/}?*{",
-    ".0(+{,.~</!",
-    "@",
+    "'\"&}{%z\"A#/.}>){",
+    "-0'*{+.}</!",
+    "?",
     "``+",
   ];
   for (let i: i32 = 0; i < 200 && i < table_a.length; i += 1) {
@@ -3647,6 +3734,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_HYPHEN_THIRD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHEN_FOURTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_63(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_63_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_64(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_64_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_253(t) ? "1" : "0"}`;
@@ -3679,6 +3767,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_YN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_RESERVED_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAB(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_FOLD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ATOM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_NO_ATOM(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_QUOTED(t) ? "1" : "0"}`;

@@ -4,9 +4,8 @@
 
 The text is a JSON string. It prints whether the text is a host name of the
 spec's profile: the syntax of RFC 1123 §2.1, at most 253 characters, no label
-that IDNA reserves other than an `xn--` one. It stops with an error if Python's
-`idna` codec cannot carry an accepted text unchanged. It uses the standard
-library only and shares no code with std/json-format.ts.
+that IDNA reserves other than an `xn--` one. It uses the standard library only
+and shares no code with std/json-format.ts.
 """
 
 import json
@@ -28,11 +27,7 @@ def is_label(label):
 
 
 def is_hostname(text):
-    if len(text) > 253 or not all(is_label(label) for label in text.split(".")):
-        return False
-    if text.encode("idna") != text.encode("ascii"):
-        sys.exit(f"the idna codec changes {text!r}")
-    return True
+    return len(text) <= 253 and all(is_label(label) for label in text.split("."))
 
 
 def main():

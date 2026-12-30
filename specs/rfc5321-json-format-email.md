@@ -106,6 +106,11 @@ for can be too long for a path.
 > {{Section 4.5.3.1.2 of RFC5321}}
 {: #R-DOMAIN-LENGTH gi="blockquote"}
 
+The grammar admits a domain of one label, so isEmail answers true for
+`joe@localhost`. {{Section 2.3.5 of RFC5321}} forbids local nicknames and
+unqualified names in SMTP. That is a rule for the programs that
+send mail, and isEmail does not check it.
+
 # Address Literals
 
 > address-literal = "\[" ( IPv4-address-literal / IPv6-address-literal / General-address-literal ) "\]"
@@ -135,8 +140,8 @@ up in IANA's registry.
 
 # Narrower Than the Grammar {#narrower}
 
-isEmail MUST answer false when a number of an IPv4 address has more than one
-digit and starts with `0`.
+isEmail MUST answer false when a number of an IPv4 address, alone or at the end of
+an IPv6 address, has more than one digit and starts with `0`.
 {: #R-SNUM-ZERO}
 
 isEmail MUST answer false when an address literal starts with the tag `IPv6:`, in
@@ -155,6 +160,11 @@ not hold, and the third is the one `isHostname` has.
 ~~~ ts-property
 // P-TAB covers R-QTEXT, R-PAIR — a tab is refused between quotes, with or without a backslash
 forall (a: string /* 0..8 alpha digit */) => !isEmail("\"" + a + "\t" + a + "\"@example.com") && !isEmail("\"" + a + "\\\t" + a + "\"@example.com")
+~~~
+
+~~~ ts-property
+// P-FOLD covers R-QTEXT, R-PAIR — a folded line is refused between quotes, and so is a quoted CR or LF
+forall (a: string /* 0..8 alpha digit */) => !isEmail("\"" + a + "\r\n " + a + "\"@example.com") && !isEmail("\"" + a + "\\\r\"@example.com") && !isEmail("\"" + a + "\\\n\"@example.com")
 ~~~
 
 ~~~ ts-property
@@ -190,7 +200,7 @@ forall (a: string /* 1..4 "abcdef" */, b: string /* 1..1 "`" */) => !isEmail("jo
 ~~~ ts-property
 // P-CONTENT covers R-GENERAL — the content of a general literal is any printable character but a space, a bracket and a backslash
 // samples: 200
-forall (a: string /* 1..20 "!#$%&'()*+,-./09:;<=>?@AZ^_`az{|}~" */) => isEmail("joe@[tag:" + a + "]")
+forall (a: string /* 1..20 "!\"#$%&'()*+,-./09:;<=>?@AZ^_`az{|}~" */) => isEmail("joe@[tag:" + a + "]")
 ~~~
 
 # Test Vectors
@@ -199,7 +209,8 @@ The local part `"Joe\,Smith"` and the literal `[123.255.37.2]` are the ones RFC
 5321 prints. Every row's source is a reference written from the grammar, with
 Python's `ipaddress` for the addresses. The rows named `M4-`, `M6-` and `MH-` put
 the addresses and names of the other specs of this module in a mailbox. No row
-holds a control character but the tab: a contract cannot write one.
+holds a control character. The properties hold a tab, a CR and an LF, and a
+contract cannot write the others.
 
 The strings the table writes with an escape, each as it is on a line of its own:
 
@@ -231,7 +242,7 @@ joe@[tag:a\b]
 |----|------|----------|--------|--------|-------|
 | M-PLAIN | `isEmail("joe@example.com")` | `true` | R-LOCAL, R-MAILBOX, R-ANSWER | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@example.com"'` | a dot string of one atom |
 | M-DOTS | `isEmail("joe.q.smith@example.com")` | `true` | R-LOCAL-DOTS | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe.q.smith@example.com"'` | three atoms |
-| M-ATEXT | `isEmail("!#$%&'*+-/=?^_{}~@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"!#$%&\u0027*+-/=?^_{}~@example.com"'` | the marks an atom may hold |
+| M-ATEXT | `isEmail("!#$%&'*+-/=?^_{}~@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"!#$%&\u0027*+-/=?^_{}~@example.com"'` | the marks an atom may hold, but for the backtick and the bar |
 | M-EDGES | `isEmail("azAZ09@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"azAZ09@example.com"'` | the first and last letters and digits |
 | M-DOT-FIRST | `isEmail(".joe@example.com")` | `false` | R-LOCAL-DOTS | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '".joe@example.com"'` | a dot first |
 | M-DOT-LAST | `isEmail("joe.@example.com")` | `false` | R-LOCAL-DOTS | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe.@example.com"'` | a dot last |
@@ -384,8 +395,8 @@ joe@[tag:a\b]
 | M6-A-QUAD-256-FIRST | `isEmail("joe@[IPv6:::256.2.3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::256.2.3.4]"'` | the same in the first |
 | M6-A-QUAD-THREE | `isEmail("joe@[IPv6:::1.2.3]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3]"'` | three decimal bytes |
 | M6-A-QUAD-FIVE-BYTES | `isEmail("joe@[IPv6:::1.2.3.4.5]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.4.5]"'` | five decimal bytes |
-| M6-A-QUAD-ZERO | `isEmail("joe@[IPv6:::01.2.3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::01.2.3.4]"'` | a leading zero in a decimal byte |
-| M6-A-QUAD-ZERO-LAST | `isEmail("joe@[IPv6:::1.2.3.04]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.04]"'` | a leading zero in the last decimal byte |
+| M6-A-QUAD-ZERO | `isEmail("joe@[IPv6:::01.2.3.4]")` | `false` | R-V6, R-SNUM-ZERO | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::01.2.3.4]"'` | a leading zero in a decimal byte |
+| M6-A-QUAD-ZERO-LAST | `isEmail("joe@[IPv6:::1.2.3.04]")` | `false` | R-V6, R-SNUM-ZERO | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.04]"'` | a leading zero in the last decimal byte |
 | M6-A-QUAD-HEX | `isEmail("joe@[IPv6:::a.2.3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::a.2.3.4]"'` | a hexadecimal digit in a decimal byte |
 | M6-A-QUAD-DOTS | `isEmail("joe@[IPv6:::1..3.4]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1..3.4]"'` | an empty decimal byte |
 | M6-A-QUAD-LONG | `isEmail("joe@[IPv6:::1.2.3.1000]")` | `false` | R-V6 | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.1000]"'` | a decimal byte of four digits |
@@ -413,6 +424,7 @@ joe@[tag:a\b]
 | MH-H-HYPHEN-THIRD | `isEmail("joe@ab-c.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@ab-c.example"'` | a hyphen third alone |
 | MH-H-HYPHEN-FOURTH | `isEmail("joe@abc-d.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@abc-d.example"'` | a hyphen fourth alone |
 | MH-H-63 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 63 characters |
+| MH-H-63-ONE | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a name of one label, of 63 characters |
 | MH-H-64 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `false` | R-DOMAIN, R-HOST | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 64 characters |
 | MH-H-64-LAST | `isEmail("joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `false` | R-DOMAIN, R-HOST | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a last label of 64 characters |
 | MH-H-253 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'` | a name of 253 characters |

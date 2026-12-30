@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 0630b24d459a75bf91f0175690d7615053c37c7a5b7cdf231e44a42eb4824158
+// vector-contract-sha256: 2ffb8e13b79b5a58aac62b894edd0e72aa357187f08968ee321e5c408a5c1860
 
 import { Suite } from "nish/testing";
 import { isHostname } from "nish/json-format";
@@ -19,7 +19,8 @@ import { isHostname } from "nish/json-format";
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_DOMAIN = (t: Suite): boolean => t.eqBool("[H-DOMAIN] three labels (R-LIBERAL, R-ANSWER)", isHostname("www.example.com"), true);
 
@@ -28,7 +29,8 @@ const clause_H_DOMAIN = (t: Suite): boolean => t.eqBool("[H-DOMAIN] three labels
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_ONE = (t: Suite): boolean => t.eqBool("[H-ONE] one label (R-ANSWER)", isHostname("localhost"), true);
 
@@ -37,7 +39,8 @@ const clause_H_ONE = (t: Suite): boolean => t.eqBool("[H-ONE] one label (R-ANSWE
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_LETTER = (t: Suite): boolean => t.eqBool("[H-LETTER] one letter (R-ANSWER)", isHostname("a"), true);
 
@@ -46,7 +49,8 @@ const clause_H_LETTER = (t: Suite): boolean => t.eqBool("[H-LETTER] one letter (
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_UPPER = (t: Suite): boolean => t.eqBool("[H-UPPER] upper case (R-ANSWER)", isHostname("WWW.EXAMPLE.COM"), true);
 
@@ -76,7 +80,8 @@ const clause_H_DIGIT_LABEL = (t: Suite): boolean => t.eqBool("[H-DIGIT-LABEL] a 
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[H-DIGIT-LAST] a label that ends with a digit (R-ANSWER)", isHostname("example9"), true);
 
@@ -85,7 +90,8 @@ const clause_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[H-DIGIT-LAST] a la
  *
  * R-ANSWER — rfc1123-json-format-hostname §3, MUST:
  *   isHostname MUST answer true for labels of that syntax that start with a
- *   letter and are inside the limits below, in either case of the letters.
+ *   letter, are inside the limits of Section 4 and pass the rule of Section
+ *   5, in either case of the letters.
  */
 const clause_H_HYPHEN = (t: Suite): boolean => t.eqBool("[H-HYPHEN] hyphens inside labels (R-ANSWER)", isHostname("a-b.c-d-e.example"), true);
 
@@ -136,6 +142,14 @@ const clause_H_HYPHEN_FOURTH = (t: Suite): boolean => t.eqBool("[H-HYPHEN-FOURTH
  *   handle host names of up to 63 characters
  */
 const clause_H_63 = (t: Suite): boolean => t.eqBool("[H-63] a label of 63 characters (R-63)", isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"), true);
+
+/**
+ * a name of one label, of 63 characters
+ *
+ * R-63 — RFC 1123 §2, DEFINITION:
+ *   handle host names of up to 63 characters
+ */
+const clause_H_63_ONE = (t: Suite): boolean => t.eqBool("[H-63-ONE] a name of one label, of 63 characters (R-63)", isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), true);
 
 /**
  * a label of 64 characters
@@ -1363,6 +1377,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_H_HYPHEN_THIRD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_HYPHEN_FOURTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_63(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_H_63_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_64(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_64_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_H_253(t) ? "1" : "0"}`;

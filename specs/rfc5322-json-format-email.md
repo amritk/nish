@@ -118,14 +118,24 @@ letters, digits and hyphens, as `isHostname` reads one.
 {: #R-HOST}
 
 isEmail MUST answer false when a domain literal holds none of these: an IPv4
-address, `IPv6:` and an IPv6 address, or another tag, a colon and some `dtext`.
+address, `IPv6:` and an IPv6 address, or another tag, a colon and some `dtext`. A
+tag is letters, digits and hyphens, and ends in a letter or a digit.
 {: #R-LITERALS}
+
+isEmail MUST answer false when a number of an IPv4 address, alone or at the end of
+an IPv6 address, has more than one digit and starts with `0`.
+{: #R-ZERO}
 
 The IPv6 address is one RFC 4291 writes, so its `::` may stand for a single group.
 
 ~~~ ts-property
 // P-TAB covers R-NO-CFWS, R-NO-TAB — a tab is refused between quotes, with or without a backslash
 forall (a: string /* 0..8 alpha digit */) => !isEmail("\"" + a + "\t" + a + "\"@example.com") && !isEmail("\"" + a + "\\\t" + a + "\"@example.com")
+~~~
+
+~~~ ts-property
+// P-FOLD covers R-NO-CFWS, R-NO-OBS — a folded line is refused between quotes, and so is a quoted CR or LF
+forall (a: string /* 0..8 alpha digit */) => !isEmail("\"" + a + "\r\n " + a + "\"@example.com") && !isEmail("\"" + a + "\\\r\"@example.com") && !isEmail("\"" + a + "\\\n\"@example.com")
 ~~~
 
 ~~~ ts-property
@@ -161,7 +171,7 @@ forall (a: string /* 1..4 "abcdef" */, b: string /* 1..1 "`" */) => !isEmail("jo
 ~~~ ts-property
 // P-CONTENT covers R-LITERALS — the content of a general literal is any printable character but a space, a bracket and a backslash
 // samples: 200
-forall (a: string /* 1..20 "!#$%&'()*+,-./09:;<=>?@AZ^_`az{|}~" */) => isEmail("joe@[tag:" + a + "]")
+forall (a: string /* 1..20 "!\"#$%&'()*+,-./09:;<=>?@AZ^_`az{|}~" */) => isEmail("joe@[tag:" + a + "]")
 ~~~
 
 # Test Vectors
@@ -170,8 +180,9 @@ RFC 5322's examples of an `addr-spec` stand inside whole messages. Every row's
 source is a reference written from the grammar, which also checks that Python's
 `email.headerregistry` reads each accepted address as the same local part and
 domain. The rows named `M4-`, `M6-` and `MH-` put the addresses and names of the
-other specs of this module in an address. No row holds a control character but
-the tab: a contract cannot write one.
+other specs of this module in an address. No row holds a control character. The
+properties hold a tab, a CR and an LF, and a contract cannot write the others, so
+those the obsolete forms allow in a quoted string are not reached.
 
 The strings the table writes with an escape, each as it is on a line of its own:
 
@@ -203,7 +214,7 @@ joe@[tag:a\b]
 |----|------|----------|--------|--------|-------|
 | M-PLAIN | `isEmail("joe@example.com")` | `true` | R-ADDR-SPEC, R-ANSWER, R-LOCAL, R-DOMAIN | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@example.com"'` | a dot string of one atom |
 | M-DOTS | `isEmail("joe.q.smith@example.com")` | `true` | R-DOT-ATOM | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe.q.smith@example.com"'` | three atoms |
-| M-ATEXT | `isEmail("!#$%&'*+-/=?^_{}~@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"!#$%&\u0027*+-/=?^_{}~@example.com"'` | the marks an atom may hold |
+| M-ATEXT | `isEmail("!#$%&'*+-/=?^_{}~@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"!#$%&\u0027*+-/=?^_{}~@example.com"'` | the marks an atom may hold, but for the backtick and the bar |
 | M-EDGES | `isEmail("azAZ09@example.com")` | `true` | R-ATEXT | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"azAZ09@example.com"'` | the first and last letters and digits |
 | M-DOT-FIRST | `isEmail(".joe@example.com")` | `false` | R-DOT-ATOM | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '".joe@example.com"'` | a dot first |
 | M-DOT-LAST | `isEmail("joe.@example.com")` | `false` | R-DOT-ATOM | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe.@example.com"'` | a dot last |
@@ -286,10 +297,10 @@ joe@[tag:a\b]
 | M4-Q-FOUR-DIGITS | `isEmail("joe@[1.1000.0.1]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.1000.0.1]"'` | a part of four digits |
 | M4-Q-FOUR-LAST | `isEmail("joe@[1.0.0.1000]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.0.0.1000]"'` | a last part of four digits |
 | M4-Q-WRAP | `isEmail("joe@[1.4294967297.0.1]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.4294967297.0.1]"'` | a part that is 1 in 32 bits |
-| M4-Q-LEAD-FIRST | `isEmail("joe@[01.2.3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[01.2.3.4]"'` | a leading zero in the first part |
-| M4-Q-LEAD-LAST | `isEmail("joe@[1.2.3.04]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.3.04]"'` | a leading zero in the last part |
-| M4-Q-LEAD-THREE | `isEmail("joe@[1.2.034.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.034.4]"'` | a leading zero before two digits |
-| M4-Q-ZERO-ZERO | `isEmail("joe@[1.00.3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.00.3.4]"'` | two zeros |
+| M4-Q-LEAD-FIRST | `isEmail("joe@[01.2.3.4]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[01.2.3.4]"'` | a leading zero in the first part |
+| M4-Q-LEAD-LAST | `isEmail("joe@[1.2.3.04]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.3.04]"'` | a leading zero in the last part |
+| M4-Q-LEAD-THREE | `isEmail("joe@[1.2.034.4]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.034.4]"'` | a leading zero before two digits |
+| M4-Q-ZERO-ZERO | `isEmail("joe@[1.00.3.4]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.00.3.4]"'` | two zeros |
 | M4-Q-THREE | `isEmail("joe@[1.2.3]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.3]"'` | three parts |
 | M4-Q-FIVE | `isEmail("joe@[1.2.3.4.5]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[1.2.3.4.5]"'` | five parts |
 | M4-Q-ONE | `isEmail("joe@[16909060]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[16909060]"'` | one number |
@@ -356,8 +367,8 @@ joe@[tag:a\b]
 | M6-A-QUAD-256-FIRST | `isEmail("joe@[IPv6:::256.2.3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::256.2.3.4]"'` | the same in the first |
 | M6-A-QUAD-THREE | `isEmail("joe@[IPv6:::1.2.3]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1.2.3]"'` | three decimal bytes |
 | M6-A-QUAD-FIVE-BYTES | `isEmail("joe@[IPv6:::1.2.3.4.5]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.4.5]"'` | five decimal bytes |
-| M6-A-QUAD-ZERO | `isEmail("joe@[IPv6:::01.2.3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::01.2.3.4]"'` | a leading zero in a decimal byte |
-| M6-A-QUAD-ZERO-LAST | `isEmail("joe@[IPv6:::1.2.3.04]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.04]"'` | a leading zero in the last decimal byte |
+| M6-A-QUAD-ZERO | `isEmail("joe@[IPv6:::01.2.3.4]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::01.2.3.4]"'` | a leading zero in a decimal byte |
+| M6-A-QUAD-ZERO-LAST | `isEmail("joe@[IPv6:::1.2.3.04]")` | `false` | R-LITERALS, R-ZERO | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.04]"'` | a leading zero in the last decimal byte |
 | M6-A-QUAD-HEX | `isEmail("joe@[IPv6:::a.2.3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::a.2.3.4]"'` | a hexadecimal digit in a decimal byte |
 | M6-A-QUAD-DOTS | `isEmail("joe@[IPv6:::1..3.4]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1..3.4]"'` | an empty decimal byte |
 | M6-A-QUAD-LONG | `isEmail("joe@[IPv6:::1.2.3.1000]")` | `false` | R-LITERALS | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@[IPv6:::1.2.3.1000]"'` | a decimal byte of four digits |
@@ -385,6 +396,7 @@ joe@[tag:a\b]
 | MH-H-HYPHEN-THIRD | `isEmail("joe@ab-c.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@ab-c.example"'` | a hyphen third alone |
 | MH-H-HYPHEN-FOURTH | `isEmail("joe@abc-d.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@abc-d.example"'` | a hyphen fourth alone |
 | MH-H-63 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 63 characters |
+| MH-H-63-ONE | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a name of one label, of 63 characters |
 | MH-H-64 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 64 characters |
 | MH-H-64-LAST | `isEmail("joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a last label of 64 characters |
 | MH-H-253 | `isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'` | a name of 253 characters |

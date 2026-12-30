@@ -8,7 +8,7 @@
     {
       "file": "std/json-format.ts",
       "line": 160,
-      "reason": "Equivalent: the answer is only compared with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
+      "reason": "Equivalent: `isEmail` only compares the answer with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
     },
     {
       "file": "std/json-format.ts",

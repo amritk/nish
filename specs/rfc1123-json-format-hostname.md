@@ -60,11 +60,15 @@ single dots, each of ASCII letters, digits and hyphens, with no hyphen first or
 last in a label.
 {: #R-SYNTAX}
 
-isHostname MUST answer true for labels of that syntax that start with a letter
-and are inside the limits below, in either case of the letters.
+isHostname MUST answer true for labels of that syntax that start with a letter,
+are inside the limits of {{lengths}} and pass the rule of {{reserved}}, in either
+case of the letters.
 {: #R-ANSWER}
 
-# Lengths
+RFC 952 also refuses a name of a single character. This module does not: `a` is a
+host name here.
+
+# Lengths {#lengths}
 
 > handle host names of up to 63 characters
 > {{Section 2 of RFC1123}}
@@ -125,8 +129,7 @@ forall (a: string /* 2..2 "abcmXyz019" */, b: string /* 2..8 alpha digit */) => 
 # Test Vectors
 
 {{Section 2 of RFC1123}} prints no host name. Every row's source is a
-reference written from the rules above, which also checks that Python's `idna`
-codec carries each accepted name unchanged.
+reference written from the rules above.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
@@ -143,6 +146,7 @@ codec carries each accepted name unchanged.
 | H-HYPHEN-THIRD | `isHostname("ab-c.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"ab-c.example"'` | a hyphen third alone |
 | H-HYPHEN-FOURTH | `isHostname("abc-d.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"abc-d.example"'` | a hyphen fourth alone |
 | H-63 | `isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `true` | R-63 | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 63 characters |
+| H-63-ONE | `isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `true` | R-63 | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a name of one label, of 63 characters |
 | H-64 | `isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example")` | `false` | R-LABEL-LENGTH | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"'` | a label of 64 characters |
 | H-64-LAST | `isHostname("example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")` | `false` | R-LABEL-LENGTH | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'` | a last label of 64 characters |
 | H-253 | `isHostname("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")` | `true` | R-63, R-NAME-LENGTH | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'` | a name of 253 characters |

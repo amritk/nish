@@ -3,7 +3,7 @@
     {
       "file": "std/json-format.ts",
       "line": 132,
-      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+      "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
     },
     {
       "file": "std/json-format.ts",

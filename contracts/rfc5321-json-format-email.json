@@ -4,7 +4,7 @@
   "source": {
     "title": "SMTP Mailboxes for nish/json-format",
     "main": "rfc5321-json-format-email",
-    "sha256": "ddeba7374f09791fbe974fd8f1203ffe40a657336842dbabc491cc75a95164ed"
+    "sha256": "1e54fe4889aafe883ef0885268f22c4073d1f529250809ca4c56bc5f00acd296"
   },
   "sources": [
     {
@@ -152,7 +152,7 @@
       "id": "R-SNUM-ZERO",
       "section": "7",
       "level": "MUST",
-      "quote": "isEmail MUST answer false when a number of an IPv4 address has more than one digit and starts with 0."
+      "quote": "isEmail MUST answer false when a number of an IPv4 address, alone or at the end of an IPv6 address, has more than one digit and starts with 0."
     },
     {
       "id": "R-V6-TAG",
@@ -222,7 +222,7 @@
     {
       "kind": "vector",
       "id": "M-ATEXT",
-      "title": "the marks an atom may hold",
+      "title": "the marks an atom may hold, but for the backtick and the bar",
       "covers": ["R-ATEXT"],
       "source": {
         "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"!#$%&\\u0027*+-/=?^_{}~@example.com\"'"
@@ -3130,7 +3130,7 @@
       "kind": "vector",
       "id": "M6-A-QUAD-ZERO",
       "title": "a leading zero in a decimal byte",
-      "covers": ["R-V6"],
+      "covers": ["R-V6", "R-SNUM-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::01.2.3.4]\"'"
       },
@@ -3149,7 +3149,7 @@
       "kind": "vector",
       "id": "M6-A-QUAD-ZERO-LAST",
       "title": "a leading zero in the last decimal byte",
-      "covers": ["R-V6"],
+      "covers": ["R-V6", "R-SNUM-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.04]\"'"
       },
@@ -3671,6 +3671,25 @@
       "args": [
         {
           "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-63-ONE",
+      "title": "a name of one label, of 63 characters",
+      "covers": ["R-DOMAIN"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5321-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
+      },
+      "section": "8",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         }
       ],
       "expect": {
@@ -4378,6 +4397,129 @@
     },
     {
       "kind": "property",
+      "id": "P-FOLD",
+      "title": "a folded line is refused between quotes, and so is a quoted CR or LF",
+      "covers": ["R-QTEXT", "R-PAIR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["alpha", "digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "\""
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "\r\n "
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "\""
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\\\r\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "\""
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\\\n\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
       "id": "P-ATOM",
       "title": "every character of atext is an atom alone and among letters",
       "covers": ["R-ATEXT"],
@@ -4880,6 +5022,7 @@
           "maxLen": 20,
           "alphabet": [
             "!",
+            "\"",
             "#",
             "$",
             "%",
@@ -5094,7 +5237,7 @@
     {
       "file": "std/json-format.ts",
       "line": 160,
-      "reason": "Equivalent: the answer is only compared with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
+      "reason": "Equivalent: `isEmail` only compares the answer with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
     },
     {
       "file": "std/json-format.ts",

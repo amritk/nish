@@ -4,7 +4,7 @@
   "source": {
     "title": "Host Names for nish/json-format",
     "main": "rfc1123-json-format-hostname",
-    "sha256": "c94eac22adf2f9d8053b2d8c7d1f0fa51e21d3fc2a3fb18b2152a5f3e0670897"
+    "sha256": "15d569143e21dfd99f6aa228cc6dd0fb6db41eaffa074ecca38e4ab52219def3"
   },
   "sources": [
     {
@@ -54,7 +54,7 @@
       "id": "R-ANSWER",
       "section": "3",
       "level": "MUST",
-      "quote": "isHostname MUST answer true for labels of that syntax that start with a letter and are inside the limits below, in either case of the letters."
+      "quote": "isHostname MUST answer true for labels of that syntax that start with a letter, are inside the limits of Section 4 and pass the rule of Section 5, in either case of the letters."
     },
     {
       "id": "R-63",
@@ -337,6 +337,25 @@
       "args": [
         {
           "str": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-63-ONE",
+      "title": "a name of one label, of 63 characters",
+      "covers": ["R-63"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
+      },
+      "section": "6",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         }
       ],
       "expect": {
@@ -1586,7 +1605,7 @@
     {
       "file": "std/json-format.ts",
       "line": 132,
-      "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
+      "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
     },
     {
       "file": "std/json-format.ts",

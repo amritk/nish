@@ -4,7 +4,7 @@
   "source": {
     "title": "Internet Message Addresses for nish/json-format",
     "main": "rfc5322-json-format-email",
-    "sha256": "4d505888f87e6d12849c8ec9a190bcd8447b364992c7d720a4aa60787821be0e"
+    "sha256": "451921027b547ccb9a33cd040367ad883c7bf2f470822650e3f978fc7a897020"
   },
   "sources": [
     {
@@ -141,6 +141,12 @@
       "section": "5",
       "level": "MUST",
       "quote": "isEmail MUST answer false when a domain literal holds none of these: an IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and some dtext."
+    },
+    {
+      "id": "R-ZERO",
+      "section": "5",
+      "level": "MUST",
+      "quote": "isEmail MUST answer false when a number of an IPv4 address, alone or at the end of an IPv6 address, has more than one digit and starts with 0."
     }
   ],
   "exclusions": [],
@@ -198,7 +204,7 @@
     {
       "kind": "vector",
       "id": "M-ATEXT",
-      "title": "the marks an atom may hold",
+      "title": "the marks an atom may hold, but for the backtick and the bar",
       "covers": ["R-ATEXT"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"!#$%&\\u0027*+-/=?^_{}~@example.com\"'"
@@ -1776,7 +1782,7 @@
       "kind": "vector",
       "id": "M4-Q-LEAD-FIRST",
       "title": "a leading zero in the first part",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[01.2.3.4]\"'"
       },
@@ -1795,7 +1801,7 @@
       "kind": "vector",
       "id": "M4-Q-LEAD-LAST",
       "title": "a leading zero in the last part",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[1.2.3.04]\"'"
       },
@@ -1814,7 +1820,7 @@
       "kind": "vector",
       "id": "M4-Q-LEAD-THREE",
       "title": "a leading zero before two digits",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[1.2.034.4]\"'"
       },
@@ -1833,7 +1839,7 @@
       "kind": "vector",
       "id": "M4-Q-ZERO-ZERO",
       "title": "two zeros",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[1.00.3.4]\"'"
       },
@@ -3106,7 +3112,7 @@
       "kind": "vector",
       "id": "M6-A-QUAD-ZERO",
       "title": "a leading zero in a decimal byte",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6:::01.2.3.4]\"'"
       },
@@ -3125,7 +3131,7 @@
       "kind": "vector",
       "id": "M6-A-QUAD-ZERO-LAST",
       "title": "a leading zero in the last decimal byte",
-      "covers": ["R-LITERALS"],
+      "covers": ["R-LITERALS", "R-ZERO"],
       "source": {
         "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@[IPv6:::1.2.3.04]\"'"
       },
@@ -3647,6 +3653,25 @@
       "args": [
         {
           "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-63-ONE",
+      "title": "a name of one label, of 63 characters",
+      "covers": ["R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         }
       ],
       "expect": {
@@ -4354,6 +4379,129 @@
     },
     {
       "kind": "property",
+      "id": "P-FOLD",
+      "title": "a folded line is refused between quotes, and so is a quoted CR or LF",
+      "covers": ["R-NO-CFWS", "R-NO-OBS"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["alpha", "digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "\""
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "\r\n "
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "\""
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\\\r\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isEmail",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "\""
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "\\\n\"@example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
       "id": "P-ATOM",
       "title": "every character of atext is an atom alone and among letters",
       "covers": ["R-ATEXT"],
@@ -4856,6 +5004,7 @@
           "maxLen": 20,
           "alphabet": [
             "!",
+            "\"",
             "#",
             "$",
             "%",
@@ -5070,7 +5219,7 @@
     {
       "file": "std/json-format.ts",
       "line": 160,
-      "reason": "Equivalent: the answer is only compared with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
+      "reason": "Equivalent: `isEmail` only compares the answer with `i`, `p` and `v`, whose capitals lie inside every one of these ranges, and no other unit is mapped onto them."
     },
     {
       "file": "std/json-format.ts",
