@@ -520,9 +520,13 @@ whole suite runs.
 
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
-runs it, to print where the document is. The rows recorded before the recorder
-could tell still name it as a read, so an edit to it starts six shards until they
-are recorded again (#4469). The recorder puts a file there only when every
+runs it, to print where the document is. Of the
+129 rows that named it as a read, four open it: `releaseChecks` compiles its
+examples and packs it, `unsafeGetSet` looks for a sentence in it, and `gfx` and
+`wasmPages` pack it. The other 125 only resolve it, so an edit to it starts one
+shard, not six (#4469). The two kinds were told apart by a kernel watch for opens
+of that file over a run of every section, and `node tests/run.js ci-scope` pins the
+four, and the code files that name the document. The recorder puts a file there only when every
 call on it was a `readlink` that answered "not a link". Any other call, a `stat`
 included, makes it a read, and so does a call the trace did not see end. An edit
 selects by `files` alone; a deleted or renamed file runs everything, as before.

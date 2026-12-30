@@ -1817,6 +1817,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const guideNamers = new Set()
     const referenceNamers = new Set()
     const planNamers = new Set()
+    const CARD = "docs/AI.md"
+    const cardNamers = new Set()
     const unopened = []
     const staleMentions = mentions.filter(([f]) => !codeFiles.includes(f)).map(([f]) => f)
     const listings = []
@@ -1831,6 +1833,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
       if (PLAN_NAME.test(text)) {
         planNamers.add(f)
+      }
+      if (documentsIn(text).has(CARD)) {
+        cardNamers.add(f)
       }
       const code = oneSpaced(text)
       const own = mentions.filter(([file]) => file === f)
@@ -1869,6 +1874,36 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
         `of ${codeFiles.length} code files and ${documents.length} documents`,
       ].join("\n")
+    )
+    // `nish` prints where docs/AI.md is, so nearly every section asks its path and
+    // few open it. Each code file that names it, and why: one more may be a read by
+    // a section whose row says otherwise.
+    const namesCard = [
+      [".github/workflows/release.yml", "a copy into the release archive"],
+      ["examples/break-web/build.mjs", "a name the page's text must not hold"],
+      ["package.json", "the packed files"],
+      ["scripts/gen-reference.mjs", "a link in the pages it writes"],
+      ["scripts/section-reads.mjs", "the rows by hand"],
+      ["src/compile.ts", "the path it prints for an agent"],
+      ["tests/break-web/check.mjs", "a name the page's text must not hold"],
+      ["tests/suite/cases.js", "unsafeGetSet reads it"],
+      ["tests/suite/cli.js", "the end of the printed path"],
+      ["tests/suite/release.js", "releaseChecks compiles its examples and packs it"],
+    ]
+    const opensCard = ["gfx", "releaseChecks", "unsafeGetSet", "wasmPages"]
+    const cardRows = Object.entries(tree.rows).filter(([, row]) => row.files?.includes(CARD))
+    const cardResolved = Object.values(tree.rows).filter((row) => row.resolves?.includes(CARD)).length
+    const cardRuns = on([CARD]).suite.sections
+    check(
+      `ci-scope: an edit to ${CARD} runs the ${opensCard.length} sections that open it, not the ${cardResolved} that ask its path, and a code file that starts to name it is looked at`,
+      cardResolved > 100 &&
+        cardRows
+          .map(([key]) => key)
+          .sort()
+          .join() === opensCard.join() &&
+        cardRuns.join() === opensCard.join() &&
+        [...cardNamers].sort().join() === namesCard.map(([f]) => f).join(),
+      `rows: ${cardRows.map(([key]) => key).join()}\nrun: ${cardRuns.join()}\nnamed by: ${[...cardNamers].sort().join()}`
     )
     const namers = (found) => [...found].sort().join()
     const rowNames = Object.values(tree.rows)
