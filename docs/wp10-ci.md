@@ -998,7 +998,7 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
   sanitizer and fuzz replays, the Nish runner's `pop` and `host_import` runs, WP9 bench, the
-  runtime cache, the SQLite objects, `cross_link`, the windows section, the
+  runtime cache, the SQLite objects, `cross_link`, the windows and `android` sections, the
   WP13 differential, and the `tail` groups of the sections after the link
   programs) and the remaining link
   programs are dealt by cost: `tests/shard-costs.json` holds the seconds

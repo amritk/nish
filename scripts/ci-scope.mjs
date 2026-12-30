@@ -2250,6 +2250,7 @@ const SHARDS = 9
  */
 export const NEEDS = {
   wine: { sections: [WINDOWS_SECTION], shard: 3 },
+  ndk: { sections: ["android"], shard: 4 },
   simd: { sections: ["simd"], shard: 2 },
   browser: { sections: ["playground", "hostDatagramE2e", "gameInstall", "realtimeBench"], shard: 1 },
   landlock: { sections: ["sandbox"], shard: 1 },

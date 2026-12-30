@@ -609,7 +609,7 @@ interface Process {
   readonly argv: string[];
   /**
    * The operating system the program runs on, spelled as Node spells it:
-   * `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the
+   * `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the
    * compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a
    * cross build reports the target, and it cannot be assigned to. It carries no
    * entry-point rule, so a wasm or N-API library may read it. Capability: none.
@@ -3699,7 +3699,7 @@ declare module "nish:process" {
   export function readSignal(fd: i32): i32;
   /** The command line; `argv[0]` is the program path, as in C. Read-only. */
   export const argv: readonly string[];
-  /** The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`. */
+  /** The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`. */
   export const platform: string;
   /** The architecture: `"x64"`, `"arm64"`, or `"unknown"`. */
   export const arch: string;

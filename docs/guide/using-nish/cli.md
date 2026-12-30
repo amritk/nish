@@ -278,7 +278,8 @@ data layout, for cross-compiling or for reading optimised IR by hand.
 `--link` does not need it for the machine you are on. With `--link` and the
 other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
 `x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
-given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
+given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`. The Windows,
+macOS and Android targets have needs of their own:
 [Cross-compiling](cross-compiling.md).
 
 **`--lib static` or `--lib shared`** — makes `--link <file>` write a library

@@ -171,6 +171,7 @@ A finding is any of these, reachable through a runtime entry point:
 | RT-63 | Low | (new) `src/interop/abi.ts` (`cFieldType`); `src/interop/header.ts` (`structDefinitions`); `src/features/fnrefs/fnrefs.ts` (`refuseHostReferences`); the dispatchers of `src/features/fnrefs/emit.ts` | Since WP93 S3 an `--emit-header` build compiles a function-typed field of a class no exported signature reaches, and its header lists that class with the field spelled `int32_t`, the tag the program's dispatcher switches on; until then NL2733 refused the field in every class of a header build. A C host that holds such an object could write any `int32_t` into the field, and a header whose spelling disagreed with the IR's `i32` would put every later field at an offset C reads wrongly. Reviewed for what a written tag reaches and for the layout C is shown | **Holds**, not counted. C is handed an object only through an exported signature, and NL2733 still refuses the field of a class a parameter, result or field of one reaches, through another class included (`tests/link/fnref_host_field_emit_header`, `tests/link/fnref_host_field_emit_dts`, whose `rejected with` checks fail if the field compiles). A tag no member holds reaches only a member of the set, as WH-11 records for a page: a `switch` dispatcher sends it to its last member ("fnref_debug_check: a tag outside a switch dispatcher's set reaches its default, the last member, in the speed build") and a table dispatcher masks it ("fnref_wide_table: a tag 2^30 past the table reaches its member under the mask"). The header's field sits at the IR's offset and size on both targets: "fnref_sidecar_emit_header: on host the header's `Stage.op` is an int32_t at the offset and size of the IR's i32 tag" and its wasm32 twin compile the header with clang and `_Static_assert` both; the host check fails when the field is spelled `void *`. |
 | RT-64 | Low | `runtime/runtime-os.c` (`nish_cgroup_cpus`) | `availableParallelism` and the `--threads` worker count take the cgroup v2 `cpu.max` quota from the `0::` line of `/proc/self/cgroup`, joined under `/sys/fs/cgroup`. When the process's cgroup is outside the reader's cgroup namespace, the kernel writes that line relative to the namespace's root, as `0::/../x`, and the join named a `cpu.max` outside the mount. A quota read there lowered the count, down to 1. The path is the kernel's, so nothing outside the process chooses it, but the file it named was not this process's quota | **Fixed.** A path with a `.` or `..` component, or that starts with an empty one (`0:://x`, which `openat` would take as the absolute `/x`), keeps the count from the CPUs and affinity mask, and each `cpu.max` is opened with `openat` relative to an `O_PATH` descriptor of `/sys/fs/cgroup`. Tests: "runtime-parallel: nish_cpu_count() reads no cpu.max the cgroup path guard refuses, for a cgroup path of `…`", one per part of the guard: `0::/../esc`, `0::/./esc` and `0:://sys/fs/esc`. A tmpfs over `/sys/fs` holds one CPU's quota at `/sys/fs/esc/cpu.max` and at `/sys/fs/cgroup/esc/cpu.max`, and a bind mount over `/proc/self/cgroup` holds the line. Each row answers 1 when its own part of the guard is removed and passes with the other two removed. A host whose affinity mask holds one CPU cannot tell 1 from the mask's count and skips all three. Found while answering CodeQL's `cpp/path-injection` alert on the same function ("Static analysis"). |
 | RT-65 | None (property) | `runtime/runtime-text.c` (`nish_builder_open`, `nish_builder_grow`, `nish_builders_release`) | `nish:string`'s `builder()` keeps its bytes in a malloc'd block that growth can move, and a stack of the thread's live blocks is what a scope's exit frees. A region has its own stack, swapped in by `enter`, so code inside a region can grow a builder whose record is on a stack that is not the current one. A record named by its index would be written into the region's stack instead: a stale pointer left behind and freed at the scope's exit, a double free | **Holds.** The header points at its own cell, a separate allocation that never moves, and growth writes the block's new address there. Test: `test_builders` in `tests/runtime-test.c`, which grows an outside builder with a region entered and then releases both |
+| RT-66 | Low | (new) `scripts/build.sh` (the `aarch64-linux-android` arm of the hardening flags), `src/codegen/target.ts` (`hardeningModuleFlags`) | On ARM64 Android the functions compiled from Nish have no BTI landing pad and do not sign their return address, so an overwritten return address or function pointer in them is not caught by the CPU. The IR asks for both with module flags, which clang 18 obeys and the NDK's clang 21 ignores: it reads them from each function's attributes. A binary whose C objects all ask for BTI is marked for it, and the first indirect call into a Nish function then died of `SIGILL` before `main` | **Open.** The C runtime is built with `pac-ret` alone there, so its returns are signed and the binary is not marked BTI. Closing it takes `"branch-target-enforcement"` and `"sign-return-address"` on every definition the compiler emits. Bounds checks do not depend on it |
 | CG-3 (rest) | High | `src/codegen/arrays.ts` (`join`) | `join` builds its string inline in the IR, not in the runtime, so it can still exceed 2^31 − 1 bytes | **Fixed** (#427): a `join` past 2^31 − 1 bytes fails as a concatenation does ([codegen.md](codegen.md), CG-3), and is counted there. With RT-1 and RT-2 fixed, every other runtime source of a string or array is bounded. A listing is bounded by `nish_array_grow`, a name by the file system (255 bytes), `getenv` and `argv` by `MAX_ARG_STRLEN` (128 KiB), and `realpathSync` by `PATH_MAX`. `/dev/stdin` as a pipe is unreadable here, since `lseek` fails on a pipe |
 
 ## Properties verified
@@ -306,6 +307,8 @@ compile included.
   without the note, and so without IBT and the shadow stack, whatever Nish
   compiled. `scripts/check-hardening.mjs` reports that; on AArch64 it falls
   back to finding `bti` and `paciasp` in the code.
+- An ARM64 Android binary: Nish's own functions have neither landing pads nor
+  signed returns there (RT-66, "The Android runtime" below).
 - Enforcement is the CPU's and the kernel's. CET runs only where the kernel
   enables user shadow stacks for the binary; the marking costs nothing where
   it does not.
@@ -873,3 +876,30 @@ Read from the code, not yet under a failing check (open findings):
   after the first to panic in `Sleep(INFINITE)`, where POSIX calls `pause()`,
   until the first ends the process. No Windows check panics on two threads
   at once.
+
+## The Android runtime
+
+*Built: `nish --link --target aarch64-linux-android` or `x86_64-linux-android`
+(`scripts/build.sh --target`), with the NDK's clang, linker and bionic, for
+Android 10 (API 29) and later. The link is static.*
+
+- **The compact-class range is not at a fixed address.** An app's Java heap
+  takes addresses near `0x70000000`, inside the 1 GiB to 16 GiB range Linux
+  reserves, so a program with a compact class would stop before `main`. On
+  Android the system places the range and `nish_ref_base` holds its base, as on
+  macOS and Windows. Test: "android: the compact range is reserved with
+  0x70000000 taken", and its rows with threads and with a misaligned base.
+- **Two units are left out.** `runtime-shm.c` and `runtime-sandbox.c` are not
+  linked: Android has no POSIX shared memory, and landlock is not offered to
+  apps. The modules and the flag that reach them are refused when the program
+  compiles, so nothing falls back to running without them. Tests:
+  `link/android_shm_refused`, `link/android_modules_refused` and "android:
+  --sandbox is refused with exit 2 and its reason".
+- **io_uring is compiled out.** `runtime-uring.c` answers -38 (`ENOSYS`) for a
+  ring listener, as a Linux kernel without io_uring does. Android's seccomp
+  filter for apps kills a process that makes the call, so it is never tried.
+- **Control-flow protection is partial on ARM64** (RT-66).
+
+Not checked: a run on a phone, or under Android's own kernel and seccomp
+filter. The checks run each program under `qemu-aarch64` on Linux; the
+`x86_64` binary is linked and not run.

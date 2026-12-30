@@ -21,6 +21,7 @@
 // fails the suite when one has no row here, before any program calls it.
 
 import { isNetExport, isSimdExport, isTermExport, isUnsafeExport, netOption } from "../checker/nish-modules"
+import { isAndroidTriple, WINDOWS_TRIPLE } from "../codegen/target"
 
 /** A deliberate "none": the builtin has a row, and the row says it reaches nothing. */
 export const CAP_NONE: i32 = -1
@@ -444,13 +445,18 @@ export const builtinCapability = (name: string): i32 => {
 }
 
 /**
- * WP79 S2: what `name` reaches that `x86_64-w64-windows-gnu` does not have,
- * or `""` when Windows has it (`docs/wp79-windows-target.md` §3.2). Each of
- * these is refused for good, not waiting on a later stage: the compile says so
- * at the call (`Compilation.refuseWindowsBuiltins`) rather than leaving the
- * link to fail on a runtime symbol the Windows runtime never defines.
+ * What the builtin `name` reaches that `target` does not have, or `""` when
+ * the target has it. Windows is the one target with an answer
+ * (`docs/wp79-windows-target.md` §3.2); Android has every builtin, and refuses
+ * only modules. Each of these is refused for good, not waiting on a later
+ * stage: the compile says so at the call (`Compilation.refuseTargetBuiltins`)
+ * rather than leaving the link to fail on a runtime symbol the target's runtime
+ * never defines.
  */
-export const windowsRefusal = (name: string): string => {
+export const targetRefusal = (target: string, name: string): string => {
+  if (target !== WINDOWS_TRIPLE) {
+    return ""
+  }
   if (name === "signalFd" || name === "readSignal") {
     return "POSIX signals"
   }
@@ -467,21 +473,26 @@ export const windowsRefusal = (name: string): string => {
 }
 
 /**
- * WP79 S2: what a `std/` module reaches that `x86_64-w64-windows-gnu` does
- * not have, by its name under `std/`, or `""`. An import of one is refused at
- * the import (`Compilation.refuseWindowsBuiltins`): the two `sync` modules
- * are built on `runtime-shm.c`, which the Windows link leaves out; prefork
- * re-executes itself per worker on `SO_REUSEPORT`; and the HTTP/3 server's
- * batched UDP path is GSO's, which the plan leaves out.
+ * What a `std/` module reaches that `target` does not have, by its name under
+ * `std/`, or `""`. An import of one is refused at the import
+ * (`Compilation.refuseTargetBuiltins`). On Windows and Android the two `sync`
+ * modules are built on `runtime-shm.c`, which neither link takes, and prefork
+ * re-executes itself per worker on `SO_REUSEPORT`, which a Windows process and
+ * an Android app cannot. The HTTP/3 server's batched UDP path is GSO's, which
+ * only Windows leaves out.
  */
-export const windowsRefusedModule = (name: string): string => {
+export const targetRefusedModule = (target: string, name: string): string => {
+  const windows = target === WINDOWS_TRIPLE
+  if (!windows && !isAndroidTriple(target)) {
+    return ""
+  }
   if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
     return "POSIX shared memory"
   }
   if (name === "std/net/prefork.ts") {
     return "a worker process per core sharing one port"
   }
-  if (name === "std/net/http3-server.ts") {
+  if (windows && name === "std/net/http3-server.ts") {
     return "batched UDP sends"
   }
   return ""

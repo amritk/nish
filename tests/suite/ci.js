@@ -2038,6 +2038,20 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // or failed one, fails the shard.
     const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
     const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
+    // One step fetches the NDK, in the shard the `android` section is pinned
+    // to: anywhere else, that section's links are a counted skip in every
+    // shard and nothing goes red.
+    const ndkSteps = testSteps.filter((st) => st.includes("scripts/fetch-android.sh"))
+    check(
+      "ci.yml: the `test` job fetches the NDK in one step, in the android section's shard",
+      ciScope.NEEDS.ndk.sections.includes("android") &&
+        ciScope.NEEDS.ndk.shard === DEALT_SECTIONS.android.pinned &&
+        ndkSteps.length === 1 &&
+        ndkSteps[0].includes(
+          "if: runner.os == 'Linux' && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'ndk')\n"
+        ),
+      ndkSteps.map((st) => st.split("\n")[0]).join("\n") || "no step runs scripts/fetch-android.sh"
+    )
     const focusStep = stepNamed("Test the sections that read the CI files")
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(

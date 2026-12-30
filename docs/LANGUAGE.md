@@ -1485,7 +1485,7 @@ pointer somewhere that outlives the frame — an object literal, `push` — in
 which case it is an arena bump like any other escaping allocation
 (`tests/cases/res_by_value_param` shows both in one golden).
 
-Eight bytes is where the six supported targets agree about a register rather
+Eight bytes is where the supported targets agree about a register rather
 than a number worth tuning; the measurements, and the one place the packing
 still costs something against C and Rust, are in
 [wp17-result-abi.md](wp17-result-abi.md).
@@ -8207,12 +8207,13 @@ declare i32 @widen_i8(i8 signext)
 declare signext i16 @halve_i16(i16 signext)
 ```
 
-A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
+A callee clang built for AArch64 Linux, ARM64 Android or 64-bit Windows leaves the high bits of
 a narrow result undefined, and a C caller there those of a narrow argument. So
-on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
-**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+on `aarch64-unknown-linux-gnu`, `aarch64-linux-android` and
+`x86_64-w64-windows-gnu` a narrow or `boolean` **result**, and a narrow or `boolean` **parameter of a Nish function C calls
 back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
-widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_android`,
+`ffi_narrow_windows`):
 
 ```llvm
 declare i8 @ext8(i32)
@@ -13591,7 +13592,8 @@ supplies the arguments (`examples/wasi-host.mjs`).
   (`` `process.argv` is read-only ``).
 
 **`process.platform` and `process.arch`** describe the machine the **program**
-runs on, so a cross build reports the *target*. Each is `"unknown"` for
+runs on, so a cross build reports the *target*. On Android `process.platform`
+is `"android"`, not `"linux"`. Each is `"unknown"` for
 anything this compiler has no target triple for, every WASI and every
 `--target wasm32` build included. Neither can be assigned to. Unlike
 `process.argv` they carry no rule about the entry point: a wasm or N-API
@@ -19036,8 +19038,9 @@ target triple = "x86_64-unknown-linux-gnu"
 and `target triple` (the strings clang 18 emits for that triple) into every
 module: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
 `x86_64-apple-darwin`, `aarch64-apple-darwin`, `wasm32-unknown-unknown`,
-`wasm32-wasi`, plus common aliases (`x86_64-linux`, `arm64-apple-darwin`,
-`wasm32`, ...); anything else, and `host` on an unsupported machine, is a
+`wasm32-wasi`, `x86_64-w64-windows-gnu`, `aarch64-linux-android`,
+`x86_64-linux-android`, plus common aliases (`x86_64-linux`,
+`arm64-apple-darwin`, `wasm32`, `arm64-v8a`, ...); anything else, and `host` on an unsupported machine, is a
 usage error (exit 2) listing the supported triples
 (`tests/cases/opt_target_triple`). The default emits neither line, so
 clang supplies them at link time.

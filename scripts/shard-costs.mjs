@@ -322,6 +322,7 @@ const RECOGNIZERS = {
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,
   sqliteLink: /^windows: /,
+  android: /^android: /,
   fileServer: /^file-server:/,
   differential: /^differential: native and Node/,
   p256Seams: /^p256/,
