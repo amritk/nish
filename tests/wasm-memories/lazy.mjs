@@ -1,6 +1,6 @@
 // Drives tests/module-storage/lazy.ts through the loader --emit-dts wrote: one
 // line for each rule by which a page call copies only the storage it touches
-// (docs/wp59-wasm-arena-memory.md, §5.3). Each line is the
+// (docs/wp59-wasm-arena-memory.md, §4.1). Each line is the
 // same over one memory and two; `raw` is what only a mirror can get wrong.
 //
 //   node drive-lazy.mjs <lazy.mjs> <lazy.wasm>
