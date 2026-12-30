@@ -2927,21 +2927,22 @@ function PgBatcher.take(this: PgBatcher, conn: PgConnection): i32 -> @nish.PgBat
   local +30:14 k: i32 (let)
   local +31:13 slot: i32 (const)
   callee +37:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
-  local +49:11 first: i32[] (const)
-  local +50:11 runTags: i32[] (const)
-  local +51:11 uses: i32 (const)
-  local +52:11 n: i32 (const)
-  callee +64:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
-  local +68:9 f: i32 (let)
-  local +69:14 k: i32 (let)
-  local +73:13 c: i32 (const)
-  local +79:9 p: i32 (let)
-  local +80:14 i: i32 (let)
-  local +85:13 k: i32 (const)
-  local +89:13 at: i32 (const)
-  callee +100:5 PgConnection.arrayEnd -> @nish.PgConnection.arrayEnd
-  callee +101:5 PgConnection.bindEnd -> @nish.PgConnection.bindEnd
-  callee +102:5 PgBatchRun.reset -> @nish.PgBatchRun.reset
+  local +45:11 room: i32 (let)
+  local +58:11 first: i32[] (const)
+  local +59:11 runTags: i32[] (const)
+  local +60:11 uses: i32 (const)
+  local +61:11 n: i32 (const)
+  callee +73:7 PgConnection.bindCancel -> @nish.PgConnection.bindCancel
+  local +77:9 f: i32 (let)
+  local +78:14 k: i32 (let)
+  local +82:13 c: i32 (const)
+  local +88:9 p: i32 (let)
+  local +89:14 i: i32 (let)
+  local +94:13 k: i32 (const)
+  local +98:13 at: i32 (const)
+  callee +109:5 PgConnection.arrayEnd -> @nish.PgConnection.arrayEnd
+  callee +110:5 PgConnection.bindEnd -> @nish.PgConnection.bindEnd
+  callee +111:5 PgBatchRun.reset -> @nish.PgBatchRun.reset
 function PgBatcher.grow(this: PgBatcher, keys: i32): void -> @nish.PgBatcher.grow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
