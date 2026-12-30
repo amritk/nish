@@ -65,6 +65,7 @@ export const declared = [
         "net_http1_server_bad_linger_bytes",
         "net_http1_server_bad_message",
         "net_http1_server_bad_pool",
+        "net_http1_server_checked",
         "net_http2_bad_config",
         "net_http2_bad_config_tls",
         "net_http2_bad_idle",
@@ -412,7 +413,6 @@ export const declared = [
       "bench/http1-request/main.ts",
       ...link([
         "net_http1_commit_window",
-        "net_http1_server_checked",
         "net_http1_server_feed_window",
         "net_http1_server_frame_window",
         "net_http1_server_head_reuse",
