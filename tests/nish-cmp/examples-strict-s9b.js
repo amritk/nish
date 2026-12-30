@@ -1997,4 +1997,23 @@ export const declared = [
     ],
     [...link(["std_json_schema_http_caps"])]
   ),
+  // Differences from the last release only: the base has both features already.
+  {
+    program: "tests/link/net_grpc_started/main.ts",
+    file: "exit",
+    changelog: "Array and string `includes`",
+    why: "a program new in this change that calls `includes` on a string, which the release refuses",
+  },
+  {
+    program: "tests/link/net_static_started/main.ts",
+    file: "main.d.ts",
+    changelog: "page passes a string to a wasm export",
+    why: "a program new in this change with an export that takes a string, which is declared where the release lists it as a comment",
+  },
+  {
+    program: "tests/link/net_static_started/main.ts",
+    file: "main.mjs",
+    changelog: "page passes a string to a wasm export",
+    why: "a program new in this change whose loader wraps an export that takes a string and carries `stringIn` to encode it",
+  },
 ]
