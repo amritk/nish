@@ -1460,8 +1460,8 @@ whose symbol carries the package, may have any of these names
 linear memory as `memory` (the second one, where a `wasm-host` module has
 two), and `scripts/build.sh --profile wasm` links with `--export-all`
 (or `--export-dynamic`, for a module that seeds a hash key;
-`--profile wasm-host` with an export list of the module's exported
-functions and `memory`), so in that module an exported
+`--profile wasm-host` with an export list of the root package's
+exported functions and `memory`), so in that module an exported
 function of that name, or any function under `--no-strict-exports`, is a
 second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
 `wasi` command module exports only `memory` and `_start`, so the function
@@ -3103,6 +3103,16 @@ class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
 signature reaches keeps its function-typed field
 (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
 `fnref_sidecar_wasm32`), since no host is handed one to store into.
+Every export of the root package is host-visible, not only the entry's, so
+an export two of its modules share is refused too. Where only such an
+export lets a host reach the reference, the message goes on to name it and
+its file
+(`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+`tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+does not when the entry's own signature reaches it
+(`fnref_host_export_hint_entry`), where neither would help, or under
+`--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+with no `export` is public too.
 `--emit-header` follows the same rule
 (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
 its header lists every class's layout, and spells the field as the
@@ -7275,6 +7285,14 @@ member:
 `` every handle's class has a member `release`, so the C++ header
 `--emit-hpp` writes would not compile: rename it `` (NL4023,
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+
+**`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+which has the exported methods, less those that could leave its pointer in an
+object that outlives it. It borrows the library's one `Nish` value, so
+it cannot outlive it, and it can be neither cloned nor sent to another thread
+(`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+one the host passed borrows that one too. A name that is a Rust keyword or
+one the file uses itself takes a `_` at its end (`tests/rust/names`).
 
 **A JavaScript host is given none,** because it runs no close. In a build
 that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm

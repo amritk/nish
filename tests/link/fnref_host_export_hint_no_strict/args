@@ -1,0 +1,1 @@
+--no-strict-exports --emit-dts build/test/link/fnref_host_export_hint_no_strict.d.ts
