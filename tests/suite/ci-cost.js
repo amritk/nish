@@ -342,6 +342,15 @@ if (process.env.FAILING.split(" ").includes(request) && tries <= Number(process.
         fs.readFileSync(torn, "utf8") === whole,
       `${shown(mended.ran)}\nasked for:\n${mended.requests.join("\n")}`
     )
+    // What `mktemp` makes, and what a run stopped before its first line leaves.
+    const unbegun = path.join(dir, "unbegun.jsonl")
+    fs.writeFileSync(unbegun, "")
+    const begun = online(["--record", unbegun])
+    check(
+      "ci-cost: --record starts a recording in a file that is empty",
+      right(begun.ran) && fs.readFileSync(unbegun, "utf8").trimEnd().split("\n").length === lists.length + 1,
+      shown(begun.ran)
+    )
     const limit = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
     const runsFirst = runsAsked("10:00:00", "11:59:59")
     const over = online([], runsFirst, always, limit)

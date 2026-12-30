@@ -72,6 +72,15 @@ export const codeReservationsSections = () => {
     shown(quiet)
   )
 
+  // A checkout with CRLF line endings holds the same reservations.
+  const crlf = script(plans({ "a.plan.md": `# A\n\n${reserves(next2)}`.replaceAll("\n", "\r\n") }))
+  check(
+    "code-reservations: a plan with CRLF line endings reserves what it reserves with LF",
+    crlf.status === 0 &&
+      JSON.stringify(codesOf(crlf.stdout.split("\n")[1])) === JSON.stringify({ ...next, 2: next[2] + 1 }),
+    shown(crlf)
+  )
+
   const refused = {
     "two plans reserve one code": [
       { "a.plan.md": reserves(next2), "b.plan.md": `# B\n\n${reserves(free(2, 1), next2)}` },
@@ -94,6 +103,15 @@ export const codeReservationsSections = () => {
     `**Reserves codes** ${next2} (s1-stage)`,
     `- **Reserves codes:** ${next2} (s1-stage)`,
     `1. **reserve code:** ${next2} (s1-stage)`,
+    `2) **Reserves codes:** ${next2} (s1-stage)`,
+    `- [ ] **Reserves codes:** ${next2} (s1-stage)`,
+    `- [x] **Reserves codes:** ${next2} (s1-stage)`,
+    `### Reserves codes: ${next2} (s1-stage)`,
+    `| Reserves codes | ${next2} |`,
+    `\`Reserves codes: ${next2} (s1-stage)\``,
+    `**Reserved codes:** ${next2} (s1-stage)`,
+    `**Codes reserved:** ${next2} (s1-stage)`,
+    `**Reserves diagnostic codes:** ${next2} (s1-stage)`,
   ]
   for (const line of misread) {
     refused[`the line ${line}`] = [

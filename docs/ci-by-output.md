@@ -122,6 +122,20 @@ separate caches, on one 4-core Intel Xeon at 2.30 GHz:
 
 That is 48% less CPU time. Each side ran once, so there is no noise band.
 
+The acceptance check of this change measured it again on 2026-12-29, with
+`/usr/bin/time -v` around the same command: `df5b21e7^` against `e1981641`, one
+run at a time on a 4-core machine with nothing else running (its CPU model was
+not noted), twice a side:
+
+| | `-O1` | `-O0` |
+| --- | --- | --- |
+| CPU time, user and system | 499 s, 506 s | 217 s, 183 s |
+| Checks passed | 68 of 68, twice | the same 68, twice |
+
+That is 57% and 64% less CPU time. The first measurement ran both sides beside
+each other on one machine, and this one did not, so compare within a table and
+not between the two.
+
 What `-O0` must not lose is a bug that `-O1` catches. One bug per program,
 planted in a scratch copy of `runtime/sqlite/nish-sqlite.c` with the program's
 own flags, failed it at both levels with the same exit code. The unchanged

@@ -239,8 +239,12 @@ const problems = (text) => {
   return { found, all }
 }
 
-/** A line that means to reserve codes, however it is written, and not prose that starts with the words. */
-const RESERVING = /^[\s>*+_\d.-]*reserves?\s+codes?\b.*(?:NL|:)/i
+/**
+ * A line that means to reserve codes, however it is marked up: it opens with the
+ * words and has a code or a colon after them. Prose with neither is not one.
+ */
+const RESERVING =
+  /^(?:[\s>*+_#|`\d.)-]|\[[ x]?\])*(?:reserve[sd]?\s+(?:diagnostic\s+)?codes?|(?:diagnostic\s+)?codes?\s+reserved)\b.*(?:NL|:)/i
 
 /** The one form such a line takes: the codes, then the stage that will add them. */
 const RESERVATION = /^\*\*Reserves codes:\*\* (NL\d{4}(?:, NL\d{4})*) \([^()]+\)$/

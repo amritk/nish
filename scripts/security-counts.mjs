@@ -4,7 +4,8 @@
 // are counted here and are on no page.
 //
 //   node scripts/security-counts.mjs            print each record, then the total
-//   node scripts/security-counts.mjs --check    refuse a row the count cannot read
+//   node scripts/security-counts.mjs --check    refuse a row the count cannot read,
+//                                               and an index that misses a finding
 //   … --root D                                  read the tree under D instead
 //
 // A findings table is one whose first two headings are `Id` and `Severity`, in
@@ -22,6 +23,10 @@
 // A finding written as a section or a list item (`- **X-1 (Low, open): …**`)
 // needs a row too, and one with a severity and no id is refused. What no check
 // sees is an open item that states no severity.
+//
+// The index, docs/security/README.md, lists the open findings in the table under
+// "Open findings": one row for each that is counted, with the severity its record
+// gives it, and no other row.
 import fs from "node:fs"
 import path from "node:path"
 
@@ -53,11 +58,13 @@ const cells = (line) =>
     .slice(1, -1)
     .map((cell) => cell.trim())
 
-// The opening of a section, a list item or a bold paragraph that names a finding:
-// "ID (Severity", or a severity in the id's place.
-const OPENING = /^ *(?:#+ +|(?:[-*+]|\d+[.)]) +(?:\*\*)?|\*\*)/
-const NAMED = /^([A-Z][A-Z0-9]*-[A-Z]?\d+)(?:\*\*)?:? \((?:Critical|High|Medium|Low)\b/
-const NAMELESS = /^(?:Critical|High|Medium|Low)(?: \([^)]*\))?(?:\*\*)?[:.,]/
+// The opening of a section, a list item or a marked paragraph that names a finding: an id
+// and then a severity ("X-1 (Low", "`X-1`: Low", "X-1 — Low"), or a severity in the id's
+// place. A quote, a task's box and the marks of bold, italics and code are read past.
+const OPENING = /^ *(?:> ?)*(?:#+ +|(?:[-*+]|\d+[.)]) +(?:\[[ xX]\] +)?)?[*_`]*/
+const NAMED =
+  /^([A-Z][A-Z0-9]*-[A-Z]?\d+)[*_`]*(?:[:,]| [-–—])?[*_` ]*\(?[*_`]*(?:Critical|High|Medium|Low)\b/
+const NAMELESS = /^(?:Critical|High|Medium|Low)(?: \([^)]*\))?[*_`]*(?:[:.,]| [-–—] )/
 
 const problems = []
 
@@ -72,9 +79,9 @@ const readRecord = (name) => {
   for (const [index, line] of lines.entries()) {
     const where = `docs/security/${name}:${index + 1}`
     // Only the table is counted, so a finding written outside one needs a row too.
-    const opening = OPENING.exec(line)
-    if (opening) {
-      const title = line.slice(opening[0].length)
+    const [opening] = OPENING.exec(line)
+    if (opening !== "") {
+      const title = line.slice(opening.length)
       const named = NAMED.exec(title)
       if (named) {
         headed.set(named[1], where)
@@ -141,11 +148,63 @@ const readRecord = (name) => {
   return findings
 }
 
+/** The rows of the index's table of open findings: id, severity and where each is. */
+const readIndex = () => {
+  const rows = []
+  const lines = fs.readFileSync(path.join(securityDir, "README.md"), "utf8").split("\n")
+  const from = lines.indexOf("## Open findings")
+  for (let i = from + 1; from >= 0 && i < lines.length && !lines[i].startsWith("## "); i++) {
+    const [id, severity] = /^ {0,3}\|/.test(lines[i]) ? cells(lines[i]) : []
+    if (id && id !== "Id" && !/^:?-+:?$/.test(id)) {
+      rows.push({ id, severity, where: `docs/security/README.md:${i + 1}` })
+    }
+  }
+  return rows
+}
+
 const records = fs
   .readdirSync(securityDir)
   .filter((name) => name.endsWith(".md") && name !== "README.md")
   .sort()
-  .map((name) => ({ name, findings: [...readRecord(name).values()] }))
+  .map((name) => {
+    const byId = readRecord(name)
+    return { name, byId, findings: [...byId.values()] }
+  })
+
+// The index is held to the records both ways, so a finding cannot be opened, closed or
+// given another severity in its record alone. Two records may give one id to two
+// findings (HF-2), so what is compared is how many there are of each id and severity.
+const tally = new Map()
+const entryOf = (id, severity) => {
+  const key = `${id} (${severity})`
+  if (!tally.has(key)) {
+    tally.set(key, { records: [], rows: [] })
+  }
+  return tally.get(key)
+}
+for (const { name, byId } of records) {
+  for (const [id, { severity, state }] of byId) {
+    if (state === "open" && severity !== null) {
+      entryOf(id, severity).records.push(name)
+    }
+  }
+}
+for (const { id, severity, where } of readIndex()) {
+  entryOf(id, severity).rows.push(where)
+}
+for (const [finding, { records: names, rows }] of tally) {
+  if (rows.length > names.length) {
+    problems.push(
+      `${rows.at(-1)}: ${finding} has ${rows.length} row(s) in "Open findings" and is open ` +
+        `in ${names.length} record(s)`
+    )
+  } else if (rows.length < names.length) {
+    problems.push(
+      `docs/security/${names.join(", ")}: ${finding} is open in ${names.length} record(s) and ` +
+        `has ${rows.length} row(s) in the index's "Open findings"`
+    )
+  }
+}
 
 if (args.includes("--check")) {
   for (const problem of problems) {
@@ -156,7 +215,7 @@ if (args.includes("--check")) {
   }
   console.log(`security-counts: every finding of ${records.length} records reads as a severity and a state`)
 } else {
-  const tally = (findings, state) => {
+  const summary = (findings, state) => {
     const bySeverity = SEVERITIES.map(
       (s) => findings.filter((f) => f.severity === s && f.state === state).length
     )
@@ -164,10 +223,10 @@ if (args.includes("--check")) {
   }
   const rows = [
     ["Critical / High / Medium / Low", "Fixed", "Open"],
-    ...records.map(({ name, findings }) => [name, tally(findings, "fixed"), tally(findings, "open")]),
+    ...records.map(({ name, findings }) => [name, summary(findings, "fixed"), summary(findings, "open")]),
   ]
   const all = records.flatMap(({ findings }) => findings)
-  rows.push(["Total", tally(all, "fixed"), tally(all, "open")])
+  rows.push(["Total", summary(all, "fixed"), summary(all, "open")])
   for (const [name, fixed, open] of rows) {
     console.log(`${name.padEnd(32)}${fixed.padEnd(26)}${open}`)
   }

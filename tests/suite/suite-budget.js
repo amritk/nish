@@ -165,6 +165,22 @@ const refitChecks = () => {
     `${totalOf()}, not ${sum}`
   )
 
+  // `often` took 12 s in the median run, and `unseen` was in none.
+  const refitFrom = (often) => {
+    const raised = { ...was.link, often, unseen: 100 }
+    fs.writeFileSync(file("tests", "shard-costs.json"), JSON.stringify({ ...was, link: raised }))
+    return refit()
+  }
+  const [cut, near] = [refitFrom(100), refitFrom(20)]
+  check(
+    "shard-costs: a refit that would undo a link program's row set for the time budget names it, and no other",
+    cut.status === 0 &&
+      isDeepStrictEqual(cut.stderr.match(/^link\/.* was its row/gm), ["link/often: 100 s was its row"]) &&
+      near.status === 0 &&
+      !near.stderr.includes("was its row"),
+    `${cut.stderr}\n${near.stderr}`
+  )
+
   const budget = file("tests", "suite", "suite-budget.js")
   fs.writeFileSync(budget, fs.readFileSync(budget, "utf8").replace(/^const TOTAL = /m, "const RENAMED = "))
   fs.writeFileSync(file("tests", "shard-costs.json"), JSON.stringify(was))
@@ -514,7 +530,8 @@ export const suiteBudgetSections = () => {
   const green = [
     ["the section furthest past its row, and half as much again", 189, 503.9 * 1.5],
     ["a section that had no row", 0, 50.1],
-    ["the slowest link program, were it new", 0, 80.6],
+    ["the slowest link program but one, were it new", 0, 80.6],
+    ["the slowest, httparena_entry, which needs its row", 132.4, 119],
   ]
   for (const [what, row, seconds] of green) {
     const run = { ...tables, costs: { link: {}, measured: row } }

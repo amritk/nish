@@ -715,9 +715,9 @@ export const linkTests = creditedList(
  * An exact run has no filter: `only` is undefined, so a section it picks makes
  * every check it has. Two sections check what the run itself did, and so check
  * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
- * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
- * limits the golden run alone (`goldenCases`); a section that walks
- * `tests/cases` still walks all of it.
+ * and the floor under what `panicOracle` read holds only where the run has every
+ * case. `--cases` limits the golden run alone (`goldenCases`); a section that
+ * walks `tests/cases` still walks all of it.
  */
 export const EXACT = (() => {
   const known = { sections: sectionKeys(root), links: linkTests, cases }
@@ -878,6 +878,14 @@ export const caseEnv = (file) => {
   }
   return env
 }
+
+/**
+ * Whether a run of the exact lists `exact` owes the checks on all of the
+ * corpus: it is no exact run (`null`), so its shards share the cases, or its
+ * `--cases` names every one of them.
+ */
+export const runsEveryCase = (exact) => exact === null || exact.cases.size === cases.length
+export const EVERY_CASE_RUNS = runsEveryCase(EXACT)
 
 export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
 /** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
