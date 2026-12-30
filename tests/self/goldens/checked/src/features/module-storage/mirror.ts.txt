@@ -4362,7 +4362,7 @@ import Emitter from "../../codegen/emit" -> struct Emitter
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import Options from "../../driver/options" -> struct Options
 import Node from "../../syntax/nodes" -> struct Node
-const HULL_OVER_BYTES: i64 = 4096
+const HULL_OVER_BYTES: i64 = 65536
 function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 -> @storageBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: elementStride nish_panic_overflow
@@ -4372,17 +4372,6 @@ function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo
   stackSites=0 stackLocals=0
   local +0:9 stride: i32 (const)
   callee +0:18 elementStride -> @elementStride
-function hasHull(opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean -> @hasHull [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via crossesPage
-  calls: crossesPage storageBytes
-  pointer opts: size=296 writesThrough=false captured=false passedTo=crossesPage#0
-  pointer program: size=1160 writesThrough=false captured=false passedTo=storageBytes#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=storageBytes#1
-  pointer info: size=128 writesThrough=false captured=false passedTo=storageBytes#2
-  stackSites=0 stackLocals=0
-  callee +0:33 crossesPage -> @crossesPage
-  callee +0:54 storageBytes -> @storageBytes
 function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isGfxPassModule nish_str_eq
@@ -4390,6 +4379,18 @@ function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
   stackSites=0 stackLocals=0
   local +0:9 home: CheckedProgram | null (const)
   callee +1:27 isGfxPassModule -> @isGfxPassModule
+function hasHull(opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean -> @hasHull [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via crossesPage
+  calls: crossesPage storageBytes touchesByElement
+  pointer opts: size=296 writesThrough=false captured=false passedTo=crossesPage#0
+  pointer program: size=1160 writesThrough=false captured=false passedTo=storageBytes#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=storageBytes#1
+  pointer info: size=128 writesThrough=false captured=false passedTo=touchesByElement#0 storageBytes#2
+  stackSites=0 stackLocals=0
+  callee +0:3 crossesPage -> @crossesPage
+  callee +1:4 touchesByElement -> @touchesByElement
+  callee +1:30 storageBytes -> @storageBytes
 function hullGlobal(info: ConstInfo): string -> @hullGlobal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
