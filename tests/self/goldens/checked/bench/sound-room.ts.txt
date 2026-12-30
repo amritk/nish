@@ -2285,6 +2285,10 @@ const LATEST: f64 = 16000
 const TRAVEL: f64 = 139.94169096209913
 const SLIDE: f64 = 0.25
 const NEAREST: f64 = 1
+const PARTS: f64 = 65536
+const PART_BITS: i32 = 16
+const PART: i32 = 65535
+const ROUND: i32 = 1073741823
 const SOFT_DELAY: f64 = 1.5
 const FREE: i32 = 0
 const PLAYING: i32 = 1
@@ -2883,44 +2887,43 @@ function Echoes.rest(this: Echoes, s: Seat, frames: i32): void -> @nish.Echoes.r
   callee +2:5 seam -> @nish.seam
 function Echoes.echo(this: Echoes, s: Seat, e: Echo, to: f64, l: f32, r: f32, left: f32[], right: f32[], frames: i32): void -> @nish.Echoes.echo [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish.___std_sound_room$.within nish.ramp nish_panic_index
+  sharedWrite: +0:7
+  calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 nish.ramp nish_panic_index
   pointer this: size=80 writesThrough=false captured=false
   pointer s: size=56 writesThrough=false captured=false
   pointer e: size=32 writesThrough=false captured=false
   pointer left: size=0 writesThrough=true captured=false
   pointer right: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -41:11 ring: f32[] (const)
-  local -40:11 n: f64 (const)
-  local -39:11 move: f64 (const)
-  local -38:11 slip: f32 (const)
-  local -37:11 slips: f32x4 (const)
-  callee -37:19 ramp -> @nish.ramp
-  local -36:11 ones: f32x4 (const)
-  local -34:11 ahead: f64 (const)
-  local -33:11 reach: f64 (const)
-  local -32:11 stepLeft: f32 (const)
-  local -31:11 stepRight: f32 (const)
-  local -30:9 gl: f32x4 (let)
-  callee -30:14 ramp -> @nish.ramp
-  local -29:9 gr: f32x4 (let)
-  callee -29:14 ramp -> @nish.ramp
-  local -28:11 byLeft: f32x4 (const)
-  local -27:11 byRight: f32x4 (const)
-  local -26:11 filled: f64 (const)
-  local -24:9 delay: f64 (let)
-  local -23:14 i: i32 (let)
-  local -16:15 place: f64 (const)
-  local -15:15 whole: i32 (const)
-  callee -15:34 within -> @nish.___std_sound_room$.within
-  local -14:15 first: f64 (const)
-  local -13:15 from: i32 (const)
-  local -11:15 part: f32x4 (let)
-  local -10:15 x: f32x4 (let)
-  local -9:15 after: f32x4 (let)
-  local -6:19 on: mask32x4 (const)
-  local -1:17 y: f32x4 (const)
+  local -45:11 ring: f32[] (const)
+  local -43:11 from: f64 (const)
+  local -42:11 move: f64 (const)
+  local -38:11 slips: f32x4 (const)
+  callee -38:19 ramp -> @nish.ramp
+  local -37:11 parts: f32x4 (const)
+  local -36:11 half: f32x4 (const)
+  local -33:9 start: i32 (let)
+  local -29:11 stepLeft: f32 (const)
+  local -28:11 stepRight: f32 (const)
+  local -27:9 gl: f32x4 (let)
+  callee -27:14 ramp -> @nish.ramp
+  local -26:9 gr: f32x4 (let)
+  callee -26:14 ramp -> @nish.ramp
+  local -25:11 byLeft: f32x4 (const)
+  local -24:11 byRight: f32x4 (const)
+  local -22:11 by: i32 (const)
+  local -21:11 begin: f64 (const)
+  local -20:9 place: i32 (let)
+  local -19:14 i: i32 (let)
+  local -15:13 now: i32 (const)
+  local -14:13 first: i32 (const)
+  local -7:13 part: f32x4 (const)
+  local -6:13 before: f32x4 (const)
+  local -5:13 near: f32x4 (const)
+  local -4:13 rise: f32x4 (const)
+  local -3:13 fall: f32x4 (const)
+  local -2:13 bend: f32x4 (const)
+  local -1:13 y: f32x4 (const)
 module std/sound/parts.ts [package nish]
 import abs from "nish:simd" -> builtin abs
 import add from "nish:simd" -> builtin add
