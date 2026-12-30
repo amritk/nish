@@ -818,10 +818,12 @@ Both sides were made on one machine until this split. The comparison took 699 s
 in run 52585400192 and 960 s in run 52596784739, two more compilers and the
 set-up came on top, and `moved` ended 10 and 13 minutes after `quick`. The time
 is the compiler's: four jobs kept the machine's cores busy, and no program was
-compiled twice. Two machines, one a side, would still take half of that each,
-or up to 8 minutes. The keys of the base side are not kept between runs of a pull
-request: a kept key would be one more cache that decides which tests run, and the
-base side runs beside the other, so it would not start a shard sooner.
+compiled twice. Two machines, one a side, would still take half of that each, or
+up to 8 minutes. In run 52671991607 the four took 160 to 235 s each, and `moved`
+ended 7 min 48 s after `scope`, before `quick` did. The keys of the base side
+are not kept between runs of a pull request: a kept key would be one more cache
+that decides which tests run, and the base side runs beside the other, so it
+would not start a shard sooner.
 
 | The program | Runs |
 | --- | --- |
