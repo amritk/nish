@@ -141,6 +141,8 @@ const programs = [
   "tests/link/json_constraint_number_no_panic/main.ts",
   "tests/link/json_constraints/main.ts",
   "tests/link/module_target_std_twin/main.ts",
+  // Compared only under `--no-sidecars`: both compilers refuse its sidecars.
+  "tests/link/schema_coerce/main.ts",
   "tests/link/schema_presence/main.ts",
   "tests/link/schema_refs/main.ts",
   "tests/link/std_json_format/main.ts",
