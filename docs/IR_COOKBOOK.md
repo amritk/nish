@@ -16923,6 +16923,12 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 `3000000000` takes `i64` from the annotation, `2` takes `f64` from the other
 operand, and every `f64` constant is IEEE-754 hex.
 
+A literal takes its place's type the same way as a property value, as an element
+of a `T[] | null`, as the argument of `push` on any receiver and on either side
+of `Math.max`: `{ contrast: 1 }` for an `f64` field stores
+`double 0x3FF0000000000000`, with no conversion
+(`tests/cases/object_field_literal`).
+
 <!-- cookbook:begin expr-literals -->
 ```ts
 const literals = (): f64 => {

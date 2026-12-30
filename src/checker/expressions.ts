@@ -1891,9 +1891,10 @@ const isArithmeticOperator = (op: string): boolean =>
 /**
  * Whether this node is arithmetic on number literals alone (`0.1 + 0.2`,
  * `-(1 + 2) / 4`): no operand gives it a type, so a float binding's is the
- * only one it can take.
+ * only one it can take. It instantiates nothing, so an operand that is one can be
+ * checked after its sibling without moving what the program emits.
  */
-const literalArithmetic = (node: Node): boolean => {
+export const literalArithmetic = (node: Node): boolean => {
   if (node.kind === NodeKind.Paren) {
     return literalArithmetic(node.children[0])
   }
