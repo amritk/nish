@@ -69,6 +69,9 @@ There are three kinds of voice:
 - `playLive` has a place, and plays blocks that the game makes as it goes
   and hands over with `pushLive`. It has no travel time and no Doppler.
 
+`setRoom` puts all of it in surroundings, a street or a tunnel, with the tail
+and the first echoes that `nish/sound/room` makes for them.
+
 A setting that changes moves to its new value across the next block, or over
 the frames it is given, so nothing jumps.
 
@@ -100,6 +103,7 @@ class SoundWorld
 | `new SoundWorld(bankFrames: i32 = 2880000)` | An empty world, with the listener at the middle of it. |
 | `add(samples: readonly f32[]): i32` | Copy a sound into the bank, to be played once each time. Call it at load. |
 | `addLoop(samples: readonly f32[], from: i32): i32` | Copy a sound into the bank that repeats until it is stopped. The end joins the start of the loop with no gap and no sample played twice. |
+| `clearWall(wall: i32): void` | Take a wall away. |
 | `duck(bus: i32, under: i32, depth: f64): void` | Turn a bus down while another is loud, as music goes down under a fight. It is all the way down when the other peaks at a tenth of full scale. Most of the way down takes about 30 ms, and most of the way back about a second. |
 | `fadeBus(bus: i32, volume: f64, frames: f64): void` | Bring a bus to a volume. |
 | `fadeLayer(layer: i32, gain: f64, frames: f64): void` | Bring a layer of the music to a gain. The notes that sound already go with it. |
@@ -118,9 +122,13 @@ class SoundWorld
 | `pushLive(voice: i32, block: readonly f32[], frames: i32): i32` | Give a live voice more to play.<br><br>A voice that runs out dies away until it is given more, so keep it ahead: push what the next `mix` takes, before it. |
 | `refused(): i32` | How many plays have been answered with `SOUND_NO_VOICE`. |
 | `setBus(voice: i32, bus: i32): void` | Move a voice to another bus. Do it straight after the play, because the change is at once. |
+| `setGround(height: f64): void` | Say how high the ground is. It is at 0 until then, and so are the ears, and a sound or a listener that is right on the ground has no echo off it. |
 | `setLead(frames: f64): void` | Say how far ahead of the ears the mix is made. A sound that has a way to travel starts that much sooner, so it is not late twice. It holds for the voices that start after it. |
 | `setPriority(voice: i32, priority: i32): void` | Say how much a voice matters when more than 64 could be heard. A voice gives way to one of a higher priority however loud it is, and to a louder one of its own. One that was heard and is not now has to be half as loud again as the one it replaces, so that two of much the same loudness do not take turns. |
+| `setRoom(room: Room, seconds: f64 = 0.5): void` | Say what surroundings everything is heard in. A world starts in `Room.None`, which has no tail and no echoes and next to no cost. In any other, each voice with a place is heard in the one reverb as well, more of it the further away it is, and up to eight give an echo off the ground and off each wall that `setWall` names. The loudest of those that start have them first. One that grows louder later may go without. |
+| `setSend(voice: i32, amount: f64): void` | Say how much of a voice the room hears. For one with a place that is on top of what its distance says, and it starts with 1. A note has no distance, and starts with 0. |
 | `setVolume(voice: i32, volume: f64): void` | Change the volume of a voice. |
+| `setWall(wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean` | Name a wall near the listener, for its echo. It is a flat surface with no edges, through a place. Call it as the listener goes about, for up to five of the walls round them; a ceiling is one too. An echo that leaps because the wall did fades out and in. A surface gives none when it is between a sound and the listener, when either is right on it, or when its echo would be more than a third of a second behind the sound. |
 | `stop(voice: i32): void` | Stop a voice. It dies away in 5 ms, and its handle is dead at once. |
 | `voiceCount(): i32` | How many voices play, heard or not. One that was stopped counts, and keeps its place, until it has died away. |
 

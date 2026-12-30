@@ -1,1 +1,1 @@
-Field `code` of `IoError` expects a value of type i32, got f64
+Non-integer literal `2.5` where i32 is expected
