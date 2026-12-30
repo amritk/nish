@@ -1061,6 +1061,12 @@ against, so a modified copy is caught.
 `rfcs/rfc9110.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9110.txt>, notices intact.
 
+`rfcs/rfc7515.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7515.txt>, notices intact.
+
+`rfcs/rfc8037.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8037.txt>, notices intact.
+
 `rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
 
@@ -1147,6 +1153,8 @@ against, so a modified copy is caught.
 | 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
 | 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 | 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
+| 7515 | JSON Web Signature (JWS) | IETF | © 2015 IETF Trust and the persons identified as the document authors |
+| 8037 | CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JSON Object Signing and Encryption (JOSE) | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1267,6 +1275,12 @@ RFC 8018 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
 RFC 8448 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.7515.xml` is the same: the `<reference>` element for
+RFC 7515 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8037.xml` is the same: the `<reference>` element for
+RFC 8037 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 
