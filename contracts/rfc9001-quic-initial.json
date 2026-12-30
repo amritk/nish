@@ -1,0 +1,1897 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc9001-quic-initial",
+  "source": {
+    "title": "nish/net/quic-packet — QUIC key update, sealing and Retry integrity",
+    "main": "rfc9001-quic-initial",
+    "sha256": "5cc59783517bcdcc1548e5a7abd317bdc39a1625434add49d02dab39f72285f4"
+  },
+  "sources": [
+    {
+      "id": "rfc9001-quic-initial",
+      "path": "../specs/rfc9001-quic-initial.xml"
+    },
+    {
+      "id": "rfc9000",
+      "rfc": 9000,
+      "path": "../rfcs/rfc9000.txt",
+      "file": "rfcs/rfc9000.txt",
+      "sha256": "f88aae47f8b18e102024916e975e919201d8dde689cba79b01079eaedd402e22"
+    },
+    {
+      "id": "rfc9001",
+      "rfc": 9001,
+      "path": "../rfcs/rfc9001.txt",
+      "file": "rfcs/rfc9001.txt",
+      "sha256": "3bbaecdf5afd278052a2c48348ce118c4ff8d0cf6b9915549858171b3f98a591"
+    }
+  ],
+  "target": {
+    "module": "nish/net/quic-packet"
+  },
+  "requirements": [
+    {
+      "id": "R-KU",
+      "source": "rfc9001",
+      "section": "6.1",
+      "level": "DEFINITION",
+      "quote": "The endpoint creates a new write secret from the existing write secret as performed in Section 7.2 of [TLS13]."
+    },
+    {
+      "id": "R-KU-LABEL",
+      "source": "rfc9001",
+      "section": "6.1",
+      "level": "DEFINITION",
+      "quote": "This uses the KDF function provided by TLS with a label of \"quic ku\"."
+    },
+    {
+      "id": "R-NONCE-XOR",
+      "source": "rfc9001",
+      "section": "5.3",
+      "level": "DEFINITION",
+      "quote": "The exclusive OR of the padded packet number and the IV forms the AEAD nonce."
+    },
+    {
+      "id": "R-AAD",
+      "source": "rfc9001",
+      "section": "5.3",
+      "level": "DEFINITION",
+      "quote": "The associated data, A, for the AEAD is the contents of the QUIC header, starting from the first byte of either the short or long header, up to and including the unprotected packet number."
+    },
+    {
+      "id": "R-MASK",
+      "source": "rfc9001",
+      "section": "5.4.1",
+      "level": "DEFINITION",
+      "quote": "The output of this algorithm is a 5-byte mask that is applied to the protected header fields using exclusive OR."
+    },
+    {
+      "id": "R-LONG-BITS",
+      "source": "rfc9001",
+      "section": "5.4",
+      "level": "DEFINITION",
+      "quote": "The four least significant bits of the first byte are protected for packets with long headers;"
+    },
+    {
+      "id": "R-SHORT-BITS",
+      "source": "rfc9001",
+      "section": "5.4",
+      "level": "DEFINITION",
+      "quote": "the five least significant bits of the first byte are protected for packets with short headers."
+    },
+    {
+      "id": "R-SAMPLE",
+      "source": "rfc9001",
+      "section": "5.4.2",
+      "level": "DEFINITION",
+      "quote": "The sample of ciphertext is taken starting from an offset of 4 bytes after the start of the Packet Number field."
+    },
+    {
+      "id": "R-SAMPLE-ROOM",
+      "source": "rfc9001",
+      "section": "5.4.2",
+      "level": "DEFINITION",
+      "quote": "To ensure that sufficient data is available for sampling, packets are padded so that the combined lengths of the encoded packet number and protected payload is at least 4 bytes longer than the sample required for header protection."
+    },
+    {
+      "id": "R-COUNTER",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The first 4 bytes of the sampled ciphertext are the block counter."
+    },
+    {
+      "id": "R-CC-NONCE",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The remaining 12 bytes are used as the nonce."
+    },
+    {
+      "id": "R-CHACHA",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The encryption mask is produced by invoking ChaCha20 to protect 5 zero bytes."
+    },
+    {
+      "id": "R-TAG",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "The Retry Integrity Tag is a 128-bit field that is computed as the output of AEAD_AES_128_GCM [AEAD] used with the following inputs:"
+    },
+    {
+      "id": "R-KEY",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "The secret key, K, is 128 bits equal to 0xbe0c690b9f66575a1d766b54e368c84e."
+    },
+    {
+      "id": "R-NONCE",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "The nonce, N, is 96 bits equal to 0x461599d35d632bf2239825bb."
+    },
+    {
+      "id": "R-PLAINTEXT",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "The plaintext, P, is empty."
+    },
+    {
+      "id": "R-PSEUDO",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "It is computed by taking the transmitted Retry packet, removing the Retry Integrity Tag, and prepending the two following fields:"
+    },
+    {
+      "id": "R-ODCID-LENGTH",
+      "source": "rfc9001",
+      "section": "5.8",
+      "level": "DEFINITION",
+      "quote": "The ODCID Length field contains the length in bytes of the Original Destination Connection ID field that follows it, encoded as an 8-bit unsigned integer."
+    },
+    {
+      "id": "R-RETRY",
+      "source": "rfc9000",
+      "section": "17.2.5",
+      "level": "DEFINITION",
+      "quote": "As shown in Figure 18, a Retry packet uses a long packet header with a type value of 0x03."
+    },
+    {
+      "id": "R-UNUSED",
+      "source": "rfc9000",
+      "section": "17.2.5",
+      "level": "MUST",
+      "quote": "The value in the Unused field is set to an arbitrary value by the server; a client MUST ignore these bits."
+    },
+    {
+      "id": "R-VALIDATE",
+      "source": "rfc9000",
+      "section": "17.2.5.2",
+      "level": "MUST",
+      "quote": "Clients MUST discard Retry packets that have a Retry Integrity Tag that cannot be validated; see Section 5.8 of [QUIC-TLS]."
+    },
+    {
+      "id": "R-NO-TOKEN",
+      "source": "rfc9000",
+      "section": "17.2.5.2",
+      "level": "MUST",
+      "quote": "A client MUST discard a Retry packet with a zero-length Retry Token field."
+    },
+    {
+      "id": "R-WRONG-SECRET",
+      "section": "7",
+      "level": "MUST",
+      "quote": "quicKeyUpdateSecret MUST return null for an aead that is not 1, 2 or 3, and for a secret that is not as long as the hash of its AEAD: 48 bytes for 2, 32 for the others."
+    },
+    {
+      "id": "R-WRONG-SEAL",
+      "section": "7",
+      "level": "MUST",
+      "quote": "quicSealPacket MUST return null when the packet number is negative or over 2^62 - 1, when the header does not end with its low bytes, when the header is too short for its packet number length, when a long header's Length does not count the packet number, payload and tag, and when the packet number and payload are under 4 bytes together."
+    },
+    {
+      "id": "R-WRONG-RETRY",
+      "section": "7",
+      "level": "MUST",
+      "quote": "quicRetryIntegrityTag and quicRetryPacket MUST return null for a connection ID over 20 bytes, and quicRetryPacket for an empty token and for an unused value outside 0 to 15."
+    },
+    {
+      "id": "R-NOT-RETRY",
+      "section": "7",
+      "level": "MUST",
+      "quote": "quicRetryVerify MUST return false for a datagram that does not parse as a Retry packet, and for an odcid over 20 bytes."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "quicKeyUpdateSecret",
+      "params": [
+        {
+          "name": "aead",
+          "type": "i32"
+        },
+        {
+          "name": "trafficSecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "quicSealPacket",
+      "params": [
+        {
+          "name": "aead",
+          "type": "i32"
+        },
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "iv",
+          "type": "bytes"
+        },
+        {
+          "name": "hp",
+          "type": "bytes"
+        },
+        {
+          "name": "header",
+          "type": "bytes"
+        },
+        {
+          "name": "packetNumber",
+          "type": "i64"
+        },
+        {
+          "name": "payload",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?",
+      "objects": [
+        {
+          "name": "keys",
+          "class": "QuicKeys",
+          "make": "new",
+          "at": 0,
+          "count": 4
+        }
+      ]
+    },
+    {
+      "name": "quicRetryIntegrityTag",
+      "params": [
+        {
+          "name": "odcid",
+          "type": "bytes"
+        },
+        {
+          "name": "retryWithoutTag",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "quicRetryPacket",
+      "params": [
+        {
+          "name": "dcid",
+          "type": "bytes"
+        },
+        {
+          "name": "scid",
+          "type": "bytes"
+        },
+        {
+          "name": "token",
+          "type": "bytes"
+        },
+        {
+          "name": "odcid",
+          "type": "bytes"
+        },
+        {
+          "name": "unused",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "quicRetryVerify",
+      "params": [
+        {
+          "name": "odcid",
+          "type": "bytes"
+        },
+        {
+          "name": "datagram",
+          "type": "bytes"
+        },
+        {
+          "name": "parsed",
+          "type": "bytes"
+        },
+        {
+          "name": "at",
+          "type": "i32"
+        },
+        {
+          "name": "shortDcidLength",
+          "type": "i32"
+        }
+      ],
+      "returns": "bool",
+      "objects": [
+        {
+          "name": "header",
+          "class": "QuicHeader",
+          "make": "quicParseHeader",
+          "at": 2,
+          "count": 3
+        }
+      ]
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "KU-A5",
+      "title": "RFC 9001 A.5: the secret \"ku\"",
+      "covers": ["R-KU", "R-KU-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 3 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        }
+      ],
+      "expect": {
+        "hex": "1223504755036d556342ee9361d253421a826c9ecdf3c7148684b36b714881f9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-AES128",
+      "title": "the same secret under AEAD_AES_128_GCM, whose hash is also SHA-256",
+      "covers": ["R-KU", "R-KU-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 1 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 1
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        }
+      ],
+      "expect": {
+        "hex": "1223504755036d556342ee9361d253421a826c9ecdf3c7148684b36b714881f9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-AES256",
+      "title": "AEAD_AES_256_GCM, whose hash is SHA-384",
+      "covers": ["R-KU", "R-KU-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 2 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 2
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "d21f524277390ba96b86484d9c687f850f1e4d1f997033bba06051129179a762a94067d065f3f715e83d65a7bf8c79b9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-SHORT",
+      "title": "a secret one byte under Hash.length is refused",
+      "covers": ["R-KU", "R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 3 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f2163"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f2163"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-LONG",
+      "title": "a secret one byte over Hash.length is refused",
+      "covers": ["R-KU", "R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 1 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b00"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 1
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b00"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-AES256-32",
+      "title": "a SHA-256 secret under a SHA-384 suite is refused",
+      "covers": ["R-KU", "R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 2 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 2
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-AEAD-0",
+      "title": "0 names no AEAD",
+      "covers": ["R-KU", "R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 0 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KU-AEAD-4",
+      "title": "4 names no AEAD here",
+      "covers": ["R-KU", "R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py ku 4 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+      },
+      "section": "9",
+      "call": "quicKeyUpdateSecret",
+      "args": [
+        {
+          "int": 4
+        },
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TAG-A4",
+      "title": "RFC 9001 A.4: the tag",
+      "covers": [
+        "R-TAG",
+        "R-KEY",
+        "R-NONCE",
+        "R-PLAINTEXT",
+        "R-PSEUDO",
+        "R-ODCID-LENGTH"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py tag 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656e"
+      },
+      "section": "9",
+      "call": "quicRetryIntegrityTag",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e"
+        }
+      ],
+      "expect": {
+        "hex": "04a265ba2eff4d829058fb3f0f2496ba"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TAG-ODCID-0",
+      "title": "a zero-length ODCID still writes its length octet",
+      "covers": [
+        "R-TAG",
+        "R-KEY",
+        "R-NONCE",
+        "R-PLAINTEXT",
+        "R-PSEUDO",
+        "R-ODCID-LENGTH"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py tag \"\" ff000000010008f067a5502a4262b5746f6b656e"
+      },
+      "section": "9",
+      "call": "quicRetryIntegrityTag",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e"
+        }
+      ],
+      "expect": {
+        "hex": "a2bc5101f91ed4792a6fe428d7ed1d80"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TAG-ODCID-20",
+      "title": "an ODCID of 160 bits, the longest",
+      "covers": [
+        "R-TAG",
+        "R-KEY",
+        "R-NONCE",
+        "R-PLAINTEXT",
+        "R-PSEUDO",
+        "R-ODCID-LENGTH"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py tag 000102030405060708090a0b0c0d0e0f10111213 ff000000010008f067a5502a4262b5746f6b656e"
+      },
+      "section": "9",
+      "call": "quicRetryIntegrityTag",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f10111213"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e"
+        }
+      ],
+      "expect": {
+        "hex": "fb80a0b45e192b3b182068d69b8dcd98"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TAG-ODCID-21",
+      "title": "an ODCID one byte too long is refused",
+      "covers": ["R-PSEUDO", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py tag 000102030405060708090a0b0c0d0e0f1011121314 ff000000010008f067a5502a4262b5746f6b656e"
+      },
+      "section": "9",
+      "call": "quicRetryIntegrityTag",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f1011121314"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-A4",
+      "title": "RFC 9001 A.4: the whole packet, whose token is \"token\"",
+      "covers": ["R-RETRY", "R-UNUSED", "R-TAG", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" f067a5502a4262b5 746f6b656e 8394c8f03e515708 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-LONGEST",
+      "title": "three connection IDs of 160 bits, and the Unused bits clear",
+      "covers": ["R-RETRY", "R-UNUSED", "R-TAG", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry 000102030405060708090a0b0c0d0e0f10111213 202122232425262728292a2b2c2d2e2f30313233 404142434445464748494a4b4c4d4e4f5051525354555657 606162636465666768696a6b6c6d6e6f70717273 0"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f10111213"
+        },
+        {
+          "hex": "202122232425262728292a2b2c2d2e2f30313233"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f5051525354555657"
+        },
+        {
+          "hex": "606162636465666768696a6b6c6d6e6f70717273"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "f00000000114000102030405060708090a0b0c0d0e0f1011121314202122232425262728292a2b2c2d2e2f30313233404142434445464748494a4b4c4d4e4f50515253545556575e1ad98c4c873e5c71dfa50ac0ca74d9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-DCID-21",
+      "title": "a Destination Connection ID one byte too long",
+      "covers": ["R-RETRY", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry 000102030405060708090a0b0c0d0e0f1011121314 f067a5502a4262b5 746f6b656e 8394c8f03e515708 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f1011121314"
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-SCID-21",
+      "title": "a Source Connection ID one byte too long",
+      "covers": ["R-RETRY", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" 000102030405060708090a0b0c0d0e0f1011121314 746f6b656e 8394c8f03e515708 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f1011121314"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-ODCID-21",
+      "title": "an ODCID one byte too long",
+      "covers": ["R-RETRY", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" f067a5502a4262b5 746f6b656e 000102030405060708090a0b0c0d0e0f1011121314 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f1011121314"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-NO-TOKEN",
+      "title": "a packet every client must discard",
+      "covers": ["R-NO-TOKEN", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" f067a5502a4262b5 \"\" 8394c8f03e515708 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-UNUSED-16",
+      "title": "a value over the four Unused bits",
+      "covers": ["R-RETRY", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" f067a5502a4262b5 746f6b656e 8394c8f03e515708 16"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 16
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-UNUSED-NEG",
+      "title": "a negative value for the Unused bits",
+      "covers": ["R-RETRY", "R-WRONG-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry \"\" f067a5502a4262b5 746f6b656e 8394c8f03e515708 -1"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-A4",
+      "title": "RFC 9001 A.4: the packet as printed",
+      "covers": ["R-VALIDATE", "R-TAG", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-UNUSED-0",
+      "title": "the same packet sent with the Unused bits clear, which a client ignores",
+      "covers": ["R-VALIDATE", "R-UNUSED", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 f0000000010008f067a5502a4262b5746f6b656e3e1f4242960d20f9b13d9f4e00027741"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "f0000000010008f067a5502a4262b5746f6b656e3e1f4242960d20f9b13d9f4e00027741"
+        },
+        {
+          "hex": "f0000000010008f067a5502a4262b5746f6b656e3e1f4242960d20f9b13d9f4e00027741"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-ODCID",
+      "title": "another connection's ODCID",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515709 ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515709"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-ODCID-21",
+      "title": "an ODCID too long to have been sent",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 000102030405060708090a0b0c0d0e0f1011121314 ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f1011121314"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-TAG-FIRST",
+      "title": "the tag's first byte altered",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656e05a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e05a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e05a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-TAG-LAST",
+      "title": "the tag's last byte altered",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496bb"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496bb"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496bb"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-TOKEN",
+      "title": "the token's last byte altered",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656f04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656f04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656f04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-FIRST-BYTE",
+      "title": "one Unused bit altered after the tag was made",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 fe000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "fe000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "fe000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-CUT",
+      "title": "the last byte cut off",
+      "covers": ["R-VALIDATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-NO-TAG",
+      "title": "fewer bytes than a tag after the connection IDs",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b504a265ba2eff4d829058fb3f0f2496"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b504a265ba2eff4d829058fb3f0f2496"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b504a265ba2eff4d829058fb3f0f2496"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-EMPTY",
+      "title": "an empty datagram",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 \"\""
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-INITIAL",
+      "title": "an Initial packet type, which has no Retry Integrity Tag",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "hex": "cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-A5",
+      "title": "RFC 9001 A.5: the protected packet",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-SHORT-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff4 654360564 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4200bff4"
+        },
+        {
+          "int": 654360564
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "hex": "4cfe4189655e5cd55c41f69080575d7999c25a5bfb"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LONG",
+      "title": "a long header, four of whose first byte's bits are masked",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-LONG-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b540141234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "hex": "e5000000010008f067a5502a4262b54014d72ba260d79f0d4288960c1ebfdc05447090d818"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-1",
+      "title": "a packet number of one byte, with the least payload it allows",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-SHORT-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "hex": "541eee9cee2dbaf3b6a084e58b69989375cef6be45"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-4",
+      "title": "a packet number of four bytes, which needs no payload",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-SHORT-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000007 7 \"\""
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4300000007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "5e37a63a1e5ad160a95127fb6300980f545f545bfc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-MAX",
+      "title": "the largest packet number, 2^62 - 1",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-SHORT-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff 4611686018427387903 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "43ffffffff"
+        },
+        {
+          "int": "4611686018427387903"
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "hex": "53aacc9a7f1b5f5524e3dcc628faa7f540f2ef25f9d1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-OVER",
+      "title": "a packet number of 63 bits is refused",
+      "covers": ["R-NONCE-XOR", "R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000000 4611686018427387904 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4300000000"
+        },
+        {
+          "int": "4611686018427387904"
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-NEG",
+      "title": "a negative packet number is refused",
+      "covers": ["R-NONCE-XOR", "R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff -1 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "43ffffffff"
+        },
+        {
+          "int": -1
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-NO-SAMPLE",
+      "title": "a payload one byte too short to sample is refused",
+      "covers": ["R-SAMPLE-ROOM", "R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-DIFFERS",
+      "title": "a header carrying another packet number is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff5 654360564 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4200bff5"
+        },
+        {
+          "int": 654360564
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LENGTH-DIFFERS",
+      "title": "a Length that counts another payload is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540151234 4660 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b540151234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-NO-HEADER",
+      "title": "an empty header is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 \"\" 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-ONLY",
+      "title": "a header of one byte, too short for its packet number, is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 00 0 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "00"
+        },
+        {
+          "int": 0
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "quicInitialSecrets",
+      "reason": "the two Initial secrets of a Destination Connection ID; it answers a QuicInitialSecrets, whose secrets are the fields client and server, and vector 0.8.1 reads a class result back only through a method or an exported function that takes the class. It refuses /* project .client: u8[] */ (\"in /* project */, expected (, got :\") and /* project .client(): u8[] */ (\"quicInitialSecrets is read back by .client, but nish/net/quic-packet exports no class QuicInitialSecrets with that method\"). tests/link/net_quic_packet holds quicInitialSecrets to Appendix A.1"
+    },
+    {
+      "name": "quicInitialSecretsInto",
+      "reason": "quicInitialSecrets into two caller buffers through an HkdfScratch, held to Appendix A.1 by tests/link/net_quic_memory"
+    },
+    {
+      "name": "quicKeysInto",
+      "reason": "quicKeys over a plain secret through an HkdfScratch; vector 0.8.1 refuses /* make new HkdfScratch() */ (\"nish/net/quic-packet exports no class HkdfScratch with a constructor\"); held to Appendix A.1 by tests/link/net_quic_memory"
+    },
+    {
+      "name": "quicKeys",
+      "reason": "the AEAD key, IV and header protection key of a traffic secret, which Appendix A.1 prints for both Initial secrets; it answers a QuicKeys and takes a Secret, and vector 0.8.1 refuses to emit a test for the pair (\"quicKeys: a class argument or result beside a Secret or a window is not emitted yet\"). tests/link/net_quic_packet holds quicKeys to Appendices A.1 and A.5"
+    },
+    {
+      "name": "QuicHeader",
+      "reason": "a class, whose fields a Call row reads only through a method or a function that takes it"
+    },
+    {
+      "name": "QuicKeys",
+      "reason": "a class, whose fields a Call row reads only through a method or a function that takes it"
+    },
+    {
+      "name": "QuicInitialSecrets",
+      "reason": "a class, whose fields a Call row reads only through a method or a function that takes it"
+    },
+    {
+      "name": "QuicPacket",
+      "reason": "a class, whose fields a Call row reads only through a method or a function that takes it"
+    },
+    {
+      "name": "QuicKeysSlot",
+      "reason": "a class, whose fields a Call row reads only through a method or a function that takes it"
+    },
+    {
+      "name": "quicVarintSize",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicVarintPut",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicPacketGrow",
+      "reason": "a helper that grows an output array and protects nothing"
+    },
+    {
+      "name": "quicVarintPushSized",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicVarintPush",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicVarintLength",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicVarintRead",
+      "reason": "a function of RFC 9000's variable-length integers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicPacketNumberLength",
+      "reason": "RFC 9000 Appendix A.2's choice of a length to send, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPacketNumberDecode",
+      "reason": "a function of RFC 9000's packet numbers, whose contract is rfc9000-quic-varint"
+    },
+    {
+      "name": "quicPacketCopy",
+      "reason": "a helper that copies bytes and protects nothing"
+    },
+    {
+      "name": "quicLongHeaderSize",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPutLongHeader",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicLongHeader",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPutShortHeader",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicShortHeader",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicParseHeaderInto",
+      "reason": "part of reading or writing a packet header, which is RFC 9000's, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicParseHeader",
+      "reason": "the header the quicRetryVerify rows are given, which RFC 9000 defines, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicKeysUpdate",
+      "reason": "the next key phase's keys as a QuicKeys, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicKeysWipe",
+      "reason": "it clears a slot and answers nothing, held by tests/link/net_quic_wipes"
+    },
+    {
+      "name": "quicKeysUpdateInto",
+      "reason": "quicKeysUpdate through an HkdfScratch, held by tests/link/net_quic_memory"
+    },
+    {
+      "name": "quicKeyUpdateSecretInto",
+      "reason": "quicKeyUpdateSecret through an HkdfScratch, held by tests/link/net_quic_memory"
+    },
+    {
+      "name": "quicKeysHeldInto",
+      "reason": "quicKeysInto over a held key, held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "quicKeyUpdateSecretHeldInto",
+      "reason": "quicKeyUpdateSecretInto over a held key, held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "quicSealInPlace",
+      "reason": "quicSealPacket in the caller's buffer, which answers a length and not the packet; held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicUnprotectHeader",
+      "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicRemoveHeaderProtection",
+      "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicDecryptPayload",
+      "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicDecryptPacket",
+      "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicOpenPacket",
+      "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    }
+  ]
+}
