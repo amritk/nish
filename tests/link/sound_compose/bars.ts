@@ -174,10 +174,23 @@ const bassLine = (t: Suite, band: Band): void => {
   t.ok("the bass has the chord's first note and its fifth", known && roots > fifths && fifths > 100.0)
 }
 
+/** The notes one drum has in a bar. */
+const only = (bar: Bar, drum: Drum): Bar => {
+  const alone = new Bar(16)
+  for (const note of inUse(bar)) {
+    if (note.pitch === drumNote(drum)) {
+      alone.add(note.start, note.pitch, note.level)
+    }
+  }
+  return alone
+}
+
 const rhythms = (t: Suite, band: Band): void => {
   let bass = true
   let pads = true
   let pulse = true
+  let kick = true
+  let hat = true
   for (const beats of [3, 4, 5]) {
     const composer = new Composer(band, Mood.Action, 0, 5, beats)
     const size = toF64(beats) * 4.0
@@ -187,12 +200,17 @@ const rhythms = (t: Suite, band: Band): void => {
         bass = bass && even(score.bass, size)
         pads = pads && even(score.pads, size)
         pulse = pulse && even(score.pulse, size)
+        kick = kick && even(only(score.drums, Drum.Kick), size)
+        // The eighth bar can end with the toms in the hat's place.
+        hat = hat && (i % 8 === 7 || even(only(score.drums, Drum.Hat), size))
       }
     }
   }
   t.ok("the bass is spread evenly", bass)
   t.ok("so are the chords", pads)
   t.ok("and the pulse", pulse)
+  t.ok("and the kick", kick)
+  t.ok("and the hat", hat)
 }
 
 /** How many times a bar has a drum. */
@@ -249,7 +267,6 @@ const chords = (t: Suite, band: Band): void => {
   composer.setTension(1.0)
   const scores = writeBars(composer, 4000)
   const walk = chordsOf(scores, composer, Mood.Calm)
-  const seen = new Array<f64>(7)
   let home = true
   let turn = true
   let twice = true
@@ -258,9 +275,6 @@ const chords = (t: Suite, band: Band): void => {
   for (let i: i32 = 0; i < toI32(walk.length) && i < toI32(scores.length); i++) {
     const chord = walk[i]
     const score = scores[i]
-    if (chord >= 0 && chord < toI32(seen.length)) {
-      seen[chord] += 1.0
-    }
     home = home && (i % 8 !== 0 || chord === 0)
     turn = turn && (i % 8 !== 7 || chord === 4)
     twice = twice && (i % 16 < 8 || i < 8 || walk[i - 8] === chord)
@@ -283,12 +297,65 @@ const chords = (t: Suite, band: Band): void => {
   t.ok("and are played twice", twice)
   t.ok("a chord is its three notes", stacked)
   t.ok("the bass has the first and the fifth of them", bass)
-  let some: f64 = 0.0
-  for (const count of seen) {
-    some += count > 100.0 ? 1.0 : 0.0
+}
+
+/** How the chords of one mood should be shared out. */
+class Taste {
+  /** Those it never goes to, by their place in its scale. */
+  readonly never: string
+  readonly liked: i32
+  readonly lessLiked: i32
+  /** The one that leads home. */
+  readonly turn: i32
+
+  constructor(never: string, liked: i32, lessLiked: i32, turn: i32) {
+    this.never = never
+    this.liked = liked
+    this.lessLiked = lessLiked
+    this.turn = turn
   }
-  t.ok("the walk goes to six chords and never to the one with the bad fifth", some === 6.0 && toI32(seen.length) === 7 && seen[6] === 0.0)
-  t.ok("and more often to those the mood likes", toI32(seen.length) === 7 && seen[3] > 1.5 * seen[1])
+}
+
+/** Each mood by itself: its own chords between the first of eight, which is home, and the last. */
+const likes = (t: Suite, band: Band): void => {
+  const tastes = [
+    new Taste("6 ", 3, 4, 4),
+    new Taste("4 ", 1, 2, 1),
+    new Taste("1 ", 6, 4, 6),
+    new Taste("1 2 6 ", 3, 4, 4),
+    new Taste("3 ", 4, 6, 4),
+    new Taste("2 ", 3, 5, 6)
+  ]
+  const moods = allMoods()
+  for (let m: i32 = 0; m < toI32(moods.length) && m < toI32(tastes.length); m++) {
+    const mood = moods[m]
+    const { never, liked, lessLiked, turn } = tastes[m]
+    const composer = new Composer(band, mood, 2, 12)
+    composer.setTension(1.0)
+    const walk = chordsOf(writeBars(composer, 4000), composer, mood)
+    let turns = true
+    let most: f64 = 0.0
+    let less: f64 = 0.0
+    const seen = new Array<f64>(7)
+    for (let i: i32 = 0; i < toI32(walk.length); i++) {
+      const chord = walk[i]
+      if (i % 8 === 7) {
+        turns = turns && chord === turn
+      } else if (i % 8 > 0 && chord >= 0 && chord < toI32(seen.length)) {
+        seen[chord] += 1.0
+        most += chord === liked ? 1.0 : 0.0
+        less += chord === lessLiked ? 1.0 : 0.0
+      }
+    }
+    let unseen = ""
+    for (let i: i32 = 0; i < toI32(seen.length); i++) {
+      unseen = unseen + (seen[i] === 0.0 ? `${i} ` : "")
+    }
+    const name = nameOf(mood)
+    t.eqStr(`${name}: the chords it never goes to`, unseen, never)
+    t.ok(`${name}: it goes more often to one it likes`, most > 1.5 * less && less > 100.0)
+    t.ok(`${name}: and its own chord leads home`, turns)
+  }
 }
 
 /** A score keeps nothing of the bar before, whatever was in it. */
@@ -336,6 +403,7 @@ export const bars = (t: Suite): void => {
   bassLine(t, band)
   drums(t, band)
   chords(t, band)
+  likes(t, band)
   again(t, band)
   roomy(t, band)
 }

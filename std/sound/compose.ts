@@ -22,7 +22,8 @@
  *
  * Tension goes from 0 to 1. More of it brings in more of the band, gives each
  * player more notes, and moves them higher and louder. A new tension or mood
- * is heard from the next bar.
+ * is heard from the next bar, or from the one after it when an update ends on
+ * the frame where a bar starts and that start falls half way between two frames.
  *
  * The same seed gives the same music: the notes are a function of the mood,
  * the key, the seed, the beats of a bar, the band's ranges, and the tension at
@@ -76,7 +77,7 @@ export enum Mood {
 const BEAT_SLOTS: i32 = 4
 const SLOT_STEPS: i32 = BEAT_STEPS / BEAT_SLOTS
 
-/** The snare is on every other beat. */
+/** The snare is on every other beat, from the second: a bar of one beat has none. */
 const SNARE_SLOTS: i32 = 8
 
 /** How many bars a passage has, and how many chords, which it plays twice. */

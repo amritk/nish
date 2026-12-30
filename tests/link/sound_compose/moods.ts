@@ -8,8 +8,14 @@ import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreT
 class Measure {
   notes: f64 = 0.0
   layers: f64 = 0.0
-  /** The mean pitch of the chords, which every mood always has or nearly so. */
-  pitch: f64 = 0.0
+  /** How many notes each player has: the bass, the chords, the pulse, the tune and the drums. */
+  readonly each: f64[] = new Array<f64>(5)
+  /**
+   * The mean pitch each starts a bar on, which says nothing of the drums. A bar
+   * starts on the same note of its chord at every tension, so only the octave
+   * it is played in can differ.
+   */
+  readonly pitches: f64[] = new Array<f64>(5)
   /** The mean level of all notes. */
   level: f64 = 0.0
 }
@@ -18,36 +24,55 @@ const measure = (band: Band, mood: Mood, tension: f64): Measure => {
   const composer = new Composer(band, mood, 0, 21)
   composer.setTension(tension)
   const m = new Measure()
-  const each = new Array<f64>(5)
-  let pitches: f64 = 0.0
+  const { each, pitches } = m
   let levels: f64 = 0.0
-  let chords: f64 = 0.0
   for (const s of writeBars(composer, 32)) {
     const bars: Bar[] = [s.bass, s.pads, s.pulse, s.tune, s.drums]
     for (let i: i32 = 0; i < toI32(bars.length); i++) {
       const bar = bars[i]
       const count = notesOf(bar)
-      if (i < toI32(each.length)) {
-        each[i] += count
-      }
-      m.notes += count
+      const pitch = toF64(firstPitch(bar))
       for (const note of inUse(bar)) {
         levels += note.level
       }
-    }
-    for (const note of inUse(s.pads)) {
-      if (note.pitch !== REST) {
-        pitches += toF64(note.pitch)
-        chords += 1.0
+      m.notes += count
+      if (i < toI32(each.length)) {
+        each[i] += count
+      }
+      if (i < toI32(pitches.length)) {
+        pitches[i] += pitch / 32.0
       }
     }
   }
-  for (const count of each) {
-    m.layers += count > 0.0 ? 1.0 : 0.0
+  for (let i: i32 = 0; i < toI32(each.length); i++) {
+    m.layers += each[i] > 0.0 ? 1.0 : 0.0
   }
-  m.pitch = pitches / chords
   m.level = levels / m.notes
   return m
+}
+
+/** What a list has at `i`, or 0. */
+const at = (list: f64[], i: i32): f64 => (i >= 0 && i < toI32(list.length) ? list[i] : 0.0)
+
+/**
+ * What tension does to each player by itself. A player is held against the
+ * least tension that has it, as it has no notes and no height before that.
+ */
+const eachPlayer = (t: Suite, name: string, steps: Measure[], full: Measure): void => {
+  let busier: f64 = 0.0
+  let higher: f64 = 0.0
+  for (let player: i32 = 0; player < 5; player++) {
+    let entered = false
+    for (const m of steps) {
+      if (!entered && at(m.each, player) > 0.0) {
+        entered = true
+        busier += at(full.each, player) > at(m.each, player) ? 1.0 : 0.0
+        higher += player < 4 && at(full.pitches, player) > at(m.pitches, player) + 0.5 ? 1.0 : 0.0
+      }
+    }
+  }
+  t.eqF64(`${name}: each of the five players has more notes`, busier, 5.0)
+  t.eqF64(`${name}: and each of the four with a pitch is higher`, higher, 4.0)
 }
 
 const tension = (t: Suite, band: Band): void => {
@@ -58,6 +83,7 @@ const tension = (t: Suite, band: Band): void => {
     let before = none
     let notes = true
     let layers = true
+    const steps: Measure[] = [none]
     for (let step: i32 = 1; step <= 10; step++) {
       const m = measure(band, mood, toF64(step) / 10.0)
       // A player has a whole number of notes, so a tenth can be too little for one more.
@@ -65,12 +91,11 @@ const tension = (t: Suite, band: Band): void => {
       layers = layers && m.layers >= last.layers
       before = last
       last = m
+      steps.push(m)
     }
     t.ok(`${name}: a fifth more tension is more notes, and a tenth is never fewer`, notes && last.notes > 2.0 * none.notes)
     t.ok(`${name}: and never fewer layers, from two or three to all five`, layers && (none.layers === 2.0 || none.layers === 3.0) && last.layers === 5.0)
-    // Action has no chords without tension.
-    const calm = mood === Mood.Action ? measure(band, mood, 0.2) : none
-    t.ok(`${name}: and higher`, last.pitch > calm.pitch + 2.0)
+    eachPlayer(t, name, steps, last)
     t.ok(`${name}: and louder`, last.level > none.level + 0.2)
   }
 }

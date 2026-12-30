@@ -10749,12 +10749,13 @@ samples, which `main` prints; the wasm build exports the function and has no
 | program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
 | --- | ---: | ---: | ---: |
 | no sound | 19,336 | 18,776 | 1,325 |
-| one song | 111,344 | 106,400 | 61,470 |
-| composed music | 140,256 | 134,672 | 79,370 |
+| one song | 135,592 | 122,888 | 77,490 |
+| composed music | 164,104 | 150,632 | 95,399 |
 
 These are file sizes, which are exact and have no band. The composer, its band
-of seven instruments and its player add 28,912, 28,272 and 17,900 bytes to a
-program that plays a song already. The first two rows' files are byte for byte
-what the compiler at `29dd620aa` builds, before the module existed. The programs
-are not the ones WP112 S8 measured, so their sizes are near its rows and not
-equal to them.
+of five instruments and its player add 28,512, 27,744 and 17,909 bytes to a
+program that plays a song already. The first two programs do not import the
+module. The sizes were measured later than the times: they are of this section's
+code with `main` at `38cc476c3` merged in, which has the rooms the mixer gained
+after `29dd620aa`. The programs are not the ones WP112 S8 measured, so their
+sizes are not equal to its rows.

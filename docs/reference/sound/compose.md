@@ -80,7 +80,8 @@ A `Composer` makes up one bar after another from a mood, a key and a seed.
 
 Tension goes from 0 to 1. More of it brings in more of the band, gives each
 player more notes, and moves them higher and louder. A new tension or mood
-is heard from the next bar.
+is heard from the next bar, or from the one after it when an update ends on
+the frame where a bar starts and that start falls half way between two frames.
 
 The same seed gives the same music: the notes are a function of the mood,
 the key, the seed, the beats of a bar, the band's ranges, and the tension at

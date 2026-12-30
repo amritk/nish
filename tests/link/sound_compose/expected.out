@@ -25,6 +25,8 @@ PASS  the lowest note there is can be asked about
 PASS  the bass is spread evenly
 PASS  so are the chords
 PASS  and the pulse
+PASS  and the kick
+PASS  and the hat
 PASS  the bass has the chord's first note and its fifth
 PASS  a bar starts with the kick
 PASS  the snare is on the second and the fourth beat
@@ -36,8 +38,24 @@ PASS  and end on the one that leads there
 PASS  and are played twice
 PASS  a chord is its three notes
 PASS  the bass has the first and the fifth of them
-PASS  the walk goes to six chords and never to the one with the bad fifth
-PASS  and more often to those the mood likes
+PASS  calm: the chords it never goes to
+PASS  calm: it goes more often to one it likes
+PASS  calm: and its own chord leads home
+PASS  tense: the chords it never goes to
+PASS  tense: it goes more often to one it likes
+PASS  tense: and its own chord leads home
+PASS  action: the chords it never goes to
+PASS  action: it goes more often to one it likes
+PASS  action: and its own chord leads home
+PASS  dark: the chords it never goes to
+PASS  dark: it goes more often to one it likes
+PASS  dark: and its own chord leads home
+PASS  bright: the chords it never goes to
+PASS  bright: it goes more often to one it likes
+PASS  bright: and its own chord leads home
+PASS  victory: the chords it never goes to
+PASS  victory: it goes more often to one it likes
+PASS  victory: and its own chord leads home
 PASS  a bar takes the place of what was there
 PASS  the fullest bars fit the room a score was made with
 PASS  a tune is varied: the same rhythm with other notes
@@ -54,27 +72,33 @@ PASS  a tune wanders over twelve notes of the scale at most
 PASS  the pulse goes up the chord in some passages and down in others
 PASS  calm: a fifth more tension is more notes, and a tenth is never fewer
 PASS  calm: and never fewer layers, from two or three to all five
-PASS  calm: and higher
+PASS  calm: each of the five players has more notes
+PASS  calm: and each of the four with a pitch is higher
 PASS  calm: and louder
 PASS  tense: a fifth more tension is more notes, and a tenth is never fewer
 PASS  tense: and never fewer layers, from two or three to all five
-PASS  tense: and higher
+PASS  tense: each of the five players has more notes
+PASS  tense: and each of the four with a pitch is higher
 PASS  tense: and louder
 PASS  action: a fifth more tension is more notes, and a tenth is never fewer
 PASS  action: and never fewer layers, from two or three to all five
-PASS  action: and higher
+PASS  action: each of the five players has more notes
+PASS  action: and each of the four with a pitch is higher
 PASS  action: and louder
 PASS  dark: a fifth more tension is more notes, and a tenth is never fewer
 PASS  dark: and never fewer layers, from two or three to all five
-PASS  dark: and higher
+PASS  dark: each of the five players has more notes
+PASS  dark: and each of the four with a pitch is higher
 PASS  dark: and louder
 PASS  bright: a fifth more tension is more notes, and a tenth is never fewer
 PASS  bright: and never fewer layers, from two or three to all five
-PASS  bright: and higher
+PASS  bright: each of the five players has more notes
+PASS  bright: and each of the four with a pitch is higher
 PASS  bright: and louder
 PASS  victory: a fifth more tension is more notes, and a tenth is never fewer
 PASS  victory: and never fewer layers, from two or three to all five
-PASS  victory: and higher
+PASS  victory: each of the five players has more notes
+PASS  victory: and each of the four with a pitch is higher
 PASS  victory: and louder
 PASS  a tension is heard from the next bar
 PASS  and changes no later choice: without it the music is as it would have been
@@ -112,6 +136,11 @@ PASS  and stays so
 PASS  it can be played again, at once
 PASS  each player is a layer
 PASS  that can be faded
+PASS  bass fades that player and no other
+PASS  pads fades that player and no other
+PASS  pulse fades that player and no other
+PASS  tune fades that player and no other
+PASS  drums fades that player and no other
 PASS  a short pause of the game changes nothing
 PASS  after a long one the next bar starts at once
 PASS  and is heard
@@ -121,10 +150,12 @@ PASS  with a tempo of -5 it takes the mood's
 PASS  with a tempo of NaN it takes the mood's
 PASS  no tempo is under 20
 PASS  or over 400
-PASS  a first layer too high still has them all
 PASS  an update of any length is safe
+PASS  the players are on five layers from the first one
+PASS  and on no other
+PASS  a first layer too high or too low is the nearest with room for all
 PASS  no bar is written before it is needed
 PASS  nor by an update that ends where a bar of 4 starts
 PASS  nor by an update that ends where a bar of 1 starts
 PASS  not even when it starts over in the middle of one
-nish/sound/compose: 129 passed, 0 failed, 0 skipped
+nish/sound/compose: 160 passed, 0 failed, 0 skipped

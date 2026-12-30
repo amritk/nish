@@ -1104,7 +1104,9 @@ tension 0.9375, beat 3.0333333333333337
 
 Call `update` just before every `mix`, with the same number of frames, as for a
 song. Each bar is written just before it starts, so a new tension or mood is
-heard from the next bar.
+heard from the next bar. There is one exception: when a bar starts half way
+between two frames of sound and an `update` ends right there, that bar is
+already written, and the change waits for the one after it.
 
 ### Moods and tension
 
@@ -1119,11 +1121,13 @@ heard from the next bar.
 
 Tension goes from 0 to 1. More of it brings in more of the band, gives each
 player more notes, and moves them higher and louder. A small step can be too
-little for one more note. This counts the notes of 32 bars:
+little for one more note, and in a bar of fewer than four beats a player can
+stay as it is all the way to 1. This counts the notes of 32 bars:
 
 <!-- nish:ok -->
 ```ts
 import { Composer, fullBand, Mood, Score } from "nish/sound/compose"
+import { REST } from "nish/sound/music"
 
 const notesAt = (tension: f64): f64 => {
   const composer = new Composer(fullBand(), Mood.Calm, 60, 7)
@@ -1133,7 +1137,10 @@ const notesAt = (tension: f64): f64 => {
   for (let bar: i32 = 0; bar < 32; bar++) {
     composer.write(score) // the next bar, for each of the five players
     for (const part of [score.bass, score.pads, score.pulse, score.tune, score.drums]) {
-      notes += toF64(part.count())
+      const steps = part.count() // its notes and its rests
+      for (let i: i32 = 0; i < steps && i < toI32(part.notes.length); i++) {
+        notes += part.notes[i].pitch !== REST ? 1.0 : 0.0
+      }
     }
   }
   return notes
@@ -1149,9 +1156,9 @@ export const main = (): i32 => {
 ```
 
 ```
-tension 0: 368
-tension 0.5: 836
-tension 1: 1392
+tension 0: 224
+tension 0.5: 692
+tension 1: 1248
 ```
 
 `composer.setMood(Mood.Victory)` starts new chords and a new tune at the next

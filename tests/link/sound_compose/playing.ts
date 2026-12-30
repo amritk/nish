@@ -65,15 +65,17 @@ const loudest = (a: f32[], from: i32): f64 => {
   return most
 }
 
-const track = (song: Song, name: string, instrument: Instrument, gain: f64, pan: f64, bars: Bar[]): boolean =>
-  song.track(name, instrument, name, gain, pan).isOk() && song.place("all", name, new Pattern(bars)).isOk()
+/** Add a player to `song` with its part, or with no gain at all when it is the one called `quiet`. */
+const track = (song: Song, name: string, instrument: Instrument, gain: f64, pan: f64, bars: Bar[], quiet: string): boolean =>
+  song.track(name, instrument, name, name === quiet ? 0.0 : gain, pan).isOk() && song.place("all", name, new Pattern(bars)).isOk()
 
 /**
  * What these bars sound like as a song. A note that is cut stops at the next
  * update, so the song has its updates where the music it is held against has
- * them: `size` frames apart, and one at every multiple of `piece`.
+ * them: `size` frames apart, and one at every multiple of `piece`. The player
+ * called `quiet` is not heard.
  */
-const asSong = (scores: Score[], beats: i32, tempo: f64, frames: i32, piece: i32, size: i32): f32[] => {
+const asSong = (scores: Score[], beats: i32, tempo: f64, frames: i32, piece: i32, size: i32, quiet: string = ""): f32[] => {
   const { world, band } = new Stage()
   const song = new Song(tempo, beats)
   const bass: Bar[] = []
@@ -91,11 +93,11 @@ const asSong = (scores: Score[], beats: i32, tempo: f64, frames: i32, piece: i32
   const out: f32[] = []
   if (
     !song.section("all", toI32(scores.length)).isOk() ||
-    !track(song, "bass", band.bass, 0.8, 0.0, bass) ||
-    !track(song, "pads", band.pads, 0.3, -0.2, pads) ||
-    !track(song, "pulse", band.pulse, 0.4, 0.35, pulse) ||
-    !track(song, "tune", band.tune, 0.4, 0.1, tune) ||
-    !track(song, "drums", band.drums, 0.7, 0.0, drums)
+    !track(song, "bass", band.bass, 0.8, 0.0, bass, quiet) ||
+    !track(song, "pads", band.pads, 0.3, -0.2, pads, quiet) ||
+    !track(song, "pulse", band.pulse, 0.4, 0.35, pulse, quiet) ||
+    !track(song, "tune", band.tune, 0.4, 0.1, tune, quiet) ||
+    !track(song, "drums", band.drums, 0.7, 0.0, drums, quiet)
   ) {
     return out
   }
@@ -200,6 +202,27 @@ const controls = (t: Suite): void => {
   t.ok("that can be faded", loudest(listen(world, music, SECOND, 800), 12800) === 0.0 && music.playing())
 }
 
+/** Fade each player out by its name, and hold what is left against a song without that player. */
+const fades = (t: Suite): void => {
+  const frames: i32 = 2 * SECOND
+  const full = new Composer(fullBand(), Mood.Dark, 0, 2)
+  full.setTension(1.0)
+  const scores = writeBars(full, 2)
+  const all = asSong(scores, 4, FAST, frames, frames, 800)
+  for (const name of ["bass", "pads", "pulse", "tune", "drums"]) {
+    const { world, band } = new Stage()
+    const composer = new Composer(band, Mood.Dark, 0, 2)
+    composer.setTension(1.0)
+    const music = new EndlessMusic(world, composer, FAST)
+    // Before it plays there is no beat to wait for.
+    music.fade(name, 0.0, 0.0)
+    music.play()
+    const got = listen(world, music, frames, 800)
+    const left = apart(got, asSong(scores, 4, FAST, frames, frames, 800, name))
+    t.ok(`${name} fades that player and no other`, left < ROUNDING && apart(got, all) > 0.01)
+  }
+}
+
 const gaps = (t: Suite): void => {
   const { world, band } = new Stage()
   const composer = new Composer(band, Mood.Action, 0, 2)
@@ -241,13 +264,42 @@ const tempos = (t: Suite): void => {
   fast.play()
   listen(world, fast, 6000, 800)
   t.nearF64("or over 400", fast.beat(), 400.0 / 480.0, 0.001)
-  t.ok("a first layer too high still has them all", fast.fade("drums", 0.5, 1.0))
   fast.stop()
   const low = new EndlessMusic(world, calm, 0.0, -2147483648)
   low.play()
   low.update(-5)
   low.update(2147483647)
   t.ok("an update of any length is safe", low.playing())
+}
+
+/** How loud a band's music is, on layers from `first`, with one of the world's layers turned down. */
+const without = (first: i32, layer: i32): f64 => {
+  const { world, band } = new Stage()
+  const composer = new Composer(band, Mood.Dark, 0, 2)
+  composer.setTension(1.0)
+  const music = new EndlessMusic(world, composer, FAST, first)
+  world.fadeLayer(layer, 0.0, 0.0)
+  music.play()
+  return loudest(listen(world, music, SECOND, 800), 0)
+}
+
+const firstLayers = (t: Suite): void => {
+  let own = true
+  let other = true
+  const all = without(3, 0)
+  for (let layer: i32 = 0; layer < 16; layer++) {
+    const heard = without(3, layer)
+    own = own && (layer < 3 || layer > 7 || heard !== all)
+    other = other && ((layer >= 3 && layer <= 7) || heard === all)
+  }
+  t.ok("the players are on five layers from the first one", own)
+  t.ok("and on no other", other && all > 0.05)
+  let held = true
+  for (let layer: i32 = 0; layer < 16; layer++) {
+    held = held && without(2147483647, layer) === without(11, layer)
+    held = held && without(-2147483648, layer) === without(0, layer)
+  }
+  t.ok("a first layer too high or too low is the nearest with room for all", held && without(11, 15) !== all && without(0, 0) !== all)
 }
 
 /** Whether updates that end on the frame the second bar starts on, which have none of it in them, write one bar. */
@@ -290,7 +342,9 @@ export const playing = (t: Suite): void => {
   follows(t)
   long(t)
   controls(t)
+  fades(t)
   gaps(t)
   tempos(t)
+  firstLayers(t)
   inTime(t)
 }
