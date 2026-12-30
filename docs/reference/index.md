@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 21 modules.
+Strings, regular expressions, JSON and YAML: 22 modules.
 
 </scalar-card>
 
@@ -157,6 +157,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
 | [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
+| [`nish/json-schema-http`](json-schema-http.md) | JSON Schemas kept at URLs: compile a schema with every `http` or `https` document its references lead to, each JSON or YAML. |
 | [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |

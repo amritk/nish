@@ -1992,6 +1992,21 @@
                           ]
                         }
                       },
+                      "/json-schema-http": {
+                        "type": "page",
+                        "title": "json-schema-http",
+                        "filepath": "docs/reference/json-schema-http.md",
+                        "head": {
+                          "title": "json-schema-http · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-schema-http" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-schema-http"
+                            }
+                          ]
+                        }
+                      },
                       "/json-tokenizer": {
                         "type": "page",
                         "title": "json-tokenizer",
@@ -6018,6 +6033,18 @@
                       "title": "Outbound policy · Nish",
                       "meta": [{ "property": "og:title", "content": "Outbound policy" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/outbound" }]
+                    }
+                  },
+                  "/json-schema-http": {
+                    "type": "page",
+                    "title": "JSON Schemas at URLs",
+                    "filepath": "docs/security/json-schema-http.md",
+                    "head": {
+                      "title": "JSON Schemas at URLs · Nish",
+                      "meta": [{ "property": "og:title", "content": "JSON Schemas at URLs" }],
+                      "links": [
+                        { "rel": "canonical", "href": "https://nishlang.com/security/json-schema-http" }
+                      ]
                     }
                   },
                   "/dns": {
