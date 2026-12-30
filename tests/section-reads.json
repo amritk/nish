@@ -60164,6 +60164,7 @@
         "std/json-typed.ts",
         "std/json.ts",
         "std/math.ts",
+        "std/signals.ts",
         "std/sort.ts",
         "std/text.ts",
         "std/threads.ts",

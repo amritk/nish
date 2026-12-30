@@ -3589,6 +3589,242 @@ export const wasiLinksSections = async () => {
         } else {
           check(hostName, false, hostFailure)
         }
+
+        // WP97 S9: an entry that imports other modules. `make` is one plugin over `multi/`,
+        // `text` loads an entry as `main.ts` imports it, and `page` runs what that gave.
+        const multi = path.join(app, "multi")
+        fs.mkdirSync(multi, { recursive: true })
+        const inMulti = (name, text) => fs.writeFileSync(path.join(multi, name), text)
+        const multiMain = path.join(multi, "main.ts")
+        // Every file a build linked, a line for each build: the plugin's build script, noted.
+        const links = path.join(app, "links.txt")
+        const noting = path.join(app, "noting-build.sh")
+        fs.writeFileSync(
+          noting,
+          [
+            "#!/usr/bin/env bash",
+            `echo "$*" >> ${JSON.stringify(links)}`,
+            `exec bash ${JSON.stringify(path.join(root, "scripts", "build.sh"))} "$@"`,
+            "",
+          ].join("\n")
+        )
+        const make = (command, names, more = {}) => {
+          const made = nish({
+            compiler: NISH,
+            buildScript: noting,
+            entries: names.map((name) => `multi/${name}.ts`),
+            ...more,
+          })
+          made.configResolved({ root: app, command, cacheDir: path.join(app, `.cache-multi-${command}`) })
+          return made
+        }
+        let pages = 0
+        const page = async (made, name, onto = []) => {
+          try {
+            const id = await made.resolveId(`./${name}`, multiMain)
+            if (id === null) {
+              return { typescript: true }
+            }
+            const text = await made.load.call({ addWatchFile: (file) => onto.push(file) }, id)
+            pages += 1
+            const generated = path.join(app, `generated-multi-${pages}.mjs`)
+            // Node keeps a module by its URL, and a build writes its loader to one path. What a
+            // dev server loads has a URL for each build already, and is run as it is.
+            const once = made === dev ? text : text.replaceAll('.mjs";', `.mjs?${pages}";`)
+            fs.writeFileSync(generated, once)
+            return { text, ...(await import(pathToFileURL(generated).href)) }
+          } catch (e) {
+            return { failure: String(e.stderr || e) }
+          }
+        }
+        // What `handleHotUpdate` says to reload when `file` of `multi/` is edited, over a module
+        // graph that holds the generated module of every entry.
+        const edited = (made, file) => {
+          const invalidated = []
+          const moduleGraph = {
+            getModuleById: (id) => ({ id, importers: new Set() }),
+            invalidateModule: (module) => invalidated.push(module.id),
+          }
+          const found = made.handleHotUpdate({
+            file: path.join(multi, file),
+            modules: [],
+            server: { moduleGraph },
+          })
+          return { found: (found ?? []).map((module) => module.id), invalidated }
+        }
+        const gave = (got) => got.failure ?? JSON.stringify(got)
+
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 5\n")
+        inMulti("plain.ts", 'import { twice } from "./two"\nexport const run = (x: i32): i32 => twice(x)\n')
+        inMulti(
+          "counter.ts",
+          `import { Rt, signal, Signal } from "nish/signals"
+import { twice } from "./two"
+class App {
+  count: Signal<i32>
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+const APP = new Array<App | null>(1)
+export const start = (): void => {
+  APP[0] = new App(new Rt())
+}
+export const run = (x: i32): i32 => {
+  const app = APP[0]
+  if (app === null) {
+    return -1
+  }
+  app.count.set(twice(x))
+  return app.count.get()
+}
+`
+        )
+        inMulti("above.ts", 'import { run } from "./counter"\nexport const count = (x: i32): i32 => run(x)\n')
+        // Only the second file's IR calls the runtime, and the loader does not use the arena.
+        inMulti(
+          "words.ts",
+          'export const same = (n: i32): boolean => (n > 3 ? "red" : "blue") === (n > 1 ? "red" : "green")\n'
+        )
+        inMulti(
+          "quiet.ts",
+          'import { same } from "./words"\nexport const run = (x: i32): boolean => same(x)\n'
+        )
+
+        const dev = make("serve", ["counter", "plain", "above"])
+        const first = await page(dev, "counter")
+        first.start?.()
+        check(
+          "vite: a dev server runs an entry over nish/signals and a second local file, as wasm",
+          first.run?.(1) === 4 && first.default?.memory instanceof WebAssembly.Memory,
+          gave(first)
+        )
+        check(
+          "vite: under `vite serve` an entry of only the app's files stays TypeScript, and one that reaches nish/ through another file does not",
+          (await dev.resolveId("./plain", multiMain)) === null &&
+            (await dev.resolveId("./above", multiMain)) === `\0nish-entry:${path.join(multi, "above.ts")}`
+        )
+
+        // An npm package's files are found by the compiler alone, so an entry that imports one
+        // is compiled to learn whether it reaches nish/.
+        const packed = (name, text) => {
+          const dir = path.join(app, "node_modules", name)
+          fs.mkdirSync(dir, { recursive: true })
+          fs.writeFileSync(path.join(dir, "index.ts"), text)
+          const manifest = { name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } }
+          fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(manifest))
+        }
+        packed("kit-plain", "export const flip = (x: i32): i32 => x ^ 6\n")
+        packed(
+          "kit-signals",
+          'import { Rt } from "nish/signals"\nconst hold = (_rt: Rt): i32 => 1\nexport const flip = (x: i32): i32 => x ^ hold(new Rt())\n'
+        )
+        inMulti(
+          "kitplain.ts",
+          'import { flip } from "kit-plain"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        inMulti(
+          "kitsignals.ts",
+          'import { flip } from "kit-signals"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        const kits = make("serve", ["kitplain", "kitsignals"])
+        const kitPlain = await page(kits, "kitplain")
+        const kitSignals = await page(kits, "kitsignals")
+        check(
+          "vite: under `vite serve` an entry runs as wasm when an npm package it imports reads nish/, and as TypeScript when none does",
+          kitPlain.typescript === true && kitSignals.run?.(4) === 5,
+          `${gave(kitPlain)}\n${gave(kitSignals)}`
+        )
+        const kitFile = path.join(app, "node_modules", "kit-signals", "index.ts")
+        const kitWatched = []
+        await page(make("build", ["kitsignals"]), "kitsignals", kitWatched)
+        check(
+          "vite: an edit to an npm package's file an entry reads loads its module again, and a build watches the file",
+          edited(kits, path.relative(multi, kitFile)).found.length === 1 && kitWatched.join() === kitFile,
+          kitWatched.join()
+        )
+
+        // The dev server is told of an edit of the second file, and what it then loads is the
+        // new build under a new URL, which neither Vite nor the browser has kept.
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 9\n")
+        const counterId = `\0nish-entry:${path.join(multi, "counter.ts")}`
+        const told = edited(dev, "two.ts")
+        const second = await page(dev, "counter")
+        second.start?.()
+        check(
+          "vite: an edit to the second file loads the entry's module again, and an edit to a file no entry reads does not",
+          told.found.includes(counterId) &&
+            told.invalidated.includes(counterId) &&
+            edited(dev, "other.ts").found.length === 0,
+          JSON.stringify(told)
+        )
+        check(
+          "vite: the module loaded after the edit runs the edited second file",
+          second.run?.(1) === 8 && first.run?.(1) === 4,
+          gave(second)
+        )
+
+        const built = make("build", ["plain", "counter", "quiet"])
+        const watched = []
+        const plain = await page(built, "plain", watched)
+        check("vite: a build links an entry over a second local file", plain.run?.(1) === 8, gave(plain))
+        const quiet = await page(built, "quiet")
+        check(
+          "vite: the runtime is linked when only a file the entry imports calls it",
+          quiet.run?.(4) === 1 && quiet.run?.(2) === 0,
+          gave(quiet)
+        )
+        const starts = []
+        built.buildStart.call({ addWatchFile: (file) => starts.push(file) })
+        const counterWatched = []
+        await page(built, "counter", counterWatched)
+        check(
+          "vite: a build watches its entries and each of the app's files they read, and none of the library's",
+          starts.includes(path.join(multi, "plain.ts")) &&
+            watched.join() === path.join(multi, "two.ts") &&
+            counterWatched.join() === path.join(multi, "two.ts"),
+          JSON.stringify({ starts, watched, counterWatched })
+        )
+
+        // `vite build --watch` watches the loader and the bytes, which the generated module
+        // imports, so a build that moves neither may not write them.
+        const long = new Date(2000, 0, 1)
+        const imported = [...(plain.text ?? "").matchAll(/ from "([^"]+)";$/gm)].map((m) => m[1])
+        for (const file of imported) {
+          fs.utimesSync(file, long, long)
+        }
+        await page(built, "plain")
+        check(
+          "vite: a build that changes nothing leaves the files the generated module imports untouched",
+          imported.length === 2 && imported.every((file) => fs.statSync(file).mtimeMs === long.getTime()),
+          imported.join(", ")
+        )
+
+        // An error in the second file is reported there, and the file is watched, so that
+        // mending it builds again.
+        inMulti("two.ts", '\nexport const twice = (x: i32): i32 => "no"\n')
+        const broken = []
+        const wrong = await page(built, "plain", broken)
+        check(
+          "vite: a type error in the second file fails the build naming that file and line, and the file is still watched",
+          (wrong.failure ?? "").includes(`${path.join(multi, "two.ts")}:2:`) &&
+            broken.includes(path.join(multi, "two.ts")),
+          gave(wrong)
+        )
+
+        // The import is removed: nothing of the file it named is linked.
+        const linkedBefore = fs.readFileSync(links, "utf8")
+        inMulti("plain.ts", "export const run = (x: i32): i32 => x ^ 3\n")
+        const alone = await page(built, "plain")
+        const linkedAfter = fs.readFileSync(links, "utf8").slice(linkedBefore.length)
+        check(
+          "vite: after an import is removed the build does not link the old file's IR",
+          alone.run?.(1) === 2 &&
+            /\/two\.ll /.test(linkedBefore) &&
+            /\/plain\.ll /.test(linkedAfter) &&
+            !/\/two\.ll /.test(linkedAfter),
+          `${gave(alone)}\n${linkedAfter}`
+        )
       }
     }
 
