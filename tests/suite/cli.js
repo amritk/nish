@@ -2418,8 +2418,9 @@ export const cliChecksSections = () => {
       // The shim runs the Nish function on whatever thread N-API handed it, which for a
       // `require()`d addon is Node's main thread, so a 200 ms call blocked Node's event
       // loop for 200 ms (wp24-async.md 5.1). `--emit-napi-async` adds a promise-returning
-      // `<name>Async` beside every bridged export and runs it on libuv's thread pool. The compiled function does not change, so what is
-      // under test is the generated C: that the flag is additive and inert when absent,
+      // `<name>Async` beside every bridged export and runs it on libuv's thread pool. The
+      // compiled function does not change, so what is under test is the generated C: that
+      // the flag is additive and inert when absent,
       // that a build without the thread-local arena is refused rather than raced, and that
       // the two call shapes agree on every answer.
       const asyncSrc = "tests/self/interop-async.ts"

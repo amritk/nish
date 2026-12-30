@@ -773,16 +773,13 @@ const napiPayloadCall = (box: Boxer, value: string, json: boolean): string => {
   return `(${value}ok ? ${okArm} : ${napiBoxerCall(errBox, `${value}${box.armPath}error`, "&payload", json)})`
 }
 
-/** Whether a boxer answers a string, itself or in an arm. */
-const napiBoxesString = (box: Boxer | null): boolean =>
-  box !== null && (box.kind === BOX_STRING || napiBoxesString(box.okBox) || napiBoxesString(box.errBox))
-
-/** Whether a boxer answers a typed array, itself or in an arm. */
-const napiBoxesView = (box: Boxer | null): boolean =>
-  box !== null && (box.kind === BOX_VIEW || napiBoxesView(box.okBox) || napiBoxesView(box.errBox))
+/** Whether a boxer answers a value of one `BOX_` kind, itself or in an arm. */
+const napiBoxesKind = (box: Boxer | null, kind: i32): boolean =>
+  box !== null && (box.kind === kind || napiBoxesKind(box.okBox, kind) || napiBoxesKind(box.errBox, kind))
 
 /** Whether a boxer reads a string or an array, itself or in an arm: what an asynchronous call copies. */
-const napiBoxesHeap = (box: Boxer | null): boolean => napiBoxesString(box) || napiBoxesView(box)
+const napiBoxesHeap = (box: Boxer | null): boolean =>
+  napiBoxesKind(box, BOX_STRING) || napiBoxesKind(box, BOX_VIEW)
 
 /** What one function needs from the shim's shared helpers. */
 export class Plan {
@@ -1083,9 +1080,11 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     lines.push(`  else if (${missing})`)
     lines.push(`    nish_napi_reject_at(env, nish_w->deferred, "${jsName}: out of memory");`)
   }
-  let at = isVoid ? "0" : "nish_w->result"
+  let at = "nish_w->result"
   if (isResult) {
     at = "nish_w->result."
+  } else if (isVoid) {
+    at = "0"
   }
   const boxed = napiBoxerCall(p.box, at, "&out", table.json)
   if (isResult) {
@@ -1139,11 +1138,9 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
       lines.push("  bool lossless;")
     }
   }
+  pushReaders(lines, p, params, jsName, FAIL_REJECT, p.runsGetter, false, table.json)
   if (p.runsGetter) {
-    pushReaders(lines, p, params, jsName, FAIL_REJECT, true, false, table.json)
     pushReaders(lines, p, params, jsName, FAIL_REJECT, true, true, table.json)
-  } else {
-    pushReaders(lines, p, params, jsName, FAIL_REJECT, false, false, table.json)
   }
   const allocation = isOwner ? "calloc(1, sizeof *nish_w)" : "malloc(sizeof *nish_w)"
   lines.push(`  ${work} *nish_w = (${work} *)${allocation};`)
@@ -1327,7 +1324,7 @@ export const generateNapiShim = (
             table,
             p.fn.sig,
             `${p.fn.unit.name}: `,
-            ` -- no \`${jsName}\`: \`${jsName}\` is already an export of this module`
+            ` -- no \`${jsName}\`: this module already exports that name`
           )
         )
       }
@@ -1358,7 +1355,7 @@ export const generateNapiShim = (
         needsF32 = true
       }
     }
-    if (napiBoxesView(p.box)) {
+    if (napiBoxesKind(p.box, BOX_VIEW)) {
       needsArrayResult = true
     }
     if (p.scoped) {
@@ -1373,18 +1370,15 @@ export const generateNapiShim = (
   let needsStringOwn = false
   let needsStringCopy = false
   let needsArrayCopy = false
-  let hasAsyncResult = false
   for (const p of asyncPlans) {
-    hasAsyncResult = hasAsyncResult || p.runsGetter || p.box.kind === BOX_RESULT
     needsRangeAsync = needsRangeAsync || p.takesRange
     for (const r of p.readers) {
       needsStringOwn = needsStringOwn || r.kind === READ_STRING
       needsArrayCopy = needsArrayCopy || r.kind === READ_VIEW
     }
-    needsStringCopy = needsStringCopy || napiBoxesString(p.box)
-    needsArrayCopy = needsArrayCopy || napiBoxesView(p.box)
+    needsStringCopy = needsStringCopy || napiBoxesKind(p.box, BOX_STRING)
+    needsArrayCopy = needsArrayCopy || napiBoxesKind(p.box, BOX_VIEW)
   }
-  const needsCopy = needsStringOwn || needsStringCopy || needsArrayCopy
 
   const lines: string[] = []
   lines.push(banner(compilation, asyncExports ? "--emit-napi-async" : "--emit-napi", "/* "))
@@ -1397,21 +1391,13 @@ export const generateNapiShim = (
   lines.push(" * strings and array results are copied, and the arena is released per call.")
   if (needsAsync) {
     lines.push(" *")
-    if (needsCopy || hasAsyncResult) {
-      lines.push(" * A function below also has a `<name>Async` twin unless it is named further")
-      lines.push(" * down with the reason: the same call on libuv's thread pool, answering")
-      lines.push(" * a promise, so a long call does not block Node's event loop. The compiled")
-      lines.push(" * function is unchanged and still exported synchronously under its own name;")
-      lines.push(" * `<name>Async` rejects rather than throws, a bad argument included. It")
-      lines.push(" * copies each string and typed array when it is called and frees the copy when")
-      lines.push(" * it settles, so a write on either side is not seen on the other.")
-    } else {
-      lines.push(" * Every function below that carries only numbers, booleans and bigints also")
-      lines.push(" * has a `<name>Async` twin: the same call on libuv's thread pool, answering")
-      lines.push(" * a promise, so a long call does not block Node's event loop. The compiled")
-      lines.push(" * function is unchanged and still exported synchronously under its own name;")
-      lines.push(" * `<name>Async` rejects rather than throws, a bad argument included.")
-    }
+    lines.push(" * A function below also has a `<name>Async` twin unless it is named further")
+    lines.push(" * down with the reason: the same call on libuv's thread pool, answering")
+    lines.push(" * a promise, so a long call does not block Node's event loop. The compiled")
+    lines.push(" * function is unchanged and still exported synchronously under its own name;")
+    lines.push(" * `<name>Async` rejects rather than throws, a bad argument included. It")
+    lines.push(" * copies each string and typed array when it is called and frees the copy when")
+    lines.push(" * it settles, so a write on either side is not seen on the other.")
   }
   lines.push(" */")
   if (needsAsync) {
