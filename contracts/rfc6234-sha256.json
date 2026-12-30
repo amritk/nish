@@ -10,7 +10,7 @@
     {
       "id": "rfc6234-sha256",
       "path": "../specs/rfc6234-sha256.xml",
-      "sha256": "b48e7b9dffaa7c33df68c6fcd91c8c052f22e2c21cca69b081fb6de54f124af3"
+      "sha256": "8c4b2200a912a13f7895c668dd5d73dbf3fdfd276e78f7a83f39a8e2c88c48f1"
     },
     {
       "id": "rfc6234",
@@ -106,6 +106,27 @@
       ],
       "expect": {
         "hex": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA-256-3",
+      "title": "RFC 6234 §8.5: SHA-256 test 3, one million \"a\"",
+      "covers": ["R-SHA256-OUT", "R-DRIVER", "R-ASCII"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha256(b\"a\" * 1000000).hexdigest())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc6234-sha256",
+      "call": "sha256",
+      "args": [
+        {
+          "hex": "61",
+          "repeat": 1000000
+        }
+      ],
+      "expect": {
+        "hex": "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
       }
     },
     {

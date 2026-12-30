@@ -1414,8 +1414,11 @@ const KEY_JUDGES = [
   "tests/suite/harness.js",
 ]
 
+/** What every link program is built with: a change here runs each one with no output key. */
+const BUILT_WITH = ["src/**", "std/**", "runtime/**"]
+
 /** What a link program is compiled from or linked with: a change here may move one no list names. */
-const LINK_SOURCES = ["src/**", "std/**", "runtime/**", "tests/link/**"]
+const LINK_SOURCES = [...BUILT_WITH, "tests/link/**"]
 
 /** The section that fails when a file's sections are not called from `tests/run.js`. */
 const CALLS_CHECKED = "ciScope"
@@ -1771,14 +1774,16 @@ const related = (lists) =>
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
  * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean}}
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean, unkeyed: boolean}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
  *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does;
  *   `runner` is whether the `runner` job does, which only a run of everything selects;
  *   `compare` is whether the `moved` job lists the link programs that differ from the base's,
  *   for the shards to run in place of the ones `suite` names; `sample` is whether they run one
- *   in ten beside them, because the loop over the programs changed
+ *   in ten beside them, because the loop over the programs changed; `unkeyed` is whether they run
+ *   every program with no output key, and not only those `suite` names, which is true whenever
+ *   the change is to `BUILT_WITH` or cannot be told
  */
 export const decide = (change) => {
   const { full, lanes, everything } = byReadSet(change)
@@ -1794,6 +1799,7 @@ export const decide = (change) => {
       runner: everything,
       compare: false,
       sample: false,
+      unkeyed: true,
     }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
@@ -1809,6 +1815,7 @@ export const decide = (change) => {
       runner: false,
       compare: false,
       sample: false,
+      unkeyed: true,
     }
   }
   suite.examples ||= jobs.includes("examples")
@@ -1848,6 +1855,7 @@ export const decide = (change) => {
     runner: false,
     compare: comparesLinks(paths, suite),
     sample: paths.includes(LINK_AREA),
+    unkeyed: paths.some((p) => matches(p, BUILT_WITH)),
   }
 }
 
@@ -2408,10 +2416,13 @@ const listsOf = (args, tree) => {
  * Deals the shards again once the `moved` job knows which link programs
  * differ from the base's. The sections, golden cases and filters stay on the
  * shard `scope` gave them, whose steps go by `scope`'s `needs`; the programs
- * are the moved ones, whatever `scope` chose, those with no key that it did
- * choose, and the sample a change to the loop over them runs. So their list alone decides how many machines there are beside
- * the ones the sections need. A plan of the whole suite is dealt as exact
- * lists, since `--shard` runs every program.
+ * are the moved ones, whatever `scope` chose, those with no key, and the
+ * sample a change to the loop over them runs. Of those with no key it takes
+ * every one when the change is to `BUILT_WITH`, since nothing shows that their
+ * output stayed, and only the ones `scope` chose otherwise. So their list
+ * alone decides how many machines there are beside the ones the sections need.
+ * A plan of the whole suite is dealt as exact lists, since `--shard` runs every
+ * program.
  *
  * @param {Record<string, {args: string, words: string, needs: string[]}>} plan `planTests`' `plan`
  * @param {{name: string, because: "output" | "link" | "no key"}[]} moved the programs that differ or have no key
@@ -2422,11 +2433,16 @@ const listsOf = (args, tree) => {
  * @param {Record<string, string[]>} from.groups the programs that may share one, by group
  * @param {number} from.least the fewest programs that share one
  * @param {boolean} [from.sample] `decide`'s `sample`
+ * @param {boolean} [from.unkeyed] `decide`'s `unkeyed`, and true when absent
  * @returns {{shards: number[], plan: typeof plan, files: Record<string, string[]>, left: string[], sampled: string[]}}
- *   the new plan, the lists its arguments name by file, the programs with no key that `scope` had not
- *   chosen, and the ones of the sample that did not move
+ *   the new plan, the lists its arguments name by file, the programs with no key that do not run,
+ *   and the ones of the sample that did not move
  */
-export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least, sample = false }) => {
+export const dealMoved = (
+  plan,
+  moved,
+  { tree, quick, lanes, groups, least, sample = false, unkeyed = true }
+) => {
   const stray = moved.find(({ name }) => !tree.links.has(name))
   if (stray) {
     throw new Error(`the moved list names ${stray.name}, which is no link program`)
@@ -2439,7 +2455,9 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least, samp
     words: words.split(" ").filter(Boolean),
   }))
   const chosen = new Set(given.flatMap((shard) => shard.links))
-  const runs = moved.filter(({ name, because }) => because !== "no key" || whole || chosen.has(name))
+  const runs = moved.filter(
+    ({ name, because }) => because !== "no key" || unkeyed || whole || chosen.has(name)
+  )
   const sampled = sample ? linkSample(tree).filter((name) => !moved.some((m) => m.name === name)) : []
   const left = new Set([...runs.map(({ name }) => name), ...sampled])
   const machine = (number, items, { cases = [], words = [] } = {}) =>
@@ -2538,15 +2556,28 @@ export const runsSuite = (suite) =>
 const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
 
 /**
+ * `suite` with one link program more when no shard would run and the `moved`
+ * job may add the ones with no key: a matrix it adds shards to must not start
+ * out empty. That job's list replaces the program, so it runs only when there
+ * is no list or it is on it.
+ */
+const withStandIn = ({ suite, compare, unkeyed }, lanes) =>
+  compare && unkeyed && planTests(suite, lanes, checkout, compare).shards.length === 0
+    ? { ...suite, links: [[...checkout.links].sort()[0]] }
+    : suite
+
+/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare, sample }) => {
+const emit = (decision) => {
+  const { full, lanes, rows, deferred: deferredOff, runner, compare, sample, unkeyed } = decision
   // `windows-native` runs the programs a section of the suite builds.
-  const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
+  const built = decision.suite.everything !== null || decision.suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
+  const suite = withStandIn(decision, written)
   const planned = planTests(suite, written, checkout, compare)
   const { shards, plan, quick } = planned
   const sharded = withoutSections(suite, quick)
@@ -2595,6 +2626,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare
     // A matrix the `moved` job adds shards to must not start out empty.
     `compare=${compare && shards.length > 0}`,
     `sample=${sample}`,
+    `unkeyed=${unkeyed}`,
     `delegate=${delegateFlags(written, quick)}`,
     `delegate_ir=${delegateIr(planned)}`,
     `examples=${examples}`,
@@ -2637,6 +2669,8 @@ const emitMoved = async (file, scope) => {
   const before = JSON.parse(scope.shards)
   const quick = JSON.parse(scope.quick)
   const lanes = Object.fromEntries(Object.entries(scope).map(([name, value]) => [name, value !== "false"]))
+  // Anything but a plain no runs them all, a missing output included.
+  const unkeyed = scope.unkeyed !== "false"
   const dealt = dealMoved(plan, moved, {
     tree: readTree(root),
     quick,
@@ -2644,6 +2678,7 @@ const emitMoved = async (file, scope) => {
     groups: readGroups(),
     least: SHARE_MIN,
     sample: scope.sample === "true",
+    unkeyed,
   })
   for (const [name, names] of Object.entries(dealt.files)) {
     fs.writeFileSync(path.join(path.dirname(file), name), `${names.join("\n")}\n`)
@@ -2673,7 +2708,7 @@ const emitMoved = async (file, scope) => {
     "| --- | --- |",
     `| the compiler's output moved | ${count("output")} |`,
     `| only what it links or reads moved | ${count("link")} |`,
-    `| no key, so only where a changed path selects it | ${count("no key")} |`,
+    `| no key${unkeyed ? "" : ", so only where a changed path selects it"} | ${count("no key")} |`,
     "",
     `Test shards: ${shards.join(", ") || "none"}`,
   ]
