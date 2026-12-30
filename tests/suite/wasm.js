@@ -3638,11 +3638,13 @@ export const wasiLinksSections = async () => {
           }
         }
         // What `handleHotUpdate` says to reload when `file` of `multi/` is edited, over a module
-        // graph that holds the generated module of every entry.
+        // graph that holds the generated module of every entry and the entry's own TypeScript,
+        // each with a module that imports it.
         const edited = (made, file) => {
           const invalidated = []
           const moduleGraph = {
-            getModuleById: (id) => ({ id, importers: new Set() }),
+            getModuleById: (id) => ({ id, importers: new Set([{ id: "imports-wasm" }]) }),
+            getModulesByFile: (id) => new Set([{ id, importers: new Set([{ id: "imports-typescript" }]) }]),
             invalidateModule: (module) => invalidated.push(module.id),
           }
           const found = made.handleHotUpdate({
@@ -3759,6 +3761,11 @@ export const run = (x: i32): i32 => {
           JSON.stringify(told)
         )
         check(
+          "vite: an edit to the second file has what imports the entry transformed again, as wasm or as TypeScript",
+          told.invalidated.includes("imports-wasm") && told.invalidated.includes("imports-typescript"),
+          JSON.stringify(told)
+        )
+        check(
           "vite: the module loaded after the edit runs the edited second file",
           second.run?.(1) === 8 && first.run?.(1) === 4,
           gave(second)
@@ -3829,6 +3836,94 @@ export const run = (x: i32): i32 => {
             /\/plain\.ll /.test(linkedAfter) &&
             !/\/two\.ll /.test(linkedAfter),
           `${gave(alone)}\n${linkedAfter}`
+        )
+
+        // The compiler reads `./counter.js` as `counter.ts`.
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 9\n")
+        inMulti(
+          "dotjs.ts",
+          'import { run } from "./counter.js"\nexport const count = (x: i32): i32 => run(x)\n'
+        )
+        const dotjs = await page(make("serve", ["dotjs"]), "dotjs")
+        check(
+          "vite: under `vite serve` an entry that reaches nish/ through a `./x.js` specifier runs as wasm",
+          dotjs.count?.(1) === -1,
+          gave(dotjs)
+        )
+
+        // Each comment used to double the time the scan for imports took: seconds for these.
+        const members = Array.from({ length: 27 }, (_, i) => `  /** Member ${i}. */\n  M${i},\n`)
+        inMulti("enums.ts", `export enum Kind {\n${members.join("")}}\n`)
+        const scanning = Date.now()
+        const enums = await make("serve", ["enums"]).resolveId("./enums", multiMain)
+        const scanned = Date.now() - scanning
+        check(
+          "vite: an entry of many commented lines and no import is scanned in well under a second",
+          enums === null && scanned < 1000,
+          `${scanned} ms`
+        )
+
+        // `multi/a_b.ts` and `multi/a/b.ts` flatten to one cache name, and each load empties
+        // its entry's directory, as a second load of one entry does to the first's.
+        fs.mkdirSync(path.join(multi, "a"), { recursive: true })
+        inMulti("a_b.ts", "export const run = (x: i32): i32 => x ^ 1\n")
+        inMulti("a/b.ts", "export const run = (x: i32): i32 => x ^ 2\n")
+        const crowd = make("build", ["a_b", "a/b"])
+        const together = await Promise.all(["a_b", "a/b", "a_b", "a/b"].map((name) => page(crowd, name)))
+        check(
+          "vite: entries whose paths differ by `/` and `_`, and two loads of one entry, build at once",
+          together.map((got) => got.run?.(0)).join() === "1,2,1,2",
+          together.map(gave).join("\n")
+        )
+
+        // An entry that imports nish/ needs no compile to be served as wasm, so resolving it
+        // again finds no package file, and what its last build read still stands.
+        inMulti(
+          "both.ts",
+          'import { Rt } from "nish/signals"\nimport { flip } from "kit-plain"\nconst hold = (_rt: Rt): i32 => 1\nexport const run = (x: i32): i32 => flip(x) ^ hold(new Rt())\n'
+        )
+        const both = make("serve", ["both"])
+        const bothRan = await page(both, "both")
+        await both.resolveId("./both", multiMain)
+        const plainKit = path.relative(multi, path.join(app, "node_modules", "kit-plain", "index.ts"))
+        check(
+          "vite: an npm package's file stays among an entry's after the entry is resolved again",
+          bothRan.run?.(0) === 7 && edited(both, plainKit).found.length === 1,
+          gave(bothRan)
+        )
+
+        // Only a compile tells whether this entry reads nish/, and now it fails.
+        inMulti(
+          "kitsignals.ts",
+          'import { flip } from "kit-signals"\nexport const run = (x: i32): i32 => flip("no")\n'
+        )
+        const failing = `${path.join(multi, "kitsignals.ts")}:2:`
+        const kitBroken = await page(kits, "kitsignals")
+        check(
+          "vite: an entry that ran as wasm and no longer compiles gives the page the compiler's error",
+          (kitBroken.failure ?? "").includes(failing) &&
+            edited(kits, path.relative(multi, kitFile)).found.length === 1,
+          gave(kitBroken)
+        )
+        const warnings = []
+        const unknown = Object.assign(make("serve", ["kitsignals"]), { warn: (text) => warnings.push(text) })
+        const kitUnknown = await page(unknown, "kitsignals")
+        check(
+          "vite: an entry that has not compiled yet runs as TypeScript with the compiler's error as a warning",
+          kitUnknown.typescript === true && warnings.length === 1 && warnings[0].includes(failing),
+          `${gave(kitUnknown)}\n${warnings.join("\n")}`
+        )
+
+        const stored = await page(
+          make("serve", ["counter"], { store: { "multi/counter.ts": { readOnly: [] } } }),
+          "counter"
+        )
+        const before = stored.version?.()
+        stored.start?.()
+        check(
+          "vite: under `vite serve` a store entry over nish/signals runs as wasm",
+          stored.run?.(1) === 8 && stored.version() > before && !stored.text.includes("?nish-source"),
+          gave(stored)
         )
       }
     }
