@@ -113,7 +113,7 @@ stages:
         content: Accept a host name label with `--` third and fourth that does not start with `xn--` (#4302), in std/json-format.ts, its tests, the R-RESERVED rule of the hostname and email specs with their contracts, and every page that states the refusal — see WP69 S5 — the ajv differential over the meta-schemas
         status: pending
       - id: s5-docs
-        content: Complete the guide page and the std/README.md rows for all three modules — see WP69 S5 — the ajv differential over the meta-schemas
+        content: Complete the guide page and the std/README.md rows for all three modules, leaving #4522 (the deep value test) and #4523 (checking the guide programs' output) to the session that builds them — see WP69 S5 — the ajv differential over the meta-schemas
         status: pending
 ---
 
@@ -233,6 +233,8 @@ Tests, against a local HTTP server started by the test: the loader off by defaul
 The reference is ajv 8 configured as Spectral configures it at `16aae2b6f444`: one instance per dialect (`ajv-draft-04`, the default instance for draft-06 and draft-07, `draft2019-09`, `draft2020-12`), `strict: false`, `unicodeRegExp: false`, `addFormats`, and `allErrors` both off and on. Over the published OpenAPI 2.0, 3.0, 3.1 and AsyncAPI 2.x and 3.0 meta-schemas and a document corpus, `nish/json-schema` gives the same verdict, and with all errors the same `keyword`, `instancePath` and `schemaPath` for each error, in the same order. Where ajv and the draft's text disagree, the draft decides and the case is listed as a known difference with the suite test that shows it.
 
 Vendor the meta-schemas and the corpus under `tests/`, each with its upstream notice kept and a row in `THIRD_PARTY_NOTICES.md` ([`.claude/licensing.md`](../../.claude/licensing.md)). Complete the guide page (every option, the three loaders' capabilities, the unusable reasons) and the `std/README.md` rows for `nish/json-schema`, `nish/json-schema-file` and `nish/json-schema-http`.
+
+#4522 (a named test for a deep value, in `tests/link/std_json_schema/limits.ts`) and #4523 (comparing the guide page's programs with what it shows) are built at the same time by a separate session. This stage does neither. It edits the same guide page and test directory, so a small merge there is expected: keep both sides.
 
 ### Host name labels with two hyphens third and fourth
 
