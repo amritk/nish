@@ -39,7 +39,7 @@ Anchors are at the change that adds the kernel.
   - the `.text*` budget in `tests/runtime-budgets.js`.
 
 Out of scope:
-- The AEAD itself, Poly1305, and the Nish `chacha20XorInto` that the kernel replaces. Those are [crypto-aead.md](crypto-aead.md)'s. S10 timed Poly1305 in C and found it within the noise of the Nish code, so it has no kernel.
+- The AEAD itself, Poly1305, and the Nish `chacha20XorInto` that the kernel replaces. Those are [crypto-aead.md](crypto-aead.md)'s. S10 timed Poly1305 in C and found it within the noise of the Nish code, so it has no kernel. WP41 S3 has since given that Nish code 64-bit limbs on x86-64 and AArch64, in the module and not here (AEAD-7).
 - The vector instructions' own timing (see below).
 
 ## Threat model
@@ -62,7 +62,7 @@ The attacker cannot read the process's memory while it runs. A memory disclosure
 
 ## Method
 
-1. **Read the kernel against the RFC.** Read the kernel against RFC 8439 §2.1 to §2.4. Read the guard against `chacha20XorInto`'s own bounds and its i32 arithmetic (`std/crypto/chacha20poly1305.ts:272`, the loop guard that bounds its three cursors, a line read at the commit that lands WP83 S5, #2283). Read the counter's increment against the Nish function's u32 wrap (`docs/LANGUAGE.md`: u32 arithmetic wraps). Callers bound the counter with `chacha20CounterFits`, and the kernel adds to it with the same wrap.
+1. **Read the kernel against the RFC.** Read the kernel against RFC 8439 §2.1 to §2.4. Read the guard against `chacha20XorInto`'s own bounds and its i32 arithmetic (`std/crypto/chacha20poly1305.ts:277`, the loop guard that bounds its three cursors, a line read at the commit that lands WP41 S3, #2049). Read the counter's increment against the Nish function's u32 wrap (`docs/LANGUAGE.md`: u32 arithmetic wraps). Callers bound the counter with `chacha20CounterFits`, and the kernel adds to it with the same wrap.
 2. **Ran `tests/simd/chacha20.c`.** It includes the unit and holds the kernel to a portable RFC 8439 block. It covers:
    - seeded keys, nonces, counters (including counters near 2^32, where the increment wraps) and lengths, in place and out of place;
    - the RFC's §2.4.2 vector;

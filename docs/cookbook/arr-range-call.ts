@@ -22,7 +22,7 @@ class Counts {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const c = new Counts(4)
   c.fill()
   console.log(`${c.calls}`)

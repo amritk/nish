@@ -37,8 +37,10 @@
  * reason in `UiNode.error`.
  */
 
-import { Effect, Handler, Ref, Rt, Store, TextBuf } from "../signals"
+import { Effect, Handler, Ref, Rt, Scope, Signal, signal, Store, TextBuf } from "../signals"
 import { Dirty, empty, Mark } from "./dirty"
+import { Picture, Shape } from "./display-list"
+import { holds, isNode, NodeInput, NodeStates, Routing, UiEvent } from "./events"
 import {
   ABSOLUTE,
   ALIGN_AUTO,
@@ -85,6 +87,7 @@ import {
   slot,
 } from "./layout"
 import { Face, TextLines } from "./text"
+import { lightTheme, Theme } from "./theme"
 
 /** Why a node refused a setter. */
 export enum UiError {
@@ -98,6 +101,18 @@ export enum UiError {
   BadChild = 3,
   /** A bound choice was not one of the numbers it can be. */
   BadChoice = 4,
+  /** `states` was first asked for while a computed was running, which can make none, or its graph was closed. */
+  NoStates = 5,
+}
+
+/** What an image does in a node of another shape. */
+export enum Fit {
+  /** It is stretched to the shape of the node. */
+  Fill = 0,
+  /** It keeps its shape and is as large as fits in the node, in the middle. */
+  Contain = 1,
+  /** It keeps its shape and fills the node, in the middle. What is outside the node is cut off. */
+  Cover = 2,
 }
 
 // Which property a binding sets.
@@ -143,6 +158,7 @@ enum Prop {
   Bottom,
   FontSize,
   Color,
+  Rounded,
   Background,
   Opacity,
   Checked,
@@ -160,7 +176,7 @@ const atLeast = (low: i32, v: i32): i32 => (v > low ? v : low)
 
 const orAuto = (v: i32): f64 => (v < 0 ? AUTO : toF64(v))
 
-// NaN is not above 0 either.
+// NaN, which `AUTO` is too, is not above 0 either.
 const amount = (v: f64): f64 => (v > 0 ? Math.min(v, HUGE) : 0)
 
 // The highest number of each choice.
@@ -206,6 +222,8 @@ export class UiNode {
   readonly children: UiNode[] = []
   /** The handler `onClick` set. */
   click: Handler | null = null
+  /** What else the node does with events. `null` until a setter for that is called. @internal */
+  input: NodeInput | null = null
   private label: string = ""
   // `bytes` is set while a binding decides the text. `room` is where they are, and
   // stays when `text` takes over, so that the binding's next run makes no other.
@@ -224,6 +242,8 @@ export class UiNode {
    * starts, the text is on one line in `nish/raster`'s font.
    */
   face: Face | null = null
+  /** What an image shows, or `null` for one that only has a size. @internal */
+  picture: Picture | null = null
   /** What `gap` was last given. */
   gapPx: i32 = 0
   /** What `padding` was last given. */
@@ -240,12 +260,16 @@ export class UiNode {
   ink: i32 = 0
   /** The colour behind the content. Below 0, what is under the node shows there. */
   fill: i32 = -1
+  /** The radius of the corners. */
+  cornerPx: i32 = 0
   /** @internal */
   readonly id: i32
   /** @internal */
   naturalW: i32 = 0
   /** @internal */
   naturalH: i32 = 0
+  /** @internal */
+  fits: Fit = Fit.Fill
   /** Whether the children are side by side. Otherwise they are one below the other. */
   isRow: boolean
   /** @internal */
@@ -1196,6 +1220,23 @@ export class UiNode {
   }
 
   /**
+   * Rounds the corners of the background, the border and the image. The text and the
+   * children are not cut off.
+   *
+   * @param v - the radius in pixels. A negative value counts as 0. One that does not fit
+   *   the node counts as the largest that does, so half the height gives a round end.
+   * @returns the node.
+   */
+  rounded(v: i32): UiNode {
+    const to = atLeast(0, v)
+    if (to !== this.cornerPx) {
+      this.cornerPx = to
+      this.ui.dirty.paint(this)
+    }
+    return this
+  }
+
+  /**
    * Sets the opacity.
    *
    * @param v - from 0 to 1. A value outside counts as the nearer end, and NaN as 0.
@@ -1213,6 +1254,65 @@ export class UiNode {
       this.ui.dirty.paint(this)
     }
     return this
+  }
+
+  /**
+   * Sets what the image of the node does when the node has another shape. It is
+   * `Fit.Fill` until this is called.
+   *
+   * @param v - what it does.
+   * @returns the node.
+   */
+  fit(v: Fit): UiNode {
+    if (v !== this.fits) {
+      this.fits = v
+      this.ui.dirty.paint(this)
+    }
+    return this
+  }
+
+  /**
+   * Works out where the image goes: inside the border and the padding, as `fit` says.
+   * With `Fit.Cover` that is larger than the node's own box. Empty without an image.
+   *
+   * @internal
+   */
+  imageBox(out: Shape): Shape {
+    const { picture } = this
+    if (picture === null) {
+      return out.place(0, 0, 0, 0)
+    }
+    const left = this.inset(0)
+    const top = this.inset(1)
+    const right = this.inset(2)
+    const bottom = this.inset(3)
+    const w = amount(this.w() - left - right)
+    const h = amount(this.h() - top - bottom)
+    const x = this.x() + left
+    const y = this.y() + top
+    const wide = toF64(picture.width)
+    const high = toF64(picture.height)
+    if (this.fits === Fit.Fill || !(wide > 0) || !(high > 0)) {
+      return out.place(x, y, w, h)
+    }
+    const byWidth = w / wide
+    const byHeight = h / high
+    const isByWidth = this.fits === Fit.Cover ? byWidth > byHeight : byWidth < byHeight
+    const ratio = isByWidth ? byWidth : byHeight
+    const imageW = wide * ratio
+    const imageH = high * ratio
+    return out.place(x + (w - imageW) / 2, y + (h - imageH) / 2, imageW, imageH)
+  }
+
+  /**
+   * How far the content is in from one side: 0 is the left, then clockwise.
+   *
+   * @internal
+   */
+  inset(side: i32): f64 {
+    const { id } = this
+    const { layout } = this.ui
+    return amount(layout.length(id, slot(BORDER, side))) + amount(layout.length(id, slot(PAD, side)))
   }
 
   /**
@@ -1290,14 +1390,151 @@ export class UiNode {
 
   /**
    * Keeps the handler a click on the node fires, in place of any before. It
-   * marks nothing.
+   * marks nothing. With it, the node takes the focus, and Enter and Space click it.
    *
    * @param h - the handler. One that was disposed is kept too, and its `fire` answers `false`.
    * @returns the node.
    */
   onClick(h: Handler): UiNode {
+    this.ui.routing.isUsed = true
     this.click = h
     return this
+  }
+
+  /**
+   * Keeps the handler that a mouse button going down on the node fires. It reads
+   * the button and the place from `Ui.event`.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onPointerDown(h: Handler): UiNode {
+    this.inputs().down = h
+    return this
+  }
+
+  /**
+   * Keeps the handler that a mouse button coming up fires. For the left button it is
+   * that of the node that took the press, wherever the pointer is by then. A window that
+   * loses the focus ends the press without it.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onPointerUp(h: Handler): UiNode {
+    this.inputs().up = h
+    return this
+  }
+
+  /**
+   * Keeps the handler that the pointer fires as it moves over the node, or anywhere
+   * from a press of the left button on the node until that button comes up.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onPointerMove(h: Handler): UiNode {
+    this.inputs().move = h
+    return this
+  }
+
+  /**
+   * Keeps the handler that a key fires while the node, or one in it, has the focus.
+   * It is called for a press and for each repeat. With it, the node takes the focus.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onKey(h: Handler): UiNode {
+    this.inputs().key = h
+    return this
+  }
+
+  /**
+   * Keeps the handler that the wheel fires over the node.
+   *
+   * @param h - the handler, in place of any before.
+   * @returns the node.
+   */
+  onWheel(h: Handler): UiNode {
+    this.inputs().wheel = h
+    return this
+  }
+
+  /**
+   * Says whether the pointer finds the node and what is in it. It starts as `true`.
+   *
+   * @param v - `false` to have the pointer find what is under them instead.
+   * @returns the node.
+   */
+  pointerEvents(v: boolean): UiNode {
+    // Hears nothing, so it must not have the app take the events a game reads itself.
+    this.slots().isThrough = !v
+    return this
+  }
+
+  /**
+   * Lets the node take the focus without a click or key handler, and says when Tab reaches it.
+   *
+   * @param n - 0 for its place in the tree. The nodes above 0 come before those, the
+   *   lowest first. Tab passes over one below 0, which a press and `Focus.focus` still reach.
+   * @returns the node.
+   */
+  tabIndex(n: i32): UiNode {
+    const input = this.inputs()
+    input.hasTab = true
+    input.tab = n
+    return this
+  }
+
+  /**
+   * Answers what the pointer and the keyboard do to the node, as signals to bind to.
+   * They are made by the first call, so a node nobody asks has none, and they live until
+   * `Rt.close`: no effect or scope that asks owns them, nor what `makeUi` ran in. A
+   * computed cannot make them. When the first call is in one, or after `Rt.close`, `error`
+   * is `NoStates` and the signals never change, so ask once outside it. A node that has
+   * them takes a press, so `pressed` tells of one without a handler, unless a node around
+   * it has a click or pointer handler: the press is then that node's.
+   *
+   * @returns the node's states, the same object each time while its signals live.
+   */
+  states(): NodeStates {
+    const input = this.inputs()
+    const had = input.states
+    if (had !== null && had.focused.ref.live()) {
+      return had
+    }
+    const { routing, rt } = this.ui
+    if (!rt.canChange()) {
+      this.refuse(UiError.NoStates)
+    }
+    const owner = this.ui.enterOwner()
+    const made = new NodeStates(
+      rt,
+      holds(this, routing.over),
+      holds(this, routing.held),
+      isNode(routing.focused, this)
+    )
+    if (owner !== null) {
+      owner.leave()
+    }
+    input.states = made
+    return made
+  }
+
+  private inputs(): NodeInput {
+    this.ui.routing.isUsed = true
+    return this.slots()
+  }
+
+  private slots(): NodeInput {
+    const had = this.input
+    if (had !== null) {
+      return had
+    }
+    const made = new NodeInput()
+    this.input = made
+    return made
   }
 
   /**
@@ -1803,6 +2040,16 @@ export class UiNode {
   }
 
   /**
+   * As `rounded`, from a signal or a computed.
+   *
+   * @param r - what to follow.
+   * @returns the node.
+   */
+  bindRounded(r: Ref<i32>): UiNode {
+    return this.bindI32(Prop.Rounded, r)
+  }
+
+  /**
    * As `opacity`, from a signal or a computed.
    *
    * @param r - what to follow.
@@ -2098,6 +2345,11 @@ class Binding<T> {
   }
 }
 
+// Gives the focus ring the colour of the theme.
+const inkRing = (b: Binding<boolean>): void => {
+  b.node.color(b.node.ui.theme().get().focus)
+}
+
 const putI32 = (b: Binding<i32>): void => {
   b.ran = true
   const n = b.node
@@ -2214,6 +2466,9 @@ const putI32 = (b: Binding<i32>): void => {
     case Prop.Color:
       n.color(v)
       break
+    case Prop.Rounded:
+      n.rounded(v)
+      break
     default:
       n.background(v)
   }
@@ -2283,6 +2538,15 @@ const putText = (b: Binding<TextBuf>): void => {
   }
 }
 
+// Runs as an effect. Node 0 owns what is made outside every scope and effect, and only
+// `Rt.close` frees it.
+const makeOwner = (b: Binding<boolean>): void => {
+  const { ui } = b.node
+  if (ui.rt.enterScope(0)) {
+    ui.owner = new Scope(ui.rt)
+  }
+}
+
 /** One tree's state. `makeUi` makes it. */
 export class Ui {
   /** The graph its bindings are on. */
@@ -2308,6 +2572,10 @@ export class Ui {
   windowH: i32 = -1
   /** @internal */
   scale: f64 = 1
+  /** The event a handler was called for. The next one overwrites it, so copy out what you keep. */
+  readonly event: UiEvent = new UiEvent()
+  /** @internal */
+  readonly routing: Routing = new Routing()
   // The font of the texts that are made from here on.
   private face: Face | null = null
   // Lent to one text after another, to break it into lines.
@@ -2315,6 +2583,15 @@ export class Ui {
   readonly lines: TextLines = new TextLines()
   // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
   private readonly stale: UiNode[] = []
+
+  // Owns what the tree makes for itself when something first asks: the states of the nodes
+  // and the signal of the focus. It is the graph's own, so it ends with nothing before that.
+  /** @internal */
+  owner: Scope | null = null
+  // The signal of `Focus.current`, one for each tree, as `routing.focused` is.
+  private focus: Signal<i32> | null = null
+  // The signal `theme` gives, which `makeUi` makes.
+  private look: Signal<Theme> | null = null
 
   /** @internal */
   before: Ui | null
@@ -2328,6 +2605,92 @@ export class Ui {
     this.f64s = new Store<Binding<f64>>(rt, rt.addStore(updateF64s))
     this.bools = new Store<Binding<boolean>>(rt, rt.addStore(updateBools))
     this.texts = new Store<Binding<TextBuf>>(rt, rt.addStore(updateTexts))
+  }
+
+  /**
+   * Enters the scope of what the tree makes for itself, whatever scope or effect is current.
+   *
+   * @returns the scope to leave, or `null` when the graph can make nothing now.
+   * @internal
+   */
+  enterOwner(): Scope | null {
+    if (this.owner === null && this.rt.canChange()) {
+      // An effect gives the current owner back as it ends, whatever its body entered. It is on
+      // a store there is: with one more, a program has fewer of its own before the compiler
+      // stops calling each update directly.
+      const { bools, rt } = this
+      const none = signal(rt, false)
+      // The node is in no list, so nothing draws it or finds it.
+      const b = new Binding<boolean>(new UiNode(this, true), Prop.Checked, none.ref)
+      bools.effect(b, makeOwner).dispose()
+      none.dispose()
+    }
+    const { owner } = this
+    return owner !== null && owner.enter() ? owner : null
+  }
+
+  /**
+   * The signal with the `UiNode.id` of the node with the focus, or -1.
+   *
+   * @internal
+   */
+  focusSignal(): Signal<i32> {
+    const had = this.focus
+    if (had !== null && had.ref.live()) {
+      return had
+    }
+    const owner = this.enterOwner()
+    const made = signal(this.rt, this.routing.focused?.id ?? toI32(-1))
+    if (owner !== null) {
+      owner.leave()
+    }
+    this.focus = made
+    return made
+  }
+
+  /**
+   * The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is
+   * `lightTheme()` until it is set. One `set` changes every control in the next frame:
+   *
+   *     ui.theme().set(darkTheme())
+   *
+   * Give it a new `Theme`: a change to a field of the one it has tells no node, though one
+   * may show it later. A node of the program follows it with a computed that reads it.
+   *
+   * @returns the signal, which is the same one each time and is in no scope.
+   */
+  theme(): Signal<Theme> {
+    const had = this.look
+    if (had !== null && had.ref.live()) {
+      return had
+    }
+    const owner = this.enterOwner()
+    const made = signal(this.rt, lightTheme())
+    if (owner !== null) {
+      owner.leave()
+    }
+    this.look = made
+    return made
+  }
+
+  /**
+   * Has the colour of the focus ring follow the theme.
+   *
+   * @param ring - the node of the ring.
+   * @internal
+   */
+  followFocus(ring: UiNode): void {
+    const theme = this.theme()
+    const owner = this.enterOwner()
+    if (owner !== null) {
+      // An effect and not a computed: in a program with no computed of its own, this
+      // would be the first, and each of its updates would then test for one.
+      const none = signal(this.rt, false)
+      this.bools.effect(new Binding<boolean>(ring, Prop.Color, none.ref), inkRing)
+      none.dispose()
+      owner.leave()
+    }
+    ring.color(theme.peek().focus)
   }
 
   /**
@@ -2472,5 +2835,7 @@ export const makeUi = (rt: Rt): Ui => {
   }
   const ui = new Ui(rt, LAST[0])
   LAST[0] = ui
+  // Made here: a computed that is the first to ask for it could not make a signal.
+  ui.theme()
   return ui
 }

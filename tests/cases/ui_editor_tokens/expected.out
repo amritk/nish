@@ -1,0 +1,162 @@
+PASS  a declaration
+PASS  a call
+PASS  a class
+PASS  a constant
+PASS  a cast
+PASS  a member
+PASS  names
+PASS  numbers
+PASS  strings
+PASS  comments
+PASS  a block comment
+PASS  operators
+PASS  an optional member
+PASS  a condition with a number
+PASS  unknown
+PASS  nothing
+PASS  a type
+PASS  a name type
+PASS  from a file
+PASS  a resource
+PASS  a name using
+PASS  one that is read
+PASS  a loop
+PASS  a regular expression
+PASS  one after a word
+PASS  one after a not
+PASS  a division
+PASS  one after a bracket
+PASS  one after this
+PASS  one after a step
+PASS  one after a name that is there
+PASS  one after a member that is a keyword
+PASS  with a quote behind it
+PASS  an optional one
+PASS  behind a comment
+PASS  a spread is no dot
+PASS  a keyword behind a member
+PASS  one with no end
+PASS  one that the class of another hid
+PASS  one before a bracket
+PASS  one behind many with no end
+PASS  many with no end are read once
+PASS  and many with no bracket
+PASS  and soon
+PASS  one that only a class ends
+PASS  a line that ends a value
+PASS  is divided by the next
+PASS  one that does not
+PASS  is not
+PASS  a dot that ends a line
+PASS  is before the keyword of the next
+PASS  one before a comment
+PASS  and an empty line
+PASS  and a comment over lines
+PASS  that ends
+PASS  is too
+PASS  and a line after that divides
+PASS  a keyword that is no member
+PASS  is before a value
+PASS  a variable with the name of each keyword is divided
+PASS  a comment is no division
+PASS  nor is one to the end
+PASS  a method of
+PASS  a loop of brackets
+PASS  and one after a keyword and a name
+PASS  a cast
+PASS  a loop of async
+PASS  no operand starts with a stroke
+PASS  in that starts a line
+PASS  as that starts a line
+PASS  of after a line
+PASS  in keeps its operand
+PASS  and so after a word
+PASS  a method after a modifier
+PASS  a generic method or a field
+PASS  a field that ends its line
+PASS  a method after a word that is no keyword
+PASS  a generic one or a field
+PASS  a variable after a word that takes one
+PASS  one with the name that enum gives it
+PASS  a word with its operand
+PASS  one before a bracket
+PASS  and one with no space
+PASS  and the cast of one
+PASS  a loop over a match
+PASS  and one after get
+PASS  the of of a loop, and its variable
+PASS  a cast of await
+PASS  a cast that is awaited
+PASS  the word typeof before of
+PASS  a cast of type
+PASS  a loop of using
+PASS  a type named of
+PASS  a generic type named T
+PASS  a variable named using
+PASS  a test of type
+PASS  a check of type
+PASS  an interface named of
+PASS  a loop after a member const
+PASS  a loop after a member get
+PASS  a loop after a pattern
+PASS  an object type
+PASS  a method after a comment
+PASS  a division that assigns
+PASS  one more of
+PASS  a generic type named of
+PASS  a method of after a brace
+PASS  a method as with a space
+PASS  a method static
+PASS  a class type
+PASS  a loop on two lines
+PASS  as that ends a line
+PASS  the first line
+PASS  only the first
+PASS  a comment opens
+PASS  and goes on
+PASS  over an empty line
+PASS  and closes
+PASS  a string goes on
+PASS  to its quote
+PASS  one with the other quote
+PASS  too
+PASS  one that is not carried
+PASS  ends with its line
+PASS  one before an empty line
+PASS  ends
+PASS  there
+PASS  a template opens
+PASS  has code
+PASS  over a line
+PASS  and closes
+PASS  one with an escape
+PASS  a brace that closes nothing
+PASS  leaves the state of a name
+PASS  seven levels of seven braces are kept
+PASS  and closed
+PASS  an eighth level is read
+PASS  on its line
+PASS  and what follows is plain
+PASS  one that its line closes
+PASS  loses nothing
+PASS  an eighth brace is too many
+PASS  outside of a template it is not
+PASS  sixty-four levels on a line
+PASS  one more is plain
+PASS  a line with no tokens has none at a place
+PASS  a line as long as is kept
+PASS  a longer one is cut
+PASS  the next is not
+PASS  the token at a place
+PASS  at the end of one
+PASS  between two
+PASS  where one starts at the end of another
+PASS  at the end
+PASS  past it
+PASS  before the line
+PASS  a token the line does not have
+PASS  has no kind
+PASS  a part of the bytes
+PASS  is of its own kind
+PASS  a line out of the bytes is what they have
+ui editor tokens: 161 passed, 0 failed, 0 skipped

@@ -11,10 +11,12 @@ import zlib from "node:zlib"
 import { createRequire } from "node:module"
 import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
-import { run as spawnAsync } from "../pool.js"
+import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
+import { runPageBox3dChecks } from "../page-box3d/check.js"
 import { runPageJoltChecks } from "../page-jolt/check.js"
+import { runWasmSymbolChecks } from "../wasm-symbols/check.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
@@ -36,6 +38,7 @@ import {
   shown,
   skip,
   spawnNish,
+  stdModuleFiles,
   stripHeader,
   wasmHostCompile,
   wasmHostLink,
@@ -235,6 +238,268 @@ export const nishRunnerSections = () => {
       `${popCases.length} cases, without a line: ${untimed.join(", ")}`
     )
   }
+}
+
+/**
+ * A page's module that hashes the keys of a `Map` or `Set` gets its two hash
+ * keys from the page, through the import `nish.entropy` (#3693). The programs
+ * are tests/host-import/hash-seed, built as a page builds them and run in Node
+ * through the loaders the compiler wrote, two processes each.
+ */
+const hashSeedChecks = async () => {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-hash-seed: ${why}`)
+    return
+  }
+  const source = (name) => path.join(root, "tests", "host-import", "hash-seed", name)
+  const dir = path.join(buildDir, "wasm-hash-seed")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const at = (name) => path.join(dir, name)
+  // A key of each type: an `f64` hashes its bits under no key, so that program
+  // asks for none, and an `i32` one needs no more of the runtime than the arena.
+  const counting = (type) =>
+    [
+      `export const distinct = (xs: ${type}[]): i32 => {`,
+      `  const seen = new Set<${type}>()`,
+      "  for (const x of xs) {",
+      "    seen.add(x)",
+      "  }",
+      "  return seen.size",
+      "}",
+      "",
+    ].join("\n")
+  fs.writeFileSync(at("unkeyed.ts"), counting("f64"))
+  fs.writeFileSync(at("numbers.ts"), counting("i32"))
+  const one = ["--memories", "1"]
+  const programs = [
+    { as: "repro1", file: source("repro.ts"), flags: one },
+    { as: "repro2", file: source("repro.ts"), flags: [] },
+    { as: "keys1", file: source("keys.ts"), flags: one },
+    { as: "keys2", file: source("keys.ts"), flags: [] },
+    { as: "hosted", file: source("hosted.ts"), flags: ["--host", source("host.ts")] },
+    { as: "unkeyed", file: at("unkeyed.ts"), flags: one },
+    { as: "numbers", file: at("numbers.ts"), flags: one },
+    { as: "threaded", file: source("threaded.ts"), flags: ["--threads"] },
+    { as: "wasi", file: source("repro.ts"), flags: [], target: "wasm32-wasi" },
+    { as: "native", file: source("repro.ts"), flags: [], target: null },
+  ]
+  const compiled = await pool(programs, defaultJobs(), ({ as, file, flags, target = "wasm32" }) => {
+    fs.mkdirSync(at(as), { recursive: true })
+    const triple = target === null ? [] : ["--target", target]
+    const types = ["--emit-dts", at(`${as}/main.d.ts`)]
+    // strict: a page's library with a keyed Map or Set builds under the default, as #3693's did.
+    return spawnAsync(NISH, [file, ...triple, ...flags, ...types, "-o", `${at(as)}${path.sep}`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+  })
+  const built = compiled.every((r) => r.status === 0)
+  check(
+    "wasm-hash-seed: programs with a keyed Map or Set compile for a page and for WASI",
+    built,
+    compiled.map(shown).join("\n")
+  )
+  if (!built) {
+    return
+  }
+  const units = (as) =>
+    fs
+      .readdirSync(at(as))
+      .filter((f) => f.endsWith(".ll"))
+      .sort()
+      .map((f) => at(`${as}/${f}`))
+  const irOf = (as) =>
+    units(as)
+      .map((f) => fs.readFileSync(f, "utf8"))
+      .join("\n")
+  const loaderOf = (as) => at(`${as}/main.mjs`)
+  const entropyImport = /^attributes #\d+ = \{ "wasm-import-module"="nish" "wasm-import-name"="entropy" \}$/m
+  check(
+    "wasm-hash-seed: a page's module defines both keys and fills them from nish.entropy, and a WASI one from getentropy",
+    ["repro1", "repro2"].every(
+      (as) =>
+        /^@nish_hash_key = linkonce_odr global /m.test(irOf(as)) &&
+        entropyImport.test(irOf(as)) &&
+        !irOf(as).includes("getentropy")
+    ) &&
+      irOf("wasi").includes("call i32 @getentropy(") &&
+      !irOf("wasi").includes("nish_entropy"),
+    irOf("repro2")
+      .split("\n")
+      .filter((line) => /hash_key = |entropy/.test(line))
+      .join("\n")
+  )
+  check(
+    "wasm-hash-seed: a program whose keys no secret hashes has no entropy import and a loader that does not mention one",
+    !irOf("unkeyed").includes("entropy") && !fs.readFileSync(loaderOf("unkeyed"), "utf8").includes("entropy")
+  )
+  check(
+    "wasm-hash-seed: the loader of a compile for WASI or for the host does not mention the entropy import",
+    ["wasi", "native"].every((as) => !fs.readFileSync(loaderOf(as), "utf8").includes("entropy"))
+  )
+
+  const probe = source("probe.c")
+  const page = ["--profile", "wasm-host"]
+  const plain = ["--profile", "wasm"]
+  const links = [
+    { name: "--profile wasm", as: "repro1", flags: plain },
+    { name: "--profile wasm-host, one memory", as: "repro1", flags: [...page, ...one] },
+    { name: "--profile wasm-host, two memories", as: "repro2", flags: page },
+    { name: "--profile wasm, its keys read", as: "keys1", c: [probe], flags: plain },
+    { name: "--profile wasm -g, its keys read", as: "keys1", c: [probe], flags: [...plain, "-g"] },
+    { name: "one memory, its keys read", as: "keys1", c: [probe], flags: [...page, ...one] },
+    { name: "two memories, its keys read", as: "keys2", c: [probe], flags: page },
+    { name: "beside a host module", as: "hosted", flags: page },
+  ]
+  // IR handed to build.sh as bitcode and as objects, which it links too.
+  if (HAS_LLVM_AS) {
+    const forms = units("numbers").map((ll) => [ll, `${ll}.bc`, `${ll}.o`])
+    const made = forms.flatMap(([ll, bitcode, object]) => [
+      spawnSync("llvm-as", [ll, "-o", bitcode], { encoding: "utf8" }),
+      spawnSync("clang", ["--target=wasm32-unknown-unknown", "-mbulk-memory", "-c", bitcode, "-o", object], {
+        encoding: "utf8",
+      }),
+    ])
+    check(
+      "wasm-hash-seed: the modules assemble to bitcode and to objects",
+      made.every((r) => r.status === 0),
+      made.map(shown).join("\n")
+    )
+    for (const [column, form] of [
+      [1, "bitcode"],
+      [2, "objects"],
+    ]) {
+      links.push({
+        name: `--profile wasm from ${form}`,
+        as: "numbers",
+        main: forms.map((files) => files[column]),
+        flags: plain,
+      })
+    }
+  } else {
+    skip("wasm-hash-seed: no llvm-as: the links from bitcode and from objects are not made")
+  }
+  // C the compile never heard of: the loader still calls the `_initialize`
+  // that runs the constructors of a page with C.
+  if (WASI_SYSROOT) {
+    links.push({ name: "with C linked in", as: "keys2", flags: [...page, "--link-source", probe] })
+  } else {
+    skip("wasm-hash-seed: no WASI sysroot (set WASI_SYSROOT): a page with C linked in is not run")
+  }
+  const env = WASI_SYSROOT ? { ...process.env, WASI_SYSROOT } : process.env
+  const link = ({ as, main = units(as), c = [], flags }, out) =>
+    spawnAsync("bash", ["scripts/build.sh", ...main, "runtime/runtime-wasm.c", ...c, "-o", out, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+    })
+  const wasmOf = (i) => at(`link${i}.wasm`)
+  const others = [
+    { as: "unkeyed", flags: plain },
+    { as: "unkeyed", flags: [...page, ...one] },
+    { as: "threaded", c: [probe], flags: [...page, "--threads"] },
+  ]
+  const linked = await pool([...links, ...others], defaultJobs(), (it, i) => link(it, wasmOf(i)))
+  for (const [i, it] of links.entries()) {
+    check(
+      `wasm-hash-seed: ${it.name}: links with nothing beside the runtime to define the key`,
+      linked[i].status === 0,
+      shown(linked[i])
+    )
+  }
+  if (linked.some((r) => r.status !== 0)) {
+    check("wasm-hash-seed: the unkeyed and threaded modules link", false, linked.map(shown).join("\n"))
+    return
+  }
+  const importsOf = (i) =>
+    WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(wasmOf(i)))).map(
+      (it) => `${it.module}.${it.name}`
+    )
+  const unkeyed = [importsOf(links.length), importsOf(links.length + 1)]
+  check(
+    "wasm-hash-seed: the unkeyed module imports nothing under --profile wasm or wasm-host",
+    unkeyed.every((names) => names.length === 0),
+    JSON.stringify(unkeyed)
+  )
+
+  // The last pair is the mutant: keys2's loader answering one constant word.
+  const loader = fs.readFileSync(loaderOf("keys2"), "utf8")
+  const constant = loader.replace("crypto.getRandomValues(new Uint32Array(1))[0]", "7")
+  fs.writeFileSync(at("constant.mjs"), constant)
+  const keyed = links.findIndex((it) => it.as === "keys2")
+  const pairs = [
+    ...links.map((it, i) => `${loaderOf(it.as)}=${wasmOf(i)}`),
+    `${at("constant.mjs")}=${wasmOf(keyed)}`,
+  ]
+  const node = (args) => spawnAsync(process.execPath, args, { cwd: dir, encoding: "utf8", timeout: 60000 })
+  const [first, second, shared] = await Promise.all([
+    node([source("drive.mjs"), ...pairs]),
+    node([source("drive.mjs"), ...pairs]),
+    node([source("shared.mjs"), loaderOf("threaded"), wasmOf(links.length + 2)]),
+  ])
+  const ran = first.status === 0 && second.status === 0
+  check(
+    "wasm-hash-seed: every module loads and runs in Node, in two processes",
+    ran,
+    `${shown(first)}\n${shown(second)}`
+  )
+  if (!ran) {
+    return
+  }
+  const rows = [first, second].map((r) =>
+    r.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+  )
+  /** Whether both keys are filled, every half of them, and no half is the same in the two processes. */
+  const fresh = (a, b) =>
+    a.keys.flat().every((half) => half !== 0) && a.keys.flat().every((half, i) => half !== b.keys.flat()[i])
+  for (const [i, it] of links.entries()) {
+    const [a, b] = [rows[0][i], rows[1][i]]
+    const words = it.as === "hosted" || it.as === "numbers" ? 4 : 8
+    check(
+      `wasm-hash-seed: ${it.name}: counts 3 distinct numbers, and draws each key once, four random words`,
+      a.imports.includes("entropy") && a.answers.every((n) => n === 3) && a.words === words,
+      JSON.stringify(a)
+    )
+    check(
+      `wasm-hash-seed: ${it.name}: runs under no fixed key when the source throws or the host withholds it`,
+      a.failures.every((f) => String(f).includes("no entropy")) && a.withheld.startsWith("LinkError"),
+      JSON.stringify(a)
+    )
+    if (it.name === "with C linked in") {
+      check(
+        "wasm-hash-seed: with C linked in: a second _initialize after a source that threw fills the key",
+        a.retried !== null && a.retried.first.includes("no entropy") && a.retried.key !== 0,
+        JSON.stringify(a)
+      )
+    }
+    if (a.keys !== null) {
+      check(
+        `wasm-hash-seed: ${it.name}: both keys are filled, and differ between two processes`,
+        fresh(a, b),
+        JSON.stringify([a.keys, b.keys])
+      )
+    }
+  }
+  const [fixedA, fixedB] = rows.map((r) => r[links.length])
+  check(
+    "wasm-hash-seed: a loader that answers a constant gives two processes one key, which the check above refuses",
+    constant !== loader && fixedA.keys !== null && !fresh(fixedA, fixedB),
+    JSON.stringify([fixedA.keys, fixedB.keys])
+  )
+  const sides = shared.status === 0 ? JSON.parse(shared.stdout) : null
+  check(
+    "wasm-hash-seed: --threads: a worker makes no key of its own, and reads the page's once it is filled",
+    sides !== null &&
+      sides.early === "a worker reached a page import" &&
+      sides.page.every((half) => half !== 0) &&
+      String(sides.page) === String(sides.worker),
+    shown(shared)
+  )
 }
 
 export const wasiLinksSections = async () => {
@@ -1292,6 +1557,156 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- wasm-string-param: a page passes a string to an export (WP97 S10) ------
+    // tests/link/wasm_string_param built for wasm32 and driven through its loader:
+    // format.ts has the plain loader, main.ts the guarded one with root storage,
+    // page.ts the guarded one under a fixed `--memory` and under `--threads`.
+    if (!only || "wasm-string-param".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`wasm-string-param: ${why}`)
+      } else {
+        const fixture = path.join(linkDir, "wasm_string_param")
+        const base = path.join(buildDir, "wasm-string-param")
+        fs.rmSync(base, { recursive: true, force: true })
+        const runtimeWasm = "runtime/runtime-wasm.c"
+        const builds = []
+        for (const m of ["1", "2"]) {
+          const memories = ["--memories", m]
+          const over = m === "1" ? "over one memory" : "over two memories"
+          builds.push(
+            {
+              mode: "plain",
+              stem: "format",
+              over,
+              compile: memories,
+              link: memories,
+              checks: 16 + 2 * Number(m),
+            },
+            { mode: "guarded", stem: "main", over, compile: memories, link: memories, checks: 3 + Number(m) },
+            {
+              mode: "fixed",
+              stem: "page",
+              over,
+              compile: memories,
+              link: [...memories, "--memory", "4"],
+              checks: 2,
+            }
+          )
+        }
+        builds.push({
+          mode: "threads",
+          stem: "page",
+          over: "over a shared memory",
+          compile: ["--threads"],
+          link: ["--threads"],
+          units: ["runtime/runtime-parallel.c"],
+          checks: 1,
+        })
+        for (const { mode, stem, over, compile, link, units = [], checks } of builds) {
+          const dir = path.join(base, `${mode} ${over}`.replaceAll(" ", "-"))
+          fs.mkdirSync(dir, { recursive: true })
+          for (const name of ["format.ts", "main.ts", "page.ts"]) {
+            fs.copyFileSync(path.join(fixture, name), path.join(dir, name))
+          }
+          const at = (name) => path.join(dir, name)
+          const compiled = spawnNish(
+            [
+              at(`${stem}.ts`),
+              "--allow-panics",
+              "--target",
+              "wasm32",
+              ...compile,
+              "--emit-dts",
+              at(`${stem}.d.ts`),
+              "-o",
+              at("out") + "/",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000 }
+          )
+          const linked =
+            compiled.status === 0
+              ? wasmHostLink(
+                  [
+                    ...fs
+                      .readdirSync(at("out"))
+                      .filter((name) => name.endsWith(".ll"))
+                      .map((name) => at(path.join("out", name))),
+                    runtimeWasm,
+                    ...units,
+                  ],
+                  ["-o", at(`${stem}.wasm`), "--profile", "wasm-host", ...link]
+                )
+              : compiled
+          check(
+            `wasm-string-param ${mode} ${over}: ${stem}.ts, whose exports take strings, compiles and links`,
+            linked.status === 0,
+            shown(linked)
+          )
+          if (linked.status === 0) {
+            relayDatagram(
+              `wasm-string-param ${mode} ${over}`,
+              ["..", "link", "wasm_string_param", "drive.mjs"],
+              [dir, mode],
+              "the driver runs every check",
+              checks
+            )
+          }
+        }
+
+        // The reasons a string is still left out inside another type, and the
+        // helper named only where an export takes one.
+        const plain = path.join(base, "plain-over-two-memories")
+        const dts = fs.existsSync(path.join(plain, "format.d.ts"))
+          ? fs.readFileSync(path.join(plain, "format.d.ts"), "utf8")
+          : ""
+        const runtimeReason = "which needs the Nish runtime the freestanding wasm profile does not include"
+        check(
+          "wasm-string-param: the .d.ts declares each string argument, and leaves out `string | null`, `string[]` and a class that holds a string with the reason it gave before",
+          dts.includes("  format(path: string, source: string): string;") &&
+            dts.includes(
+              `// maybe(s: string | null): number  -- not exported to JS: argument 1 (s) is \`string | null\`, ${runtimeReason}`
+            ) &&
+            dts.includes(
+              `// many(names: string[]): number  -- not exported to JS: argument 1 (names) is \`string[]\`, ${runtimeReason}`
+            ) &&
+            dts.includes(
+              `// tagged(tag: Tag): string  -- not exported to JS: argument 1 (tag) is \`Tag\`, ${runtimeReason}`
+            ),
+          dts
+        )
+        const label = path.join(base, "label")
+        fs.mkdirSync(label, { recursive: true })
+        fs.copyFileSync(path.join(root, "examples", "label.ts"), path.join(label, "label.ts"))
+        const labelled = spawnNish(
+          [
+            path.join(label, "label.ts"),
+            ...optOutArgs("examples/label.ts"),
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            path.join(label, "label.d.ts"),
+            "-o",
+            path.join(label, "label.ll"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        const labelText =
+          labelled.status === 0
+            ? ["label.ll", "label.mjs"]
+                .map((name) => fs.readFileSync(path.join(label, name), "utf8"))
+                .join("\n")
+            : ""
+        check(
+          "wasm-string-param: a module whose exports only answer strings names no nish_string_from and its loader makes no encoder",
+          labelText.includes("nish_string_out") &&
+            !labelText.includes("nish_string_from") &&
+            !labelText.includes("TextEncoder"),
+          shown(labelled)
+        )
+      }
+    }
+
     // WP59 S3: `--memories 1|2` spells NISH_WASM_MEMORIES as a flag, on `nish` and
     // on scripts/build.sh, and wins over the variable. 2 is the default for a
     // wasm32 page module; 1 is the one-memory module Safari runs, byte for byte
@@ -1508,6 +1923,298 @@ export const wasiLinksSections = async () => {
             badLink.status === 2 &&
             badLink.stderr.includes("--memories takes 1 (one memory, the Safari fallback) or 2"),
           `${shown(badCompile)}\n${shown(badLink)}`
+        )
+      }
+    }
+
+    // ---- wasm-fallible: a `string | null` and a `Result<string, E>` an export answers -----
+    // Neither has a wasm value of its own: null is the pointer 0, and the Result is an
+    // object in the arena, which the loader reads before the call's mark is released.
+    // Over two memories the page cannot reach that object, so the export lends its live
+    // arm to the runtime. tests/host-import/wasm-memories/fallible.ts is the plain
+    // loader's program and fallible-page/ the guarded one's; both are held to one answer
+    // over one memory and over two.
+    if (
+      !only ||
+      "wasm-fallible".includes(only) ||
+      "wasm-memories".includes(only) ||
+      "wasm-host".includes(only)
+    ) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`wasm-fallible: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "wasm-fallible")
+        fs.rmSync(dir, { recursive: true, force: true })
+        const at = (m, name) => path.join(dir, m, name)
+        const sources = path.join(root, "tests", "host-import", "wasm-memories")
+        // A directory's first character is its memory count: 1, 2, 1-page, 2-page.
+        const env = (m) => ({ ...process.env, NISH_WASM_MEMORIES: m[0] })
+        /** Compiles `entry` for `m` memories, links it, and drives it; the first step that fails is the answer. */
+        const built = (m, entry, flags, driver) => {
+          const stem = entry.replace(/\.ts$/, "")
+          const compiled = spawnNish(
+            [
+              at(m, entry),
+              "--target",
+              "wasm32",
+              ...flags,
+              "--emit-dts",
+              at(m, `${stem}.d.ts`),
+              "-o",
+              at(m, "out") + "/",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000, env: env(m) }
+          )
+          if (compiled.status !== 0) {
+            return compiled
+          }
+          const lls = fs.readdirSync(at(m, "out")).filter((name) => name.endsWith(".ll"))
+          const linked = spawnSync(
+            "bash",
+            [
+              "scripts/build.sh",
+              ...lls.map((name) => at(m, `out/${name}`)),
+              "runtime/runtime-wasm.c",
+              "-o",
+              at(m, `${stem}.wasm`),
+              "--profile",
+              "wasm-host",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: env(m) }
+          )
+          return linked.status !== 0
+            ? linked
+            : spawnSync(
+                process.execPath,
+                [
+                  "--import",
+                  TS_TRANSFORM,
+                  "--no-warnings",
+                  at(m, driver),
+                  at(m, `${stem}.mjs`),
+                  at(m, `${stem}.wasm`),
+                ],
+                { cwd: path.join(dir, m), encoding: "utf8", timeout: 120000 }
+              )
+        }
+        for (const m of ["1", "2"]) {
+          fs.mkdirSync(at(m, "out"), { recursive: true })
+          fs.copyFileSync(path.join(sources, "fallible.ts"), at(m, "fallible.ts"))
+          fs.copyFileSync(
+            path.join(root, "tests", "wasm-memories", "fallible.mjs"),
+            at(m, "drive-fallible.mjs")
+          )
+          fs.mkdirSync(at(`${m}-page`, "out"), { recursive: true })
+          for (const name of fs.readdirSync(path.join(sources, "fallible-page"))) {
+            fs.copyFileSync(
+              path.join(sources, "fallible-page", name),
+              at(`${m}-page`, name.replace(/\.in$/, ""))
+            )
+          }
+        }
+
+        const runs = ["1", "2"].map((m) => built(m, "fallible.ts", [], "drive-fallible.mjs"))
+        const both = `${shown(runs[0])}\n${shown(runs[1])}`
+        const [one, two] = runs.map((r) => {
+          try {
+            return r.status === 0 ? JSON.parse(r.stdout) : null
+          } catch {
+            return null
+          }
+        })
+        const same = (got, want) => JSON.stringify(got) === JSON.stringify(want)
+        const ok = (value) => ({ ok: true, value })
+        const err = (error) => ({ ok: false, error })
+        /** The four samples, in fallible.ts's order: 1 MiB is twenty doublings of one `x`. */
+        const texts = ["", "\u{FEFF}é€\u{1D11E}", "1048576 all x", "built 3"]
+        check(
+          "wasm-fallible: a string | null result is null or the string, the empty one, a leading U+FEFF, four-byte characters and 1 MiB included, over one memory and two",
+          one !== null &&
+            two !== null &&
+            [one, two].every((side) => same(side.answers.maybe, [null, ...texts])),
+          both
+        )
+        check(
+          "wasm-fallible: a Result<string, E> result is { ok: true, value } or { ok: false, error }, with those strings in either arm, over one memory and two",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.fallible, [err(-7), ...texts.map(ok)]) &&
+                same(answers.values, texts.map(ok)) &&
+                same(answers.errors, texts.map(err))
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: the error arrives as its own type's result does: every integer width, f32, f64, a ranged integer, a real boolean and a typed array",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.arms, {
+                  i8: [ok("i8"), err(-128)],
+                  u8: [ok("u8"), err(255)],
+                  i16: [ok("i16"), err(-32768)],
+                  u16: [ok("u16"), err(65535)],
+                  u32: [ok("u32"), err(4294967295)],
+                  i64: [ok("i64"), err("-9007199254740993n")],
+                  u64: [ok("u64"), err("18446744073709551615n")],
+                  f32: [ok("f32"), err(1.5)],
+                  f64: [ok("f64"), err(0.1)],
+                  ranged: [ok("ranged"), err(7)],
+                  bytes: [ok("bytes"), err("Uint8Array 255,255,255")],
+                  floats: [ok("floats"), err("Float64Array 0,0")],
+                }) && same(answers.bool, [ok("boolean"), err(true), err(false)])
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: an error orReturn() propagates, another export's answer handed on, an array argument copied back beside a Result, and parameters named as the loader's readers",
+          one !== null &&
+            two !== null &&
+            [one, two].every(
+              ({ answers }) =>
+                same(answers.propagated, [err(-3), ok("[]"), ok("[built 4]")]) &&
+                same(answers.forwarded, [err(-3), ok("built 4")]) &&
+                same(answers.drain, [err(2), [0, 0, 0, 7], ok("last 1")]) &&
+                same(answers.shadowed, [ok("1"), err(2), null, "9"])
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: a string argument handed back as a string | null or in either arm, those strings included, and string parameters named as the loader's readers",
+          one !== null &&
+            two !== null &&
+            [one, two].every(({ answers }) =>
+              same(answers.taken, [
+                ...texts.slice(0, 3).map(ok),
+                err("bad é€"),
+                "haystack",
+                null,
+                "",
+                ok("a"),
+                err("b"),
+              ])
+            ),
+          both
+        )
+        check(
+          "wasm-fallible: 40,000 calls leave the arena mark and the memory size where they were",
+          one !== null && two !== null && [one, two].every((side) => same(side.held, [true, true, true])),
+          both
+        )
+        const forged = two?.forged ?? {}
+        check(
+          "wasm-fallible: nish_arms_out refuses a pointer the call did not return and a second copy, and the Result itself goes out neither as a string nor as an array of any element size",
+          same(
+            [forged.foreign, forged.nothing, forged.twice, forged.asString, forged.asArray],
+            ["refused", "refused", [null, "refused"], "refused", ["refused", "refused", "refused", "refused"]]
+          ) && same(forged.after, ok("built 5")),
+          JSON.stringify(two?.forged)
+        )
+        check(
+          "wasm-fallible: the arm that is not live, and the padding beside a narrow error, reach the page as zero, never as the bytes the arena held before",
+          same([forged.deadError, forged.narrow], ["0", [0, "255"]]),
+          JSON.stringify(two?.forged)
+        )
+        check(
+          "wasm-fallible: once the call's arena is released, the string an answer named is refused",
+          forged.released === "refused",
+          JSON.stringify(two?.forged)
+        )
+
+        const pages = ["1-page", "2-page"].map((m) =>
+          built(m, "main.ts", ["--allow-panics", "--host", at(m, "host.ts")], "drive.mjs")
+        )
+        const page = [
+          'say "describing 3"',
+          'ok {"ok":true,"value":"shape 3 é\u{1D11E}"}',
+          "stored [3]",
+          'handle {"ok":false,"error":99}',
+          'label [null,"","n=4"]',
+          'strict [{"ok":true,"value":"good 1"},{"ok":false,"error":"bad -1"}]',
+          "panic true",
+          "dead true",
+          "",
+        ].join("\n")
+        check(
+          "wasm-fallible: through the guarded loader, a host import inside the call, a host handle as the error, and a panic in place of an answer, alike over one memory and two",
+          pages.every((r) => r.status === 0 && r.stdout === page),
+          `${shown(pages[0])}\n${shown(pages[1])}`
+        )
+        if (pages[1].status === 0) {
+          // `./main` is the Nish source to tsc, so the declarations are read under a name of their own.
+          fs.copyFileSync(at("2-page", "main.d.ts"), at("2-page", "app.d.ts"))
+          const tsc = spawnSync(
+            process.execPath,
+            [
+              path.join(root, "node_modules", "typescript", "bin", "tsc"),
+              "--ignoreConfig",
+              "--noEmit",
+              "--strict",
+              "--target",
+              "es2022",
+              "--module",
+              "esnext",
+              "--moduleResolution",
+              "bundler",
+              "--skipLibCheck",
+              at("2-page", "page.ts"),
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120000 }
+          )
+          check(
+            "wasm-fallible: the .d.ts narrows a Result on ok and a string | null on null under tsc --strict, and names HostHandle for a handle error",
+            tsc.status === 0,
+            shown(tsc)
+          )
+        }
+
+        // What still does not cross, and a module that answers neither type.
+        fs.writeFileSync(
+          at("2", "refused.ts"),
+          [
+            "export const takesNull = (s: string | null): i32 => (s === null ? 0 : 1)",
+            "export const takesResult = (r: Result<string, i32>): boolean => r.ok",
+            "const maybe = (n: i32): string | null => (n < 0 ? null : `${n}`)",
+            "export const nested = (n: i32): Result<string, string | null> => (n > 0 ? Ok(`${n}`) : Err(maybe(n)))",
+            "export const wide = (n: i32): Result<i64, string> => (n > 0 ? Ok(toI64(n)) : Err(`${n}`))",
+            "export const plain = (n: i32): string => `${n}`",
+            "",
+          ].join("\n")
+        )
+        const refused = spawnNish(
+          [
+            at("2", "refused.ts"),
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            at("2", "refused.d.ts"),
+            "-o",
+            at("2", "refused.ll"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120000, env: env("2") }
+        )
+        const dts = refused.status === 0 ? fs.readFileSync(at("2", "refused.d.ts"), "utf8") : ""
+        const loader = refused.status === 0 ? fs.readFileSync(at("2", "refused.mjs"), "utf8") : ""
+        const ll = refused.status === 0 ? fs.readFileSync(at("2", "refused.ll"), "utf8") : ""
+        check(
+          "wasm-fallible: a string | null or a Result<string, E> parameter, a nullable error and a Result whose value is not a string stay out of the .d.ts and the loader",
+          ["takesNull", "takesResult", "nested", "wide"].every(
+            (name) =>
+              new RegExp(`^  // ${name}\\(.*-- not exported to JS: `, "m").test(dts) &&
+              !loader.includes(`    ${name}:`)
+          ) && dts.includes("  plain(n: number): string;"),
+          `${shown(refused)}\n${dts}`
+        )
+        check(
+          "wasm-fallible: a module that answers neither type has neither reader in its loader and links no nish_arms_out",
+          loader.includes("const stringOut") &&
+            !/nullableOut|armsOut|nish_arms_out/.test(loader) &&
+            !/nish_arms_out|nish_lend_arms/.test(ll),
+          loader
         )
       }
     }
@@ -2331,8 +3038,8 @@ export const wasiLinksSections = async () => {
             { arena: true, crosses: true },
           ],
           // It carries neither a standard module's exports nor an export whose signature it
-          // skips (a string argument, an array with no typed array, a class, a callback, a nullable
-          // type), so neither links a helper
+          // skips (an array with no typed array, one of strings included, a class, a callback, a
+          // nullable type), so neither links a helper
           // (`library` has the arena because `base64Encode` allocates in it).
           [
             "library",
@@ -2344,7 +3051,7 @@ export const wasiLinksSections = async () => {
           ],
           [
             "skipped",
-            "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n",
+            'export const same = (n: i32): i32 => n\nexport const len = (s: string[]): i32 => s.length\nexport const up = (s: string | null): string => (s === null ? "" : s)\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string[]): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n',
             ["same", "5"],
             "[5,5]",
             { arena: false, crosses: false },
@@ -2380,7 +3087,7 @@ export const wasiLinksSections = async () => {
           // The loader counts the range of an export it does not carry (`len`).
           [
             "unlisted",
-            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string, n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
+            "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string[], n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
             ["put", "3"],
             "[3,3]",
             { arena: true, crosses: true },
@@ -2698,6 +3405,20 @@ export const wasiLinksSections = async () => {
               found.length === 0,
             `${found.join(", ")}\n${code}`
           )
+          const kept = path.join(app, ".cache", "nish", "src_arrays.ts", "arrays")
+          check(
+            "vite: a one-file entry's generated module is these five lines, byte for byte",
+            code ===
+              [
+                `import { loadSync as __nishLoadSync } from ${JSON.stringify(`${kept}.mjs`)};`,
+                `import { bytes as __nishBytes } from ${JSON.stringify(`${kept}.bytes.mjs`)};`,
+                "const __nishExports = __nishLoadSync(__nishBytes, {});",
+                "export default __nishExports;",
+                "export const { memory, nish_reset_arena, nish_free_arena, sumF64, sumI32, scale, squares, fill, widen, sumI64 } = __nishExports;",
+                "",
+              ].join("\n"),
+            code
+          )
           const generated = path.join(app, "generated.mjs")
           fs.writeFileSync(generated, code)
           const page = await import(pathToFileURL(generated).href)
@@ -2883,6 +3604,421 @@ export const wasiLinksSections = async () => {
         } else {
           check(hostName, false, hostFailure)
         }
+
+        // WP97 S9: an entry that imports other modules. `make` is one plugin over `multi/`,
+        // `text` loads an entry as `main.ts` imports it, and `page` runs what that gave.
+        const multi = path.join(app, "multi")
+        fs.mkdirSync(multi, { recursive: true })
+        const inMulti = (name, text) => fs.writeFileSync(path.join(multi, name), text)
+        const multiMain = path.join(multi, "main.ts")
+        // Every file a build linked, a line for each build: the plugin's build script, noted.
+        const links = path.join(app, "links.txt")
+        const noting = path.join(app, "noting-build.sh")
+        fs.writeFileSync(
+          noting,
+          [
+            "#!/usr/bin/env bash",
+            `echo "$*" >> ${JSON.stringify(links)}`,
+            `exec bash ${JSON.stringify(path.join(root, "scripts", "build.sh"))} "$@"`,
+            "",
+          ].join("\n")
+        )
+        const make = (command, names, more = {}) => {
+          const made = nish({
+            compiler: NISH,
+            buildScript: noting,
+            entries: names.map((name) => `multi/${name}.ts`),
+            ...more,
+          })
+          made.configResolved({ root: app, command, cacheDir: path.join(app, `.cache-multi-${command}`) })
+          return made
+        }
+        // A hook that never answers fails its check by name instead of holding the shard.
+        const within = async (what, hook) => {
+          let timer
+          const late = new Promise((_, no) => {
+            timer = setTimeout(() => no(new Error(`${what} gave no answer in 120 s`)), 120000)
+          })
+          try {
+            return await Promise.race([hook, late])
+          } finally {
+            clearTimeout(timer)
+          }
+        }
+        const resolved = (made, name) =>
+          within(`resolveId of ${name}`, made.resolveId(`./${name}`, multiMain)).catch(String)
+        let pages = 0
+        const page = async (made, name, onto = []) => {
+          try {
+            const id = await within(`resolveId of ${name}`, made.resolveId(`./${name}`, multiMain))
+            if (id === null) {
+              return { typescript: true }
+            }
+            const text = await within(
+              `load of ${name}`,
+              made.load.call({ addWatchFile: (file) => onto.push(file) }, id)
+            )
+            pages += 1
+            const generated = path.join(app, `generated-multi-${pages}.mjs`)
+            // Node keeps a module by its URL, and a build writes its loader to one path. What a
+            // dev server loads has a URL for each build already, and is run as it is.
+            const once = made === dev ? text : text.replaceAll('.mjs";', `.mjs?${pages}";`)
+            fs.writeFileSync(generated, once)
+            return { text, ...(await import(pathToFileURL(generated).href)) }
+          } catch (e) {
+            return { failure: String(e.stderr || e) }
+          }
+        }
+        // What `handleHotUpdate` says to reload when `file` of `multi/` is edited, over a module
+        // graph that holds the generated module of every entry and the entry's own TypeScript,
+        // each with a module that imports it.
+        const edited = (made, file) => {
+          const invalidated = []
+          const moduleGraph = {
+            getModuleById: (id) => ({ id, importers: new Set([{ id: "imports-wasm" }]) }),
+            getModulesByFile: (id) => new Set([{ id, importers: new Set([{ id: "imports-typescript" }]) }]),
+            invalidateModule: (module) => invalidated.push(module.id),
+          }
+          const found = made.handleHotUpdate({
+            file: path.resolve(multi, file),
+            modules: [],
+            server: { moduleGraph },
+          })
+          return { found: (found ?? []).map((module) => module.id), invalidated }
+        }
+        const gave = (got) => got.failure ?? JSON.stringify(got)
+
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 5\n")
+        inMulti("plain.ts", 'import { twice } from "./two"\nexport const run = (x: i32): i32 => twice(x)\n')
+        inMulti(
+          "counter.ts",
+          `import { Rt, signal, Signal } from "nish/signals"
+import { twice } from "./two"
+class App {
+  count: Signal<i32>
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+const APP = new Array<App | null>(1)
+export const start = (): void => {
+  APP[0] = new App(new Rt())
+}
+export const run = (x: i32): i32 => {
+  const app = APP[0]
+  if (app === null) {
+    return -1
+  }
+  app.count.set(twice(x))
+  return app.count.get()
+}
+`
+        )
+        inMulti("above.ts", 'import { run } from "./counter"\nexport const count = (x: i32): i32 => run(x)\n')
+        // Only the second file's IR calls the runtime, and the loader does not use the arena.
+        inMulti(
+          "words.ts",
+          'export const same = (n: i32): boolean => (n > 3 ? "red" : "blue") === (n > 1 ? "red" : "green")\n'
+        )
+        inMulti(
+          "quiet.ts",
+          'import { same } from "./words"\nexport const run = (x: i32): boolean => same(x)\n'
+        )
+
+        const dev = make("serve", ["counter", "plain", "above"])
+        const first = await page(dev, "counter")
+        first.start?.()
+        check(
+          "vite: a dev server runs an entry over nish/signals and a second local file, as wasm",
+          first.run?.(1) === 4 && first.default?.memory instanceof WebAssembly.Memory,
+          gave(first)
+        )
+        check(
+          "vite: under `vite serve` an entry of only the app's files stays TypeScript, and one that reaches nish/ through another file does not",
+          (await resolved(dev, "plain")) === null &&
+            (await resolved(dev, "above")) === `\0nish-entry:${path.join(multi, "above.ts")}`
+        )
+
+        // An npm package's files are found by the compiler alone, so an entry that imports one
+        // is compiled to learn whether it reaches nish/.
+        const packed = (name, text) => {
+          const dir = path.join(app, "node_modules", name)
+          fs.mkdirSync(dir, { recursive: true })
+          fs.writeFileSync(path.join(dir, "index.ts"), text)
+          const manifest = { name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } }
+          fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(manifest))
+        }
+        packed("kit-plain", "export const flip = (x: i32): i32 => x ^ 6\n")
+        packed(
+          "kit-signals",
+          'import { Rt } from "nish/signals"\nconst hold = (_rt: Rt): i32 => 1\nexport const flip = (x: i32): i32 => x ^ hold(new Rt())\n'
+        )
+        inMulti(
+          "kitplain.ts",
+          'import { flip } from "kit-plain"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        inMulti(
+          "kitsignals.ts",
+          'import { flip } from "kit-signals"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        const kits = make("serve", ["kitplain", "kitsignals"])
+        const kitPlain = await page(kits, "kitplain")
+        const kitSignals = await page(kits, "kitsignals")
+        check(
+          "vite: under `vite serve` an entry runs as wasm when an npm package it imports reads nish/, and as TypeScript when none does",
+          kitPlain.typescript === true && kitSignals.run?.(4) === 5,
+          `${gave(kitPlain)}\n${gave(kitSignals)}`
+        )
+        const kitFile = path.join(app, "node_modules", "kit-signals", "index.ts")
+        const kitWatched = []
+        const kitBuilt = await page(make("build", ["kitsignals"]), "kitsignals", kitWatched)
+        check(
+          "vite: a build runs an entry over an npm package that reads nish/",
+          kitBuilt.run?.(4) === 5,
+          gave(kitBuilt)
+        )
+        check(
+          "vite: an edit to an npm package's file an entry reads loads its module again, and a build watches the file",
+          edited(kits, kitFile).found.length === 1 && kitWatched.join() === kitFile,
+          kitWatched.join()
+        )
+
+        // The dev server is told of an edit of the second file, and what it then loads is the
+        // new build under a new URL, which neither Vite nor the browser has kept.
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 9\n")
+        const counterId = `\0nish-entry:${path.join(multi, "counter.ts")}`
+        const told = edited(dev, "two.ts")
+        const second = await page(dev, "counter")
+        second.start?.()
+        check(
+          "vite: an edit to the second file loads the entry's module again, and an edit to a file no entry reads does not",
+          told.found.includes(counterId) &&
+            told.invalidated.includes(counterId) &&
+            edited(dev, "other.ts").found.length === 0,
+          JSON.stringify(told)
+        )
+        check(
+          "vite: an edit to the second file has what imports the entry transformed again, as wasm or as TypeScript",
+          told.invalidated.includes("imports-wasm") && told.invalidated.includes("imports-typescript"),
+          JSON.stringify(told)
+        )
+        check(
+          "vite: the module loaded after the edit runs the edited second file",
+          second.run?.(1) === 8 && first.run?.(1) === 4,
+          gave(second)
+        )
+
+        const built = make("build", ["plain", "counter", "quiet"])
+        const watched = []
+        const plain = await page(built, "plain", watched)
+        check("vite: a build links an entry over a second local file", plain.run?.(1) === 8, gave(plain))
+        const quiet = await page(built, "quiet")
+        // build.sh links the runtime itself for a module with two memories, so the page's
+        // answers alone do not say whether the plugin asked for it.
+        const linked = fs.readFileSync(links, "utf8").trim().split("\n")
+        const named = (stem) =>
+          linked.some((line) => line.includes(`/fresh/${stem}.ll `) && line.includes("runtime-wasm.c"))
+        check(
+          "vite: the runtime is linked when only a file the entry imports calls it",
+          quiet.run?.(4) === 1 && quiet.run?.(2) === 0 && named("quiet") && !named("plain"),
+          `${gave(quiet)}\n${linked.join("\n")}`
+        )
+        const starts = []
+        built.buildStart.call({ addWatchFile: (file) => starts.push(file) })
+        const counterWatched = []
+        const counterBuilt = await page(built, "counter", counterWatched)
+        counterBuilt.start?.()
+        check(
+          "vite: a build runs an entry over nish/signals and a second local file",
+          counterBuilt.run?.(1) === 8 && counterBuilt.default?.memory instanceof WebAssembly.Memory,
+          gave(counterBuilt)
+        )
+        check(
+          "vite: a build watches its entries and each of the app's files they read, and none of the library's",
+          starts.includes(path.join(multi, "plain.ts")) &&
+            watched.join() === path.join(multi, "two.ts") &&
+            counterWatched.join() === path.join(multi, "two.ts"),
+          JSON.stringify({ starts, watched, counterWatched })
+        )
+
+        // `vite build --watch` watches the loader and the bytes, which the generated module
+        // imports, so a build that moves neither may not write them.
+        const long = new Date(2000, 0, 1)
+        const imported = [...(plain.text ?? "").matchAll(/ from "([^"]+)";$/gm)].map((m) => m[1])
+        for (const file of imported) {
+          fs.utimesSync(file, long, long)
+        }
+        const again = await page(built, "plain")
+        check(
+          "vite: a build that changes nothing leaves the files the generated module imports untouched",
+          again.run?.(1) === 8 &&
+            imported.length === 2 &&
+            imported.every((file) => fs.statSync(file).mtimeMs === long.getTime()),
+          `${gave(again)}\n${imported.join(", ")}`
+        )
+
+        // An error in the second file is reported there, and the file is watched, so that
+        // mending it builds again.
+        inMulti("two.ts", '\nexport const twice = (x: i32): i32 => "no"\n')
+        const broken = []
+        const wrong = await page(built, "plain", broken)
+        check(
+          "vite: a type error in the second file fails the build naming that file and line, and the file is still watched",
+          (wrong.failure ?? "").includes(`${path.join(multi, "two.ts")}:2:`) &&
+            broken.includes(path.join(multi, "two.ts")),
+          gave(wrong)
+        )
+
+        // The import is removed: nothing of the file it named is linked.
+        const linkedBefore = fs.readFileSync(links, "utf8")
+        inMulti("plain.ts", "export const run = (x: i32): i32 => x ^ 3\n")
+        const alone = await page(built, "plain")
+        const linkedAfter = fs.readFileSync(links, "utf8").slice(linkedBefore.length)
+        check(
+          "vite: after an import is removed the build does not link the old file's IR",
+          alone.run?.(1) === 2 &&
+            /\/two\.ll /.test(linkedBefore) &&
+            /\/plain\.ll /.test(linkedAfter) &&
+            !/\/two\.ll /.test(linkedAfter),
+          `${gave(alone)}\n${linkedAfter}`
+        )
+
+        // The compiler reads `./counter.js` as `counter.ts`.
+        inMulti("two.ts", "export const twice = (x: i32): i32 => x ^ 9\n")
+        inMulti(
+          "dotjs.ts",
+          'import { run } from "./counter.js"\nexport const count = (x: i32): i32 => run(x)\n'
+        )
+        const dotjs = await page(make("serve", ["dotjs"]), "dotjs")
+        check(
+          "vite: under `vite serve` an entry that reaches nish/ through a `./x.js` specifier runs as wasm",
+          dotjs.count?.(1) === -1,
+          gave(dotjs)
+        )
+
+        // Each comment used to double the time the scan for imports took: seconds for these.
+        const members = Array.from({ length: 27 }, (_, i) => `  /** Member ${i}. */\n  M${i},\n`)
+        inMulti("enums.ts", `export enum Kind {\n${members.join("")}}\n`)
+        const scanning = Date.now()
+        const enums = await resolved(make("serve", ["enums"]), "enums")
+        const scanned = Date.now() - scanning
+        check(
+          "vite: an entry of many commented lines and no import is scanned in well under a second",
+          enums === null && scanned < 1000,
+          `${scanned} ms`
+        )
+
+        // `multi/a_b.ts` and `multi/a/b.ts` flatten to one cache name, and each load empties
+        // its entry's directory, as a second load of one entry does to the first's.
+        fs.mkdirSync(path.join(multi, "a"), { recursive: true })
+        inMulti("a_b.ts", "export const run = (x: i32): i32 => x ^ 1\n")
+        inMulti("a/b.ts", "export const run = (x: i32): i32 => x ^ 2\n")
+        const crowd = make("build", ["a_b", "a/b"])
+        const together = await Promise.all(["a_b", "a/b", "a_b", "a/b"].map((name) => page(crowd, name)))
+        check(
+          "vite: entries whose paths differ by `/` and `_`, and two loads of one entry, build at once",
+          together.map((got) => got.run?.(0)).join() === "1,2,1,2",
+          together.map(gave).join("\n")
+        )
+        // A file system that ignores case takes `multi_c_d.ts` and `multi_C_d.ts` for one.
+        fs.mkdirSync(path.join(multi, "C"), { recursive: true })
+        inMulti("c_d.ts", "export const run = (x: i32): i32 => x ^ 1\n")
+        inMulti("C/d.ts", "export const run = (x: i32): i32 => x ^ 2\n")
+        const cased = make("build", ["c_d", "C/d"])
+        const loaders = []
+        for (const name of ["c_d", "C/d"]) {
+          loaders.push(path.dirname(/ from "([^"]+)";/.exec((await page(cased, name)).text ?? "")?.[1] ?? ""))
+        }
+        check(
+          "vite: entries whose cache names differ only by case get a directory each",
+          new Set(loaders.map((dir) => dir.toLowerCase())).size === 2,
+          loaders.join("\n")
+        )
+
+        // An entry that imports nish/ needs no compile to be served as wasm, so resolving it
+        // again finds no package file, and what its last build read still stands.
+        inMulti(
+          "both.ts",
+          'import { Rt } from "nish/signals"\nimport { flip } from "kit-plain"\nconst hold = (_rt: Rt): i32 => 1\nexport const run = (x: i32): i32 => flip(x) ^ hold(new Rt())\n'
+        )
+        const both = make("serve", ["both"])
+        const bothRan = await page(both, "both")
+        await resolved(both, "both")
+        const plainKit = path.join(app, "node_modules", "kit-plain", "index.ts")
+        check(
+          "vite: an npm package's file stays among an entry's after the entry is resolved again",
+          bothRan.run?.(0) === 7 && edited(both, plainKit).found.length === 1,
+          gave(bothRan)
+        )
+
+        // Only a compile tells whether this entry reads nish/, and now it fails.
+        inMulti(
+          "kitsignals.ts",
+          'import { flip } from "kit-signals"\nexport const run = (x: i32): i32 => flip("no")\n'
+        )
+        const failing = `${path.join(multi, "kitsignals.ts")}:2:`
+        const kitBroken = await page(kits, "kitsignals")
+        check(
+          "vite: an entry that ran as wasm and no longer compiles gives the page the compiler's error",
+          (kitBroken.failure ?? "").includes(failing) && edited(kits, kitFile).found.length === 1,
+          gave(kitBroken)
+        )
+        const warnings = []
+        const unknown = Object.assign(make("serve", ["kitsignals"]), { warn: (text) => warnings.push(text) })
+        const kitUnknown = await page(unknown, "kitsignals")
+        check(
+          "vite: an entry that has not compiled yet runs as TypeScript with the compiler's error as a warning",
+          kitUnknown.typescript === true && warnings.length === 1 && warnings[0].includes(failing),
+          `${gave(kitUnknown)}\n${warnings.join("\n")}`
+        )
+
+        // An error inside the package names a file no scan finds, in the first build and in
+        // the first request of a dev server alike.
+        packed("kit-broken", '\nexport const flip = (x: i32): i32 => "no"\n')
+        inMulti(
+          "kitbroken.ts",
+          'import { flip } from "kit-broken"\nexport const run = (x: i32): i32 => flip(x)\n'
+        )
+        const brokenKit = path.join(app, "node_modules", "kit-broken", "index.ts")
+        const brokenWatched = []
+        const neverBuilt = await page(make("build", ["kitbroken"]), "kitbroken", brokenWatched)
+        const neverServed = make("serve", ["kitbroken"])
+        await page(neverServed, "kitbroken")
+        check(
+          "vite: a type error inside an npm package fails the first build naming its file, which is then watched",
+          (neverBuilt.failure ?? "").includes(`${brokenKit}:2:`) &&
+            brokenWatched.includes(brokenKit) &&
+            edited(neverServed, brokenKit).found.length === 1,
+          `${gave(neverBuilt)}\n${brokenWatched.join("\n")}`
+        )
+
+        // A host module is the page's own JavaScript: what it imports is not the entry's.
+        inMulti("panel.ts", 'import { run } from "./counter"\nexport const shown = (x: i32): i32 => run(x)\n')
+        inMulti(
+          "overhost.ts",
+          'import { shown } from "./panel"\nexport const run = (x: i32): i32 => shown(x)\n'
+        )
+        const overHost = make("serve", ["overhost"], { host: ["multi/panel.ts"] })
+        const onHost = await page(overHost, "overhost")
+        check(
+          "vite: under `vite serve` an entry whose host module imports nish/ through another file stays TypeScript, and does not read that file",
+          onHost.typescript === true &&
+            edited(overHost, "panel.ts").found.length === 1 &&
+            edited(overHost, "counter.ts").found.length === 0,
+          gave(onHost)
+        )
+
+        const stored = await page(
+          make("serve", ["counter"], { store: { "multi/counter.ts": { readOnly: [] } } }),
+          "counter"
+        )
+        const before = stored.version?.()
+        stored.start?.()
+        check(
+          "vite: under `vite serve` a store entry over nish/signals runs as wasm",
+          stored.run?.(1) === 8 && stored.version() > before && !stored.text.includes("?nish-source"),
+          gave(stored)
+        )
       }
     }
 
@@ -3673,6 +4809,9 @@ export const wasiLinksSections = async () => {
     // overflow agrees with BigInt's. It is linked as an archive member is, only when
     // called: a module with no such multiply has no `__multi3`, and a program that
     // brings its own keeps it.
+    if (!only || ["wasm-hash-seed", "wasm-host", "host-import"].some((name) => name.includes(only))) {
+      await hashSeedChecks()
+    }
     if (!only || "wasm-multi3".includes(only)) {
       const why = wasmHostTools()
       if (why !== null) {
@@ -4267,10 +5406,10 @@ export const wasiLinksSections = async () => {
           )
           const dts = fs.readFileSync(at("main.d.ts"), "utf8")
           check(
-            "host-import-text: an export taking a string is left out, the .d.ts saying the page writes module storage instead",
-            dts.includes(
-              "// takes(s: string): number  -- not exported to JS: argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`)"
-            ) && dts.includes("label(n: number): string;"),
+            "host-import-text: the .d.ts declares an export's string argument and its string result as `string`",
+            dts.includes("  takes(s: string): number;") &&
+              dts.includes("  label(n: number): string;") &&
+              !dts.includes("not exported to JS"),
             dts
           )
           const linked = wasmHostLink(
@@ -4317,8 +5456,8 @@ export const wasiLinksSections = async () => {
               shown(run)
             )
             check(
-              "host-import-text: an export's string result is a JS string, the empty one included",
-              lines[7] === 'label "#-7 é\u{1D11E}" fixed "constant" nothing "" takes undefined',
+              "host-import-text: an export's string result is a JS string, the empty one included, and an export takes one",
+              lines[7] === 'label "#-7 é\u{1D11E}" fixed "constant" nothing "" takes 6',
               shown(run)
             )
             check(
@@ -4860,16 +5999,17 @@ export const wasiLinksSections = async () => {
         // (#2385) moved both: add and arrays answer their overflows instead of panicking.
         // #3293 moved both native pins: `add` and `sumI32` return a word-sized
         // Result as its arms in a plain native build; wasm32 keeps the packed word.
+        // A page module names its exports on a `; nish.exports` line, which the wasm32 pins hold.
         for (const [src, native, wasm32] of [
           [
             "examples/add.ts",
             "9b50150967cae80705f25f46c41f23ad6429430123fee4812b3bd99fe0a60e16",
-            "bf638279fc79dc874a8e2f9a8f6c2d7cd247f1bf3899f3b6b2deeb3fdb59fdce",
+            "3bb92022a214c353e8fa5166c0c4d98ef35c7c6dc95781f6a72f34e349b54ded",
           ],
           [
             "examples/arrays.ts",
             "7a55114aa992119f79b08986ee0ea21e95b99fa57550ee8565d7c703b0a4d3e4",
-            "709fb6dd012b5f9ccb67a757f795175ba0fada94d13a9825bbd6097b66336703",
+            "520cd4886623b39b947e919a944ebaabbbaefa0c41de77b78b2b17b56e20c723",
           ],
         ]) {
           const stem = path.basename(src, ".ts")
@@ -7387,9 +8527,9 @@ export const wasmHostExportsSections = () => {
   if (!picks("wasmHostExports")) {
     return
   }
-  // ---- wasm-host: a standard library function is no export, so the link drops the unused ones
-  // scripts/build.sh's wasm-host list leaves out every `nish.`-prefixed define: no loader
-  // names one, and an export is a root `--gc-sections` keeps. The program below calls two
+  // ---- wasm-host: a dependency's function is no export, so the link drops the unused ones
+  // scripts/build.sh's wasm-host list holds the root package's functions alone: no loader
+  // names another, and an export is a root `--gc-sections` keeps. The program below calls two
   // of nish/host/ring's functions; the rest of that module must not ship.
   if (!only || "wasm-host-exports".includes(only)) {
     const why = wasmHostTools()
@@ -7477,6 +8617,25 @@ export const waiting = (): i32 => {
           functions.sort().join(" ") === "put waiting" && !exported.some((e) => e.name.startsWith("nish.")),
           exported.map((e) => `${e.kind} ${e.name}`).join(", ")
         )
+        // IR without the compiler's `; nish.exports` line (a host compile with no loader, or not
+        // the compiler's) exports its external defines, less the standard library's.
+        const plain = ["main", "ring"].map((name) => {
+          const text = fs.readFileSync(at(`ll/${name}.ll`), "utf8")
+          fs.writeFileSync(at(`${name}.plain.ll`), text.replace(/^; nish\.exports.*\n/m, ""))
+          return [text, at(`${name}.plain.ll`)]
+        })
+        const plainLink = wasmHostLink(
+          plain.map(([, file]) => file),
+          ["-o", at("plain.wasm"), "--profile", "wasm-host", "--memories", "1"]
+        )
+        check(
+          "wasm-host-exports: the compiler names each module's exports in its IR, and the same IR without that line links to the same module",
+          plain[0][0].includes("\n; nish.exports put waiting\n") &&
+            plain[1][0].includes("\n; nish.exports\n") &&
+            plainLink.status === 0 &&
+            fs.readFileSync(at("plain.wasm")).equals(bytes),
+          shown(plainLink)
+        )
         // The function section (id 3) holds one entry per function the module defines.
         const defined = (() => {
           const leb = (start) => {
@@ -7519,6 +8678,190 @@ export const waiting = (): i32 => {
           "wasm-host-exports: the two it calls still work: words queue, the count follows, and a full ring refuses",
           seen.join(",") === "0,1,1,2,8,0",
           seen.join(",")
+        )
+      }
+
+      // The same rule for a package of node_modules, whose symbols carry its own name and so
+      // read like a class's methods: `fmtlib.widen` beside the program's `Point.shifted`. The
+      // compiler names the program's functions on each module's `; nish.exports` line, and the
+      // link exports those alone.
+      const app = path.join(dir, "packages")
+      const write = (name, text) => {
+        fs.mkdirSync(path.dirname(path.join(app, name)), { recursive: true })
+        fs.writeFileSync(path.join(app, name), text)
+      }
+      const manifest = (name) =>
+        JSON.stringify({ name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })
+      write("package.json", JSON.stringify({ name: "app", private: true }))
+      write("node_modules/fmtlib/package.json", manifest("fmtlib"))
+      write(
+        "node_modules/fmtlib/index.ts",
+        `import { deep } from "./inner"
+
+const SCRATCH = new Int32Array(8)
+
+export class Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+  unusedMethod(): i32 {
+    return this.side
+  }
+}
+
+export const widen = (n: i32): i32 => {
+  SCRATCH[0] = n
+  return deep(SCRATCH[0]) * 2
+}
+
+export const unusedExport = (n: i32): string => \`unused \${n}\`
+`
+      )
+      write("node_modules/fmtlib/inner.ts", "export const deep = (n: i32): i32 => n + 7\n")
+      write("node_modules/@scope/tools/package.json", manifest("@scope/tools"))
+      write(
+        "node_modules/@scope/tools/index.ts",
+        `export const measure = (values: i32[]): i32 => toI32(values.length)
+
+export const pick = <T>(value: T, other: T): T => value
+
+export const neverCalled = (values: i32[]): i32 => toI32(values.length) * 2
+`
+      )
+      write(
+        "main.ts",
+        `import { measure, pick } from "@scope/tools"
+import { Shape, widen } from "fmtlib"
+
+const CACHE = new Int32Array(4)
+
+export class Point {
+  x: i32
+  constructor(x: i32) {
+    this.x = x
+  }
+  shifted(by: i32): i32 {
+    return this.x + by
+  }
+}
+
+const helper = (n: i32): i32 => n * 3
+
+export const format = (n: i32): i32 => {
+  CACHE[0] = n
+  return widen(helper(new Point(n).shifted(1))) + new Shape(n).area() + pick(n, 2)
+}
+
+export const lengths = (values: i32[]): i32 => measure(values)
+
+export const each = (n: i32, f: (at: i32) => i32): i32 => f(n)
+
+export const weighed = (values: i32[], n: i32): i32 => each(n, (at) => at + toI32(values.length))
+
+export const main = (): i32 => format(1)
+`
+      )
+      const arena = [
+        "nish_alloc_array",
+        "nish_arena_mark",
+        "nish_arena_release",
+        "nish_free_arena",
+        "nish_reset_arena",
+      ]
+      const crossing = [
+        "nish_alloc_array_from",
+        "nish_exchange",
+        "nish_exchange_high",
+        "nish_exchange_reset",
+        "nish_export_out",
+        "nish_memory_bytes",
+        "nish_mirror_in",
+        "nish_page_copy_in",
+        "nish_page_copy_out",
+        "nish_page_fill",
+        "nish_page_grow",
+      ]
+      // Neither the entry `main` nor `each` specialised to `weighed`'s arrow: no loader names one.
+      const program = ["Point.constructor", "Point.shifted", "format", "lengths", "weighed"]
+      // The loader's `layout` reads a dependency's storage as well as the program's.
+      const storage = ["nish_storage_0_CACHE.data", "nish_storage_2_SCRATCH.data"]
+      for (const memories of ["1", "2"]) {
+        const out = path.join(app, memories)
+        const named = memories === "1" ? "one memory" : "two memories"
+        const built = spawnNish(
+          [
+            path.join(app, "main.ts"),
+            "--target",
+            "wasm32",
+            "--memories",
+            memories,
+            "--emit-dts",
+            path.join(out, "main.d.ts"),
+            "-o",
+            `${path.join(out, "ll")}/`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        const lls =
+          built.status === 0
+            ? fs
+                .readdirSync(path.join(out, "ll"))
+                .filter((name) => name.endsWith(".ll"))
+                .map((name) => path.join(out, "ll", name))
+            : []
+        const wasm = path.join(out, "main.wasm")
+        const link =
+          built.status === 0
+            ? wasmHostLink(
+                [...lls, path.join(root, "runtime", "runtime-wasm.c")],
+                ["-o", wasm, "--profile", "wasm-host", "--memories", memories]
+              )
+            : built
+        if (
+          !check(
+            `wasm-host-exports: a program over a package and a scoped package builds for ${named}`,
+            lls.length === 4 && link.status === 0,
+            `${lls.join(" ")}\n${shown(link)}`
+          )
+        ) {
+          continue
+        }
+        const names = WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(wasm)))
+          .map((e) => e.name)
+          .sort()
+        const want = [
+          "memory",
+          ...program,
+          ...storage,
+          ...arena,
+          ...(memories === "2" ? crossing : []),
+        ].sort()
+        check(
+          `wasm-host-exports: over ${named} it exports the program's functions and methods, the runtime's entry points and module storage, and no function of either package`,
+          names.join(" ") === want.join(" "),
+          `want ${want.join(" ")}\ngot  ${names.join(" ")}`
+        )
+        const ran = spawnSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import fs from "node:fs"
+const { loadSync } = await import(${JSON.stringify(pathToFileURL(path.join(out, "main.mjs")).href)})
+const app = loadSync(fs.readFileSync(${JSON.stringify(wasm)}))
+const { CACHE, SCRATCH } = app.views().storage
+console.log(app.format(5), app.lengths(new Int32Array(3)), app.weighed(new Int32Array(3), 4), app.views().storage.CACHE[0], app.views().storage.SCRATCH[0], CACHE.length, SCRATCH.length)`,
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+        check(
+          `wasm-host-exports: over ${named} its generated loader calls every export it lists and reads both packages' storage`,
+          ran.status === 0 && ran.stdout === "80 3 7 5 18 4 8\n",
+          shown(ran)
         )
       }
     }
@@ -8286,4 +9629,49 @@ export const pageJoltSections = async () => {
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   await runPageJoltChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const pageBox3dSections = () => {
+  if (!picks("pageBox3d")) {
+    return
+  }
+  // ---- page-box3d: a page that runs a C library, with no C written for it ------
+  //
+  // examples/box3d-page runs Box3D through the bindings `nish c-import` writes,
+  // as a page and as a native program (WP115 S7). The checks are
+  // tests/page-box3d/check.js.
+  if (!selects("page-box3d")) {
+    return
+  }
+  if (!HAS_CLANG || !WASI_SYSROOT || !has("wasm-ld")) {
+    skip("skipped: page-box3d needs clang, wasm-ld and a WASI sysroot (set WASI_SYSROOT) to build Box3D")
+    return
+  }
+  const out = path.join(buildDir, "page-box3d")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  runPageBox3dChecks({ root, nish: NISH, out, env: { ...process.env, WASI_SYSROOT }, check, shown })
+}
+
+export const wasmSymbolsSections = async () => {
+  if (!picks("wasmSymbols")) {
+    return
+  }
+  // ---- wasm-symbols: what a page module links of the runtime -------------------
+  //
+  // The compiler can lower a program, or a `std/` module, to a runtime function no
+  // page profile links, and only the linker would say so. These hold the runtime
+  // table and the whole library to that. The checks are tests/wasm-symbols/check.js.
+  if (!selects("wasm-symbols")) {
+    return
+  }
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-symbols: ${why}`)
+    return
+  }
+  const out = path.join(buildDir, "wasm-symbols")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  await runWasmSymbolChecks({ root, nish: NISH, out, std: stdModuleFiles(), check, shown })
 }

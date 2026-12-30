@@ -120,7 +120,7 @@ it; it handles the failure or passes it on:
 
 <!-- nish:ok -->
 ```ts
-const size = (path: string): Result<number, i32> => {
+const size = (path: string): Result<i32, i32> => {
   const text = readFileSync(path).orReturn()
   return Ok(text.length)
 }
@@ -165,7 +165,7 @@ decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
 `writeFileSync(path, bytes)` are the route that is exact everywhere.
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const r = readBytesSync("logo.png");
   if (!r.ok) {
     console.log(`read failed: ${r.error}`);
@@ -194,7 +194,7 @@ one already closed. The buffer is yours, so memory stays the size of the
 window:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const opened = fileOpen("big.log");
   if (opened.isErr()) {
     console.log(`open failed: ${opened.error}`);
@@ -285,6 +285,7 @@ shown).
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
 | [`nish/json-schema-file`](json-schema.md#schemas-in-several-files) | `SchemaFileLoader`: compile a JSON Schema from a file, with the JSON and YAML files it refers to |
+| [`nish/json-schema-http`](json-schema.md#from-urls) | `SchemaHttpLoader`: compile a JSON Schema with the documents its `http` and `https` references name, from the hosts you allow |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -303,6 +304,7 @@ shown).
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
 | [`nish/sound/foley`](game-sound.md#footsteps) | Footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials that follow size and force |
+| [`nish/sound/guns`](game-sound.md#guns-grenades-and-a-bomb) | Six guns, near, far, indoors and suppressed, and the sounds of handling one; grenades and a bomb; and `shotInWorld`, which places the blast and the crack of a shot where a listener hears them |
 | [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
@@ -1519,6 +1521,13 @@ schema you know when you write the program, a class is shorter
 `nish/json-schema-file` compiles a schema by its path and reads the other files
 it refers to, JSON or YAML. It can be held to one directory. See
 [Schemas in several files](json-schema.md#schemas-in-several-files).
+
+## `nish/json-schema-http`
+
+`nish/json-schema-http` compiles a schema and fetches the documents it refers to
+at `http` and `https` URLs, JSON or YAML. It fetches nothing until you name the
+hosts or set `remote`, and refuses private addresses unless you allow them. See
+[From URLs](json-schema.md#from-urls).
 
 ## `nish/yaml`
 
@@ -3880,6 +3889,23 @@ asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. It draws the nodes too, unless your program sets a `painter`
 to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
+## `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus`
+
+`makeControls(ui)` builds texts, buttons, checkboxes, toggles, sliders and
+images, each a node of the same tree. `nish/ui/events` finds the node an event is
+for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
+both, so most programs import only the controls. See
+[Controls](ui.md#controls).
+
+## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
+
+The `Theme` that controls are drawn with, the reader of W3C design token files that
+makes one, and the program that writes a theme module from such a file:
+[Themes and design tokens](ui-theming.md). The declarations are under
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md) and
+[`nish/ui/import-tokens`](../../reference/ui/import-tokens.md).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
@@ -3913,7 +3939,7 @@ import { makeBuffer, Selection } from "nish/ui/editor/buffer";
 import { newLine, typeText } from "nish/ui/editor/commands";
 import { Move, moveSelection } from "nish/ui/editor/moves";
 
-export function main(): number {
+export function main(): i32 {
   const made = makeBuffer("");
   if (!made.ok) {
     return 1;
@@ -3942,6 +3968,63 @@ break or an edit of another kind.
 `moveSelection` steps over an accent, an emoji of several code points, a flag or a
 CRLF line end whole. It knows these cases and not all of Unicode's rules, so some
 scripts take more than one step for what a reader sees as one character.
+
+## `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete`
+
+What a code editor knows of the Nish program in a `TextBuffer`: the kind of each word,
+the partner of each bracket, the next larger thing to select and the names that go on
+from what is typed. All of it works in a text that does not parse:
+
+```ts
+import { makeBuffer, Selection } from "nish/ui/editor/buffer";
+import { Completer } from "nish/ui/editor/complete";
+import { Expander } from "nish/ui/editor/expand";
+import { Highlighter, LineTokens, TokenKind } from "nish/ui/editor/tokens";
+
+export function main(): number {
+  const made = makeBuffer("const counter = add(1, 2)\nlog(cou");
+  if (!made.ok) {
+    return 1;
+  }
+  const buffer = made.value;
+  const highlighter = new Highlighter();
+  highlighter.update(buffer, 0, 40);
+
+  const tokens = new LineTokens();
+  highlighter.tokens(buffer, 0, tokens);
+  const isKeyword = tokens.kindOf(0) === TokenKind.Keyword;
+  console.log(`${tokens.count} tokens, a keyword first: ${isKeyword}`);
+  console.log(`the bracket at 19 closes at ${highlighter.partnerOf(buffer, 19)}`);
+
+  const completer = new Completer(buffer, highlighter);
+  if (completer.complete(buffer.length()) > 0) {
+    console.log(`cou: ${completer.text(0)}`);
+  }
+
+  const cursor = new Selection();
+  const expander = new Expander(buffer, highlighter);
+  cursor.place(20);
+  expander.expand(cursor);
+  expander.expand(cursor);
+  console.log(buffer.slice(cursor.start(), cursor.end()));
+  return 0;
+}
+```
+
+Call `update` after each edit, with the lines in view, and in each frame until it
+answers true. It lexes from the first line that changed until a line starts as it did
+before, and at most 2,000 lines a call. The other two read what it left, so call it
+before them. Until it answers true they can be wrong about what is a comment or a
+string.
+
+`expand` goes from the word to the calls and members round it, the expression, what is
+between the brackets, the brackets, the lines, the block and the file. It does not know
+which operator binds more tightly, so from `b` in `a * b + c` it selects all of that.
+
+`complete` puts the nearest names in the file first, then keywords and built-in types.
+`gC` finds `getCount`. It knows no types, so after a dot it offers the names in the file
+and not the fields of that object. When few names match it reads the whole file,
+but not past a line with more than 8,192 tokens (`LINE_TOKENS`).
 
 ## `nish/credential`
 

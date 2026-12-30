@@ -2,7 +2,7 @@
 // literal `tsc` reads as the same string, with the argument as its one hole:
 // a local or a literal whose type a hole takes — a number, a boolean or a
 // string — with its parentheses dropped.
-export const test = (): number => {
+export const test = (): i32 => {
   const n: i32 = 42
   const ok = true
   const a = `${n}`

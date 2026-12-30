@@ -275,7 +275,7 @@ following the reference; BCRYPT-6 and BCRYPT-7 are what a wipe and a
 constant-time compare cannot reach; BCRYPT-8 to BCRYPT-10 are the batch's,
 and BCRYPT-11 the login batcher's.
 They are accepted, or a limitation of the language since lifted, not flaws,
-and none is counted as fixed or open in the index. BCRYPT-12, the login
+and none is an open finding. BCRYPT-12, the login
 batcher's ticket counter, is a flaw, found when WP83 cleared the panic sites
 of `std/crypto/bcrypt.ts` and `std/crypto/bcrypt-batch.ts`, and is fixed.
 

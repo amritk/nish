@@ -21,6 +21,11 @@ a pair the module makes, which the loader reads inside memory or not at all,
 and the module's reader holds every count against its buffer (see "A string
 crosses as bytes inside memory" below).
 
+An export may also answer `string | null` or `Result<string, E>`. The second
+is an object in the arena with an arm nothing wrote, so what may leave memory
+0 is the arm that is live and nothing beside it (see "Only the live arm of a
+`Result` reaches the page" below). No finding came of it.
+
 WP55 (`docs/wp55-persistent-root.md`) adds root storage: after each export
 call the loader hands the arena to `nish_root_keep`, which traces the object
 graph the roots reach from compiler-written descriptors, slides it down and
@@ -40,6 +45,13 @@ crossings copy through, and a reserve for a panic's text. That closes what WH-10
 that has `memory` and the loader's API. WP59 adds WH-13: the module's raw
 exports still take memory-0 addresses.
 
+WP97 S10 ([wp97-web-frameworks.md](https://github.com/amritk/nish/blob/main/docs/wp97-web-frameworks.md)) lets an export
+take a `string`: the loader's `stringIn` encodes the page's string into the
+module's arena, and over two memories `nish_string_from` copies it there from
+the exchange area. It adds WH-14: the room is counted from the string's length
+and the count written back is bounded before a byte is copied (see "A string
+argument is checked, then encoded into room that cannot be too small" below).
+
 **A one-memory build**, in this record, is a `--profile wasm-host` module
 whose one memory, arena included, is its exported `memory`. `scripts/build.sh`
 links one in four cases:
@@ -57,7 +69,12 @@ refuses to link root storage with it, so it has no kept graph and no trace,
 and what applies to it is that a window's view covers the arena (see "A window
 is lent with the exported memory around it" below).
 
-There are twelve findings. Eight are fixed by the stage that found them,
+#3693 adds a second import from `nish`: `nish.entropy`, which a module that
+hashes a string, integer, `boolean` or enum key of a `Map` or `Set` asks for
+its hash keys. It adds no finding; what holds is "A map's hash key comes from
+the host, or the module does not run" below.
+
+There are thirteen findings. Nine are fixed by the stage that found them,
 WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 
 - **WH-1 (High):** a window's `at + n`, added in 32 bits, wraps, so a host
@@ -89,6 +106,9 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
   addresses and scramble the kept graph. Any export with a parameter that
   lowers to a pointer into memory 0 follows it unchecked, whatever the
   parameter's type, and whether or not the loader offers the export.
+- **WH-14 (Low):** a string argument that is not a string, needs more room
+  than was asked for, or comes with a block or a count outside the exchange
+  area.
 
 ## Scope
 
@@ -99,15 +119,20 @@ WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 | `runtime/runtime-wasm.c` | the `nish.panic` import (`nish_host_panic`, `NISH_DIE`) under `NISH_WASM_HOST` |
 | `src/interop/wasm.ts` | the generated loader: `panicText`, `panicOf`, `guardLoader` (`guarded`, `refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`hostFn`, `win`, `text`), `pushHostEntry`, and `layoutLoader` (`layout`, `views()`) |
 | `src/interop/wasm.ts` | `wasmTypedIn`, `wasmPayloadWriter` and `refused`: where the generated wrapper checks each argument |
+| `src/features/collections/emit.ts` | `seedFromHost`: the constructor that fills a hash key from the `nish.entropy` import |
+| `src/interop/wasm.ts` | `seedsHashKeys`, `entropyLoader` and `guardedNamespace`: which loaders answer `nish.entropy`, and with what |
+| `scripts/build.sh` | `wasm_exports`: the `--profile wasm` link of a program that names `@nish_entropy`, which leaves `wasm-ld` to run it before each export |
 | `src/codegen/strings.ts` | `emitHostWindow`: a window's bound in the module |
 | `src/analysis/attributes.ts` | `hostWindowProven`: when a window's bound is proven and the check is left out |
-| `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result) |
+| `src/interop/wasm.ts` | the generated loader's string decode: `text` (a host import's argument) and `stringOut` (an export's result), with `nullableOut` and `armsOut` (`wasmTextHelpers`) for a `string \| null` and a `Result<string, E>` |
+| `src/codegen/emit.ts` | `lendResult` and `lendArms`: what an export names to the runtime at each `ret`, `orReturn()`'s in `src/codegen/result.ts` included |
+| `src/interop/wasm.ts` | the generated loader's string encode: `stringIn` (an export's `string` argument) |
 | `src/codegen/strings.ts` | `emitHostString`: a string argument as its data pointer and byte count |
 | `src/features/module-storage/storage.ts` | lending a `u8[]` storage array to a function's `u8[]` parameter |
 | `std/host/text.ts` | `textRead`, `textWrite`, `textWriteInt`, `textWriteF64` |
 | `runtime/runtime-wasm.c` | root storage's keep, compiled only under `NISH_WASM_ROOTS` (WP55; `scripts/build.sh` sets it for IR that calls the keep): `nish_runtime_root_keep`, `nish_root_compact` and the trace it runs (`nish_slot`, `nish_visit`, `nish_block`, `nish_moved`), its scratch (`nish_scratch`, `nish_words_push`, `nish_seen_add`), and `nish_runtime_root_reset`, whose `nish_roots_clear` empties every root before the module's own `nish_reset_arena` and `nish_free_arena` release the arena |
 | `src/features/module-storage/root.ts` | the trace descriptors, the root table and `nish_root_keep` the compiler writes |
-| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
+| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_string_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`, `nish_lend_arms`, `nish_arms_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
 | `src/interop/wasm.ts` | `guardLoader`'s keep: `raw.nish_root_keep(mark)` in place of `raw.nish_arena_release(mark)` in a program with root storage, and `layoutLoader`'s leaving root storage out of `layout` |
 
 Out of scope:
@@ -139,7 +164,9 @@ A win is any of:
 - a module run while it is already running, or after it panicked;
 - the loader reading a panic message outside the module's memory;
 - a host object reached through a handle no `add` answered;
-- time the page spends without a bound the input sets linearly.
+- time the page spends without a bound the input sets linearly;
+- a table whose keys are hashed under a secret the attacker knows, which every
+  copy of a module would share if the key were fixed.
 
 The page's code, the program and the compiler are trusted. A host function
 is handed a view of the whole exported memory (`win()`), so a page that
@@ -164,7 +191,8 @@ guide says to read only `[at, at + n)`.
 | WH-9 | Low | `src/interop/wasm.ts:1144`–`:1153` (`guardLoader`'s `stringOut`), `:1355`–`:1365` (`hostImportsOf`'s `text`), lines at `cc201043` | A string crosses as a pair the module makes: `(p, n)` for a host import's argument, a `{ i64 len, data }` header for an export's result. A pair past the end of memory, or one whose address wraps, would read the wrong bytes or none, and bytes that are not UTF-8 would reach the page as whatever a decoder makes of them. Only the module makes these pairs, so this is hardening, the shape of WH-5. | **Fixed** (stage 4, by construction): each pair is read as `u32` into `new Uint8Array(buffer, p, n)` or a `DataView`, which throw a `RangeError` for any view past the end, so nothing outside memory is read; inside an export that error kills the module (WH-3); `TextDecoder` reads bytes that are not UTF-8 as U+FFFD ("host-import-text: WH-9: a forged string pair or header past the end of memory is a RangeError, and bytes that are not UTF-8 read as U+FFFD", which forges both through the adapter and through a string export). |
 | WH-11 | Low | `src/features/fnrefs/fnrefs.ts` (`refuseHostReferences`); the dispatchers of `src/features/fnrefs/emit.ts` | Since WP93 S3 an `--emit-dts` or `--emit-napi` build compiles a function-typed field of a class no exported signature reaches, as a plain wasm build did already; until then NL2733 refused it in every class of a sidecar build. A page holding the module's memory can still find such a field and write any `i32` into it. A function reference is a tag the program's dispatcher reads, not an address, so the question is what a tag no member holds reaches. `--emit-header` follows the same rule (`tests/link/fnref_sidecar_emit_header`); what a C host can write there is `runtime.md`'s RT-63. | **Holds**, not counted: a host-written tag reaches only a member of the set, and a class a host-visible signature reaches stays refused. A `switch` dispatcher (eight members or fewer) sends every tag no `case` names to its `default`, its last member ("fnref_debug_check: a tag outside a switch dispatcher's set reaches its default, the last member, in the speed build"); a table dispatcher masks the tag into a table whose every slot holds a member ("fnref_wide_table: a tag 2^30 past the table reaches its member under the mask"). NL2733 still refuses the field of a class a parameter, result or field of a host-visible signature reaches, through another class included (`tests/link/fnref_host_field_emit_dts`, whose `rejected with` check fails if the field compiles). A forged tag picks a member the program did not store there, the way a forged storage value is read as written (WH-8): the page is trusted, so that is its bug, and no memory outside the program's own functions is reached. `--profile debug` panics on a tag outside the place's set instead ("fnref_debug_check: a forged tag outside the place's set panics under --profile debug"). |
 | WH-12 | Low | `runtime/runtime-wasm.c`, `nish_fields` (`:741`) under `nish_root_compact` | The trace reads each block's slots at `p + d->at[i]`, from a descriptor in the static data, and the page can write the static data. `nish_slot` bounds the pointer a slot holds (WH-10), never the slot's own address, so a forged `at[i]` reads a word anywhere in memory; when that word names a block in the kept region, the slot is recorded and the compaction rewrites it, a write outside the arena (the shadow stack, the static data, the scratch). A forged `to[i]` makes the trace read a descriptor from any address and a forged `count` walks `at` and `to` past their arrays; neither writes outside the arena by itself. | **Open**, found by reading the code, untested: no check forges a descriptor, and "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" forges the graph, not the descriptors, so it does not reach it. The page gains no byte outside its own module (threat model), but it can make the runtime overwrite its own stack or data. The fix is to hold `p + at[i] + 4` inside the block `nish_visit` checked before the slot is read. It is open for a one-memory build with root storage, so not for `--threads`. Over two memories the descriptors are in memory 0, which the page cannot name through `memory`, and the page copies refuse static data ("wasm-memories crossings: a string or array header the program does not hold, a window past the exchange area, and a page copy into or out of the program's static data, are refused, and the next call answers"); the raw exports still reach them (WH-13). |
-| WH-13 | Low | `runtime/runtime-wasm.c`, `nish_mark_at` (`:469`) under `nish_arena_release`; every program export with a parameter that lowers to a pointer into memory 0, a method's `this` and a captured value included, those the loader leaves out too | Over two memories the module still exports the functions its loader calls, and the program's own, and some take a memory-0 address. The loader keeps `instance.exports` to itself, but a page that instantiates the bytes itself holds them all. `nish_mark_at` refuses a mark past the arena's top or below its base and accepts any other, 0 included, so `nish_arena_release(0n)` while a graph is kept empties the arena under it, and the next lent array is written over it. The rule for the program's own exports is the lowered signature, not the source type: an export with any parameter that lowers to a pointer into memory 0 follows whatever address it is given, unchecked, so what it does with that parameter it does to memory 0 for the page. Arrays, strings, class instances, interfaces, `Map`, `Set`, a `Result` passed by pointer and `T \| null` of any of these are examples, not the list. Nor does the source signature show every one: a function specialised to an arrow that captures an `i32[]` is exported with that array as an extra parameter. An array or a `Result` needs a forged header; a class instance or an interface needs no forgery, since the address given is the object, and a string's length is read at the address given. The loader leaves most of these out, but that does not take one out of the module: every function with external linkage is a wasm export. That includes the constructor and every method of an exported class, private ones too; those of a class that is not exported are internal, unless the build has `--no-strict-exports`. | **Open**, untested by the suite. Shown by hand on a two-memory build of `tests/module-storage/persist/forge.ts` with two exports added, one that stores to and one that reads an `i32[]`: after the release and a lent array, `names()` ended in "index out of range" where it had answered 42; and through forged headers the page read memory 0, found the kept cell and rewrote a trace descriptor's `at` (WH-12's forgery). With exports over a class instance and a string added instead, all of them absent from the loader's API, one that returns a field read static data and found the kept cell, one that sets a field and a bare method each changed what `names()` answers, and one that returns a string's length read a word of static data. On a second two-memory build, again with none of them in the loader's API, an export over an interface incremented the word at an address the page chose, one over a `Result<i32[], i32>` wrote a word the page chose through a forged `Result`, and one specialised to an arrow that captures an `i32[]` did the same through a forged header. The page gains no byte outside its own module, and the page's code is trusted (threat model). A fix would hold a mark at or above the kept region's end, stop exporting what the loader leaves out, and have every export that stays refuse any memory-0 pointer, whatever type it stands for, that the loader did not make. |
+| WH-13 | Low | `runtime/runtime-wasm.c`, `nish_mark_at` (`:469`) under `nish_arena_release`; every program export with a parameter that lowers to a pointer into memory 0, a method's `this` included, those the loader leaves out too | Over two memories the module still exports the functions its loader calls, and the program's own, and some take a memory-0 address. The loader keeps `instance.exports` to itself, but a page that instantiates the bytes itself holds them all. `nish_mark_at` refuses a mark past the arena's top or below its base and accepts any other, 0 included, so `nish_arena_release(0n)` while a graph is kept empties the arena under it, and the next lent array is written over it. The rule for the program's own exports is the lowered signature, not the source type: an export with any parameter that lowers to a pointer into memory 0 follows whatever address it is given, unchecked, so what it does with that parameter it does to memory 0 for the page. Arrays, strings, class instances, interfaces, `Map`, `Set`, a `Result` passed by pointer and `T \| null` of any of these are examples, not the list. An array or a `Result` needs a forged header; a class instance or an interface needs no forgery, since the address given is the object, and a string's length is read at the address given. The loader leaves most of these out, but that does not take one out of the module: every function the root package exports is a wasm export but the entry `main`, a handle's `_free` and a function specialised to a callback; no function of a dependency package or of `std/` is one (`handedToHost` in `src/interop/abi.ts`). That includes the constructor and every method of an exported class, private ones too; those of a class that is not exported are internal, unless the build has `--no-strict-exports`. | **Open**, untested by the suite. Shown by hand on a two-memory build of `tests/module-storage/persist/forge.ts` with two exports added, one that stores to and one that reads an `i32[]`: after the release and a lent array, `names()` ended in "index out of range" where it had answered 42; and through forged headers the page read memory 0, found the kept cell and rewrote a trace descriptor's `at` (WH-12's forgery). With exports over a class instance and a string added instead, all of them absent from the loader's API, one that returns a field read static data and found the kept cell, one that sets a field and a bare method each changed what `names()` answers, and one that returns a string's length read a word of static data. On a second two-memory build, again with none of them in the loader's API, an export over an interface incremented the word at an address the page chose, one over a `Result<i32[], i32>` wrote a word the page chose through a forged `Result`, and one specialised to an arrow that captures an `i32[]`, no longer an export, did the same through a forged header. The page gains no byte outside its own module, and the page's code is trusted (threat model). A fix would hold a mark at or above the kept region's end, stop exporting what the loader leaves out, and have every export that stays refuse any memory-0 pointer, whatever type it stands for, that the loader did not make. |
+| WH-14 | Low | `src/interop/wasm.ts` (`stringInLoader`'s `stringIn`); `runtime/runtime-wasm.c`, `nish_string_from` | A `string` argument is a length the page's string sets, room asked of the module, a count `encodeInto` answers and, over two memories, a block and a count handed to a raw export. A value that is not a string has no such length; room short of the encoding would truncate the text; a view made before the memory grew writes to a detached buffer; and a block or a count outside the exchange area would copy the page's other bytes, or trap on a bare address. | **Fixed** (WP97 S10, by construction), each with a check that fails without its guard, in the section `wasm-string-param`. The type: "a value that is not a string is a TypeError naming the argument, before the module is asked for room" and, guarded, "... is a TypeError and leaves the module alive". The room: "1 MiB of three-byte text crosses as its UTF-8 bytes and comes back equal". The view: "memory grows while the room is made, and the text lands in the grown memory". The block and the count: "nish_string_from refuses a block below the exchange area, one above its mark, and a length past the mark" and "a text of 2^31 bytes, one past what a string may hold, is a NishPanic for memory". The area's mark: "two string arguments share one block of the exchange area" and "a block handed back unaligned leaves the area aligned". Shared memory: "every text crosses into a --threads module's shared memory without encodeInto on it". `nish_string_from` is a raw export, so what it answers is a memory-0 address like any other (WH-13). |
 
 ## Properties verified
 
@@ -237,7 +265,44 @@ before the reporter runs. Pinned by "panic: panic(message) carries the program's
 
 **The panic import exists only under `--profile wasm-host`.** Under
 `--profile wasm`, `NISH_DIE` is `__builtin_trap()` and the module imports
-nothing from `nish`. Pinned by "panic: the wasm-host link imports nish.panic beside the host functions"; the `--profile wasm` side is verified by the wasm-size section's byte counts.
+no `nish.panic`. Pinned by "panic: the wasm-host link imports nish.panic beside the host functions"; the `--profile wasm` side is verified by the wasm-size section's byte counts.
+
+**A map's hash key comes from the host, or the module does not run.** A
+freestanding module has no `getentropy`, so its two hash keys (JSON-13 and
+JSON-15 in [json.md](json.md)) are filled by a constructor that calls
+`nish.entropy` four times for each, once per instance. The import takes no
+pointer and answers 32 bits, so it opens no way into the module's memory. No
+path of the generated loader falls back to a fixed key, under either profile and
+with one memory or two:
+
+- the generated loader answers from `crypto.getRandomValues`, and a source that
+  throws ends the call, or the load of a module that links C, before any word
+  is stored;
+- a host that leaves the import out gets a `LinkError` from
+  `WebAssembly.Instance`, or a `TypeError` where it has no `nish` at all;
+- every link runs the constructor before the program's code: `wasm-ld` calls it
+  from each export, or, with C linked, the loader calls `_initialize`. Under
+  `--profile wasm`, `--export-all` would export `__wasm_call_ctors` and leave
+  the key all zeros, so a program that names the import, as IR, bitcode or an
+  object, links `--export-dynamic` there. `_initialize` counts as run only once
+  the constructors have returned, so a source that throws once does not leave
+  the zero key to a host that calls it again;
+- under `--threads` a worker's loader answers no import, so a worker that
+  arrives before the page has filled the key throws, and one that arrives later
+  reads the page's.
+
+Pinned by the "wasm-hash-seed:" checks, which run each link in Node in two
+processes: "both keys are filled, and differ between two processes", "runs
+under no fixed key when the source throws or the host withholds it", "a loader
+that answers a constant gives two processes one key, which the check above
+refuses" and "--threads: a worker makes no key of its own, and reads the page's
+once it is filled".
+
+What the key cannot reach is the host: one that answers `nish.entropy` with
+predictable words leaves the hash keyed with them, and one that loads a page
+with C linked without the generated loader, and skips `_initialize`, runs under
+the zero key. The page's code is trusted (threat model). In a one-memory build the page
+can also read the key in `memory`.
 
 **Handles are checked in constant time.** (WH-4, WH-6.)
 
@@ -260,6 +325,53 @@ the storage) answers `null` or -1 and writes nothing. Pinned by
 the bytes untouched" and by the `readBack` line of "host-import-text: text
 the page writes with encodeInto, non-ASCII included, is read by the module
 and echoed back".
+
+**Only the live arm of a `Result` reaches the page.** A `Result<string, E>`
+is `{ ok, value, error }` in the arena, and only the arm `ok` selects was
+written: the other, and the padding beside a narrow error, hold what the arena
+held before. The loader reads the tag and then the live arm alone.
+
+- Over two memories the page never names that object to be read. As the export
+  returns, `nish_lend_arms` copies the tag and the live arm, at the error's
+  own width, into a record whose other bytes are zero, and lends the string or
+  array that arm points to; `nish_arms_out` copies out the record. Pinned by
+  "wasm-fallible: the arm that is not live, and the padding beside a narrow
+  error, reach the page as zero, never as the bytes the arena held before",
+  which fails when the whole object is copied instead.
+- `nish_arms_out` refuses a pointer other than the last one lent, and a second
+  copy of it, and the object goes out neither as a string nor as an array:
+  "wasm-fallible: nish_arms_out refuses a pointer the call did not return and a
+  second copy, and the Result itself goes out neither as a string nor as an
+  array of any element size".
+- The string or array the arm names is lent as a bare result is, so it is
+  refused once the arena is released: "wasm-fallible: once the call's arena is
+  released, the string an answer named is refused".
+
+The record outlives the call: `nish_exchange_reset` does not clear it. A page
+that calls the raw exports itself (WH-13) and knows the pointer can take the
+last answer's tag, error and pointer once more after the call, that of an
+export the program itself called included. It reads that copy and never memory
+0. This is read from the code and not tested.
+
+Over one memory the page can already read the object, dead arm and all, as it
+can the rest of the arena.
+
+**A string argument is checked, then encoded into room that cannot be too
+small.** (WH-14.) `stringIn` refuses a value that is not a JS string with a
+`TypeError` before it asks the module for anything. It asks for `3 * length`
+bytes, and a UTF-16 unit is at most three bytes of UTF-8, so `encodeInto` never
+stops early; engines cap `length` below 2^32, so the product is exact as a
+JavaScript number, and it crosses as an `i64`. The view is made after the room
+is, because either memory may grow for it, which detaches the old buffer.
+`encodeInto` writes U+FFFD for a lone surrogate, so what arrives is valid UTF-8
+("a lone surrogate arrives as U+FFFD").
+
+Over two memories `nish_string_from` holds the block and the count to the
+exchange area, and the count to a string's cap, before it allocates or copies.
+Each of these is pinned by the checks WH-14 names. One line is untested: the
+NUL `nish_string_from` writes after the bytes, which lies in memory 0, where no
+check reads it. The NUL the one-memory loader writes is pinned by "the string
+ends in the NUL every string of the module has".
 
 **Hardening recorded, not fixed.** Each of these is the page's own mistake
 reaching a module it loaded, and none lets the page read or write outside the
@@ -317,6 +429,9 @@ Tests:
 - `panic: the wasm-host link imports nish.panic beside the host functions`
 - `host-import-text: text the page writes with encodeInto, non-ASCII included, is read by the module and echoed back`
 - `host-import-text: an echo that overflows its storage answers -1 and leaves the bytes untouched`
+- `wasm-fallible: nish_arms_out refuses a pointer the call did not return and a second copy, and the Result itself goes out neither as a string nor as an array of any element size`
+- `wasm-fallible: the arm that is not live, and the padding beside a narrow error, reach the page as zero, never as the bytes the arena held before`
+- `wasm-fallible: once the call's arena is released, the string an answer named is refused`
 
 All of them are in `tests/run.js`.
 
@@ -426,6 +541,10 @@ the code, untested, and open until a check reaches it.
 - **A panic.** A native panic prints and ends the process. Under
   `--profile wasm-host` the loader throws `NishPanic` and refuses every later
   call; the module's memory survives, as it is, for a page that reads it.
+- **A hash key's source failing.** A native program panics before `main` with
+  `Map: the system's entropy source failed`. A module has no such panic: the
+  exception the host's source threw comes out of the call that wanted the key, or
+  out of the load of a module that links C.
 - **Re-entry.** A native program has no caller that can call back in. A
   module refuses one with `NishReentry` (WH-3).
 - **A window is lent with the exported memory around it.** A native `declare

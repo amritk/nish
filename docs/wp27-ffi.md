@@ -778,7 +778,9 @@ A `declare function` parameter typed as a layout class, or `Name | null` under
 S3.3's rule (the literal `null` or a narrowed value), lowers to a pointer to the
 struct. A struct never crosses by value, in either direction: the C ABI for
 struct arguments and results differs per target (registers, a hidden pointer,
-split across classes) and LLVM leaves that lowering to the front end. A layout
+split across classes) and LLVM leaves that lowering to the front end. (WP99 S5
+lifted this: `ByValue<T>` crosses by value, lowered per target,
+[LANGUAGE.md](LANGUAGE.md#structs-by-value).) A layout
 class as a `declare function` result is refused (`reject_ffi_struct_return`);
 S4.2's `readStruct` is how a C-owned struct comes back, by copy (§9h).
 
@@ -801,7 +803,7 @@ The `ffi` capability still names every foreign call and `--deny ffi` refuses
 the program; FFI programs stay outside the differential oracle (§5);
 `--emit-header`, `--emit-dts` and `--emit-napi` never see a layout class
 (§9g); `--emit-ts` refuses a layout class as it
-refuses a `declare function`. Out of scope: structs by value, unions,
+refuses a `declare function`. Out of scope: structs by value (built since, by WP99 S5), unions,
 bit-fields, packing, fixed inline array fields, writing C-owned memory,
 callbacks and variadics.
 

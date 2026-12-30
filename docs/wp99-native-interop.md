@@ -27,7 +27,7 @@ in each of four places.
 - **The C boundary refuses common shapes.** A struct passed by value, an
   `int16_t`, a `signed char`, a union, a bitfield, a variadic call, a C global
   and a stored callback are all refused. §3 counts how many functions each
-  refusal costs in real headers.
+  refusal costs in real headers. (S5 lifted the first of these, §6.3.)
 - **c-import cannot reach a whole library.** It passes clang no `-I` or `-D`,
   so `pcre2.h` fails outright. It binds only the named file, so the umbrella
   header `lzma.h` binds 0 functions. A function-like macro such as zlib's
@@ -38,8 +38,8 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header left out enums, handle classes and `declare class` structs until S15.
-- **Rust has no route of its own.** It reaches Nish only through the C header,
-  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+- **Rust had no route of its own** until `--emit-rust` and `--emit-cargo` came
+  with S16. It reached Nish only through the C header, by hand. C++ had none
   until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
   `.cc` sources of `nish.link` came with S19; its include paths, defines,
   search paths, static archives, frameworks and `pkg-config` with S11.
@@ -304,6 +304,23 @@ What the sections before this one count under callbacks and arrays describes
 the compiler before S25, §3's 95 callback entries among them. A callback C
 keeps and a function-pointer field are still S10's.
 
+#### After S5
+
+The survey with S25's compiler and with S5's, on the same machine type and
+clang 18.1.3. A function that takes or returns a struct by value binds, with
+the struct written `ByValue<T>`. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `expat.h` | 67 → 68 | 32 → 33 | 41 | 36 | 8 → 7 |
+| `tests/c-import/survey.h` (fixture) | 30 → 32 | 22 → 24 | 10 | 28 → 29 | 11 → 9 |
+
+- **A struct argument is at C's cost.** Its fields are loaded into the
+  registers C reads, or copied to the memory it reads, as clang does.
+- **A struct result is not.** `XML_ExpatVersionInfo` and the fixture's
+  function copy the result into an object the caller owns, which is one
+  allocation in the caller's arena.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -393,7 +410,7 @@ other.
 
 ### 6.3 Structs by value, unions, bitfields, packed and aligned
 
-- **By value.** A `declare class` parameter is a pointer today. A by-value
+- **By value (built, S5).** A `declare class` parameter is a pointer. A by-value
   one is spelled `ByValue<T>` (D2, decided), a global type in
   `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`. A
   by-value crossing is a copy of the fields, with no pointer, alias or
@@ -597,8 +614,10 @@ of the root package (S11):
   - for each handle class, an owned newtype whose `Drop` calls `<name>_free`;
   - safe wrappers taking `&str` and `&[u8]`.
 
-  A generated `build.rs` fragment runs `nish build --lib static` and prints
-  `cargo:rustc-link-lib=static=…` (D7: no helper crate is published). In the other direction, a Rust crate built as a `staticlib`
+  A generated `build.rs` module, which `--emit-cargo <file.rs>` writes, runs
+  the compile with `--lib static` and prints `cargo:rustc-link-lib=static=…`
+  (D7: no helper crate is published). As built:
+  [wp8-interop.md](wp8-interop.md#--emit-rust-filers). In the other direction, a Rust crate built as a `staticlib`
   links into a Nish program through `nish.link.staticLibraries`, and c-import
   reads the header that cbindgen writes for it.
 - **S17**, cross-language LTO: Nish's IR and rustc's bitcode inline into each
@@ -796,7 +815,7 @@ beside it, then S18, then S16. S26 is what S15 leaves for after S6 and S10.
   even for the root, and no `pkg-config` at all.
 - **D7, Rust in CI and how cargo gets the helper. Decided:** stable rustc
   is installed in one CI job that runs only the S16 and S17 checks, and
-  `--emit-rust` generates the `build.rs` fragment; no crate is published.
+  `--emit-cargo` generates the `build.rs` fragment; no crate is published.
   The rejected alternatives were a published `nish-build` crate, and rustc
   on every job.
 - **D8, the C++ subset and its exception rule. Decided:** free functions,

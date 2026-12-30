@@ -10,5 +10,5 @@ import { JsonDocument } from "nish/json-value"
 
 import { benchParse } from "./loop"
 
-export const main = (): number =>
+export const main = (): i32 =>
   benchParse(new JsonDocument(new JsonLimits()), (doc, src, off, len) => doc.parse(src, off, len))

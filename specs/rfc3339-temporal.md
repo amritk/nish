@@ -75,7 +75,7 @@ Out of scope: instantFromOrNull, the reader of a date-time as a UTC instant, "Z"
 
 Out of scope: instantFrom, the same reader as instantFromOrNull answering a `Result`
 
-Out of scope: zonedDateTimeFromOrNull, the reader of RFC 9557's bracketed time zone, which needs a zone database; RFC 9557 is listed in scripts/rfc-unspecified.txt
+Out of scope: zonedDateTimeFromOrNull, the reader of RFC 9557's bracketed time zone, specified by rfc9557-temporal
 
 Out of scope: zonedDateTimeFrom, the same reader as zonedDateTimeFromOrNull answering a `Result`
 

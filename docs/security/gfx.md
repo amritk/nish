@@ -28,6 +28,8 @@ open ([Findings](#findings)).
 | `runtime/gfx/nish-gfx.h` | Their declarations, which `nish c-import` binds |
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, hands the program the events of its input ring, and gives the loop a picture of the tree |
+| `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
+| `std/ui/tokens.ts`, `std/ui/import-tokens.ts`, `std/ui/theme.ts` | `nish/ui/tokens`, `nish/ui/import-tokens` and `nish/ui/theme` (WP92 S11): reads a design token file into the theme of a tree while a program runs, or into the source of a module that makes it |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
@@ -38,6 +40,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
 | `runtime/page-gfx-advice.mjs` | The sentence a viewer whose browser cannot run the game reads (WP111 S15), imported once WebGPU has answered nothing |
+| `runtime/page-gfx-help.mjs` | The screen the same viewer sees: how to turn WebGPU on in their browser, or which browsers run it. A page imports it after a refusal; every word is set as text, and the user agent picks among fixed words and is never shown |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
 | `examples/gfx/demos/web/_headers` | The headers Cloudflare sends with every path of the gallery at demos.nishlang.com (WP89 S21): COOP, COEP, CORP, `nosniff`, a referrer policy and cache lifetimes |
 | `runtime/page-gpu.mjs` | `nish/page/gpu` (WP89 S7): the host functions `std/gpu/web.ts` declares for a `--target wasm32` build, over the browser's WebGPU objects in `HostTable`s, the device's error queue, and `runGpu`, which opens the adapter and device before the program runs |
@@ -1291,7 +1294,7 @@ The picture holds only what the program put in its tree, and `gfxPresentPixels`
 refuses a size its buffer does not fill. What it can get wrong is a frame: one that is never drawn, so a
 window stays stale, or one asked for with no change, so an idle window spends
 the processor. The checks below are in `tests/gfx/checks/ui.js`, over
-`examples/ui/todos.ts` and `examples/ui/hud.ts`, or in the three programs
+`examples/ui/todos.ts`, `examples/ui/hud.ts` and `examples/ui/controls.ts`, or in the three programs
 `tests/cases/ui_app_frame`, `tests/cases/ui_app_events` and
 `tests/cases/ui_app_present`.
 
@@ -1339,6 +1342,67 @@ a new `Camera2D` given to a new `SpriteBatch` in each frame keeps the camera's 4
 bytes, with or without a tree, while a new `SpriteBatch` on a camera that is
 already there keeps none (1000 of each, measured with `Arena.mark`). Both
 examples reuse one camera and one batch; no check holds that.
+
+## nish/ui/events, nish/ui/focus and nish/ui/controls (WP92 S9)
+
+These three route the events of the same ring to the nodes of a tree. They read
+nothing themselves and call no host function: `UiApp.draw` gives them each
+record `gfxReadInput` already holds. A record can hold any position, key code or
+order of events, because the window system, and in a page any script on it,
+decides them. What a record can get wrong is which handler runs. Every handler
+is the program's own, and none of them runs with a bound of its own: a handler
+that blocks holds the frame. The checks are in the five programs
+`tests/cases/ui_input_app`, `tests/cases/ui_input_pointer`,
+`tests/cases/ui_input_focus`, `tests/cases/ui_input_owners` and
+`tests/cases/ui_input_controls`, and in
+`tests/gfx/checks/ui.js` over `examples/ui/controls.ts`.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A press belongs to one node until the button is up, and a click needs both ends on it, so dragging off a button and letting go does not press it | `Input.press`, `Input.release` (`std/ui/events.ts`) | "a node keeps the pointer until the button is up" and "one that comes back clicks" (`ui_input_pointer`) |
+| A window that loses the focus with a button down ends the press with no click, so a release that never comes leaves nothing held. A platform that sends the release first, in the same frame as the lost focus, clicks nothing either. A cancelled press with no lost focus looks like a release, and does click | `Input.leave`, and `isCut` in `UiApp.route` (`std/ui/app.ts`) | "one that loses it ends the press and the hover" (`ui_input_pointer`) and "a window that loses the focus with a button down clicks nothing" (`ui_input_app`) |
+| A node that is not drawn, or that opts out, is not found under the pointer: a press goes to what the user sees. One that already holds the pointer keeps the moves and the release of that press | `Input.hit` | "a node with an opacity of 0 is not found" and "pointerEvents(false) lets the pointer through" (`ui_input_pointer`) |
+| A position is in device pixels and is divided by the tree's scale once, so at a ratio of 2 a click lands on the box under the pointer | `Input` | "at a ratio of 2 a box is twice as far" (`ui_input_pointer`) |
+| Finding the node of an event and calling its handler keep no memory. The frame that takes the event does, about 1 KB of it, which is GFX-34 | `Input.take` | "10,000 events allocate nothing" (`ui_input_pointer`) |
+| Only a node that is drawn, is in this tree, and has a click or key handler or a `tabIndex` can have the keyboard | `Focus.focus` (`std/ui/focus.ts`) | "one that is not drawn is refused", "so is one with nothing to press" and "and one of another tree" (`ui_input_focus`) |
+| A key does nothing to a node that has stopped being drawn since it got the keyboard | `Input.key` | "a node that is not drawn gets no key and no click" (`ui_input_focus`) |
+| A key that is held down clicks once, however often the window system repeats it | `Input.key` | "a held Enter clicks once" (`ui_input_focus`) |
+| The user can see where the keyboard is: the ring is drawn in the frame that moved the focus | `Focus.place`, `UiApp.draw` | "it follows the node in the same frame" (`ui_input_focus`), "the ring is where that frame put the node" (`ui_input_app`), and "gfx: in a page, a mutant of nish/ui/app that hides the ring draws none" |
+| An event reaches the nodes at all, in the frame that takes it | `UiApp.draw` | "gfx: in a page, a mutant of nish/ui/app that brings no event to the nodes leaves every control as it was" |
+
+An image control copies the program's own bytes and reads none past their end: a
+pixel that is missing is clear. It decodes no file format.
+
+## nish/ui/tokens and nish/ui/import-tokens (WP92 S11)
+
+These two read a W3C design token file, which is JSON a design tool wrote and a
+program may have fetched. Nothing in the file is trusted. The parser is
+[`nish/json-value`](json.md), with a size limit of its own. `themeFromTokens`
+answers a `Theme` or a `TokenError`. `nish/ui/import-tokens` writes the same
+theme as Nish source, so there the file must not be able to write code. Neither
+opens a file or an address that the token file names. What a file can still do
+is choose how the program looks, to the point of text in the colour of its
+background: a program that takes themes from strangers has to check that itself.
+The checks are in `tests/cases/ui_tokens_refused` unless the row says otherwise.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A file is at most 4 MiB | `readTokens` (`std/ui/tokens.ts`) | "a file past 4 MiB" |
+| Groups nest at most 64 deep, which bounds the recursion of `collect` | `JsonDocument.constructor` (`std/json-value.ts`) | "seventy groups deep" |
+| A path is at most 256 bytes, so many deep groups with long names cannot multiply | `TokenReader.collect` | "a long path" |
+| A reference that comes back to itself is refused, whether it is a name in braces, a JSON Pointer or a pointer into a part of a value | `TokenReader.settle` | "a cycle of two", "a cycle of pointers" and "a cycle through a part" |
+| One value goes through at most 64 references, which bounds the recursion of `settle` | `TokenReader.settle` | "seventy references" |
+| The references of one file do at most 64 Mi units of work together, so a small file cannot name one long string from every token | `TokenReader.settle` | "a long name shared by thousands" |
+| A value a reference goes into has at most 16 members, a font at most 16 families and a shadow at most 16 layers | `TokenReader.settle`, `families`, `shadows` | "a value of too many members", "too many families" and "too many layers" |
+| Every number is finite and at most a thousand million, after its unit is applied, and a letter spacing after its share of the font's size is | `TokenReader.number`, `TokenReader.decimal`, `TokenReader.measure`, `TokenReader.typography` | "a length past every f64", "a length past the cap in rem", "an opacity past the cap" and "a letter spacing past the cap" |
+| A length the theme draws with is from 0 to 10,000 pixels, a line height or a duration of the theme is not below 0, and a colour it draws with is opaque | `Theme.put` (`std/ui/theme.ts`) | "a space below 0", "a space past the cap", "a line height below 0", "a duration below 0" and "a colour seen through" |
+| A `$ref` stays in the file | `TokenReader.pointer` | "a pointer to another file" |
+| A message holds no control character of the file, and quotes at most 120 bytes of it | `quotable` | "an escape in a path", "an escape in a type" and "a long name" |
+| Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped, U+0080 to U+009F among them | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
+| `--name` is a letter and then letters and digits, at most 64 of them, since it is written as code | `functionPrefix` (`std/ui/import-tokens.ts`) | "--name "a = 1; const b" is refused" (`tests/suite/gfx.js`) |
+| A module is at most 16 MiB, so one long `$deprecated` or name, written for every token that has it, cannot fill the disk | `moduleOf` (`std/ui/import-tokens.ts`) | "a module of more than 16 MiB is refused" (`tests/suite/gfx.js`) |
+| `-o` does not replace the token file, by its own name or through a symbolic link. A hard link to it is not noticed: the module is written into the file both names share, so the token file's own content is lost | `main` (`std/ui/import-tokens.ts`) | "-o does not replace the token file" (`tests/suite/gfx.js`) |
+| A file that is refused writes no module | `main` | "a refusal writes no module" (`tests/suite/gfx.js`) |
 
 ## Windows (WP89 S10)
 

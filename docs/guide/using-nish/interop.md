@@ -49,6 +49,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
+| `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -120,9 +121,13 @@ the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 native build does, correctly rounded; `process.platform` and `process.arch`
 answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
 compiler-rt's `__multi3`, links too: `scripts/build.sh` links
-`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may return a `string`, which the
-loader decodes into a JS string, and a host import may take one (see
-[Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. The
+byte searches under `indexOfAny` and `nish/regex` are linked the same way.
+
+An export may take and return a `string`, which the loader encodes from and
+decodes into a JS string, and a host import may take one (see
+[Strings and the page](#strings-and-the-page) below).
+Functions that take a `string[]` or a `string | null`, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
 build that reaches a builtin the freestanding runtime has none of — a file
 read, `getenv`, a clock, a spawn — is refused at compile time rather than at
@@ -134,7 +139,10 @@ main.ts:6:32: error: `getenv` reaches the operating system, and a wasm32 build h
 ```
 
 What decides is what your exported functions reach, so importing a module
-that uses `getenv` somewhere you never call is fine. A whole program that does need them can be built for WASI instead,
+that uses `getenv` somewhere you never call is fine. `nish/sqlite`,
+`nish/sync/shm`, `nish/sync/ring`, and `Mutex` and `Channel` from
+`nish/threads` are refused at the import, because a page has nothing under
+them. A whole program that does need them can be built for WASI instead,
 with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.
@@ -145,8 +153,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your exported functions, `memory`, and the
-runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+profile instead. It exports your program's own exported functions, `memory`,
+and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
 others), and one whose loader calls the arena's entry points has those without
@@ -220,6 +228,30 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
 stats.wasm: 2230 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
 
+#### Maps and sets in a page
+
+A `Map` or `Set` keyed by a string, integer, `boolean` or enum hashes its keys
+with [a random secret](../language/maps-and-sets.md), which a page's module
+asks its host for. Compile with `--target wasm32` and load the module with the
+generated loader, and there is nothing to do: the loader answers from
+`crypto.getRandomValues`.
+
+- **A host of your own supplies the import.** A module that needs the secret
+  imports `entropy` from `nish`: a function that takes nothing and returns 32
+  random bits. Answer it from a cryptographic source, never a constant:
+
+  ```js
+  const nish = { entropy: () => crypto.getRandomValues(new Uint32Array(1))[0] };
+  const { exports } = new WebAssembly.Instance(module, { nish });
+  ```
+
+  Without it, `new WebAssembly.Instance` throws. A module that links C also
+  exports `_initialize`, which draws the secret: call it once, before any other
+  export, or the secret stays zero.
+- **A compile without `--target wasm32` does not link for a page.** Its IR reads
+  the operating system's entropy source, so `build.sh` stops with
+  `undefined symbol: getentropy`.
+
 #### The exchange area
 
 The strings and arrays a call passes and returns cross a two-memory module
@@ -231,8 +263,10 @@ it cannot, however much room the arena has: a call whose values do not fit
 panics with `exchange area full` in a program that keeps storage or imports a
 host module, and ends in a bare `RuntimeError: unreachable` in one that does
 neither. Under `--memory 16`, an export that sums a `Float64Array` takes
-100,000 elements (800 KB) and not 200,000 (1.6 MB). Raise the area with
-`--exchange` to fit the largest call you make:
+100,000 elements (800 KB) and not 200,000 (1.6 MB). A string argument asks
+for three bytes for each unit of its JS `length`, the most UTF-8 can take, so
+1 MiB holds one of about 349,000 units, whatever it encodes to. Raise the
+area with `--exchange` to fit the largest call you make:
 
 ```console
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
@@ -307,12 +341,11 @@ export default { plugins: [nish({ entries: ["src/stats.ts"] })] };
 ```
 
 In a build, `import { add } from "./stats.ts"` gets the wasm build, compiled,
-linked with `--profile wasm-host --inline` and loaded with `loadSync`. Under
-`vite serve` the import stays the TypeScript itself. Entries are paths from
-the project root. An import of a file listed in `entries` may leave out the
-`.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
-import is left to Vite. Vite's extension order still holds: with a `stats.js`
-beside `stats.ts`, `"../stats"` is the JavaScript file.
+linked with `--profile wasm-host --inline` and loaded with `loadSync`. Entries
+are paths from the project root. An import of a file listed in `entries` may
+leave out the `.ts` (`"../stats"`) or name the directory whose `index.ts` it
+is; any other import is left to Vite. Vite's extension order still holds: with
+a `stats.js` beside `stats.ts`, `"../stats"` is the JavaScript file.
 
 The wasm build has two memories, which stable Safari does not run yet. For a
 page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
@@ -331,10 +364,18 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
-An entry is one Nish file, besides the host modules it imports. One that
-imports another Nish file, the standard library's included, stops the build
-with `modules would be written`. `vite serve` can still run such an entry, so
-try a `vite build` too.
+An entry can import your other Nish files, npm packages and the standard
+library: they are all linked into its one wasm module. List only the files the
+page imports. An edit to any of your files an entry reads loads its module
+again, under `vite serve` and `vite build --watch`.
+
+Under `vite serve` the import stays the TypeScript itself, unless the entry
+reads a `nish/` package module, such as `nish/signals`, directly or through
+another file. The library calls builtins a browser lacks, so that entry is
+compiled and runs as the wasm build does. Any other entry runs with
+JavaScript's own arithmetic there, so try a `vite build` too. Vite finds the
+npm packages such an entry imports, so one whose `exports` has only a `nish`
+condition fails there: it needs a `default` as well.
 
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
@@ -765,11 +806,29 @@ it is the rest of the module's memory
 
 ### Strings and the page
 
-A string crosses out of the module two ways: as an export's result, and as an
-argument to a host function. Both arrive as an ordinary JS string, decoded
-from the module's UTF-8 bytes by the loader with `TextDecoder`, so `"😀é"`
-arrives as `"😀é"` and a byte sequence that is not UTF-8 arrives as U+FFFD.
-A template formats a number the way JavaScript does: `${0.1 + 0.2}` is
+An export takes and returns a `string` as an ordinary JS string, and a host
+function takes one. A formatter's page module is one function:
+
+```ts
+// format.ts
+export const format = (path: string, source: string): string => {
+  return path.endsWith(".ts") ? source.replaceAll("\t", "  ") : source;
+};
+```
+
+```js
+const app = loadSync(bytes);
+app.format("a.ts", "\tlet x = 1"); // "  let x = 1"
+```
+
+**Going in**, the loader encodes the argument as UTF-8, so its `length` in the
+module counts bytes: `"é"` has length 2. A lone surrogate, which UTF-8 cannot
+hold, arrives as U+FFFD. An argument that is not a string, `null` included, is
+a `TypeError` before the module runs, and the next call works.
+
+**Coming out**, the loader decodes the module's bytes with `TextDecoder`, so
+`"😀é"` arrives as `"😀é"` and a byte sequence that is not UTF-8 arrives as
+U+FFFD. A template formats a number the way JavaScript does: `${0.1 + 0.2}` is
 `0.30000000000000004`, `${1e21}` is `1e+21`.
 
 ```ts
@@ -791,12 +850,58 @@ app.label(7); // "item 7"
 
 A string the module builds during a call lives only until that call returns:
 the loader decodes the result first, so `label` can be called in a loop and
-the module's memory stays where it was.
+the module's memory stays where it was. A string argument lives as long: one
+the module keeps in [root storage](#keeping-objects-between-calls-root-storage) is copied
+with the rest of what the root reaches, and every other is released.
 
-An export cannot *take* a string; the `.d.ts` lists it as a comment that says
-so. Text goes in through module storage instead: declare a `u8[]` storage, have
-the page write into it with `TextEncoder.encodeInto`, and pass the byte count.
-`nish/host/text` is the module's half of both directions:
+**What an argument costs** is one allocation and one copy for each string on
+each call, beside the encoding itself. A path and a 50 KB ASCII source file
+take 2.8 µs a call in Node 22 on a 2.3 GHz Xeon. Encoding both in the page and
+passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µs.
+Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
+([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
+
+An export that may have no string to give returns `string | null`, or a
+`Result<string, E>` that says why:
+
+```ts
+// app.ts
+export const nameOf = (id: i32): string | null => {
+  return id === 0 ? "ada" : id === 1 ? "grace" : null;
+};
+export const greeting = (id: i32): Result<string, i32> => {
+  const name = nameOf(id);
+  return name === null ? Err(id) : Ok(`hello ${name}`);
+};
+```
+
+```js
+app.nameOf(0);   // "ada"
+app.nameOf(9);   // null
+app.greeting(1); // { ok: true, value: "hello grace" }
+app.greeting(9); // { ok: false, error: 9 }
+```
+
+An empty string arrives as `""`, never as `null`. The `.d.ts` declares each
+as a union, so `tsc` makes the page check `ok`, or for `null`, before it reads
+the text.
+
+The error can be a number of any width, a `boolean`, a `string`, a typed array
+or a host handle, and arrives as a result of that type does: an `i64` is a
+`bigint`. A `boolean` error is `true` or `false`. An error that is a class,
+another `Result` or a `T | null` does not cross.
+
+A `Result` whose value is not a string crosses only when each arm is a
+`boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
+lists any other function as a comment.
+
+With two memories, the default, an export that answers text or a typed array
+and calls itself can overflow the stack when the recursion is deep. Recurse in
+a function you do not export, and let the export call it.
+
+Text that crosses every frame can skip both. Declare a `u8[]`
+storage, have the page write into it with `TextEncoder.encodeInto`, and pass
+the byte count. `nish/host/text` is the module's half of both directions:
 
 ```ts
 // app.ts
@@ -1091,7 +1196,8 @@ add(2, 3) = 5
 
 For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
 that close themselves and text and buffers in the C++ library's types:
-[From C++](building-a-library.md#from-c).
+[From C++](building-a-library.md#from-c). For a Rust one, `--emit-rust` does the
+same, and cargo can build the library: [Nish and Rust](rust.md).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
@@ -1994,12 +2100,38 @@ still have no spelling, so a struct with one stays out of reach. The rules
 are in [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 C borrows the struct for the call, as it borrows a string: it reads and
-writes the fields until it returns, and may not keep the address. A
-`declare function` cannot return one (unless it has no fields, below), and
-it cannot be an array element or built from an object literal. A parameter
+writes the fields until it returns, and may not keep the address. It
+cannot be an array element or built from an object literal. A parameter
 typed `Rlimit | null` passes `NULL` for `null`, under the same rule as a
 `CPtr | null`. The rules are in
 [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
+
+Some C functions take or return the struct itself, not a pointer to it, as
+`div_t div(int, int)` does. Write `ByValue<T>` there, on the parameter or on
+the result:
+
+<!-- nish:ok -->
+```ts
+declare class DivT {
+  quot: i32;
+  rem: i32;
+}
+declare function div(numer: i32, denom: i32): ByValue<DivT>;
+
+export const main = (): i32 => {
+  const d = div(17, 5);
+  console.log(`${d.quot} ${d.rem}`); // 3 2
+  return 0;
+};
+```
+
+The struct is copied in each direction. What C writes to its parameter does not
+change yours, and a result is a new object your program owns. A result
+written `DivT` alone is refused, because it would read as a pointer into
+memory C owns (NL2742); `ByValue` anywhere but on a `declare function` is
+refused too (NL2960), and so is `ByValue` of anything but a `declare class`
+with fields (NL2961). The rules, and where each target puts the struct, are in
+[Structs by value](../../reference/language/declarations.md#structs-by-value).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`
 or `gmtime`, often answers the same static buffer every call. `readStruct`

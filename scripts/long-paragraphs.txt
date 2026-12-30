@@ -21,7 +21,7 @@ bench/wp28-s6/README.md 1
 bench/wp48-refs/README.md 3
 bench/wp93-dispatch/README.md 1
 docs/BENCHMARKS.md 138
-docs/LANGUAGE.md 371
+docs/LANGUAGE.md 370
 docs/guide/index.md 1
 docs/guide/language/arrays-and-strings.md 2
 docs/guide/language/classes-and-interfaces.md 1
@@ -80,7 +80,7 @@ docs/reference/json-lines.md 1
 docs/reference/json-number.md 1
 docs/reference/json-typed.md 5
 docs/reference/language/builtins.md 113
-docs/reference/language/declarations.md 172
+docs/reference/language/declarations.md 171
 docs/reference/language/expressions.md 17
 docs/reference/language/result-and-error-handling.md 8
 docs/reference/language/semantics-decisions.md 1
@@ -116,7 +116,6 @@ docs/reference/term-probe.md 2
 docs/reference/text.md 1
 docs/reference/threads.md 1
 docs/reference/yaml-lines.md 1
-docs/security/README.md 16
 docs/security/async.md 2
 docs/security/bytes.md 7
 docs/security/c-import.md 15

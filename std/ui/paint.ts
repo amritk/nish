@@ -30,10 +30,10 @@
  * tree without a window or with a painter of its own.
  *
  * **What a node draws**, in this order: its background, its border in the colour
- * of its text, and its text, in the font of the node or else in `nish/raster`'s. Its
- * children are drawn over it, in order, and may be outside its box. A tree is drawn
- * over the ones whose top was made before its own. An image, and the look of a node
- * that is checked or pressed, are not drawn yet.
+ * of its text, its image, and its text, in the font of the node or else in
+ * `nish/raster`'s. `rounded` curves the corners of the first three. Its children are
+ * drawn over it, in order, and may be outside its box. A tree is drawn over the ones
+ * whose top was made before its own.
  *
  * **Opacity** makes each thing in the node fainter on its own. Where two of them
  * overlap, the lower one shows through the upper one.
@@ -152,6 +152,7 @@ export class Paint {
   // `null` ends the opacity of a node whose children are done.
   private readonly stack: (UiNode | null)[] = []
   private readonly box: Shape = new Shape()
+  private readonly shown: Shape = new Shape()
   // What the list was made for. No tree has a scale of 0, so the first `update` makes the whole list.
   private frames: f64 = 0
   private scale: f64 = 0
@@ -602,7 +603,7 @@ export class Paint {
     if (n.alpha < 1) {
       list.pushOpacity(n.alpha)
     }
-    box.place(x, y, w, h)
+    box.place(x, y, w, h).round(toF64(n.cornerPx) * scale)
     if (n.fill >= 0) {
       list.fill(box, opaque(n.fill))
       this.reach(x, y, w, h)
@@ -614,6 +615,29 @@ export class Paint {
     if (left > 0 || top > 0 || right > 0 || bottom > 0) {
       list.border(box, left, top, right, bottom, opaque(n.ink))
       this.reach(x, y, w, h)
+    }
+    const { picture } = n
+    if (picture !== null) {
+      // The clip rounds each edge as the background does, so a scale leaves no gap.
+      const inX = Math.round((n.x() + n.inset(0)) * scale)
+      const inY = Math.round((n.y() + n.inset(1)) * scale)
+      const inR = Math.round((n.x() + n.w() - n.inset(2)) * scale)
+      const inB = Math.round((n.y() + n.h() - n.inset(3)) * scale)
+      const shown = n.imageBox(this.shown)
+      const imageX = Math.round(shown.x * scale)
+      const imageY = Math.round(shown.y * scale)
+      shown.place(
+        imageX,
+        imageY,
+        Math.round((shown.x + shown.w) * scale) - imageX,
+        Math.round((shown.y + shown.h) * scale) - imageY
+      )
+      // As far from the border's outer curve as its sides are.
+      const inner = larger(toF64(n.cornerPx) * scale - larger(left, top), NOTHING)
+      list.pushClip(box.place(inX, inY, inR - inX, inB - inY).round(inner))
+      list.image(shown, picture)
+      list.popClip()
+      this.reach(inX, inY, inR - inX, inB - inY)
     }
     const glyphs = n.glyphs()
     if (glyphs > 0 && n.fontPx > 0) {

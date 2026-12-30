@@ -217,7 +217,9 @@ const makeTodos = (): void => {
   const picked = signal(rt, toI32(1))
   const app = new UiApp(ui)
   const all = new Todos(app, picked)
-  const page = ui.column()
+  // The painter stretches the rows over the window, so this program finds the row under a
+  // click itself. The app's own input would find another, and tick a row twice.
+  const page = ui.column().pointerEvents(false)
   for (let i: i32 = 0; i < ROWS; i++) {
     const todo = new Todo(rt, i, picked)
     const row = ui
@@ -226,6 +228,7 @@ const makeTodos = (): void => {
       .height(ROW_HIGH - LINE)
       .bindBackground(store.computedI32(todo, colour))
       .onClick(store.handler(todo, tick))
+      .tabIndex(-1)
     page.child(row)
     all.looks.push(new Look(todo, row))
   }
@@ -263,7 +266,7 @@ const makeApp = (): App => {
  */
 export const start = (): i32 => runApp(makeApp())
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = makeApp()
   const status = runApp(app)
   const all = TODOS[0]

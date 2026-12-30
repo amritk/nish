@@ -32,8 +32,10 @@
 // fixes their diagnostics carry, round after round (`src/diagnostics/fix.ts`), and then
 // reports what is left as this driver reports any compile, less the IR.
 //
-// `--emit-header`, `--emit-hpp`, `--emit-dts` and `--emit-napi` write the WP8 sidecars
-// beside the IR, spelled and placed exactly as stage0 spells and places them
+// `--emit-cargo` writes the module a cargo build script calls, and builds
+// nothing itself. `--emit-header`, `--emit-hpp`, `--emit-rust`, `--emit-dts`
+// and `--emit-napi` write the WP8 sidecars beside the IR, spelled and placed
+// exactly as stage0 spells and places them
 // (`tests/self/interop_oracle.js` compares every byte), each into a directory
 // made the way the IR's is. `--emit-capabilities` writes the WP35 report the
 // same way (`src/capabilities/report.ts`), and `--capabilities` prints its one
@@ -62,7 +64,8 @@ import { realPath, writeTextFile } from "./driver/files"
 import { astText } from "./syntax/ast-text"
 import { playBreak } from "./break/break"
 import { capabilitySummary, writeCapabilityReport } from "./capabilities/report"
-import { CLI, PACKAGE_CONDITION, VERSION } from "./driver/branding"
+import { CLI, PACKAGE_CONDITION, STD_PREFIX, VERSION } from "./driver/branding"
+import { isStdModuleName, stdModuleNames, stdModulePath } from "./checker/std-modules"
 import { agentDriven, Style, styleFor } from "../std/cli"
 import { helpHint, helpText } from "./driver/cli-style"
 import {
@@ -84,8 +87,10 @@ import {
 } from "./interop/abi"
 import { generateDts } from "./interop/dts"
 import { generateHeader, headerSymbols } from "./interop/header"
+import { cargoDirectives, cargoName, generateCargo } from "./interop/cargo"
 import { acceptsHpp, generateHpp } from "./interop/hpp"
 import { generateNapiShim, napiBridges } from "./interop/napi"
+import { generateRust } from "./interop/rust"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
 import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
@@ -128,10 +133,12 @@ import {
   updateNotice,
 } from "./driver/upgrade"
 import { isObjectFile, isStaticLibrary, pkgConfigFlags } from "./driver/link-inputs"
-import { WATCH_SUPERVISOR_SOURCE, watchState } from "./driver/watch"
+import { WATCH_SUPERVISOR_SOURCE, watchedModules, watchState } from "./driver/watch"
 import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
   anyCallsSqlite,
+  anyReadsTrustStore,
+  libraryFileNames,
   LinkSet,
   linkSetLines,
   makeRulePaths,
@@ -432,8 +439,9 @@ const reportPortability = (compilation: Compilation, json: boolean, style: Warni
 /**
  * The deprecation warnings, printed the way the other two classes are and
  * ahead of both. There is no flag to silence them and `nish run` prints them
- * too: a deprecated call is one a later breaking release refuses, and the
- * program's author is the reader who has to hear it.
+ * too: each names a form a later release takes away, or one kept only for
+ * ported code (a bare `number`), and the program's author is the reader who
+ * has to hear it.
  */
 const reportDeprecations = (compilation: Compilation, json: boolean, style: WarningStyle): void => {
   reportWarnings(compilation.sink.deprecations, "deprecation", json, style)
@@ -816,7 +824,7 @@ const selfPath = (): string =>
  * `nish break`; anything with `--json`, whose stderr a tool reads; and a usage
  * error or a crash, whose stderr should say only what went wrong.
  */
-const noticeSuppressed = (status: number): boolean => {
+const noticeSuppressed = (status: i32): boolean => {
   if (status !== 0 && status !== 1) {
     return true
   }
@@ -837,7 +845,7 @@ const noticeSuppressed = (status: number): boolean => {
  * without the network, then builds the release helper and runs it from a
  * scratch directory beside it, removed afterwards.
  */
-const upgrade = (): number => {
+const upgrade = (): i32 => {
   const self = selfPath()
   const real = self.length === 0 ? "" : realPath(self)
   const plan = planUpgrade(process.argv, 2, real ?? self)
@@ -863,7 +871,7 @@ const upgrade = (): number => {
   return status
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const status = commandMain()
   if (updateNotice(noticeSuppressed(status))) {
     startNoticeCheck(selfPath())
@@ -871,7 +879,7 @@ export const main = (): number => {
   return status
 }
 
-const commandMain = (): number => {
+const commandMain = (): i32 => {
   if (process.argv.length < 2) {
     console.error(usageText(2))
     return 2
@@ -954,6 +962,7 @@ const commandMain = (): number => {
   // driver-level, like the warnings: they change no byte of the IR.
   let capabilitiesFile = ""
   let capabilitiesLine = false
+  let emitCargo = ""
   // WP36: the first policy flag seen, for the refusals that name it, and what
   // the `--allow`s granted between them (an allowlist is their union).
   let policyFlag = ""
@@ -1095,6 +1104,22 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitHpp = process.argv[arg]
+    } else if (value === "--emit-rust") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-rust needs a file")
+        return 2
+      }
+      opts.emitRust = process.argv[arg]
+    } else if (value === "--emit-cargo") {
+      notForRun = notForRun.length === 0 ? value : notForRun
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-cargo needs a file")
+        return 2
+      }
+      emitCargo = process.argv[arg]
     } else if (value === "--emit-dts") {
       productFlag = productFlag.length === 0 ? value : productFlag
       arg = arg + 1
@@ -1408,6 +1433,35 @@ const commandMain = (): number => {
     console.error(usageText(2))
     return 2
   }
+  // WP99 S16. Everything the build script will name itself is refused, and then
+  // stood in for, so the checks below and the program are read as its build
+  // reads them. Nothing is written under a name set here.
+  if (emitCargo.length > 0 && !runMode) {
+    let refused = ""
+    if (productFlag.length > 0) {
+      refused = productFlag
+    } else if (opts.target.length > 0) {
+      refused = "--target"
+    } else if (json) {
+      refused = "--json"
+    } else if (fix) {
+      refused = "--fix"
+    } else if (capabilitiesLine) {
+      refused = "--capabilities"
+    } else if (opts.updateCapabilityLock) {
+      refused = "--update-capability-lock"
+    }
+    if (refused.length > 0) {
+      console.error(
+        `compile: \`${refused}\` cannot be used with --emit-cargo, whose module builds the library itself: cargo gives it the target and the directory, and it names the files`
+      )
+      return 2
+    }
+    opts.lib = "static"
+    opts.emitHeader = "library.h"
+    opts.emitRust = "library.rs"
+    link = "library.a"
+  }
   // The debug arena is a runtime, so it needs a link; it maps pages and
   // catches SIGSEGV, which wasm has neither of.
   if (debugArena) {
@@ -1478,6 +1532,8 @@ const commandMain = (): number => {
       clash = "--emit-header"
     } else if (opts.emitHpp.length > 0) {
       clash = "--emit-hpp"
+    } else if (opts.emitRust.length > 0) {
+      clash = "--emit-rust"
     } else if (opts.emitDts.length > 0) {
       clash = "--emit-dts"
     } else if (opts.emitLink.length > 0) {
@@ -1580,6 +1636,58 @@ const commandMain = (): number => {
     }
     if (problem.length > 0) {
       console.error(`compile: ${problem}`)
+      return 2
+    }
+  }
+  // WP99 S16. The header is asked for because it alone says what `ffi` holds in C.
+  if (opts.emitRust.length > 0) {
+    if (opts.emitHeader.length === 0) {
+      console.error("compile: --emit-rust needs --emit-header <file.h>, the C header it declares in Rust")
+      return 2
+    }
+    const flags: string[] = [
+      "--emit-header",
+      "--emit-hpp",
+      "--emit-dts",
+      "--emit-napi",
+      "--emit-napi-async",
+      "--emit-panics",
+      "--emit-arena",
+      "--emit-capabilities",
+      "--emit-link",
+      "--link",
+    ]
+    const files: string[] = [
+      opts.emitHeader,
+      opts.emitHpp,
+      opts.emitDts,
+      opts.emitNapi,
+      opts.emitNapiAsync,
+      opts.emitPanics,
+      opts.emitArena,
+      capabilitiesFile,
+      opts.emitLink,
+      link,
+    ]
+    const place = outputPlace(opts.emitRust)
+    let at = 0
+    while (at < flags.length && at < files.length) {
+      const flag = flags[at]
+      const file = files[at]
+      if (file.length > 0 && outputPlace(file) === place) {
+        console.error(`compile: --emit-rust and ${flag} name one file; give the Rust file its own`)
+        return 2
+      }
+      at = at + 1
+    }
+    const unnamed: string[] = []
+    if (opts.emitDts.length > 0) {
+      unnamed.push(wasmLoaderPath(opts.emitDts))
+    }
+    if (opts.lib.length > 0 && link.length > 0) {
+      unnamed.push(libExportsPath(link))
+    }
+    if (rustOverOutput(opts.emitRust, unnamed)) {
       return 2
     }
   }
@@ -1813,6 +1921,25 @@ const commandMain = (): number => {
     return 3
   }
   opts.packageRoot = pkg.library
+  // `nish run nish/<module>` runs a program of the standard library. A path
+  // that is there is still a path, so no program that ran before is hidden.
+  let stdProgram = ""
+  if (
+    runMode &&
+    roots[0].startsWith(STD_PREFIX) &&
+    !roots[0].endsWith(".ts") &&
+    realPath(roots[0]) === null
+  ) {
+    stdProgram = roots[0]
+    const program = stdModulePath(pkg.library, stdProgram)
+    if (!isStdModuleName(stdProgram.substring(STD_PREFIX.length)) || realPath(program) === null) {
+      console.error(
+        `run: \`${stdProgram}\` is not a file here or a module of the standard library (it has: ${stdModuleNames()})`
+      )
+      return 2
+    }
+    roots[0] = program
+  }
   if (watch) {
     return runWatch(pkg, roots[0], runArgsFrom, json)
   }
@@ -1905,6 +2032,10 @@ const commandMain = (): number => {
     (opts.link.length > 0 || opts.emitTs.length > 0) &&
     compilation.entry().checker.program.entryMain === null
   ) {
+    if (stdProgram.length > 0) {
+      console.error(`run: \`${stdProgram}\` is a library module to import, not a program: it has no \`main\``)
+      return 1
+    }
     let asker = "--link"
     if (runMode) {
       asker = "run"
@@ -1912,7 +2043,7 @@ const commandMain = (): number => {
       asker = "--emit-ts"
     }
     console.error(
-      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): number => ...\` (or \`(): void\`)`
+      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): i32 => ...\` (or \`(): void\`)`
     )
     return 1
   }
@@ -1928,6 +2059,9 @@ const commandMain = (): number => {
   // WP40: computed by the check, which has passed every policy by here, so
   // a refused build writes no lockfile.
   if (opts.updateCapabilityLock && compilation.capabilityLockText.length > 0) {
+    if (rustOverOutput(opts.emitRust, [compilation.capabilityLockPath])) {
+      return 2
+    }
     writeTextFile(compilation.capabilityLockPath, compilation.capabilityLockText)
     console.error(`wrote ${compilation.capabilityLockPath}`)
   }
@@ -2094,6 +2228,61 @@ const commandMain = (): number => {
       return 2
     }
   }
+  if (writesOverModule(compilation, "--emit-cargo", emitCargo)) {
+    return 2
+  }
+  if (writesOverModule(compilation, "--emit-rust", opts.emitRust)) {
+    return 2
+  }
+  if (emitCargo.length > 0) {
+    if (headerSymbols(compilation, fns).length === 0) {
+      console.error(NO_EXPORTS)
+      return 1
+    }
+    if (!makeDirectoryFor(emitCargo)) {
+      return 1
+    }
+    const name = cargoName(basenameWithout(roots[0], ".ts"))
+    writeTextFile(emitCargo, generateCargo(compilation, name, argumentsWithout("--emit-cargo")))
+    console.error(`wrote ${emitCargo}`)
+    return 0
+  }
+  // A cargo build script reads these from the bindings, one a line.
+  let directives: string[] = []
+  if (opts.emitRust.length > 0 && opts.lib === "static") {
+    if (links.sources.length > 0) {
+      if (!makeDirectoryFor(opts.emitRust)) {
+        return 1
+      }
+      readLinkIncludes(
+        links,
+        pkg.root,
+        dirname(opts.emitRust),
+        profile,
+        cpu,
+        opts.debugInfo,
+        opts.threads,
+        debugArena,
+        arenaRange,
+        cross
+      )
+    }
+    const darwin = linkPlace(opts.target, profile, true, false).darwin
+    directives = cargoDirectives(
+      linkedFiles(compilation, links, isCheckout(pkg)),
+      links,
+      darwin,
+      darwin && anyReadsTrustStore(emitted)
+    )
+    for (const directive of directives) {
+      if (directive.indexOf("\n") >= 0 || directive.indexOf("\r") >= 0) {
+        console.error(
+          "compile: --emit-rust writes one path a line for cargo, and one this library is built from holds a line break"
+        )
+        return 2
+      }
+    }
+  }
   if (runMode && watchStateFile.length > 0) {
     const cached = cachedBinary(
       emitted,
@@ -2141,6 +2330,9 @@ const commandMain = (): number => {
   if (outputs.length === 0) {
     return 1
   }
+  if (rustOverOutput(opts.emitRust, outputs)) {
+    return 2
+  }
 
   // `planOutputs` answers one path per stem, so the two lengths agree; the
   // loop names both so `src/analysis/bounds.ts` proves each index.
@@ -2156,7 +2348,7 @@ const commandMain = (): number => {
     console.error(`wrote ${file}`)
     i = i + 1
   }
-  if (anySidecar && !writeSidecars(compilation, fns)) {
+  if (anySidecar && !writeSidecars(compilation, fns, directives)) {
     return 1
   }
   if (opts.emitLink.length > 0) {
@@ -2184,13 +2376,13 @@ const commandMain = (): number => {
   if (opts.lib.length > 0) {
     const symbols = headerSymbols(compilation, fns)
     if (symbols.length === 0) {
-      console.error("compile: --lib: the program exports no function a C host can call")
+      console.error(NO_EXPORTS)
       return 1
     }
     if (!makeDirectoryFor(link)) {
       return 1
     }
-    libExports = `${link}.exports`
+    libExports = libExportsPath(link)
     writeTextFile(libExports, `${symbols.join("\n")}\n`)
   }
   const status = linkProgram(
@@ -2219,6 +2411,87 @@ const commandMain = (): number => {
     spawnSync(clean)
   }
   return status
+}
+
+/** The list of exports a library is linked from, which is removed once it is. */
+const libExportsPath = (link: string): string => `${link}.exports`
+
+/** What a library with nothing a C host can call is told. */
+const NO_EXPORTS: string = "compile: --lib: the program exports no function a C host can call"
+
+/** This command line's arguments less `flag` and the value after it. */
+const argumentsWithout = (flag: string): string[] => {
+  const out: string[] = []
+  let i = 1
+  while (i < process.argv.length) {
+    if (process.argv[i] === flag) {
+      i = i + 1
+    } else {
+      out.push(process.argv[i])
+    }
+    i = i + 1
+  }
+  return out
+}
+
+/**
+ * Adds the file of each library of `links` that a library directory from `at`
+ * on holds. One that is not there is the system's, and naming it would have
+ * cargo build every time.
+ */
+const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32): void => {
+  if (at < 0 || at >= links.libraryDirs.length) {
+    return
+  }
+  const dir = links.libraryDirs[at]
+  const read = readdirSync(dir)
+  if (read.isOk()) {
+    const held = read.value.filter((name) => names.indexOf(name) >= 0)
+    pushAll(
+      out,
+      held.map((name): string => `${dir}/${name}`)
+    )
+  }
+  addLibraryFiles(out, links, names, at + 1)
+}
+
+/**
+ * What a library is built from, for a build that watches it: the program's
+ * modules, manifests and capability lock, and what `links` compiles and links.
+ * An installed compiler's own library changes only with its `package.json`. A
+ * list of headers that could not be had becomes a path that never exists, which
+ * cargo takes as always changed.
+ */
+const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean): string[] => {
+  const root = compilation.libraryRoot()
+  const out = watchedModules(compilation, checkout)
+  const compiler = `${root}/package.json`
+  if (readFileSync(compiler).isOk()) {
+    out.push(compiler)
+  }
+  const manifest = compilation.rootManifest()
+  if (manifest !== null) {
+    out.push(manifest.path)
+  }
+  const lock = compilation.capabilityLockPath
+  if (lock.length > 0 && readFileSync(lock).isOk()) {
+    out.push(lock)
+  }
+  pushAll(
+    out,
+    linkPackages(compilation).map((dependency): string => joinPath([dependency.dir, "package.json"]))
+  )
+  pushAll(
+    out,
+    links.sources.map((source): string => source.path)
+  )
+  pushAll(out, links.includes)
+  pushAll(out, links.prebuilt)
+  addLibraryFiles(out, links, libraryFileNames(links), 0)
+  if (links.includesUnlisted) {
+    out.push(`${root}/unlisted-includes`)
+  }
+  return out
 }
 
 /** `:`, the byte `$PATH` is cut on. */
@@ -2370,6 +2643,50 @@ const outputPlace = (path: string): string => {
   }
   const dir = dirname(path)
   return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
+}
+
+/**
+ * Whether `rust`, the file `--emit-rust` names or "", is one of `files`, which
+ * this command writes without a flag that names them. It says so when it is.
+ */
+const rustOverOutput = (rust: string, files: string[]): boolean => {
+  if (rust.length === 0) {
+    return false
+  }
+  const place = outputPlace(rust)
+  const at = files.map(outputPlace).indexOf(place)
+  if (at < 0 || at >= files.length) {
+    return false
+  }
+  console.error(
+    `compile: --emit-rust would write over ${files[at]}, which this command writes too; give the Rust file its own`
+  )
+  return true
+}
+
+/**
+ * Whether `path`, the file `flag` names or "", is a module the program read:
+ * writing it would destroy the source. It says so when it is.
+ */
+const writesOverModule = (compilation: Compilation, flag: string, path: string): boolean => {
+  if (path.length === 0) {
+    return false
+  }
+  // Every module was read from a file that exists, so a new file is none of them.
+  const place = realPath(path)
+  if (place === null) {
+    return false
+  }
+  for (const unit of compilation.modules) {
+    const source = realPath(unit.path)
+    if (source !== null && source === place) {
+      console.error(
+        `compile: ${flag} would write over ${unit.path}, a module of the program; write it to another file`
+      )
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -3141,7 +3458,7 @@ const runProgram = (
   links: LinkSet,
   json: boolean,
   argsFrom: i32
-): number => {
+): i32 => {
   const cached = cachedBinary(
     emitted,
     pkg,
@@ -3194,16 +3511,16 @@ const readLinkIncludes = (
   debugInfo: boolean,
   threads: boolean,
   debugArena: boolean,
-  arenaRange: boolean
+  arenaRange: boolean,
+  cross: CrossLink
 ): void => {
-  const native = nativeLink()
   for (const source of links.sources) {
     const scratch = makeScratchFile(cacheRoot, ".d")
     let paths: string[] | null = null
     if (scratch.length > 0) {
       const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source.path]
       pushAll(argv, source.flags)
-      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, native)
+      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
       const read = readFileSync(scratch)
       if (status === 0 && read.isOk()) {
@@ -3266,7 +3583,18 @@ const cachedBinary = (
     return cached
   }
   const file = runBinaryName(name)
-  readLinkIncludes(links, pkg.root, cacheRoot, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+  readLinkIncludes(
+    links,
+    pkg.root,
+    cacheRoot,
+    profile,
+    cpu,
+    debugInfo,
+    threads,
+    debugArena,
+    arenaRange,
+    nativeLink()
+  )
   // Hashed once, for this key and for the SQLite entry's below it.
   const sqliteLines = links.sqlite ? sqliteFingerprint(pkg.root, sqliteCflags()) : ""
   const key = runCacheKey(
@@ -3430,7 +3758,7 @@ const cachedTool = (
  * Ctrl-C reaches both, but a hangup or a kill of this one alone has to stop
  * the program it started too.
  */
-const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): number => {
+const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): i32 => {
   const self = selfPath()
   if (self.length === 0) {
     reportToolchainFailure(`run: cannot find the compiler (${process.argv[0]}) to rebuild with`, json)
@@ -3583,7 +3911,7 @@ const buildIntoCache = (
   links: LinkSet,
   sqliteLines: string,
   json: boolean
-): number => {
+): i32 => {
   const problem = missingToolchain("run")
   if (problem.length > 0) {
     reportToolchainFailure(problem, json)
@@ -3684,7 +4012,7 @@ const linkProgram = (
   libExports: string,
   json: boolean,
   quiet: boolean
-): number => {
+): i32 => {
   const root = pkg.root
   if (root.length === 0) {
     reportToolchainFailure(
@@ -4384,13 +4712,14 @@ const cDeclared = (compilation: Compilation, fns: ExternalFunction[]): ExternalF
  * reads the same signatures the IR was emitted from, and the one whole-program
  * fixpoint they share is run once, by the caller, rather than once per
  * generator: the caller needs the list first, to ask whether it can be
- * described at all. Only called when at least one sidecar was asked for.
+ * described at all. `directives` are the lines the Rust bindings end in. Only
+ * called when at least one sidecar was asked for.
  *
  * The `wrote` lines go to stderr, as stage0's do, because a single-module
  * compile that named no output has the IR itself on stdout. Each sidecar's
  * directory is made the way the IR's is; false when one could not be.
  */
-const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+const writeSidecars = (compilation: Compilation, fns: ExternalFunction[], directives: string[]): boolean => {
   const opts = compilation.opts
   if (opts.emitHeader.length > 0) {
     if (!makeDirectoryFor(opts.emitHeader)) {
@@ -4405,6 +4734,13 @@ const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boole
     }
     writeTextFile(opts.emitHpp, generateHpp(compilation, fns, opts.emitHpp))
     console.error(`wrote ${opts.emitHpp}`)
+  }
+  if (opts.emitRust.length > 0) {
+    if (!makeDirectoryFor(opts.emitRust)) {
+      return false
+    }
+    writeTextFile(opts.emitRust, generateRust(compilation, fns, directives))
+    console.error(`wrote ${opts.emitRust}`)
   }
   if (opts.emitDts.length > 0) {
     if (!makeDirectoryFor(opts.emitDts)) {

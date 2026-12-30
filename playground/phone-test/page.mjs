@@ -1,23 +1,39 @@
 // The phone test page: joins the drawn text (`main.ts`), the hidden box that
-// takes the keyboard (`mirror.mjs`) and the checklist (`report.mjs`).
+// takes the keyboard (`mirror.mjs`), the checklist (`report.mjs`) and the times
+// the report gives (`timing.mjs`).
 
 import { startGfx } from "../../runtime/page-gfx.mjs"
 import { stageFor } from "./keyboard.mjs"
 import { startMirror } from "./mirror.mjs"
 import { ANSWERS, CHECKS, reportOf, startTally } from "./report.mjs"
+import { watchBackspace, watchFrames } from "./timing.mjs"
 
 // Sizes in CSS pixels, as in main.ts.
 const ROW = 22
 const SLOP = 10
+// The browser moves a gliding text at least this often. A finger that lands any
+// later finds it at rest.
+const GLIDE_MS = 100
+// The frames a glide takes to end once the text may not scroll: in two Chromium
+// has stopped it, and the first may be half over when we ask.
+const STOP_FRAMES = 3
 const FONT_URL = "./mono-subset.ttf"
 
 const byId = (id) => document.getElementById(id)
 const stage = byId("stage")
+const scroller = byId("scroller")
+const spacer = byId("spacer")
 const canvas = byId("text")
 const box = byId("box")
 const status = byId("status")
 
 const tally = startTally()
+// Both before `startMirror`, which writes to the box when it is told of an input.
+const deletions = watchBackspace(box)
+const plain = byId("plain")
+const plainDeletions = watchBackspace(plain)
+const frames = watchFrames()
+let runnerStats = { waits: 0 }
 const answers = CHECKS.map(() => null)
 
 const drawChecklist = () => {
@@ -51,6 +67,11 @@ const copyReport = async () => {
     userAgent: navigator.userAgent,
     screen: { width: screen.width, height: screen.height, ratio: devicePixelRatio },
     tally: tally.lines(),
+    times: [
+      ["Longest held Backspace in the text above", deletions.lines()],
+      ["Longest held Backspace in the browser's own box", plainDeletions.lines()],
+      ["Scrolling the text by touch", frames.lines(runnerStats.waits)],
+    ],
   })
   // Shown as well as copied, since a browser can refuse the clipboard.
   const shown = byId("report")
@@ -113,11 +134,93 @@ const openKeyboard = () => {
   box.focus({ preventScroll: true })
 }
 
-/** Opens the keyboard for a tap. An iPhone allows that inside `touchend` and nowhere later. */
-const openOnTap = (module) => {
+/**
+ * Keeps the text where the browser has scrolled it, and the browser where the
+ * program has: a key, a handle at an edge and a turned phone scroll it too. Each
+ * is told only of what the other did, and with both moved the program's stands,
+ * because it moves for what was done last.
+ */
+const startScroll = (module) => {
+  // Where each was when they last agreed: the program in canvas pixels, the browser in CSS pixels.
+  let ours = 0
+  let theirs = 0
+  let room = -1
+  let movedAt = Number.NEGATIVE_INFINITY
+  let moved = false
+  let followed = true
+  // The frames for which the browser may not scroll yet.
+  let stopping = 0
+  // Canvas pixels in a CSS pixel.
+  let scale = 1
+  const meet = (now) => {
+    // Rounded up, so that the browser can reach the text's last pixel.
+    const needed = Math.ceil(module.furthest() / scale)
+    const resized = needed !== room
+    if (resized) {
+      room = needed
+      spacer.style.height = `${room}px`
+    }
+    const at = scroller.scrollTop
+    // A new place for the cursor counts even in sight: a glide would take it out again.
+    const placed = module.scrolled() !== ours || (module.follows() === 1 && !followed)
+    if (stopping === 0 && !placed && at !== theirs) {
+      module.scrollText(at * scale)
+      theirs = at
+      movedAt = now
+      moved = true
+    } else if (placed || at !== theirs || resized) {
+      if (placed && now - movedAt < GLIDE_MS) {
+        scroller.style.overflowY = "hidden"
+        stopping = STOP_FRAMES
+      }
+      scroller.scrollTop = module.scrolled() / scale
+      // Not what was asked for: the browser rounds it and stops it at an end.
+      theirs = scroller.scrollTop
+    }
+    ours = module.scrolled()
+    followed = module.follows() === 1
+  }
+  return {
+    meet,
+    setScale: (to) => {
+      scale = to
+    },
+    /** For each frame, before anything else asks. */
+    frame: (now) => {
+      if (stopping > 0) {
+        stopping--
+        if (stopping === 0) {
+          scroller.style.overflowY = ""
+        }
+      }
+      meet(now)
+    },
+    /** Whether the browser scrolled the text up to the event that came at `time`. */
+    isGliding: (time) => time - movedAt < GLIDE_MS,
+    /** Whether the browser has scrolled the text since this was last asked. */
+    hasMoved: () => {
+      const answer = moved
+      moved = false
+      return answer
+    },
+  }
+}
+
+/**
+ * Shares the fingers with the browser, which scrolls with one that goes up or down
+ * unless it is told not to inside the event. Opens the keyboard for a tap, which
+ * an iPhone allows inside `touchend` and nowhere later.
+ */
+const shareTouches = (module, scroll) => {
   let startX = 0
   let startY = 0
   let still = false
+  const keepOurs = (event) => {
+    if (module.holdsTouch() === 1 && event.cancelable) {
+      event.preventDefault()
+    }
+  }
+  // The canvas's own listeners have the finger's pointer event by now.
   canvas.addEventListener(
     "touchstart",
     (event) => {
@@ -125,8 +228,23 @@ const openOnTap = (module) => {
       startX = touch.clientX
       startY = touch.clientY
       still = event.touches.length === 1
+      if (scroll.isGliding(event.timeStamp)) {
+        // It stops the text, and means no more than that.
+        module.leaveTouch()
+      } else {
+        module.catchUp()
+      }
+      keepOurs(event)
     },
-    { passive: true }
+    { passive: false }
+  )
+  canvas.addEventListener(
+    "touchmove",
+    (event) => {
+      module.catchUp()
+      keepOurs(event)
+    },
+    { passive: false }
   )
   canvas.addEventListener("touchend", (event) => {
     // The mouse events that follow a tap would take the focus from the box.
@@ -141,6 +259,11 @@ const openOnTap = (module) => {
     still = false
   })
   canvas.addEventListener("click", openKeyboard)
+  // The browser has begun to scroll with the finger. Told before the canvas is,
+  // whose listener takes the end of a pointer for a finger that lifts.
+  scroller.addEventListener("pointercancel", () => module.leaveTouch(), { capture: true })
+  // The canvas's listener would keep a wheel from scrolling.
+  scroller.addEventListener("wheel", (event) => event.stopPropagation(), { capture: true, passive: true })
 }
 
 const keepAboveKeyboard = () => {
@@ -155,6 +278,23 @@ const keepAboveKeyboard = () => {
   window.addEventListener("resize", place)
   box.addEventListener("focus", place)
   box.addEventListener("blur", place)
+}
+
+/**
+ * Lets the text scroll away with the page while the browser's own box is used,
+ * which it would cover. It sticks to the top again once the text is used, or once
+ * it is at its own place: any sooner, it would drop onto what a finger is tapping.
+ */
+const makeRoom = () => {
+  const back = () => {
+    if (document.activeElement !== plain && stage.getBoundingClientRect().top >= 0) {
+      stage.classList.remove("aside")
+    }
+  }
+  plain.addEventListener("focus", () => stage.classList.add("aside"))
+  plain.addEventListener("blur", back)
+  window.addEventListener("scroll", back, { passive: true })
+  box.addEventListener("focus", () => stage.classList.remove("aside"))
 }
 
 const run = async () => {
@@ -176,6 +316,7 @@ const run = async () => {
     document.fonts.load("16px phone-test"),
   ])
   const { module } = runner
+  runnerStats = runner.stats
   // The runner focuses its canvas on every touch, and that would close the
   // keyboard; a canvas with no tab index cannot take the focus.
   canvas.removeAttribute("tabindex")
@@ -189,27 +330,57 @@ const run = async () => {
     throw new Error("the font did not load")
   }
 
-  const mirror = startMirror(box, documentOf(module))
-  openOnTap(module)
+  const mirror = startMirror(box, documentOf(module), deletions.pointed)
+  const scroll = startScroll(module)
+  shareTouches(module, scroll)
+  // Comes before the callbacks of the frame that scrolls, in whichever order
+  // they are, so that frame draws the text there.
+  scroller.addEventListener("scroll", (event) => {
+    scroll.meet(event.timeStamp)
+    runner.request()
+  })
   keepAboveKeyboard()
+  makeRoom()
 
   let version = -1
   let width = 0
-  const frame = () => {
-    if (canvas.clientWidth > 0) {
-      module.setScale(canvas.width / canvas.clientWidth)
+  let height = 0
+  let across = canvas.clientWidth
+  const frame = (now) => {
+    // The runner sizes the canvas after the frame that first finds the page wider
+    // or narrower. A scale from the new width and the old canvas would lay the
+    // text out at a third width, and the line at the top would be lost.
+    const settled = canvas.clientWidth === across
+    across = canvas.clientWidth
+    if (settled && across > 0) {
+      const scale = canvas.width / across
+      module.setScale(scale)
+      scroll.setScale(scale)
+      module.setSight(Math.round(stage.clientHeight * scale))
     }
-    if (module.version() !== version || canvas.width !== width) {
-      version = module.version()
+    scroll.frame(now)
+    frames.see(now, scroll.hasMoved())
+    if (canvas.width !== width || canvas.height !== height) {
+      // Each one empties the canvas for a frame. The first is only its start.
+      if (width > 0) {
+        tally.add({ type: "canvas resize" })
+      }
+      version = -1
       width = canvas.width
+      height = canvas.height
+    }
+    if (module.version() !== version) {
+      version = module.version()
       const top = module.cursorY() * (canvas.clientWidth / Math.max(1, canvas.width))
-      box.style.top = `${Math.max(0, Math.min(top, canvas.clientHeight - ROW))}px`
+      // A scrollbar that takes room makes the canvas narrower than the stage.
+      box.style.width = `${canvas.clientWidth}px`
+      box.style.top = `${Math.max(0, Math.min(top, stage.clientHeight - ROW))}px`
       mirror.follow()
       runner.request()
     }
     requestAnimationFrame(frame)
   }
-  frame()
+  frame(performance.now())
   status.textContent = ""
   document.documentElement.dataset.ready = "true"
   byId("paste").addEventListener("click", () => {
@@ -234,6 +405,7 @@ const count = () => {
       tally.add(event)
     }
   })
+  document.addEventListener("visibilitychange", () => tally.add({ type: `page ${document.visibilityState}` }))
   window.visualViewport?.addEventListener("resize", (event) => tally.add({ type: `viewport ${event.type}` }))
 }
 

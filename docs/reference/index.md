@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 22 modules.
+Strings, regular expressions, JSON and YAML: 23 modules.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 60 modules.
+Drawing into a frame of pixels and making short sounds: 70 modules.
 
 </scalar-card>
 
@@ -97,7 +97,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [Globals](builtins.md) | Ambient declarations for the Nish global surface. |
-| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, or await two to eight at once. |
+| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, await two to eight at once, or race them. |
 | [`nish:compact`](nish-compact.md) | The marker interfaces that pick a class's layout (WP48). |
 | [`nish:dyn`](nish-dyn.md) | `Dyn<I>`: an instance of any class that declares `implements I`, held in a local, a parameter or a return, whose method calls dispatch on its class. |
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |
@@ -127,7 +127,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/property`](property.md) | Checks a property over many generated inputs, reduces a failure to a small one, and prints what runs that one case again. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
-| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, lists that stamp what is written, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
@@ -158,6 +158,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
 | [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
+| [`nish/json-schema-http`](json-schema-http.md) | JSON Schemas kept at URLs: compile a schema with every `http` or `https` document its references lead to, each JSON or YAML. |
 | [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
@@ -233,21 +234,31 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |
+| [`nish/sound/guns`](sound/guns.md) | Gunfire, the handling of a gun, grenades and a bomb, and a shot placed in the world the way a real one is heard. |
 | [`nish/sound/mixer`](sound/mixer.md) | Sounds placed in a world, and heard by two ears in it. |
 | [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/atlas`](ui/atlas.md) | The glyphs of one font at one size, drawn once and kept side by side in one bitmap. |
+| [`nish/ui/controls`](ui/controls.md) | The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
 | [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
 | [`nish/ui/editor/buffer`](ui/editor/buffer.md) | A program's text, held so that an edit anywhere in it is cheap, with its lines and its undo. |
 | [`nish/ui/editor/commands`](ui/editor/commands.md) | What the keys of a code editor do to a `nish/ui/editor/buffer`: typing with its pairs, erasing, a new line, and moving, copying, indenting and commenting whole lines. |
+| [`nish/ui/editor/complete`](ui/editor/complete.md) | The names that go on from what is typed. |
+| [`nish/ui/editor/expand`](ui/editor/expand.md) | Selects the next larger thing round a selection, and goes back. |
 | [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
+| [`nish/ui/editor/tokens`](ui/editor/tokens.md) | The kind of each word in a `nish/ui/editor/buffer`, and the partner of each bracket. |
+| [`nish/ui/events`](ui/events.md) | Brings a pointer, a wheel and a keyboard to the nodes of a tree. |
+| [`nish/ui/focus`](ui/focus.md) | Which node of a tree gets the keys. |
+| [`nish/ui/import-tokens`](ui/import-tokens.md) | A program that turns a W3C DTCG design token file into a Nish module, so an application ships with its theme built in and reads no JSON when it starts: |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
+| [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
+| [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
 
 ### Concurrency
 

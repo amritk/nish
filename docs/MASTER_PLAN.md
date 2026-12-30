@@ -211,7 +211,7 @@ modules; the table below is the inventory.
 | Standard library: testing, text, json, pair, collections, secret, threads, `nish/crypto/*`, `nish/net/*` | growing (WP26, WP34) | `std/`, [std/README.md](../std/README.md) |
 | Build profiles `debug`, `speed`, `size`, `wasm`, `wasi`, `napi`, PGO | done (WP9) | `scripts/build.sh` |
 | Tests: 3,384 golden cases (2,362 of them `reject_*`), 991 `tests/link/` programs, `llvm-as`, native round trips, layout, runtime budgets, interop, packaging, `tests/fix/` | done | `tests/run.js`, `tests/cases/`, `link/`, `fix/` |
-| Differential testing against Node and against the last release | done (WP13, WP19) | `tests/differential/`, `tests/nish-cmp.js` |
+| Differential testing against Node, and against the last release or, on a pull request, its base commit | done (WP13, WP19) | `tests/differential/`, `tests/nish-cmp.js` |
 | The bootstrap and the goldens that succeeded the stage0 oracles | done (WP14, WP19) | `scripts/bootstrap.sh`, `tests/self/` |
 | Benchmarks in Nish, C, Go and Rust | done (WP9) | `bench/`, [BENCHMARKS.md](BENCHMARKS.md) |
 
@@ -335,21 +335,21 @@ two packages that edit the checker do not run in parallel.
 1. Work on a branch off `main` and open a pull request into it.
    [AGENTS.md](../AGENTS.md#shipping-a-change-what-a-pull-request-must-be-and-who-merges-it)
    says what a pull request must be and who merges it.
-2. The [definition of done](../CLAUDE.md#definition-of-done) holds:
-   `npm run check`, `npm run lint` and the touched `node tests/run.js`
-   sections locally, and every CI `test` shard green and undegraded. Every new
-   construct needs: a golden `.ll`, an `llvm-as` pass, a native round trip
-   with expected stdout, and at least one negative test. Run
-   `opt -passes=verify` on every emitted module.
-2a. There is one compiler, so a construct is implemented once, in `src/`
-   ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under the
-   rolling freeze `src/` may not *use* it in its own source until the seed
-   compiles it, which is the next release; CI's `test` job, which builds
-   stage1 from the released seed, is what checks that. A new diagnostic is an
-   entry added by hand to `src/diagnostics/codes.ts` with the next free number in its
-   band, never a renumbered or reused one, and it needs a case that *reaches
-   its words* (`tests/diagnostic-coverage.js`, inside `npm test`), not only a
-   code.
+2. The [definition of done](../CLAUDE.md#definition-of-done) holds: `npm run
+   check`, `npm run lint` and the touched `node tests/run.js` sections locally,
+   and every CI `test` shard green and undegraded. Every new construct needs: a
+   golden `.ll`, an `llvm-as` pass, a native round trip with expected stdout,
+   and at least one negative test. Run `opt -passes=verify` on every emitted
+   module.
+2a. There is one compiler, so a construct is implemented once, in
+   `src/` ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under
+   the rolling freeze `src/` may not *use* it in its own source until the seed
+   compiles it, which is the next release; CI's `test` job, which builds stage1
+   from the released seed, is what checks that. A new diagnostic is an entry
+   added by hand to `src/diagnostics/codes.ts` with the number its plan
+   reserves, or else the next free number in its band that no plan reserves,
+   never a renumbered or reused one, and it needs a case that *reaches its
+   words* (`tests/diagnostic-coverage.js`, inside `npm test`), not only a code.
 3. Do not emit an attribute you cannot cite a checker proof for. Write the
    reason in `src/analysis/attributes.ts` alongside the code.
 4. Any change to a struct layout touches `src/codegen/runtime.ts` and the C runtime in

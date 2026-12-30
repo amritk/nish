@@ -2,12 +2,14 @@
 /**
  * Check the stable diagnostic-code registry: the `code` field of `--json`.
  *
- *   node scripts/gen-diagnostic-codes.mjs --check    exit 1 if the registry is malformed
+ *   node scripts/gen-diagnostic-codes.mjs --check    exit 1 if the registry or a reservation is malformed
  *   node scripts/gen-diagnostic-codes.mjs            the same, then the next free code per band
  *   node scripts/gen-diagnostic-codes.mjs --check F  check the registry in file F instead
+ *   ... --plans=DIR                                  read the plans of DIR, not `.claude/plans`
  *
- * The third form is for `tests/run.js`, which hands it a copy of the registry
- * with one line broken to show that each rule below is really enforced.
+ * The last two forms are for `tests/run.js`, which hands it a copy of the registry
+ * with one line broken, or plans of its own, to show that each rule below is
+ * really enforced.
  *
  * **The registry is kept by hand now.** It used to be generated: this script
  * scanned stage0's `src/` for every diagnostic message, cut each at its interpolations,
@@ -16,9 +18,10 @@
  * read stage0's source, and stage0 is deleted (wp19 §5 R6), so the generator
  * was frozen with the table it last wrote and `src/diagnostics/codes.ts` became the
  * registry. A new diagnostic gets its code by hand: append a fragment and the
- * next free number in its band (the second mode above prints those), at the
- * position the ordering rule below puts it. `tests/diagnostic-coverage.js`
- * is what notices a diagnostic that has no code, by counting `NL0000`.
+ * next number in its band that is neither used nor reserved (the second mode
+ * above prints those on its last line), at the position the ordering rule
+ * below puts it. `tests/diagnostic-coverage.js` is what notices a diagnostic
+ * that has no code, by counting `NL0000`.
  *
  * What `--check` still holds, because each is what makes a code worth keying
  * on:
@@ -57,6 +60,13 @@
  *     and the `NL7xxx` codes from `NL7001`, one per deprecation, retired ones
  *     included.
  *   - **`RULE_COUNT` is the number of entries.**
+ *   - **No code is reserved twice.** A plan holds the codes its stages will add
+ *     on a line of its own, `**Reserves codes:** NL2956, NL2957 (stage id)`, so
+ *     two stages built at the same time do not take one number. Every such
+ *     line of `.claude/plans/` counts, whatever the plan's status, and one that
+ *     does not have that form is an error rather than a reservation nobody
+ *     sees. A reserved code that is in the registry has been used, which is
+ *     no error.
  *
  * A fragment is the longest literal run of its message's template -- the rule
  * in words, with every interpolated name, type and count removed -- matched as
@@ -71,8 +81,12 @@ import { fileURLToPath } from "node:url"
 import { parseCodesRegistry, STRING_LITERAL } from "./codes-registry.js"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const REGISTRY =
-  process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? path.join(ROOT, "src", "diagnostics/codes.ts")
+const ARGS = process.argv.slice(2)
+const REGISTRY = ARGS.find((arg) => !arg.startsWith("--")) ?? path.join(ROOT, "src", "diagnostics/codes.ts")
+
+const PLANS =
+  ARGS.find((arg) => arg.startsWith("--plans="))?.slice("--plans=".length) ??
+  path.join(ROOT, ".claude", "plans")
 
 /** The bands a table entry may use. Band 0 is constants, never a table row. */
 const BANDS = new Set(["1", "2", "3", "4", "7", "8", "9"])
@@ -225,23 +239,82 @@ const problems = (text) => {
   return { found, all }
 }
 
-/** The next number nobody has held, per band -- what a hand-added rule takes. */
-const nextFree = (pairs) => {
+/**
+ * A line that means to reserve codes, however it is marked up: it opens with the
+ * words and has a code or a colon after them. Prose with neither is not one.
+ */
+const RESERVING =
+  /^(?:[\s>*+_#|`\d.)-]|\[[ x]?\])*(?:reserve[sd]?\s+(?:diagnostic\s+)?codes?|(?:diagnostic\s+)?codes?\s+reserved)\b.*(?:NL|:)/i
+
+/** The one form such a line takes: the codes, then the stage that will add them. */
+const RESERVATION = /^\*\*Reserves codes:\*\* (NL\d{4}(?:, NL\d{4})*) \([^()]+\)$/
+
+/** The codes the plans in `dir` reserve, each with its place, and every line that reserves one badly. */
+const reservations = (dir) => {
+  const found = []
+  const reserved = new Map()
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith(".plan.md")) {
+      continue
+    }
+    for (const [i, line] of fs.readFileSync(path.join(dir, name), "utf8").split(/\r?\n/).entries()) {
+      if (!RESERVING.test(line)) {
+        continue
+      }
+      const place = `${name}:${i + 1}`
+      const codes = RESERVATION.exec(line.trimEnd())?.[1].split(", ")
+      if (codes === undefined) {
+        found.push(
+          `${place} is not a line of the form \`**Reserves codes:** NL2956, NL2957 (stage id)\`: ${JSON.stringify(line)}`
+        )
+        continue
+      }
+      for (const code of codes) {
+        if (!BANDS.has(code[2])) {
+          found.push(`${place} reserves ${code}, which is not in a table band (1, 2, 3, 4, 7, 8 or 9)`)
+        }
+        if (reserved.has(code)) {
+          found.push(`${code} is reserved twice: ${reserved.get(code)} and ${place}`)
+        } else {
+          reserved.set(code, place)
+        }
+      }
+    }
+  }
+  return { found, reserved }
+}
+
+/**
+ * The next number per band that no rule has held and `taken` does not hold --
+ * what a hand-added rule takes. It fills a hole between two reservations,
+ * because a warning band has to stay gap-free.
+ */
+const nextFree = (pairs, taken = new Map()) => {
   const highest = new Map()
   for (const { code } of pairs) {
     const band = code[2]
     highest.set(band, Math.max(highest.get(band) ?? 0, Number(code.slice(3))))
   }
-  return [...BANDS].map((band) => `NL${band}${String((highest.get(band) ?? 0) + 1).padStart(3, "0")}`)
+  return [...BANDS].map((band) => {
+    const codeAt = (number) => `NL${band}${String(number).padStart(3, "0")}`
+    let next = (highest.get(band) ?? 0) + 1
+    while (taken.has(codeAt(next))) {
+      next++
+    }
+    return codeAt(next)
+  })
 }
 
-const { found, all } = problems(fs.readFileSync(REGISTRY, "utf8"))
+const { found: broken, all } = problems(fs.readFileSync(REGISTRY, "utf8"))
+const { found: misreserved, reserved } = reservations(PLANS)
+const found = [...broken, ...misreserved]
 for (const problem of found) {
   console.error(`error: ${problem}`)
 }
-if (found.length === 0 && !process.argv.includes("--check")) {
+if (found.length === 0 && !ARGS.includes("--check")) {
   console.log(
     `src/diagnostics/codes.ts: ${all.length} rules, well-formed; next free: ${nextFree(all).join(" ")}`
   )
+  console.log(`next free that no plan reserves: ${nextFree(all, reserved).join(" ")}`)
 }
 process.exit(found.length > 0 ? 1 : 0)

@@ -14,7 +14,7 @@ import { JSON_VALUE_MAX_VALUES, JsonDocument } from "nish/json-value"
 import { YamlStream, parseYaml } from "nish/yaml"
 import { YamlJsonLoader } from "nish/yaml-json"
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 4) {
     console.error("usage: main <parse|load> <file> <iterations>")
     return 2

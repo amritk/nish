@@ -255,8 +255,9 @@ requests it answers.
 
 The server cancels a request's task when its client hangs up, when its
 `deadline` passes and when the server stops. A cancel never stops your
-handler mid-line: every `await` it is parked on answers `false` at once, and
-so does every one it makes later, so the handler runs on to its end, its
+handler mid-line: every `await` it is parked on answers at once, `false` or,
+from a bounded wait, `WaitOutcome.Cancelled`, and so does every one it makes
+later, so the handler runs on to its end, its
 `using` bindings are disposed and its region is freed. Check `cancelled()`
 from `nish:async` after an `await` that failed, and answer:
 
@@ -299,7 +300,7 @@ answered that many: each connection is answered what it already sent, told
 
 A server is a native program: `readable` and `writable` in `nish:async`,
 which the server waits on, are refused by `nish --emit-ts` with NL4017, and
-the cancellation calls with NL4018
+the cancellation calls, `raceAll`, and an `awaitAll` of `Result`s, with NL4018
 ([Async functions](../language/async.md)), so a program that serves cannot be
 turned into TypeScript.
 

@@ -27,6 +27,7 @@ import { FLAG_ASYNC, FLAG_FOREIGN, Node, NodeKind } from "../syntax/nodes"
 import { packageSymbolPrefix } from "../driver/packages"
 import { PanicSite } from "../analysis/panics"
 import {
+  isAsyncModule,
   isCollectionsModule,
   isFailureModule,
   isJsonTypedModule,
@@ -260,6 +261,14 @@ export class FunctionSig {
   countedBuffers: i32[]
   countedNames: string[]
   /**
+   * WP99 S5: the positions of a `declare function`'s parameters written
+   * `ByValue<T>`, and whether its result is. `paramTypes` and `returnType` keep
+   * the plain `T`, so a caller is checked as if C took the pointer; only what
+   * crosses the call differs (`src/codegen/c-abi.ts`).
+   */
+  byValueParams: i32[]
+  byValueResult: boolean
+  /**
    * The position of a final rest parameter `...xs: T[]`, or -1. A call
    * gathers the arguments from there on into one array literal
    * (`gatherRest` in `src/checker/declarations.ts`), so from the checker on
@@ -406,6 +415,16 @@ export class FunctionSig {
     return (this.decl.flags & FLAG_FOREIGN) !== 0
   }
 
+  /** Whether the struct argument at `index` crosses by value (WP99 S5). */
+  passesByValue(index: i32): boolean {
+    return this.byValueParams.indexOf(index) !== -1
+  }
+
+  /** Whether a struct crosses the call by value in either direction (WP99 S5). */
+  crossesByValue(): boolean {
+    return this.byValueResult || this.byValueParams.length > 0
+  }
+
   /** Whether the compiler wrote this to switch over a set: a reference's dispatcher (WP51) or a `Dyn<I>`'s (WP60). */
   isDispatcher(): boolean {
     return this.dispatcher || this.dynDispatcher
@@ -481,6 +500,8 @@ export class FunctionSig {
     this.defaults = []
     this.countedBuffers = []
     this.countedNames = []
+    this.byValueParams = []
+    this.byValueResult = false
     this.restIndex = -1
     this.window = []
     this.windowCount = -1
@@ -2439,6 +2460,8 @@ export class CheckedProgram {
   asyncSpawns: ParallelCall[]
   /** Every call `awaitAll` starts, which runs interleaved with the others (`src/features/builder/check.ts`). */
   awaitedLanes: ParallelCall[]
+  /** Every call `raceAll` starts, kept apart from `awaitedLanes` so that a refusal names the join it is in. */
+  racedLanes: ParallelCall[]
   /** `nish:region`: every `Channel.send`, whose value may not hold a `Region` (`Compilation.checkRegions`). */
   channelSends: ParallelCall[]
   /** `nish:secret`: what each `secret(v)` asks of the whole-program facts (`Compilation.checkSecrets`). */
@@ -2533,6 +2556,8 @@ export class CheckedProgram {
   mathLibrary: boolean
   /** `isFailure()`, decided once, as `collectionsLibrary` is. */
   failureLibrary: boolean
+  /** Whether this module is `std/async.ts`, the source of `nish:async`'s `WaitOutcome`, decided once, as `collectionsLibrary` is. */
+  asyncLibrary: boolean
   /**
    * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
    * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
@@ -2835,6 +2860,7 @@ export class CheckedProgram {
     this.regionCalls = []
     this.asyncSpawns = []
     this.awaitedLanes = []
+    this.racedLanes = []
     this.channelSends = []
     this.secretNeeds = []
     this.spawnCalls = []
@@ -2845,6 +2871,7 @@ export class CheckedProgram {
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
     this.failureLibrary = isFailureModule(packageName, source.path)
+    this.asyncLibrary = isAsyncModule(packageName, source.path)
     this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
@@ -3047,8 +3074,9 @@ export class CheckedProgram {
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
    * `std/sort.ts`, `std/array.ts`, `std/secret.ts`, `std/region.ts`,
    * `std/failure.ts` and `nish:string`'s source, whose code is copied into each
-   * module that uses it, and `std/map.ts`, whose every call is lowered in place
-   * at the call (docs/wp32-map.md §4.1, §9.2).
+   * module that uses it, `std/map.ts`, whose every call is lowered in place
+   * at the call (docs/wp32-map.md §4.1, §9.2), and `std/async.ts`, which is one
+   * enum and has no code.
    */
   writesNoOutput(): boolean {
     return (
@@ -3058,7 +3086,8 @@ export class CheckedProgram {
       this.regionLibrary ||
       this.builderLibrary ||
       this.mathLibrary ||
-      this.failureLibrary
+      this.failureLibrary ||
+      this.asyncLibrary
     )
   }
 

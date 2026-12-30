@@ -75,8 +75,10 @@ exclusive:
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
   TypeScript reading answers differently, print only under
-  `--warn-portability`; a deprecation warning names a call a later release
-  takes away and what to write instead, and always prints.
+  `--warn-portability`; a deprecation warning names a form a later release
+  takes away, or one kept only for ported code, and what to write instead, and
+  always prints. The one you will meet is `NL7003`: write `i32` or `f64`, never
+  a bare `number`.
 - **Bands**: `NL1xxx` the Phase 0 forbidden-syntax sweep, `NL2xxx` the checker,
   `NL3xxx` the driver and modules, `NL4xxx` the interop sidecars, `NL7xxx`
   deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001` syntax, `NL0002` toolchain, `NL0003` internal,
@@ -190,8 +192,7 @@ everywhere, a template literal instead of `String(n)`.
   Declare every function above the first statement, and pass a function what it
   needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
-  returns `void` or an `i32`-lowered `number` — the process exit code. Under
-  `--number-mode f64`, declare it `main(): i32`.
+  returns `void` or `i32` — the process exit code.
 - `number` is `i32` by default and `f64` under `--number-mode f64`. Write the
   explicit width (`i32`, `f64`) when you mean one; it reads the same in both
   modes.
@@ -348,7 +349,7 @@ compatible only when their types are identical.
 
 | Type | Is | Notes |
 | --- | --- | --- |
-| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
+| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` in your own modules, never in a dependency, `std/` or a `--compat` build |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
 | `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
@@ -1312,7 +1313,8 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp` and `--emit-rust`, which need it) follow
+  `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions
@@ -1337,11 +1339,18 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   Anywhere inside a larger expression is `NL2642`, so bind first:
   `const n = await load(1); console.log(n);`.
 - An `async` call that is not awaited is `NL2645`: a promise is never a value.
-  No `.then` (`NL2650`), no `Promise.all` (`NL2649`), no `for await`
-  (`NL2133`).
+  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`, or
+  `NL2643` under an `await`), no `for await` (`NL2133`).
 - Several at once: `import { awaitAll, spawn } from "nish:async"`, then
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
-  each, `NL2647`). `spawn(f(x))` starts a task without waiting; `f` answers
+  each, `NL2647`). When every call answers a `Result`, the first `Err` cancels
+  the others (their waits answer at once, `cancelled()` is true) and every
+  answer is still bound; bind an `orReturn()` before the join (`NL2962`).
+  `const [i, a, b] = await raceAll(f(x), g(y))` cancels the others when the
+  first call ends, whatever it answers, and binds its position first, then
+  every answer (`NL2963`); for a timeout, race an `async` function that awaits
+  `sleep`.
+  `spawn(f(x))` starts a task without waiting; `f` answers
   `void` or a `Result` (`NL2646`).
 - No recursion through `await`, direct or mutual (`NL2648`): write a loop.
 - An `async` arrow goes only to a parameter whose function type answers
@@ -1532,7 +1541,9 @@ export const main = (): i32 => {
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
   with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
-  a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
+  a `string` or an opaque `declare class`. A C struct passed or returned itself,
+  not by pointer, is `ByValue<T>` of its `declare class`, only on a
+  `declare function` (NL2960); a bare struct result is NL2742. Any other array, a Nish class and an interface are refused.
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
   of one type (else NL2824), is followed by one `u64`, the count in elements

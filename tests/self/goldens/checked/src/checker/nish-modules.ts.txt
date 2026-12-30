@@ -7,7 +7,7 @@ const SIMD_SPECIFIER: string = "nish:simd" [exported]
 const SIMD_TYPE_NAMES: string = "u8x16, u16x8, i32x4, u32x4, f32x4, f64x2"
 const SIMD_MASK_NAMES: string = "mask8x16, mask16x8, mask32x4, mask64x2"
 const SIMD_OP_NAMES: string = "add, sub, mul, div, neg, abs, sqrt, addWrapping, subWrapping, mulWrapping, and, or, xor, not, min, max, eq, ne, lt, le, gt, ge, select, any, all, bitmask, sum, sumWrapping, shuffle, shl, shr, rotl, rotr, asU8x16, asU16x8, asI32x4, asU32x4, asF32x4, asF64x2"
-const ASYNC_SPECIFIER: string = "nish:async"
+const ASYNC_SPECIFIER: string = "nish:async" [exported]
 const COMPACT_SPECIFIER: string = "nish:compact" [exported]
 const DYN_SPECIFIER: string = "nish:dyn" [exported]
 const SECRET_SPECIFIER: string = "nish:secret" [exported]
@@ -84,10 +84,16 @@ function isAsyncExport(name: string): boolean -> @isAsyncExport
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function isAsyncJoin(canonical: string): boolean -> @isAsyncJoin [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function isExecutorCall(canonical: string): boolean -> @isExecutorCall [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at nish_str_eq
+  escaping: canonical
+  calls: isAsyncJoin nish_str_at nish_str_eq
   stackSites=0 stackLocals=0
+  callee +0:4 isAsyncJoin -> @isAsyncJoin
 function isCompactExport(name: string): boolean -> @isCompactExport [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

@@ -82,7 +82,7 @@ class Score {
 }
 
 // Most points first.
-const byPoints = (a: Score, b: Score): number =>
+const byPoints = (a: Score, b: Score): i32 =>
   a.points > b.points ? -1 : a.points < b.points ? 1 : 0;
 
 export const main = (): i32 => {

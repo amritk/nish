@@ -627,8 +627,8 @@ refuses a range that would cut one.
 ### Theme hot-swap
 
 [`theme.ts`](wp92-signals/theme.ts). The theme is one `Signal<Theme>`. The
-sketch makes a `Theme` with its constructor; the plan's `Theme.fromTokens` is
-for the stage that ships themes. A swap is one `set`, which is one batch.
+sketch makes a `Theme` with its constructor; the plan's `Theme.fromTokens`
+shipped in S11 as `themeFromTokens` (`std/ui/tokens.ts`). A swap is one `set`, which is one batch.
 
 A widget binds to a computed per token, not to the theme, so the cut-off decides
 what a swap touches: a theme that changes a colour measures nothing and paints
@@ -670,6 +670,26 @@ leaves out:
 
 S3 ships section 7 with flex, and asserts for each scenario which nodes are
 marked after each write.
+
+S9 ships the controls that show state (`std/ui/controls.ts`). They take the
+`Signal` they show and write, where the plan's sketch bound a `Ref`: a `Ref` can
+only be read, and a click has to write. A handler reads its event from
+`ui.event`, one record that each event writes over, because `Act<C>` is given its
+context and nothing else. `hovered`, `pressed` and `focused` are signals that a
+node makes when something first asks for `states()`, so a tree where nothing
+asks has none. A scope that nothing but `Rt.close` frees owns them and the signal
+of `Focus.current`, so they outlive the effect or scope that asked first and the
+one `makeUi` ran in; a computed can make no signal, so asking first in one is
+`UiError.NoStates`.
+
+S11 ships the theme of section 8. It is one `Signal<Theme>`, `Ui.theme()`, and
+`makeUi` makes it: a signal made while a computed runs is a dead handle, so it
+cannot wait for the first control that asks. What a control takes from the theme
+alone (a corner, a font size) is a computed that every control shares, and what
+also depends on the control's own state (hovered, pressed) is a computed of that
+control. The colour of the focus ring is an effect, not a computed: a program
+with no computed skips a test on every update, and `nish/ui/node` keeps it so.
+A swap marks what section 7 says: paint for a colour, layout for a font size.
 
 ## Reproduce
 

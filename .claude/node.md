@@ -53,7 +53,7 @@ npm test                 # tests/run.js: goldens, llvm-as, native round trips, r
 node tests/run.js <sub>  # only cases whose name contains <sub>
 npm run test:update      # write missing .ll goldens, rewrite the goldens that
                          # rule 3 of .claude/selfhost.md lists
-npm run sync-main        # merge origin/main, regenerate the goldens, stage them
+npm run sync-main        # merge origin/main, regenerate every generated file it staled, stage them
 npm run test:diff        # the full differential set, against the frozen rewrites under Node
 npm run lint             # file names, install scripts, RFC specs, cast wraps, old idioms,
                          # biome check (.claude/linting.md)
@@ -103,13 +103,14 @@ A generated or pinned artefact has a `--check` mode, and CI runs these as gates:
 
 **The registry, `src/diagnostics/codes.ts`, is kept by hand.**
 `scripts/gen-diagnostic-codes.mjs` only checks it. Adding a diagnostic means
-adding its fragment to `src/diagnostics/codes.ts` with the next free number in
-its band. **A number is never moved, reused or handed out twice**: a retired
-message keeps its entry, and `--check` fails on a duplicate code or an entry
-that does not have the table's shape. It does not know whether a code is
-*reached* — `tests/diagnostic-coverage.js` asks that, one `tests/wordings/`
-program per code, and fails a code no program provokes and no line of
-`tests/wordings/unreachable.txt` explains. In a merge conflict in
+adding its fragment to `src/diagnostics/codes.ts` with the number its plan
+reserves, or else the next free number in its band that no plan reserves (run
+with no flag, the script prints those). **A number is never moved, reused or
+handed out twice**: a retired message keeps its entry, and `--check` fails on a
+duplicate code or an entry that does not have the table's shape. It does not
+know whether a code is *reached* — `tests/diagnostic-coverage.js` asks that, one
+`tests/wordings/` program per code, and fails a code no program provokes and no
+line of `tests/wordings/unreachable.txt` explains. In a merge conflict in
 `src/diagnostics/codes.ts`, keep both sides' entries and renumber only the ones
 this branch added, past `main`'s highest in the band.
 
@@ -143,8 +144,8 @@ macOS jobs link through `build.sh` but never run the other two.
 tooling. It never influences compilation. **[`linting.md`](./linting.md) is the
 authority on the rule set**: what each rule is for, and the ones measured and
 left off. `npm run lint` runs `check-filenames.mjs` (every tracked path is
-kebab-case), `check-install-scripts.mjs`, `rfc-specs.mjs`, `wrap-casts.mjs` and
-`old-idioms.mjs` from `scripts/`, and then `biome check .` with the formatter
+kebab-case), `check-install-scripts.mjs`, `rfc-specs.mjs`, `wrap-casts.mjs`,
+`bare-number.mjs` and `old-idioms.mjs` from `scripts/`, and then `biome check .` with the formatter
 on, so an unformatted file fails CI the way a lint error does. So:
 
 - Run `npm run format` (or `npm run lint:fix`, which also applies the safe lint

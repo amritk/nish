@@ -9,38 +9,47 @@ import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import ts from "typescript"
 import { CORPUS_DIRS } from "../self/corpus.js"
+import { TAKEN_BACK } from "../suite-budget.js"
 import { SECTION_LINKS } from "../suite/sections.js"
 
 const PLAIN = {
   // It links the runtime, as almost every section does, so its row names a unit of it.
   alpha: {
-    files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
+    files: [
+      ...["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
+      "docs/reference/codes/**",
+    ],
     lists: [],
   },
-  beta: { files: ["tests/cases/one.ts", "tests/data/seed.txt"], lists: ["docs/guide"] },
+  beta: {
+    files: ["tests/cases/one.ts", "tests/data/seed.txt", "tests/data/more/deep.txt"],
+    lists: ["docs/guide"],
+  },
   gamma: {
-    files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js"],
+    files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js", ".refcache/lib/a.c"],
     lists: ["tests/link", "tests/data"],
   },
   delta: {
     files: [
       ...["scripts/tool.mjs", "std/orphan.ts", "std/shown.ts", "tests/nish-cmp.js"],
       ...["docs/IR_COOKBOOK.md", "docs/cookbook/page.ts", "tests/smoke/run.js", "tests/allow-panics.js"],
+      "tests/nish-cmp/**",
     ],
     lists: ["**"],
   },
   selfHosting: { everything: true },
   // Sections the script names: a compiler's, a runtime's, a socket's, the emitter's and two that scan text.
   cliChecks: { files: ["src/**", "runtime/**"], lists: [] },
-  hardening: { files: ["runtime/**"], lists: [] },
+  hardening: { files: ["runtime/**", "docs/untraced.md"], lists: [], traced: false },
   netTcp: { files: ["runtime/**"], lists: [] },
   emitTs: { files: ["src/**"], lists: [] },
   ciScope: { files: ["tests/scanned.js"], lists: [] },
-  licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: [] },
+  licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: ["**"] },
+  arrowCorpus: { files: [], lists: [] },
 }
 
 /** A small checkout, whose every reader is known. */
-const small = {
+export const small = {
   files: new Set([
     ...["docs/guide/a.md", "docs/guide/b.md", "bench/fast.ts", "examples/show.ts", "scripts/tool.mjs"],
     ...["std/leaf.ts", "std/middle.ts", "std/compiler.ts", "std/math.ts", "std/orphan.ts", "src/cli.ts"],
@@ -50,11 +59,12 @@ const small = {
     ...["tests/link/refused/main.ts", "tests/link/refused/expected.err"],
     ...["tests/link/net_echo/main.ts", "tests/link/json_text/main.ts"],
     ...["tests/suite/first.js", "tests/suite/second.js", "tests/suite/cases.js", "tests/suite/link.js"],
-    ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
+    ...["tests/used.js", "tests/scanned.js", "tests/deep.js", "docs/unread.md", "docs/reference/old.md"],
+    ...[".refcache/lib/a.c", ".refcache/lib/b.c", "rfcs/rfc1.txt", ".claude/plans/old.plan.md"],
   ]),
   startup: {
     files: [
-      ...["tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"],
+      ...["docs/boot.md", "tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"],
       ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
     ],
     lists: [],
@@ -88,6 +98,35 @@ const small = {
   implicit: new Set(["std/math.ts"]),
 }
 
+/** The same checkout, once a section opens the plans. */
+const planned = {
+  ...small,
+  rows: { ...PLAIN, gamma: { ...PLAIN.gamma, files: [...PLAIN.gamma.files, ".claude/plans/**"] } },
+}
+
+/**
+ * The same checkout with the sections that only copy or list `src/`, one of
+ * them by hand, and none that reads it: `more` is what a row gains.
+ */
+const copying = (more = {}) => {
+  const copy = { files: ["src/**"], lists: [] }
+  const rows = {
+    ...PLAIN,
+    emitTs: { files: ["src/emit-ts/walk.ts"], lists: [] },
+    ...{ bench: copy, classPrivate: copy, stdPanics: copy, runtimeChecks: { ...copy, traced: false } },
+  }
+  for (const [key, files] of Object.entries(more)) {
+    rows[key] = { ...rows[key], files: [...rows[key].files, ...files] }
+  }
+  return { ...small, files: new Set([...small.files, "src/README.md"]), rows, sections: Object.keys(rows) }
+}
+
+/** The same checkout, where a section only asked for a document's real path. */
+const resolving = (files = []) => ({
+  ...small,
+  rows: { ...PLAIN, beta: { ...PLAIN.beta, files, resolves: ["docs/unread.md"] } },
+})
+
 /** The lanes that build or drive the compiler. */
 const COMPILER_LANES = ["nish_cmp", "elision", "fuzz", "bootstrap"]
 
@@ -95,7 +134,10 @@ const ONLY = (wanted) => ({ sections: "", links: "", cases: "", words: "", extra
 const EVERY_CASE = "one one.v2 two"
 const ALL = (extra) => ({ everything: true, extra })
 
-/** One case per row of the table, and one per rule the rows leave to the code. */
+const added = (...files) => files.map((f) => ({ path: f, status: "added" }))
+const moved = (previous, to) => [{ path: to, status: "renamed", previous }]
+
+/** One case per row of the table, and one per rule the rows leave to the code; over `small` unless it names a checkout. */
 const TABLE = {
   "a page of the guide: the sections that read it": [["docs/guide/a.md"], ONLY({ sections: "alpha" })],
   "a file only listed, edited: not the section that lists it": [
@@ -103,17 +145,103 @@ const TABLE = {
     ONLY({ sections: "alpha" }),
   ],
   "a file added beside others: the sections that list its directory too": [
-    [{ path: "docs/guide/a.md", status: "added" }],
-    ONLY({ sections: "alpha beta delta" }),
+    added("docs/guide/a.md"),
+    ONLY({ sections: "alpha beta delta licences" }),
   ],
   "a directory added: the sections that list its parent": [
-    [
-      { path: "tests/link/pair/main.ts", status: "added" },
-      { path: "tests/link/pair/part.ts", status: "added" },
-    ],
-    ONLY({ sections: "delta gamma", links: "pair" }),
+    added("tests/data/more/deep.txt"),
+    ONLY({ sections: "beta delta gamma licences" }),
   ],
-  "a note no section reads, though one lists every file": [["docs/guide/unread.md"], ALL("closed examples")],
+  "a new link program: itself and the checks of every test file's text, and no section that lists the programs":
+    [
+      added("tests/link/pair/main.ts", "tests/link/pair/part.ts"),
+      ONLY({ sections: "arrowCorpus licences", links: "pair" }),
+    ],
+  "a new refused link program: the same": [
+    added("tests/link/refused/main.ts", "tests/link/refused/expected.err"),
+    ONLY({ sections: "arrowCorpus licences", links: "refused" }),
+  ],
+  "a file added to a link program: the sections that list every file too": [
+    added("tests/link/pair/part.ts"),
+    ONLY({ sections: "delta licences", links: "pair" }),
+  ],
+  "a document no section opens, though one lists every file": [["docs/unread.md"], ONLY({})],
+  "a document sections only copy with its directory: none, and `examples`, which has all of `src/`": [
+    ["src/README.md"],
+    ONLY({ extra: "examples" }),
+    copying(),
+  ],
+  "a document in a directory one more section has whole: every one": [
+    ["src/README.md"],
+    ALL("closed examples"),
+    copying({ alpha: ["src/**"] }),
+  ],
+  "a copied document one of the sections that copy it names too: that one": [
+    ["src/README.md"],
+    ONLY({ sections: "bench", extra: "examples" }),
+    copying({ bench: ["src/README.md"] }),
+  ],
+  "another document of a directory sections copy: every one": [
+    ["src/NOTES.md"],
+    ALL("closed examples"),
+    copying(),
+  ],
+  "a document a section only asks the real path of: none": [["docs/unread.md"], ONLY({}), resolving()],
+  "the same document, which that section opens": [
+    ["docs/unread.md"],
+    ONLY({ sections: "beta" }),
+    resolving(["docs/unread.md"]),
+  ],
+  "a document only an untraced row names": [["docs/untraced.md"], ONLY({})],
+  "a document the suite opens before its first section": [["docs/boot.md"], ALL("examples")],
+  "a document of a link program: the program": [["tests/link/pair/README.md"], ONLY({ links: "pair" })],
+  "a document of the cookbook no section opens: the examples job": [
+    ["docs/cookbook/README.md"],
+    ONLY({ extra: "examples" }),
+  ],
+  "a new document no section opens: those that scan every file's name": [
+    added("docs/new.md"),
+    ONLY({ sections: "licences" }),
+  ],
+  "a new document in a directory a section lists: that section too": [
+    added("docs/guide/new.md"),
+    ONLY({ sections: "beta licences" }),
+  ],
+  "a renamed document no section opens": [moved("docs/unread.md", "docs/new.md"), ALL("closed examples")],
+  "a new or renamed page of the reference: none": [
+    [...added("docs/reference/new.md"), ...moved("docs/reference/old.md", "docs/reference/other.md")],
+    ONLY({}),
+  ],
+  "a new page of the reference a row names: its reader, and the sections that list every file": [
+    added("docs/reference/codes/new.md"),
+    ONLY({ sections: "alpha delta licences" }),
+  ],
+  "a plan, while no row names one: none": [
+    [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
+    ONLY({}),
+  ],
+  "a plan, once a section's row names them: that section, and for a new one those that list every file": [
+    [...added(".claude/plans/new.plan.md"), ".claude/plans/old.plan.md"],
+    ONLY({ sections: "delta gamma licences" }),
+    planned,
+  ],
+  "a reference file a row names: its reader": [[".refcache/lib/a.c"], ONLY({ sections: "gamma" })],
+  "a reference file no row names: the readers of its directory": [
+    [".refcache/lib/b.c"],
+    ONLY({ sections: "gamma" }),
+  ],
+  "a new reference file a row names: the sections that list every file too": [
+    added(".refcache/lib/a.c"),
+    ONLY({ sections: "delta gamma licences" }),
+  ],
+  "a new reference file no row names: those that scan every file's name too": [
+    added(".refcache/lib/b.c"),
+    ONLY({ sections: "gamma licences" }),
+  ],
+  "a reference file of a directory no section reads: none": [
+    ["rfcs/rfc1.txt", "specs/new.txt", "tests/json-schema-suite/new.json"],
+    ONLY({}),
+  ],
   "a golden case: itself and its readers": [
     ["tests/cases/one.ts"],
     ONLY({ sections: "beta selfHosting", cases: "one" }),
@@ -199,15 +327,15 @@ const TABLE = {
   ],
   "a library module no program has to import: the compiler's core": [
     ["std/math.ts"],
-    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "the compiler: its core and every case, not each section whose row is all of src/": [
     ["src/cli.ts"],
-    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "a part of the compiler with a section of its own: that section too": [
     ["src/emit-ts/walk.ts"],
-    ONLY({ sections: "cliChecks emitTs selfHosting", cases: EVERY_CASE, extra: "examples" }),
+    ONLY({ sections: "arrowCorpus cliChecks emitTs selfHosting", cases: EVERY_CASE, extra: "examples" }),
   ],
   "a unit of the runtime: its core, every case and its own programs": [
     ["runtime/runtime-text.c"],
@@ -239,10 +367,11 @@ const TABLE = {
     ["tests/self/seed.js"],
     ONLY({ sections: "selfHosting" }),
   ],
-  "the declared differences from the last release: the section that checks them": [
-    ["tests/nish-cmp/declared.js"],
-    ONLY({ sections: "selfHosting" }),
-  ],
+  "the declared differences from the last release: the sections that check them, their text and the names in it":
+    [
+      ["tests/nish-cmp/declared.js", ...added("tests/nish-cmp/new.js")],
+      ONLY({ sections: "arrowCorpus ciScope licences selfHosting" }),
+    ],
   "a workflow: the filters that read it": [
     ["package.json"],
     ONLY({ words: "ci.yml wp12 wp19 third-party-licence" }),
@@ -276,7 +405,7 @@ const summary = (s) => {
 }
 
 /** The names each `--sections`, `--links` and `--cases` of some arguments has. */
-const listsOf = (args, tree) => {
+export const listsOf = (args, tree) => {
   const lists = { sections: [], links: [], cases: [] }
   for (const [, flag, names] of args.matchAll(/--(sections|links|cases) (\S+)/g)) {
     lists[flag].push(...(names === "*" ? tree[flag] : names.split(",")))
@@ -284,14 +413,41 @@ const listsOf = (args, tree) => {
   return lists
 }
 
-/** What is wrong with a selection's shards: each name has to run once, a section's own link programs with it. */
+/**
+ * What is wrong with the order a selection is dealt in. A run that compares has
+ * its sections on machines of their own number, ahead of those only the link
+ * programs need, which the `moved` job can then leave out. A run that compares
+ * nothing is dealt as one list, the dearest item first, whatever it is.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const orderFailures = ({ planTests }) => {
+  const tree = { ...small, costs: { ...small.costs, link: { pair: 100, solo: 100 }, alpha: 60 } }
+  const suite = {
+    ...{ everything: null, closed: false, examples: false, why: [] },
+    ...{ sections: ["alpha"], links: ["pair", "solo"], cases: [], words: [] },
+  }
+  const dealt = (...compare) => {
+    const { shards, plan } = planTests(suite, {}, tree, ...compare)
+    return shards.map((n) => plan[`s${n}`].args).join(" | ")
+  }
+  const plain = "--links pair | --links solo | --sections alpha"
+  const wants = { "nothing said": [[], plain], "no comparison": [[false], plain] }
+  wants["a comparison"] = [[true], "--sections alpha | --links pair | --links solo"]
+  return Object.entries(wants)
+    .filter(([, [compare, want]]) => dealt(...compare) !== want)
+    .map(([name, [compare, want]]) => `${name}: got ${dealt(...compare)}, want ${want}`)
+}
+
+/** What is wrong with a selection's shards: each name has to run once, in a shard or in the quick job, a section's own link programs with it. */
 const dealtWrong = (suite, lanes, tree, planTests) => {
-  const { shards, plan } = planTests(suite, lanes, tree)
+  const { shards, plan, quick } = planTests(suite, lanes, tree)
   const runs = shards.map((n) => plan[`s${n}`])
   const dealt = runs.map((r) => listsOf(r.args, tree))
   const wrong = []
   for (const list of ["sections", "links", "cases"]) {
-    const got = dealt.flatMap((d) => d[list]).sort()
+    const got = [...dealt.flatMap((d) => d[list]), ...(list === "sections" ? quick : [])].sort()
     if (got.join() !== [...suite[list]].sort().join()) {
       wrong.push(`${list}: ran ${got.length}, chose ${suite[list].length}`)
     }
@@ -323,18 +479,61 @@ const dealtWrong = (suite, lanes, tree, planTests) => {
  * @returns {string[]} one line per failure
  */
 export const tableFailures = ({ decide, planTests }) =>
-  Object.entries(TABLE).flatMap(([name, [files, want]]) => {
-    const { suite, lanes } = decide({ event: "pull_request", files: asFiles(files), jobs: [], tree: small })
+  Object.entries(TABLE).flatMap(([name, [files, want, tree = small]]) => {
+    const { suite, lanes } = decide({ event: "pull_request", files: asFiles(files), jobs: [], tree })
     const got = summary(suite)
     const keys = Object.keys(want)
     const wrong = keys.every((k) => want[k] === got[k]) && keys.length === Object.keys(got).length
     return [
       ...(wrong ? [] : [`${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`]),
       ...(suite.everything === null
-        ? dealtWrong(suite, lanes, small, planTests).map((w) => `${name}: ${w}`)
+        ? dealtWrong(suite, lanes, tree, planTests).map((w) => `${name}: ${w}`)
         : []),
     ]
   })
+
+/**
+ * What is wrong with the documents the script calls copied and unread: each
+ * has to be in the tree, with the sections whose row has its directory's glob
+ * and no other, and no row may reach it by anything closer.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the checkout
+ * @returns {string[]} one line per failure
+ */
+export const copiedFailures = ({ COPIED, matches }, tree) =>
+  Object.entries(COPIED).flatMap(([file, { glob, sections }]) => {
+    const rows = Object.entries({ startup: tree.startup, ...tree.rows })
+    const through = rows.flatMap(([key, row]) =>
+      (row.files ?? []).filter((g) => matches(file, [g])).map((g) => `${key} by ${g}`)
+    )
+    const want = sections.map((key) => `${key} by ${glob}`)
+    return [
+      ...(tree.files.has(file) ? [] : [`${file} is not in the tree`]),
+      ...through.filter((t) => !want.includes(t)).map((t) => `${file} is read: ${t}`),
+      ...want.filter((t) => !through.includes(t)).map((t) => `${file} has no such reader now: ${t}`),
+    ]
+  })
+
+/**
+ * What is wrong with the cost of a section a job takes a check over from: the
+ * job's lane off, the section does the check itself and costs that much more.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const takenBackFailures = ({ costsOf }) => {
+  const tree = { ...small, costs: { ...small.costs, sanitizers: 50 } }
+  const cost = (key, lanes) => costsOf(tree, lanes).ofSection(key)
+  return [
+    ["selfHosting", "bootstrap", TAKEN_BACK.selfHosting.seconds],
+    ["sanitizers", "fuzz", TAKEN_BACK.sanitizers.seconds],
+    ["alpha", "bootstrap", 0],
+  ].flatMap(([key, lane, seconds]) => {
+    const more = cost(key, { [lane]: false }) - cost(key, { [lane]: true })
+    return more === seconds ? [] : [`${key} without ${lane}: ${more} s more, want ${seconds}`]
+  })
+}
 
 /**
  * What is wrong with the lanes that build the compiler: off for a change
@@ -357,6 +556,10 @@ export const laneFailures = ({ decide }) => {
     "src/analysis/bounds.ts": "nish_cmp elision fuzz",
     "runtime/runtime.c": "nish_cmp fuzz",
     "tests/nish-cmp.js": "nish_cmp",
+    "tests/nish-cmp/declared.js": "nish_cmp",
+    "docs/unread.md": "",
+    ".refcache/lib/a.c": "",
+    "rfcs/rfc1.txt": "",
     "scripts/bootstrap.sh": "nish_cmp fuzz bootstrap",
     "tests/nish/cli.ts": "fuzz bootstrap",
     "std/unnamed.ts": "nish_cmp fuzz",
@@ -763,9 +966,12 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
   const cases = Array.from({ length: 9000 }, (_, i) => `a_long_name_of_a_golden_case_${i}`)
   const wide = { ...small, cases: new Set([...cases, "one"]) }
   const { suite, lanes } = ciScope.decide({ ...page, files: asFiles(["tests/cases/one.out"]), tree: wide })
-  const { shards, plan } = ciScope.planTests({ ...suite, cases }, lanes, wide)
+  const { shards, plan, quick } = ciScope.planTests({ ...suite, cases }, lanes, wide)
   if (shards.length !== 9 || !shards.every((n) => plan[`s${n}`].args === `--shard ${n}/9`)) {
     wrong.push(`a plan too long for a job output runs ${shards.length} shards of lists`)
+  }
+  if (quick.join() !== ciScope.QUICK.join()) {
+    wrong.push(`a plan too long for a job output has the quick job run ${quick.join() || "nothing"}`)
   }
   return wrong
 }

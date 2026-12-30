@@ -251,8 +251,11 @@ uint64_t nish_region_lane(void *at);
  * which recycles a task that `finished` there and links one that suspended.
  * `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
- * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
- * a poller the system cannot make or wait on). `nish_async_next`
+ * `nish_async_poll_outcome` reads: -1 pending, else how the wait ended, which
+ * spends the token: 0 failed (a bad descriptor, or a poller the system cannot
+ * make or wait on), 1 ready, 2 its deadline passed first, 3 its task was
+ * cancelled. `nish_async_poll` reads the same token as -1 pending, 1 ready and
+ * 0 for the rest. `nish_async_next`
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,
@@ -262,12 +265,27 @@ uint64_t nish_region_lane(void *at);
  *
  * Cancellation is cooperative. A task's handle (`nish_async_task_id`) is its
  * slot and generation, and `main`'s is 0. `nish_async_cancel` flags a task and
- * fires the waits it is parked on, which then read 0, as does every later wait
+ * ends the waits it is parked on as cancelled, as is every later wait
  * it makes; it answers 1 when it flagged a live task other than `main`.
- * `nish_async_cancelled` answers 1 inside a flagged task, and
+ * `nish_async_cancelled` answers 1 inside a flagged task or lane, and
  * `nish_async_cancel_after` arms a timer that cancels the task in `ms`.
- * `nish_async_wait_fd_within` is `nish_async_wait_fd` that reads 0 when `ms`
- * pass first. */
+ * `nish_async_wait_fd_within` is `nish_async_wait_fd` that times out when
+ * `ms` pass first.
+ *
+ * A `nish_lane` is one call of an `awaitAll` of `Result`s, 16 bytes the caller
+ * keeps in its frame, zeroed before the join's first call starts.
+ * `nish_async_lane_enter` and `nish_async_lane_leave` go around each stretch the
+ * call runs, and `nish_async_lane_cancel` ends the running task's waits made in
+ * that lane or in one inside it, as `nish_async_cancel` ends a task's; every
+ * later wait there, and `nish_async_cancelled`, answers cancelled too. */
+#define NISH_LANE_CANCELLED ((uint64_t)1)
+typedef struct nish_lane {
+  struct nish_lane *parent; /* the lane the join itself runs in, or null */
+  uint64_t flags;           /* NISH_LANE_CANCELLED */
+} nish_lane;
+void nish_async_lane_enter(nish_lane *lane);
+void nish_async_lane_leave(nish_lane *lane);
+void nish_async_lane_cancel(nish_lane *lane);
 void *nish_async_spawn(int32_t kind, uint64_t bytes);
 void *nish_async_enter(void *node);
 void nish_async_leave(void *node, void *prev);
@@ -277,6 +295,7 @@ void nish_async_settle(void *node, void *prev, int32_t finished);
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir);
 uint64_t nish_async_sleep(int32_t ms);
 int32_t nish_async_poll(uint64_t token);
+int32_t nish_async_poll_outcome(uint64_t token);
 void *nish_async_next(void);
 void *nish_async_copy_str(const void *s);
 int32_t nish_async_stat(int32_t which);

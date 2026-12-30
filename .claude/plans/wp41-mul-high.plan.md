@@ -44,19 +44,19 @@ stages:
     todos:
       - id: poly-baseline
         content: Measure ChaCha20-Poly1305 seal and open natively and on wasm32 at the base SHA, with the noise band of a byte-identical copy — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-block
         content: Write the 44-bit and the full 64-bit radix Poly1305 block and finalize in std/crypto/chacha20poly1305.ts on mulHigh, measure both and keep the faster one that clears the bar, selected by mulHighIsNative — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-ct
         content: Point the chacha20poly1305 constant-time disassembly fixture at the new block function and confirm tests/ct-asm.js reads it as constant time — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-tests
         content: Run the RFC 8439 vectors and the existing AEAD tests on both block functions natively, on wasm32 and under Node — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-docs
         content: Record the measurement in docs/BENCHMARKS.md, docs/crypto-performance.md and the Poly1305 note in docs/wp38-simd.md, update crypto-aead.md, crypto-chacha20-hw.md and the S3 state in docs/wp41-mul-high.md — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
   - id: wasm-mul-high-lowering
     title: WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
     goal: The wasm32 lowering of mulHigh in src/codegen/builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808

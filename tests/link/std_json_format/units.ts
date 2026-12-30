@@ -101,7 +101,16 @@ export const jftUnits = (t: Suite): void => {
   t.eqBool("hostname: an A-label of one digit after ASCII", isHostname("xn--ab-c"), false);
   t.eqBool("hostname: a label after an A-label", isHostname("xn--9n2bp8q.a-b"), true);
   t.eqBool("hostname: the Punycode is not decoded", isHostname("xn--a1"), true);
+  t.eqBool("hostname: the dotted-decimal form", isHostname("1.2.3.4"), false);
+  t.eqBool("hostname: a last label of digits", isHostname("a.1"), false);
+  t.eqBool("hostname: digits alone", isHostname("123"), false);
+  t.eqBool("hostname: a first label of digits", isHostname("411.example"), true);
+  t.eqBool("hostname: a last label that ends with a digit", isHostname("example9"), true);
+  t.eqBool("hostname: a last label that starts with a digit", isHostname("a.1b"), true);
+  t.eqBool("hostname: an A-label last", isHostname("example.xn--9n2bp8q"), true);
   t.eqBool("email: a domain with a reserved label", isEmail("joe@ab--cd.com"), false);
+  t.eqBool("email: a domain in the dotted-decimal form", isEmail("joe@1.2.3.4"), true);
+  t.eqBool("email: a domain whose last label is digits", isEmail("joe@a.1"), true);
 
   t.eqBool("ipv4: 255", isIpv4("255.255.255.255"), true);
   t.eqBool("ipv4: 256", isIpv4("256.0.0.1"), false);

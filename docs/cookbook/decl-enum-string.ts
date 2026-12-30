@@ -12,7 +12,7 @@ const rank = (r: Role): i32 => {
   }
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const r: Role = Role.Guest
   console.log(`${String(r)} ${rank(r)}`)
   return 0

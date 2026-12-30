@@ -17,7 +17,7 @@ import { JSON_VALUE_MAX_VALUES, JsonDocument } from "nish/json-value"
 const MEMBERS: i32 = 100
 const ELEMENTS: i32 = 10
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error("usage: builders <iterations>")
     return 2
