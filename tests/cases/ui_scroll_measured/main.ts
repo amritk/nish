@@ -25,7 +25,10 @@ const higher = (by: i32): void => {
 }
 
 // 20, 30, 40, 50, 60 and again from 20: 40 on average.
-const high = (i: i32): i32 => (i >= 0 ? 20 + (i % 5) * 10 : 0)
+const LOW: i32 = 20
+const ODD: i32 = 101
+
+const high = (i: i32): i32 => (i >= 0 ? LOW + (i % 5) * 10 : 0)
 
 const height = (row: Row): i32 => {
   const more: i32 = MORE[0]?.get() ?? 0
@@ -33,21 +36,15 @@ const height = (row: Row): i32 => {
   return more >= 0 && more < 1000 && i >= 0 && i < 1000 ? i + more : 0
 }
 
-// Scrolls while a frame is laid out, before the list hears of it.
-class Jump {
-  to: f64 = -1
-  y: Signal<f64> | null = null
-}
+// Where to scroll while a frame is laid out, before the list hears of it, or 0.
+const TO = new Array<f64>(1)
+const Y = new Array<Signal<f64> | null>(1)
 
-const JUMPS = new Array<Store<Jump> | null>(1)
-
-const updateJumps = (_rt: Rt, n: i32): boolean => JUMPS[0]?.update(n) ?? false
-
-const jump = (j: Jump): void => {
-  const y = j.y
-  if (j.to >= 0 && y !== null) {
-    y.set(j.to)
-    j.to = -1
+const jump = (_row: Row): void => {
+  const y = Y[0]
+  if (TO[0] > 0 && y !== null) {
+    y.set(TO[0])
+    TO[0] = 0
   }
 }
 
@@ -66,22 +63,20 @@ class Page {
   readonly input: Input
   readonly count: Signal<i32>
   readonly list: VirtualList
-  readonly jump: Jump = new Jump()
 
   constructor(items: i32, estimate: i32) {
     const rt = new Rt()
-    ROWS[0] = new Store<Row>(rt, rt.addStore(updateRows))
+    const rows = new Store<Row>(rt, rt.addStore(updateRows))
+    ROWS[0] = rows
     MORE[0] = signal(rt, toI32(0))
     const ui = makeUi(rt)
     ui.viewport(200, 600, 1)
     this.rt = rt
     this.ui = ui
     this.count = signal(rt, items)
-    const early = new Store<Jump>(rt, rt.addStore(updateJumps))
-    JUMPS[0] = early
-    ui.dirty.afterLayout(early.handler(this.jump, jump))
+    ui.dirty.afterLayout(rows.handler(new Row(ui), jump))
     this.list = measuredList(ui, this.count, estimate, buildRow)
-    this.jump.y = this.list.scroll.y
+    Y[0] = this.list.scroll.y
     this.list.view.height(100)
     this.input = new Input(ui)
     this.input.move(10, 10)
@@ -246,7 +241,7 @@ const resizes = (t: Suite): void => {
   t.ok('a list whose items were all seen is as high as they are', list.scroll.endY() === 1500)
   let isRight = true
   for (let i: i32 = 0; i < 60; i++) {
-    const room = 100 + ((i * 70) % 300)
+    const room = ((i * 70) % 300) + 100
     list.view.height(room)
     p.to(i % 7 === 0 ? HUGE : toF64((i * 370) % 1600))
     isRight = isRight && isFilled(p) && list.scroll.endY() === 1600 - toF64(room)
@@ -256,8 +251,8 @@ const resizes = (t: Suite): void => {
   isRight = true
   for (let i: i32 = 0; i < 40; i++) {
     p.to(toF64((i * 370) % 900))
-    list.view.height(101 - (i % 2))
-    p.jump.to = 1390 - toF64(i)
+    list.view.height(ODD - (i % 2))
+    TO[0] = 1390 - toF64(i)
     p.ui.dirty.frame()
     isRight = isRight && isFilled(p) && list.scroll.y.peek() === 1390 - toF64(i)
   }

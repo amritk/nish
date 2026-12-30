@@ -346,7 +346,7 @@ const uiTokensProgramChecks = () => {
 export const uiProgramsSections = () => {
   // --- WP92 S3, S4 and S6 to S9: std/ui/node, dirty, app, layout, paint, atlas, text, events, focus and controls, std/font and std/png ---
   // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_editor_*/`, `ui_input_*/`, `ui_layout_*/`,
-  // `ui_paint_*/`, `ui_scenario_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
+  // `ui_paint_*/`, `ui_scenario_*/`, `ui_scroll_*/`, `ui_text_*/`, `font_*/` and `png_*/` is one program, a directory
   // because it imports `nish/ui/node`, `nish/font/ttf` or `nish/png`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is. It
@@ -357,13 +357,14 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|text|tokens)|font|png)_/.test(name) &&
-          fs.existsSync(path.join(casesDir, name, "main.ts"))
+          /^(ui_(app|atlas|bind|editor|input|layout|paint|scenario|scroll|text|tokens)|font|png)_/.test(
+            name
+          ) && fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
     if (
       !only ||
-      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ ui_tokens_ font_ png_".includes(
+      "ui_app_ ui_atlas_ ui_bind_ ui_editor_ ui_input_ ui_layout_ ui_paint_ ui_scenario_ ui_scroll_ ui_text_ ui_tokens_ font_ png_".includes(
         only
       )
     ) {
