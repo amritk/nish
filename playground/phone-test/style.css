@@ -46,6 +46,9 @@ body {
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
+  /* Ending a glide hides the overflow for a few frames. Where the scrollbar takes
+     room, the canvas would change its width with it, and wrap the text again. */
+  scrollbar-gutter: stable;
 }
 
 /* As tall as the scroller, so that the spacer under it is as tall as the way the

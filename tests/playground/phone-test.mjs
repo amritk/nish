@@ -87,6 +87,7 @@ const N = {
   narrow: "the text keeps its place while less than the cursor's row is in sight",
   movedPicture: "a scroll paints only what came in at the edge, and shows what painting it all would",
   placed: "a place chosen in sight while the text glides ends the glide",
+  gutter: "with a scrollbar that takes room, ending a glide leaves the canvas its width",
   quick: "two taps inside one frame are two taps, and two fingers inside one are none",
   notTaps: "two fingers, quick drags and a touch on gliding text do not open the keyboard",
   canvasFocus: "the canvas cannot take the focus from the box",
@@ -2427,6 +2428,44 @@ const browserChecks = async (record, browser, url, head) => {
   await fast.context.close()
 }
 
+/** The page in a desktop's browser, whose scrollbar takes room beside the text. */
+const scrollbarCheck = async (record, browser, url) => {
+  const context = await browser.newContext({ viewport: { width: 900, height: 800 } })
+  const page = await context.newPage()
+  await page.addInitScript(pageKit)
+  await page.goto(`${url}phone-test/`, { timeout: 30000 })
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true", null, { timeout: 30000 })
+  const got = await page.evaluate(async (text) => {
+    const { kit, phoneTest } = globalThis
+    const scroller = document.getElementById("scroller")
+    const canvas = document.getElementById("text")
+    kit.open(text)
+    await kit.rest(300)
+    const width = canvas.width
+    const room = scroller.offsetWidth - scroller.clientWidth
+    // The scroll of a wheel or of the bar, still going when the place is chosen.
+    for (let i = 0; i < 10; i++) {
+      scroller.scrollTop += 15
+      await kit.nextFrame()
+    }
+    const widths = new Set()
+    const hid = []
+    phoneTest.module.chooseRange(0, 0)
+    for (let i = 0; i < 15; i++) {
+      await kit.nextFrame()
+      widths.add(canvas.width)
+      hid.push(getComputedStyle(scroller).overflowY === "hidden")
+    }
+    return { room, width, widths: [...widths], hid: hid.includes(true), top: scroller.scrollTop }
+  }, `|${"some words\n".repeat(200)}`)
+  compare(record, N.gutter, [
+    ["the scrollbar takes room", got.room > 0, true],
+    ["the glide was ended", [got.hid, got.top], [true, 0]],
+    ["the canvas's widths", got.widths, [got.width]],
+  ])
+  await context.close()
+}
+
 /** The commit the page should name, as playground/build.mjs finds it. */
 const commitOf = (cwd) => {
   const git = spawnSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8", timeout: 10000 })
@@ -2469,6 +2508,10 @@ const run = async (builder, dist) => {
     const { chromium } = createRequire(path.join(path.dirname(builder), "package.json"))("playwright")
     browser = await chromium.launch({ args: WEBGPU_FLAGS })
     await browserChecks(record, browser, url, commitOf(path.dirname(builder)))
+    await browser.close()
+    // Playwright hides every scrollbar unless it is told not to.
+    browser = await chromium.launch({ args: WEBGPU_FLAGS, ignoreDefaultArgs: ["--hide-scrollbars"] })
+    await scrollbarCheck(record, browser, url)
   } catch (error) {
     record("the phone test's checks run", false, error.stack ?? error)
   } finally {
