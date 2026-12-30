@@ -89,8 +89,7 @@ const nested = (base: string, slash: string, names: readonly string[]): string[]
  *
  * | `system` | The save's folder |
  * | --- | --- |
- * | `"linux"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
- * | `"android"` | as on Linux |
+ * | `"linux"`, `"android"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
  * | `"darwin"` | `$HOME/Library/Application Support/nish/<name>` |
  * | `"win32"` | `%APPDATA%\nish\<name>` |
  *
@@ -116,14 +115,13 @@ export const saveFolders = (
   if (system === "win32") {
     return appData !== null && isWindowsAbsolute(appData) ? nested(appData, "\\", ["nish", name]) : []
   }
-  const xdg: boolean = system === "linux" || system === "android"
-  if (xdg && dataHome !== null && dataHome.startsWith("/")) {
+  if ((system === "linux" || system === "android") && dataHome !== null && dataHome.startsWith("/")) {
     return nested(dataHome, "/", ["nish", name])
   }
   if (home === null || !home.startsWith("/")) {
     return []
   }
-  if (xdg) {
+  if (system === "linux" || system === "android") {
     return nested(home, "/", [".local", "share", "nish", name])
   }
   return system === "darwin" ? nested(home, "/", ["Library", "Application Support", "nish", name]) : []

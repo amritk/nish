@@ -58,8 +58,7 @@ are not among them, and `nish/host/save` does not make those.
 
 | `system` | The save's folder |
 | --- | --- |
-| `"linux"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
-| `"android"` | as on Linux |
+| `"linux"`, `"android"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
 | `"darwin"` | `$HOME/Library/Application Support/nish/<name>` |
 | `"win32"` | `%APPDATA%\nish\<name>` |
 
