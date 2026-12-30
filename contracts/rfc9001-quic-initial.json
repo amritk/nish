@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/quic-packet — QUIC key update, sealing and Retry integrity",
     "main": "rfc9001-quic-initial",
-    "sha256": "80a2d7b3d7ded7257a85538ba6e607459039797f6f4bfedb8b2c5371d99597d8"
+    "sha256": "6139a085601ba1a64d8053a8c9b33d9fcc2843026b99be01b731dece6356e6c8"
   },
   "sources": [
     {
@@ -696,6 +696,37 @@
       ],
       "expect": {
         "hex": "f00000000114000102030405060708090a0b0c0d0e0f1011121314202122232425262728292a2b2c2d2e2f30313233404142434445464748494a4b4c4d4e4f50515253545556575e1ad98c4c873e5c71dfa50ac0ca74d9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RETRY-SCID-0",
+      "title": "a zero-length Source Connection ID",
+      "covers": ["R-RETRY", "R-UNUSED", "R-TAG", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py retry f067a5502a4262b5 \"\" 746f6b656e 8394c8f03e515708 15"
+      },
+      "section": "9",
+      "call": "quicRetryPacket",
+      "args": [
+        {
+          "hex": "f067a5502a4262b5"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "hex": "746f6b656e"
+        },
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "int": 15
+        }
+      ],
+      "expect": {
+        "hex": "ff0000000108f067a5502a4262b500746f6b656e26ae0e9124b3b7509ba2b3302bd08ebc"
       }
     },
     {
@@ -1551,6 +1582,52 @@
     },
     {
       "kind": "vector",
+      "id": "SEAL-LONG-256",
+      "title": "a Length over 255, whose two bytes both count",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-LONG-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b541121234 4660 01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b541121234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "expect": {
+        "hex": "ea000000010008f067a5502a4262b54112b6f5a260a22b38b3bf498f0430f5dc09e796a5129cd630fc074b350b5d12d2051821f8f7a20c3f490a96fed45ad5f444a7fce215f598f61011de4b176754857cd96a3e7730aad8e400c9b9a6c3736c49a98454787ca4ae8fb94236909ae53b2059f88ae610489d5c695cb94166abc39797d8c82e8ecd771422ccb176d1ad09dbf7803657c60ce724357471c4a2473bf170a0510209a1af523b5700b509cb645d26e66459170bd6bda4676844e0ff5bc24a0d5e350d142d90956e1f617be601b3ad6d95fc0236a0b3b46deb31f35955a85c85935058ffe7d8c42d10d228d6357763068be3df203ee0052f7c80b2e8fe366606b4721a39eae816a833998d1de5d9450b380350a0b66afbd86895e1dd4ebc0270"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "SEAL-PN-1",
       "title": "a packet number of one byte, with the least payload it allows",
       "covers": [
@@ -1639,6 +1716,52 @@
       ],
       "expect": {
         "hex": "5e37a63a1e5ad160a95127fb6300980f545f545bfc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-0",
+      "title": "packet number 0, the first of every packet number space",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-SHORT-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4000 0 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "hex": "417242125144a6e3567b6b9f34dd4624ca27936dae"
       }
     },
     {
@@ -1874,6 +1997,80 @@
     },
     {
       "kind": "vector",
+      "id": "SEAL-PN-HIGH-BYTE",
+      "title": "a header whose packet number differs in its first byte is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4201bff4 654360564 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4201bff4"
+        },
+        {
+          "int": 654360564
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-MIDDLE-BYTE",
+      "title": "a header whose packet number differs in its second byte is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bef4 654360564 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4200bef4"
+        },
+        {
+          "int": 654360564
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
       "id": "SEAL-NO-HEADER",
       "title": "an empty header is refused",
       "covers": ["R-WRONG-SEAL"],
@@ -2051,6 +2248,80 @@
         },
         {
           "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LENGTH-RUNS-ON",
+      "title": "a Length that would count the rest only by running on into the packet number",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b580000014 20 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b580000014"
+        },
+        {
+          "int": 20
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LONG-NO-LENGTH",
+      "title": "a long header with no room for a Length",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 c007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "c007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
         }
       ],
       "expect": {
@@ -2580,6 +2851,328 @@
     {
       "name": "quicOpenPacket",
       "reason": "the opening side, which answers through a class; held to Appendix A by tests/link/net_quic_packet"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 171,
+      "reason": "Equivalent: every reader compares an error with the constant itself, so its value shows nowhere in these answers."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 227,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 229,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 231,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 241,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 246,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 248,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 255,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 260,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 262,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 264,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 266,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 268,
+      "reason": "Equivalent: quicParseHeaderInto sets the field before anything reads it, and quicParseHeader is the only maker of the header a row verifies."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 290,
+      "reason": "Equivalent: the constructor sets the field before anything reads it."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 388,
+      "reason": "Equivalent: either branch gives the same zeroed bytes for a size up to 65,535, and a larger packet does not fit a UDP datagram."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 392,
+      "reason": "The loop runs only for a packet over 65,535 bytes, which does not fit a UDP datagram."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 393,
+      "reason": "The loop runs only for a packet over 65,535 bytes, which does not fit a UDP datagram."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 403,
+      "reason": "Equivalent: the mask is exactly 5 bytes and k is 0 to 4, so the guard never fails."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 412,
+      "reason": "Equivalent: every caller here passes a range inside bytes, and an empty range gives an empty array either way."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 570,
+      "reason": "Equivalent: a long header's two bytes before the packet number end inside the packet, so only a start of 0 or -1 meets the bounds: a header that short reads as -1 either way, since its first byte asks for 4 bytes or more."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 571,
+      "reason": "Equivalent: the caller compares the answer with the packet number, payload and tag length, which is 20 or more, so -2, -1 and 0 all refuse."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 575,
+      "reason": "Equivalent: the caller compares the answer with the packet number, payload and tag length, which is 20 or more, so -2, -1 and 0 all refuse."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 580,
+      "reason": "Equivalent: the window is two bytes, so the loop reads one byte at most, and it stops inside bytes."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 667,
+      "reason": "Equivalent: an empty range answers an empty array on either path, and every other range here starts past 0 and ends inside bytes."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 690,
+      "reason": "Equivalent: every offset written is inside the buffer, which quicRetryPacket sizes to the prefix."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 712,
+      "reason": "Equivalent: quicRetryPacket passes offset 0 and array lengths, and has refused an ID over 20 bytes already."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 713,
+      "reason": "Never reached: quicRetryPacket refuses a long ID first and sizes the buffer to the prefix, and it reads no answer here."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 715,
+      "reason": "Equivalent: quicRetryPacket sizes the buffer to exactly this prefix, so the room is always there."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 716,
+      "reason": "Never reached: quicRetryPacket refuses a long ID first and sizes the buffer to the prefix, and it reads no answer here."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 722,
+      "reason": "Equivalent: version 1's upper three bytes are 0, and the buffer starts zeroed."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 723,
+      "reason": "Equivalent: version 1's upper three bytes are 0, and the buffer starts zeroed."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 724,
+      "reason": "Equivalent: version 1's upper three bytes are 0, and the buffer starts zeroed."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 730,
+      "reason": "Equivalent: quicRetryPacket does not read the offset answered."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1261,
+      "reason": "Only AEAD_AES_128_GCM keys read this length, and tests/link/net_quic_packet reaches it with expanded AES keys, which a row cannot write."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1318,
+      "reason": "Equivalent: an AEAD with no key length holds no expanded keys, so line 1325 refuses it."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1319,
+      "reason": "Equivalent: chacha20Poly1305Seal refuses a key that is not 32 bytes, and line 1325 refuses AES keys that are not expanded."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1320,
+      "reason": "Equivalent: chacha20HeaderMask refuses a key that is not 32 bytes, and line 1325 refuses AES keys that are not expanded."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1325,
+      "reason": "The mutants differ only for expanded AES keys, which a row cannot write; tests/link/net_quic_packet seals Appendices A.2 and A.3 with them."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1809,
+      "reason": "Equivalent: quicPacketKeysUsable has fixed the IV at 12 bytes, so the guard never fails."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1822,
+      "reason": "The branch above it is the only one a row reaches: tests/link/net_quic_packet reaches it with expanded AES keys, which a row cannot write."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1834,
+      "reason": "The branch above it is the only one a row reaches: tests/link/net_quic_packet reaches it with expanded AES keys, which a row cannot write."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1880,
+      "reason": "Equivalent: quicSealPacket passes a start of 0."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1881,
+      "reason": "Equivalent: quicSealPacket passes a start of 0 and a buffer that holds at least the tag."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1882,
+      "reason": "Equivalent: the packet number offset is under 1 for a header of 0 or 1 bytes, which the next check refuses."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1883,
+      "reason": "Equivalent: quicSealPacket passes an array length, which is never negative."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1884,
+      "reason": "Equivalent: quicSealPacket sizes the buffer to exactly this sum."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1886,
+      "reason": "Equivalent: quicSealPacket tests the answer only for being negative."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1899,
+      "reason": "Equivalent: a payload that short leaves under 16 bytes to sample, and chacha20HeaderMask refuses the sample."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1903,
+      "reason": "Equivalent: quicSealPacket tests the answer only for being negative."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1908,
+      "reason": "Equivalent: a packet number starts at offset 1 or later and ends inside the buffer, so the guard never fails."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1909,
+      "reason": "Equivalent: quicSealPacket tests the answer only for being negative."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1918,
+      "reason": "Equivalent: quicSealPacket tests the answer only for being negative."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1922,
+      "reason": "Equivalent: the arena changes when memory is freed, not the answer."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1933,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/quic.js pins quicSealInPlace's 13 wipes under -O2."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1935,
+      "reason": "Never reached with an answer that tells them apart: quicSealPacket tests only for a negative, and by here the keys and the sample are ones the AEAD and the mask accept."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1944,
+      "reason": "Never reached with an answer that tells them apart: quicSealPacket tests only for a negative, and by here the keys and the sample are ones the AEAD and the mask accept."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1948,
+      "reason": "Equivalent: the mask is exactly 5 bytes, start is 0, and the buffer is not empty, so every operand is true."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1949,
+      "reason": "Equivalent: the mask is exactly 5 bytes, start is 0, and the buffer is not empty, so every operand is true."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1953,
+      "reason": "Equivalent: a packet number starts at offset 1 or later and ends inside the buffer, so the guard never fails."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1958,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/quic.js pins quicSealInPlace's 13 wipes under -O2."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1960,
+      "reason": "Never reached: line 1948 is always true."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1998,
+      "reason": "Only a packet of 2^31 - 1 bytes differs, which does not fit a UDP datagram."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 2005,
+      "reason": "Equivalent: quicSealInPlace answers the packet length, 20 or more, or a negative, and never 0."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 2328,
+      "reason": "Equivalent: a header with an error or of another type holds an empty retryTag, which no 16-byte tag equals."
     }
   ]
 }
