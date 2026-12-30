@@ -149,6 +149,10 @@ export const main = (): i32 => {
 };
 ```
 
+A number or `[]` written in the literal takes its field's type, so
+`{ volume: 1 }` fills an `f64` field and `{ marks: [] }` an array one. Nothing is converted: `2.5` for
+an `i32` field is refused.
+
 Behaviour that belongs to an interface is a top-level function that takes
 it, as `corner` does here, or a [method signature](#method-signatures) its
 classes define. An object literal has fields only: no methods and no computed
