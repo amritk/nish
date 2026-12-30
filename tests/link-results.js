@@ -213,7 +213,7 @@ export const machineIdentity = () => {
 
 /**
  * What answers for a program's key from the file `--link-keys` names, which the
- * comparison with the base wrote (`mergeKeys` in tests/output-key.js), so
+ * comparison with the base wrote (`compareKeys` in tests/output-key.js), so
  * that a shard compiles nothing for a key. A program the file does not name,
  * or a file that cannot be read, gives no key, and the program runs.
  *

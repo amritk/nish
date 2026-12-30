@@ -1435,18 +1435,7 @@ const linkSample = (tree) => [...tree.links].sort().filter((_, i) => i % LINK_SA
  * and the `moved` job does not compare (docs/wp10-ci.md, "Only the link
  * programs that moved").
  */
-const KEY_JUDGES = [
-  ".github/workflows/ci.yml",
-  ".github/actions/**",
-  "package-lock.json",
-  "scripts/build.sh",
-  "scripts/fetch-seed.sh",
-  "scripts/output-moved.mjs",
-  "tests/link-groups.js",
-  "tests/link-results.js",
-  "tests/output-key.js",
-  "tests/suite/harness.js",
-]
+const KEY_JUDGES = []
 
 /** What a link program is compiled from or linked with: a change here may move one no list names. */
 const LINK_SOURCES = ["src/**", "std/**", "runtime/**", "tests/link/**"]

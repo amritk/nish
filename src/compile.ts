@@ -1,3 +1,4 @@
+// measuring the moved job, reverted before landing
 // `compile <entry.ts> [flags]`: stage1's compiler driver
 // (docs/wp14-selfhost.md milestones S4 and S5).
 //
