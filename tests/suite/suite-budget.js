@@ -450,6 +450,25 @@ const wiredChecks = (costs, runner) => {
       outside.status === 0 && /^NOTE {2}section reads: stdFsm read std\//m.test(outside.stdout),
       outside.shown
     )
+    // The rows are recorded on Linux, and on a CI mac something else read nearly all of std/ (#4544).
+    const mac = 'Object.defineProperty(process, "platform", { value: "darwin" })'
+    const elsewhere = suiteRun(["--sections", "stdFsm"], [], {
+      bin,
+      seed,
+      env: {
+        STD_READS_UNLISTED: "stdFsm",
+        NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(mac)}`,
+      },
+    })
+    check(
+      "section-reads: a run in CI on another system than Linux is not held to the rows, and says so in one line",
+      elsewhere.status === 0 &&
+        isDeepStrictEqual(
+          elsewhere.stdout.match(/^.*section reads: .*$/gm)?.map((line) => line.slice(0, 48)),
+          ["NOTE  section reads: not checked here, only on L"]
+        ),
+      elsewhere.shown
+    )
   }
 
   const counted = "PASS  security-counts: every"
