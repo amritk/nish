@@ -17,6 +17,7 @@ const JUDGES = [
   ...[".github/workflows/ci.yml", ".github/actions/apt-install/action.yml", "package-lock.json"],
   ...["scripts/build.sh", "scripts/fetch-seed.sh", "scripts/output-moved.mjs", "tests/link-groups.js"],
   ...["tests/link-results.js", "tests/output-key.js", "tests/suite/harness.js"],
+  "tests/suite/link-groups.js",
 ]
 
 const asFiles = (names) => names.map((name) => ({ path: name, status: "modified" }))
@@ -307,12 +308,16 @@ export const commandFailures = (ciScope, script, tree) => {
     }
     // The first name in order is one of the sample's, whatever moved.
     const least = [...tree.links].sort()[0]
-    const sampled = run(JSON.stringify({ programs: 9, moved: [], keys: {} }), {
+    const sampled = run(JSON.stringify({ programs: tree.links.size, moved: [], keys: {} }), {
       SCOPE: JSON.stringify({ ...scope, sample: "true" }),
     })
     const extra = Math.ceil(tree.links.size / 10)
     if (!sampled.summary.includes(`${extra} more run as the sample a change to tests/suite/link.js takes`)) {
       wrong.push(`with a sample the summary says ${sampled.summary}`)
+    }
+    const left = `${tree.links.size - extra} skipped because their key is the base's`
+    if (!sampled.summary.includes(left)) {
+      wrong.push(`with a sample the summary says ${sampled.summary}, not ${left}`)
     }
     if (!fs.readFileSync(path.join(dir, "links-2.txt"), "utf8").split("\n").includes(least)) {
       wrong.push(`${least} is not dealt as part of the sample`)

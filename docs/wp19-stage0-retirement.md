@@ -25,10 +25,10 @@ hold the rules for the one compiler that is left.
 | The seed that builds `src/` | The last released `nish`, which `scripts/fetch-seed.sh` puts in `build/seed/`. `NISH_BOOTSTRAP=<path>` names another binary (G3). The policy is that 0.N is built by the last patch release of 0.(N−1) (G4) |
 | The permanent Nish-0 freeze | The rolling freeze: a construct added in 0.N reaches `src/` in 0.(N+1). CI's `seeds` and `bootstrap` jobs check it (G3) |
 | `IR(stage0, src/) == IR(stage1, src/)` in `tests/self/bootstrap.js` | `IR(stage1) == IR(stage2)` and stage3 == stage2, built from the seed. Diverse double-compiling continues from the `ddc-0.6.0` root: `rebuild.yml` builds every release since with `scripts/ddc-chain.sh` each month and compares the end with the latest published compiler ([supply-chain.md](security/supply-chain.md), SC-29). The `ddc-*` tags record where stage0 last held (G6) |
-| `ir_oracle.js`, `interop_oracle.js` | `tests/nish-cmp.js`, the last release against HEAD over the corpus, byte for byte (G2.1). It is `ci.yml`'s `nish-cmp` job, gated by `cmpSince` in `.github/seed-targets.json`. The `tests/cases/*.ll` goldens also cover this |
+| `ir_oracle.js`, `interop_oracle.js` | `tests/nish-cmp.js`, a reference compiler against HEAD over the corpus, byte for byte (G2.1): the last release, or on a pull request its base commit ([wp10-ci.md](wp10-ci.md#what-a-pull-request-is-compared-with)). It is `ci.yml`'s `nish-cmp` job, gated by `cmpSince` in `.github/seed-targets.json`. The `tests/cases/*.ll` goldens also cover this |
 | `types_oracle.js`, `diagnostics_oracle.js`, `symbols_oracle.js`, `checked_oracle.js` | Checked-in goldens in `tests/self/goldens/`, written while both compilers agreed and compared by `tests/self/goldens.js` (G2.4) |
 | The stage0 half of `support-oracle.js` | `tests/self/goldens/support.txt` |
-| `fuzz.js --stage1` (stage0 against stage1) | `fuzz.js --stage1` (the seed release against HEAD, G2.2) |
+| `fuzz.js --stage1` (stage0 against stage1) | `fuzz.js --stage1` (the seed release against HEAD, or on a pull request its base commit, G2.2) |
 | The WP13 rewriter's reference JavaScript | Frozen in `tests/differential/goldens/rewrites.txt`, with `unfrozen.txt` naming the programs that have no frozen rewrite (§6 item 6) |
 | The compiler behind `tests/run.js` | A stage1 that the seed builds at the start of `npm test` |
 | The generated diagnostic-code registry | `src/diagnostics/codes.ts`, kept by hand. `scripts/gen-diagnostic-codes.mjs --check` validates its format and uniqueness |

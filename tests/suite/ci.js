@@ -42,6 +42,7 @@ import {
   require,
   root,
   runLinkProgram,
+  runsEveryCase,
   sectionShard,
   selectedCases,
   selects,
@@ -368,7 +369,8 @@ export const ciScopeSections = async () => {
    * `if (!picks("<key>")) { return }`. Three kinds of statement ask for none:
    * one that reports the cases and programs `--cases` and `--links` name
    * (`reportCase`, which `checksIn` does not count), one whose `if` holds only
-   * when `EXACT === null`, and one that ends the run when its check fails
+   * when `EXACT === null`, or when `EVERY_CASE_RUNS` for a check on the whole
+   * corpus, and one that ends the run when its check fails
    * (`summarise()` last in its `if`), since every section needs what it checks.
    * Every key has one place, or, when it is dealt, as many `if`s as ask for it.
    */
@@ -422,7 +424,7 @@ export const ciScopeSections = async () => {
       if (
         asked.size === 0 &&
         !isDeclaration(statement) &&
-        !plain.includes("EXACT === null") &&
+        !plain.some((text) => text === "EXACT === null" || text === "EVERY_CASE_RUNS") &&
         !endsRun(statement) &&
         checksIn(statement).length > 0
       ) {
@@ -678,6 +680,7 @@ export const ciScopeSections = async () => {
         ["a group that leaves", group(`${leaves}const a = 1\n${checksD}if (a) { ${checksD}}\n`)],
         ["a statement that checks nothing", `${keyed}if (wanted) { prepare() }\n`],
         ["a section of every run but an exact one", `${keyed}if (EXACT === null) { ${checksD}}\n`],
+        ["a check on the whole corpus", `${keyed}if (all && EVERY_CASE_RUNS) { ${checksD}}\n`],
         ["a dealt section of two ifs", keyed.replace("picks", "dealtHere").repeat(2)],
         ["a check that ends the run", `${keyed}if (!check("built", true)) { summarise() }\n`],
         ["the golden run", `${keyed}for (const run of runs) { reportCase(run) }\n`],
@@ -724,6 +727,20 @@ export const ciScopeSections = async () => {
         `the suite's keys: ${sound.length} sound files have no problem and each of ${wrong.length + 1} unsound ones does`,
         misread.length === 0,
         misread.join("\n")
+      )
+    }
+    // The full suite is dealt as exact lists too, and one of its items names every
+    // case: the floor on what the panic oracle read is owed there, and by no other list.
+    {
+      const known = { sections: [], links: [], cases }
+      const owes = (names) => runsEveryCase(exactLists(["--cases", names.join(",")], known).exact)
+      const got = [runsEveryCase(null), owes(cases), owes(cases.slice(1))]
+      const caseSuite = fs.readFileSync(path.join(root, "tests", "suite", "cases.js"), "utf8")
+      check(
+        "the suite's exact lists: the oracle's floor holds in a run of every case, however it was dealt",
+        got.join() === "true,true,false" &&
+          /if \(only === undefined && EVERY_CASE_RUNS\) \{\n\s+const read = caseRuns\./.test(caseSuite),
+        `not exact, every case and all but one: ${got.join()}`
       )
     }
     // The exact lists take whole names, and never select nothing.
@@ -1901,12 +1918,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         Object.keys(everyOutput).map((k) => [`${k} off`, { ...everyOutput, [k]: offValue(k) }])
       ),
     }
+    // windows-native runs what a shard linked, so it follows a `test` that did
+    // not run. `scope` never selects it without the shards, and `unselected`
+    // does not excuse it: the gate stays red on that pair.
+    const followsTest = ["windows-native"]
+    const withFollowers = (jobs) =>
+      [...new Set([...jobs, ...(jobs.includes("test") ? followsTest : [])])].sort().join(" ")
     const ifMisses = Object.entries(outputSets)
-      .map(([name, out]) => [name, skippedBy(out), [...new Set(ciScope.unselected(out))].sort().join(" ")])
+      .map(([name, out]) => [name, skippedBy(out), withFollowers(ciScope.unselected(out))])
       .filter(([, got, want]) => got !== want)
     check(
-      "ci.yml: every job but lint, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
+      "ci.yml: every job but lint, runtime-net and the gate skips by its own if: exactly when scope did not select it, windows-native also when test did not run, and a missing output runs it",
       ifMisses.length === 0 &&
+        !ciScope.unselected(outputSets["shards off"]).includes("windows-native") &&
         skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
         scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
         !ciJob(ciYmlText, "lint").includes("needs.scope"),
@@ -1918,30 +1942,42 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     )
     // The quick job stands before the shards and nish-cmp and before no other
     // job: they start when it passed or had nothing to run, and only then.
+    // windows-native does not wait for it, and is skipped with the shards.
     const quickFirst = ["nish-cmp", "test"]
     const waits = scopedJobs.filter((j) => jobHead(j).needs.includes("quick")).sort()
     const afterQuick = Object.fromEntries(
       ["success", "skipped", "failure", "cancelled"].map((r) => [r, skippedBy(everyOutput, { quick: r })])
     )
     const afterScope = skippedBy(everyOutput, { scope: "failure" }).split(" ")
+    const redQuick = ciScope.gate(
+      Object.fromEntries([
+        ["scope", { result: "success", outputs: everyOutput }],
+        ["quick", { result: "failure" }],
+        ...withFollowers(quickFirst)
+          .split(" ")
+          .map((j) => [j, { result: "skipped" }]),
+      ]),
+      []
+    )
     check(
-      "ci.yml: test and nish-cmp, and no other job, wait for quick: they run when it succeeded or was skipped, and not when it or scope failed or was cancelled",
+      "ci.yml: test and nish-cmp, and no other job, wait for quick: they run when it succeeded or was skipped, and not when it or scope failed or was cancelled; windows-native is skipped with test, and the gate reports all four",
       waits.join() === quickFirst.join() &&
         afterQuick.success === "" &&
         afterQuick.skipped === "" &&
-        afterQuick.failure === quickFirst.join(" ") &&
-        afterQuick.cancelled === quickFirst.join(" ") &&
-        quickFirst.every((j) => afterScope.includes(j)),
-      `wait for quick: ${waits.join(" ")}\nskipped after quick: ${JSON.stringify(afterQuick)}\nafter a failed scope: ${afterScope.join(" ")}`
+        afterQuick.failure === withFollowers(quickFirst) &&
+        afterQuick.cancelled === withFollowers(quickFirst) &&
+        [...quickFirst, ...followsTest].every((j) => afterScope.includes(j)) &&
+        redQuick.length === 4,
+      `wait for quick: ${waits.join(" ")}\nskipped after quick: ${JSON.stringify(afterQuick)}\nafter a failed scope: ${afterScope.join(" ")}\nthe gate: ${redQuick.join("; ")}`
     )
     const afterMoved = Object.fromEntries(
       ["success", "skipped", "failure", "cancelled"].map((r) => [r, skippedBy(everyOutput, { moved: r })])
     )
     check(
-      "ci.yml: test alone waits for moved, runs whatever that job's result, and is skipped when its list leaves no shard",
+      "ci.yml: test alone waits for moved, runs whatever that job's result, and is skipped, with windows-native, when its list leaves no shard",
       scopedJobs.filter((j) => jobHead(j).needs.includes("moved")).join() === "test" &&
         Object.values(afterMoved).every((off) => off === "") &&
-        skippedBy(everyOutput, {}, "[]") === "test",
+        skippedBy(everyOutput, {}, "[]") === withFollowers(["test"]),
       `skipped after moved: ${JSON.stringify(afterMoved)}\nwith no shard left: ${skippedBy(everyOutput, {}, "[]")}`
     )
     // ...so nothing inside a job asks again: no runner choice and no step reads
@@ -4027,6 +4063,9 @@ export const workflowPermissionsSections = async () => {
         none: statusOf(summary),
         cut: statusOf(refused),
         empty: statusOf(),
+        // Lines nish-cmp prints that hold part of the summary's words and are not it.
+        nothing: statusOf(refused, "nish-cmp: 0 programs compared, 1 skipped (no seed available)"),
+        note: statusOf(refused, "note: 2 file(s) agree once each compiler's own package root is removed"),
       }
       check(
         "ci.yml: nish-cmp's IR-only step fails on a log of the first step with no summary line",
@@ -4034,7 +4073,9 @@ export const workflowPermissionsSections = async () => {
           got.whole.compared &&
           got.none.status === 0 &&
           !got.none.compared &&
-          [got.cut, got.empty].every(({ status, compared }) => status === 1 && !compared) &&
+          [got.cut, got.empty, got.nothing, got.note].every(
+            ({ status, compared }) => status === 1 && !compared
+          ) &&
           /`nish-cmp: \$\{agreed\}\/\$\{compared\} programs agree \(/.test(
             fs.readFileSync(path.join(root, "tests", "nish-cmp.js"), "utf8")
           ),
