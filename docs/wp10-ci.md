@@ -28,18 +28,18 @@ workflow's comments point at.
 estimated 550 hours), and of the last hundred CI runs on `main` 80 had been
 cancelled by the next merge before they answered.
 
-**What that costs.** A pull request's own run tests its head merged with
-`main` as `main` stood when the run began, so two pull requests each green
-that way can be red together: the self-goldens and the `.ll` they share move
-without a textual conflict (#549 after #547). Nothing tests `main` between
-the merges, so the next pull request to run those checks finds it, or else the
-Release PR's run does, and a failure there blocks the release rather than
-development. The same holds for a deferred lane. Merging `main` in (`npm run
-sync-main`, which regenerates `tests/self/goldens/` and the differential
-register and stages them for review) is what keeps the pair from landing, so a
-pull request that changes `src/`, `std/`, `tests/cases/` or a golden does that
-before it merges when a `src/` or `std/` change has landed on `main` since its
-run was created.
+**What that costs.** A pull request's own run tests its head merged with `main`
+as `main` stood when the run began, so two pull requests each green that way can
+be red together: the self-goldens and the `.ll` they share move without a
+textual conflict (#549 after #547). Nothing tests `main` between the merges, so
+the next pull request to run those checks finds it, or else the Release PR's run
+does, and a failure there blocks the release rather than development. The same
+holds for a deferred lane. Merging `main` in (`npm run sync-main`, which
+regenerates `tests/self/goldens/`, the differential register and every other
+generated file that moved, and stages them for review) is what keeps the pair
+from landing, so a pull request that changes `src/`, `std/`, `tests/cases/` or a
+golden does that before it merges when a `src/` or `std/` change has landed on
+`main` since its run was created.
 
 Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
 the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
@@ -65,7 +65,8 @@ rule.
 | --- | --- | --- |
 | `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`, `libc++-18-dev-wasm32`, `libc++abi-18-dev-wasm32`) | one row per shard in `scope`'s `shards` output, or `moved`'s when it wrote one: nine for the whole suite, fewer or none for a pull request that reads less ([the related checks](#the-related-checks)). `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --shard <i>/9` ([shards](#shards-and-time-limits)), or that shard's exact lists, with the `--delegate-…` flags `scope` gives: `--delegate-bench-timing` always, `--delegate-quick=<keys>` naming the sections `quick` ran, `--delegate-fixed-point` and `--delegate-sanitizers` only while `bootstrap` and `fuzz-smoke` run. Then the steps whose need `plan` gives the shard: the ones that read the `simd` group's drivers and kernel lines and, beside the `bench` section, the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
 | `quick` | Ubuntu, LLVM 18 from apt | the sections of the suite that catch bookkeeping, run before any `test` shard or `nish-cmp` job starts ([quick checks](#quick-checks-before-the-shards)). Not created when `scope` selects none of them |
-| `moved` | Ubuntu, LLVM 18 from apt | beside `quick`: compiles every link program with the base commit's compiler and this one's, and deals `test`'s shards again from the ones that differ ([only the link programs that moved](#only-the-link-programs-that-moved)). Created when a change selects a link program or touches `src/`, `std/`, `runtime/` or `tests/link/` |
+| `link-keys` (base and head, two slices each) | Ubuntu, LLVM 18 from apt | beside `quick`: compiles every link program with the base commit's compiler and this one's, half of one side to a machine. Created with `moved` |
+| `moved` | Ubuntu | after `link-keys`: compares the two sides and deals `test`'s shards again from the programs that differ ([only the link programs that moved](#only-the-link-programs-that-moved)). Created when a change selects a link program or touches `src/`, `std/`, `runtime/` or `tests/link/` |
 | `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. Created when the whole suite runs, or a changed file is one it reads ([the related checks](#the-related-checks)) |
 | `test (macos-latest)` | — | **commented out** of the matrix, on four named checks (below). `bootstrap` has had darwin rows since the 0.4.0 seeds, `runtime-net` runs the network runtime on a mac; `nish-cmp` is Linux-only |
 | `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing. Created only when `bootstrap` or a `nish-cmp` job is selected |
@@ -222,8 +223,8 @@ wrote, so GitHub skips it before it takes a machine:
 | --- | --- |
 | a lane's job | `needs.scope.outputs.<lane> != 'false'` |
 | `quick` | `quick != '[]'` |
-| `moved` | `compare != 'false'` |
-| `test` | `shards != '[]'` of `scope` and of `moved`, since GitHub refuses an empty matrix, and that `quick` succeeded or was skipped; it waits for `moved`, whatever that job's result. Its matrix is `fromJSON(needs.scope.outputs.shards)`, with `moved`'s `drop` as `exclude` and its `more` as `include` |
+| `link-keys`, `moved` | `compare != 'false'` |
+| `test` | `shards != '[]'` of `scope` and of `moved`, since GitHub refuses an empty matrix, that `quick` succeeded or was skipped, and that `moved` succeeded or `compare` is `false`: a comparison that gave no answer starts no shard. Its matrix is `fromJSON(needs.scope.outputs.shards)`, with `moved`'s `drop` as `exclude` and its `more` as `include` |
 | `examples` | `examples != 'false'` |
 | `runner` | `runner != 'false'`; `scope` writes `false` on a pull request without `ci:full` |
 | `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
@@ -483,8 +484,10 @@ whole suite, nine machines and some 140 runner-minutes, unless every file was
 one the suite never reads.
 
 `relatedChecks` in `scripts/ci-scope.mjs` takes the union over the changed
-files. A link program the table selects runs only if it moved, unless the
-`moved` job is off or gave no list:
+files. A link program the table selects runs only if it moved, if it has no key
+to compare, or if it is in the sample a change to `tests/suite/link.js` takes.
+When the `moved` job is off, every one selected runs; when it was asked for and
+gave no list, no shard starts and `ci-gate` is red:
 
 | The changed file | What it selects |
 | --- | --- |
@@ -514,6 +517,37 @@ script does the matching, so the recorder and the reader cannot disagree. The
 imports are read from the checkout on each run (`importGraph`): an import the
 script cannot parse or find makes it an importer of nothing known, and the
 whole suite runs.
+
+**Resolving a path is not a read.** A row's `resolves` lists the files a section
+only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
+runs it, to print where the document is. Of the 129 rows that named it as a read,
+five do read it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
+looks for a sentence in it, `gfx` and `wasmPages` pack it, and `cliChecks` looks
+whether it is there. The other 124 list it under `resolves`, so an edit to it starts
+one shard, not six (#4469).
+
+These rows were sorted without recording them again. A kernel watch for opens of the
+file, over a run of every section, found the first four; the checks that machine had
+to skip (Windows, graphics, the playground pipeline) were read instead. The watch does
+not see a `stat` or an `access`, so the fifth was found by reading the code that names
+the file. `node tests/run.js ci-scope` pins the five, and the code files that name the
+document. It does not see a new section that packs the whole repository with `npm
+pack` and never names the file: whoever adds one records its row.
+
+The recorder puts a file in `resolves` only when every call on it was a `readlink`
+that answered "not a link". Any other call, a `stat` included, makes it a read, and
+so does a call the trace did not see end. An edit selects by `files` alone; a
+deleted or renamed file runs everything, as before.
+
+**Nor is a copy of its directory.** Five sections copy, list or compile the whole of
+`src/`, `src/README.md` with it, and look at the code there alone. `COPIED` in
+`scripts/ci-scope.mjs` names the document, the glob and those five, and the glob then
+does not select them for it. `node tests/run.js ci-scope` fails when a sixth section
+has the glob, when a row names the document and when code does. It does not see one
+of the five start to open the document through its own copy or listing, so whoever
+widens one past the `.ts` files takes it off the list. No link program is compiled
+from the document either, so an edit to it alone starts neither the comparison nor
+a shard.
 
 **A listing is not a read.** Several rows name a directory because the section
 lists it. Such a row is selected when a file is added to that directory and not
@@ -791,31 +825,48 @@ inputs, it changed. `scope` picks programs by the paths a change touches, which
 for `src/`, `std/` and `runtime/` is nearly all of them, though most come out
 the same. The `moved` job finds the ones that do not.
 
-It builds the base commit's compiler and this one's, or takes them from the
-cache, and asks for the output key of every program in both checkouts
-(`node tests/output-key.js`). Both sides are made on one machine. One side took
-303 s with four jobs on 4 cores
-([measured](ci-by-output.md#which-link-programs-a-change-moves)), so two do not
-fit in `quick`: it is a job beside it, and `test` waits for both. Its last step, `node scripts/ci-scope.mjs --moved <file>`,
-deals the shards again (`dealMoved`):
+`link-keys` asks for the output key of every program in both checkouts
+(`node tests/output-key.js`), on four machines: the base commit's side and this
+one's, each in two halves (`--side`, `--slice`). A machine builds or restores the
+one compiler its side needs. `moved` then compares the halves (`--merge`), which
+takes seconds, and its last step, `node scripts/ci-scope.mjs --moved <file>`,
+deals the shards again (`dealMoved`). `test` waits for it.
+
+Both sides were made on one machine until this split. The comparison took 699 s
+in run 52585400192 and 960 s in run 52596784739, two more compilers and the
+set-up came on top, and `moved` ended 10 and 13 minutes after `quick`. The time
+is the compiler's: four jobs kept the machine's cores busy, and no program was
+compiled twice. Two machines, one a side, would still take half of that each, or
+up to 8 minutes. In run 52671991607 the four took 160 to 235 s each, and `moved`
+ended 7 min 48 s after `scope`, before `quick` did. The keys of the base side
+are not kept between runs of a pull request: a kept key would be one more cache
+that decides which tests run, and the base side runs beside the other, so it
+would not start a shard sooner.
 
 | The program | Runs |
 | --- | --- |
 | compiles to something else, or has a key on one side only | alone |
 | compiles to the same, and what it links or reads moved | in a shared program where its group has five such, else alone |
-| has no key, and a changed path selects it | alone |
-| has no key, and none does | no |
+| has no key, and the pull request changes `src/`, `std/` or `runtime/` | alone |
+| has no key, and it changes none of them | alone if a changed path selects it, else no |
 | has the base's key | no |
+
+A program has no key when nothing can say that its result is the base's: the
+compiler refuses it, or it reads something the key does not hash. So a change to
+what every program is built with runs them all (`BUILT_WITH` in
+`scripts/ci-scope.mjs`), whether or not a path selects them. `scope` decides it
+from the changed paths and hands it on as `unkeyed`, and only the word `false`
+leaves a program out.
 
 The sections, golden cases and filters stay on the shard `scope` gave them,
 because the steps of `test` go by them. A shard left with nothing is dropped
 (`drop`), and one the programs need is added (`more`). When `scope` chose the
 whole suite, the plan is dealt as exact lists, since `--shard <i>/9` would run
-every program. A run dealt that way does not check the floor on how many
-functions the `--emit-panics` oracle read (`tests/suite/cases.js`), so the
-Release PR alone does. The names travel as files in the `moved-programs` artifact, which
-`--links @<file>` and `--share @<file>` read, because a job's outputs cannot
-hold them.
+every program. The item that names every golden case checks the floor on how
+many functions the `--emit-panics` oracle read (`tests/suite/cases.js`), and an
+item that names some of them does not. The names travel as files in the
+`moved-programs` artifact, which `--links @<file>` and `--share @<file>` read,
+because a job's outputs cannot hold them.
 
 **What ignores the keys**, so that every program `scope` selected runs:
 
@@ -824,12 +875,19 @@ hold them.
   `scripts/ci-scope.mjs`), such as `ci.yml`, `scripts/build.sh` or
   `tests/output-key.js`. It selects every program, and `moved` is not created.
   `tests/suite/link.js` is not one: its change is compared like any other, and
-  one link program in ten (`LINK_SAMPLE`) runs beside the ones that moved;
-- a base compiler that does not build, or a list that is missing: the job's
-  steps from the base commit's tree on may fail or run out of time, its outputs
-  are then empty, and `test` reads `scope`'s. The job is green then, and its
-  summary and a warning say that it gave no list. `moved` failing outright has the same effect on
-  `test`, and turns `ci-gate` red.
+  one link program in ten (`LINK_SAMPLE`) runs beside the ones that moved.
+
+**No answer is a failure.** When a side does not compile, runs out of time, leaves
+a slice out or gives a list `moved` cannot deal, `link-keys` or `moved` fails, no
+shard starts, and `ci-gate` is red and says that the link programs were not
+compared. Until December 2026 that step could fail and leave the job green, and
+`test` ran what `scope` had chosen, which for a change to `src/` is almost no link
+program. The other safe answer is to run every link program. It fits a shard's 40
+minutes (the slowest of nine took 28), but it answers a lost machine with the
+longest run there is, and hides that the comparison is broken. A red
+gate costs a re-run of the failed job. A base commit whose compiler does not build
+fails the same way each time: the `ci:full` label runs everything without the
+comparison.
 
 The job's summary counts the programs to run, those skipped because their key is
 the base's, and those with no key. Each shard's summary counts the programs it
@@ -1364,10 +1422,10 @@ shard's programs ran nowhere.
 ### Two shards on one machine
 
 **Each `test` job runs one shard, and that stays (#3978).** A flag that runs a
-second shard beside the first, and half as many jobs, would be built only if both
-of these held: the total machine time falls by at least 15%, and the longest job
-stays within 20 minutes. The first probably holds. The second does not, so
-neither the flag nor the workflow change was built.
+second shard beside the first, so that nine jobs run 18 shards, would be built
+only if both of these held: the total machine time falls by at least 15%, and
+the longest job stays within 20 minutes. The first probably holds. The second
+does not, so neither the flag nor the workflow change was built.
 
 **The time saved.** Shards 10 and 11 of 18 ran one after the other, then at the
 same time, for three rounds. Round 2 ran them at the same time first. The commit
@@ -1397,10 +1455,15 @@ first, 52557970532 the last), its job took this long:
 | As it is | 15 min | 29 min | 40 min | 31 of 32 |
 | Without any link program | 13 min | 24 min | 34 min | 26 of 32 |
 
-The second row takes the link programs' time out of each job. It is what would
-be left if shard 1 were dealt none of them, and it still counts set-up and a few
-short sections that could move too. So the limit is missed before a second shard
-starts.
+The second row takes the link programs' time out of each job. It still counts
+set-up and a few short sections that could move too. It also leaves out the
+programs only shard 1 can run, at least 28 of them and about 70 s in run
+52537417298, so what would really be left is about a minute more. So the limit is
+missed before a second shard starts.
+
+**Both tables are from before a pull request ran only the link programs that
+moved** (#4420). The decision stands after it: in run 52589207587, with almost no
+link program in shard 1, its job still took 24.7 minutes.
 
 **Shard 1 beside another shard was not measured.** That does not change the
 answer: a second shard on the same machine can only take cores from shard 1, and
@@ -1784,16 +1847,17 @@ on stderr, with the same exit code:
 
 `code` is the stable identifier of the broken rule and the field to key on:
 `message` may improve between releases, the code may not. The registry is
-`src/diagnostics/codes.ts`, **kept by hand**: a new diagnostic takes the next free number
-in its band (`node scripts/gen-diagnostic-codes.mjs` with no flag prints
-them), a number is never moved or reused, and a retired rule keeps its entry so
-its number stays reserved. `--check`, run by `npm test` and by CI, validates
-the format, the bands, the longest-fragment-first order, the pairing, that the
-`NL7xxx`, `NL8xxx` and `NL9xxx` runs have no gaps, and that every code is
-unique. The script generated the registry from stage0's sources until R6 and
-is frozen now. `tests/diagnostic-coverage.js` requires every code to be
-provoked by a program in `tests/wordings/` or explained in
-`tests/wordings/unreachable.txt`.
+`src/diagnostics/codes.ts`, **kept by hand**: a new diagnostic takes the number
+its plan reserves, or else the next free number in its band that no plan
+reserves (`node scripts/gen-diagnostic-codes.mjs` with no flag prints them), a
+number is never moved or reused, and a retired rule keeps its entry so its
+number stays reserved. `--check`, run by `npm test` and by CI, validates the
+format, the bands, the longest-fragment-first order, the pairing, that the
+`NL7xxx`, `NL8xxx` and `NL9xxx` runs have no gaps, that every code is unique,
+and that no plan reserves a code another one does. The script generated the
+registry from stage0's sources until R6 and is frozen now.
+`tests/diagnostic-coverage.js` requires every code to be provoked by a program
+in `tests/wordings/` or explained in `tests/wordings/unreachable.txt`.
 
 The band says which phase refused the program:
 

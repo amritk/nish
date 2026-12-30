@@ -4,7 +4,12 @@
  */
 
 export interface NishViteOptions {
-  /** Modules to build to wasm, paths from the root. Default: none. */
+  /**
+   * Modules to build to wasm, paths from the root, each with the files and
+   * `nish/` package modules it imports. Under `vite serve` one that reads a
+   * `nish/` package module runs as wasm too, and the rest as TypeScript.
+   * Default: none.
+   */
   entries?: string[];
   /**
    * Host modules, paths from the root, each passed to the compiler as
@@ -60,12 +65,19 @@ export interface NishVitePlugin {
   name: "nish";
   enforce: "pre";
   configResolved(config: { root?: string; command?: "build" | "serve"; cacheDir?: string }): void;
+  buildStart(): void;
   resolveId(source: string, importer?: string): Promise<string | null>;
   load(id: string): Promise<string | null>;
   handleHotUpdate<M>(context: {
     file: string;
     modules: M[];
-    server: { moduleGraph: { getModuleById(id: string): M | undefined; invalidateModule(module: M): void } };
+    server: {
+      moduleGraph: {
+        getModuleById(id: string): M | undefined;
+        getModulesByFile?(file: string): Set<M> | undefined;
+        invalidateModule(module: M): void;
+      };
+    };
   }): M[] | undefined;
 }
 

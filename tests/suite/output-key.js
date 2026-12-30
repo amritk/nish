@@ -8,7 +8,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { movedBy } from "../../scripts/output-moved.mjs"
 import { harnessFiles } from "../link-results.js"
-import { FLAKY, Tree, compareKeys, outputKey } from "../output-key.js"
+import { FLAKY, Tree, mergeKeys, outputKey, sideKeys } from "../output-key.js"
 import { defaultJobs, pool } from "../pool.js"
 import { NISH, SPEED_LINK, buildDir, check, picks, root, selects, shown } from "./harness.js"
 import { SECTION_LINKS } from "./sections.js"
@@ -770,12 +770,23 @@ export const outputKeySections = async () => {
       }),
     shown(json)
   )
+  // As CI has it: each side in slices, each slice through JSON, then put together.
+  const partsOf = async (was, now, links) => {
+    const slices = [links.filter((_, i) => i % 2 === 0), links.filter((_, i) => i % 2 === 1)]
+    const parts = []
+    for (const [side, of] of [
+      ["base", was],
+      ["head", now],
+    ]) {
+      for (const slice of slices) {
+        parts.push(JSON.parse(JSON.stringify({ side, keys: await sideKeys(of, slice) })))
+      }
+    }
+    return parts
+  }
   const compared = async (links, compiler = nish(head.top)) => {
-    const { moved, ...rest } = await compareKeys(
-      { tree: base, compiler: nish(base) },
-      { tree: head.top, compiler },
-      { links }
-    )
+    const parts = await partsOf({ tree: base, compiler: nish(base) }, { tree: head.top, compiler }, links)
+    const { moved, ...rest } = mergeKeys(links, parts)
     return { ...rest, moved: moved.map(({ name, because, detail }) => [name, because, detail].join(": ")) }
   }
   const all = await compared(["wasm", "refused", "prog", "added"])
@@ -814,12 +825,49 @@ export const outputKeySections = async () => {
     return { tree: head.top, compiler: named }
   }
   const one = ending("one")
-  const late = await compareKeys(one, ending("two"), { links: ["broken"] })
-  const alike = await compareKeys(one, one, { links: ["broken"] })
+  const late = mergeKeys(["broken"], await partsOf(one, ending("two"), ["broken"]))
+  const alikeParts = await partsOf(one, one, ["broken"])
+  const alike = mergeKeys(["broken"], alikeParts)
   check(
     "output-key: two refusals that differ only past what is quoted moved, and the same one twice did not",
     late.moved[0]?.because === "output" && alike.moved[0]?.because === "no key",
     JSON.stringify([late.moved, alike.moved])
+  )
+  // A program no slice answers for must stop the comparison, not read as one that stayed.
+  const refusedBy = (wanted, parts) => {
+    try {
+      return `merged ${mergeKeys(wanted, parts).programs}`
+    } catch (error) {
+      return error.message
+    }
+  }
+  const [baseSide] = alikeParts
+  const uneven = {
+    "a slice missing": [refusedBy(["broken"], [baseSide]), "the parts of the head lack 1 of 1"],
+    "a slice twice": [refusedBy(["broken"], [...alikeParts, baseSide]), "two parts of the base hold broken"],
+    "a program of another tree": [refusedBy([], alikeParts), "hold 1 unknown ones: broken"],
+    "a side of no name": [refusedBy(["broken"], [{ ...baseSide, side: "main" }]), "of the side main"],
+  }
+  check(
+    "output-key: a comparison with a slice missing or doubled, or of other programs, is refused",
+    Object.values(uneven).every(([said, want]) => said.includes(want)),
+    JSON.stringify(uneven)
+  )
+  const parted = path.join(scratch, "parts")
+  const keyed = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "tests", "output-key.js"), ...args], { encoding: "utf8" })
+  fs.mkdirSync(parted, { recursive: true })
+  fs.writeFileSync(path.join(parted, "base-1.json"), JSON.stringify(baseSide))
+  const short = keyed("--merge", parted, "--out", path.join(parted, "compared"))
+  const third = keyed("--side", "head", "--tree", head.top, "--compiler", "x", "--slice", "3/2", "--out", "x")
+  check(
+    "output-key: the script exits 2 and writes no list when a slice is missing, or when the slice asked for is none",
+    short.status === 2 &&
+      /lack \d+ of \d+ programs/.test(short.stderr) &&
+      !fs.existsSync(path.join(parted, "compared")) &&
+      third.status === 2 &&
+      third.stderr.includes("--slice"),
+    shown(short) + shown(third)
   )
   const odd = script(...trees, "--links", "prog,wasm", "--jobs", "4x")
   check(

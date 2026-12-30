@@ -3588,11 +3588,16 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
   callee +9:17 jfIsLdh -> @nish.jfIsLdh
   callee +14:10 jfIsHostLabel -> @nish.jfIsHostLabel
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfHostnameRange
+  calls: nish.jfHostnameRange nish.jfIsDigit nish.jfUnitAt
   stackSites=0 stackLocals=0
-  callee +0:51 jfHostnameRange -> @nish.jfHostnameRange
+  local +0:9 length: i32 (const)
+  callee +1:8 jfHostnameRange -> @nish.jfHostnameRange
+  local +6:7 i: i32 (let)
+  callee +7:19 jfIsDigit -> @nish.jfIsDigit
+  callee +7:29 jfUnitAt -> @nish.jfUnitAt
+  callee +10:19 jfUnitAt -> @nish.jfUnitAt
 function jfIsAtext(c: i32): boolean -> @nish.jfIsAtext
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
