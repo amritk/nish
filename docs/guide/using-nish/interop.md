@@ -341,12 +341,11 @@ export default { plugins: [nish({ entries: ["src/stats.ts"] })] };
 ```
 
 In a build, `import { add } from "./stats.ts"` gets the wasm build, compiled,
-linked with `--profile wasm-host --inline` and loaded with `loadSync`. Under
-`vite serve` the import stays the TypeScript itself. Entries are paths from
-the project root. An import of a file listed in `entries` may leave out the
-`.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
-import is left to Vite. Vite's extension order still holds: with a `stats.js`
-beside `stats.ts`, `"../stats"` is the JavaScript file.
+linked with `--profile wasm-host --inline` and loaded with `loadSync`. Entries
+are paths from the project root. An import of a file listed in `entries` may
+leave out the `.ts` (`"../stats"`) or name the directory whose `index.ts` it
+is; any other import is left to Vite. Vite's extension order still holds: with
+a `stats.js` beside `stats.ts`, `"../stats"` is the JavaScript file.
 
 The wasm build has two memories, which stable Safari does not run yet. For a
 page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
@@ -365,10 +364,18 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
-An entry is one Nish file, besides the host modules it imports. One that
-imports another Nish file, the standard library's included, stops the build
-with `modules would be written`. `vite serve` can still run such an entry, so
-try a `vite build` too.
+An entry can import your other Nish files, npm packages and the standard
+library: they are all linked into its one wasm module. List only the files the
+page imports. An edit to any of your files an entry reads loads its module
+again, under `vite serve` and `vite build --watch`.
+
+Under `vite serve` the import stays the TypeScript itself, unless the entry
+reads a `nish/` package module, such as `nish/signals`, directly or through
+another file. The library calls builtins a browser lacks, so that entry is
+compiled and runs as the wasm build does. Any other entry runs with
+JavaScript's own arithmetic there, so try a `vite build` too. Vite finds the
+npm packages such an entry imports, so one whose `exports` has only a `nish`
+condition fails there: it needs a `default` as well.
 
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
