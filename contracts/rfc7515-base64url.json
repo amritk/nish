@@ -1,0 +1,1184 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc7515-base64url",
+  "source": {
+    "title": "nish/crypto/base64url — the unpadded base64url of JWS",
+    "main": "rfc7515-base64url",
+    "sha256": "5aea11251e02f93640d0c6be6bce535950fe65bed84d6d51b59107309443b0c7"
+  },
+  "sources": [
+    {
+      "id": "rfc7515-base64url",
+      "path": "../specs/rfc7515-base64url.xml"
+    },
+    {
+      "id": "rfc7515",
+      "rfc": 7515,
+      "path": "../rfcs/rfc7515.txt",
+      "file": "rfcs/rfc7515.txt",
+      "sha256": "ecbf84674118e62526511c1237e1deaa86aada86d25b247623a2a7e04ae62e40"
+    }
+  ],
+  "target": {
+    "module": "nish/crypto/base64url"
+  },
+  "requirements": [
+    {
+      "id": "R-DEFINITION",
+      "source": "rfc7515",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Base64 encoding using the URL- and filename-safe character set defined in Section 5 of RFC 4648 [RFC4648], with all trailing '=' characters omitted (as permitted by Section 3.2) and without the inclusion of any line breaks, whitespace, or other additional characters."
+    },
+    {
+      "id": "R-EMPTY",
+      "source": "rfc7515",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Note that the base64url encoding of the empty octet sequence is the empty string."
+    },
+    {
+      "id": "R-EXAMPLE",
+      "source": "rfc7515",
+      "section": "C",
+      "level": "DEFINITION",
+      "quote": "The octet sequence below encodes into the string below, which when decoded, reproduces the octet sequence."
+    },
+    {
+      "id": "R-ENCODE",
+      "section": "3",
+      "level": "MUST",
+      "quote": "base64urlEncode MUST return the base64url encoding of data."
+    },
+    {
+      "id": "R-LENGTHS",
+      "source": "rfc7515",
+      "section": "C",
+      "level": "DEFINITION",
+      "quote": "Specifically, if the length mod 4 is 0, no padding is added; if the length mod 4 is 2, two '=' padding characters are added; if the length mod 4 is 3, one '=' padding character is added; if the length mod 4 is 1, the input is malformed."
+    },
+    {
+      "id": "R-RESTRICTION",
+      "source": "rfc7515",
+      "section": "5.2",
+      "level": "DEFINITION",
+      "quote": "Base64url-decode the encoded representation of the JWS Protected Header, following the restriction that no line breaks, whitespace, or other additional characters have been used."
+    },
+    {
+      "id": "R-DECODE",
+      "section": "4",
+      "level": "MUST",
+      "quote": "base64urlDecode MUST return the octets whose base64url encoding is text."
+    },
+    {
+      "id": "R-REFUSE-CHAR",
+      "section": "4",
+      "level": "MUST",
+      "quote": "base64urlDecode MUST return null when text holds a character outside the URL-safe alphabet, a padding character included."
+    },
+    {
+      "id": "R-REFUSE-LENGTH",
+      "section": "4",
+      "level": "MUST",
+      "quote": "base64urlDecode MUST return null when the length of text mod 4 is 1."
+    },
+    {
+      "id": "R-REFUSE-BITS",
+      "section": "4",
+      "level": "MUST",
+      "quote": "base64urlDecode MUST return null when a pad bit of the last character of text is set, as Section 3.5 of [RFC4648] allows."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "base64urlEncode",
+      "params": [
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "string"
+    },
+    {
+      "name": "base64urlDecode",
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "bytes?"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "E-APPENDIX",
+      "title": "Appendix C's example",
+      "covers": ["R-DEFINITION", "R-EXAMPLE", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode 03ecffe0c1"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "03ecffe0c1"
+        }
+      ],
+      "expect": {
+        "str": "A-z_4ME"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-EMPTY",
+      "title": "no octets are the empty string",
+      "covers": ["R-EMPTY", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode \"\""
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "",
+          "label": "empty (length 0 octets)"
+        }
+      ],
+      "expect": {
+        "str": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-ONE",
+      "title": "one octet: two characters, and no ==",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode 03"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "03"
+        }
+      ],
+      "expect": {
+        "str": "Aw"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-TWO",
+      "title": "two octets: three characters, and no =",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode 03ec"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "03ec"
+        }
+      ],
+      "expect": {
+        "str": "A-w"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-THREE",
+      "title": "three octets: four characters",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode 03ecff"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "03ecff"
+        }
+      ],
+      "expect": {
+        "str": "A-z_"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-DASH",
+      "title": "sextet 62 is a minus sign, four times",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode fbefbe"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "fbefbe"
+        }
+      ],
+      "expect": {
+        "str": "----"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-UNDERSCORE",
+      "title": "sextet 63 is an underscore, four times",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py encode ffffff"
+      },
+      "section": "6",
+      "call": "base64urlEncode",
+      "args": [
+        {
+          "hex": "ffffff"
+        }
+      ],
+      "expect": {
+        "str": "____"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-APPENDIX",
+      "title": "Appendix C's example, decoded",
+      "covers": ["R-DEFINITION", "R-EXAMPLE", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_4ME\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_4ME"
+        }
+      ],
+      "expect": {
+        "hex": "03ecffe0c1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-EMPTY",
+      "title": "the empty string is no octets",
+      "covers": ["R-EMPTY", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-ONE",
+      "title": "length 2 mod 4: one octet",
+      "covers": ["R-LENGTHS", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"Aw\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "Aw"
+        }
+      ],
+      "expect": {
+        "hex": "03"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-TWO",
+      "title": "length 3 mod 4: two octets",
+      "covers": ["R-LENGTHS", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-w\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-w"
+        }
+      ],
+      "expect": {
+        "hex": "03ec"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-THREE",
+      "title": "length 0 mod 4: three octets",
+      "covers": ["R-LENGTHS", "R-DECODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_"
+        }
+      ],
+      "expect": {
+        "hex": "03ecff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-PAD",
+      "title": "Appendix C's text with its padding left on",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_4ME=\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_4ME="
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-PAD-TWO",
+      "title": "one octet with its padding left on",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"Aw==\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "Aw=="
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-PLUS",
+      "title": "a plus sign for the minus sign",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A+z_4ME\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A+z_4ME"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-SLASH",
+      "title": "a slash for the underscore",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z/4ME\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z/4ME"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-SPACE",
+      "title": "a space between two groups",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_ 4ME\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_ 4ME"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-SPACE-IN",
+      "title": "a space in place of a character",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z 4ME\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z 4ME"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-ONE",
+      "title": "one character alone",
+      "covers": ["R-LENGTHS", "R-REFUSE-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-FIVE",
+      "title": "one character after a full group",
+      "covers": ["R-LENGTHS", "R-REFUSE-LENGTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_4\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_4"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-BITS-TWO",
+      "title": "Aw with the lowest pad bit set",
+      "covers": ["R-REFUSE-BITS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"Ax\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "Ax"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-BITS-THREE",
+      "title": "Appendix C's text with the lowest pad bit set",
+      "covers": ["R-REFUSE-BITS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7515-base64url.ref.py decode \"A-z_4MF\""
+      },
+      "section": "6",
+      "call": "base64urlDecode",
+      "args": [
+        {
+          "str": "A-z_4MF"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ENCODE-LENGTH",
+      "title": "n octets are 4n/3 characters, rounded up: no padding fills the last group",
+      "covers": ["R-DEFINITION", "R-ENCODE"],
+      "forall": [
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 96
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "over",
+            "value": {
+              "op": "-",
+              "args": [
+                {
+                  "op": "*",
+                  "args": [
+                    {
+                      "op": "strLen",
+                      "args": [
+                        {
+                          "call": "base64urlEncode",
+                          "args": [
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 3
+                    }
+                  ]
+                },
+                {
+                  "op": "*",
+                  "args": [
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 4
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": ">=",
+              "args": [
+                {
+                  "var": "over"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            },
+            {
+              "op": "<=",
+              "args": [
+                {
+                  "var": "over"
+                },
+                {
+                  "int": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 128
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP",
+      "title": "the decoding of the encoding of x is x",
+      "covers": ["R-DEFINITION", "R-ENCODE", "R-DECODE"],
+      "forall": [
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 96
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "call": "base64urlDecode",
+              "args": [
+                {
+                  "call": "base64urlEncode",
+                  "args": [
+                    {
+                      "var": "x"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "d"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "d"
+                    }
+                  ]
+                },
+                {
+                  "var": "x"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 128
+    },
+    {
+      "kind": "property",
+      "id": "P-CANONICAL",
+      "title": "a text of the alphabet is refused, or is the encoding of what it decodes to",
+      "covers": ["R-DECODE", "R-REFUSE-LENGTH", "R-REFUSE-BITS"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 9,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "call": "base64urlDecode",
+              "args": [
+                {
+                  "var": "t"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "or",
+          "args": [
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "var": "d"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "base64urlEncode",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "t"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-LENGTH-1",
+      "title": "a text of the alphabet whose length mod 4 is 1 is refused",
+      "covers": ["R-LENGTHS", "R-REFUSE-LENGTH"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 37,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "%",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "t"
+                  }
+                ]
+              },
+              {
+                "int": 4
+              }
+            ]
+          },
+          {
+            "int": 1
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "base64urlDecode",
+            "args": [
+              {
+                "var": "t"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-OTHER",
+      "title": "a character outside the alphabet is refused wherever it stands in a text",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 5,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        },
+        {
+          "name": "x",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            ".",
+            "/",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "[",
+            "]",
+            "^",
+            "`",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 5,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "base64urlDecode",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "var": "x"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "base64StdPadEncode",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    },
+    {
+      "name": "base64StdPadEncodeInto",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    },
+    {
+      "name": "base64StdPadDecodedLength",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    },
+    {
+      "name": "base64StdPadDecode",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    },
+    {
+      "name": "base64StdPadEncodeRange",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    },
+    {
+      "name": "base64StdPadDecodeRange",
+      "reason": "padded base64, tested by the rfc4648-base64 contract"
+    }
+  ]
+}

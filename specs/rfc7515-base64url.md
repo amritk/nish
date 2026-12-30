@@ -1,0 +1,194 @@
+---
+title: "nish/crypto/base64url — the unpadded base64url of JWS"
+abbrev: nish/crypto/base64url
+docname: draft-rfc7515-base64url-00
+category: info
+ipr: trust200902
+submissiontype: independent
+v: 3
+date: 2026-12-30
+author:
+  - name: Nish Authors
+    org: nish
+normative:
+  RFC4648:
+  RFC7515:
+--- abstract
+
+Status: proposed. Module: std/crypto/base64url.ts (nish/crypto/base64url).
+The base64url text of RFC 7515 Section 2, which carries no padding: its
+encoder, and a decoder that answers null for any text the encoder does not
+write.
+
+--- middle
+
+# Introduction
+
+{::boilerplate bcp14-tagged}
+
+RFC 7515 writes every part of a JSON Web Signature in base64url without
+padding, and its Appendix C shows how to encode and decode it. This contract
+tests base64urlEncode and base64urlDecode against that definition.
+
+Appendix C's example is a row in each direction. The other expected values are
+not printed in RFC 7515. They come from specs/rfc7515-base64url.ref.py, which
+follows the two C# functions of Appendix C step by step.
+
+The refusals do not come from Appendix C's decoder. Read literally, it takes a
+plus sign, a slash, or a text whose length with its padding is a multiple of
+four. They rest on Section 2, which leaves those characters out of the
+encoding, and on the restriction Section 5.2 puts on a decoder. The refusal of
+pad bits that are not zero is one RFC 4648 Section 3.5 allows and RFC 7515
+does not mention.
+
+The rfc4648-base64 contract tests the same two functions against RFC 4648, with
+that RFC's own test vectors.
+
+# Interface
+
+~~~ ts-interface
+// module: nish/crypto/base64url
+export const base64urlEncode = (data: u8[]): string
+export const base64urlDecode = (text: string): u8[] | null
+~~~
+
+# Encoding {#encoding}
+
+> Base64 encoding using the URL- and filename-safe character set defined in Section 5 of RFC 4648 [RFC4648], with all trailing '=' characters omitted (as permitted by Section 3.2) and without the inclusion of any line breaks, whitespace, or other additional characters.
+>
+> {{Section 2 of RFC7515}}
+{: #R-DEFINITION gi="blockquote"}
+
+> Note that the base64url encoding of the empty octet sequence is the empty string.
+>
+> {{Section 2 of RFC7515}}
+{: #R-EMPTY gi="blockquote"}
+
+> The octet sequence below encodes into the string below, which when decoded, reproduces the octet sequence.
+>
+> {{Appendix C of RFC7515}}
+{: #R-EXAMPLE gi="blockquote"}
+
+base64urlEncode MUST return the base64url encoding of data.
+{: #R-ENCODE}
+
+~~~ ts-property
+// P-ENCODE-LENGTH covers R-DEFINITION, R-ENCODE — n octets are 4n/3 characters, rounded up: no padding fills the last group
+// samples: 128
+forall (x: u8[] /* 0..96 */) => {
+  const over = base64urlEncode(x).length * 3 - x.length * 4;
+  return over >= 0 && over <= 2;
+}
+~~~
+
+# Decoding {#decoding}
+
+> Specifically, if the length mod 4 is 0, no padding is added; if the length mod 4 is 2, two '=' padding characters are added; if the length mod 4 is 3, one '=' padding character is added; if the length mod 4 is 1, the input is malformed.
+>
+> {{Appendix C of RFC7515}}
+{: #R-LENGTHS gi="blockquote"}
+
+> Base64url-decode the encoded representation of the JWS Protected Header, following the restriction that no line breaks, whitespace, or other additional characters have been used.
+>
+> {{Section 5.2 of RFC7515}}
+{: #R-RESTRICTION gi="blockquote"}
+
+base64urlDecode MUST return the octets whose base64url encoding is text.
+{: #R-DECODE}
+
+base64urlDecode MUST return null when text holds a character outside the
+URL-safe alphabet, a padding character included.
+{: #R-REFUSE-CHAR}
+
+base64urlDecode MUST return null when the length of text mod 4 is 1.
+{: #R-REFUSE-LENGTH}
+
+base64urlDecode MUST return null when a pad bit of the last character of text
+is set, as {{Section 3.5 of RFC4648}} allows.
+{: #R-REFUSE-BITS}
+
+~~~ ts-property
+// P-ROUND-TRIP covers R-DEFINITION, R-ENCODE, R-DECODE — the decoding of the encoding of x is x
+// samples: 128
+forall (x: u8[] /* 0..96 */) => {
+  const d = base64urlDecode(base64urlEncode(x));
+  return d !== null && unwrap(d) === x;
+}
+~~~
+
+~~~ ts-property
+// P-CANONICAL covers R-DECODE, R-REFUSE-LENGTH, R-REFUSE-BITS — a text of the alphabet is refused, or is the encoding of what it decodes to
+// samples: 256
+forall (t: string /* 0..9 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */) => {
+  const d = base64urlDecode(t);
+  return d === null || base64urlEncode(unwrap(d)) === t;
+}
+~~~
+
+~~~ ts-property
+// P-LENGTH-1 covers R-LENGTHS, R-REFUSE-LENGTH — a text of the alphabet whose length mod 4 is 1 is refused
+// samples: 64
+forall (t: string /* 1..37 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */) => base64urlDecode(t) === null
+where t.length % 4 === 1
+~~~
+
+~~~ ts-property
+// P-OTHER covers R-RESTRICTION, R-REFUSE-CHAR — a character outside the alphabet is refused wherever it stands in a text
+// samples: 256
+forall (a: string /* 0..5 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */, x: string /* 1..1 " !#$%&'()*+,./:;<=>?@[]^`{|}~" */, b: string /* 0..5 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */) => base64urlDecode(a + x + b) === null
+~~~
+
+# Out of Scope
+
+Both functions refuse more than 2^31 - 1 bytes: base64urlEncode panics and
+base64urlDecode answers null. No row can hold an input that long.
+
+The six functions below write and read the padded base64 of RFC 4648 Section
+4, which RFC 7515 uses only for its x5c member.
+
+Out of scope: base64StdPadEncode, padded base64, tested by the rfc4648-base64 contract
+
+Out of scope: base64StdPadEncodeInto, padded base64, tested by the rfc4648-base64 contract
+
+Out of scope: base64StdPadDecodedLength, padded base64, tested by the rfc4648-base64 contract
+
+Out of scope: base64StdPadDecode, padded base64, tested by the rfc4648-base64 contract
+
+Out of scope: base64StdPadEncodeRange, padded base64, tested by the rfc4648-base64 contract
+
+Out of scope: base64StdPadDecodeRange, padded base64, tested by the rfc4648-base64 contract
+
+# Test Vectors
+
+Appendix C prints its octets in decimal, 3 236 255 224 193, and its text as
+A-z\_4ME. The rows write the octets in hex.
+
+~~~ text
+empty (length 0 octets):
+
+~~~
+
+| Id | Call | Expected | Covers | Source | Title |
+|----|------|----------|--------|--------|-------|
+| E-APPENDIX | `base64urlEncode([03 ec ff e0 c1])` | `"A-z_4ME"` | R-DEFINITION, R-EXAMPLE, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode 03ecffe0c1` | Appendix C's example |
+| E-EMPTY | `base64urlEncode(empty (length 0 octets) = [])` | `""` | R-EMPTY, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode ""` | no octets are the empty string |
+| E-ONE | `base64urlEncode([03])` | `"Aw"` | R-DEFINITION, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode 03` | one octet: two characters, and no `==` |
+| E-TWO | `base64urlEncode([03 ec])` | `"A-w"` | R-DEFINITION, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode 03ec` | two octets: three characters, and no `=` |
+| E-THREE | `base64urlEncode([03 ec ff])` | `"A-z_"` | R-DEFINITION, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode 03ecff` | three octets: four characters |
+| E-DASH | `base64urlEncode([fb ef be])` | `"----"` | R-DEFINITION, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode fbefbe` | sextet 62 is a minus sign, four times |
+| E-UNDERSCORE | `base64urlEncode([ff ff ff])` | `"____"` | R-DEFINITION, R-ENCODE | `python3 -I ../specs/rfc7515-base64url.ref.py encode ffffff` | sextet 63 is an underscore, four times |
+| D-APPENDIX | `base64urlDecode("A-z_4ME")` | `[03 ec ff e0 c1]` | R-DEFINITION, R-EXAMPLE, R-DECODE | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_4ME"` | Appendix C's example, decoded |
+| D-EMPTY | `base64urlDecode("")` | `[]` | R-EMPTY, R-DECODE | `python3 -I ../specs/rfc7515-base64url.ref.py decode ""` | the empty string is no octets |
+| D-ONE | `base64urlDecode("Aw")` | `[03]` | R-LENGTHS, R-DECODE | `python3 -I ../specs/rfc7515-base64url.ref.py decode "Aw"` | length 2 mod 4: one octet |
+| D-TWO | `base64urlDecode("A-w")` | `[03 ec]` | R-LENGTHS, R-DECODE | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-w"` | length 3 mod 4: two octets |
+| D-THREE | `base64urlDecode("A-z_")` | `[03 ec ff]` | R-LENGTHS, R-DECODE | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_"` | length 0 mod 4: three octets |
+| N-PAD | `base64urlDecode("A-z_4ME=")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_4ME="` | Appendix C's text with its padding left on |
+| N-PAD-TWO | `base64urlDecode("Aw==")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "Aw=="` | one octet with its padding left on |
+| N-PLUS | `base64urlDecode("A+z_4ME")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A+z_4ME"` | a plus sign for the minus sign |
+| N-SLASH | `base64urlDecode("A-z/4ME")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z/4ME"` | a slash for the underscore |
+| N-SPACE | `base64urlDecode("A-z_ 4ME")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_ 4ME"` | a space between two groups |
+| N-SPACE-IN | `base64urlDecode("A-z 4ME")` | `null` | R-RESTRICTION, R-REFUSE-CHAR | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z 4ME"` | a space in place of a character |
+| N-ONE | `base64urlDecode("A")` | `null` | R-LENGTHS, R-REFUSE-LENGTH | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A"` | one character alone |
+| N-FIVE | `base64urlDecode("A-z_4")` | `null` | R-LENGTHS, R-REFUSE-LENGTH | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_4"` | one character after a full group |
+| N-BITS-TWO | `base64urlDecode("Ax")` | `null` | R-REFUSE-BITS | `python3 -I ../specs/rfc7515-base64url.ref.py decode "Ax"` | `Aw` with the lowest pad bit set |
+| N-BITS-THREE | `base64urlDecode("A-z_4MF")` | `null` | R-REFUSE-BITS | `python3 -I ../specs/rfc7515-base64url.ref.py decode "A-z_4MF"` | Appendix C's text with the lowest pad bit set |
