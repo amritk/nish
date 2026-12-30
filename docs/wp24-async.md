@@ -142,9 +142,9 @@ later `async` would be decided in the checker, which owns the semantics.
 
 **No language surface, no new syntax, no coroutine.** `--emit-napi-async
 <shim.c>` writes the `--emit-napi` shim plus a promise-returning `<name>Async`
-beside every export the shim bridges. The call runs
-on libuv's thread pool through `napi_create_async_work`, and the Nish function
-is unchanged. Decisions:
+beside every export the shim bridges, unless the module already exports that
+name. The call runs on libuv's thread pool through `napi_create_async_work`,
+and the Nish function is unchanged. Decisions:
 
 - **It is a sibling output flag, and additive.** A host chooses per call site,
   and no existing addon's surface moves. A per-function opt-in would have
@@ -162,8 +162,9 @@ is unchanged. Decisions:
   worker releases its arena, and the completion callback frees both. A `Result`
   resolves with the object the synchronous export returns, on either arm. The
   record is [security/napi.md](https://github.com/amritk/nish/blob/main/docs/security/napi.md).
-- **`<name>Async` rejects and never throws**: a bad argument settles as a
-  rejected `TypeError`.
+- **`<name>Async` rejects and never throws**: it rejects with the kind of error
+  the synchronous call throws: a `TypeError` for an argument of the wrong type,
+  a `RangeError` for one out of range.
 - **Measured** with `examples/node-addon-async.mjs` and a 5 ms ticker (§11c):
 
   | | call | worst loop stall | ticks during the call |

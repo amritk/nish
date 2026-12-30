@@ -84,3 +84,7 @@ export const string_copy = (n: i32): i32 => n
 export const string_own = (n: i32): i32 => n
 export const array_copy = (n: i32): i32 => n
 export const drop_reverse = (n: i32): i32 => n
+export const work_reverse = (n: i32): i32 => n
+export const exec_reverse = (n: i32): i32 => n
+export const done_reverse = (n: i32): i32 => n
+export const async_reverse = (n: i32): i32 => n

@@ -50,8 +50,11 @@ if (isMainThread) {
   say("count error", await agree("count", bytes(), 2))
   say("pick", await agree("pick", bytes(1, 2), "t", { ok: true, value: 5 }))
   await agree("twice", 5)
-  for (const name of ["string_copy", "string_own", "array_copy", "drop_reverse"]) {
+  for (const name of ["string_copy", "string_own", "array_copy"]) {
     await agree(name, 1)
+  }
+  for (const step of ["drop", "work", "exec", "done", "async"]) {
+    await agree(`${step}_reverse`, 1)
   }
   const large = new Uint8Array(1 << 20).fill(3)
   say("a megabyte each way", (await addon.sameAsync(large)).every((x) => x === 3))

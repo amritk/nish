@@ -296,13 +296,13 @@ bridged calls.
 ### `--emit-napi-async <shim.c>`: the same exports, off the event loop
 
 The synchronous shim runs on Node's main thread, so a 200 ms function blocks
-the event loop for 200 ms. That is the defect
-[wp24-async.md](wp24-async.md) §5.1 names A1. `--emit-napi-async` writes the
-same shim **plus** a promise-returning `<name>Async` for every export it
-bridges. It uses `napi_create_async_work` on libuv's
-pool. There is no language surface: all of the asynchrony is generated C.
-Measured with `examples/node-addon-async.mjs`, the worst loop stall during a
-220 ms call fell from 218 ms to 0.36 ms.
+the event loop for 200 ms. That is the defect [wp24-async.md](wp24-async.md)
+§5.1 names A1. `--emit-napi-async` writes the same shim **plus** a
+promise-returning `<name>Async` for every export it bridges, unless the module
+already exports that name. It uses `napi_create_async_work` on libuv's pool.
+There is no language surface: all of the asynchrony is generated C. Measured
+with `examples/node-addon-async.mjs`, the worst loop stall during a 220 ms call
+fell from 218 ms to 0.36 ms.
 
 - **`--threads` is required on both halves.** The worker allocates, so both
   the shim and the module's IR need the thread-local arena. The shim

@@ -2467,15 +2467,15 @@ export const cliChecksSections = () => {
       check(
         "interop-async.napi.c registers spinAsync/digestAsync beside the synchronous exports and queues them on libuv",
         shimAsync.includes('{"spin", nish_napi_spin},') &&
-          shimAsync.includes('{"spinAsync", nish_napi_async_spin},') &&
-          shimAsync.includes('{"digestAsync", nish_napi_async_digest},') &&
+          shimAsync.includes('{"spinAsync", nish_shim_async_spin},') &&
+          shimAsync.includes('{"digestAsync", nish_shim_async_digest},') &&
           // A `void` result is the shape whose work item has no `result` field and
           // whose completion callback boxes `undefined` without reading one.
-          shimAsync.includes('{"touchAsync", nish_napi_async_touch},') &&
+          shimAsync.includes('{"touchAsync", nish_shim_async_touch},') &&
           shimAsync.includes("napi_get_undefined(env, &out) != napi_ok)") &&
           shimAsync.includes("napi_create_promise(env, &nish_deferred, &nish_promise)") &&
           shimAsync.includes(
-            "napi_create_async_work(env, NULL, nish_name, nish_napi_exec_spin, nish_napi_done_spin,"
+            "napi_create_async_work(env, NULL, nish_name, nish_shim_exec_spin, nish_shim_done_spin,"
           ) &&
           shimAsync.includes("napi_queue_async_work(env, nish_w->work)") &&
           shimAsync.includes("napi_resolve_deferred(env, nish_w->deferred, out)"),
@@ -2483,7 +2483,7 @@ export const cliChecksSections = () => {
       )
       check(
         "the exec callback brackets the call with the worker's own arena mark/release and never touches env",
-        shimAsync.includes("static void nish_napi_exec_spin(napi_env env, void *data) {") &&
+        shimAsync.includes("static void nish_shim_exec_spin(napi_env env, void *data) {") &&
           shimAsync.includes("(void)env; /* N-API forbids reaching the JS engine here") &&
           shimAsync.includes("uint64_t nish_mark = nish_arena_mark();") &&
           shimAsync.includes("nish_arena_release(nish_mark);"),
@@ -2501,8 +2501,8 @@ export const cliChecksSections = () => {
       )
       check(
         "a string result and an array argument have an asynchronous twin, and a copy to cross with",
-        shimAsync.includes('{"labelAsync", nish_napi_async_label},') &&
-          shimAsync.includes('{"totalAsync", nish_napi_async_total},') &&
+        shimAsync.includes('{"labelAsync", nish_shim_async_label},') &&
+          shimAsync.includes('{"totalAsync", nish_shim_async_total},') &&
           shimAsync.includes("nish_shim_array_copy(&") &&
           shimAsync.includes("nish_shim_string_copy(") &&
           !shimAsync.includes("-- no `"),

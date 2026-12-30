@@ -990,9 +990,9 @@ const napiMissingCopy = (box: Boxer): string => {
  * promise that settled either way and an environment that is going away. An
  * export with nothing to copy has no helper and frees its item as it stands.
  *
- * The helpers that make and free copies are named `nish_shim_`: a wrapper is
- * `nish_napi_<name>`, so an export called `array_copy` would otherwise take the
- * name of one of them.
+ * Everything this writes is named `nish_shim_`, and so are the helpers that make
+ * copies: a wrapper is `nish_napi_<name>`, so an export called `array_copy`, or
+ * one called `exec_query` beside `query`, would otherwise take one of the names.
  */
 const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
@@ -1000,7 +1000,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const jsName = `${name}Async`
   const n = sig.paramNames.length
   const params = napiParamNames(sig.paramNames)
-  const work = `nish_napi_work_${name}`
+  const work = `nish_shim_work_${name}`
   const isVoid = table.kindOf(sig.returnType) === T_VOID
   const isResult = p.box.kind === BOX_RESULT
   // An arena `Result` is held by value, so the worker's arena can be released.
@@ -1046,7 +1046,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     args.push(`nish_w->${params[i]}`)
     i = i + 1
   }
-  lines.push(`static void nish_napi_exec_${name}(napi_env env, void *data) {`)
+  lines.push(`static void nish_shim_exec_${name}(napi_env env, void *data) {`)
   lines.push("  (void)env; /* N-API forbids reaching the JS engine here: this runs off the loop thread. */")
   lines.push(`  ${work} *nish_w = (${work} *)data;`)
   lines.push("  /* The arena is thread-local, so the mark and the release are")
@@ -1070,7 +1070,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("}")
   lines.push("")
 
-  lines.push(`static void nish_napi_done_${name}(napi_env env, napi_status status, void *data) {`)
+  lines.push(`static void nish_shim_done_${name}(napi_env env, napi_status status, void *data) {`)
   lines.push(`  ${work} *nish_w = (${work} *)data;`)
   lines.push("  napi_value out;")
   if (isResult) {
@@ -1102,7 +1102,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("}")
   lines.push("")
 
-  lines.push(`static napi_value nish_napi_async_${name}(napi_env env, napi_callback_info info) {`)
+  lines.push(`static napi_value nish_shim_async_${name}(napi_env env, napi_callback_info info) {`)
   lines.push("  napi_value nish_promise;")
   lines.push("  napi_deferred nish_deferred;")
   lines.push("  if (napi_create_promise(env, &nish_deferred, &nish_promise) != napi_ok)")
@@ -1169,7 +1169,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("  napi_value nish_name;")
   lines.push(`  if (napi_create_string_utf8(env, "${jsName}", NAPI_AUTO_LENGTH, &nish_name) != napi_ok ||`)
   lines.push(
-    `      napi_create_async_work(env, NULL, nish_name, nish_napi_exec_${name}, nish_napi_done_${name}, nish_w, &nish_w->work) != napi_ok) {`
+    `      napi_create_async_work(env, NULL, nish_name, nish_shim_exec_${name}, nish_shim_done_${name}, nish_w, &nish_w->work) != napi_ok) {`
   )
   lines.push(`    ${drop}`)
   lines.push(`    return ${napiFailCall(FAIL_REJECT, `${jsName}: cannot create the async work`)};`)
@@ -1750,7 +1750,7 @@ export const generateNapiShim = (
   }
   for (const p of asyncPlans) {
     const js = jsExportName(p.fn.sig)
-    lines.push(`  {"${js}Async", nish_napi_async_${js}},`)
+    lines.push(`  {"${js}Async", nish_shim_async_${js}},`)
   }
   lines.push('  {"nish_reset_arena", nish_napi_reset_arena},')
   lines.push('  {"nish_free_arena", nish_napi_free_arena},')

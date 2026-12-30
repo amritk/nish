@@ -4,11 +4,11 @@ typedef struct {
   napi_deferred deferred;
   int32_t rounds;
   int32_t result;
-} nish_napi_work_spin;
+} nish_shim_work_spin;
 
-static void nish_napi_exec_spin(napi_env env, void *data) {
+static void nish_shim_exec_spin(napi_env env, void *data) {
   (void)env; /* N-API forbids reaching the JS engine here: this runs off the loop thread. */
-  nish_napi_work_spin *nish_w = (nish_napi_work_spin *)data;
+  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)data;
   /* The arena is thread-local, so the mark and the release are
    * both this worker's. A pool thread is reused, so the bracket is what
    * keeps its arena flat across calls instead of growing for the process's
@@ -18,8 +18,8 @@ static void nish_napi_exec_spin(napi_env env, void *data) {
   nish_arena_release(nish_mark);
 }
 
-static void nish_napi_done_spin(napi_env env, napi_status status, void *data) {
-  nish_napi_work_spin *nish_w = (nish_napi_work_spin *)data;
+static void nish_shim_done_spin(napi_env env, napi_status status, void *data) {
+  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)data;
   napi_value out;
   if (status != napi_ok)
     nish_napi_reject_at(env, nish_w->deferred, "spinAsync: the call did not run");
@@ -31,7 +31,7 @@ static void nish_napi_done_spin(napi_env env, napi_status status, void *data) {
   free(nish_w);
 }
 
-static napi_value nish_napi_async_spin(napi_env env, napi_callback_info info) {
+static napi_value nish_shim_async_spin(napi_env env, napi_callback_info info) {
   napi_value nish_promise;
   napi_deferred nish_deferred;
   if (napi_create_promise(env, &nish_deferred, &nish_promise) != napi_ok)
@@ -48,14 +48,14 @@ static napi_value nish_napi_async_spin(napi_env env, napi_callback_info info) {
     return nish_napi_reject(env, nish_deferred, nish_promise, "spinAsync: argument 1 (rounds) must be a number");
   if (napi_get_value_int32(env, argv[0], &rounds) != napi_ok)
     return nish_napi_reject(env, nish_deferred, nish_promise, "spinAsync: argument 1 (rounds) could not be converted");
-  nish_napi_work_spin *nish_w = (nish_napi_work_spin *)malloc(sizeof *nish_w);
+  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)malloc(sizeof *nish_w);
   if (nish_w == NULL)
     return nish_napi_reject(env, nish_deferred, nish_promise, "spinAsync: out of memory");
   nish_w->deferred = nish_deferred;
   nish_w->rounds = rounds;
   napi_value nish_name;
   if (napi_create_string_utf8(env, "spinAsync", NAPI_AUTO_LENGTH, &nish_name) != napi_ok ||
-      napi_create_async_work(env, NULL, nish_name, nish_napi_exec_spin, nish_napi_done_spin, nish_w, &nish_w->work) != napi_ok) {
+      napi_create_async_work(env, NULL, nish_name, nish_shim_exec_spin, nish_shim_done_spin, nish_w, &nish_w->work) != napi_ok) {
     free(nish_w);
     return nish_napi_reject(env, nish_deferred, nish_promise, "spinAsync: cannot create the async work");
   }

@@ -29,6 +29,10 @@ string_copy(1) agrees: true
 string_own(1) agrees: true
 array_copy(1) agrees: true
 drop_reverse(1) agrees: true
+work_reverse(1) agrees: true
+exec_reverse(1) agrees: true
+done_reverse(1) agrees: true
+async_reverse(1) agrees: true
 a megabyte each way: true
 fillAsync writes its copy, fill the caller's array: [[1,2],[9,9]]
 a write after the call: {"=":[1,2,3]}

@@ -28,7 +28,7 @@ made rejects the promise. Four Low findings are recorded:
 
 | File | Functions |
 | --- | --- |
-| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_shim_string_own`, `nish_shim_string_copy`, `nish_shim_array_copy`, `nish_shim_drop_<name>` |
+| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_shim_string_own`, `nish_shim_string_copy`, `nish_shim_array_copy`, `nish_napi_reject`, `nish_napi_reject_at`, `nish_napi_range_reject`, and the `nish_shim_*_<name>` of each asynchronous export |
 
 Out of scope:
 
@@ -60,14 +60,15 @@ An asynchronous call passes through three functions:
 
 | Step | Thread | What it allocates | What it frees |
 | --- | --- | --- | --- |
-| `nish_napi_async_<name>` | JavaScript | the work item, then one `malloc` for each string and array argument | all of it, when a copy fails or the work cannot be created or queued |
-| `nish_napi_exec_<name>` | libuv worker | the function's own allocations, in the worker's arena; one `malloc` for a string or array result | the arena, back to its mark, after the result is copied out |
-| `nish_napi_done_<name>` | JavaScript | the JavaScript value of the result | the work item and every copy, whether it resolves or rejects |
+| `nish_shim_async_<name>` | JavaScript | the work item, then one `malloc` for each string and array argument | all of it, when a copy fails or the work cannot be created or queued |
+| `nish_shim_exec_<name>` | libuv worker | the function's own allocations, in the worker's arena; one `malloc` for a string or array result | the arena, back to its mark, after the result is copied out |
+| `nish_shim_done_<name>` | JavaScript | the JavaScript value of the result | the work item and every copy, whether it resolves or rejects |
 
-`nish_shim_drop_<name>` is the one place that frees an item. A pointer the
-call never filled is NULL, because the item is `calloc`ed, and freeing NULL
-does nothing. An array copy is one block, its elements after its header, so
-freeing the header frees both even if the function replaced `data` by pushing.
+`nish_shim_drop_<name>` is the one place that frees an item with copies; an
+item without any is freed as it stands. A pointer the call never filled is
+NULL, because the item is `calloc`ed, and freeing NULL does nothing. An array
+copy is one block, its elements after its header, so freeing the header frees
+both even if the function replaced `data` by pushing.
 
 ## Findings
 
