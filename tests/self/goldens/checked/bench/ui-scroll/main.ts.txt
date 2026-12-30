@@ -17515,19 +17515,18 @@ function VirtualList.place(this: VirtualList): void -> @nish.VirtualList.place [
   callee +14:17 VirtualList.need -> @nish.VirtualList.need
   callee +20:5 VirtualList.point -> @nish.VirtualList.point
 function VirtualList.need(this: VirtualList, first: i32, last: i32): i32 -> @nish.VirtualList.need [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64 llvm.smax.i32 nish.Heights.at nish_panic_overflow
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64 llvm.smax.i32 nish.Heights.at
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 between: i32 (let)
   local +1:11 from: i32 (const)
   local +1:19 heights: Heights | null (const)
   local +1:28 size: i32 (const)
-  local +4:13 isKnown: boolean (const)
-  local +5:13 height: f64 (const)
-  callee +5:32 Heights.at -> @nish.Heights.at
-  callee +5:58 Heights.at -> @nish.Heights.at
-  local +8:15 others: f64 (const)
+  local +4:11 height: f64 (let)
+  callee +6:18 Heights.at -> @nish.Heights.at
+  callee +6:44 Heights.at -> @nish.Heights.at
+  local +10:15 others: f64 (const)
 function VirtualList.grow(this: VirtualList, need: i32, n: i32): void -> @nish.VirtualList.grow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -17551,9 +17550,9 @@ function VirtualList.grow(this: VirtualList, need: i32, n: i32): void -> @nish.V
   callee +2:5 Scope.leave -> @nish.Scope.leave
   callee +3:5 VirtualList.sort -> @nish.VirtualList.sort
 function VirtualList.sort(this: VirtualList): void -> @nish.VirtualList.sort [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.Signal$i32.peek nish_panic_div nish_panic_index
+  calls: nish.Signal$i32.peek
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -8:11 rows: Row[] (const)
