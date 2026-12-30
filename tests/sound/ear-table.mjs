@@ -13,16 +13,13 @@
  */
 import crypto from "node:crypto"
 import fs from "node:fs"
-import path from "node:path"
-import { fileURLToPath } from "node:url"
 
 if (process.argv[2] !== "--check" || process.argv.length !== 3) {
   console.error("usage: node tests/sound/ear-table.mjs --check")
   process.exit(2)
 }
 
-const std = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "std")
-const source = fs.readFileSync(path.join(std, "sound", "ears-measured.ts"), "utf8")
+const source = fs.readFileSync(new URL("../../std/sound/ears-measured.ts", import.meta.url), "utf8")
 
 const wrong = []
 const expect = (holds, message) => {

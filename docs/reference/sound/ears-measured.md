@@ -106,6 +106,11 @@ a row adds up to one. The left ear's is the row of the direction's mirror image.
 Direction `ring * 24 + spoke` is on ring 0 (straight below) to 8 (straight
 above). Spoke 0 is ahead, 6 to the right, 12 behind and 18 to the left.
 
+The steps between are even in the shares below, not in degrees. With `x` to the
+right, `y` up and `z` behind, a ring adds 1/4 to `y / (|y| + sqrt(x * x + z * z))`,
+and a spoke moves `-z / (|x| + |z|)` by 1/6: down from 1 ahead to -1 behind on
+the right, and up again on the left.
+
 ```ts
 const measuredTaps: () => f32[]
 ```

@@ -314,8 +314,8 @@ export class Ears {
    *   samples are overwritten. One with fewer is left alone, and the answer
    *   is then 0
    * @returns the delay in samples, from 0 to 31.5 but for the rounding of an
-   *   `f32`. In the tables here it is shortest at the ear that faces the
-   *   sound and longest at the one behind the head
+   *   `f32`. In the tables here it is shortest for a sound off to that
+   *   ear's side and longest for one off to the other
    */
   look(x: f64, y: f64, z: f64, into: f32[]): f32 {
     const wide = Math.abs(x) + Math.abs(z)

@@ -323,41 +323,25 @@ const ask = (ears: Ears, x: f64, y: f64, z: f64, at: i32, taps: f32[], delays: f
   }
 }
 
-const tables = (t: Suite): void => {
-  const taps = quiet(5184)
-  const delays = quiet(216)
-  const ears = new Ears()
+/** Fill the six directions of a table with what `ears` answers. */
+const askAll = (ears: Ears, taps: f32[], delays: f32[]): void => {
   ask(ears, 1.0, 0.0, 0.0, RIGHT, taps, delays)
   ask(ears, -1.0, 0.0, 0.0, LEFT, taps, delays)
   ask(ears, 0.0, 0.0, -1.0, AHEAD, taps, delays)
   ask(ears, 0.0, 0.0, 1.0, BEHIND, taps, delays)
   ask(ears, 0.0, 1.0, 0.0, ABOVE, taps, delays)
   ask(ears, 0.0, -1.0, 0.0, BELOW, taps, delays)
+}
+
+const tables = (t: Suite): void => {
+  const taps = quiet(5184)
+  const delays = quiet(216)
+  askAll(new Ears(), taps, delays)
   table(t, "computed ears", taps, delays)
   table(t, "measured ears", measuredTaps(), measuredDelays())
 }
 
-/** What `ears` answers for six directions: 24 taps and a delay each. */
-const answers = (ears: Ears): f32[] => {
-  const all: f32[] = []
-  const row = quiet(24)
-  const put = (x: f64, y: f64, z: f64): void => {
-    const delay = ears.look(x, y, z, row)
-    for (const tap of row) {
-      all.push(tap)
-    }
-    all.push(delay)
-  }
-  put(0.0, -1.0, 0.0)
-  put(0.0, 0.0, -1.0)
-  put(1.0, 0.0, 0.0)
-  put(0.0, 0.0, 1.0)
-  put(-1.0, 0.0, 0.0)
-  put(0.0, 1.0, 0.0)
-  return all
-}
-
-/** The same six out of a table, with no `Ears` made from it. */
+/** The six directions of a table, from straight below: 24 taps and a delay each. */
 const rowsOf = (taps: readonly f32[], delays: readonly f32[]): f32[] => {
   const all: f32[] = []
   for (const at of [BELOW, AHEAD, RIGHT, BEHIND, LEFT, ABOVE]) {
@@ -367,6 +351,14 @@ const rowsOf = (taps: readonly f32[], delays: readonly f32[]): f32[] => {
     all.push(toF32(sample(delays, at)))
   }
   return all
+}
+
+/** The same six as `ears` answers them. */
+const answers = (ears: Ears): f32[] => {
+  const taps = quiet(5184)
+  const delays = quiet(216)
+  askAll(ears, taps, delays)
+  return rowsOf(taps, delays)
 }
 
 /** What a world gives the ears of a sound behind them on the right. */
