@@ -3355,6 +3355,21 @@
                               ]
                             }
                           },
+                          "/scroll": {
+                            "type": "page",
+                            "title": "scroll",
+                            "filepath": "docs/reference/ui/scroll.md",
+                            "head": {
+                              "title": "scroll · Nish",
+                              "meta": [{ "property": "og:title", "content": "scroll" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/scroll"
+                                }
+                              ]
+                            }
+                          },
                           "/text": {
                             "type": "page",
                             "title": "text",
@@ -3396,6 +3411,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/tokens"
+                                }
+                              ]
+                            }
+                          },
+                          "/virtual-list": {
+                            "type": "page",
+                            "title": "virtual-list",
+                            "filepath": "docs/reference/ui/virtual-list.md",
+                            "head": {
+                              "title": "virtual-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "virtual-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/virtual-list"
                                 }
                               ]
                             }
