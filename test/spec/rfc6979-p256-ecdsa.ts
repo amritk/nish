@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: fe21dd8fbf23d2032b3fb3931c9eccf6d0d25ce079dddd4bba11608ebed7fb90
+// vector-contract-sha256: f41a3c9b2161b9b3b1ccb7546693f3a59a6785c343f9bb8e4814a43de771ab0c
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -1822,6 +1822,61 @@ const clause_P_EDGE_POINT = (t: Suite): boolean => {
   return t.pass("[P-EDGE-POINT] a public key whose x is 5 or p - 3 verifies its valid signature, and the first is invalid once its x is written as p + 5 (R-COMPAT, R-PUB) — 29 samples");
 };
 
+/**
+ * the private keys 2^0, 2^32, 2^64 and so on to 2^224, each with one nonzero 32-bit word, are in range, so each signs and verifies
+ *
+ * R-PRIV-RANGE — RFC 6979 §2.2, DEFINITION:
+ *   The relevant standards prescribe that x shall not be 0; hence, x is an
+ *   integer in the range [1, q-1].
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_EDGE_LIMB = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "b5521a1da874306cf3843fd478ba21967e3a6cc9c94761854b8dd7274db64ec7",
+    "863d4391ed1f297354a605b5a5528a6259b66814a8026efad50040007d6db544",
+    "e3adebd508b1e09b7ca607c6062e26ed948ebe0450b8b40b85b7b640eb759cb6",
+    "fea9026761691644feb04792e96e5cb021705e487723ff75c41daccfc2d84351",
+    "3affb9531dc99ed3301e3df6124c2233ce7249d1934fe9f7c3359a6b087961b2",
+    "47f6362850ba13059a13c29a8b232ad3fac9cb82e67b805dcc0c305e5d6d58b8",
+    "ed0ea62f94de1e74799d7b51b4d3b41aa22109f2324b77de22e937aa19577d0d",
+    "918f9501fb01bc7545a39f5f26af4c4bb72420b225ef9ab6a46f474f4f004c21",
+    "80d959bcf3447d7a97d32ee5745c548405389a7904f76c2e888b903197813f40",
+    "3f77f040bf462ab9dc6c3fe9a85d59580d615e20e6b8cafe1a6dab31bb41bbf2",
+    "7eb1ed28768e97b471f0bf95e10267f075375e4db8491de900273e34cccbdb37",
+    "8832c6e4d10e33ee1ef5804447b7d97326c8517afa6b7fdc84af95b570174b63",
+    "20fb9fb5e5f7120a7678c68b39e197c28d8d6b7728376bd2247e59beb062ec8e",
+    "568b64f76514978e6e88bcadbd77352243f25cf14ca01329765d84d4c70dffde",
+    "65898f4e14ffe18c6adb76c2819516056c8d995f35b17a990b37aa9b3b7bc9fa",
+    "fb3b58c3d070255f1fdbd6c1d0169c2ad226fd3d73882bfa76b3c1ece16fb104",
+    "39e44d369d791ff3a4d0f401d09b4fd2f8f11bb3c5ecc254b176d242c9db537e",
+    "01030e336d51582554695304bdfdd243860998abcd2745a9b8b8be213f8c3ffa",
+    "2ae1de4eb742c5262611603b3de388f9ecef2a0868dc580d74c8987411b8c01d",
+    "a8d8d74957f4a2dc468f96e518967a3dc03ece53779581533a437250f3a101cf",
+    "47a9c43ca6910f85a73670e4695d7ea27313a1b5489a55e39ad2252f8bc93c52",
+    "0baf2789d3812848349d18029e5c3b1c7117e8ab4c65f63d47b1884316b54244",
+    "784b9d67f7cea2f30c745645d5a2595d8a49c5101f3a786482d315c70c7d46ef",
+    "07dd17c41246a0b42d267841c851af8097f9dcbc206e3e0ce4e3f1f9c129ba17",
+    "6f30623cd989de220fb7e7ac48b2f86574a43af4c7f54011c9330ba763685da5",
+    "db6c6b2710127a306a3810f0b41533350343b3462410911e9d339f232e3b4ea8",
+  ];
+  for (let i: i32 = 0; i < 26 && i < table_d.length; i += 1) {
+    const r_d: string = table_d[i];
+    const v_d: u8[] = unhex(r_d);
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = ((p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 31), concatBytes(fillBytes(1, 1), fillBytes(0, 0))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 31), concatBytes(fillBytes(1, 1), fillBytes(0, 0))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 27), concatBytes(fillBytes(1, 1), fillBytes(0, 4))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 27), concatBytes(fillBytes(1, 1), fillBytes(0, 4))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 23), concatBytes(fillBytes(1, 1), fillBytes(0, 8))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 23), concatBytes(fillBytes(1, 1), fillBytes(0, 8))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 19), concatBytes(fillBytes(1, 1), fillBytes(0, 12))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 19), concatBytes(fillBytes(1, 1), fillBytes(0, 12))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 15), concatBytes(fillBytes(1, 1), fillBytes(0, 16))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 15), concatBytes(fillBytes(1, 1), fillBytes(0, 16))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 11), concatBytes(fillBytes(1, 1), fillBytes(0, 20))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 11), concatBytes(fillBytes(1, 1), fillBytes(0, 20))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 7), concatBytes(fillBytes(1, 1), fillBytes(0, 24))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 7), concatBytes(fillBytes(1, 1), fillBytes(0, 24))), v_d))) === true) && (p256Verify(u.get(plain_p256PublicKey(concatBytes(fillBytes(0, 3), concatBytes(fillBytes(1, 1), fillBytes(0, 28))))), v_d, u.get(plain_p256Sign(concatBytes(fillBytes(0, 3), concatBytes(fillBytes(1, 1), fillBytes(0, 28))), v_d))) === true));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-EDGE-LIMB] the private keys 2^0, 2^32, 2^64 and so on to 2^224, each with one nonzero 32-bit word, are in range, so each signs and verifies (R-PRIV-RANGE, R-COMPAT)", `sample ${i + 1} of 26 (len(d) = ${toI32(v_d.length)}): ${why}`);
+    }
+  }
+  return t.pass("[P-EDGE-LIMB] the private keys 2^0, 2^32, 2^64 and so on to 2^224, each with one nonzero 32-bit word, are in range, so each signs and verifies (R-PRIV-RANGE, R-COMPAT) — 26 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc6979-p256-ecdsa");
   let ran: string = "";
@@ -1855,6 +1910,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EDGE_KEY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_CARRY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_POINT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_EDGE_LIMB(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

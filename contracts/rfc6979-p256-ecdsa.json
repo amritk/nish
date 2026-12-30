@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "d711077a849e7d3b2d27900bd31f444964b50a9ca13e41619af32d9d42630a01"
+      "sha256": "fb8957bf66e26136530ab7513e3d9f3c2f5857d16617d4a223e04731424c7477"
     },
     {
       "id": "rfc6979",
@@ -2460,6 +2460,929 @@
               },
               {
                 "bool": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EDGE-LIMB",
+      "title": "the private keys 2^0, 2^32, 2^64 and so on to 2^224, each with one nonzero 32-bit word, are in range, so each signs and verifies",
+      "covers": ["R-PRIV-RANGE", "R-COMPAT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 31
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 0
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 31
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 0
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 27
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 4
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 27
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 4
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 23
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 8
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 23
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 8
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 19
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 12
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 19
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 12
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 15
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 16
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 15
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 16
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 11
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 20
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 11
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 20
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 7
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 24
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 7
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 24
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 3
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 28
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256Sign",
+                        "args": [
+                          {
+                            "op": "concat",
+                            "args": [
+                              {
+                                "op": "zeros",
+                                "args": [
+                                  {
+                                    "int": 3
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "concat",
+                                "args": [
+                                  {
+                                    "op": "fill",
+                                    "args": [
+                                      {
+                                        "int": 1
+                                      },
+                                      {
+                                        "int": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "zeros",
+                                    "args": [
+                                      {
+                                        "int": 28
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
               }
             ]
           }
