@@ -2503,8 +2503,8 @@ export const cliChecksSections = () => {
         "a string result and an array argument have an asynchronous twin, and a copy to cross with",
         shimAsync.includes('{"labelAsync", nish_napi_async_label},') &&
           shimAsync.includes('{"totalAsync", nish_napi_async_total},') &&
-          shimAsync.includes("nish_napi_array_copy(&") &&
-          shimAsync.includes("nish_napi_string_copy(") &&
+          shimAsync.includes("nish_shim_array_copy(&") &&
+          shimAsync.includes("nish_shim_string_copy(") &&
           !shimAsync.includes("-- no `"),
         shimAsync
       )

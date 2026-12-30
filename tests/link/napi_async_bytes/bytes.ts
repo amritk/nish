@@ -78,3 +78,9 @@ export const fill = (xs: u8[], value: i32): void => {
 
 /** Numbers alone: this one's wrapper owns nothing and is what it was. */
 export const twice = (n: i32): i32 => n ^ (n << 1)
+
+// Named as the shim names its own helpers, which must not be taken for these.
+export const string_copy = (n: i32): i32 => n
+export const string_own = (n: i32): i32 => n
+export const array_copy = (n: i32): i32 => n
+export const drop_reverse = (n: i32): i32 => n

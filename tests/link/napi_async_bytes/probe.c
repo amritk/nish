@@ -66,6 +66,17 @@ static napi_status probe_buffer(napi_env env, size_t size, void **data, napi_val
   return probe_refuses(PROBE_RESULT) ? napi_generic_failure : napi_create_arraybuffer(env, size, data, out);
 }
 
+/* A release only moves the arena's end back, so what it gave up still reads
+ * right until something is allocated there. This writes over the first of it, so
+ * a result copied after the release comes back as 0xDB and not as the answer. */
+static void probe_release(uint64_t mark) {
+  nish_arena_release(mark);
+  uint64_t start = nish_arena_mark();
+  memset(nish_alloc_struct(4096), 0xDB, 4096);
+  nish_arena_release(start);
+}
+
+#define nish_arena_release probe_release
 #define napi_create_async_work probe_create_work
 #define napi_queue_async_work probe_queue_work
 #define napi_create_arraybuffer probe_buffer

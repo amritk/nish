@@ -6,14 +6,14 @@ exported function and hand its answer back. It says which thread owns each
 buffer, what frees it on each path, and the test that pins each property. It
 was written when strings and typed arrays began to cross `<name>Async` by a
 copy (WP97 S3), against `main` at `4006a420a`, and cites functions rather than
-lines. The `nish_napi_*` names are those of the generated C.
+lines. The `nish_napi_*` and `nish_shim_*` names are those of the generated C.
 
 **Result.** No JavaScript value reaches the exported function without its type
 being checked. An asynchronous call owns everything it uses: it works on
 `malloc`ed copies of its strings and arrays, so the caller may change, detach
 or drop its own while the call runs. Every copy is freed when the call
 settles, is refused, or its environment is torn down. A copy that cannot be
-made rejects the promise. Three Low findings are recorded:
+made rejects the promise. Four Low findings are recorded:
 
 - NAPI-1: a getter on a `Result` argument could detach an array the wrapper
   had already borrowed, and the function then read memory it did not hold.
@@ -21,12 +21,14 @@ made rejects the promise. Three Low findings are recorded:
 - NAPI-2: a freed copy is not wiped. Accepted.
 - NAPI-3: queued calls hold their copies, and nothing bounds how many calls
   are queued. Accepted.
+- NAPI-4: a `Result` argument that could not be read made `<name>Async` throw
+  instead of rejecting. Fixed.
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_napi_string_own`, `nish_napi_string_copy`, `nish_napi_array_copy`, `nish_napi_drop_<name>` |
+| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_shim_string_own`, `nish_shim_string_copy`, `nish_shim_array_copy`, `nish_shim_drop_<name>` |
 
 Out of scope:
 
@@ -62,7 +64,7 @@ An asynchronous call passes through three functions:
 | `nish_napi_exec_<name>` | libuv worker | the function's own allocations, in the worker's arena; one `malloc` for a string or array result | the arena, back to its mark, after the result is copied out |
 | `nish_napi_done_<name>` | JavaScript | the JavaScript value of the result | the work item and every copy, whether it resolves or rejects |
 
-`nish_napi_drop_<name>` is the one place that frees an item. A pointer the
+`nish_shim_drop_<name>` is the one place that frees an item. A pointer the
 call never filled is NULL, because the item is `calloc`ed, and freeing NULL
 does nothing. An array copy is one block, its elements after its header, so
 freeing the header frees both even if the function replaced `data` by pushing.
@@ -72,8 +74,9 @@ freeing the header frees both even if the function replaced `data` by pushing.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | NAPI-1 | Low | `src/interop/napi.ts` (`napiWrapper`, `napiAsyncWrapper`) | A `Result` argument is an object, and reading `ok`, `value` or `error` runs its getters. The wrapper read arguments in order, so a getter on a later argument ran after an earlier typed array was borrowed. A getter that transferred the array's buffer left the function a pointer and a length for memory the array no longer held. `pick(xs, "t", trap)` answered `t:7:5`, seven elements read from the detached buffer. | **Fixed.** Both wrappers read every `Result` argument before they borrow an array. The same call now answers `t:0:5`: the array is empty by the time it is borrowed. The lines "a getter that detaches, sync" and "a getter that detaches, async" of `tests/link/napi_async_bytes/drive.expected` fail with the old order. |
-| NAPI-2 | Low | `src/interop/napi.ts` (`nish_napi_drop_<name>`) | The copies of an asynchronous call are freed without being overwritten, so a password or key passed as an argument, or returned, stays in freed memory until it is reused. | **Accepted.** The JavaScript string or typed array it was copied from is not wiped either, so wiping the copy would not remove the secret from the process. |
+| NAPI-2 | Low | `src/interop/napi.ts` (`nish_shim_drop_<name>`) | The copies of an asynchronous call are freed without being overwritten, so a password or key passed as an argument, or returned, stays in freed memory until it is reused. | **Accepted.** The JavaScript string or typed array it was copied from is not wiped either, so wiping the copy would not remove the secret from the process. |
 | NAPI-3 | Low | `src/interop/napi.ts` (`napiAsyncWrapper`) | Each call copies its arguments when it is made and holds them until it settles. libuv runs four calls at a time by default and queues the rest, so a program that calls faster than the pool finishes holds memory for every waiting call. | **Accepted.** The shim cannot know what the right bound is. A server bounds the requests it has in flight, as it does for any other asynchronous work. |
+| NAPI-4 | Low | `src/interop/napi.ts` (`nish_napi_reject`) | Reading `ok`, `value` or `error` of `undefined`, `null` or an object whose getter throws leaves an exception pending in Node. The wrapper then rejected its promise with the exception still pending, so Node threw it out of the call. A caller that only handles the promise's rejection did not catch it, and an uncaught exception ends the process. | **Fixed.** `nish_napi_reject` takes the pending exception and rejects with it, the value the synchronous wrapper throws. The five "for a Result" lines of `drive.expected` read `threw` without the fix. |
 
 ## Properties verified
 
@@ -89,8 +92,9 @@ caller overwrites the array ("a write after the call") and transfers its buffer
 the original bytes. A function that writes to its argument writes to the copy
 ("fillAsync writes its copy").
 
-**A copy that cannot be made rejects.** For seven exports the driver fails each
-allocation of a call in turn (the "failing" lines). Each run rejects with
+**A copy that cannot be made rejects.** The driver fails each allocation of a call
+in turn, for exports that take and return strings, arrays and `Result`s (the
+"failing" lines). Each run rejects with
 `out of memory` or `cannot copy the arguments`, and the function is not called
 with a NULL pointer.
 
@@ -102,8 +106,10 @@ terminated with calls in flight ("live after a terminated worker"). Each count
 is 0.
 
 **The result is copied before the arena that holds it is released**, on the
-worker that owns the arena. Sixty-four calls at once each get their own answer
-("64 at once").
+worker that owns the arena. A release leaves the old bytes readable, which would
+hide a late copy, so `probe.c` overwrites the released memory. With the copy
+moved after the release the driver crashes. Sixty-four calls at once each get
+their own answer ("64 at once").
 
 **A wrong argument rejects and names itself**, also when an earlier argument
 was right ("bad after good").
@@ -125,4 +131,4 @@ cross with`;
 `napi_async_bytes: the shim compiles under -std=c11 -Wall -Wextra -Werror`;
 `napi_async_bytes: the napi profile builds the addon`;
 `napi_async_bytes: strings and arrays cross <name>Async by a copy, a failed
-copy rejects, and every copy is freed` (NAPI-1).
+copy rejects, and every copy is freed` (NAPI-1, NAPI-4).

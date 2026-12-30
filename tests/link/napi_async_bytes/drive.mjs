@@ -50,6 +50,9 @@ if (isMainThread) {
   say("count error", await agree("count", bytes(), 2))
   say("pick", await agree("pick", bytes(1, 2), "t", { ok: true, value: 5 }))
   await agree("twice", 5)
+  for (const name of ["string_copy", "string_own", "array_copy", "drop_reverse"]) {
+    await agree(name, 1)
+  }
   const large = new Uint8Array(1 << 20).fill(3)
   say("a megabyte each way", (await addon.sameAsync(large)).every((x) => x === 3))
   const borrowed = bytes(1, 2)
@@ -86,6 +89,34 @@ if (isMainThread) {
   say("a float array for bytes", await settle(addon.reverseAsync(Float64Array.of(1))))
   say("a number for a string", await settle(addon.shoutAsync(1)))
   say("bad after good", await settle(addon.describeAsync("w", bytes(1), "n")))
+
+  // Reading a `Result` argument can throw. The promise rejects with what the
+  // synchronous call throws, and the call itself returns.
+  const trap = (name, rest = {}) =>
+    Object.defineProperty({ ...rest }, name, {
+      get: () => {
+        throw new Error(`the ${name} getter`)
+      },
+    })
+  const thrown = (call) => {
+    try {
+      return { "=": call() }
+    } catch (err) {
+      return { "!": err.message }
+    }
+  }
+  for (const [what, by] of [
+    ["undefined", undefined],
+    ["null", null],
+    ["a throwing ok", trap("ok")],
+    ["a throwing value", trap("value", { ok: true })],
+    ["a throwing error", trap("error", { ok: false })],
+  ]) {
+    const sync = thrown(() => addon.pick(bytes(1), "t", by))
+    const call = thrown(() => addon.pickAsync(bytes(1), "t", by))
+    const settled = "=" in call ? await settle(call["="]) : "threw"
+    say(`${what} for a Result`, [settled, JSON.stringify(settled) === JSON.stringify(sync)])
+  }
   say("live after settling", addon.live())
 
   // Each allocation of a call fails in turn: the item, each argument, the result.

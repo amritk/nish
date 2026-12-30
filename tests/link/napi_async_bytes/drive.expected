@@ -25,6 +25,10 @@ count error: {"ok":false,"error":2}
 pick({"0":1,"1":2},"t",{"ok":true,"value":5}) agrees: true
 pick: "t:3:5"
 twice(5) agrees: true
+string_copy(1) agrees: true
+string_own(1) agrees: true
+array_copy(1) agrees: true
+drop_reverse(1) agrees: true
 a megabyte each way: true
 fillAsync writes its copy, fill the caller's array: [[1,2],[9,9]]
 a write after the call: {"=":[1,2,3]}
@@ -35,6 +39,11 @@ a number for bytes: {"!":"reverseAsync: argument 1 (xs) must be a Uint8Array"}
 a float array for bytes: {"!":"reverseAsync: argument 1 (xs) must be a Uint8Array"}
 a number for a string: {"!":"shoutAsync: argument 1 (text) must be a string"}
 bad after good: {"!":"describeAsync: argument 3 (n) must be a number"}
+undefined for a Result: [{"!":"Cannot convert undefined or null to object"},true]
+null for a Result: [{"!":"Cannot convert undefined or null to object"},true]
+a throwing ok for a Result: [{"!":"the ok getter"},true]
+a throwing value for a Result: [{"!":"the value getter"},true]
+a throwing error for a Result: [{"!":"the error getter"},true]
 live after settling: 0
 reverse failing: ["out of memory","cannot copy the arguments","out of memory"]
 shout failing: ["out of memory","cannot copy the arguments","out of memory"]

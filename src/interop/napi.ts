@@ -930,19 +930,19 @@ const napiHeapCopy = (box: Boxer | null, value: string): string => {
     return value
   }
   if (box.kind === BOX_STRING) {
-    return `nish_napi_string_copy(${value})`
+    return `nish_shim_string_copy(${value})`
   }
   const view = box.view
-  return view === null ? value : `nish_napi_array_copy(${value}, ${view.elemSize})`
+  return view === null ? value : `nish_shim_array_copy(${value}, ${view.elemSize})`
 }
 
 /** What the work item holds for the argument read as `v`: its value, or the copy it owns. */
 const napiArgumentCopy = (r: Reader, v: string, i: i32): string => {
   if (r.kind === READ_STRING) {
-    return `nish_napi_string_own(env, argv[${i}])`
+    return `nish_shim_string_own(env, argv[${i}])`
   }
   const view = r.view
-  return view === null ? v : `nish_napi_array_copy(&${v}_hdr, ${view.elemSize})`
+  return view === null ? v : `nish_shim_array_copy(&${v}_hdr, ${view.elemSize})`
 }
 
 /** The C test for a result `execute` could not copy, or `""` when there is nothing to copy. */
@@ -984,11 +984,15 @@ const napiMissingCopy = (box: Boxer): string => {
  *     is boxed back in `complete`, which runs on the JS thread again.
  *
  * A string or an array adds a fourth (WP97 S3): **the work item owns every
- * copy**, and `nish_napi_drop_<name>` is the one thing that frees it. The item
+ * copy**, and `nish_shim_drop_<name>` is the one thing that frees it. The item
  * starts zeroed, so a copy that was never made is a `NULL` to `free`, and the
  * same helper is right for a copy that failed, a call that was never queued, a
  * promise that settled either way and an environment that is going away. An
  * export with nothing to copy has no helper and frees its item as it stands.
+ *
+ * The helpers that make and free copies are named `nish_shim_`: a wrapper is
+ * `nish_napi_<name>`, so an export called `array_copy` would otherwise take the
+ * name of one of them.
  */
 const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
@@ -1003,7 +1007,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const isUnpacked = isResult && p.box.arena
   const owned = napiOwned(p, params)
   const isOwner = owned.length > 0
-  const drop = isOwner ? `nish_napi_drop_${name}(nish_w);` : "free(nish_w);"
+  const drop = isOwner ? `nish_shim_drop_${name}(nish_w);` : "free(nish_w);"
   const lines: string[] = []
 
   lines.push("typedef struct {")
@@ -1027,7 +1031,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
 
   if (isOwner) {
     lines.push(`/* Everything a \`${jsName}\` call owns. A copy that was never made is NULL. */`)
-    lines.push(`static void nish_napi_drop_${name}(${work} *nish_w) {`)
+    lines.push(`static void nish_shim_drop_${name}(${work} *nish_w) {`)
     for (const field of owned) {
       lines.push(`  free((void *)nish_w->${field});`)
     }
@@ -1630,11 +1634,20 @@ export const generateNapiShim = (
     lines.push("    napi_reject_deferred(env, deferred, nish_napi_undefined(env));")
     lines.push("}")
     lines.push("")
-    lines.push("/* The same, as the failing `return` of a wrapper that has a promise to answer. */")
+    lines.push("/* The same, as the failing `return` of a wrapper that has a promise to answer. A")
+    lines.push(" * getter that threw left its exception pending, and leaving it there would throw it")
+    lines.push(" * out of the call: the promise rejects with it, which is what the synchronous")
+    lines.push(" * wrapper throws. */")
     lines.push(
       "static napi_value nish_napi_reject(napi_env env, napi_deferred deferred, napi_value promise, const char *message) {"
     )
-    lines.push("  nish_napi_reject_at(env, deferred, message);")
+    lines.push("  bool pending = false;")
+    lines.push("  napi_value thrown;")
+    lines.push("  if (napi_is_exception_pending(env, &pending) == napi_ok && pending &&")
+    lines.push("      napi_get_and_clear_last_exception(env, &thrown) == napi_ok)")
+    lines.push("    napi_reject_deferred(env, deferred, thrown);")
+    lines.push("  else")
+    lines.push("    nish_napi_reject_at(env, deferred, message);")
     lines.push("  return promise;")
     lines.push("}")
     lines.push("")
@@ -1643,7 +1656,7 @@ export const generateNapiShim = (
     lines.push("/* A JS string as a string in memory of its own, for a call that runs on another")
     lines.push(" * thread: `nish_napi_string_arg` without the arena, which is this thread's.")
     lines.push(" * NULL when it cannot be made. */")
-    lines.push("static nish_str *nish_napi_string_own(napi_env env, napi_value value) {")
+    lines.push("static nish_str *nish_shim_string_own(napi_env env, napi_value value) {")
     lines.push("  size_t len;")
     lines.push("  if (napi_get_value_string_utf8(env, value, NULL, 0, &len) != napi_ok) return NULL;")
     lines.push("  nish_str *s = (nish_str *)malloc(sizeof(uint64_t) + len + 1);")
@@ -1659,7 +1672,7 @@ export const generateNapiShim = (
   }
   if (needsStringCopy) {
     lines.push("/* A string out of the arena that is about to be released; NULL when it cannot be made. */")
-    lines.push("static nish_str *nish_napi_string_copy(const nish_str *from) {")
+    lines.push("static nish_str *nish_shim_string_copy(const nish_str *from) {")
     lines.push("  nish_str *s = (nish_str *)malloc(sizeof(uint64_t) + from->len + 1);")
     lines.push("  if (s == NULL) return NULL;")
     lines.push("  s->len = from->len;")
@@ -1673,7 +1686,7 @@ export const generateNapiShim = (
     lines.push("/* An array as one block, its elements straight after its header, so freeing the")
     lines.push(" * header frees both whatever the function did to `data`; NULL when it cannot be")
     lines.push(" * made. The header is 24 bytes, which leaves every element type aligned. */")
-    lines.push("static nish_array *nish_napi_array_copy(const nish_array *from, size_t elem_size) {")
+    lines.push("static nish_array *nish_shim_array_copy(const nish_array *from, size_t elem_size) {")
     lines.push("  nish_array *a = (nish_array *)malloc(sizeof *a + from->len * elem_size);")
     lines.push("  if (a == NULL) return NULL;")
     lines.push("  a->len = a->cap = from->len;")
