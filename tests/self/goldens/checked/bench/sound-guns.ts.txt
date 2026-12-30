@@ -17,7 +17,6 @@ const TURN: f64 = 6.283185307179586
 const LN_60_DB: f64 = -6.907755278982137
 const LOUDEST: f64 = 0.949999
 const SOUND_SPEED: f64 = 343
-const TAKES: i32 = 4
 const NEAR_MISS: f64 = 5
 const WHIZ_PEAK: f64 = 0.08
 const LONGEST_FLIGHT: f64 = 10
@@ -576,27 +575,35 @@ function ricochet(rate: i32, seed: i32): f32[] -> @nish.ricochet [exported]
   callee +9:3 Layers.hiss -> @nish.Layers.hiss
   callee +10:10 Layers.finish -> @nish.Layers.finish
 function WorldGun.constructor(this: WorldGun, world: SoundWorld, sound: GunSound, seed: i32): void -> @nish.WorldGun.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.SoundWorld.add
   escaping: seed
-  calls: nish.Rng.constructor nish.Rng.nextI32 nish.SoundWorld.add nish.___std_sound_guns$.within nish.bulletCrack nish.bulletWhiz nish.gunShot nish_array_grow
+  calls: nish.Rng.constructor nish.Rng.nextI32 nish.SoundWorld.add nish.___std_sound_guns$.within nish.bulletCrack nish.bulletWhiz nish.gunShot
   pointer this: size=64 writesThrough=true captured=false
-  pointer world: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.add#0 nish.SoundWorld.add#0 nish.SoundWorld.add#0
-  pointer sound: size=120 writesThrough=false captured=false passedTo=nish.gunShot#1
+  pointer world: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.add#0 nish.SoundWorld.add#0 nish.SoundWorld.add#0 nish.SoundWorld.add#0 nish.SoundWorld.add#0 nish.SoundWorld.add#0
+  pointer sound: size=120 writesThrough=false captured=false passedTo=nish.gunShot#1 nish.gunShot#1 nish.gunShot#1 nish.gunShot#1
   stackSites=1 stackLocals=1
   local +0:11 chance: Rng (const)
   callee +0:20 new Rng -> @nish.Rng.constructor
-  local +2:14 i: i32 (let)
-  callee +3:23 SoundWorld.add -> @nish.SoundWorld.add
-  callee +3:33 gunShot -> @nish.gunShot
-  callee +3:60 Rng.nextI32 -> @nish.Rng.nextI32
-  callee +5:18 SoundWorld.add -> @nish.SoundWorld.add
-  callee +5:28 bulletCrack -> @nish.bulletCrack
-  callee +5:52 Rng.nextI32 -> @nish.Rng.nextI32
-  callee +6:17 SoundWorld.add -> @nish.SoundWorld.add
-  callee +6:27 bulletWhiz -> @nish.bulletWhiz
-  callee +6:50 Rng.nextI32 -> @nish.Rng.nextI32
-  callee +7:24 within -> @nish.___std_sound_guns$.within
+  callee +2:7 SoundWorld.add -> @nish.SoundWorld.add
+  callee +2:17 gunShot -> @nish.gunShot
+  callee +2:44 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +3:7 SoundWorld.add -> @nish.SoundWorld.add
+  callee +3:17 gunShot -> @nish.gunShot
+  callee +3:44 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +4:7 SoundWorld.add -> @nish.SoundWorld.add
+  callee +4:17 gunShot -> @nish.gunShot
+  callee +4:44 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +5:7 SoundWorld.add -> @nish.SoundWorld.add
+  callee +5:17 gunShot -> @nish.gunShot
+  callee +5:44 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +7:18 SoundWorld.add -> @nish.SoundWorld.add
+  callee +7:28 bulletCrack -> @nish.bulletCrack
+  callee +7:52 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +8:17 SoundWorld.add -> @nish.SoundWorld.add
+  callee +8:27 bulletWhiz -> @nish.bulletWhiz
+  callee +8:50 Rng.nextI32 -> @nish.Rng.nextI32
+  callee +9:24 within -> @nish.___std_sound_guns$.within
 function WorldGun.nextShot(this: WorldGun): i32 -> @nish.WorldGun.nextShot [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

@@ -10357,7 +10357,7 @@ build exports the function and has no `main`. The sound comes from:
 | no sound | 19,048 | 18,808 | 1,315 |
 | one shot | 31,816 | 29,768 | 17,321 |
 | one blast | 29,768 | 28,872 | 11,732 |
-| a shot in the world | 76,800 | 67,040 | 45,253 |
+| a shot in the world | 76,768 | 66,976 | 45,125 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `b7bcd356` builds, before the
