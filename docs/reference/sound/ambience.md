@@ -129,7 +129,8 @@ constructor allocates" pins it on the emitted IR. Every index is guarded by
 a length test, so a `--deny-panics` program can call all of it.
 
 Nothing here fails. A setting that is not a number is its lowest value, and
-one outside its range is held to it. Every sample is a number from -1 to 1.
+one outside its range is held to it. Every sample is a number from -1 to 1,
+to within the rounding of an `f32`.
 
 Pure: no capability, no I/O and no clock. The same seed and the same calls
 give the same samples every time.
@@ -181,7 +182,10 @@ what the next `mix` takes; held to 3,968
 A battle a long way off: shots and blasts of the game's own, singly and in
 bursts, from places spread around one spot.
 
-The mixer does the rest: what is far is dull, quiet and late.
+The mixer does the rest: what is far is dull, quiet and late. A shot holds a
+voice while it is on its way, which is 3 seconds for each kilometre. So that
+a battle far away cannot take every voice from the game, a shot is left out
+while 128 of the world's 256 are in use.
 
 ```ts
 class Battle
@@ -267,7 +271,7 @@ class Thunder
 | `new Thunder(rate: i32, seed: i32)` | A quiet sky. It is silent until `strike`, or `set` lets it strike alone. |
 | `next(): readonly f32[]` | Make the next samples. |
 | `set(strength: f64, distance: f64): void` | Change the storm. |
-| `strike(distance: f64): void` | Let one clap be heard now. One that is still rumbling becomes part of it. |
+| `strike(distance: f64): void` | Let one clap be heard now. One that is still rumbling becomes part of it, unless that one is nearer and louder: then this one is lost in it. |
 
 ### Vent
 

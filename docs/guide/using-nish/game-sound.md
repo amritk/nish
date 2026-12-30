@@ -678,9 +678,10 @@ or use the speakers.
 `Battle` (a fight far away). They are worked out as they play, so there is no
 recording to load and no loop for the player to notice.
 
-Each of these is a **bed**. Make it once, with a seed. `set` says how strong it
-is and what it is like, both from 0 to 1. Then call `feed` before each `mix`,
-and it keeps a live voice supplied. A stream is over there, so it has one voice.
+All but [`Battle`](#a-battle-far-away) are **beds**. Make one once, with a seed.
+The first number of `set` says how strong it is, from 0 to 1, and the second what
+it is like. Then call `feed` before each `mix`, and it keeps a live voice
+supplied. A stream is over there, so it has one voice.
 Rain is all around, so it has two, one on each side of the listener:
 
 <!-- nish:ok -->
@@ -726,22 +727,24 @@ listener moves, move both voices along with `moveTo`.
 
 You can call `set` as often as you like. The bed moves to its new loudness over
 its next 128 samples, so even a jump from silence to full strength does not
-click. At strength 0 a bed falls silent, apart from a thunderclap you ask for
-yourself.
+click. At strength 0 a bed falls silent. `Thunder` strikes no more, but a clap
+that has begun rumbles to its end.
 
-| Bed | The second number of `set` |
+| Bed | The second number of `set`, from 0 to 1 but for `Thunder` |
 | --- | --- |
 | `Wind` | gust: how much it comes and goes |
 | `Rain` | size: from drizzle to big drops |
 | `Stream` | depth: from a trickle over stones to a deep river |
 | `Fire` | crackle: how much it spits |
-| `Thunder` | distance, in metres: far thunder is duller and rumbles for longer |
+| `Thunder` | distance, in metres from 100 to 15,000: far thunder is duller and rumbles for longer |
 | `Machine` | load: how hard it works. Its pitch is the last number of `new Machine` |
 | `Vent` | narrow: from an open grille to a thin gap |
 
 `Thunder` strikes by itself, as often as its strength says. To follow a flash
-that your game draws, leave the strength at 0 and call `strike(distance)`. It is
-heard at once, so call it about 3 seconds after the flash for each kilometre.
+that your game draws, leave the strength at 0 and call `strike(distance)`. Its
+sound starts then, so call it about 3 seconds after the flash for each kilometre.
+A strike further off than the last one is not heard while that one is still much
+louder.
 
 ### A battle far away
 
@@ -783,6 +786,10 @@ export const main = (): i32 => {
 shots were fired: true
 ```
 
-All eight at full strength take about half of one percent of a core to make on a
+A shot far away takes time to arrive, about 3 seconds for each kilometre, and
+holds one of the world's 256 voices until it has been heard. While 128 are in use, a battle
+leaves its shots out, so the other half stays free for your game.
+
+All eight at full strength take under half of one percent of a core to make on a
 server processor. The [`nish/sound/ambience` reference](../../reference/sound/ambience.md)
 gives every range.

@@ -40,13 +40,14 @@
  * a length test, so a `--deny-panics` program can call all of it.
  *
  * Nothing here fails. A setting that is not a number is its lowest value, and
- * one outside its range is held to it. Every sample is a number from -1 to 1.
+ * one outside its range is held to it. Every sample is a number from -1 to 1,
+ * to within the rounding of an `f32`.
  *
  * Pure: no capability, no I/O and no clock. The same seed and the same calls
  * give the same samples every time.
  */
 import { Rng } from "nish/random"
-import { SOUND_AMBIENCE, SOUND_LIVE_FRAMES, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { SOUND_AMBIENCE, SOUND_LIVE_FRAMES, SOUND_RATE, SOUND_VOICES, SoundWorld } from "nish/sound/mixer"
 import { fade, Filter, Fm, mixInto, Noise, softClip } from "nish/sound/parts"
 
 /** One whole turn, in radians. */
@@ -69,6 +70,15 @@ const FARTHEST_CLAP: f64 = 15000.0
 
 /** The most frames a battle is planned ahead: a second. */
 const LONGEST_PLAN: f64 = toF64(SOUND_RATE)
+
+/** The voices of a world a battle lets be in use: half, so a game has the rest. */
+const CROWDED: i32 = SOUND_VOICES / 2
+
+/** What of a clap is as good as silence. */
+const HUSH: f64 = 0.0001
+
+/** How loud a clap is where it starts. */
+const CLAP: f64 = 0.6
 
 /** `x` held to `low` to `high`; `low` for anything that is not a number. */
 const within = (x: f64, low: f64, high: f64): f64 => (x > low ? Math.min(x, high) : low)
@@ -101,7 +111,8 @@ export interface Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[]
 }
@@ -172,12 +183,37 @@ class Ping {
   left: f64 = 0.0
 }
 
+/** Things that come one by one, at no set time. */
+class Arrivals {
+  /** The usual waits still to pass before the next one. */
+  private gap: f64
+
+  /** The first one comes after `gap` of the usual waits. */
+  constructor(gap: f64) {
+    this.gap = gap
+  }
+
+  /**
+   * How far into the next `span` frames the next one comes, or -1 when none
+   * comes in them. `each` is how many there are in a frame, on average.
+   */
+  next(rng: Rng, span: f64, each: f64): f64 {
+    const waits = span * each
+    if (!(this.gap < waits)) {
+      this.gap -= waits
+      return -1.0
+    }
+    const at = this.gap / each
+    this.gap = waitOf(rng)
+    return at
+  }
+}
+
 /** A few pings at a time, each started on its own sample: drops and bubbles. */
 class Pings {
   private readonly rate: f64
   private readonly pings: Ping[] = []
-  /** The usual waits still to pass before the next one. */
-  private gap: f64 = 1.0
+  private readonly arrivals: Arrivals = new Arrivals(1.0)
 
   constructor(rate: f64) {
     this.rate = rate
@@ -191,15 +227,8 @@ class Pings {
    * in it. `perSecond` is how many there are, on average.
    */
   due(rng: Rng, perSecond: f64, from: i32): i32 {
-    const each = perSecond / this.rate
-    const waits = toF64(STEP - from) * each
-    if (!(this.gap < waits)) {
-      this.gap -= waits
-      return -1
-    }
-    const at = toF64(from) + this.gap / each
-    this.gap = waitOf(rng)
-    return Math.min(toI32(at), STEP - 1)
+    const at = this.arrivals.next(rng, toF64(STEP - from), perSecond / this.rate)
+    return at < 0.0 ? -1 : Math.min(toI32(toF64(from) + at), STEP - 1)
   }
 
   /**
@@ -304,7 +333,8 @@ export class Wind implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const { out, high } = this
@@ -370,7 +400,8 @@ export class Rain implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const out = this.out
@@ -446,7 +477,8 @@ export class Stream implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const out = this.out
@@ -533,7 +565,8 @@ export class Fire implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const { out, high } = this
@@ -566,6 +599,9 @@ export class Fire implements Bed {
     return out
   }
 }
+
+/** How much of a clap `distance` metres off arrives. */
+const nearnessOf = (distance: f64): f64 => 1.0 / (1.0 + distance / 2500.0)
 
 /**
  * Thunder: a crack when it is near, and a rumble that is longer, lower and
@@ -617,7 +653,7 @@ export class Thunder implements Bed {
    * Change the storm.
    *
    * @param strength how often it strikes by itself, from 0 for never to 1 for
-   *   about ten times a minute
+   *   about ten times a minute. A strike lost in a louder one is among them
    * @param distance how far off those strikes are, in metres, from 100 to
    *   15,000. Each is up to a third nearer or further
    */
@@ -627,23 +663,33 @@ export class Thunder implements Bed {
   }
 
   /**
-   * Let one clap be heard now. One that is still rumbling becomes part of it.
+   * Let one clap be heard now. One that is still rumbling becomes part of it,
+   * unless that one is nearer and louder: then this one is lost in it.
    *
    * @param distance how far off it is, in metres; held to 100 to 15,000
    */
   strike(distance: f64): void {
     const from = within(distance, 100.0, FARTHEST_CLAP)
+    if (from > this.from && this.level() > CLAP * nearnessOf(from)) {
+      return
+    }
     this.from = from
     this.whole = (2.0 + from * 0.0012) * this.steps
     this.left = this.whole
-    this.power = Math.max(this.power, 0.6)
+    this.power = Math.max(this.power, CLAP)
     this.crack = Math.max(1.0 - from / 3000.0, this.crack)
+  }
+
+  /** How loud the clap being heard is on its way to. */
+  private level(): f64 {
+    return this.power * nearnessOf(this.from) * (0.15 + 0.85 * (this.left / this.whole))
   }
 
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const { out, high, rng } = this
@@ -660,11 +706,12 @@ export class Thunder implements Bed {
       }
     }
     this.power *= 1.0 - 3.0 / this.steps
-    const near = 1.0 / (1.0 + this.from / 2500.0)
-    const aim = this.power * near * (0.15 + 0.85 * (this.left / this.whole))
+    const near = nearnessOf(this.from)
+    const aim = this.level()
     // A far clap has been smeared by its way here, so it swells.
     const step = this.gain + (aim - this.gain) * Math.min((40.0 * near * near) / this.steps, 1.0)
-    const gain: f64 = step > 0.0001 ? step : 0.0
+    // At a high rate the first steps of a swell are as small as the end of a fall.
+    const gain: f64 = step > HUSH || aim > HUSH ? step : 0.0
     if (gain === 0.0 && this.gain === 0.0 && this.crack === 0.0 && this.cracked === 0.0) {
       out.fill(0.0)
       return out
@@ -737,7 +784,8 @@ export class Machine implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const { out, high, load, strength } = this
@@ -805,7 +853,8 @@ export class Vent implements Bed {
   /**
    * Make the next samples.
    *
-   * @returns 128 samples from -1 to 1, which the next call overwrites
+   * @returns 128 samples from -1 to 1, give or take an `f32`'s rounding. The
+   *   next call overwrites them
    */
   next(): readonly f32[] {
     const { out, narrow, strength } = this
@@ -831,7 +880,10 @@ export class Vent implements Bed {
  * A battle a long way off: shots and blasts of the game's own, singly and in
  * bursts, from places spread around one spot.
  *
- * The mixer does the rest: what is far is dull, quiet and late.
+ * The mixer does the rest: what is far is dull, quiet and late. A shot holds a
+ * voice while it is on its way, which is 3 seconds for each kilometre. So that
+ * a battle far away cannot take every voice from the game, a shot is left out
+ * while 128 of the world's 256 are in use.
  */
 export class Battle {
   private readonly rng: Rng
@@ -841,8 +893,8 @@ export class Battle {
   private bursts: f64 = 0.0
   /** The frame it is planned up to. */
   private clock: f64 = 0.0
-  /** The usual waits still to pass before the next burst. */
-  private gap: f64 = 0.3
+  /** When its bursts start. */
+  private readonly arrivals: Arrivals = new Arrivals(0.3)
   /** The burst being fired: shots left, frames to the next one and its place. */
   private shots: f64 = 0.0
   private pause: f64 = 0.0
@@ -868,14 +920,17 @@ export class Battle {
   /**
    * Change the battle.
    *
-   * @param strength how much is going on, from 0 for nothing to 1 for about
-   *   two bursts a second
+   * @param strength how much is going on, from 0 for nothing to 1 for a wait
+   *   of about half a second between bursts. At 0 the burst being fired ends
    * @param bursts how long they are, from 0 for single shots to 1 for up to
    *   twelve
    */
   set(strength: f64, bursts: f64): void {
     this.strength = within(strength, 0.0, 1.0)
     this.bursts = within(bursts, 0.0, 1.0)
+    if (this.strength === 0.0) {
+      this.shots = 0.0
+    }
   }
 
   /** Choose the next burst: what it is, where it is and how long. */
@@ -895,7 +950,8 @@ export class Battle {
    * Start what happens in the next frames, each shot on its own one. Call it
    * before each `mix`. The shots go to the ambience bus.
    *
-   * @param world where to play it
+   * @param world where to play it. It can be another than the last time,
+   *   if the same sounds were added to it in the same order
    * @param x where the battle is, in metres, as `playAt` takes it
    * @param y how far up
    * @param z how far back
@@ -904,8 +960,10 @@ export class Battle {
    */
   play(world: SoundWorld, x: f64, y: f64, z: f64, volume: f64, frames: i32): void {
     const rng = this.rng
-    const end = world.now() + within(toF64(frames), 0.0, LONGEST_PLAN)
-    let clock = Math.max(this.clock, world.now())
+    const now = world.now()
+    const end = now + within(toF64(frames), 0.0, LONGEST_PLAN)
+    // A plan further ahead than one can be was made on another world's clock.
+    let clock = this.clock > now + LONGEST_PLAN ? now : Math.max(this.clock, now)
     if (clock >= end) {
       return
     }
@@ -917,20 +975,19 @@ export class Battle {
         }
         clock += this.pause
         const loud = volume * (0.7 + 0.3 * rng.nextF64())
-        const voice = world.playAt(this.sound, x + this.x, y, z + this.z, loud, clock)
-        world.setBus(voice, SOUND_AMBIENCE)
+        if (world.voiceCount() < CROWDED) {
+          const voice = world.playAt(this.sound, x + this.x, y, z + this.z, loud, clock)
+          world.setBus(voice, SOUND_AMBIENCE)
+        }
         this.shots -= 1.0
         this.pause = toF64(SOUND_RATE) * (0.08 + 0.06 * rng.nextF64())
         continue
       }
-      const each = (2.0 * this.strength) / toF64(SOUND_RATE)
-      const waits = (end - clock) * each
-      if (!(this.gap < waits)) {
-        this.gap -= waits
+      const wait = this.arrivals.next(rng, end - clock, (2.0 * this.strength) / toF64(SOUND_RATE))
+      if (wait < 0.0) {
         break
       }
-      clock += this.gap / each
-      this.gap = waitOf(rng)
+      clock += wait
       this.aim()
     }
     this.clock = end

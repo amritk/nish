@@ -43,6 +43,9 @@ PASS  battle: with a spread it is all around
 PASS  battle: with no sounds it plays none
 PASS  battle: it plans no more than a second ahead
 PASS  battle: and what is planned is not planned again
+PASS  battle: one 15 km off leaves half the voices to the game
+PASS  battle: it goes on in a new world
+PASS  battle: a strength of 0 ends the burst being fired
 PASS  wind: silent until it is set
 PASS  wind: from nothing to full and back stays under the line between them
 PASS  wind: and is heard in between
@@ -125,6 +128,15 @@ PASS  thunder: and so does a rumble
 PASS  thunder: its own strikes are as far off as they are set
 PASS  thunder: a second strike never softens the first
 PASS  thunder: and mostly makes more of it
+PASS  thunder: a far strike does not hush a near one
+PASS  thunder: not even one in the same moment
+PASS  thunder: it is heard once the near one is over
+PASS  thunder: a far strike is heard over the tail of a near one
+PASS  thunder: a strike a little nearer is not lost in it
+PASS  thunder: a near strike is heard over a far one
+PASS  thunder: 15 km off is heard at a rate of 48000
+PASS  thunder: 15 km off is heard at a rate of 192000
+PASS  thunder: 15 km off is heard at a rate of 1000000
 PASS  thunder: nearer than 100 m is 100 m
 PASS  thunder: further than 15 km is 15 km
 PASS  thunder: 100 m is not 15 km
@@ -154,6 +166,11 @@ PASS  machine: no setting makes a sample that is not one
 PASS  machine: a strength that is not a number is 0
 PASS  ventilation: no setting makes a sample that is not one
 PASS  ventilation: a strength that is not a number is 0
+PASS  thunder: no setting makes a sample that is not one
+PASS  thunder: a strength that is not a number is 0
+PASS  thunder: set holds the strength to 1
+PASS  thunder: and the distance to 100 m
+PASS  thunder: and to 15 km
 PASS  a strength over 1 is 1
 PASS  machine: a pitch under 20 is 20
 PASS  a rate of 0 is 48,000
@@ -167,7 +184,7 @@ PASS  feed: a voice holds the next mix
 PASS  feed: and is given no more than that
 PASS  feed: a mix of fewer than none is none
 PASS  feed: a huge one is held to 3,968
-PASS  feed: a voice that is not there is given nothing
+PASS  feed: a voice that is not there takes one step of a bed
 PASS  feed: two seeds are wide
 PASS  feed: one seed twice is a point in the middle
-sound_ambience: 172 passed, 0 failed, 0 skipped
+sound_ambience: 189 passed, 0 failed, 0 skipped
