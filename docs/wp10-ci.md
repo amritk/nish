@@ -521,13 +521,18 @@ whole suite runs.
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
 runs it, to print where the document is. Of the 129 rows that named it as a read,
-four open it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
-looks for a sentence in it, and `gfx` and `wasmPages` pack it. The other 125 only
-resolve it, so an edit to it starts one shard, not six (#4469). A kernel watch for
-opens of that file, over a run of every section, told the two apart; the checks that
-machine had to skip (Windows, graphics, the playground pipeline) were read
-instead. `node tests/run.js ci-scope` pins the four, and the code files that name the
-document.
+five do read it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
+looks for a sentence in it, `gfx` and `wasmPages` pack it, and `cliChecks` looks
+whether it is there. The other 124 list it under `resolves`, so an edit to it starts
+one shard, not six (#4469).
+
+These rows were sorted without recording them again. A kernel watch for opens of the
+file, over a run of every section, found the first four; the checks that machine had
+to skip (Windows, graphics, the playground pipeline) were read instead. The watch does
+not see a `stat` or an `access`, so the fifth was found by reading the code that names
+the file. `node tests/run.js ci-scope` pins the five, and the code files that name the
+document. It does not see a new section that packs the whole repository with `npm
+pack` and never names the file: whoever adds one records its row.
 
 The recorder puts a file in `resolves` only when every call on it was a `readlink`
 that answered "not a link". Any other call, a `stat` included, makes it a read, and

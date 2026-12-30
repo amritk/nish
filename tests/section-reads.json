@@ -11234,6 +11234,7 @@
         "bench/goose/bintrees.ts",
         "bench/goose/tree.ts",
         "bench/wp48-refs/sibling.ts",
+        "docs/AI.md",
         "docs/IR_COOKBOOK.md",
         "docs/cookbook/builtin-capabilities.ts",
         "examples/add.ts",
@@ -11415,9 +11416,6 @@
         "tests/link/caps_same_name_shared_narrow/node_modules",
         "tests/link/caps_same_name_shared_two/node_modules",
         "tests/link/caps_same_name_shared_value/node_modules"
-      ],
-      "resolves": [
-        "docs/AI.md"
       ]
     },
     "closureNoAlloc": {

@@ -1876,7 +1876,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ].join("\n")
     )
     // `nish` prints where docs/AI.md is, so nearly every section asks its path and
-    // few open it. Each code file that names it, and why: one more may be a read by
+    // few read it. Each code file that names it, and why: one more may be a read by
     // a section whose row says otherwise.
     const namesCard = [
       [".github/workflows/release.yml", "a copy into the release archive"],
@@ -1887,21 +1887,21 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["src/compile.ts", "the path it prints for an agent"],
       ["tests/break-web/check.mjs", "a name the page's text must not hold"],
       ["tests/suite/cases.js", "unsafeGetSet reads it"],
-      ["tests/suite/cli.js", "the end of the printed path"],
+      ["tests/suite/cli.js", "cliChecks looks for it at the printed path"],
       ["tests/suite/release.js", "releaseChecks compiles its examples and packs it"],
     ]
-    const opensCard = ["gfx", "releaseChecks", "unsafeGetSet", "wasmPages"]
+    const readsCard = ["cliChecks", "gfx", "releaseChecks", "unsafeGetSet", "wasmPages"]
     const cardRows = Object.entries(tree.rows).filter(([, row]) => row.files?.includes(CARD))
     const cardResolved = Object.values(tree.rows).filter((row) => row.resolves?.includes(CARD)).length
     const cardRuns = on([CARD]).suite.sections
     check(
-      `ci-scope: an edit to ${CARD} runs the ${opensCard.length} sections that open it, not the ${cardResolved} that ask its path, and a code file that starts to name it is looked at`,
+      `ci-scope: an edit to ${CARD} runs the ${readsCard.length} sections that read it, not the ${cardResolved} that ask its path, and a code file that starts to name it is looked at`,
       cardResolved > 100 &&
         cardRows
           .map(([key]) => key)
           .sort()
-          .join() === opensCard.join() &&
-        cardRuns.join() === opensCard.join() &&
+          .join() === readsCard.join() &&
+        cardRuns.join() === readsCard.join() &&
         [...cardNamers].sort().join() === namesCard.map(([f]) => f).join(),
       `rows: ${cardRows.map(([key]) => key).join()}\nrun: ${cardRuns.join()}\nnamed by: ${[...cardNamers].sort().join()}`
     )
