@@ -431,6 +431,8 @@ bind today:
   a function pointer, and one that takes a pointer to one spelled in place
   (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
   an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
+- `syscall`, and a function of the header's own that takes the name of a
+  variadic C library function (`void warn(const char *)`) with other parameters;
 - a function whose [callback](#callbacks) takes or returns a struct by value,
   is variadic, takes another function pointer, or returns a pointer;
 - an `inline` function that is not `static`, and a `static` one the header

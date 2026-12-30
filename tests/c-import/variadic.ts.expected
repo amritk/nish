@@ -30,6 +30,8 @@ declare class va_point {
   y: i32
 }
 
+export declare let va_hook: CPtr | null
+
 export declare function va_plain(count: i32, ...args: CVarArg[]): i32
 export declare function va_config(db: CPtr, option: i32, ...args: CVarArg[]): void
 export declare function va_text(kinds: string, ...args: CVarArg[]): i32
@@ -40,6 +42,9 @@ export declare function va_late(format: CFormat<"printf">, ...args: CVarArg[]): 
 export declare function va_date(out: CPtr, n: u64, format: string, at: CPtr): u64
 export declare function va_unchecked(format: string, ...args: CVarArg[]): i32
 export declare function va_bytes(format: CPtr, ...args: CVarArg[]): i32
+export declare function va_money(out: CPtr, n: u64, format: string, ...args: CVarArg[]): i32
+export declare function va_take_arg(arg: CPtr): i32
+export declare function va_take_format(format: CPtr): i32
 export declare function va_args(args: i32, ...args1: CVarArg[]): i32
 export declare function va_args1(args: i32, args1: i32, ...args2: CVarArg[]): i32
 export declare function va_in(in_: i32, ...args: CVarArg[]): i32
@@ -52,12 +57,17 @@ declare function va_buf_new(n: i32): CPtr | null
 /* Not bound:
  *   PRINTF_LIKE: a function-like macro
  *   struct va_db: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
+ *   struct CVarArg: its name `CVarArg` is a word or type Nish reserves
+ *   struct CFormat: its name `CFormat` is a word or type Nish reserves
  *   struct va_name: the module gives `va_name` to the function `va_name`
  *   va_list_of: parameter `ap` is a `va_list`
  *   va_callback: parameter `f` is a variadic callback
  *   va_inline: has no symbol to link (static or inline)
  *   va_renamed: declared with an asm label or alias, so its symbol is not its name
  *   va_die: declared noreturn, which a `declare function` cannot say
+ *   warn: a C library function has its name and other parameters before a `...`
+ *   error: a C library function has its name and other parameters before a `...`
+ *   syscall: bypasses the C library: bind the function that wraps the system call instead
  *   va_buf_format: `va_buf_new` already makes the handle class `va_buf`, which has one constructor
  *   va_buf_add: takes the handle `va_buf`, but it is variadic, and a method cannot pass C's `...` on
  */

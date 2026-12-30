@@ -46,7 +46,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { basename, dirname, relativePath } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
-import { FORMAT_NONE, FORMAT_SCANF } from "../../capabilities/c-symbols"
+import { FORMAT_NONE, FORMAT_SCANF, variadicFixed } from "../../capabilities/c-symbols"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
@@ -1310,6 +1310,25 @@ export class CEnum {
 
 /** Why C23's `f(...)` is not bound: a call has no argument to say what follows. */
 const NO_FIXED: string = "variadic with no parameter before the `...`"
+
+/**
+ * Why the checker would refuse `f` for being, or not being, variadic, or the
+ * empty string. A header's own function under a C library name the checker
+ * holds to be variadic, such as `void warn(const char *)`, has no declaration
+ * it accepts, and neither does `syscall` whatever the header says.
+ */
+const variadicWhy = (f: CFunc): string => {
+  if (f.variadic && f.paramTypes.length === 0) {
+    return NO_FIXED
+  }
+  if (f.symbol === "syscall") {
+    return "bypasses the C library: bind the function that wraps the system call instead"
+  }
+  const fixed = variadicFixed(f.symbol)
+  return fixed < 0 || (f.variadic && f.paramTypes.length === fixed)
+    ? ""
+    : "a C library function has its name and other parameters before a `...`"
+}
 
 /** The name a variadic's rest parameter takes: `args`, or `args1`, ... when a parameter has it. */
 const restName = (taken: string[]): string => {
@@ -5687,10 +5706,8 @@ export class Importer {
     if (f.noSymbol) {
       return "static or inline"
     }
-    if (f.variadic && f.paramTypes.length === 0) {
-      return NO_FIXED
-    }
-    return f.why
+    const variadic = variadicWhy(f)
+    return variadic.length > 0 ? variadic : f.why
   }
 
   /** Whether the function is one the module binds or reports. A macro the overrides type is, whatever `allow` names. */
@@ -5721,8 +5738,9 @@ export class Importer {
     if (f.noSymbol) {
       return "!has no symbol to link (static or inline)"
     }
-    if (f.variadic && f.paramTypes.length === 0) {
-      return `!${NO_FIXED}`
+    const variadic = variadicWhy(f)
+    if (variadic.length > 0) {
+      return `!${variadic}`
     }
     if (f.why.length > 0) {
       return `!${f.why}`

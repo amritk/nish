@@ -30,7 +30,6 @@ import { FormatUse, FunctionSig } from "./program"
 import {
   T_BOOL,
   T_CPTR,
-  T_ERROR,
   T_F32,
   T_F64,
   T_I16,
@@ -48,8 +47,8 @@ import { Scope } from "./symbols"
 import { BuildMode } from "./visibility"
 
 /** The id of the rest parameter that ends the `declare function` `decl` of a C function, or -1. */
-export const foreignRest = (ctx: CheckContext, decl: Node): i32 => {
-  if ((decl.flags & FLAG_FOREIGN) === 0 || ctx.source.host) {
+export const foreignRest = (decl: Node): i32 => {
+  if ((decl.flags & FLAG_FOREIGN) === 0) {
     return -1
   }
   const params = decl.children[1].children
@@ -157,7 +156,11 @@ export const refuseFixedVariadic = (ctx: CheckContext, sig: FunctionSig, decl: N
   }
 }
 
-/** Whether `expr` is built of whole-number literals alone, as `2048`, `-1` and `64 | 512` are. */
+/**
+ * Whether `expr` is a whole-number literal, as `2048`, `-1` and `on ? 1 : 0`
+ * are. An operator's operands take no type from outside it, so `6 * 7` is not
+ * one: its type is the `number` it is anywhere else.
+ */
 const isWholeLiteral = (expr: Node): boolean => {
   if (expr.kind === NodeKind.Paren) {
     return isWholeLiteral(expr.children[0])
@@ -167,25 +170,11 @@ const isWholeLiteral = (expr: Node): boolean => {
     return expr.text.indexOf(".") < 0 && (hex || (expr.text.indexOf("e") < 0 && expr.text.indexOf("E") < 0))
   }
   if (expr.kind === NodeKind.Unary) {
-    return (expr.text === "-" || expr.text === "+" || expr.text === "~") && isWholeLiteral(expr.children[0])
+    return (expr.text === "-" || expr.text === "~") && isWholeLiteral(expr.children[0])
   }
-  if (expr.kind === NodeKind.Conditional) {
-    return isWholeLiteral(expr.children[1]) && isWholeLiteral(expr.children[2])
-  }
-  if (expr.kind !== NodeKind.Binary) {
-    return false
-  }
-  const op = expr.text
-  const whole =
-    op === "+" ||
-    op === "-" ||
-    op === "*" ||
-    op === "|" ||
-    op === "&" ||
-    op === "^" ||
-    op === "<<" ||
-    op === ">>"
-  return whole && isWholeLiteral(expr.children[0]) && isWholeLiteral(expr.children[1])
+  return (
+    expr.kind === NodeKind.Conditional && isWholeLiteral(expr.children[1]) && isWholeLiteral(expr.children[2])
+  )
 }
 
 /**
@@ -214,8 +203,11 @@ const variadicWant = (arg: Node, conversion: string): i32 => {
   return T_F64
 }
 
-/** What C's default argument promotions make of `type`, or -1 where it is no variable argument. */
-const promotedType = (ctx: CheckContext, type: i32): i32 => {
+/**
+ * What C's default argument promotions make of `type`, or -1 where it is no
+ * variable argument. A read of a ranged integer has already answered `i32`.
+ */
+const promotedType = (type: i32): i32 => {
   if (type === T_BOOL || type === T_I8 || type === T_U8 || type === T_I16 || type === T_U16) {
     return T_I32
   }
@@ -230,7 +222,7 @@ const promotedType = (ctx: CheckContext, type: i32): i32 => {
   ) {
     return type
   }
-  return ctx.table.isRanged(type) ? T_I32 : -1
+  return -1
 }
 
 /**
@@ -287,9 +279,6 @@ const checkVariadicArgument = (
   type: i32,
   conversion: string
 ): void => {
-  if (type === T_ERROR) {
-    return
-  }
   const name = ctx.table.typeName(type)
   if (sig.formatKind === FORMAT_SCANF) {
     if (type !== T_CPTR) {
@@ -302,7 +291,7 @@ const checkVariadicArgument = (
     return
   }
   if (conversion !== "") {
-    if (!readsType(ctx, conversion, type)) {
+    if (!readsType(conversion, type)) {
       ctx.error(
         arg,
         conversionMismatchMessage(position, sig.name, conversion, name, readsWhat(ctx, conversion, type))
@@ -312,13 +301,13 @@ const checkVariadicArgument = (
     }
     return
   }
-  if (promotedType(ctx, type) < 0) {
+  if (promotedType(type) < 0) {
     ctx.error(arg, badVariadicMessage(position, sig.name, name))
   }
 }
 
 /** Whether `conversion` reads what C passes for `type`. The width of a `%ld` is the target's, so it is judged later. */
-const readsType = (ctx: CheckContext, conversion: string, type: i32): boolean => {
+const readsType = (conversion: string, type: i32): boolean => {
   const letter = conversion.substring(conversion.length - 1)
   if (letter === "s") {
     return type === T_STRING
@@ -329,9 +318,9 @@ const readsType = (ctx: CheckContext, conversion: string, type: i32): boolean =>
   const length = lengthModifier(conversion)
   if (isSignedLetter(letter)) {
     if (isTargetWidth(length)) {
-      return type === T_I32 || type === T_I64 || ctx.table.isRanged(type)
+      return type === T_I32 || type === T_I64
     }
-    return length === "" ? promotedType(ctx, type) === T_I32 : type === T_I64
+    return length === "" ? promotedType(type) === T_I32 : type === T_I64
   }
   if (isUnsignedLetter(letter)) {
     if (isTargetWidth(length)) {
@@ -418,9 +407,8 @@ const isTargetWidth = (length: string): boolean => length === "l" || length === 
 const formatByte = (text: string, index: i32): i32 =>
   index >= 0 && index < text.length ? text.charCodeAt(index) : -1
 
-/** Whether `code` is one of the flags `-+ #0'`. */
-const isFlag = (code: i32): boolean =>
-  code === 45 || code === 43 || code === 32 || code === 35 || code === 48 || code === 39
+/** Whether `code` is one of the flags `-+ #'`; the flag `0` reads as a digit of the width. */
+const isFlag = (code: i32): boolean => code === 45 || code === 43 || code === 32 || code === 35 || code === 39
 
 const PERCENT: i32 = 37
 const STAR: i32 = 42
@@ -454,10 +442,8 @@ const formatConversions = (format: string): string[] => {
     while (isLengthLetter(formatByte(format, i))) {
       i = i + 1
     }
-    // The conversion's own letter, which a format cut short does not have.
-    if (i < format.length) {
-      i = i + 1
-    }
+    // The conversion's own letter; in a format cut short, `substring` stops at the end.
+    i = i + 1
     found.push(format.substring(start, i))
   }
   return found
@@ -593,7 +579,7 @@ export const refuseVariadics = (contexts: CheckContext[], mode: BuildMode): void
 /** Refuses each fixed-arity declaration in one module of a function `owners` declare variadic. */
 const refuseFixedTwins = (ctx: CheckContext, owners: CheckContext[]): void => {
   for (const sig of ctx.program.functions) {
-    if (!sig.foreign() || sig.variadic || ctx.source.host || !sig.definedIn(ctx.program.source)) {
+    if (!sig.foreign() || sig.variadic || !sig.definedIn(ctx.program.source)) {
       continue
     }
     const twin = variadicNamed(owners, sig.name)

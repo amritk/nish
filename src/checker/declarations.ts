@@ -102,7 +102,7 @@ export const collectParams = (
   // WP99 S7: only the last parameter of a function C defines is C's `...`; the
   // form sweep has refused every other rest.
   const last = list.children.length - 1
-  const variadic = foreign && !ctx.source.host && last >= 0 ? list.children[last].id : -1
+  const variadic = foreign && last >= 0 ? list.children[last].id : -1
   for (const param of list.children) {
     if (param.id === variadic && (param.flags & FLAG_REST) !== 0) {
       collectVariadic(ctx, sig, param)
@@ -179,7 +179,7 @@ export const collectParams = (
       }
     }
     const lent: Node | null = foreign && !ctx.source.host ? byValueArguments(annotation, ctx) : null
-    const format: Node | null = foreign && !ctx.source.host ? formatArguments(annotation, ctx) : null
+    const format: Node | null = foreign ? formatArguments(annotation, ctx) : null
     let type = T_ERROR
     if (format !== null) {
       type = collectFormat(ctx, sig, format, annotation)

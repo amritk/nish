@@ -1125,7 +1125,7 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
  */
 const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
   if (node.kind === NodeKind.FunctionDecl) {
-    ctx.variadicParam = foreignRest(ctx, node)
+    ctx.variadicParam = foreignRest(node)
   }
   if (node.kind === NodeKind.FunctionDecl && node.children[0].kind === NodeKind.Empty) {
     ctx.error(node, "Functions must be named")

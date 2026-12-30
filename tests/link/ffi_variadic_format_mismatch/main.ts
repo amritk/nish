@@ -23,6 +23,7 @@ const each = (i: i32, u: u32, l: i64, ul: u64, f: f64, b: i8, s: string): void =
   printf("%*d", l, i)
   printf("%.*f", f, f)
   note(1, "%s %d", s, f)
+  printf("%s %p", null, null)
 }
 
 export const main = (): i32 => 0

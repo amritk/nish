@@ -672,7 +672,8 @@ table for the C library, and from the header's `format` attribute otherwise.
 
 Tests: `tests/link/ffi_variadic_fixed` and `tests/link/ffi_variadic_twin`, which
 compile without the refusal; `tests/link/ffi_variadic_format_*`;
-`tests/link/ffi_variadic_scanf`; and the `variadic` rows of
+`tests/link/ffi_variadic_scanf`; `tests/c-import/variadic.h`, whose `Not bound`
+block holds what `nish c-import` leaves out; and the `variadic` rows of
 `node tests/run.js abi-conformance`, which hold each argument to clang's own
 call on seven targets.
 

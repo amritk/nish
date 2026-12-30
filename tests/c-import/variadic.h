@@ -27,6 +27,19 @@ size_t va_date(char *out, size_t n, const char *format, const struct tm *at) __a
 int va_unchecked(const char *format, ...) PRINTF_LIKE(1, 0);
 int va_bytes(char *format, ...) PRINTF_LIKE(1, 2);
 
+/* A format kind with variable arguments nish does not check. */
+int va_money(char *out, size_t n, const char *format, ...) __attribute__((format(strfmon, 3, 4)));
+
+/* The attribute on what is no function, which clang lists as well. */
+typedef int (*va_logger)(const char *format, ...) PRINTF_LIKE(1, 2);
+extern int (*va_hook)(const char *format, ...) PRINTF_LIKE(1, 2);
+
+/* C types that have the names of the global types a variadic is spelled with. */
+struct CVarArg { int x; };
+struct CFormat { int x; };
+int va_take_arg(const struct CVarArg *arg);
+int va_take_format(const struct CFormat *format);
+
 /* A parameter that has the rest parameter's name, and reserved names. */
 int va_args(int args, ...);
 int va_args1(int args, int args1, ...);
@@ -46,6 +59,11 @@ int va_callback(int (*f)(int, ...));
 static inline int va_inline(int n, ...) { return n; }
 int va_renamed(int n, ...) __asm__("va_other");
 void va_die(int code, const char *format, ...) __attribute__((noreturn)) PRINTF_LIKE(2, 3);
+
+/* Not bound: the checker holds a C library's variadic name to C's own shape. */
+void warn(const char *message);
+int error(const char *format, ...) PRINTF_LIKE(1, 2);
+long syscall(long number, ...);
 
 /* An owner or a freer that is variadic is no handle's constructor or method. */
 struct va_buf { int n; };
