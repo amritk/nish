@@ -2514,8 +2514,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // The step as CI runs it. A re-run has the event of the first run, so the
     // API is asked too; either one saying ready, or an answer it cannot read,
     // runs what a ready pull request does.
-    const eventFile = path.join(scopeDir, "event.json")
-    const draftRun = ({ event, live, label = "", head = "" }) => {
+    const eventOf = (pullRequest) => {
+      const file = path.join(fs.mkdtempSync(path.join(scopeDir, "event-")), "event.json")
+      fs.writeFileSync(file, JSON.stringify(snakeKeys({ pullRequest: { number: 7, ...pullRequest } })))
+      return file
+    }
+    const draftRun = async ({ event, live, label = "", head = "" }) => {
       const answers = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url) => {
         const live = ${JSON.stringify(live ?? null)}
         const isPull = url.endsWith("/pulls/7")
@@ -2530,8 +2534,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           headers: new Headers(),
         }
       }`)}`
-      fs.writeFileSync(eventFile, JSON.stringify(snakeKeys({ pullRequest: { number: 7, ...event } })))
-      const got = runScope(
+      const got = await runScope(
         [],
         {
           GITHUB_REPOSITORY: "o/r",
@@ -2539,7 +2542,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           PR_NUMBER: "7",
           PR_LABELS: "[]",
           GITHUB_HEAD_REF: head,
-          GITHUB_EVENT_PATH: eventFile,
+          GITHUB_EVENT_PATH: eventOf(event),
         },
         ["--import", answers]
       )
@@ -2573,10 +2576,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
     }
     // The suite's own calls pass `--files`, and CI runs the suite on drafts too.
-    fs.writeFileSync(eventFile, JSON.stringify(snakeKeys({ pullRequest: { number: 7, draft: true } })))
-    const listed = runScope(["src/main.ts"], { PR_LABELS: "[]", GITHUB_EVENT_PATH: eventFile })
+    const listed = await runScope(["src/main.ts"], {
+      PR_LABELS: "[]",
+      GITHUB_EVENT_PATH: eventOf({ draft: true }),
+    })
+    const draftSaid = await pool(Object.values(draftRuns), defaultJobs(), ([given]) => draftRun(given))
     const draftRunMisses = [
-      ...Object.entries(draftRuns).map(([name, [given, want]]) => [name, draftRun(given), want]),
+      ...Object.entries(draftRuns).map(([name, [, want]], i) => [name, draftSaid[i], want]),
       [
         "a list given by hand in a draft's run",
         listed.lines.find((l) => l.startsWith("draft=")) ?? "no draft output",
