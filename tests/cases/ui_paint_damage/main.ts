@@ -100,7 +100,7 @@ const windows = (t: Suite): void => {
   small.backdrop = 0
   small.ui.dirty.frame()
   small.update(0, 0)
-  t.eqI32('the first update makes the list, even of an empty black window', small.list.length, 1)
+  t.eqI32('the first update makes the list, even of an empty black window', small.list.length, 2)
 }
 
 const many = (t: Suite): void => {
@@ -126,7 +126,7 @@ const many = (t: Suite): void => {
   for (const dot of dots) {
     dot.background(0x00ff00)
   }
-  t.eqStr('nine are the whole window', frame(paint), '0,0,100,60')
+  t.eqStr('nine are one around them', frame(paint), '0,0,85,5')
   t.ok('and the eight of the frame before are gone', paint.damageRight(1) === 0 && paint.damageBottom(1) === 0)
 }
 

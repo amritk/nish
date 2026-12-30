@@ -25,6 +25,7 @@ import {
 import { SHARE_MIN, readGroups } from "../link-groups.js"
 import { DEALT_SECTIONS, HAS_OPT, buildDir, check, linkTests, picks, root, selects, skip } from "./harness.js"
 import { KEYED_SECTIONS } from "./sections.js"
+import { isRecording } from "./std-reads.js"
 
 /**
  * The most the rows may add up to, in seconds: what they came to when they were
@@ -416,6 +417,59 @@ const wiredChecks = (costs, runner) => {
       byItself.stdout.includes(" passed, 1 failed"),
     `rows ${costs.link[itself]} and ${runner.link[itself]}: when the first is the most, name another program here\n${byItself.shown}`
   )
+
+  // The other check that ends a run, on what each section reads of std/
+  // (tests/suite/std-reads.js). One section here is dealt and the other picked.
+  const readers = ["closureNoAlloc", "stdFsm"]
+  const readsOf = (unlisted) =>
+    suiteRun(["--sections", readers.join()], [], { bin, seed, env: { STD_READS_UNLISTED: unlisted } })
+  const heldRows =
+    "section-reads: a run of the suite fails each section that read a module of std/ its row does not cover, and no other"
+  const listed = readsOf("")
+  if (isRecording()) {
+    skip(`${heldRows}: scripts/section-reads.mjs records this run, and the runs it starts check no row`)
+  } else {
+    const unlisted = readsOf(readers.join())
+    check(
+      heldRows,
+      listed.status === 0 &&
+        unlisted.status === 1 &&
+        isDeepStrictEqual(
+          unlisted.failed.map((failed) => /^section reads: (\S+) read std\//.exec(failed)?.[1]).toSorted(),
+          readers
+        ),
+      `${listed.shown}\n${unlisted.shown}`
+    )
+    const outside = suiteRun(["--sections", "stdFsm"], [], {
+      bin,
+      seed,
+      env: { STD_READS_UNLISTED: "stdFsm", GITHUB_ACTIONS: "" },
+    })
+    check(
+      "section-reads: outside CI, where an editor or git may read std/ too, such a gap is a note and no failure",
+      outside.status === 0 && /^NOTE {2}section reads: stdFsm read std\//m.test(outside.stdout),
+      outside.shown
+    )
+    // The rows are recorded on Linux, and on a CI mac something else read nearly all of std/ (#4544).
+    const mac = 'Object.defineProperty(process, "platform", { value: "darwin" })'
+    const elsewhere = suiteRun(["--sections", "stdFsm"], [], {
+      bin,
+      seed,
+      env: {
+        STD_READS_UNLISTED: "stdFsm",
+        NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(mac)}`,
+      },
+    })
+    check(
+      "section-reads: a run in CI on another system than Linux is not held to the rows, and says so in one line",
+      elsewhere.status === 0 &&
+        isDeepStrictEqual(
+          elsewhere.stdout.match(/^.*section reads: .*$/gm)?.map((line) => line.slice(0, 48)),
+          ["NOTE  section reads: not checked here, only on L"]
+        ),
+      elsewhere.shown
+    )
+  }
 
   const counted = "PASS  security-counts: every"
   for (const [what, args, env] of [

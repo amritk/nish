@@ -199,7 +199,7 @@ const FRAMES = `    dirty.frame()\n${RINGS}`
 
 // What brings an event to the nodes, and a frame that hides the ring round the one with the keyboard.
 // Only the page part has a mutant of each: the native part has as many as the kit allows.
-const ROUTES = "        this.route(events, i)\n"
+const ROUTES = "        this.route(events, i, isTouched)\n"
 const PAINTS = "    dirty.requestRedraw = ask\n"
 const HIDES = `    const hid = this.input.focus.ring\n    if (hid !== null) {\n      hid.opacity(0)\n      dirty.frame()\n    }\n${PAINTS}`
 
@@ -406,13 +406,14 @@ const APP_IMPORT = 'import { UiApp } from "nish/ui/app"\n'
 /**
  * The runner's own text, to be joined to a program so that a mutant can edit
  * it. It is not a module beside the program: only a `std/` module may export a
- * class that holds a function reference, and `UiApp` holds its painter.
+ * class that holds a function reference, and `UiApp` holds its painter. An
+ * import the formatter wrapped names its module on the line that closes it.
  */
 const runnerText = (root) =>
   fs
     .readFileSync(path.join(root, "std", "ui", "app.ts"), "utf8")
-    .replace(/^(import .* from ")\.\.\//gm, "$1nish/")
-    .replace(/^(import .* from ")\.\//gm, "$1nish/ui/")
+    .replace(/^((?:import|\}) .*from ")\.\.\//gm, "$1nish/")
+    .replace(/^((?:import|\}) .*from ")\.\//gm, "$1nish/ui/")
     .replace(/^export /gm, "")
 
 /** Writes the offscreen programs to `dir`, each with the runner in it. */
