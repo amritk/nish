@@ -10370,9 +10370,10 @@ round. S3 is then level with the base:
 
 An earlier version of S3 sent every one-block message part through the
 many-block loop, and `open` at 64 B looked slower for it on wasm32. So a
-one-block part now calls the block function directly. A longer run of that size,
-in rotated order on the same CPU, with times in microseconds and ratios to the
-base:
+one-block part now calls the block function directly, which the run below does
+not show to be faster and which is kept because it needs no loop. A longer run
+of that size, in rotated order on the same CPU, with times in microseconds and
+ratios to the base:
 
 | Workload, 64 B | Rounds | Binary | Median (spread) | Minimum | 25th percentile | Median |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |

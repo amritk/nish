@@ -115,9 +115,9 @@ Every array a call fills from the key — the ChaCha20
 state, the keystream block, the Poly1305 one-time key, its `r` and the
 accumulator, and on open the tag computed for comparison — is zeroed with
 `wipe`'s volatile stores before the call returns, on the refusal path too,
-so that no optimiser can drop the zeroing of an array about to die. The
-caller's own key, and the words the rounds keep in registers, are not this
-module's to reach.
+so that no optimiser can drop the zeroing of an array about to die. Not
+wiped here: the caller's own key, and any word of the rounds or of Poly1305
+that the compiler keeps in a register or spills to the stack.
 
 </scalar-detail>
 

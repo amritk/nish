@@ -26,9 +26,9 @@
  * state, the keystream block, the Poly1305 one-time key, its `r` and the
  * accumulator, and on open the tag computed for comparison — is zeroed with
  * `wipe`'s volatile stores before the call returns, on the refusal path too,
- * so that no optimiser can drop the zeroing of an array about to die. The
- * caller's own key, and the words the rounds keep in registers, are not this
- * module's to reach.
+ * so that no optimiser can drop the zeroing of an array about to die. Not
+ * wiped here: the caller's own key, and any word of the rounds or of Poly1305
+ * that the compiler keeps in a register or spills to the stack.
  *
  * **Poly1305** has two representations of its accumulator and its key `r`, and
  * `mulHighIsNative()`, a constant, picks one per target. RFC 8439 §3 asks for
@@ -746,8 +746,8 @@ const poly1305Blocks = (h: u64[], r: u64[], m: u8[], end: i32): void => {
 
 /**
  * Feeds the one block in the 16 bytes of `m` to `h`, with its bit at 2^128
- * when `whole`. Apart from `poly1305Blocks` so that the 26-bit limbs take it
- * without a loop: one costs wasm32 about 1% of a 64-byte `open`.
+ * when `whole`. Apart from `poly1305Blocks` so that on the 26-bit limbs a
+ * lone block is one direct call, with no loop around it.
  */
 const poly1305One = (h: u64[], r: u64[], m: u8[], whole: boolean): void => {
   if (mulHighIsNative()) {
