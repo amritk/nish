@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate `std/sound/ears-measured.ts`, the ear table measured from a real
+ * Generate `std/sound/ears-measured.ts`, the ear table measured from a dummy
  * head, out of the SADIE II database.
  *
  *   node scripts/gen-ear-table.mjs [D2.zip]           rewrite std/sound/ears-measured.ts
@@ -19,22 +19,27 @@
  *   `"license": {"id": "apache2.0"}`.
  * - The record's `LICENSE.txt`, the text in `std/sound/LICENSE-sadie2`: sha256
  *   49bbe9114e49214df2ccc324cb3ac8d1d1aa1c3a0947f94c286765e86647b32e. `D2.zip`
- *   itself holds no licence, no `NOTICE` and no read-me.
- * - The `License` attribute inside the SOFA files of `D2_HRIR_SOFA.zip`, the
- *   same measurements in another form: sha256
+ *   has no licence file, no `NOTICE` and no read-me of its own.
+ * - The `License` attribute inside the SOFA files of `D2.zip`. Three of them
+ *   hold the same measurements in another form, and are also by themselves in
+ *   `D2_HRIR_SOFA.zip`: sha256
  *   2561af2c09688c95f3909303cd2ac51cb8c15abb574903f17f635e1376cbce94.
  *
  * What it does to a measurement:
  *
- * 1. Takes the nearest measured direction to each of the 216 that `Ears` keeps.
+ * 1. Takes a measurement near each of the 216 directions that `Ears` keeps: the
+ *    azimuth to the nearest whole degree, and an elevation at most 3.5 degrees
+ *    off, because the database has no ring at 18.4 or at 71.6 degrees.
  * 2. Averages the right ear with the left ear's mirror image, in decibels, so
  *    that the head is the same on both sides, as `nish/sound/ears` expects.
  * 3. Divides by the average over all directions. What is left is what changes
  *    with direction, and not the tone of the head or of the microphones.
  * 4. Makes it minimum-phase, which puts its energy first, and cuts it to 20
  *    samples, the length `Ears` uses. The last six are faded.
- * 5. Adds what the cut took from the lowest pitch, so that a deep sound is as
- *    loud from everywhere, as it is in the computed table.
+ * 5. Adds a smooth bump to each filter so that its taps add up to one. A deep
+ *    sound is then as loud from everywhere, as it is in the computed table, and
+ *    what the measurement had there is lost: from 500 to 1000 Hz a filter is
+ *    typically 2 dB from it after steps 4 and 5, and at worst 10 dB.
  *
  * The delay is stored apart: half of how much later the sound reaches this ear
  * than the other, on top of half the greatest such gap. An arrival is where the
@@ -204,11 +209,9 @@ const ears = (wav, name) => {
   let at = 12
   while (at + 8 <= wav.length && wav.toString("latin1", at, at + 4) !== "data") {
     if (wav.toString("latin1", at, at + 4) === "fmt ") {
-      const [channels, rate, bits] = [
-        wav.readUInt16LE(at + 10),
-        wav.readUInt32LE(at + 12),
-        wav.readUInt16LE(at + 22),
-      ]
+      const channels = wav.readUInt16LE(at + 10)
+      const rate = wav.readUInt32LE(at + 12)
+      const bits = wav.readUInt16LE(at + 22)
       if (channels !== 2 || rate !== RATE || bits !== 24) {
         fail(`${name} is ${channels} channels of ${bits} bits at ${rate} Hz, not 2 of 24 at ${RATE}`)
       }
@@ -233,6 +236,7 @@ const directions = ELEVATIONS.flatMap((elevation, ring) =>
     const level = 1 - Math.abs(ring / 4 - 1)
     // Straight up and straight down were measured once each, at azimuth 0.
     const round = level === 0 ? 0 : (Math.atan2(right, ahead) * 180) / Math.PI
+    // A direction counts for its share of the sphere, the cosine of its elevation, and a pole for a little.
     return { elevation, round, weight: level / Math.hypot(level, 1 - level) + 0.02 }
   })
 )
@@ -320,12 +324,13 @@ ${body}`
 }
 
 const HEADER = `/**
- * \`nish/sound/ears-measured\` — what a real head does to a sound, measured.
+ * \`nish/sound/ears-measured\` — what a head does to a sound, measured from a dummy head.
  *
  * \`nish/sound/ears\` computes its table from a model of a head. This module
  * holds the same table taken from microphones in the ears of a dummy head, a
- * KEMAR, at the University of York. The 216 directions, the order and the units
- * are the same as there.
+ * KEMAR, at the University of York. The order of the 216 directions and the
+ * units are the same as there. Each was measured within 3.5 degrees of its
+ * place in that table.
  *
  * It is data only. \`nish/sound/mixer\` does not read it.
  *
@@ -344,11 +349,14 @@ const HEADER = `/**
  * > This product includes data developed at The Audio Lab, University of York,
  * > UK (Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE
  * > Project. https://doi.org/10.3390/app8112029
+ * > Copyright 2018, University of York. The data was modified for Nish.
  *
  * The measurements were changed. The two ears are averaged, so that the head is
- * the same on both sides. The tone common to every direction is taken out. Each
- * filter is cut to 20 samples and the delays are 4 % shorter, both to fit an
- * \`Ear\`. \`scripts/gen-ear-table.mjs\` does all of it from the download.
+ * the same on both sides. The tone common to every direction is taken out, and a
+ * deep sound is made as loud from everywhere. Each filter is made
+ * minimum-phase, with its delay apart. It is cut to 20 samples and the delays
+ * are 4 % shorter, both to fit an \`Ear\`.
+ * \`scripts/gen-ear-table.mjs\` does all of it from the download.
  *
  * Making a table allocates it, and nothing else here does. Pure: no capability,
  * no I/O and no clock.

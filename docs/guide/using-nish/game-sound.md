@@ -520,7 +520,7 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
-### Ears measured from a real head
+### Ears measured from a dummy head
 
 `nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
 measured: from microphones in the ears of a dummy head at the University of York.

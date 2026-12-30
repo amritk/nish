@@ -1,10 +1,11 @@
 /**
- * `nish/sound/ears-measured` — what a real head does to a sound, measured.
+ * `nish/sound/ears-measured` — what a head does to a sound, measured from a dummy head.
  *
  * `nish/sound/ears` computes its table from a model of a head. This module
  * holds the same table taken from microphones in the ears of a dummy head, a
- * KEMAR, at the University of York. The 216 directions, the order and the units
- * are the same as there.
+ * KEMAR, at the University of York. The order of the 216 directions and the
+ * units are the same as there. Each was measured within 3.5 degrees of its
+ * place in that table.
  *
  * It is data only. `nish/sound/mixer` does not read it.
  *
@@ -23,11 +24,14 @@
  * > This product includes data developed at The Audio Lab, University of York,
  * > UK (Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE
  * > Project. https://doi.org/10.3390/app8112029
+ * > Copyright 2018, University of York. The data was modified for Nish.
  *
  * The measurements were changed. The two ears are averaged, so that the head is
- * the same on both sides. The tone common to every direction is taken out. Each
- * filter is cut to 20 samples and the delays are 4 % shorter, both to fit an
- * `Ear`. `scripts/gen-ear-table.mjs` does all of it from the download.
+ * the same on both sides. The tone common to every direction is taken out, and a
+ * deep sound is made as loud from everywhere. Each filter is made
+ * minimum-phase, with its delay apart. It is cut to 20 samples and the delays
+ * are 4 % shorter, both to fit an `Ear`.
+ * `scripts/gen-ear-table.mjs` does all of it from the download.
  *
  * Making a table allocates it, and nothing else here does. Pure: no capability,
  * no I/O and no clock.

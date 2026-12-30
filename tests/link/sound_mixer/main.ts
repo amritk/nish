@@ -219,6 +219,24 @@ const colour = (a: readonly f32[], b: readonly f32[]): f64 => {
   return most
 }
 
+/** How the right ear tells ahead, behind, above and below from each other. `name` goes before each check's own. */
+const places = (
+  t: Suite,
+  name: string,
+  ahead: readonly f32[],
+  behind: readonly f32[],
+  above: readonly f32[],
+  below: readonly f32[],
+): void => {
+  t.ok(`${name}ahead and behind differ by 3 dB somewhere`, colour(ahead, behind) >= 3.0)
+  t.ok(`${name}a sound behind is duller`, band(ahead, 8000.0, 16000.0) - band(behind, 8000.0, 16000.0) >= 4.0)
+  t.ok(`${name}ahead and above do`, colour(ahead, above) >= 3.0)
+  t.ok(`${name}ahead and below do`, colour(ahead, below) >= 3.0)
+  t.ok(`${name}above and below do`, colour(above, below) >= 3.0)
+  t.ok(`${name}behind and above do`, colour(behind, above) >= 3.0)
+  t.ok(`${name}behind and below do`, colour(behind, below) >= 3.0)
+}
+
 const ears = (t: Suite): void => {
   const right = clickAt(1.0, 0.0, 0.0)
   const left = clickAt(-1.0, 0.0, 0.0)
@@ -234,13 +252,7 @@ const ears = (t: Suite): void => {
   const above = clickAt(0.0, 1.0, 0.0)
   const below = clickAt(0.0, -1.0, 0.0)
   t.ok("a sound ahead is the same in both ears", apart(ahead.left, ahead.right) === 0.0)
-  t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead.right, behind.right) >= 3.0)
-  t.ok("a sound behind is duller", band(ahead.right, 8000.0, 16000.0) - band(behind.right, 8000.0, 16000.0) >= 4.0)
-  t.ok("ahead and above do", colour(ahead.right, above.right) >= 3.0)
-  t.ok("ahead and below do", colour(ahead.right, below.right) >= 3.0)
-  t.ok("above and below do", colour(above.right, below.right) >= 3.0)
-  t.ok("behind and above do", colour(behind.right, above.right) >= 3.0)
-  t.ok("behind and below do", colour(behind.right, below.right) >= 3.0)
+  places(t, "", ahead.right, behind.right, above.right, below.right)
 }
 
 /** Where six directions are in an ear table: 24 to a ring, from straight below. */
@@ -277,13 +289,29 @@ const table = (t: Suite, name: string, taps: readonly f32[], delays: readonly f3
   const behind = heardOf(taps, BEHIND)
   const above = heardOf(taps, ABOVE)
   const below = heardOf(taps, BELOW)
-  t.ok(`${name}: behind is duller`, band(ahead, 8000.0, 16000.0) - band(behind, 8000.0, 16000.0) >= 4.0)
-  t.ok(`${name}: ahead and behind differ by 3 dB somewhere`, colour(ahead, behind) >= 3.0)
-  t.ok(`${name}: ahead and above do`, colour(ahead, above) >= 3.0)
-  t.ok(`${name}: ahead and below do`, colour(ahead, below) >= 3.0)
-  t.ok(`${name}: above and below do`, colour(above, below) >= 3.0)
-  t.ok(`${name}: behind and above do`, colour(behind, above) >= 3.0)
-  t.ok(`${name}: behind and below do`, colour(behind, below) >= 3.0)
+  places(t, `${name}: `, ahead, behind, above, below)
+  // The checks above only compare. These hold which way up the table is, and the order and the unit of a row.
+  t.ok(`${name}: below is duller than above`, band(above, 4000.0, 8000.0) - band(below, 4000.0, 8000.0) >= 3.0)
+  let unused: f64 = 0.0
+  let least: f64 = 1.0
+  let off: f64 = 0.0
+  for (const at of [BELOW, AHEAD, RIGHT, BEHIND, LEFT, ABOVE]) {
+    let all: f64 = 0.0
+    let soon: f64 = 0.0
+    let sum: f64 = 0.0
+    for (let i: i32 = 0; i < 24; i++) {
+      const v = sample(taps, tapOf(at, i))
+      unused += i < 4 ? Math.abs(v) : 0.0
+      all += v * v
+      soon += i < 16 ? 0.0 : v * v
+      sum += v
+    }
+    // A filter plays the last tap of a row first.
+    least = Math.min(least, soon / all)
+    off = Math.max(off, Math.abs(sum - 1.0))
+  }
+  t.ok(`${name}: a row is latest first, and its first four taps are zero`, unused === 0.0 && least >= 0.5)
+  t.ok(`${name}: a row adds up to one`, off < 0.0001)
 }
 
 /** Copy what `ears` answers for one direction into its place in a table. */
