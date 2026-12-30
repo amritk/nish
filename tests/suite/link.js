@@ -5600,11 +5600,13 @@ int main(void) { return run(); }
       check(
         "c-import: a plain char is a u8 for ARM64 Android and an i8 for x86-64 Android, and each module is refused for the other",
         phone.text.includes("\n// Plain char: unsigned\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
           phone.text.includes("function chars_plain(c: u8): u8\n") &&
           phone.onPhone.status === 0 &&
           phone.onEmulator.status === 1 &&
           phone.onEmulator.stderr.includes("whose plain `char` is unsigned, and this build's is signed") &&
           emulator.text.includes("\n// Plain char: signed\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
           emulator.text.includes("function chars_plain(c: i8): i8\n") &&
           emulator.onEmulator.status === 0 &&
           emulator.onPhone.status === 1 &&

@@ -162,7 +162,7 @@ const checkRefusals = (dir, env) => {
   fs.copyFileSync(NISH, path.join(alone, "nish"))
   fs.copyFileSync(probe, path.join(alone, "main.ts"))
   const { ANDROID_NDK_HOME: _, ...unset } = env
-  const lone = spawnSync("./nish", ["main.ts", "--link", exe, "--target", ARM64], {
+  const lone = spawnSync(path.join(alone, "nish"), ["main.ts", "--link", exe, "--target", ARM64], {
     cwd: alone,
     encoding: "utf8",
     timeout: LIMIT,
