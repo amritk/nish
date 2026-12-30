@@ -1973,4 +1973,28 @@ export const declared = [
     ],
     [...link(["net_static_started"])]
   ),
+  ...entries(
+    [
+      "base64url.ll",
+      "checks.ll",
+      "fetch.ll",
+      "hpack.ll",
+      "http2-client.ll",
+      "http2-frame.ll",
+      "json-schema-http.ll",
+    ],
+    [...link(["std_json_schema_http", "std_json_schema_http_f64"])]
+  ),
+  ...entries(
+    [
+      "base64url.ll",
+      "fetch.ll",
+      "hpack.ll",
+      "http2-client.ll",
+      "http2-frame.ll",
+      "json-schema-http.ll",
+      "main.ll",
+    ],
+    [...link(["std_json_schema_http_caps"])]
+  ),
 ]
