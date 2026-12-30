@@ -100,6 +100,7 @@ export const KEYED_SECTIONS = [
   "ctAsmConstantTime",
   "interopLib",
   "hpp",
+  "rust",
   "tfbLockStress",
   "cryptoDit",
   "netRelayF64",
