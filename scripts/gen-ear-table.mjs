@@ -332,14 +332,18 @@ const HEADER = `/**
  * units are the same as there. Each was measured within 3.5 degrees of its
  * place in that table.
  *
- * It is data only. \`nish/sound/mixer\` does not read it.
+ * It is data only, and nothing uses it until a program asks for it. Make an
+ * \`Ears\` from it, and give that to a \`SoundWorld\`:
  *
+ *     import { Ears } from "nish/sound/ears";
  *     import { measuredDelays, measuredTaps } from "nish/sound/ears-measured";
+ *     import { SoundWorld } from "nish/sound/mixer";
  *
  *     export const main = (): i32 => {
- *       const taps = measuredTaps();       // 216 filters of 24 taps
- *       const delays = measuredDelays();   // 216 delays, in samples
- *       return taps.length === 5184 && delays.length === 216 ? 0 : 1;
+ *       const ears = new Ears(measuredTaps(), measuredDelays());
+ *       const world = new SoundWorld(2880000, ears);   // a minute of sounds
+ *       world.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0);
+ *       return 0;
  *     };
  *
  * **A program built with this module owes a notice.** The data is under the

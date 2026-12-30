@@ -23,8 +23,9 @@
  * lines is mixed by a matrix that keeps its energy, dulled and turned down a
  * little, and put back in. The turning down is all that a line does to the
  * level, and it is always down, so a tail can only die away. `Echoes` keeps the
- * last third of a second of the loudest voices, and reads each back once for
- * every surface, as late as the way by that surface is longer.
+ * last third of a second of up to eight voices, and reads each back once for
+ * every surface, as late as the way by that surface is longer. Those are not
+ * always the eight loudest: see `Echoes.sit`.
  *
  * The ideas are published, and the code is our own:
  *
@@ -145,7 +146,7 @@ const SURFACES: i32 = 6
 /** How many walls `Echoes.setWall` takes. */
 export const ROOM_WALLS: i32 = 5
 
-/** How many voices echo at a time: the loudest. */
+/** How many voices echo at a time, at most. `Echoes.sit` says which. */
 export const ECHO_VOICES: i32 = 8
 
 /** The places in `Echoes`: two more than echo at a time, for voices that are giving way. */
@@ -780,7 +781,7 @@ class Seat {
 }
 
 /**
- * The first echoes of the loudest voices, off the ground and up to five walls.
+ * The first echoes of up to eight voices, off the ground and up to five walls.
  *
  * `nish/sound/mixer` drives one, and a game talks to that. A block goes so:
  * `hear` says where the listener is, `keep` and `sit` settle which voices have

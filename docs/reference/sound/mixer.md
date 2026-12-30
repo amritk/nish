@@ -100,7 +100,7 @@ class SoundWorld
 
 | Member | |
 | --- | --- |
-| `new SoundWorld(bankFrames: i32 = 2880000)` | An empty world, with the listener at the middle of it. |
+| `new SoundWorld(bankFrames: i32 = 2880000, ears: Ears \| null = null)` | An empty world, with the listener at the middle of it. |
 | `add(samples: readonly f32[]): i32` | Copy a sound into the bank, to be played once each time. Call it at load. |
 | `addLoop(samples: readonly f32[], from: i32): i32` | Copy a sound into the bank that repeats until it is stopped. The end joins the start of the loop with no gap and no sample played twice. |
 | `clearWall(wall: i32): void` | Take a wall away. |

@@ -524,24 +524,31 @@ your settings menu.
 
 `nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
 measured: from microphones in the ears of a dummy head at the University of York.
-A `SoundWorld` always uses the ears it works out, and cannot take this table yet.
-It is there for a mixer of your own:
+A `SoundWorld` uses the ears it works out unless you give it others when you make
+it:
 
 <!-- nish:ok -->
 ```ts
+import { Ears } from "nish/sound/ears"
 import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
+import { SoundWorld } from "nish/sound/mixer"
 
 export const main = (): i32 => {
-  const taps = measuredTaps() // 216 directions, 24 numbers each
-  const delays = measuredDelays() // 216 delays, in samples at 48 kHz
-  console.log(`${taps.length} ${delays.length}`)
+  const ears = new Ears(measuredTaps(), measuredDelays())
+  const world = new SoundWorld(2880000, ears) // room for a minute of sounds
+  const out = new Float32Array(256)
+  world.mix(out, 128)
+  console.log(`${ears.given}`)
   return 0
 }
 ```
 
 ```
-5184 216
+true
 ```
+
+`ears.given` is `false` when a table has the wrong size, and the ears are then the
+ones a world works out for itself. A world keeps the ears it was made with.
 
 A program that imports it must ship a notice: see [Licences](#licences). One that
 does not import it has none of the data in it.
