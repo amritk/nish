@@ -344,6 +344,6 @@ amritk/vector#286. Until it ships, these answers are untested here.
 contracts/rfc9557-temporal.survivors.json lists, with a reason each, the
 lines of std/temporal.ts with a mutant that no row here kills. Most are
 reached only through the functions and classes of nish/temporal outside
-this reader. The rest are lines only a refusal reaches, bounds beyond the
+this reader. The rest include lines only a refusal reaches, bounds beyond the
 years 0000 to 9999, equivalent forms, fields the printed string leaves
 out, and ISO 8601 forms that RFC 9557's grammar does not have.
