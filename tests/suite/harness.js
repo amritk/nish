@@ -1938,12 +1938,14 @@ export const runLinkProgram = async (name) => {
   const wasmRun =
     targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32") && !fs.existsSync(side("expected.err"))
   const linkArgs = wasmRun ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
-  // A refusal for x86_64-w64-windows-gnu is made by the compile, and a `--link`
-  // for that triple first asks for mingw-w64, which only the windows section's
-  // CI shard installs: such a case compiles to IR alone, so every shard and
-  // macOS reach the compile's refusal rather than the missing sysroot.
-  const windowsRefusal =
-    targetAt >= 0 && args[targetAt + 1] === "x86_64-w64-windows-gnu" && fs.existsSync(side("expected.err"))
+  // A refusal for Windows or Android is made by the compile, and a `--link` for
+  // either first asks for mingw-w64 or the NDK, which only one CI shard
+  // installs: such a case compiles to IR alone, so every shard and macOS reach
+  // the compile's refusal rather than the missing sysroot.
+  const crossRefusal =
+    targetAt >= 0 &&
+    ["x86_64-w64-windows-gnu", "aarch64-linux-android"].includes(args[targetAt + 1]) &&
+    fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
   // This program's own directory: no other program in flight names it.
@@ -1986,7 +1988,7 @@ export const runLinkProgram = async (name) => {
       side("main.ts"),
       "-o",
       outDir,
-      ...(windowsRefusal ? [] : ["--link", exe]),
+      ...(crossRefusal ? [] : ["--link", exe]),
       ...linkArgs,
       ...linkProfile(name, linkArgs),
       ...capsArgs,

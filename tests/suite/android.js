@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run } from "../pool.js"
 import {
   NISH,
@@ -123,11 +124,15 @@ const checkRefusals = (dir, env) => {
       { ANDROID_NDK_HOME: noNdk },
     ],
   ]) {
-    const r = spawnSync(NISH, [probe, "-o", `${dir}/refused-ir/`, "--target", ARM64, ...flags], {
-      cwd: root,
-      encoding: "utf8",
-      env: { ...env, ...over },
-    })
+    const r = spawnSync(
+      NISH,
+      withAllowPanics(NISH, [probe, "-o", `${dir}/refused-ir/`, "--target", ARM64, ...flags]),
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...env, ...over },
+      }
+    )
     check(
       `android: ${what} is refused with exit 2 and its reason`,
       r.status === 2 && r.stderr.includes(says) && !fs.existsSync(exe),
@@ -145,7 +150,7 @@ const checkRefusals = (dir, env) => {
     JSON.stringify({ name: "phone", nish: { link: { rpath: ["$ORIGIN/lib"] } } })
   )
   fs.copyFileSync(probe, path.join(place, "main.ts"))
-  const rpath = spawnSync(NISH, ["main.ts", "--link", exe, "--target", ARM64], {
+  const rpath = spawnSync(NISH, withAllowPanics(NISH, ["main.ts", "--link", exe, "--target", ARM64]), {
     cwd: place,
     encoding: "utf8",
     env: { ...env, ANDROID_NDK_HOME: path.join(place, "ndk") },
@@ -159,7 +164,15 @@ const checkRefusals = (dir, env) => {
   )
   const window = spawnSync(
     NISH,
-    ["examples/gfx/clear.ts", "-o", `${dir}/window-ir/`, "--link", exe, "--target", ARM64],
+    withAllowPanics(NISH, [
+      "examples/gfx/clear.ts",
+      "-o",
+      `${dir}/window-ir/`,
+      "--link",
+      exe,
+      "--target",
+      ARM64,
+    ]),
     { cwd: root, encoding: "utf8", env: { ...env, ANDROID_NDK_HOME: path.join(place, "ndk") } }
   )
   check(
@@ -217,7 +230,9 @@ const checkRange = async (dir, clang) => {
       [
         `--target=${ARM64}29`,
         "-static",
-        ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unterminated-string-initialization", "-O2"],
+        // The NDK's clang does not know the second flag, which a newer one needs.
+        ...["-Wno-unknown-warning-option", "-Wno-unterminated-string-initialization"],
+        ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2"],
         ...["-DNISH_ARENA_RANGE=1", ...threads, ...units, "tests/runtime/range-test.c", "-lm", "-o", exe],
       ],
       { cwd: root, encoding: "utf8" }
