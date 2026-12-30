@@ -84,22 +84,22 @@ stages:
     title: WP69 S4 — the nish/json-schema-http loader and its security record
     goal: std/json-schema-http.ts over nish/net/fetch with HttpOptions.outbound set to an OutboundPolicy (no lookup or address check of its own, no environment proxy), off unless enabled, allowedHosts as allowHost, allowPrivateHosts as the only way past the policy, caps on bytes, time and fetches, one fetch per URI; it lands with its docs/security record, its index row and its path in scripts/security-scope.mjs.
     verification: node tests/run.js std_json_schema && node scripts/security-scope.mjs && npm run check && npm run lint && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2032
     todos:
       - id: s4-loader
         content: Add std/json-schema-http.ts and its tests against a local HTTP server — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
       - id: s4-record
         content: Write docs/security/json-schema-http.md with each finding's before/after test and, for each never, only, none and cap it states, the check that fails without its guard; its index row and its route — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
       - id: s4-scope
         content: Add std/json-schema-http.ts to the surface in scripts/security-scope.mjs by hand, as its comment asks for a module outside std/net that reads the network, so a missing or unnamed record fails the script — see WP69 S4 — the nish/json-schema-http loader and its security record
-        status: pending
+        status: done
   - id: s5-differential
     title: WP69 S5 — the ajv differential over the meta-schemas
     goal: Verdicts and, with all errors, keyword, instancePath and schemaPath equal to ajv 8 configured as Spectral configures it, over the vendored OpenAPI and AsyncAPI meta-schemas and a document corpus; the guide page and reference complete.
-    verification: node tests/run.js std_json_schema && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
+    verification: node tests/run.js std_json_schema && node tests/run.js std_json_format && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
     status: pending
     issue: 2033
     todos:
@@ -108,6 +108,9 @@ stages:
         status: pending
       - id: s5-ajv-diff
         content: Add the answer generator with its --check mode, commit its answers beside the corpus, and the differential that reads them — see WP69 S5 — the ajv differential over the meta-schemas
+        status: pending
+      - id: s5-reserved-labels
+        content: Accept a host name label with `--` third and fourth that does not start with `xn--` (#4302), in std/json-format.ts, its tests and every page that states the refusal — see WP69 S5 — the ajv differential over the meta-schemas
         status: pending
       - id: s5-docs
         content: Complete the guide page and the std/README.md rows for all three modules — see WP69 S5 — the ajv differential over the meta-schemas
@@ -202,7 +205,7 @@ Tests, on a local file tree: relative and absolute references, `$id` bases, a ch
 
 ## WP69 S4 — the nish/json-schema-http loader and its security record
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema-http.ts` (new), `std/README.md`, `tests/link/std_json_schema_http*/**` (new), `docs/security/json-schema-http.md` (new), `docs/security/README.md` (its row), `scripts/security-scope.mjs` (the surface list), `bench/instructions-exempt.txt` and `tests/suite/bench.js` (the loader's line and `EXEMPT_LINES`), `scalar.config.json`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`. `std/net/fetch.ts` and `std/net/outbound.ts` are used as they are, never edited
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema-http.ts` (new), `std/README.md`, `tests/link/std_json_schema_http*/**` (new), `docs/security/json-schema-http.md` (new), `docs/security/README.md` (its row), `scripts/security-scope.mjs` (the surface list), `bench/instructions-exempt.txt` and `tests/suite/bench.js` (the loader's line and `EXEMPT_LINES`), `scalar.config.json`, `docs/README.md` (the WP69 row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`. `std/net/fetch.ts` and `std/net/outbound.ts` are used as they are, never edited
 
 **Model:** opus
 
@@ -221,7 +224,7 @@ Tests, against a local HTTP server started by the test: the loader off by defaul
 
 ## WP69 S5 — the ajv differential over the meta-schemas
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `tests/json-schema-ajv/**` (new: meta-schemas, corpus, generator, answers), `tests/link/std_json_schema*/**`, `std/json-schema.ts` (only to fix a difference the corpus finds), `std/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `tests/json-schema-ajv/**` (new: meta-schemas, corpus, generator, answers), `tests/link/std_json_schema*/**`, `std/json-schema.ts` (only to fix a difference the corpus finds), `std/json-format.ts` (the reserved-label rule, #4302), `tests/link/std_json_format/**`, `docs/security/json.md`, `std/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/README.md` (the WP69 row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/typed-json.md` (the same rule)
 
 **Model:** opus
 
@@ -230,6 +233,12 @@ Tests, against a local HTTP server started by the test: the loader off by defaul
 The reference is ajv 8 configured as Spectral configures it at `16aae2b6f444`: one instance per dialect (`ajv-draft-04`, the default instance for draft-06 and draft-07, `draft2019-09`, `draft2020-12`), `strict: false`, `unicodeRegExp: false`, `addFormats`, and `allErrors` both off and on. Over the published OpenAPI 2.0, 3.0, 3.1 and AsyncAPI 2.x and 3.0 meta-schemas and a document corpus, `nish/json-schema` gives the same verdict, and with all errors the same `keyword`, `instancePath` and `schemaPath` for each error, in the same order. Where ajv and the draft's text disagree, the draft decides and the case is listed as a known difference with the suite test that shows it.
 
 Vendor the meta-schemas and the corpus under `tests/`, each with its upstream notice kept and a row in `THIRD_PARTY_NOTICES.md` ([`.claude/licensing.md`](../../.claude/licensing.md)). Complete the guide page (every option, the three loaders' capabilities, the unusable reasons) and the `std/README.md` rows for `nish/json-schema`, `nish/json-schema-file` and `nish/json-schema-http`.
+
+### Host name labels with two hyphens third and fourth
+
+Folded in from #4302, whose answer is under `## Decisions`. `isHostname` in `std/json-format.ts` refuses `ab--cd` today, because IDNA reserves such labels; RFC 1034 and RFC 1123 allow it, and the suite's draft-04 and draft-06 files call `ab--cd.example` valid. Drop that refusal for a label that does not start with `xn--`, for `hostname` and so for the domain of an `email`. The checks on an `xn--` label stay as they are.
+
+First run every draft's packed `hostname` and `email` cases against the change (`idn-hostname` and `idn-email` are not checked): a case that starts to disagree stops this part, and goes back to #4302. The two draft-04 and draft-06 cases that `tests/link/std_json_schema/waiting.ts` lists for this rule start to pass, so their entries go, with the count in `docs/security/json.md`. The assertions in `tests/link/std_json_format/units.ts` turn round, and the module comment, `std/README.md` and the three guide pages that state the refusal say what holds now. The PR carries `Fixes #4302` beside `Fixes #2033`.
 
 ### How the differential gets ajv's answers
 
@@ -257,6 +266,8 @@ Decided (the open question of [§7](../../docs/wp69-json-schema-runtime.md#7-sta
 - **Sign-off:** the parent (#2018) is `ready`, and the owner asked on 2026-12-27 for S2 to S5 to be built one at a time in that order.
 - **Format tests that disagree (#4235, owner, 2026-12-27):** run all of them, fix `hostname` and `uri-template`, list each remaining `idn-*` case with its reason. One small PR, which is S6.
 - **The name-length limit (#4236, owner, 2026-12-27):** a sentence on the guide page and a test that fails when the limit is removed. One small PR, which is S7.
+- **Reserved host name labels (#4302, owner, 2026-12-28):** "Accept them — drop the refusal for labels that do not start with `xn--`, and change the guide, the module comment and the tests with it. One small PR, after checking that no suite test starts to disagree." Built in S5, which edits the same guide pages and compares `hostname` with ajv.
+- **`xn--` names not decoded (#4301, owner, 2026-12-28):** accepted as they are; the 22 suite cases stay listed and documented.
 - **The HTTP loader is not counted** in `bench/instructions.json`: it takes a line in `bench/instructions-exempt.txt`, and `EXEMPT_LINES` in `tests/suite/bench.js` moves with it, although that check's message says it only shrinks. The file loader gets a counted bench.
 
 ## Out of scope

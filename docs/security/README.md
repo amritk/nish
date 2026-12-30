@@ -52,6 +52,7 @@ findings fixed and open, by severity, from the records themselves.
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` |
 | JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the recovering reader: `std/json-recover.ts`; the schema validator: `std/json-schema.ts`, and its file loader: `std/json-schema-file.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` |
+| JSON Schemas at URLs | [json-schema-http.md](json-schema-http.md) | `std/json-schema-http.ts` |
 | Percent-decoding and encoding, query strings, form bodies and URL parsing | [url.md](url.md) | `std/net/url.ts`; `std/atoms/hex.ts`, the hex digits every parser here shares |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check, and the cost of key, anchor and tag lookups) |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) |
@@ -140,7 +141,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `runtime/page-fetch.mjs`, `runtime/page-device.mjs`, `runtime/page-save.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/host/fetch*.ts`, `std/host/device*.ts`, `std/host/save*.ts`, `std/credential.ts`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `runtime/page-fetch.mjs`, `runtime/page-device.mjs`, `runtime/page-save.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/host/fetch*.ts`, `std/host/device*.ts`, `std/host/save*.ts`, `std/credential.ts`, `std/json-schema-http.ts`) that no record's `## Scope` table names
 yet. The Scope column of the table of areas above does not count: a file is in
 scope only where its record says so.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
@@ -210,6 +211,12 @@ only.
 | CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain or the Secret Service holds an account, and not in which keychain, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
 | CRED-15 | Low | `std/credential.ts` (`store`, `moveToFile`) | A `security` or `secret-tool` that is stopped, or a `clear` that leaves a locked item, can leave an old copy beside the new one, which the index names, until a later `set` or `delete` removes it | — |
 | CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` also matches another program's item with the same service and account and more attributes: `delete` removes it, a newer one makes `get` answer `CRED_E_STORE`, and a locked one makes `delete` answer that too | — |
+| JSH-4 | Low | `std/json-schema-http.ts` (`clientOptions`) | With `remote` and no `allowedHosts`, a name a schema's author chose is looked up before its address can be refused | — |
+| JSH-5 | Low | `std/json-schema-http.ts` (`allowedHosts`) | An entry names no port, so a schema reaches every port of a listed host | — |
+| JSH-6 | Low | `std/json-schema-http.ts` (`fetch`) | Redirects count neither in `maxFetches` nor in `maxBytes`, so one document can take up to 12 requests | — |
+| JSH-7 | Low | `std/json-schema-http.ts` (`load`) | A schema at an `http` URL can be changed on its way | — |
+| JSH-8 | Low | `std/json-schema-http.ts` (`load`) | A redirected document's relative references are resolved against the URL asked for, not the final one | — |
+| JSH-9 | Low | `std/json-schema-http.ts` (`load`, `fetch`) | An error holds the whole URL, a password or a token in it included | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
 | SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind an answer that fits the output buffer loses from `headTimeout` the time the handler before it took, computing or awaiting, and a pipelined request's body loses from its 30 s the time handlers of the same pass held the thread, so either connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |

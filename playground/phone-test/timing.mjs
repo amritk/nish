@@ -4,9 +4,10 @@
 /** The longest pause inside one hold. A key held on a phone waits up to half a second before it repeats. */
 const PAUSE_MS = 600
 /**
- * A text that stands still this long under a finger is a finger that rests; for
- * less, nothing tells the two apart. A frame counts as at most `FRAME_MS` of it,
- * or a page that is stuck for one long frame would pass for a finger that rests.
+ * A text that stands still this long is at rest, and its next move begins another
+ * scroll; for less, nothing tells a finger that rests from a page that is behind.
+ * A frame counts as at most `FRAME_MS` of it, or a page that is stuck for one long
+ * frame would pass for a text at rest.
  */
 const REST_MS = 150
 const FRAME_MS = 50
@@ -133,43 +134,38 @@ export const watchBackspace = (box, clock = () => performance.now()) => {
 }
 
 /**
- * Times the moves of a text scrolled by touch, each from the move before it: a
- * text that moves on only some of the frames shows as slower than the frames are.
+ * Times the moves of a text that the browser scrolls, each from the move before
+ * it: a text that moves on only some of the frames shows as slower than the frames are.
  */
 export const watchFrames = () => {
   const times = startTimes()
-  let stops = 0
   let slowest = 0
   let last = 0
-  let place = 0
   // When the text last moved in this scroll, or null.
   let moved = null
-  let coasting = false
+  // The longest frame since then: one after the last move is no part of the scroll.
+  let longest = 0
   // How long the text has stood still, by frames that each count for so much at most.
   let rested = 0
   return {
-    /** Given at each frame its time, where the text is, and `scrolling` of main.ts. */
-    see: (now, at, scrolling) => {
-      // The last move of a coast comes with the end of the scrolling.
-      if (last > 0 && (scrolling !== 0 || moved !== null)) {
-        slowest = Math.max(slowest, now - last)
-        rested += Math.min(now - last, FRAME_MS)
-        if (at !== place) {
-          if (!coasting && moved !== null && rested > REST_MS) {
-            stops++
-          } else {
-            times.add(now - (moved ?? last))
-          }
+    /** Given at each frame its time, and whether the browser has scrolled the text since the last. */
+    see: (now, scrolled) => {
+      if (last > 0) {
+        const took = now - last
+        rested += Math.min(took, FRAME_MS)
+        if (rested > REST_MS) {
+          moved = null
+        }
+        longest = moved === null ? took : Math.max(longest, took)
+        if (scrolled) {
+          slowest = Math.max(slowest, longest)
+          times.add(now - (moved ?? last))
           moved = now
+          longest = 0
           rested = 0
         }
       }
-      if (scrolling === 0) {
-        moved = null
-      }
-      coasting = scrolling === 2
       last = now
-      place = at
     },
     /** `skipped` is the runner's count of turns that drew nothing, the last pictures not being on the screen yet. */
     lines: (skipped) => [
@@ -178,7 +174,6 @@ export const watchFrames = () => {
       `  ms for all but a twentieth: ${times.within(0.95)}`,
       `  ms for the longest: ${times.within(1)}`,
       `  ms for the longest frame: ${Math.round(slowest)}`,
-      `  stops with the finger down: ${stops}`,
       `  turns skipped while the screen was behind: ${skipped}`,
     ],
   }

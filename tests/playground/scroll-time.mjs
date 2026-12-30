@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Times the frames of a drag and its coast on the phone test page, with the
+// Times the frames of a drag and the glide after it on the phone test page, with the
 // processor slowed 6 times. Not part of the suite: a time is no gate.
 //
 //   WASI_SYSROOT=/usr node playground/build.mjs --out <dist>     (once a side)
@@ -19,8 +19,8 @@ import { pageKit } from "./phone-test.mjs"
 const ROUNDS = 5
 const SLOWED = 6
 const DRAG_STEPS = 40
-// How much of the coasting is timed. Its slow end has little to paint.
-const COASTED = 400
+// How much of the glide is timed. Its slow end has little to paint.
+const GLIDED = 400
 
 const builder = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../playground/build.mjs")
 const { chromium } = createRequire(builder)("playwright")
@@ -77,10 +77,10 @@ const measure = async (browser, url) => {
       await wait(12)
     }
     await touch("touchEnd")
-    await wait(COASTED)
+    await wait(GLIDED)
   }
   await swipe()
-  // A finger on text that still coasts is another gesture than the one timed here.
+  // A finger on text that still glides is another gesture than the one timed here.
   await page.waitForFunction(
     () => {
       const now = globalThis.phoneTest.module.scrolled()
