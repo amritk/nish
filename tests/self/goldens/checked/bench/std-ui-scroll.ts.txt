@@ -14456,17 +14456,17 @@ function VirtualList.measure(this: VirtualList): void -> @nish.VirtualList.measu
   local +7:18 row: Row (const)
   local +8:15 i: i32 (const)
   callee +8:19 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +13:11 Heights.put -> @nish.Heights.put
-  callee +13:42 Dirty.tall -> @nish.Dirty.tall
-  callee +19:9 Scroll.tall -> @nish.Scroll.tall
-  callee +19:26 Heights.at -> @nish.Heights.at
-  callee +19:37 VirtualList.items -> @nish.VirtualList.items
-  callee +19:48 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +21:11 VirtualList.aim -> @nish.VirtualList.aim
-  callee +23:11 Signal<f64>.set -> @nish.Signal$f64.set
-  callee +23:44 Axis.near -> @nish.Axis.near
-  callee +23:54 Heights.at -> @nish.Heights.at
-  callee +27:5 VirtualList.place -> @nish.VirtualList.place
+  callee +10:51 Heights.put -> @nish.Heights.put
+  callee +10:82 Dirty.tall -> @nish.Dirty.tall
+  callee +15:9 Scroll.tall -> @nish.Scroll.tall
+  callee +15:26 Heights.at -> @nish.Heights.at
+  callee +15:37 VirtualList.items -> @nish.VirtualList.items
+  callee +15:48 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +17:11 VirtualList.aim -> @nish.VirtualList.aim
+  callee +19:11 Signal<f64>.set -> @nish.Signal$f64.set
+  callee +19:44 Axis.near -> @nish.Axis.near
+  callee +19:54 Heights.at -> @nish.Heights.at
+  callee +23:5 VirtualList.place -> @nish.VirtualList.place
 function Lists.constructor(this: Lists, rt: Rt): void -> @nish.Lists.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Store$$VirtualList.constructor

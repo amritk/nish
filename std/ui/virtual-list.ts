@@ -398,11 +398,7 @@ export class VirtualList {
       for (const row of rows) {
         const i = row.index.peek()
         // One that got its item after the layout still has the height of the item before.
-        if (
-          i >= 0 &&
-          row.since < dirty.rounds &&
-          heights.put(i, Math.max(LEAST, dirty.tall(row.slot)))
-        ) {
+        if (i >= 0 && row.since < dirty.rounds && heights.put(i, Math.max(LEAST, dirty.tall(row.slot)))) {
           isOther = true
         }
       }
