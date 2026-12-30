@@ -64,6 +64,7 @@ export const declared = [
         "net_http1_server_bad_linger",
         "net_http1_server_bad_linger_bytes",
         "net_http1_server_bad_message",
+        "net_http1_server_bad_pool",
         "net_http2_bad_config",
         "net_http2_bad_config_tls",
         "net_http2_bad_idle",
@@ -94,6 +95,7 @@ export const declared = [
         "net_hpack_negative_table_size",
         "net_http2_bad_window",
         "net_http_server_bad_limit",
+        "net_http_server_bad_listen",
         "net_http_server_bad_watch",
         "net_http_server_foreign",
         "net_http_server_h1_fields",
@@ -113,6 +115,7 @@ export const declared = [
         "net_http_server_h3_twice",
         "net_http_server_h3_webtransport",
         "net_http_server_h3_zero_timeout",
+        "net_http_server_send_window",
       ]),
     ],
     ANSWER
@@ -381,6 +384,7 @@ export const declared = [
       "bench/serve-plain/main.ts",
       ...link([
         "net_serve",
+        "net_serve_bad_limit",
         "net_serve_burst",
         "net_serve_deadline",
         "net_serve_deadline_default",
@@ -1925,5 +1929,47 @@ export const declared = [
   ...entries(
     ["base64url.ll", "bench_techempower_server.ll", "http1-server.ll", "main.h", "main.ll", "websocket.ll"],
     [...link(["tfb_entry"])]
+  ),
+  ...entries(
+    [
+      "base64url.ll",
+      "grpc.ll",
+      "handler.ll",
+      "hpack.ll",
+      "http-server.ll",
+      "http1-server.ll",
+      "http2-cleartext.ll",
+      "http2-frame.ll",
+      "http2-tls.ll",
+      "http2.ll",
+      "main.h",
+      "main.ll",
+      "net_grpc_client.ll",
+      "peer.ll",
+      "rig.ll",
+      "router.ll",
+      "websocket.ll",
+    ],
+    [...link(["net_grpc_started"])]
+  ),
+  ...entries(
+    [
+      "base64url.ll",
+      "handler.ll",
+      "hpack.ll",
+      "http-server.ll",
+      "http1-server.ll",
+      "http2-cleartext.ll",
+      "http2-frame.ll",
+      "http2-tls.ll",
+      "http2.ll",
+      "main.h",
+      "main.ll",
+      "router.ll",
+      "static.ll",
+      "taken.ll",
+      "websocket.ll",
+    ],
+    [...link(["net_static_started"])]
   ),
 ]
