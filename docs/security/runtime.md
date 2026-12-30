@@ -448,7 +448,7 @@ disassembly matches `main`'s, with and without `-DNISH_THREADS`.*
 
 **The reservation.** A constructor reserves 15 GiB read-write with
 `MAP_NORESERVE`, before `main`, once: a compare-and-swap state, and a thread
-that loses it waits for the winner. On Linux the address is fixed at
+that loses it waits for the winner. On Linux (not Android) the address is fixed at
 `0x40000000` and asked for with `MAP_FIXED_NOREPLACE`, which never replaces a
 mapping something else holds. `MAP_FIXED`, which would, is never used. A
 kernel older than `MAP_FIXED_NOREPLACE` takes the address as a hint: a mapping
@@ -895,11 +895,13 @@ Android 10 (API 29) and later. The link is static.*
   compiles, so nothing falls back to running without them. Tests:
   `link/android_shm_refused`, `link/android_modules_refused` and "android:
   --sandbox is refused with exit 2 and its reason".
-- **io_uring is compiled out.** `runtime-uring.c` answers -38 (`ENOSYS`) for a
-  ring listener, as a Linux kernel without io_uring does. Android's seccomp
-  filter for apps kills a process that makes the call, so it is never tried.
+- **io_uring is compiled out.** Android's seccomp filter for apps kills a
+  process that makes the call, so `runtime-uring.c` never tries it. A ring
+  listener serves descriptors and `netRingState()` answers -38 (`ENOSYS`), as on
+  a Linux kernel without io_uring. Test: "android: the system's name, save
+  folder, secret store and ring listener are Android's".
 - **Control-flow protection is partial on ARM64** (RT-66).
 
 Not checked: a run on a phone, or under Android's own kernel and seccomp
-filter. The checks run each program under `qemu-aarch64` on Linux; the
-`x86_64` binary is linked and not run.
+filter. The checks run each program under `qemu-aarch64` on Linux, and one
+`x86_64` program directly on Linux.

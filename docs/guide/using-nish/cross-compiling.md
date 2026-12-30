@@ -298,18 +298,26 @@ On Linux on x86-64, `--target aarch64-linux-android` builds a program for a
 64-bit ARM phone (`arm64-v8a`, Android's own name, means the same target), and
 `--target x86_64-linux-android` builds one for the emulator on a PC. The
 program runs on Android 10 and later. It links with Google's Android NDK, which
-brings its own compiler, linker and C library:
+brings its own compiler, linker and C library. Download the
+[NDK for Linux](https://developer.android.com/ndk/downloads), unpack it, and set
+`ANDROID_NDK_HOME` to its directory:
 
 ```sh
-sh scripts/fetch-android.sh --accept-licenses
+export ANDROID_NDK_HOME=/opt/ndk
 nish app.ts --link app --target aarch64-linux-android
 ```
 
-The script downloads the NDK, checks it against a pinned SHA-256 and puts it in
-`build/android/ndk`, where the link looks for it. The NDK is under Google's
-licence, which you have to accept: without `--accept-licenses` the script
-prints where to read it and stops. To use an NDK you already have, set
-`ANDROID_NDK_HOME` to its directory instead.
+In a checkout of the nish repository, a script fetches the release nish is
+tested with. The npm package does not have it:
+
+```sh
+sh scripts/fetch-android.sh --accept-licenses
+```
+
+It checks the NDK against a pinned SHA-256 and puts it in `build/android/ndk`,
+where that checkout's compiler looks when `ANDROID_NDK_HOME` is not set. The NDK
+is under Google's licence, which you have to accept: without
+`--accept-licenses` the script prints where to read it and stops.
 
 The result is a command-line program, not an app you can install. It is linked
 statically, so it is one file with nothing to put beside it. Run it on a phone
@@ -326,7 +334,7 @@ qemu-aarch64 ./app
 ### What differs on Android
 
 **The system's name.** `process.platform` answers `"android"`, and
-`saveFolders` in `nish/host/save` answers the folders it does on Linux.
+`saveFolders` in `nish/host/save-place` answers the folders it does on Linux.
 
 **Secrets.** `nish/credential` keeps them in files. A store that asks for the
 Keychain or the Secret Service answers `CRED_E_STORE`, because a phone has
@@ -346,8 +354,9 @@ the resolver its nameservers.
 for them. Set `TZDIR` to a directory of them that you ship with the program if
 it asks for a zone other than UTC.
 
-**A faster listener.** `tcpListenFlags` with `NET_LISTEN_RING` answers `-38`,
-as on a Linux kernel without io_uring, because Android blocks it for apps.
+**A faster listener.** Android blocks io_uring for apps, so a listener opened
+with `NET_LISTEN_RING` works but [serves descriptors](networking.md), as on a
+Linux kernel without io_uring, and `netRingState()` answers `-38`.
 
 ### What an Android build refuses
 
@@ -356,12 +365,12 @@ Each of these stops with exit status 2, unless it says otherwise.
 - **No NDK.** The message names the directory it looked in:
 
   ```log
-  error: --link --target aarch64-linux-android needs the Android NDK: set ANDROID_NDK_HOME to its directory, or fetch it with `sh scripts/fetch-android.sh`; /opt/ndk holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang
+  error: --link --target aarch64-linux-android needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with `sh scripts/fetch-android.sh`; /opt/ndk holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang
   ```
 
 - **Shared memory and prefork.** An import of `nish/sync/shm`,
   `nish/sync/ring` or `nish/net/prefork` is refused when the program compiles,
-  with or without `--link`:
+  with or without `--link`, with exit status 1:
 
   ```log
   `nish/sync/shm` reaches POSIX shared memory, which `aarch64-linux-android` does not have
@@ -377,8 +386,8 @@ Each of these stops with exit status 2, unless it says otherwise.
   error: the module calls runtime/gfx/, which --target aarch64-linux-android cannot link yet: a program with a window is not supported on Android
   ```
 
-- **An `rpath` in a package's `"nish"` field**: a static binary has no run
-  path.
+- **An `rpath` in a package's `"nish"` field**, with exit status 1: a static
+  binary has no run path.
 
 ## The build cache
 

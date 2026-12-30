@@ -760,12 +760,13 @@ jobs:
 
       # The NDK the `android` section links `nish --link --target
       # aarch64-linux-android` with, pinned by sha256 in the script; qemu-user,
-      # installed above, runs what it links. Without the NDK the section's
-      # links are one counted skip. It is 780 MB, so only the shard that section
-      # runs in fetches it (`ndk` of NEEDS in scripts/ci-scope.mjs). The flag
+      # installed above, runs what it links. Without the NDK the section fails
+      # here. The runner has an NDK of its own, older and not pinned, and the
+      # section takes this one instead. It is 780 MB, so only the shard that
+      # section runs in fetches it (`ndk` of NEEDS in scripts/ci-scope.mjs). The flag
       # accepts Google's licence for the NDK, which the script asks for.
       - name: Fetch the Android NDK (the android section's shard)
-        if: runner.os == 'Linux' && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'ndk')
+        if: runner.os == 'Linux' && contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'ndk')
         timeout-minutes: 5
         run: sh scripts/fetch-android.sh --accept-licenses
 

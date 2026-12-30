@@ -30,6 +30,12 @@ const X64 = "x86_64-linux-android"
 /** Where an NDK keeps its clang on a Linux machine. */
 const ndkBin = (ndk) => path.join(ndk, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin")
 
+/** The NDK `scripts/fetch-android.sh` installs, which is the release this section tests. */
+const FETCHED_NDK = path.join(root, "build", "android", "ndk")
+
+/** How long one compile, link or script may take before it is a failure rather than a hung shard. */
+const LIMIT = 300_000
+
 /** What a failed run says: how it was killed when it was, else its status and streams. */
 const told = (r) => r.death ?? shown(r)
 
@@ -59,6 +65,7 @@ const irOf = (dir, source, flags) => {
   const r = spawnNish([file, "-o", `${dir}/ir/`, ...flags], {
     cwd: root,
     encoding: "utf8",
+    timeout: LIMIT,
   })
   return { r, ll: r.status === 0 ? fs.readFileSync(path.join(dir, "ir", "main.ll"), "utf8") : "" }
 }
@@ -120,7 +127,7 @@ const checkRefusals = (dir, env) => {
     [
       "a link with no NDK",
       ["--link", exe],
-      `--link --target ${ARM64} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or fetch it with \`sh scripts/fetch-android.sh\`; ${noNdk} holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang`,
+      `--link --target ${ARM64} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh\`; ${noNdk} holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang`,
       { ANDROID_NDK_HOME: noNdk },
     ],
   ]) {
@@ -131,6 +138,7 @@ const checkRefusals = (dir, env) => {
         cwd: root,
         encoding: "utf8",
         env: { ...env, ...over },
+        timeout: LIMIT,
       }
     )
     check(
@@ -153,6 +161,7 @@ const checkRefusals = (dir, env) => {
   const rpath = spawnSync(NISH, withAllowPanics(NISH, ["main.ts", "--link", exe, "--target", ARM64]), {
     cwd: place,
     encoding: "utf8",
+    timeout: LIMIT,
     env: { ...env, ANDROID_NDK_HOME: path.join(place, "ndk") },
   })
   check(
@@ -173,7 +182,12 @@ const checkRefusals = (dir, env) => {
       "--target",
       ARM64,
     ]),
-    { cwd: root, encoding: "utf8", env: { ...env, ANDROID_NDK_HOME: path.join(place, "ndk") } }
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...env, ANDROID_NDK_HOME: path.join(place, "ndk") },
+      timeout: LIMIT,
+    }
   )
   check(
     "android: a program with a window is refused, with nothing linked",
@@ -186,6 +200,7 @@ const checkRefusals = (dir, env) => {
     cwd: root,
     encoding: "utf8",
     env,
+    timeout: LIMIT,
   })
   check(
     "android: the fetch stops before any download until Google's licence is accepted",
@@ -209,6 +224,7 @@ const checkRefusals = (dir, env) => {
   const swapped = spawnSync("sh", ["scripts/fetch-android.sh", "--accept-licenses"], {
     cwd: forged,
     encoding: "utf8",
+    timeout: LIMIT,
     env: { ...env, PATH: `${path.join(forged, "bin")}${path.delimiter}${process.env.PATH}` },
   })
   check(
@@ -217,6 +233,78 @@ const checkRefusals = (dir, env) => {
       swapped.stderr.includes("not the pinned") &&
       fs.readdirSync(path.join(forged, "build")).length === 0,
     shown(swapped)
+  )
+}
+
+/**
+ * The runtime cache's entry for Android, which holds what `runtimeEntryUnits`
+ * of `src/driver/run-cache.ts` names: a unit it names that `scripts/build.sh`
+ * does not write drops the entry, and every link compiles the runtime again.
+ * The stand-in for the NDK's clang writes an empty file for each output, so
+ * this needs no NDK.
+ */
+const checkCache = (dir, env) => {
+  const place = path.join(dir, "cached")
+  const ndk = path.join(place, "ndk")
+  const calls = path.join(place, "calls")
+  fs.mkdirSync(ndkBin(ndk), { recursive: true })
+  fs.writeFileSync(
+    path.join(ndkBin(ndk), "clang"),
+    `#!/bin/sh
+case "$1" in --version) echo "stand-in clang"; exit 0 ;; esac
+echo "$*" >> "${calls}"
+while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done
+`,
+    { mode: 0o755 }
+  )
+  const cached = { ...env, ANDROID_NDK_HOME: ndk, XDG_CACHE_HOME: path.join(place, "cache") }
+  const options = { cwd: root, encoding: "utf8", env: cached, timeout: LIMIT }
+  const source = path.join(place, "main.ts")
+  fs.writeFileSync(source, "export const main = (): i32 => 0\n")
+  const link = (name) =>
+    spawnNish(
+      [source, "-o", path.join(place, `${name}.ir/`), "--link", path.join(place, name), "--target", ARM64],
+      options
+    )
+  const runtimes = path.join(place, "cache", "nish", "runtime")
+  /** The objects of each entry with a key, which only a kept entry has. */
+  const kept = () =>
+    (fs.existsSync(runtimes) ? fs.readdirSync(runtimes) : [])
+      .map((entry) => path.join(runtimes, entry))
+      .filter((entry) => fs.existsSync(path.join(entry, "key")))
+      .map((entry) => objectsIn(entry))
+  const objectsIn = (at) =>
+    fs
+      .readdirSync(at)
+      .filter((file) => file.endsWith(".o"))
+      .sort()
+      .join(" ")
+  const first = link("first")
+  const entries = kept()
+  const written = path.join(place, "written")
+  const writes = spawnSync(
+    "bash",
+    [
+      ...["scripts/build.sh", "runtime/runtime.c", "--profile", "debug"],
+      ...["--target", ARM64, "--sysroot", ndk, "--runtime-objects", written],
+    ],
+    options
+  )
+  const wanted = writes.status === 0 ? objectsIn(written) : ""
+  fs.rmSync(calls, { force: true })
+  const second = link("second")
+  const compiled = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8") : ""
+  check(
+    `android: the ${ARM64} runtime cache entry is kept with every object build.sh writes for it, and a second link compiles none`,
+    first.status === 0 &&
+      entries.length === 1 &&
+      entries[0] === wanted &&
+      wanted.split(" ").includes("runtime-uring.o") &&
+      second.status === 0 &&
+      kept().length === 1 &&
+      compiled !== "" &&
+      !compiled.includes("runtime-net.c"),
+    `${shown(first)}\n${shown(writes)}\n${shown(second)}\nbuild.sh writes: ${wanted}\nkept: ${entries.join("\n")}\nthe second link ran: ${compiled}`
   )
 }
 
@@ -232,11 +320,11 @@ const checkRange = async (dir, clang) => {
         "-static",
         ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2"],
         // After -Wextra, which turns the second one's warning on in a newer clang.
-        // The NDK's clang does not know that flag.
+        // An NDK's clang older than that flag does not know it.
         ...["-Wno-unknown-warning-option", "-Wno-unterminated-string-initialization"],
         ...["-DNISH_ARENA_RANGE=1", ...threads, ...units, "tests/runtime/range-test.c", "-lm", "-o", exe],
       ],
-      { cwd: root, encoding: "utf8" }
+      { cwd: root, encoding: "utf8", timeout: LIMIT }
     )
     for (const mode of [[], ["misaligned"]]) {
       const r =
@@ -264,7 +352,7 @@ const buildAndRun = async (dir, env, program, triple, flags = []) => {
   const built = await run(
     NISH,
     [path.join(source, "main.ts"), "-o", `${exe}.ir/`, "--link", exe, ...args, ...target, ...flags],
-    { cwd: root, encoding: "utf8", env }
+    { cwd: root, encoding: "utf8", env, timeout: LIMIT }
   )
   if (built.status !== 0) {
     return { exe, r: { ...built, status: `build ${built.status}` } }
@@ -322,12 +410,13 @@ const checkPrograms = async (dir, env) => {
     "/data/ada|/data/ada/nish|/data/ada/nish/g",
     "this build has no such backend",
     "true true",
+    "true -38",
     "",
   ].join("\n")
   for (const [i, [triple, flags]] of variants.entries()) {
     const r = results[2 * programs.length + i]
     check(
-      `android: the system's name, save folder and secret store are Android's on ${[triple, ...flags].join(" ")}`,
+      `android: the system's name, save folder, secret store and ring listener are Android's on ${[triple, ...flags].join(" ")}`,
       r.status === 0 && r.stdout === says,
       told(r)
     )
@@ -400,6 +489,21 @@ static const struct { int name, desc, type; char owner[4]; int abi[4]; } note = 
   }
 }
 
+/** The release of `ndk`, held to the one `scripts/fetch-android.sh` pins: `r30` is revision 30.0, `r30b` 30.1. */
+const checkPin = (ndk) => {
+  const script = fs.readFileSync(path.join(root, "scripts/fetch-android.sh"), "utf8")
+  const [, major, letter] = /^ndk_version=r(\d+)([a-z]?)$/m.exec(script) ?? []
+  const wanted = `${major}.${letter ? letter.charCodeAt(0) - 97 : 0}.`
+  const file = path.join(ndk, "source.properties")
+  const properties = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+  const revision = /^Pkg\.Revision\s*=\s*(\S+)/m.exec(properties)?.[1] ?? "none"
+  check(
+    "android: the NDK these checks link with is the release scripts/fetch-android.sh pins",
+    revision.startsWith(wanted),
+    `${ndk} is revision ${revision}, and the pin is ${wanted}x`
+  )
+}
+
 /** What needs no NDK first, then what links and runs. */
 const checkAndroid = async () => {
   const dir = path.join(buildDir, "android")
@@ -412,21 +516,29 @@ const checkAndroid = async () => {
     return
   }
   checkRefusals(dir, env)
+  checkCache(dir, env)
   checkDebuggers(dir)
-  const ndk = process.env.ANDROID_NDK_HOME ?? path.join(root, "build", "android", "ndk")
+  // The fetched NDK first, unlike the compiler: a CI runner names one of its
+  // own in ANDROID_NDK_HOME, and testing that one says nothing of the pin.
+  const fetched = fs.existsSync(path.join(ndkBin(FETCHED_NDK), "clang"))
+  const ndk = fetched ? FETCHED_NDK : (env.ANDROID_NDK_HOME ?? FETCHED_NDK)
   const clang = path.join(ndkBin(ndk), "clang")
   const missing = [
     ...["clang", "llvm-as", "qemu-aarch64"].filter((tool) => !has(tool)),
     ...(fs.existsSync(clang) ? [] : ["the NDK"]),
   ]
   if (missing.length > 0) {
-    skip(
-      `android: needs ${missing.join(", ")} (apt install qemu-user; sh scripts/fetch-android.sh --accept-licenses, which accepts Google's licence)`
-    )
+    const text = `android: needs ${missing.join(", ")} (apt install qemu-user; sh scripts/fetch-android.sh --accept-licenses, which accepts Google's licence)`
+    if (env.GITHUB_ACTIONS === "true") {
+      check(text, false, "CI installs these, and a skip there would read as a pass nobody ran")
+    } else {
+      skip(text)
+    }
     return
   }
+  checkPin(ndk)
   await checkRange(dir, clang)
-  await checkPrograms(dir, env)
+  await checkPrograms(dir, { ...env, ANDROID_NDK_HOME: ndk })
 }
 
 /** The `android` section. */

@@ -4210,7 +4210,7 @@ const androidLink = (target: string): CrossLink => {
     return new CrossLink(
       "",
       "",
-      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or fetch it with \`sh scripts/fetch-android.sh\`; ${place} holds no ${NDK_CLANG}`
+      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh\`; ${place} holds no ${NDK_CLANG}`
     )
   }
   return new CrossLink(target, ndk, "")

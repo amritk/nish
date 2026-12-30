@@ -1,5 +1,7 @@
 // What a program says and does differently because it runs on Android: its
-// name for the system, where a save is kept, and which store holds a secret.
+// name for the system, where a save is kept, which store holds a secret, and
+// that a listener asking for io_uring serves descriptors instead.
+import { NET_LISTEN_RING, netClose, netRingState, tcpListenFlags } from "nish:net"
 import { secret, wipe } from "nish:secret"
 import {
   CRED_BACKEND_AUTO,
@@ -23,5 +25,9 @@ export const main = (): i32 => {
   const kept: boolean = auto.set("ada", token) === CRED_OK
   wipe(token)
   console.log(`${kept} ${auto.backendOf("ada") === CRED_BACKEND_FILE}`)
+
+  const listener = tcpListenFlags("127.0.0.1", 0, 1, NET_LISTEN_RING)
+  console.log(`${listener >= 0} ${netRingState()}`)
+  netClose(listener)
   return 0
 }

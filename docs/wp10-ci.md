@@ -648,10 +648,11 @@ shard. The whole suite keeps `--shard <i>/9`, unless `moved` deals it again as
 exact lists ([below](#only-the-link-programs-that-moved)). A plan too long for a
 job output runs the whole suite.
 
-**The steps beside a shard** (Wine, the Android NDK, the AVX2 kernels' lines, the
-browser, the `landlock` probe and the rest) ask `plan` whether the shard has the need
+**The steps beside a shard** (Wine, the AVX2 kernels' lines, the browser, the
+`landlock` probe and the rest) ask `plan` whether the shard has the need
 (`NEEDS` in the script), and no longer for a shard number. A need follows its
 section to whichever machine that landed on.
+The step that fetches the Android NDK is one of them, for the `android` section.
 
 **The compiler jobs.** `nish-cmp`, `nish-cmp-elision`, `fuzz-smoke` and
 `bootstrap` compile the tree's programs with the compiler, and a change that
@@ -1069,7 +1070,7 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
   sanitizer and fuzz replays, the Nish runner's `pop` and `host_import` runs, WP9 bench, the
-  runtime cache, the SQLite objects, `cross_link`, the windows and `android` sections, the
+  runtime cache, the SQLite objects, `cross_link`, the windows section, the
   WP13 differential, and the `tail` groups of the sections after the link
   programs) and the remaining link
   programs are dealt by cost: `tests/shard-costs.json` holds the seconds
@@ -1082,7 +1083,8 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   counted as **delegated** and names the shard that proves it, so no shard's
   summary claims checks it did not make. A dealt section works in a directory
   of its own and reads nothing another section writes, since the shard that
-  runs it runs none of the others it used to run beside.
+  runs it runs none of the others it used to run beside. The `android`
+  section is a dealt section too, pinned to the shard that has the NDK.
 
   On a pull request, crypto-bench's timing leaves the shard
   (`--delegate-bench-timing`, honoured on a `pull_request` event only). The
