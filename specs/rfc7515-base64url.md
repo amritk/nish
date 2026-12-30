@@ -31,9 +31,11 @@ Web Signature in base64url without padding, and its Appendix C shows how to
 encode and decode it. This contract tests base64urlEncode and base64urlDecode
 against that definition.
 
-Appendix C's example is a row in each direction. The other expected values are
-not printed in RFC 7515. They come from specs/rfc7515-base64url.ref.py, which
-follows the two C# functions of Appendix C step by step.
+RFC 7515 prints two of the expected values, each a row in each direction:
+Appendix C's example, and Section 2's empty string for no octets. The others
+come from specs/rfc7515-base64url.ref.py, which is written from the prose of
+RFC 7515 Section 2 and RFC 4648 and does not follow Appendix C's C# functions.
+It gives the two printed values as well.
 
 The refusals do not come from Appendix C's decoder. Read literally, it takes a
 plus sign, a slash, or a text whose length with its padding is a multiple of

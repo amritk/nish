@@ -1,4 +1,4 @@
-"""A reference for specs/rfc7515-base64url.md, written from RFC 7515.
+"""A reference for specs/rfc7515-base64url.md, written from prose alone.
 
     python3 -I rfc7515-base64url.ref.py encode HEX
     python3 -I rfc7515-base64url.ref.py decode TEXT
@@ -6,39 +6,43 @@
 encode prints the base64url text of the bytes HEX spells. decode prints the
 bytes TEXT spells, as hex, or null when TEXT is refused.
 
-encode and decode follow the two C# functions of RFC 7515 Appendix C step by
-step. The Appendix C decoder hands its text to a standard base64 decoder, and
-so takes a "+", a "/" or padding that Section 2 leaves out of the encoding:
-refused() looks for those first. It also looks for pad bits that are not zero,
-by RFC 4648 Section 3.5.
+The sources are the definition in RFC 7515 Section 2, and RFC 4648 Section 4
+for the six-bit groups, Section 5 for the alphabet and Section 3.5 for the pad
+bits. Both directions go through one string of binary digits, cut every six or
+every eight. The C# functions of RFC 7515 Appendix C are not followed: they
+rewrite the text of a base64 library, and this calls none.
 
 It uses the standard library only and shares no code with
-std/crypto/base64url.ts, which works on bits and calls no base64 decoder.
+std/crypto/base64url.ts, which shifts and masks integers.
 """
 
-import base64
-import re
+import string
 import sys
+
+ALPHABET = string.ascii_uppercase + string.ascii_lowercase + string.digits + "-_"
+
+
+def cut(digits, size):
+    return [digits[at : at + size] for at in range(0, len(digits), size)]
 
 
 def encode(octets):
-    s = base64.b64encode(octets).decode("ascii")
-    s = s.split("=")[0]
-    s = s.replace("+", "-")
-    return s.replace("/", "_")
+    digits = "".join(format(octet, "08b") for octet in octets)
+    # Zero digits fill the last group of six.
+    return "".join(ALPHABET[int(group.ljust(6, "0"), 2)] for group in cut(digits, 6))
 
 
 def decode(text):
-    s = text.replace("-", "+")
-    s = s.replace("_", "/")
-    s += {0: "", 2: "==", 3: "="}[len(s) % 4]
-    return base64.b64decode(s, validate=True)
-
-
-def refused(text):
-    if re.fullmatch(r"[A-Za-z0-9_-]*", text) is None or len(text) % 4 == 1:
-        return True
-    return encode(decode(text)) != text
+    if any(character not in ALPHABET for character in text):
+        return None
+    digits = "".join(format(ALPHABET.index(character), "06b") for character in text)
+    spare = len(digits) % 8
+    whole = len(digits) - spare
+    # Six spare digits are a whole character that no octet needs; two or four
+    # are pad bits, which an encoder leaves at zero.
+    if spare == 6 or "1" in digits[whole:]:
+        return None
+    return bytes(int(group, 2) for group in cut(digits[:whole], 8))
 
 
 def main():
@@ -46,7 +50,8 @@ def main():
     if verb == "encode":
         print(encode(bytes.fromhex(value)))
     elif verb == "decode":
-        print("null" if refused(value) else decode(value).hex())
+        octets = decode(value)
+        print("null" if octets is None else octets.hex())
     else:
         sys.exit("unknown verb: " + verb)
 

@@ -38,7 +38,7 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 107,
-      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold, and so does each changed one that survives."
+      "reason": "Equivalent: base64urlDecode, the only caller this contract reaches, passes an index inside the array it sized for the bytes, so both tests hold, and so does each changed one that survives."
     },
     {
       "file": "std/crypto/base64url.ts",

@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/base64url — the unpadded base64url of JWS",
     "main": "rfc7515-base64url",
-    "sha256": "f15123d49a9a5e96e506d53bc4367313b5c53101147861603ff1f62cdb0a329b"
+    "sha256": "738239c82c921eb96eae0407e9f52ca074395a15f0243eb1aca28440899411db"
   },
   "sources": [
     {
@@ -2240,7 +2240,7 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 107,
-      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold, and so does each changed one that survives."
+      "reason": "Equivalent: base64urlDecode, the only caller this contract reaches, passes an index inside the array it sized for the bytes, so both tests hold, and so does each changed one that survives."
     },
     {
       "file": "std/crypto/base64url.ts",
