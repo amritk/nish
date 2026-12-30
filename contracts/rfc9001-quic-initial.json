@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/quic-packet — QUIC key update, sealing and Retry integrity",
     "main": "rfc9001-quic-initial",
-    "sha256": "5cc59783517bcdcc1548e5a7abd317bdc39a1625434add49d02dab39f72285f4"
+    "sha256": "80a2d7b3d7ded7257a85538ba6e607459039797f6f4bfedb8b2c5371d99597d8"
   },
   "sources": [
     {
@@ -194,7 +194,13 @@
       "id": "R-WRONG-SEAL",
       "section": "7",
       "level": "MUST",
-      "quote": "quicSealPacket MUST return null when the packet number is negative or over 2^62 - 1, when the header does not end with its low bytes, when the header is too short for its packet number length, when a long header's Length does not count the packet number, payload and tag, and when the packet number and payload are under 4 bytes together."
+      "quote": "quicSealPacket MUST return null when the packet number is negative or over 2^62 - 1, when the header does not end with its low bytes, when the header is too short for its packet number length, when the variable-length integer that starts two bytes before a long header's packet number does not count the packet number, payload and tag, and when the packet number and payload are under 4 bytes together."
+    },
+    {
+      "id": "R-WRONG-KEYS",
+      "section": "7",
+      "level": "MUST",
+      "quote": "quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a key or header protection key that is not as long as its AEAD's key, for an IV that is not 12 bytes, and for an AES suite's keys that hold no expanded key schedules."
     },
     {
       "id": "R-WRONG-RETRY",
@@ -1222,10 +1228,10 @@
     {
       "kind": "vector",
       "id": "VERIFY-INITIAL",
-      "title": "an Initial packet type, which has no Retry Integrity Tag",
+      "title": "an Initial packet type, whose last 16 bytes are the tag a Retry of these bytes would carry",
       "covers": ["R-VALIDATE", "R-NOT-RETRY"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca"
       },
       "section": "9",
       "call": "quicRetryVerify",
@@ -1234,10 +1240,10 @@
           "hex": "8394c8f03e515708"
         },
         {
-          "hex": "cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+          "hex": "cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca"
         },
         {
-          "hex": "cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"
+          "hex": "cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca"
         },
         {
           "int": 0
@@ -1248,6 +1254,161 @@
       ],
       "expect": {
         "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-ZERO-RTT",
+      "title": "a 0-RTT packet type, likewise",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a"
+        },
+        {
+          "hex": "df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-FIXED-BIT",
+      "title": "the Fixed Bit clear, with a tag made over it",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb"
+        },
+        {
+          "hex": "bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-VERSION",
+      "title": "another QUIC version, with a tag made over it",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f"
+        },
+        {
+          "hex": "ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-CID-21",
+      "title": "a Destination Connection ID of 21 bytes, with a tag made over it",
+      "covers": ["R-VALIDATE", "R-NOT-RETRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2"
+        },
+        {
+          "hex": "ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VERIFY-NO-TOKEN",
+      "title": "a zero-length Retry Token under a valid tag: the answer is for the tag alone",
+      "covers": ["R-VALIDATE", "R-TAG", "R-PSEUDO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272"
+      },
+      "section": "9",
+      "call": "quicRetryVerify",
+      "args": [
+        {
+          "hex": "8394c8f03e515708"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272"
+        },
+        {
+          "hex": "ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
@@ -1265,7 +1426,7 @@
         "R-CHACHA"
       ],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff4 654360564 01"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff4 654360564 01"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1311,7 +1472,7 @@
         "R-CHACHA"
       ],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0100"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0100"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1344,6 +1505,52 @@
     },
     {
       "kind": "vector",
+      "id": "SEAL-LONG-BIT-4",
+      "title": "a mask whose fifth bit is set, which a long header leaves alone",
+      "covers": [
+        "R-NONCE-XOR",
+        "R-AAD",
+        "R-SAMPLE",
+        "R-MASK",
+        "R-LONG-BITS",
+        "R-COUNTER",
+        "R-CC-NONCE",
+        "R-CHACHA"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0103"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b540141234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "0103"
+        }
+      ],
+      "expect": {
+        "hex": "e1000000010008f067a5502a4262b540143173a263f74076c43294c9a63d8361b00551048d"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "SEAL-PN-1",
       "title": "a packet number of one byte, with the least payload it allows",
       "covers": [
@@ -1357,7 +1564,7 @@
         "R-CHACHA"
       ],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1403,7 +1610,7 @@
         "R-CHACHA"
       ],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000007 7 \"\""
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000007 7 \"\""
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1449,7 +1656,7 @@
         "R-CHACHA"
       ],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff 4611686018427387903 01"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff 4611686018427387903 01"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1486,7 +1693,7 @@
       "title": "a packet number of 63 bits is refused",
       "covers": ["R-NONCE-XOR", "R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000000 4611686018427387904 01"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000000 4611686018427387904 01"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1523,7 +1730,7 @@
       "title": "a negative packet number is refused",
       "covers": ["R-NONCE-XOR", "R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff -1 01"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff -1 01"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1560,7 +1767,7 @@
       "title": "a payload one byte too short to sample is refused",
       "covers": ["R-SAMPLE-ROOM", "R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 0100"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 0100"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1597,7 +1804,7 @@
       "title": "a header carrying another packet number is refused",
       "covers": ["R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff5 654360564 01"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff5 654360564 01"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1634,7 +1841,7 @@
       "title": "a Length that counts another payload is refused",
       "covers": ["R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540151234 4660 0100"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540151234 4660 0100"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1671,7 +1878,7 @@
       "title": "an empty header is refused",
       "covers": ["R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 \"\" 7 010000"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 \"\" 7 010000"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1708,7 +1915,7 @@
       "title": "a header of one byte, too short for its packet number, is refused",
       "covers": ["R-WRONG-SEAL"],
       "source": {
-        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 00 0 010000"
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 00 0 010000"
       },
       "section": "9",
       "call": "quicSealPacket",
@@ -1730,6 +1937,487 @@
         },
         {
           "int": 0
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-PN-FIRST",
+      "title": "a header that is all packet number is refused",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43000007 1124073479 01"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "43000007"
+        },
+        {
+          "int": 1124073479
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LENGTH-1",
+      "title": "a Length of one byte, so the two bytes before the packet number do not count the rest",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b5141234 4660 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b5141234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-LENGTH-4",
+      "title": "a Length of four bytes, so the two bytes before the packet number do not count the rest",
+      "covers": ["R-WRONG-SEAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b5800000141234 4660 0100"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "e1000000010008f067a5502a4262b5800000141234"
+        },
+        {
+          "int": 4660
+        },
+        {
+          "hex": "0100"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-AEAD-0",
+      "title": "0 names no AEAD",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 0 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-AEAD-4",
+      "title": "4 names no AEAD here",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 4 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 4
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-AES128-BARE",
+      "title": "AEAD_AES_128_GCM keys that were not expanded",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 1 c6d98ff3441c3fe1b2182094f69caa2e e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 1
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2e"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-AES256-BARE",
+      "title": "AEAD_AES_256_GCM keys that were not expanded",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 2 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 2
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-KEY-31",
+      "title": "a key one byte short",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-KEY-33",
+      "title": "a key one byte long",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c800 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c800"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-IV-11",
+      "title": "an IV one byte short",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c1 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c1"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-IV-13",
+      "title": "an IV one byte long",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c14400 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c14400"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-HP-31",
+      "title": "a header protection key one byte short",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
+        },
+        {
+          "hex": "010000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SEAL-HP-33",
+      "title": "a header protection key one byte long",
+      "covers": ["R-WRONG-KEYS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a400 4007 7 010000"
+      },
+      "section": "9",
+      "call": "quicSealPacket",
+      "args": [
+        {
+          "int": 3
+        },
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e44a41c144"
+        },
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a400"
+        },
+        {
+          "hex": "4007"
+        },
+        {
+          "int": 7
         },
         {
           "hex": "010000"

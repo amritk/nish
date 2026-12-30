@@ -63,9 +63,18 @@ export const quicRetryVerify = (odcid: u8[], datagram: u8[], header: QuicHeader 
       <t>aead is 1 for AEAD_AES_128_GCM, 2 for AEAD_AES_256_GCM and 3 for
 AEAD_CHACHA20_POLY1305. A quicSealPacket row gives the key, IV and header
 protection key themselves, which the module takes only for
-AEAD_CHACHA20_POLY1305: the AES suites need the expanded keys quicKeys makes.
+AEAD_CHACHA20_POLY1305: the AES suites need the expanded keys the
+quicKeys functions make.
 header is the unprotected header, its packet number included. A
 quicRetryVerify row gives the datagram twice, once to verify and once to parse.</t>
+      <t>quicSealPacket finds a long header's Length as quicLongHeader writes it, in the
+two bytes before the packet number; the rows refuse one header that writes it in
+one byte and one that uses four. It reads a variable-length integer there, and
+does not check that the integer ends where the packet number starts, nor the
+fields before it, so a header whose bytes at that place happen to count right
+is sealed as it is; no row covers one.
+quicRetryVerify answers for the integrity tag alone, so the client that calls
+it still has to discard a Retry whose token is empty.</t>
     </section>
     <section anchor="key-update">
       <name>Key Update</name>
@@ -170,7 +179,8 @@ quicRetryVerify row gives the datagram twice, once to verify and once to parse.<
     <section anchor="refused">
       <name>Arguments Refused</name>
       <t anchor="R-WRONG-SECRET">quicKeyUpdateSecret <bcp14>MUST</bcp14> return null for an aead that is not 1, 2 or 3, and for a secret that is not as long as the hash of its AEAD: 48 bytes for 2, 32 for the others.</t>
-      <t anchor="R-WRONG-SEAL">quicSealPacket <bcp14>MUST</bcp14> return null when the packet number is negative or over 2^62 - 1, when the header does not end with its low bytes, when the header is too short for its packet number length, when a long header's Length does not count the packet number, payload and tag, and when the packet number and payload are under 4 bytes together.</t>
+      <t anchor="R-WRONG-SEAL">quicSealPacket <bcp14>MUST</bcp14> return null when the packet number is negative or over 2^62 - 1, when the header does not end with its low bytes, when the header is too short for its packet number length, when the variable-length integer that starts two bytes before a long header's packet number does not count the packet number, payload and tag, and when the packet number and payload are under 4 bytes together.</t>
+      <t anchor="R-WRONG-KEYS">quicSealPacket <bcp14>MUST</bcp14> return null for an aead that is not 1, 2 or 3, for a key or header protection key that is not as long as its AEAD's key, for an IV that is not 12 bytes, and for an AES suite's keys that hold no expanded key schedules.</t>
       <t anchor="R-WRONG-RETRY">quicRetryIntegrityTag and quicRetryPacket <bcp14>MUST</bcp14> return null for a connection ID over 20 bytes, and quicRetryPacket for an empty token and for an unused value outside 0 to 15.</t>
       <t anchor="R-NOT-RETRY">quicRetryVerify <bcp14>MUST</bcp14> return false for a datagram that does not parse as a Retry packet, and for an odcid over 20 bytes.</t>
     </section>
@@ -578,13 +588,68 @@ other rows have no print in an RFC and take their answer from it.</t>
           <tr>
             <td align="left">VERIFY-INITIAL</td>
             <td align="left">
-              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [cf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 04 a2 65 ba 2e ff 4d 82 90 58 fb 3f 0f 24 96 ba], [cf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 04 a2 65 ba 2e ff 4d 82 90 58 fb 3f 0f 24 96 ba], 0, 0)</tt></td>
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [cf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e d9 32 d6 92 f8 a1 76 a7 6b 1c 45 6f 3f 92 90 ca], [cf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e d9 32 d6 92 f8 a1 76 a7 6b 1c 45 6f 3f 92 90 ca], 0, 0)</tt></td>
             <td align="left">
               <tt>false</tt></td>
             <td align="left">R-VALIDATE, R-NOT-RETRY</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba</tt></td>
-            <td align="left">an Initial packet type, which has no Retry Integrity Tag</td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca</tt></td>
+            <td align="left">an Initial packet type, whose last 16 bytes are the tag a Retry of these bytes would carry</td>
+          </tr>
+          <tr>
+            <td align="left">VERIFY-ZERO-RTT</td>
+            <td align="left">
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [df 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 92 42 b8 75 4a 94 9f bb c2 20 2f 5f 2f ff 6d 1a], [df 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 92 42 b8 75 4a 94 9f bb c2 20 2f 5f 2f ff 6d 1a], 0, 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-VALIDATE, R-NOT-RETRY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a</tt></td>
+            <td align="left">a 0-RTT packet type, likewise</td>
+          </tr>
+          <tr>
+            <td align="left">VERIFY-FIXED-BIT</td>
+            <td align="left">
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [bf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e eb 63 de 24 e6 28 e9 f0 34 a9 53 ff 4e 93 61 fb], [bf 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e eb 63 de 24 e6 28 e9 f0 34 a9 53 ff 4e 93 61 fb], 0, 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-VALIDATE, R-NOT-RETRY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb</tt></td>
+            <td align="left">the Fixed Bit clear, with a tag made over it</td>
+          </tr>
+          <tr>
+            <td align="left">VERIFY-VERSION</td>
+            <td align="left">
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [ff 00 00 00 02 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 06 e8 7b 37 ad 26 46 b0 1d 3d 18 8d 50 90 dd 5f], [ff 00 00 00 02 00 08 f0 67 a5 50 2a 42 62 b5 74 6f 6b 65 6e 06 e8 7b 37 ad 26 46 b0 1d 3d 18 8d 50 90 dd 5f], 0, 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-VALIDATE, R-NOT-RETRY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f</tt></td>
+            <td align="left">another QUIC version, with a tag made over it</td>
+          </tr>
+          <tr>
+            <td align="left">VERIFY-CID-21</td>
+            <td align="left">
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [ff 00 00 00 01 15 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 00 74 6f 6b 65 6e c2 04 dc bd 8e 43 26 4b a0 c2 af 7e 93 8b 80 b2], [ff 00 00 00 01 15 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 00 74 6f 6b 65 6e c2 04 dc bd 8e 43 26 4b a0 c2 af 7e 93 8b 80 b2], 0, 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-VALIDATE, R-NOT-RETRY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2</tt></td>
+            <td align="left">a Destination Connection ID of 21 bytes, with a tag made over it</td>
+          </tr>
+          <tr>
+            <td align="left">VERIFY-NO-TOKEN</td>
+            <td align="left">
+              <tt>quicRetryVerify([83 94 c8 f0 3e 51 57 08], [ff 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 33 8e a9 37 e4 d1 7e 49 54 5c 14 26 1e 0f b2 72], [ff 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 33 8e a9 37 e4 d1 7e 49 54 5c 14 26 1e 0f b2 72], 0, 0)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-VALIDATE, R-TAG, R-PSEUDO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py verify 8394c8f03e515708 ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272</tt></td>
+            <td align="left">a zero-length Retry Token under a valid tag: the answer is for the tag alone</td>
           </tr>
           <tr>
             <td align="left">SEAL-A5</td>
@@ -594,7 +659,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>[4c fe 41 89 65 5e 5c d5 5c 41 f6 90 80 57 5d 79 99 c2 5a 5b fb]</tt></td>
             <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-SHORT-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff4 654360564 01</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff4 654360564 01</tt></td>
             <td align="left">RFC 9001 A.5: the protected packet</td>
           </tr>
           <tr>
@@ -605,8 +670,19 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>[e5 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 40 14 d7 2b a2 60 d7 9f 0d 42 88 96 0c 1e bf dc 05 44 70 90 d8 18]</tt></td>
             <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0100</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0100</tt></td>
             <td align="left">a long header, four of whose first byte's bits are masked</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-LONG-BIT-4</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [e1 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 40 14 12 34], 4660, [01 03])</tt></td>
+            <td align="left">
+              <tt>[e1 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 40 14 31 73 a2 63 f7 40 76 c4 32 94 c9 a6 3d 83 61 b0 05 51 04 8d]</tt></td>
+            <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540141234 4660 0103</tt></td>
+            <td align="left">a mask whose fifth bit is set, which a long header leaves alone</td>
           </tr>
           <tr>
             <td align="left">SEAL-PN-1</td>
@@ -616,7 +692,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>[54 1e ee 9c ee 2d ba f3 b6 a0 84 e5 8b 69 98 93 75 ce f6 be 45]</tt></td>
             <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-SHORT-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
             <td align="left">a packet number of one byte, with the least payload it allows</td>
           </tr>
           <tr>
@@ -627,7 +703,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>[5e 37 a6 3a 1e 5a d1 60 a9 51 27 fb 63 00 98 0f 54 5f 54 5b fc]</tt></td>
             <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-SHORT-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000007 7 ""</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000007 7 ""</tt></td>
             <td align="left">a packet number of four bytes, which needs no payload</td>
           </tr>
           <tr>
@@ -638,7 +714,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>[53 aa cc 9a 7f 1b 5f 55 24 e3 dc c6 28 fa a7 f5 40 f2 ef 25 f9 d1]</tt></td>
             <td align="left">R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-SHORT-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff 4611686018427387903 01</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff 4611686018427387903 01</tt></td>
             <td align="left">the largest packet number, 2^62 - 1</td>
           </tr>
           <tr>
@@ -649,7 +725,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-NONCE-XOR, R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000000 4611686018427387904 01</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4300000000 4611686018427387904 01</tt></td>
             <td align="left">a packet number of 63 bits is refused</td>
           </tr>
           <tr>
@@ -660,7 +736,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-NONCE-XOR, R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff -1 01</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43ffffffff -1 01</tt></td>
             <td align="left">a negative packet number is refused</td>
           </tr>
           <tr>
@@ -671,7 +747,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-SAMPLE-ROOM, R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 0100</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 0100</tt></td>
             <td align="left">a payload one byte too short to sample is refused</td>
           </tr>
           <tr>
@@ -682,7 +758,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff5 654360564 01</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4200bff5 654360564 01</tt></td>
             <td align="left">a header carrying another packet number is refused</td>
           </tr>
           <tr>
@@ -693,7 +769,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540151234 4660 0100</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b540151234 4660 0100</tt></td>
             <td align="left">a Length that counts another payload is refused</td>
           </tr>
           <tr>
@@ -704,7 +780,7 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 "" 7 010000</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 "" 7 010000</tt></td>
             <td align="left">an empty header is refused</td>
           </tr>
           <tr>
@@ -715,8 +791,151 @@ other rows have no print in an RFC and take their answer from it.</t>
               <tt>null</tt></td>
             <td align="left">R-WRONG-SEAL</td>
             <td align="left">
-              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 00 0 010000</tt></td>
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 00 0 010000</tt></td>
             <td align="left">a header of one byte, too short for its packet number, is refused</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-PN-FIRST</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [43 00 00 07], 1124073479, [01])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-SEAL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 43000007 1124073479 01</tt></td>
+            <td align="left">a header that is all packet number is refused</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-LENGTH-1</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [e1 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 14 12 34], 4660, [01 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-SEAL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b5141234 4660 0100</tt></td>
+            <td align="left">a Length of one byte, so the two bytes before the packet number do not count the rest</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-LENGTH-4</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [e1 00 00 00 01 00 08 f0 67 a5 50 2a 42 62 b5 80 00 00 14 12 34], 4660, [01 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-SEAL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 e1000000010008f067a5502a4262b5800000141234 4660 0100</tt></td>
+            <td align="left">a Length of four bytes, so the two bytes before the packet number do not count the rest</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-AEAD-0</td>
+            <td align="left">
+              <tt>quicSealPacket(0, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 0 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">0 names no AEAD</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-AEAD-4</td>
+            <td align="left">
+              <tt>quicSealPacket(4, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 4 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">4 names no AEAD here</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-AES128-BARE</td>
+            <td align="left">
+              <tt>quicSealPacket(1, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 1 c6d98ff3441c3fe1b2182094f69caa2e e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b 4007 7 010000</tt></td>
+            <td align="left">AEAD_AES_128_GCM keys that were not expanded</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-AES256-BARE</td>
+            <td align="left">
+              <tt>quicSealPacket(2, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 2 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">AEAD_AES_256_GCM keys that were not expanded</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-KEY-31</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">a key one byte short</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-KEY-33</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8 00], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c800 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">a key one byte long</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-IV-11</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c1 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">an IV one byte short</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-IV-13</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44 00], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c14400 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4 4007 7 010000</tt></td>
+            <td align="left">an IV one byte long</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-HP-31</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7 4007 7 010000</tt></td>
+            <td align="left">a header protection key one byte short</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-HP-33</td>
+            <td align="left">
+              <tt>quicSealPacket(3, [c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 4a 41 c1 44], [25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4 00], [40 07], 7, [01 00 00])</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-WRONG-KEYS</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc9001-quic-initial.ref.py seal 3 c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8 e0459b3474bdd0e44a41c144 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a400 4007 7 010000</tt></td>
+            <td align="left">a header protection key one byte long</td>
           </tr>
         </tbody>
       </table>
@@ -780,170 +999,199 @@ other rows have no print in an RFC and take their answer from it.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-dHVnDIwAAA==
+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
+mza8AAA=
 
 -->
 

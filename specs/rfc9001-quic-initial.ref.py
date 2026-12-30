@@ -4,7 +4,7 @@
     python3 -I rfc9001-quic-initial.ref.py tag ODCID RETRY
     python3 -I rfc9001-quic-initial.ref.py retry DCID SCID TOKEN ODCID UNUSED
     python3 -I rfc9001-quic-initial.ref.py verify ODCID PACKET
-    python3 -I rfc9001-quic-initial.ref.py seal KEY IV HP HEADER PN PAYLOAD
+    python3 -I rfc9001-quic-initial.ref.py seal AEAD KEY IV HP HEADER PN PAYLOAD
 
 Byte strings are hex, "" for none. AEAD is 1 for AEAD_AES_128_GCM, 2 for
 AEAD_AES_256_GCM and 3 for AEAD_CHACHA20_POLY1305. `ku` prints the secret
@@ -73,7 +73,10 @@ def verify(odcid, packet):
     return is_retry(packet) and retry_tag(odcid, packet[:-TAG]) == packet[-TAG:]
 
 
-def seal(key, iv, hp, header, number, payload):
+def seal(aead, key, iv, hp, header, number, payload):
+    # Only AEAD_CHACHA20_POLY1305 is sealed from bare keys, which are 32 bytes.
+    if aead != 3 or len(key) != 32 or len(iv) != 12 or len(hp) != 32:
+        return None
     if not header:
         return None
     pn_length = (header[0] & 3) + 1
@@ -83,8 +86,10 @@ def seal(key, iv, hp, header, number, payload):
     if header[pn_offset:] != (number % (1 << 8 * pn_length)).to_bytes(pn_length, "big"):
         return None
     rest = pn_length + len(payload) + TAG
-    if header[0] & 0x80 and header[pn_offset - 2 : pn_offset] != (0x4000 | rest).to_bytes(2, "big"):
-        return None
+    if header[0] & 0x80:
+        # A long header's Length, written in two bytes, so under 2^14.
+        if rest >= 0x4000 or header[pn_offset - 2 : pn_offset] != (0x4000 | rest).to_bytes(2, "big"):
+            return None
     nonce = bytes(a ^ b for a, b in zip(iv, number.to_bytes(12, "big")))
     packet = bytearray(header + ChaCha20Poly1305(key).encrypt(nonce, payload, header))
     sample = bytes(packet[pn_offset + 4 : pn_offset + 20])
@@ -106,7 +111,7 @@ def main(command, *args):
     elif command == "verify":
         out = verify(*map(unhex, args))
     elif command == "seal":
-        out = seal(*map(unhex, args[:4]), int(args[4]), unhex(args[5]))
+        out = seal(int(args[0]), *map(unhex, args[1:5]), int(args[5]), unhex(args[6]))
     else:
         raise SystemExit(__doc__)
     if out is None:

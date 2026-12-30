@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: b75cb54a08c7ab19618912974a4bee81bf1f3ebbfb0311b6061882272547af92
+// vector-contract-sha256: 1843f7c453ee2ad92a2b30a0b2f684786d72b9cce8090183dcaf6f4e65006436
 
 import { Suite } from "nish/testing";
 import { QuicHeader, QuicKeys, quicKeyUpdateSecret, quicParseHeader, quicRetryIntegrityTag, quicRetryPacket, quicRetryVerify, quicSealPacket } from "nish/net/quic-packet";
@@ -600,7 +600,7 @@ const clause_VERIFY_EMPTY = (t: Suite): boolean => {
 };
 
 /**
- * an Initial packet type, which has no Retry Integrity Tag
+ * an Initial packet type, whose last 16 bytes are the tag a Retry of these bytes would carry
  *
  * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
  *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
@@ -611,11 +611,110 @@ const clause_VERIFY_EMPTY = (t: Suite): boolean => {
  *   a Retry packet, and for an odcid over 20 bytes.
  */
 const clause_VERIFY_INITIAL = (t: Suite): boolean => {
-  const obj_header: QuicHeader | null = quicParseHeader(unhex("cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"), 0, 0);
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca"), 0, 0);
   if (obj_header === null) {
-    return t.fail("[VERIFY-INITIAL] an Initial packet type, which has no Retry Integrity Tag (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+    return t.fail("[VERIFY-INITIAL] an Initial packet type, whose last 16 bytes are the tag a Retry of these bytes would carry (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
   }
-  return t.eqBool("[VERIFY-INITIAL] an Initial packet type, which has no Retry Integrity Tag (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("cf000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba"), obj_header), false);
+  return t.eqBool("[VERIFY-INITIAL] an Initial packet type, whose last 16 bytes are the tag a Retry of these bytes would carry (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("cf000000010008f067a5502a4262b5746f6b656ed932d692f8a176a76b1c456f3f9290ca"), obj_header), false);
+};
+
+/**
+ * a 0-RTT packet type, likewise
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-NOT-RETRY — rfc9001-quic-initial §7, MUST:
+ *   quicRetryVerify MUST return false for a datagram that does not parse as
+ *   a Retry packet, and for an odcid over 20 bytes.
+ */
+const clause_VERIFY_ZERO_RTT = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-ZERO-RTT] a 0-RTT packet type, likewise (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-ZERO-RTT] a 0-RTT packet type, likewise (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("df000000010008f067a5502a4262b5746f6b656e9242b8754a949fbbc2202f5f2fff6d1a"), obj_header), false);
+};
+
+/**
+ * the Fixed Bit clear, with a tag made over it
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-NOT-RETRY — rfc9001-quic-initial §7, MUST:
+ *   quicRetryVerify MUST return false for a datagram that does not parse as
+ *   a Retry packet, and for an odcid over 20 bytes.
+ */
+const clause_VERIFY_FIXED_BIT = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-FIXED-BIT] the Fixed Bit clear, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-FIXED-BIT] the Fixed Bit clear, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("bf000000010008f067a5502a4262b5746f6b656eeb63de24e628e9f034a953ff4e9361fb"), obj_header), false);
+};
+
+/**
+ * another QUIC version, with a tag made over it
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-NOT-RETRY — rfc9001-quic-initial §7, MUST:
+ *   quicRetryVerify MUST return false for a datagram that does not parse as
+ *   a Retry packet, and for an odcid over 20 bytes.
+ */
+const clause_VERIFY_VERSION = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-VERSION] another QUIC version, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-VERSION] another QUIC version, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("ff000000020008f067a5502a4262b5746f6b656e06e87b37ad2646b01d3d188d5090dd5f"), obj_header), false);
+};
+
+/**
+ * a Destination Connection ID of 21 bytes, with a tag made over it
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-NOT-RETRY — rfc9001-quic-initial §7, MUST:
+ *   quicRetryVerify MUST return false for a datagram that does not parse as
+ *   a Retry packet, and for an odcid over 20 bytes.
+ */
+const clause_VERIFY_CID_21 = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-CID-21] a Destination Connection ID of 21 bytes, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-CID-21] a Destination Connection ID of 21 bytes, with a tag made over it (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("ff0000000115000102030405060708090a0b0c0d0e0f101112131400746f6b656ec204dcbd8e43264ba0c2af7e938b80b2"), obj_header), false);
+};
+
+/**
+ * a zero-length Retry Token under a valid tag: the answer is for the tag alone
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-TAG — RFC 9001 §5.8, DEFINITION:
+ *   The Retry Integrity Tag is a 128-bit field that is computed as the
+ *   output of AEAD_AES_128_GCM [AEAD] used with the following inputs:
+ *
+ * R-PSEUDO — RFC 9001 §5.8, DEFINITION:
+ *   It is computed by taking the transmitted Retry packet, removing the
+ *   Retry Integrity Tag, and prepending the two following fields:
+ */
+const clause_VERIFY_NO_TOKEN = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-NO-TOKEN] a zero-length Retry Token under a valid tag: the answer is for the tag alone (R-VALIDATE, R-TAG, R-PSEUDO)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-NO-TOKEN] a zero-length Retry Token under a valid tag: the answer is for the tag alone (R-VALIDATE, R-TAG, R-PSEUDO)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("ff000000010008f067a5502a4262b5338ea937e4d17e49545c14261e0fb272"), obj_header), true);
 };
 
 /**
@@ -700,6 +799,48 @@ const clause_SEAL_LONG = (t: Suite): boolean => {
     return t.fail("[SEAL-LONG] a long header, four of whose first byte's bits are masked (R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA)", "new QuicKeys returned null for keys");
   }
   return t.eqStr("[SEAL-LONG] a long header, four of whose first byte's bits are masked (R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA)", hexOrNull(quicSealPacket(obj_keys, unhex("e1000000010008f067a5502a4262b540141234"), toI64(4660), unhex("0100"))), "e5000000010008f067a5502a4262b54014d72ba260d79f0d4288960c1ebfdc05447090d818");
+};
+
+/**
+ * a mask whose fifth bit is set, which a long header leaves alone
+ *
+ * R-NONCE-XOR — RFC 9001 §5.3, DEFINITION:
+ *   The exclusive OR of the padded packet number and the IV forms the AEAD
+ *   nonce.
+ *
+ * R-AAD — RFC 9001 §5.3, DEFINITION:
+ *   The associated data, A, for the AEAD is the contents of the QUIC header,
+ *   starting from the first byte of either the short or long header, up to
+ *   and including the unprotected packet number.
+ *
+ * R-SAMPLE — RFC 9001 §5.4.2, DEFINITION:
+ *   The sample of ciphertext is taken starting from an offset of 4 bytes
+ *   after the start of the Packet Number field.
+ *
+ * R-MASK — RFC 9001 §5.4.1, DEFINITION:
+ *   The output of this algorithm is a 5-byte mask that is applied to the
+ *   protected header fields using exclusive OR.
+ *
+ * R-LONG-BITS — RFC 9001 §5.4, DEFINITION:
+ *   The four least significant bits of the first byte are protected for
+ *   packets with long headers;
+ *
+ * R-COUNTER — RFC 9001 §5.4.4, DEFINITION:
+ *   The first 4 bytes of the sampled ciphertext are the block counter.
+ *
+ * R-CC-NONCE — RFC 9001 §5.4.4, DEFINITION:
+ *   The remaining 12 bytes are used as the nonce.
+ *
+ * R-CHACHA — RFC 9001 §5.4.4, DEFINITION:
+ *   The encryption mask is produced by invoking ChaCha20 to protect 5 zero
+ *   bytes.
+ */
+const clause_SEAL_LONG_BIT_4 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-LONG-BIT-4] a mask whose fifth bit is set, which a long header leaves alone (R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-LONG-BIT-4] a mask whose fifth bit is set, which a long header leaves alone (R-NONCE-XOR, R-AAD, R-SAMPLE, R-MASK, R-LONG-BITS, R-COUNTER, R-CC-NONCE, R-CHACHA)", hexOrNull(quicSealPacket(obj_keys, unhex("e1000000010008f067a5502a4262b540141234"), toI64(4660), unhex("0103"))), "e1000000010008f067a5502a4262b540143173a263f74076c43294c9a63d8361b00551048d");
 };
 
 /**
@@ -838,9 +979,10 @@ const clause_SEAL_PN_MAX = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_PN_OVER = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -860,9 +1002,10 @@ const clause_SEAL_PN_OVER = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_PN_NEG = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -884,9 +1027,10 @@ const clause_SEAL_PN_NEG = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_NO_SAMPLE = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -902,9 +1046,10 @@ const clause_SEAL_NO_SAMPLE = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_PN_DIFFERS = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -920,9 +1065,10 @@ const clause_SEAL_PN_DIFFERS = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_LENGTH_DIFFERS = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -938,9 +1084,10 @@ const clause_SEAL_LENGTH_DIFFERS = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_NO_HEADER = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -956,9 +1103,10 @@ const clause_SEAL_NO_HEADER = (t: Suite): boolean => {
  * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
  *   quicSealPacket MUST return null when the packet number is negative or
  *   over 2^62 - 1, when the header does not end with its low bytes, when the
- *   header is too short for its packet number length, when a long header's
- *   Length does not count the packet number, payload and tag, and when the
- *   packet number and payload are under 4 bytes together.
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
  */
 const clause_SEAL_PN_ONLY = (t: Suite): boolean => {
   const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
@@ -966,6 +1114,233 @@ const clause_SEAL_PN_ONLY = (t: Suite): boolean => {
     return t.fail("[SEAL-PN-ONLY] a header of one byte, too short for its packet number, is refused (R-WRONG-SEAL)", "new QuicKeys returned null for keys");
   }
   return t.eqStr("[SEAL-PN-ONLY] a header of one byte, too short for its packet number, is refused (R-WRONG-SEAL)", hexOrNull(quicSealPacket(obj_keys, unhex("00"), toI64(0), unhex("010000"))), "null");
+};
+
+/**
+ * a header that is all packet number is refused
+ *
+ * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null when the packet number is negative or
+ *   over 2^62 - 1, when the header does not end with its low bytes, when the
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
+ */
+const clause_SEAL_PN_FIRST = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-PN-FIRST] a header that is all packet number is refused (R-WRONG-SEAL)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-PN-FIRST] a header that is all packet number is refused (R-WRONG-SEAL)", hexOrNull(quicSealPacket(obj_keys, unhex("43000007"), toI64(1124073479), unhex("01"))), "null");
+};
+
+/**
+ * a Length of one byte, so the two bytes before the packet number do not count the rest
+ *
+ * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null when the packet number is negative or
+ *   over 2^62 - 1, when the header does not end with its low bytes, when the
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
+ */
+const clause_SEAL_LENGTH_1 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-LENGTH-1] a Length of one byte, so the two bytes before the packet number do not count the rest (R-WRONG-SEAL)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-LENGTH-1] a Length of one byte, so the two bytes before the packet number do not count the rest (R-WRONG-SEAL)", hexOrNull(quicSealPacket(obj_keys, unhex("e1000000010008f067a5502a4262b5141234"), toI64(4660), unhex("0100"))), "null");
+};
+
+/**
+ * a Length of four bytes, so the two bytes before the packet number do not count the rest
+ *
+ * R-WRONG-SEAL — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null when the packet number is negative or
+ *   over 2^62 - 1, when the header does not end with its low bytes, when the
+ *   header is too short for its packet number length, when the
+ *   variable-length integer that starts two bytes before a long header's
+ *   packet number does not count the packet number, payload and tag, and
+ *   when the packet number and payload are under 4 bytes together.
+ */
+const clause_SEAL_LENGTH_4 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-LENGTH-4] a Length of four bytes, so the two bytes before the packet number do not count the rest (R-WRONG-SEAL)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-LENGTH-4] a Length of four bytes, so the two bytes before the packet number do not count the rest (R-WRONG-SEAL)", hexOrNull(quicSealPacket(obj_keys, unhex("e1000000010008f067a5502a4262b5800000141234"), toI64(4660), unhex("0100"))), "null");
+};
+
+/**
+ * 0 names no AEAD
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_AEAD_0 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(0, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-AEAD-0] 0 names no AEAD (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-AEAD-0] 0 names no AEAD (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * 4 names no AEAD here
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_AEAD_4 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(4, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-AEAD-4] 4 names no AEAD here (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-AEAD-4] 4 names no AEAD here (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * AEAD_AES_128_GCM keys that were not expanded
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_AES128_BARE = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(1, unhex("c6d98ff3441c3fe1b2182094f69caa2e"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-AES128-BARE] AEAD_AES_128_GCM keys that were not expanded (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-AES128-BARE] AEAD_AES_128_GCM keys that were not expanded (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * AEAD_AES_256_GCM keys that were not expanded
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_AES256_BARE = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(2, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-AES256-BARE] AEAD_AES_256_GCM keys that were not expanded (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-AES256-BARE] AEAD_AES_256_GCM keys that were not expanded (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * a key one byte short
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_KEY_31 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-KEY-31] a key one byte short (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-KEY-31] a key one byte short (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * a key one byte long
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_KEY_33 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c800"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-KEY-33] a key one byte long (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-KEY-33] a key one byte long (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * an IV one byte short
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_IV_11 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c1"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-IV-11] an IV one byte short (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-IV-11] an IV one byte short (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * an IV one byte long
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_IV_13 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c14400"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-IV-13] an IV one byte long (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-IV-13] an IV one byte long (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * a header protection key one byte short
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_HP_31 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-HP-31] a header protection key one byte short (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-HP-31] a header protection key one byte short (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
+};
+
+/**
+ * a header protection key one byte long
+ *
+ * R-WRONG-KEYS — rfc9001-quic-initial §7, MUST:
+ *   quicSealPacket MUST return null for an aead that is not 1, 2 or 3, for a
+ *   key or header protection key that is not as long as its AEAD's key, for
+ *   an IV that is not 12 bytes, and for an AES suite's keys that hold no
+ *   expanded key schedules.
+ */
+const clause_SEAL_HP_33 = (t: Suite): boolean => {
+  const obj_keys: QuicKeys | null = new QuicKeys(3, unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e44a41c144"), unhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a400"));
+  if (obj_keys === null) {
+    return t.fail("[SEAL-HP-33] a header protection key one byte long (R-WRONG-KEYS)", "new QuicKeys returned null for keys");
+  }
+  return t.eqStr("[SEAL-HP-33] a header protection key one byte long (R-WRONG-KEYS)", hexOrNull(quicSealPacket(obj_keys, unhex("4007"), toI64(7), unhex("010000"))), "null");
 };
 
 export const main = (): i32 => {
@@ -1003,8 +1378,14 @@ export const main = (): i32 => {
   ran = `${ran}${clause_VERIFY_NO_TAG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_INITIAL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_ZERO_RTT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_FIXED_BIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_VERSION(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_CID_21(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_NO_TOKEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_A5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_LONG_BIT_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_PN_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_PN_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_PN_MAX(t) ? "1" : "0"}`;
@@ -1015,6 +1396,19 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SEAL_LENGTH_DIFFERS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_NO_HEADER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEAL_PN_ONLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_PN_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_LENGTH_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_LENGTH_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_AEAD_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_AEAD_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_AES128_BARE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_AES256_BARE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_KEY_31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_KEY_33(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_IV_11(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_IV_13(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_HP_31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_HP_33(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";
