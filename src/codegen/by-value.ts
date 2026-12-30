@@ -13,7 +13,7 @@ import {
 } from "./c-abi"
 import { copyStruct, freshCopy, structBodyLine, structInfoOf, structTypeName } from "./classes"
 import { castTo } from "./c-fields"
-import { Emitter } from "./emit"
+import { Emitter, foreignParamType } from "./emit"
 
 // The IR of a `ByValue<T>` parameter or result (WP99 S5): `src/codegen/c-abi.ts`
 // says how the struct travels, and this file writes the `declare` and the call
@@ -167,6 +167,8 @@ export const byValueCall = (
   const answer = resultPassing(emitter, sig, abi)
   const registers = registersAfter(answer)
   const passed: string[] = []
+  // The parameter types, which only a variadic call spells (`variadicCallType`).
+  const types: string[] = []
   let returned = result
   let copy = ""
   if (answer !== null) {
@@ -176,6 +178,7 @@ export const byValueCall = (
     if (answer.mode === PASS_SRET) {
       const body = structTypeName(info)
       passed.push(`${memoryText(answer, body)} ${castTo(emitter, copy, body)}`)
+      types.push(`${body}*`)
     }
   }
   for (let i = 0; i < operands.length && i < values.length; i++) {
@@ -184,11 +187,20 @@ export const byValueCall = (
     const passing = nextPassing(emitter, sig, i, operand, abi, registers)
     if (passing === null) {
       passed.push(operand)
+      if (i < sig.paramTypes.length) {
+        types.push(foreignParamType(emitter.table, sig.paramTypes[i]))
+      }
     } else {
-      passArgument(emitter, structInfoOf(emitter, sig.paramTypes[i]), passing, value, passed)
+      const info = structInfoOf(emitter, sig.paramTypes[i])
+      passArgument(emitter, info, passing, value, passed)
+      if (passing.mode === PASS_PARTS) {
+        types.push(passing.parts.map((part) => part.type).join(", "))
+      } else {
+        types.push(`${structTypeName(info)}*`)
+      }
     }
   }
-  const text = `call ${returned} @${sig.name}(${passed.join(", ")})`
+  const text = `call ${returned}${emitter.variadicCallType(sig, types)} @${sig.name}(${passed.join(", ")})`
   return new ByValueCall(text, answer, copy)
 }
 

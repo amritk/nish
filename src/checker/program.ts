@@ -269,6 +269,16 @@ export class FunctionSig {
   byValueParams: i32[]
   byValueResult: boolean
   /**
+   * WP99 S7: a `declare function` that ends in `...args: CVarArg[]`, C's own
+   * `...`. The rest parameter has no entry in `paramTypes`, so an argument
+   * from `paramTypes.length` on is a variable one: C's default promotions
+   * apply to it, and the call is emitted through a `(…, ...)` function type.
+   */
+  variadic: boolean
+  /** The parameter that is the format string of a variadic function's arguments, or -1, and its `FORMAT_*`. */
+  formatIndex: i32
+  formatKind: i32
+  /**
    * The position of a final rest parameter `...xs: T[]`, or -1. A call
    * gathers the arguments from there on into one array literal
    * (`gatherRest` in `src/checker/declarations.ts`), so from the checker on
@@ -502,6 +512,9 @@ export class FunctionSig {
     this.countedNames = []
     this.byValueParams = []
     this.byValueResult = false
+    this.variadic = false
+    this.formatIndex = -1
+    this.formatKind = 0
     this.restIndex = -1
     this.window = []
     this.windowCount = -1
@@ -2239,6 +2252,24 @@ export class StructRegistry {
   }
 }
 
+/** An argument a `long`, `size_t` or `ptrdiff_t` conversion reads, judged once the target is known (`src/checker/variadic.ts`). */
+export class FormatUse {
+  arg: Node
+  /** Its position in the call, from 1. */
+  position: i32
+  type: i32
+  conversion: string
+  callee: string
+
+  constructor(arg: Node, position: i32, type: i32, conversion: string, callee: string) {
+    this.arg = arg
+    this.position = position
+    this.type = type
+    this.conversion = conversion
+    this.callee = callee
+  }
+}
+
 /** An argument of a `declare function` that may be a struct nested in another (`checkNestedLoan`). */
 export class NestedLoan {
   arg: Node
@@ -2304,6 +2335,8 @@ export class CheckedProgram {
   nodeCount: i32
   /** WP99 S6: the members this module passes to a `declare function`, which a build for Windows judges again. */
   nestedLoans: NestedLoan[]
+  /** WP99 S7: the arguments this module formats with a conversion whose width is the target's (`%ld`). */
+  formatUses: FormatUse[]
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`). `""` is
    * the root package — the program being compiled — which is where every
@@ -2866,6 +2899,7 @@ export class CheckedProgram {
     this.gathered = false
     this.indexReceiver = -1
     this.nestedLoans = []
+    this.formatUses = []
     this.structs = new StringMap()
     this.structTypes = []
     this.structList = []

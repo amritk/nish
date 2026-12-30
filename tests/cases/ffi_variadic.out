@@ -1,0 +1,14 @@
+i=-5 i=250 i=-30000 i=65000 i=1 
+read 5
+l=-5000000000 u=4000000000 d=2.500 s=héllo p=7 
+read 5
+d=0.125 i=1 d=0.125 i=2 d=0.125 i=3 d=0.125 i=4 d=0.125 i=5 d=0.125 i=6 d=0.125 i=7 d=0.125 i=8 d=0.125 i=9 d=0.125 i=10 
+read 20
+total 0 39
+[2] it is 3 of  99.5% (7, 1234567890123, ff)
+wrote 40
+[1] nothing to read
+wrote 15
+[1]     42|3.14    |A
+wrote 17
+scanned 1 91

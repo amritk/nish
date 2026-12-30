@@ -646,8 +646,9 @@ Still refused, each by name, each with a `reject_*` case:
   call lowering on most targets, and the TypeScript spelling (`...args`) is
   already refused in every signature (`Rest parameters are not supported`).
   *Status:* a Nish function, method or constructor now ends in a rest
-  parameter; a `declare function` still may not, so a variadic C function
-  stays out of reach.
+  parameter, and a `declare function` ends in `...args: CVarArg[]` where C's
+  prototype ends in `...` (built by WP99 S7,
+  [LANGUAGE.md](LANGUAGE.md#a-variadic-c-function)).
 - Any other `CPtr` widening from §7a: no field, no element, no program
   parameter or return.
 
@@ -807,7 +808,7 @@ refuses a `declare function`. Out of scope: structs by value (built since, by WP
 bit-fields and packing (built since, by WP99 S6: the layouts are in
 [LANGUAGE.md](LANGUAGE.md#c-struct-layouts), and a tagged union whose tag
 names no member panics with kind `ffi-tag`), fixed inline array fields, writing C-owned memory,
-callbacks and variadics.
+callbacks and variadics (both built since, the variadics by WP99 S7).
 
 ### 9f. Steps
 
@@ -961,7 +962,7 @@ C should fill is lent to it by §9d.
 
 ```ts
 import { cErrno } from "nish:unsafe";
-declare function open(path: string, flags: i32): i32;
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32;
 
 if (open("/nonexistent/x", 0) < 0) console.log(`${cErrno()}`); // 2
 ```

@@ -2437,6 +2437,56 @@ one that does pays a store and a load around every C call in the program. A
 page refuses `cErrno`: have a C function return the value instead. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
+### Variadic C functions: `printf` and its kind
+
+A C function whose prototype ends in `...` is declared with a rest parameter of
+type `CVarArg[]`, and called with as many arguments as the call needs:
+
+<!-- nish:ok -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+
+export const main = (): i32 => {
+  const share: f64 = 12.5;
+  printf("%s: %d files, %.1f%%\n", "src", 3, share);
+  return 0;
+};
+```
+
+```console
+src: 3 files, 12.5%
+```
+
+An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`. A
+`boolean` and the 8- and 16-bit integers widen to an `i32`, as they do in C. An
+`f32` is refused: write `toF64(x)`, which is the conversion C would make. So is
+a pointer that may be `null`, and `null` itself.
+
+The compiler reads a `printf` format and checks each argument against its
+conversion, so the format has to be a string literal:
+
+<!-- nish:err NL2994 -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+
+export const show = (n: i64): i32 => printf("%d\n", n); // error: `%d` reads an `i32`; write `%lld`
+```
+
+It knows the `printf` and `scanf` families of the C library. For a function of
+your own that takes a format, write `CFormat<"printf">` in place of `string`,
+which is what [`nish c-import`](c-import.md) does for one the header marks.
+`scanf` writes through its arguments, so each has to be a `CPtr`. A variadic
+function with no format, such as `fcntl`, takes any argument of the types
+above, and nothing checks that it is the one C reads.
+
+Declaring one of the C library's variadic functions without the `...` is an
+error, `declare function open(path: string, flags: i32): i32` included. Such a
+call works on some processors and passes garbage on others, Apple's arm64 among
+them. For a library of your own, let `nish c-import` write the declaration: a
+fixed one written by hand is refused only when another module of the program
+declares the function variadic. The rules are in
+[A variadic C function](../../reference/language/declarations.md#a-variadic-c-function).
+
 ### C variables: `declare const` and `declare let`
 
 A variable a C library defines is declared the same way: `declare const` to

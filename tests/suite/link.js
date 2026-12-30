@@ -5418,10 +5418,11 @@ export const main = (): i32 => {
       // a call that hands C a function moves, which are how a call C makes
       // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
-      // hold a `CPtr`, and no function bound before it gained one.
+      // hold a `CPtr`, and no function bound before it gained one. S7 raised
+      // SQLite's the same way, by the variadic functions it bound.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 32, typed: 26, untypedPositions: 8, atCost: 29 },
+        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 73, untypedPositions: 399, atCost: 230 },
+        "tests/c-import/survey.h": { bound: 33, typed: 27, untypedPositions: 8, atCost: 30 },
       }
       const surveyRun = spawnSync(
         process.execPath,

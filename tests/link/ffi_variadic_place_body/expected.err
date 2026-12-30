@@ -1,0 +1,1 @@
+`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`

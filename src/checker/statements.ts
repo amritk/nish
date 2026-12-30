@@ -46,6 +46,7 @@ import {
   WANT_MAYBE,
 } from "./expressions"
 import { isMaybeAnnotation } from "./validator"
+import { foreignRest } from "./variadic"
 import { syntaxKindName } from "./checker"
 import { awaitPatternMessage, checkAwaitAllDeclaration, isAwaitAllShape } from "../features/async/check"
 import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } from "./context"
@@ -1123,6 +1124,9 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
  * NL2192, NL2233).
  */
 const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
+  if (node.kind === NodeKind.FunctionDecl) {
+    ctx.variadicParam = foreignRest(ctx, node)
+  }
   if (node.kind === NodeKind.FunctionDecl && node.children[0].kind === NodeKind.Empty) {
     ctx.error(node, "Functions must be named")
   } else if (node.kind === NodeKind.FunctionDecl && (node.flags & FLAG_DEFAULT) !== 0) {
@@ -1145,7 +1149,7 @@ const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
         node,
         "Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it"
       )
-    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST) {
+    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST && node.id !== ctx.variadicParam) {
       ctx.error(node, parameterFormHereMessage(true))
     } else if (node.children[0].kind === NodeKind.BindingPattern) {
       ctx.error(node, "Destructured parameters are not supported")

@@ -530,6 +530,18 @@ const BY_VALUE_PLACE_MESSAGE: string =
 const BY_VALUE_FORM_MESSAGE: string =
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
 
+/** The element type of a C function's `...`, and the marker of the format string it follows (WP99 S7). */
+export const C_VAR_ARG: string = "CVarArg"
+export const C_FORMAT: string = "CFormat"
+
+const isVariadicMarker = (name: string): boolean => name === C_VAR_ARG || name === C_FORMAT
+
+/** `CVarArg` or `CFormat` anywhere but the signature of a variadic C function. */
+export const variadicMarkerPlaceMessage = (name: string): string =>
+  name === C_VAR_ARG
+    ? "`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`"
+    : "`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`"
+
 /**
  * Whether this module declares or imports a type `name` of its own, which
  * takes the place of the global one. `typeNames` holds every imported name.
@@ -687,6 +699,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === BY_VALUE && !declaresType(ctx, BY_VALUE)) {
       return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
     }
+    if (isVariadicMarker(name) && !declaresType(ctx, name)) {
+      return ctx.errorType(node, variadicMarkerPlaceMessage(name))
+    }
     if (isLayoutMarker(name) && !declaresType(ctx, name)) {
       return ctx.errorType(node, layoutMarkerPlaceMessage(name))
     }
@@ -792,6 +807,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   }
   if (name === BY_VALUE) {
     return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+  }
+  if (isVariadicMarker(name)) {
+    return ctx.errorType(node, variadicMarkerPlaceMessage(name))
   }
   if (isLayoutMarker(name)) {
     return ctx.errorType(node, layoutMarkerPlaceMessage(name))

@@ -81,7 +81,7 @@ export class Ownership {
 }
 
 /** The number `digits` spells, or -1 when it is not one a parameter list can reach. */
-const smallNumber = (digits: string): i32 => {
+export const smallNumber = (digits: string): i32 => {
   if (digits.length === 0 || digits.length > 4) {
     return -1
   }

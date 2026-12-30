@@ -139,6 +139,7 @@ import {
 import { coercesTo } from "./structs"
 import { dynFromOther, dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
+import { checkVariadicArguments } from "./variadic"
 import { simdCompareMessage, simdImportMessage } from "../features/simd/simd"
 import {
   checkFailureStatic,
@@ -4936,7 +4937,8 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   const foreign = fit.foreign()
   const gotTypes: i32[] = []
   let i = 0
-  while (i < args.children.length) {
+  // WP99 S7: the arguments C's `...` takes have no parameter (`checkVariadicArguments`).
+  while (i < args.children.length && (!fit.variadic || i < fit.paramTypes.length)) {
     const arg = args.children[i]
     if (foreign) {
       // WP27 S4.1: C borrows a nested layout field by its interior address.
@@ -4959,6 +4961,9 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
       checkNestedLoan(ctx, arg, got)
     }
     i = i + 1
+  }
+  if (fit.variadic) {
+    checkVariadicArguments(ctx, expr, fit, scope)
   }
   checkOverloadCall(ctx, expr, sig, gotTypes, 0, sig.name)
   ctx.program.nodeCallees[expr.id] = fit
