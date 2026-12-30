@@ -43,8 +43,9 @@ export function write(v: i32): i32 {
   return v
 }
 
-export function fail(v: i32): void {
+export function fail(v: i32): i32 {
   page.storage.TOUCHED[1000] = v
   page.storage.UNTOUCHED[1000] = v
+  page.storage.GFX_PASS_COMMANDS[8] = v
   throw new Error("the page failed")
 }

@@ -89,6 +89,13 @@ export const written = (v: i32): i32[] => {
   return [before, readTouched(), TOUCHED[0], readUntouched(), lent, peek(LENT, 0)]
 }
 
+/** The host doubles a pair in its window: this call wrote the first and the page the second. */
+export const windowed = (v: i32): i32[] => {
+  LENT[15000] = v
+  doubleI32(LENT, 15000, 2)
+  return [LENT[15000], LENT[15001]]
+}
+
 /** `write` stores to the command its own answer is stored beside. */
 export const recorded = (v: i32): f64[] => {
   GFX_PASS_COMMANDS[7] = toF64(write(v))
@@ -99,4 +106,15 @@ export const recorded = (v: i32): f64[] => {
 export const failed = (v: i32): void => {
   TOUCHED[0] = v
   fail(v + 1)
+}
+
+/** `fail` throws before the element its answer would be stored in is touched. */
+export const failedRecord = (v: i32): void => {
+  GFX_PASS_COMMANDS[7] = toF64(fail(v))
+}
+
+/** Panics once it has touched TOUCHED alone, and the page's `onPanic` writes to both. */
+export const panicked = (v: i32): void => {
+  TOUCHED[0] = v
+  panic("stop")
 }

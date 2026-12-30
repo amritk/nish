@@ -274,8 +274,10 @@ the proposal, unless S3's numbers say no (§8).
 storage of 65,536 bytes or fewer is copied whole at every edge, as above. A
 larger one has a **hull**, `[lo, hi)`: the bytes of it this call has brought
 into memory 0. A function that names the storage touches it first, at its
-entry, and only the hull is synced, so a call that leaves a storage alone pays
-nothing for its length. The compiler writes the touches
+entry, and only the hull is synced, so a call pays nothing for the length of a
+storage that no function it runs names. A name in a branch the call does not
+take still counts: the touch is at the function's entry. The compiler writes
+the touches
 (`src/features/module-storage/mirror.ts`), and `nish_touch` widens a hull
 (`runtime/runtime-wasm.c`). `scripts/build.sh` compiles the code for hulls
 only into a page that has one.
@@ -302,10 +304,13 @@ Over a 64 KiB storage, three such calls an element took 3.71 ns with a hull.
 Copied whole they take 0.67 ns, as before WP114 S7. Over the limit such a loop
 still pays the touches.
 
-The page sees one difference, when a host function writes a storage and then
-throws. If the call had touched the storage, the write is overwritten as the
-call ends, as before. If it had not, the write now stays, which is what a
-one-memory build does. A module whose host function threw is dead either way.
+The page sees a difference where a call dies with a write of the page's own
+not yet brought in. There are two ways: a host function writes a storage and
+then throws, or an `onPanic` handler writes one. If the call had touched the
+storage, the write is overwritten as the call ends, as before. If it had not,
+the write now stays, which is what a one-memory build does. The module is dead
+either way. An element's own touch follows the value it is given, so in
+`GFX_PASS_COMMANDS[7] = f()` it comes after `f` has run or thrown.
 `tests/module-storage/lazy.ts` and `tests/host-import/wasm-memories/hosted/`
 hold a program for each rule, driven over one memory and two.
 
@@ -486,7 +491,7 @@ it is fixed (§4.2). `__builtin_wasm_memory_grow(1, n)` emits
 | Region | Placed and sized by | Lives | Reset |
 | --- | --- | --- | --- |
 | `[0, lowest mirror)` | nothing; these are the offsets of memory 0's static data and stack | the module's life | never written |
-| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call (§4.1) |
+| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call, a storage over 65,536 bytes by its hull (§4.1) |
 | export blocks: array arguments, results, copy-back | the runtime, bumped up from the exchange area's base | one export call | at the bracket, after the loader has read them |
 | import blocks: strings to an import, non-storage windows | the runtime, bumped above the export's blocks | one import call | when the import returns, after copy-back |
 | the panic reserve, the top 4 KiB of the exchange area | the rewrite, inside the exchange size | from a panic on | never; no call follows a panic |
@@ -535,7 +540,9 @@ the same order as the JavaScript that reads or writes that value today. The
 last row also uses the same exchange bytes on every call, so its footprint is
 one literal, not a thousand (§5.6). The storage sync
 does not. An export over 64 KiB of storage pays about a thousand times a bare
-call, every call, whether or not anything changed. An import called in a loop
+call, every call, whether or not anything changed. Since WP114 S7 a storage
+over 65,536 bytes costs a call only the bytes it touched (§4.1); one of exactly
+64 KiB, as in the table, is still copied whole. An import called in a loop
 multiplies that. So the storage sync is the one cost that can decide §8.1,
 and §10.3 is how it would be cut. §5.8 has S3's measurement of real
 modules.

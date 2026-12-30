@@ -55,8 +55,8 @@ m.nothing(1)
 line("small", s.small[7])
 
 // A hull is rounded outward to 4 KiB and stops at its storage's end. `neighbour`
-// says another storage starts where an unclamped one would reach, without which
-// `edge` could not tell.
+// says another storage starts where an unclamped one would reach, so a copy past
+// the end is a copy into that one.
 s.odd[0] = 5
 const end = s.odd.byteOffset + s.odd.byteLength
 const reach = s.odd.byteOffset + 73728
@@ -68,6 +68,9 @@ commands[3071] = 9
 commands[1500] = 4
 line("record", m.record(2), commands[0], commands[12], commands[1500], commands[3071])
 line("lend", m.lendCommands())
+s.GFX_PASS_UNIFORMS[4095] = 3
+m.recordUniform(5)
+line("uniform", s.GFX_PASS_UNIFORMS[0], s.GFX_PASS_UNIFORMS[4095])
 commands[1000] = 6
 commands[2500] = 7
 m.recordEnds()

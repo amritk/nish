@@ -35,21 +35,36 @@ if (process.argv[4] === "full") {
   console.log(`full ${panicked === null ? null : panicked.message}`);
   process.exit(0);
 }
-// `throws`: a host function that writes two storages and then throws. Over one
-// memory both writes are the module's storage. Over two, UNTOUCHED's stays, as
-// the call never touched it, and TOUCHED's is overwritten when the call ends.
+// `throws`: a host function that writes three storages and then throws. Over one
+// memory every write is the module's storage. Over two, a write stays where the
+// call had touched nothing, and TOUCHED's is overwritten when the call ends. The
+// command stays because `failedRecord` touches its element only after the import.
+// `panicked` is the same with the page's `onPanic` as the writer.
 if (process.argv[4] === "throws") {
-  const { storage } = m.views();
-  host.page.storage = storage;
-  let thrown = null;
-  try {
-    m.failed(8);
-  } catch (e) {
-    thrown = e.message;
-  }
-  console.log(
-    `failed ${thrown} ${storage.TOUCHED[0]} ${storage.TOUCHED[1000]} ${storage.UNTOUCHED[1000]}`,
-  );
+  const failing = (name, v) => {
+    // The module is dead after a throw, so each call has one of its own.
+    const own = loadSync(readFileSync(wasm), {
+      host,
+      onPanic: () => {
+        storage.TOUCHED[1000] = 9;
+        storage.UNTOUCHED[1000] = 9;
+      },
+    });
+    const { storage } = own.views();
+    host.page.storage = storage;
+    let thrown = null;
+    try {
+      own[name](v);
+    } catch (e) {
+      thrown = e.message;
+    }
+    console.log(
+      `${name} ${thrown} ${storage.TOUCHED[0]} ${storage.TOUCHED[1000]} ${storage.UNTOUCHED[1000]} ${storage.GFX_PASS_COMMANDS[8]}`,
+    );
+  };
+  failing("failed", 8);
+  failing("failedRecord", 6);
+  failing("panicked", 5);
   process.exit(0);
 }
 console.log(
@@ -67,6 +82,9 @@ console.log(`exchange stable ${mark === after}`);
 host.page.storage = m.views().storage;
 console.log(`written ${m.written(3).join(",")} | ${m.written(4).join(",")}`);
 console.log(`recorded ${m.recorded(5).join(",")}`);
+const { LENT } = host.page.storage;
+LENT[15001] = 21;
+console.log(`windowed ${m.windowed(10).join(",")} ${LENT[15000]} ${LENT[15001]}`);
 try {
   m.loud(3000);
 } catch {}

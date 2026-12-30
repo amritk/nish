@@ -1277,11 +1277,12 @@ uint32_t nish_arms_out(const unsigned char *r) {
  *
  * A large storage has a hull (§4.1): `[hull[0], hull[1])`, the bytes of it
  * that this call has brought into memory 0. Only those are synced, so a call
- * pays nothing for a storage it leaves alone. The program brings bytes in with
- * `nish_touch` before it uses them (src/features/module-storage/mirror.ts); the
- * end of the call empties the hull. A row with no hull is copied whole, and
- * scripts/build.sh defines NISH_WASM_HULLS only for a program that has one, so
- * any other page carries none of this code. */
+ * pays nothing for a storage that no function it runs names. The program brings
+ * bytes in with `nish_touch` before it uses them
+ * (src/features/module-storage/mirror.ts); the end of the call empties the
+ * hull. A row with no hull is copied whole, and scripts/build.sh defines
+ * NISH_WASM_HULLS only for a program that has one, so any other page carries
+ * none of this code. */
 struct nish_mirror_region {
   unsigned char *at;
   uint32_t bytes;
@@ -1310,8 +1311,10 @@ static void nish_mirror(_Bool out) {
       nish_mem_in(at, (uint32_t)(uintptr_t)at, n);
   }
 }
-/** Copies the page's storage writes into the program's storage. The hulls are
-    empty when an export starts, so only a host import's end brings one in. */
+/** Copies the page's storage writes into the program's storage. The
+    bracket's `nish_exchange_reset` empties the hulls, so in a bracketed call
+    only a host import's end brings one in. A raw export called again with no
+    reset between keeps its hulls, and brings them in here. */
 void nish_mirror_in(void) { nish_mirror(0); }
 #ifdef NISH_WASM_HULLS
 static void nish_hulls_empty(void) {

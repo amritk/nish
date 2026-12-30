@@ -1573,6 +1573,7 @@ export const wasiLinksSections = async () => {
           "edge 31 5 7 true",
           "record 4 2 4 4 9",
           "lend 19",
+          "uniform 5 3",
           "record ends 1 6 3 7 2",
           "trap true 77 12",
         ]
@@ -1627,6 +1628,17 @@ export const wasiLinksSections = async () => {
               !/nish[._]touch|\.hull/.test(plain),
             [body("loop"), body("first"), attributesOf("first"), body("sizeOf")].join("\n")
           )
+          // `late` names a storage before the variable of its loop has an alloca. One
+          // outside the entry's head is a real stack slot, which mem2reg leaves.
+          const late = body("late").split("\n")
+          check(
+            "wasm-memories crossings: a function's touches stand after every alloca of its entry block, one made after a storage was named included",
+            late.some((l) => l.includes("call void @nish.touch.nish_storage_0_alone()")) &&
+              late.findLastIndex((l) => l.includes(" = alloca ")) > late.findIndex((l) => l === "entry:") &&
+              late.findLastIndex((l) => l.includes(" = alloca ")) <
+                late.findIndex((l) => l.includes("call void @nish.touch.")),
+            late.join("\n")
+          )
           // Only gfx's own pass arrays are touched by element. The same name in a
           // user's program is any other storage, touched whole.
           fs.writeFileSync(
@@ -1647,9 +1659,10 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own array of the same name whole",
             body("record").includes("@nish.touch.at.") &&
+              body("recordUniform").includes("@nish.touch.at.") &&
               own.includes("call void @nish.touch.") &&
               !own.includes("@nish.touch.at."),
-            `${shown(named)}\n${body("record")}\n${own}`
+            `${shown(named)}\n${body("record")}\n${body("recordUniform")}\n${own}`
           )
         }
       }
@@ -2433,7 +2446,7 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories hosted: an array argument, strings, windows, a storage window and two windows over one array reach the page alike over one memory and two",
             sides.every((r) => r.status === 0) &&
-              lines[0].slice(0, 12).join("\n") === lines[1].slice(0, 12).join("\n") &&
+              lines[0].slice(0, 13).join("\n") === lines[1].slice(0, 13).join("\n") &&
               [
                 "sum 46 0",
                 'say "n=7 é"',
@@ -2458,27 +2471,34 @@ export const wasiLinksSections = async () => {
             ),
             shownBoth
           )
+          check(
+            "wasm-memories hosted: a storage over 64 KiB lent to a host function's window is read and written there by the host, and read back by the module and the page, over one memory and two",
+            lines.every((l) => l[11] === "windowed 20,42 20 42"),
+            shownBoth
+          )
           const throws = ["1", "2"].map((m, i) =>
             sides[i].status === 0 ? drive(m, "main.wasm", ["throws"]) : sides[i]
           )
           check(
-            "wasm-memories hosted: a host function that writes and then throws keeps its write over two memories only in a storage the call never touched",
+            "wasm-memories hosted: a host function that writes and then throws, and an onPanic that writes, keep the write over two memories only in what the call had not touched, which an element assigned the function's answer is not yet",
             throws.every((t) => t.status === 0) &&
-              throws[0].stdout === "failed the page failed 8 9 9\n" &&
-              throws[1].stdout === "failed the page failed 8 0 9\n",
+              throws[0].stdout ===
+                "failed the page failed 8 9 9 9\nfailedRecord the page failed 0 6 6 6\npanicked stop 5 9 9 0\n" &&
+              throws[1].stdout ===
+                "failed the page failed 8 0 9 9\nfailedRecord the page failed 0 6 6 6\npanicked stop 5 0 9 0\n",
             `${shown(throws[0])}\n${shown(throws[1])}`
           )
           check(
             "wasm-memories hosted: a panic's text crosses whole over one memory, and over two is cut at a character boundary to memory 1's 4 KiB reserve",
-            lines[0][11] === "panic true" &&
-              lines[0][12] === "text false 3001 true" &&
-              lines[1][11] === "panic true" &&
-              lines[1][12] === "text true 2048 true",
+            lines[0][12] === "panic true" &&
+              lines[0][13] === "text false 3001 true" &&
+              lines[1][12] === "panic true" &&
+              lines[1][13] === "text true 2048 true",
             shownBoth
           )
           check(
             "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
-            lines[0][13] === "after dead true" && lines[1][13] === "after dead true",
+            lines[0][14] === "after dead true" && lines[1][14] === "after dead true",
             shownBoth
           )
           // The same program compiled with --emit-dts and no --target. Its panics

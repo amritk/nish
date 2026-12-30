@@ -1,5 +1,5 @@
-// The module new in this change imports `src/features/parallel/parallel.ts` and exports
-// functions that take a string, so it moves where its siblings do.
+// The module new in this change reaches `src/features/parallel/parallel.ts` through its
+// imports and exports functions that take a string, so it moves where its siblings do.
 const program = "src/features/module-storage/mirror.ts"
 
 // The programs whose IR gains hulls and touches: each names a storage over 64 KiB, or a

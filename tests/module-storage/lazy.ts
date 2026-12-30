@@ -4,7 +4,7 @@
 // one. `tests/wasm-memories/lazy.mjs` drives it. Every storage but `small`,
 // `level` and `secret` is over the 65,536 bytes above which one is copied by its
 // hull.
-import { GFX_PASS_COMMANDS } from "nish/gfx/pass"
+import { GFX_PASS_COMMANDS, GFX_PASS_UNIFORMS } from "nish/gfx/pass"
 
 export const alone = new Int32Array(20000)
 export const other = new Int32Array(20000)
@@ -50,6 +50,16 @@ export const loop = (n: i32): i32 => {
   return sum
 }
 
+/** Names a storage before the variables of its loop, whose allocas still come first. */
+export const late = (n: i32): i32 => {
+  alone[0] = 0
+  let sum = 0
+  for (let i = 0; i < n; i++) {
+    sum += i
+  }
+  return sum
+}
+
 /** Read and written in one place. */
 export const bump = (i: i32): i32 => {
   alone[i] += 1
@@ -85,8 +95,9 @@ export const ends = (): void => {
 
 /**
  * Writes the first element of every other storage, then `odd` to its last byte.
- * A hull that ran past the end of `odd` would copy the page's bytes over the
- * storage that follows it, and the sum would lose that element.
+ * A hull that ran past the end of `odd` would copy the page's bytes over what
+ * follows it in memory 0, its own hull among them, and the page would never get
+ * what was written to `odd`.
  */
 export const edge = (): f64 => {
   alone[0] = 1
@@ -104,6 +115,11 @@ export const record = (v: f64): f64 => {
   GFX_PASS_COMMANDS[12] = v + 1
   GFX_PASS_COMMANDS[12] += 1
   return GFX_PASS_COMMANDS[12]
+}
+
+/** A uniform, which is touched by element like a command. */
+export const recordUniform = (v: f32): void => {
+  GFX_PASS_UNIFORMS[0] = v
 }
 
 /** Its middle, its end and its start: the hull widens upwards, then downwards. */
