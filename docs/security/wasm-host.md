@@ -507,8 +507,8 @@ the exported memory and those two copies, not for the raw exports (WH-13,
 open).
 
 **A sync shows the page a storage's own bytes and no neighbour's.** A storage
-over 4,096 bytes is copied out by its hull, the bytes of it the call touched
-(`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch` rounds a hull's edges
+over 65,536 bytes, or a pass array of gfx, is copied out by its hull, the bytes
+of it the call touched (`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch` rounds a hull's edges
 outward to 4 KiB and clamps them to the storage, so a copy to memory 1 stays
 inside a region the page may read. A program calls it after the bounds check,
 and the linked module does not export it.

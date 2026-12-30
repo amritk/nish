@@ -271,7 +271,7 @@ S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
 **A large storage is copied only where a call touches it (WP114 S7).** A
-storage of 4,096 bytes or fewer is copied whole at every edge, as above. A
+storage of 65,536 bytes or fewer is copied whole at every edge, as above. A
 larger one has a **hull**, `[lo, hi)`: the bytes of it this call has brought
 into memory 0. A function that names the storage touches it first, at its
 entry, and only the hull is synced, so a call that leaves a storage alone pays
@@ -292,7 +292,14 @@ nothing for its length. The compiler writes the touches
 nothing. `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` of `nish/gfx/pass` are
 sized for the largest frame and mostly empty, so an indexed read or write of
 one touches that element, after its bounds check. Any other use of them
-touches the whole, and so does an array of the same name in another package.
+touches the whole. The two have a hull at any size. An array of the same name
+in another package is like any other storage.
+
+**Why 64 KiB.** A touch is about a nanosecond each time a function runs. A loop
+that calls a small function for each element of a storage pays that every time.
+Over a 64 KiB storage, three such calls an element took 3.71 ns with a hull.
+Copied whole they take 0.67 ns, as before WP114 S7. Over the limit such a loop
+still pays the touches.
 
 The page sees one difference, when a host function writes a storage and then
 throws. If the call had touched the storage, the write is overwritten as the
@@ -901,7 +908,7 @@ What S2 built differs from the plan above in these places:
   and in after it, whether or not the call touches storage: a program with
   N bytes of exported storage moves 2N bytes per export call and 2N per
   import call. S2 does not measure it; S3's budget does (§9).
-  WP114 S7 later cut this for storage over 4,096 bytes, which is copied only
+  WP114 S7 later cut this for storage over 65,536 bytes, which is copied only
   where a call touches it (§4.1).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
