@@ -322,10 +322,12 @@ assumed:
 
 *Clear of conflicts* means the branch merges into `main` as it stands. Resolve
 a conflict **before** pushing, rather than leaving it for a reviewer to
-discover. With no conflict, `main` goes in only just before merging a pull
-request that changes `src/`, `std/`, `tests/cases/` or a golden, and only when a
-`src/` or `std/` change has landed on `main` since its CI run was created; any
-other pull request merges on green as it stands
+discover. With no conflict, `main` goes in only just before merging, and only in
+two cases: the pull request changes `src/`, `std/`, `tests/cases/` or a golden,
+and a `src/` or `std/` change has landed on `main` since its CI run was created;
+or it changes `std/` or what a test section compiles, and a
+`tests/section-reads.json` change has. Any other pull request merges on green as
+it stands
 ([`CLAUDE.md`](./CLAUDE.md#definition-of-done)).
 
 ### Open it as a draft, then make it ready
