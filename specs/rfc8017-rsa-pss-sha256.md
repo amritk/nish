@@ -57,11 +57,11 @@ given, so sLen is the salt's length; `rsaSignPssSha256(key, msg)` signs
 with a 32-octet salt, as TLS 1.3 asks, which it derives itself. Both return
 the k-octet signature, or null.
 
-Out of scope: RsaSignScratch, the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class and not a function
+Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, which vector 0.7.0 refuses in a ts-interface block ("`RsaSignScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it answers a boolean where an `/* out CAP */` write returns the end offset
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet")
 
-Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is
+Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into
 
 Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a vector or property cannot call; P-KEY-2048 holds the smallest modulus accepted
 
@@ -433,11 +433,17 @@ key's d sets. Its signature is KAT-2048-SALTED's.
 RFC 8017 prints no RSASSA-PSS signature, so the vectors of Known Answers
 take their expected values from a command, not from the RFC.
 
-Verification is not a property here: `rsaVerifyPss` in nish/crypto/rsa
-takes the class RsaPublicKey, which vector 0.7.0 refuses in a ts-interface
-block. The properties run RSAVP1 through `rsaSignRaw` instead, under the
-swapped key, and check the encoded message field by field, which is what
-EMSA-PSS-VERIFY (Section 9.1.2) checks.
+Verification is not a vector or a property here: `rsaVerifyPss` in
+nish/crypto/rsa takes the class RsaPublicKey. Vector 0.8.1 declares it with
+`/* make rsaParsePublicKey(der: u8[]) */`, but no row can then call it: a
+property is refused ("a property cannot call rsaVerifyPss, which takes or
+returns an object"), and so is a vector ("rsaVerifyPss is a reference
+function of nish/crypto/rsa; a vector tests nish/crypto/rsa-sign, the module
+under test, so call one of its functions"). `rsaVerifyPssDer`, which takes
+the key's DER instead, is the check in the properties of this module's other
+contract, rfc8017-rsassa-pss-sha256. The properties here run RSAVP1 through
+`rsaSignRaw` under the swapped key, and check the encoded message field by
+field, which is what EMSA-PSS-VERIFY (Section 9.1.2) checks.
 
 The salt of `rsaSignPssSha256` is not random (Section 9.1.1 step 4): it is
 derived from the private key and the message, so the signature is the same

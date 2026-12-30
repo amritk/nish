@@ -2327,11 +2327,11 @@
     },
     {
       "name": "rsaSignPssSha256SaltedInto",
-      "reason": "the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is"
+      "reason": "the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into"
     },
     {
       "name": "RsaSignScratch",
-      "reason": "the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class a caller makes to pass to those two, which vector 0.8.1 does not emit"
+      "reason": "the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here"
     },
     {
       "name": "RSA_SIGN_MIN_BITS",
