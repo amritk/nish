@@ -46,6 +46,7 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkProfile,
   linkReported,
@@ -322,6 +323,7 @@ export const poolLinkSelectedSections = async () => {
     return replays.get(name)
   }
   const mayShare = linkSelected.filter((name) => SHARE.has(name))
+  leaveSection()
   await pool(mayShare, LINK_JOBS, replayOf)
   const groups = SHARE.size === 0 ? {} : readGroups()
   const rules = openLinkGroups()

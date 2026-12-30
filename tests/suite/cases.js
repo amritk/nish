@@ -35,6 +35,7 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkLine,
   linkNative,
@@ -607,6 +608,7 @@ export const fileSections = async () => {
   // moves while the corpus runs and a slow case is still named where it sits.
   const caseRuns = new Array(goldenCases.length).fill(null)
   let reported = 0
+  leaveSection()
   await pool(goldenCases, defaultJobs(), async (name, at) => {
     caseRuns[at] = await runCase(name)
     caseCompiles.set(name, caseRuns[at].compiled)

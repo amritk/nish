@@ -53,6 +53,7 @@ import {
 import { readGroups, SHARE_MIN } from "../link-groups.js"
 import { leftToShare } from "./link.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit } from "./std-reads.js"
 
 /** The needs a run of the whole suite has on one of its shards. */
 const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
@@ -1233,6 +1234,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.checkoutFailures(ciScope, root, tree),
       ],
       [
+        "a section that read a module of std/ its row neither names nor takes in by an import is named, with the module",
+        related.coverFailures(ciScope, root, tree),
+      ],
+      [
         "a change to a file of tests/json-schema-ajv/ runs the check that ajv's answers are of the packs",
         related.ajvCorpusFailures(ciScope, root, tree),
       ],
@@ -1945,7 +1950,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["tests/suite/cli.js", "cliChecks looks for it at the printed path"],
       ["tests/suite/release.js", "releaseChecks compiles its examples and packs it"],
     ]
-    const readsCard = ["cliChecks", "gfx", "releaseChecks", "unsafeGetSet", "wasmPages"]
+    const readsCard = ["cliChecks", "gfx", "releaseChecks", "unsafeGetSet"]
     const cardRows = Object.entries(tree.rows).filter(([, row]) => row.files?.includes(CARD))
     const cardResolved = Object.values(tree.rows).filter((row) => row.resolves?.includes(CARD)).length
     const cardRuns = on([CARD]).suite.sections
@@ -4100,6 +4105,79 @@ console.log(said.join("; "))`,
       "section-reads: each list the harness makes at start-up for the sections credits the one that uses it",
       uncredited.length === 0,
       uncredited.map(([name]) => name).join(", ")
+    )
+
+    // What each run holds the rows to (tests/suite/std-reads.js): the files of
+    // `std/` a section read, by their access times, against those that start it.
+    const libDir = fs.mkdtempSync(path.join(buildDir, "std-reads-"))
+    fs.mkdirSync(path.join(libDir, "std/deep"), { recursive: true })
+    for (const name of ["a", "b", "c", "deep/d", "deep/e"]) {
+      fs.writeFileSync(path.join(libDir, `std/${name}.ts`), "text")
+    }
+    const look = (name) => fs.readFileSync(path.join(libDir, `std/${name}.ts`))
+    if (keepsAccessTimes(libDir)) {
+      const written = () => fs.statSync(path.join(libDir, "std/a.ts")).mtimeMs
+      const before = written()
+      const seen = perSection(readsUnder(libDir, "std"))
+      look("deep/e")
+      seen.enter("one")
+      look("a")
+      spawnSync("cat", [path.join(libDir, "std/deep/d.ts")])
+      seen.enter("two")
+      fs.copyFileSync(path.join(libDir, "std/b.ts"), path.join(libDir, "copy.ts"))
+      seen.leave()
+      look("c")
+      seen.enter("one")
+      look("b")
+      wants(
+        "a run says which files of std/ each section read, itself or through a process it started, and leaves out a read before, between or after the sections",
+        JSON.stringify([...seen.reads()].map(([key, files]) => [key, [...files].sort()])),
+        JSON.stringify([
+          ["one", ["std/a.ts", "std/b.ts", "std/deep/d.ts"]],
+          ["two", ["std/b.ts"]],
+        ])
+      )
+      wants("watching std/ leaves the time a file was written as it was", written(), before)
+
+      // Git's default configuration, whatever this machine's own says, and an
+      // index as young as its files, as a checkout leaves it.
+      const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1" }
+      delete gitEnv.GIT_CONFIG_COUNT
+      const git = (...args) => spawnSync("git", args, { cwd: libDir, env: gitEnv, encoding: "utf8" }).stdout
+      git("init", "-q")
+      git("add", "std")
+      spawnSync("sleep", ["1.1"])
+      const readByStatus = () => {
+        const watched = perSection(readsUnder(libDir, "std"))
+        watched.enter("status")
+        const status = git("status", "--porcelain", "--untracked-files=no")
+        watched.leave()
+        return { read: [...watched.reads()].flatMap(([, files]) => [...files]).sort(), status }
+      }
+      const unsteady = readByStatus().read
+      steadyGit(libDir, gitEnv)
+      wants(
+        "git status reads every file of std/ that the watch touched, and none once the run has steadied git",
+        JSON.stringify([unsteady.length, readByStatus().read]),
+        JSON.stringify([5, []])
+      )
+      fs.writeFileSync(path.join(libDir, "std/a.ts"), "changed text")
+      wants(
+        "a steadied git still reports a file that changed",
+        readByStatus().status.includes("AM std/a.ts"),
+        true
+      )
+    } else {
+      skip("section-reads: the watch over std/: this machine keeps no access times")
+    }
+    fs.rmSync(libDir, { recursive: true, force: true })
+    const recording = { SECTION_READS_RECORDING: "1" }
+    check(
+      "only the recorder turns the watch over std/ off, and a run in CI that nothing traces keeps it",
+      !isRecording({}) &&
+        isRecording(recording) &&
+        // Under the recorder's own strace this is a traced run.
+        (isRecording() || !isRecording({ ...recording, GITHUB_ACTIONS: "true" }))
     )
 
     // The command, over a checkout of its own whose suite is a stub, with a
