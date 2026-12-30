@@ -2959,6 +2959,21 @@
                               ]
                             }
                           },
+                          "/instruments": {
+                            "type": "page",
+                            "title": "instruments",
+                            "filepath": "docs/reference/sound/instruments.md",
+                            "head": {
+                              "title": "instruments · Nish",
+                              "meta": [{ "property": "og:title", "content": "instruments" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/instruments"
+                                }
+                              ]
+                            }
+                          },
                           "/mixer": {
                             "type": "page",
                             "title": "mixer",
@@ -2970,6 +2985,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/sound/mixer"
+                                }
+                              ]
+                            }
+                          },
+                          "/music": {
+                            "type": "page",
+                            "title": "music",
+                            "filepath": "docs/reference/sound/music.md",
+                            "head": {
+                              "title": "music · Nish",
+                              "meta": [{ "property": "og:title", "content": "music" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/music"
                                 }
                               ]
                             }

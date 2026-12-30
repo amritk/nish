@@ -1160,6 +1160,10 @@ const STD_COUNTED = [
   {
     name: "sound-room",
     what: "nish/sound/room: 62 moving sounds and 2 notes in rooms that change, echoes off five walls, 60 blocks",
+    },
+    {
+    name: "sound-music",
+    what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
   },
   {
     name: "std-temporal-arith",
