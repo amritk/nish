@@ -682,6 +682,59 @@ export const laneFailures = ({ decide }) => {
 }
 
 /**
+ * What is wrong with the selection for `tests/json-schema-ajv/`: a change to one
+ * of its files, whatever changes beside it, must run the section that holds
+ * ajv's answers to the packs, a pack or an answer the program that reads it, and
+ * a file `THIRD_PARTY_NOTICES.md` lists, or a licence it names, `licences`, which
+ * holds the one to the other.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the repository
+ * @param {ReturnType<typeof ciScope.readTree>} tree what `readTree` gives for the repository
+ * @returns {string[]} one line per failure
+ */
+export const ajvCorpusFailures = (ciScope, root, tree) => {
+  const dir = "tests/json-schema-ajv/"
+  const answers = `${dir}cases.txt`
+  const files = [...tree.files].filter((f) => f.startsWith(dir))
+  const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+  const copied = files.filter(
+    (f) => notices.includes(`\n### \`${f}\`\n`) || notices.includes(`\n| \`${f}\` |`)
+  )
+  const changes = [
+    ...files.map((f) => [f]),
+    [answers, "std/json-schema.ts"],
+    [answers, "docs/guide/using-nish/json-schema.md"],
+  ]
+  const wrong = changes.flatMap((paths) => {
+    const { suite, lanes } = ciScope.decide({
+      event: "pull_request",
+      files: paths.map((f) => ({ path: f, status: "modified" })),
+      jobs: [],
+      tree,
+    })
+    const { shards, plan } = ciScope.planTests(suite, lanes, tree)
+    const dealt = shards.map((n) => listsOf(plan[`s${n}`].args, tree))
+    const isWhole = suite.everything !== null
+    const runs = isWhole || dealt.some((list) => list.sections.includes("ajvAnswers"))
+    const isRead = paths.some((f) => f.endsWith(".txt"))
+    const asks = isWhole || !isRead || suite.links.includes("std_json_schema_ajv")
+    const isCopied = paths.some((f) => copied.includes(f))
+    const isLicensed = isWhole || !isCopied || suite.sections.includes("licences")
+    return [
+      ...(runs ? [] : [`${paths.join(" and ")}: does not run ajvAnswers`]),
+      ...(asks ? [] : [`${paths.join(" and ")}: does not run std_json_schema_ajv`]),
+      ...(isLicensed ? [] : [`${paths.join(" and ")}: does not run licences`]),
+    ]
+  })
+  return [
+    ...wrong,
+    ...(files.includes(answers) ? [] : [`found no ${answers}`]),
+    ...(copied.length > 0 ? [] : [`THIRD_PARTY_NOTICES.md names no file of ${dir}`]),
+  ]
+}
+
+/**
  * What is wrong with the selection over this repository: the files whose
  * readers the acceptance list names, by a second reading of the imports.
  *

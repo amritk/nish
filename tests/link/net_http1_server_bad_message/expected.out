@@ -1,1 +1,4 @@
 making a connection with a maxMessage of 2^30 - 13
+refused: Http1Config.maxMessage: 1073741811 is outside 0 to 1073741810
+made: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true
+restarted: room 0, fed 0, H1_ERROR true, H1_CLOSED true, wants to write false, done true

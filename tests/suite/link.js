@@ -2796,6 +2796,52 @@ export const stdJsonTokenizerSections = () => {
   }
 }
 
+/**
+ * A section of its own, so that its row in tests/section-reads.json names the
+ * files of tests/json-schema-ajv/ and a change to those alone runs it.
+ */
+export const ajvAnswersSections = () => {
+  if (!picks("ajvAnswers")) {
+    return
+  }
+  // `link/std_json_schema_ajv` reads what ajv answered once, by hand, over
+  // packed schemas and documents. The answers name the packs they are of, so a
+  // changed pack fails here until ajv has been asked again.
+  if (!only || "std_json_schema_ajv".includes(only)) {
+    const checkAnswers = (dir) =>
+      spawnSync(process.execPath, [path.join(dir, "pack.js"), "--check"], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const committed = path.join(root, "tests", "json-schema-ajv")
+    const current = checkAnswers(committed)
+    check(
+      "link/std_json_schema_ajv: ajv's committed answers are of the packs beside them",
+      current.status === 0,
+      shown(current)
+    )
+    const copy = path.join(buildDir, "json-schema-ajv")
+    for (const [name, from, to] of [
+      ["documents-openapi.txt", '"title":"', '"title":"A '],
+      ["metaschemas-asyncapi.txt", '"minLength":1', '"minLength":2'],
+      ["cases.txt", "\tinvalid", "\tvalid"],
+    ]) {
+      fs.rmSync(copy, { recursive: true, force: true })
+      fs.cpSync(committed, copy, { recursive: true })
+      const file = path.join(copy, name)
+      const text = fs.readFileSync(file, "utf8")
+      fs.writeFileSync(file, text.replace(from, to))
+      const changed = checkAnswers(copy)
+      check(
+        `link/std_json_schema_ajv: a change to ${name} fails the check of the answers, by name`,
+        text.includes(from) && changed.status === 1 && changed.stderr.includes(name),
+        shown(changed)
+      )
+    }
+  }
+}
+
 export const stdTextIndexOfSections = async () => {
   if (!picks("stdTextIndexOf")) {
     return

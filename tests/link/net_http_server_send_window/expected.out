@@ -1,0 +1,14 @@
+refused true: HttpServer.sendFields: the window -1 + 2 is outside its 3 bytes
+refused true: HttpServer.sendFields: the window 2 + 2 is outside its 3 bytes
+refused true: HttpServer.sendFields: the window 0 + -1 is outside its 3 bytes
+consume false: HttpServer.consume: -1 bytes is outside the body's 0
+consume false: HttpServer.consume: 1 bytes is outside the body's 0
+consume of nothing true, field true
+then answered true
+consume false: HttpServer.consume: the request is not the program's
+field false: HttpServer.field: the request is not one taken and unanswered (state 0)
+GET 200 of 1 + 2: sent true, HTTP/1.1 200, body [bc]
+GET 200 of 99 + 0: sent true, HTTP/1.1 200, body []
+GET 204 of 99 + 2: sent true, HTTP/1.1 204, body []
+GET 304 of 99 + 2: sent true, HTTP/1.1 304, body []
+HEAD 200 of 99 + 2: sent true, HTTP/1.1 200, body []

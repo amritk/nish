@@ -1,8 +1,8 @@
-// `HttpServer.field` past `HANDLER_MAX_ADDED` is a programming error: the
-// added fields have a fixed room per request, so the seventeenth panics
-// rather than grow it or drop one. docs/security/http-server.md.
+// `HttpServer.field` past `HANDLER_MAX_ADDED` is refused: the added
+// fields have a fixed room per request, so the seventeenth answers false and the
+// response carries the sixteen before it. docs/security/http-server.md.
 import { netAddress, netWrite, tcpConnect, tcpListen, netLocalPort } from "nish:net"
-import { HANDLER_MAX_ADDED } from "nish/net/handler"
+import { HANDLER_MAX_ADDED, HANDLER_SENT } from "nish/net/handler"
 import { HttpServer, HttpServerLimits } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
 import { Router, RouterLimits } from "nish/net/router"
@@ -33,13 +33,19 @@ export const main = (): i32 => {
     return 0
   }
   const r = h.take()
+  if (r === null) {
+    console.log("no request")
+    return 0
+  }
   const name: u8[] = ascii("x-step")
   const value: u8[] = ascii("1")
   for (let k: i32 = 0; k < HANDLER_MAX_ADDED; k++) {
-    h.field(r, name, value)
+    if (!h.field(r, name, value)) {
+      console.log(`field ${k} refused`)
+    }
   }
   console.log(`${HANDLER_MAX_ADDED} fields added`)
-  h.field(r, name, value)
-  console.log("unreachable")
+  console.log(`one more ${h.field(r, name, value)}: ${h.whyRefused()}`)
+  console.log(`then answered: ${h.empty(r, 204) === HANDLER_SENT}`)
   return 0
 }

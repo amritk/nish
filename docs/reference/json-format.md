@@ -189,11 +189,11 @@ specification names, applied to the whole string:
   `[IPv6:::1]`, or a tag and its content).
 - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
   with no hyphen at either end, 253 octets in all, and no trailing dot. The
-  last label is not all digits, so `1.2.3.4` is no host name. A label with
-  `--` third and fourth is one IDNA reserves, so it must start with `xn--`,
-  in either case, and have two characters or more after its last hyphen
-  (`ab--cd` and `xn--x` are invalid, though DNS can hold them). The Punycode
-  is not decoded, so a label malformed or refused by IDNA can pass.
+  last label is not all digits, so `1.2.3.4` is no host name. A label that
+  starts with `xn--`, in either case, has two characters or more after its
+  last hyphen (`xn--x` is invalid, though DNS can hold it). The Punycode is
+  not decoded, so a label malformed or refused by IDNA can pass. A label with
+  `--` third and fourth and another start (`ab--cd`) has no rule of its own.
 - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -347,9 +347,9 @@ true when `s` is a mailbox, false otherwise.
 
 Whether `s` is a host name, `www.example.com`.
 
-A label with `--` third and fourth must start with `xn--` (`xn--9n2bp8q`), so
-`r3---a.example.com` is refused, though DNS can hold it. The Punycode is not
-decoded, so a malformed label or a name IDNA refuses can still be answered true.
+A label that starts with `xn--` has two characters or more after its last
+hyphen, so `xn--a.example` is refused. The Punycode is not decoded, so a
+malformed label or a name IDNA refuses can still be answered true.
 A last label of digits alone is refused, as in `1.2.3.4`, `a.1` and `123`;
 `411.example` and `example9` are host names.
 

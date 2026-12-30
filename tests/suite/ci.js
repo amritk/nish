@@ -1238,6 +1238,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.coverFailures(ciScope, root, tree),
       ],
       [
+        "a change to a file of tests/json-schema-ajv/ runs the check that ajv's answers are of the packs",
+        related.ajvCorpusFailures(ciScope, root, tree),
+      ],
+      [
         "the import graph holds every import TypeScript finds, and every module loaded without one",
         related.graphFailures(ciScope, root, tree),
       ],
