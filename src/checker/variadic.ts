@@ -303,7 +303,10 @@ const checkVariadicArgument = (
   }
   if (conversion !== "") {
     if (!readsType(ctx, conversion, type)) {
-      ctx.error(arg, conversionMismatchMessage(position, sig.name, conversion, name, readsWhat(ctx, conversion, type)))
+      ctx.error(
+        arg,
+        conversionMismatchMessage(position, sig.name, conversion, name, readsWhat(ctx, conversion, type))
+      )
     } else if (isTargetWidth(lengthModifier(conversion))) {
       ctx.program.formatUses.push(new FormatUse(arg, position, type, conversion, sig.name))
     }
