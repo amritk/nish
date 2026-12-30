@@ -1647,10 +1647,9 @@ export const wasiLinksSections = async () => {
           // import each, so a storage of any of them that gains or loses a hull
           // moves it, and so does one of a module added later. `picture.wasm32.ts`
           // is what `nish/gfx/picture` already is for this target.
-          const gfxModules = fs
-            .readdirSync(path.join(root, "std"), { recursive: true })
+          const gfxModules = ["gfx.ts", ...tsUnder(path.join(root, "std", "gfx")).map((f) => `gfx/${f}`)]
             .map((file) => file.split(path.sep).join("/"))
-            .filter((file) => /^gfx(\/.*)?\.ts$/.test(file) && !file.endsWith(".wasm32.ts"))
+            .filter((file) => !file.endsWith(".wasm32.ts"))
           fs.writeFileSync(
             at("2", "every.ts"),
             `${gfxModules
