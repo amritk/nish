@@ -946,9 +946,10 @@ data model if you build for both. [C in a page](c-in-a-page.md#binding-a-library
 shows the command for a page.
 
 The target also decides whether a plain `char` is signed: it is on x86-64 and on
-Apple's arm64, where it becomes `i8`, and it is not on AArch64 Linux, where it
-becomes `u8`. A module that binds one says which it assumed (`// Plain char:
-signed`), and a build for a target that disagrees refuses it (NL3073):
+Apple's arm64, where it becomes `i8`, and it is not on AArch64 Linux or ARM64
+Android, where it becomes `u8`. A module that binds one says which it assumed
+(`// Plain char: signed`), and a build for a target that disagrees refuses it
+(NL3073):
 
 ```console
 $ nish c-import letters.h --target aarch64-linux-gnu -o letters.ts
