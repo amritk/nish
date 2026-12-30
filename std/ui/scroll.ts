@@ -29,9 +29,13 @@
  *     }
  *
  * **What moves it:** the wheel, a finger, the thumb of the scrollbar, the arrow keys, Page
- * Up, Page Down, Home and End, and whatever writes the signals. A finger that lets go while
- * it moves leaves the view gliding, until friction or an end stops it. A key works while the
+ * Up, Page Down, Home and End, and whatever writes the signals. A key works while the
  * view or a node in it has the focus, and that node has no use for the key.
+ *
+ * **A finger that lets go while it moves leaves the view gliding**, as a page on the web
+ * does on a phone, until friction or an end stops it. A finger that lands on the view stops
+ * it and clicks nothing. When that finger flicks on the same way, the two speeds add up. A
+ * press, the wheel, a key or a write of another value to the signal also ends a glide.
  *
  * **What it cannot use goes on.** At its end, a view gives the wheel, the finger and the key
  * to the view it is in, and asks for no frame.
@@ -75,14 +79,16 @@ const THUMB_ROUND: i32 = 3
 const THUMB_LEAST: f64 = 24
 const THUMB_MOST: i32 = 1000000
 
-// A glide, in milliseconds and pixels for each. The speed of a finger is an average over the
-// last SMOOTH, one that waited longer than HELD before it let go does not glide, and what is
-// left of the speed after GLIDE is 1/e of it.
-const SMOOTH: f64 = 40
-const HELD: f64 = 100
-const GLIDE: f64 = 325
-const FASTEST: f64 = 10
-const REST: f64 = 0.02
+// A glide, as the web's on a phone. One at a speed `v`, in pixels a second, takes
+// `(DRAG * v / FRICTION) ** STRETCH` seconds, and goes `DRAG * v` for each of them. Along the
+// way it slows down as `1 - rest ** (1 / DRAG)` does, where `rest` goes from 1 to 0: it starts
+// at `v`, and ends with no speed. FRICTION is a friction of 0.015 under gravity, on a screen
+// with 160 pixels an inch, times 0.84. STRETCH is 1 / (ln(0.78) / ln(0.9) - 1). Below SLOWEST,
+// in pixels a millisecond, there is no glide.
+const DRAG: f64 = 0.35
+const FRICTION: f64 = 0.015 * 9.80665 * 39.37 * 160 * 0.84
+const STRETCH: f64 = 0.7362676066563721
+const SLOWEST: f64 = 0.05
 
 /** The signal of one direction, and what the last frame found out about it. */
 class Axis {
@@ -99,10 +105,10 @@ class Axis {
   /** Where the thumb was taken, and where the child was then. */
   grabbed: f64 = 0
   from: f64 = 0
-  /** In pixels for each millisecond, and what the finger moved since it was worked out. */
-  speed: f64 = 0
-  moved: f64 = 0
-  isTimed: boolean = false
+  /** Where a glide began and how far it goes, or 0 for none, and where it last put the child. */
+  start: f64 = 0
+  run: f64 = 0
+  put: f64 = 0
   readonly isDown: boolean
 
   constructor(ui: Ui, isDown: boolean) {
@@ -172,43 +178,35 @@ class Axis {
     }
   }
 
-  still(): void {
-    this.speed = 0
-    this.moved = 0
-    this.isTimed = false
+  /** Starts a glide that goes `run`. */
+  launch(run: f64): void {
+    this.start = this.now()
+    this.run = run
+    this.put = this.at.peek()
   }
 
-  /** Takes what a finger moved, `ms` after the last time. */
-  sample(by: f64, ms: f64): void {
-    this.moved += by
-    if (!(ms > 0)) {
-      return
+  /** Moves the place it is at, as what is before it got another size. A glide goes on from there. */
+  carry(to: f64): void {
+    const isOwn = this.at.peek() === this.put
+    this.start += to - this.put
+    this.at.set(to)
+    if (isOwn) {
+      this.put = to
     }
-    const v = this.moved / ms
-    // The first has nothing to be averaged with.
-    this.speed = this.isTimed ? this.speed + (v - this.speed) * (1 - Math.exp(-ms / SMOOTH)) : v
-    this.isTimed = true
-    this.moved = 0
   }
 
-  /** Whether it goes on by itself, now that the finger let go. */
-  fling(): boolean {
-    this.speed = Math.max(-FASTEST, Math.min(FASTEST, this.speed))
-    if (!(Math.abs(this.speed) >= REST) || !this.canGo(this.speed)) {
-      this.speed = 0
-    }
-    return this.speed !== 0
-  }
-
-  /** Goes on for `ms`. It ends in the same place however many frames that takes. */
-  glide(ms: f64): boolean {
-    if (this.speed === 0) {
+  /** Goes a part of the glide, from its start. An end stops it, and so does another write. */
+  coast(part: f64): boolean {
+    if (this.run === 0 || this.at.peek() !== this.put) {
+      this.run = 0
       return false
     }
-    const left = Math.exp(-ms / GLIDE)
-    this.go(this.speed * GLIDE * (1 - left))
-    this.speed *= left
-    return this.fling()
+    this.at.set(this.near(this.start + this.run * part))
+    this.put = this.at.peek()
+    if (!this.canGo(this.run)) {
+      this.run = 0
+    }
+    return this.run !== 0
   }
 }
 
@@ -231,7 +229,11 @@ export class Scroll {
   readonly down: Axis
   /** What goes on after a finger lets go. @internal */
   glider: Handler | null = null
-  /** When it last moved. @internal */
+  /** How long the glide takes, how much of that is over, and when that was. @internal */
+  duration: f64 = 0
+  /** @internal */
+  elapsed: f64 = 0
+  /** @internal */
   last: f64 = 0
 
   /** @internal */
@@ -265,20 +267,21 @@ export class Scroll {
   }
 
   /**
-   * Scrolls by a number of pixels, as far as there is more.
+   * Scrolls by a number of pixels, as far as there is more. It ends a glide.
    *
    * @param dx - how far to the right. Below 0 is to the left.
    * @param dy - how far down. Below 0 is up.
    * @returns `false` when it did not move.
    */
   by(dx: f64, dy: f64): boolean {
+    this.halt()
     const across = this.across.go(dx)
     return this.down.go(dy) || across
   }
 
   /**
    * Scrolls no further than it takes to bring a part of the child into view. One that is
-   * larger than the view gets its start there, unless it fills the view already.
+   * larger than the view gets its start there, unless it fills the view already. It ends a glide.
    *
    * @param left - from the left edge of the child, in the pixels of `UiNode.x`.
    * @param top - from its top edge.
@@ -286,8 +289,17 @@ export class Scroll {
    * @param h - how high it is.
    */
   show(left: f64, top: f64, w: f64, h: f64): void {
+    this.halt()
     reach(this.across, left, w)
     reach(this.down, top, h)
+  }
+
+  /** Ends the glide, when it is this view that glides. @internal */
+  halt(): void {
+    const { routing } = this.view.ui
+    if (isNode(routing.gliding, this.view)) {
+      routing.rest()
+    }
   }
 
   /**
@@ -472,47 +484,62 @@ const steer = (s: Scroll): void => {
 
 const drag = (s: Scroll): void => {
   const { across, down } = s
-  const { event, routing } = s.view.ui
+  const { event } = s.view.ui
   // The content follows the finger, so it goes the other way than the view.
   const dx = -event.dragX
   const dy = -event.dragY
-  const ms = routing.now - s.last
   if (event.action === ACTION_PRESS) {
     const isAcross = Math.abs(dx) > Math.abs(dy)
     if (!(isAcross ? across.canGo(dx) : down.canGo(dy))) {
       event.pass()
       return
     }
-    across.still()
-    down.still()
-    s.last = routing.now
   }
   s.by(dx, dy)
   if (event.action === ACTION_RELEASE) {
-    if (ms > HELD) {
-      across.still()
-      down.still()
-    }
-    const isAcross = across.fling()
-    if (down.fling() || isAcross) {
-      s.last = routing.now
-      routing.glide = s.glider
-    }
-  } else if (event.action !== ACTION_PRESS && ms >= 0) {
-    across.sample(dx, ms)
-    down.sample(dy, ms)
-    s.last = routing.now
+    fling(s)
   }
 }
 
-const glide = (s: Scroll): void => {
-  const { routing } = s.view.ui
-  const ms = Math.max(NONE, routing.now - s.last)
-  s.last = routing.now
-  const isAcross = s.across.glide(ms)
-  if (!s.down.glide(ms) && !isAcross) {
-    routing.glide = null
+// Goes on from where a finger let go, at the finger's speed.
+const fling = (s: Scroll): void => {
+  const { across, down, view } = s
+  const { routing } = view.ui
+  const { pace } = routing
+  const vx = across.canGo(-pace.speedX) ? -pace.speedX : NONE
+  const vy = down.canGo(-pace.speedY) ? -pace.speedY : NONE
+  const speed = Math.sqrt(vx * vx + vy * vy)
+  if (!(speed >= SLOWEST)) {
+    return
   }
+  s.duration = 1000 * Math.pow((DRAG * speed * 1000) / FRICTION, STRETCH)
+  s.elapsed = 0
+  s.last = routing.now
+  across.launch(DRAG * vx * s.duration)
+  down.launch(DRAG * vy * s.duration)
+  routing.glide = s.glider
+  routing.gliding = view
+}
+
+const glide = (s: Scroll): void => {
+  const { across, down, duration } = s
+  const { routing } = s.view.ui
+  const ms = routing.now - s.last
+  s.last = routing.now
+  // A clock that goes back, or is NaN, stops nothing for good: the glide goes on from there.
+  s.elapsed += ms > 0 ? ms : NONE
+  const rest = Math.max(NONE, 1 - s.elapsed / duration)
+  const part = 1 - Math.pow(rest, 1 / DRAG)
+  const isAcross = across.coast(part)
+  const isDown = down.coast(part)
+  if (rest === 0 || !(isAcross || isDown)) {
+    routing.rest()
+    return
+  }
+  // For a finger that lands on it: what is left of the speed, the way the finger went.
+  const left = -Math.pow(rest, 1 / DRAG - 1) / (DRAG * duration)
+  routing.pace.speedX = across.run * left
+  routing.pace.speedY = down.run * left
 }
 
 // Every place here is where the last frame put it, so two of these before the next one add up.

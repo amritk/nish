@@ -620,8 +620,9 @@ export class Paint {
     const oldByteStart = this.word(id, BYTE_START)
     const above = parent === null ? TOP : parent.id
     const isRecut = (this.word(id, CLIP) !== 0) !== n.isClip
+    const from = this.word(id, PARENT)
     const isOver =
-      isRecut || this.word(id, PARENT) !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
+      isRecut || from !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
     if (
       !isOver &&
       count === this.word(id, COUNT) &&
@@ -631,8 +632,9 @@ export class Paint {
       list.cut(start, byteStart)
       return
     }
-    if (isRecut && n.isClip) {
-      // What is cut off from now on showed until now.
+    if ((isRecut && n.isClip) || (from !== above && from !== UNSEEN)) {
+      // What is cut off from now on showed until now. The nodes in one that has another
+      // parent are still seen to be away from home, and so nothing here cuts them.
       this.hurtTree(n)
     } else {
       this.hurtNode(n)
@@ -689,8 +691,9 @@ export class Paint {
       const top = n.edge(1) * scale
       const right = n.edge(2) * scale
       const bottom = n.edge(3) * scale
+      // `draw` left the round corners in the box, and a view cuts to its sides alone.
       this.list.pushClip(
-        box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING))
+        box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING)).round(NOTHING)
       )
       // `walk` looks inside where the sides meet the damage.
       this.reach(x, y, w, h)

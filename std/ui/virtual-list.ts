@@ -210,6 +210,9 @@ export class VirtualList {
   private lastSeen: i32 = -1
   // The item `scrollToIndex` was asked for.
   private wanted: i32 = -1
+  // The items that have a row: the first, and how many.
+  private from: i32 = 0
+  private size: i32 = 0
 
   /** @internal */
   constructor(ui: Ui, count: Signal<i32>, height: i32, isMeasured: boolean, build: BuildRow) {
@@ -249,6 +252,7 @@ export class VirtualList {
   scrollToIndex(i: i32): void {
     const n = this.items(this.count.peek())
     if (n > 0) {
+      this.scroll.halt()
       this.wanted = Math.max(ZERO, Math.min(i, n - 1))
       this.aim()
     }
@@ -315,8 +319,16 @@ export class VirtualList {
 
   private need(first: i32, last: i32): i32 {
     let between = toI32(Math.min(this.scroll.down.room / this.each, toF64(MOST_ROWS)))
-    if (this.heights !== null) {
+    const { from, heights, size } = this
+    if (heights !== null) {
       between = first >= 0 && last >= first ? last - first : ZERO
+      const isKnown = size > 0 && size <= MOST_ROWS && from >= 0 && from < MOST_HEIGHTS
+      const height = isKnown ? heights.at(from + size) - heights.at(from) : NONE
+      if (height > 0) {
+        // What is not measured yet is likely as high as what is, and not as the estimate says.
+        const others = (this.scroll.down.room * toF64(size)) / height
+        between = Math.max(between, toI32(Math.min(others, toF64(MOST_ROWS))))
+      }
     }
     // The first and the last can both be cut, and so there is one more than fits at some places only.
     return between >= 0 && between < MOST_ROWS ? between + 2 + 2 * NEAR : MOST_ROWS
@@ -340,11 +352,33 @@ export class VirtualList {
       rows.push(row)
     }
     scope.leave()
+    this.sort()
+  }
+
+  // Puts each row where `point` looks for its item, now that there are more of them. A turn
+  // finds one that is there or puts one there, and so there are at most two for each.
+  private sort(): void {
+    const { rows } = this
+    const all = toI32(rows.length)
+    let k: i32 = 0
+    for (let turn: i32 = 0; turn < 2 * MOST_ROWS && k >= 0 && k < all; turn++) {
+      const row = rows[k]
+      const i = row.index.peek()
+      const at = i >= 0 ? i % all : k
+      if (at !== k && at >= 0 && at < toI32(rows.length)) {
+        rows[k] = rows[at]
+        rows[at] = row
+      } else {
+        k++
+      }
+    }
   }
 
   // Item `i` is always on the same row while the number of rows stays, so one that stays in
   // view keeps its row.
   private point(from: i32, size: i32): void {
+    this.from = from
+    this.size = size
     const { rows, view } = this
     const { ui } = view
     const all = toI32(rows.length)
@@ -407,7 +441,7 @@ export class VirtualList {
         if (this.wanted >= 0) {
           this.aim()
         } else {
-          down.at.set(isAtEnd ? down.end : down.near(heights.at(first) + inside))
+          down.carry(isAtEnd ? down.end : down.near(heights.at(first) + inside))
         }
       }
     }

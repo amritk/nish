@@ -33,10 +33,10 @@ const count = (t: Tally): void => {
   t.calls += 1
 }
 
-// Never content with the height the node has.
+// Content with the height the node has at the eleventh time.
 const taller = (t: Tally): void => {
   t.calls += 1
-  t.node.height(t.calls)
+  t.node.height(Math.min(t.calls, 10))
 }
 
 const storeOf = (rt: Rt): Store<Tally> => {
@@ -128,7 +128,7 @@ const shifts = (t: Suite): void => {
   t.ok('a node with an inset on each axis changes without its parent', isAlone)
 }
 
-// A handler that is never done has its rounds, and then the frame ends.
+// A handler that is not done has its rounds, then the frame ends, and the next one goes on.
 const rounds = (t: Suite): void => {
   const rt = new Rt()
   const ui = makeUi(rt)
@@ -138,9 +138,12 @@ const rounds = (t: Suite): void => {
   ui.dirty.afterLayout(storeOf(rt).handler(tally, taller))
   ui.dirty.frame()
   t.eqI32('what a handler marks is laid out in the same frame, so many times', tally.calls, 8)
-  t.ok('and the last of it is in its place', !ui.dirty.waiting && box.h() === 8)
+  t.ok('and the last of it is in its place', box.h() === 8)
+  t.ok('a frame that ends before the handler is done asks for another', ui.dirty.waiting)
   ui.dirty.frame()
-  t.eqI32('a frame with nothing to lay out asks no handler', tally.calls, 8)
+  t.ok('which goes on until it is', tally.calls === 11 && box.h() === 10 && !ui.dirty.waiting)
+  ui.dirty.frame()
+  t.eqI32('a frame with nothing to lay out asks no handler', tally.calls, 11)
 }
 
 const rings = (t: Suite): void => {

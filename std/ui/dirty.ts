@@ -153,6 +153,8 @@ export class Dirty {
   private busy: boolean = false
   // Whether the handlers of `afterLayout` run. What they mark is for this frame.
   private isSettling: boolean = false
+  // Whether the last frame ended before the handlers of `afterLayout` were done.
+  private isCut: boolean = false
 
   /** @internal */
   constructor(places: Layout) {
@@ -245,7 +247,8 @@ export class Dirty {
   /**
    * Calls a handler in each frame that laid something out, before the frame paints. The
    * handler reads the new boxes, and what it marks is laid out in the same frame, after
-   * which it is called again, at most 8 times in one frame.
+   * which it is called again, at most 8 times in one frame. When that was not enough, the
+   * frame asks for another one, which goes on from there.
    *
    * @param h - the handler. It is dropped once it is disposed.
    */
@@ -273,12 +276,13 @@ export class Dirty {
     empty(this.laidOut)
     this.places.begin()
     this.layout()
-    if (this.followers.length > 0) {
-      this.settle()
-    }
+    this.isCut = this.followers.length > 0 && (this.isCut || this.laidOut.length > 0) && !this.settle()
     this.repaint()
     this.waiting = false
     this.busy = false
+    if (this.isCut) {
+      this.ask()
+    }
     // Only now, so that each asks for the frame it needs.
     for (let n = takeLast(this.lateLayout); n !== null; n = takeLast(this.lateLayout)) {
       this.content(n)
@@ -294,10 +298,11 @@ export class Dirty {
     return this.places.tall(n.id)
   }
 
-  // Lays out what the handlers of `afterLayout` mark, until they mark nothing.
-  private settle(): void {
+  // Lays out what the handlers of `afterLayout` mark, until they mark nothing. It answers
+  // `false` when they still did in the last round, and have not been told of the last layout.
+  private settle(): boolean {
     const { followers } = this
-    for (let round: i32 = 0; round < ROUNDS && this.laidOut.length > 0; round++) {
+    for (let round: i32 = 0; round < ROUNDS; round++) {
       this.isSettling = true
       this.waiting = true
       this.busy = false
@@ -318,10 +323,11 @@ export class Dirty {
       this.busy = true
       this.isSettling = false
       if (this.layoutDirty.length === 0 && this.shifted.length === 0) {
-        return
+        return true
       }
       this.layout()
     }
+    return false
   }
 
   private layout(): void {

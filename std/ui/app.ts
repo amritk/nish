@@ -37,13 +37,12 @@
  * change `painter` makes is in the next frame, which it asks for.
  */
 
-import { requestRedraw } from "../gfx/clock"
+import { GFX_APP, GFX_APP_STEP_AT, requestRedraw } from "../gfx/clock"
 import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
 import { GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
-import { monotonicNanos } from "nish:process"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, TermEvent } from "../term"
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, MOUSE_LEFT, TermEvent } from "../term"
 import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
 import { Ui, UiNode } from "./node"
@@ -87,8 +86,6 @@ const move = (from: UiNode[], to: UiNode[]): void => {
     n = takeLast(from)
   }
 }
-
-const clock = (): f64 => toF64(monotonicNanos()) / 1000000.0
 
 const wake = (_dirty: Dirty): void => {
   requestRedraw()
@@ -142,6 +139,16 @@ const stretchOf = (asked: i32, scale: f64, window: i32): f64 =>
 // last of the window is the last of the picture and not past it.
 const windowToPicture = (p: i32, stretch: f64): f64 => Math.floor((toF64(p) + 0.5) * stretch)
 
+const hasFinger = (read: GfxInput): boolean => {
+  for (let i = toI32(0); i < GFX_TOUCHES; i += 1) {
+    const t = read.touch(i)
+    if (t !== null && (t.down || t.released)) {
+      return true
+    }
+  }
+  return false
+}
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
@@ -172,6 +179,8 @@ export class UiApp {
   /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
   height: i32 = 0
   private drawing: boolean = false
+  // Whether a left press was a finger's, left out because the finger itself is read too.
+  private isSkipped: boolean = false
   // What the first of two passes changed. Kept, so that a frame with two makes no lists.
   private readonly laidOut: UiNode[] = []
   private readonly painted: UiNode[] = []
@@ -219,20 +228,21 @@ export class UiApp {
       this.width = input.width
       this.height = input.height
       const { events } = input.step
+      const isTouched = hasFinger(input)
       for (let i = toI32(0); i < toI32(events.length); i += 1) {
         if (onEvent !== null) {
           onEvent(events[i])
         }
-        this.route(events, i)
+        this.route(events, i, isTouched)
       }
-      if (this.ui.routing.isUsed) {
+      if (isTouched && this.ui.routing.isUsed) {
         this.touches(input)
       }
       if (input.wheelX !== 0 || input.wheelY !== 0) {
         this.input.wheel(input.wheelX * this.stretchX(), input.wheelY * this.stretchY())
       }
     }
-    const isGliding = this.ui.routing.glide !== null && this.input.tick(clock())
+    const isGliding = this.ui.routing.glide !== null && this.input.tick(GFX_APP[GFX_APP_STEP_AT])
     dirty.frame()
     // The ring goes where this frame put the node, so a node that moved costs a second pass.
     if (this.input.focus.place()) {
@@ -267,7 +277,7 @@ export class UiApp {
   }
 
   // Asked for each event whether a node wants it: the one before may have added the first handler.
-  private route(events: TermEvent[], at: i32): void {
+  private route(events: TermEvent[], at: i32, isTouched: boolean): void {
     if (!this.ui.routing.isUsed || at < 0 || at >= toI32(events.length)) {
       return
     }
@@ -275,6 +285,9 @@ export class UiApp {
     if (isCut(events, at)) {
       this.input.leave()
     } else if (e.type === EVENT_MOUSE) {
+      if (this.isFingers(e, isTouched)) {
+        return
+      }
       const x = windowToPicture(e.px, this.stretchX())
       const y = windowToPicture(e.py, this.stretchY())
       this.input.pointer(x, y, e.button, e.modifiers, e.action)
@@ -283,19 +296,25 @@ export class UiApp {
     }
   }
 
+  // Whether a mouse event only repeats what a finger did. A native window sends both for the
+  // first finger, the mouse's first. The release may be read after the finger is gone.
+  private isFingers(e: TermEvent, isTouched: boolean): boolean {
+    const isLeft = e.button === MOUSE_LEFT
+    if (e.action === ACTION_RELEASE) {
+      const was = isLeft && this.isSkipped
+      this.isSkipped = this.isSkipped && !isLeft
+      return was
+    }
+    if (isLeft && e.action === ACTION_PRESS) {
+      this.isSkipped = isTouched
+    }
+    return isTouched && (isLeft || e.action === ACTION_MOVE)
+  }
+
   // The runner keeps the fingers apart from the mouse, each with what it did since the last
   // read. Those that were down before go first: one that lifted makes way for one that landed.
   private touches(read: GfxInput): void {
-    let isUsed = false
-    for (let i = toI32(0); i < GFX_TOUCHES; i += 1) {
-      const t = read.touch(i)
-      isUsed = isUsed || (t !== null && (t.down || t.released))
-    }
-    if (!isUsed) {
-      return
-    }
     const { input } = this
-    const now = clock()
     const across = this.stretchX()
     const down = this.stretchY()
     for (let turn = toI32(0); turn < 2; turn += 1) {
@@ -306,9 +325,14 @@ export class UiApp {
         }
         const x = windowToPicture(t.x, across)
         const y = windowToPicture(t.y, down)
-        input.touch(t.id, x, y, t.pressed ? ACTION_PRESS : ACTION_MOVE, now)
+        if (t.pressed) {
+          input.touch(t.id, x, y, ACTION_PRESS, t.changedAt)
+        }
+        // A finger that lifted has moved up to an earlier moment, which is not known.
         if (t.released) {
-          input.touch(t.id, x, y, ACTION_RELEASE, now)
+          input.touch(t.id, x, y, ACTION_RELEASE, t.changedAt)
+        } else if (!t.pressed) {
+          input.touch(t.id, x, y, ACTION_MOVE, t.changedAt)
         }
       }
     }

@@ -228,6 +228,127 @@ export class Sides {
   }
 }
 
+// How a finger's speed is worked out, in milliseconds and in pixels of `UiNode.x` for each. It
+// is an average over the last SMOOTH, and a finger still for HELD has none. A screen tells of
+// a finger at least every SCAN, and one is never faster than FASTEST along a side.
+const SMOOTH: f64 = 40
+const HELD: f64 = 50
+const SCAN: f64 = 8
+const FASTEST: f64 = 8
+
+// What a finger that caught a glide needs to add to it: how fast both have to be, and how
+// fast the finger has to stay all the way.
+const BOOST: f64 = 0.35
+const STEADY: f64 = 0.15
+
+const lengthOf = (x: f64, y: f64): f64 => Math.sqrt(x * x + y * y)
+
+// NaN is no speed.
+const capped = (v: f64): f64 => (v > -FASTEST ? Math.min(v, FASTEST) : v < 0 ? -FASTEST : 0)
+
+const sampled = (before: f64, v: f64, weight: f64): f64 => {
+  const now = before + (v - before) * weight
+  return now === now ? now : 0
+}
+
+// The speed of a finger that went `by` in the `ms` up to when it lifted. When it got there is
+// not known, only that it was up to a SCAN before. `before` stands when that allows it.
+const lifted = (before: f64, by: f64, ms: f64): f64 => {
+  const least = Math.abs(by) / ms
+  const size = Math.max(least, by * before > 0 ? Math.abs(before) : 0)
+  const most = ms > SCAN ? Math.abs(by) / (ms - SCAN) : size
+  return by < 0 ? -Math.min(size, most) : Math.min(size, most)
+}
+
+/** How fast the finger goes, along each side, and how fast what it caught went. @internal */
+export class Pace {
+  /** In the pixels of `UiNode.x` for each millisecond. While a view glides, it is the glide's. */
+  speedX: f64 = 0
+  speedY: f64 = 0
+  // Where the finger was last, in device pixels, and when.
+  private x: f64 = 0
+  private y: f64 = 0
+  private at: f64 = 0
+  // Whether the speed is of a time that was not longer than HELD, to be averaged with.
+  private isTimed: boolean = false
+  private caughtX: f64 = 0
+  private caughtY: f64 = 0
+
+  /** A finger landed, and `isCatch` when that stops the glide whose speed is here. */
+  land(px: f64, py: f64, now: f64, isCatch: boolean): void {
+    this.caughtX = isCatch ? this.speedX : 0
+    this.caughtY = isCatch ? this.speedY : 0
+    this.speedX = 0
+    this.speedY = 0
+    this.isTimed = false
+    this.keep(px, py, now)
+  }
+
+  /** What the finger caught is not what it moves. */
+  forget(): void {
+    this.caughtX = 0
+    this.caughtY = 0
+  }
+
+  /** Whether a place is another one than the last. */
+  isAway(px: f64, py: f64): boolean {
+    return px !== this.x || py !== this.y
+  }
+
+  /** The finger is somewhere at a time. Until time passes, where it goes adds up. */
+  move(px: f64, py: f64, now: f64, scale: f64): void {
+    const ms = now - this.at
+    if (!this.isAway(px, py) || !(ms > 0)) {
+      return
+    }
+    const byX = (px - this.x) / scale
+    const byY = (py - this.y) / scale
+    const isQuick = ms < HELD
+    if (!isQuick || !(lengthOf(byX, byY) >= STEADY * ms) || !this.isAlong(byX, byY)) {
+      this.forget()
+    }
+    const weight: f64 = this.isTimed && isQuick ? 1 - Math.exp(-ms / SMOOTH) : 1.0
+    this.speedX = sampled(this.speedX, byX / ms, weight)
+    this.speedY = sampled(this.speedY, byY / ms, weight)
+    this.isTimed = isQuick
+    this.keep(px, py, now)
+  }
+
+  /** The finger lifted. The speed is what a view goes on with. */
+  lift(px: f64, py: f64, now: f64, scale: f64): void {
+    const ms = now - this.at
+    if (!this.isAway(px, py)) {
+      if (ms >= HELD) {
+        this.speedX = 0
+        this.speedY = 0
+      }
+    } else if (ms > 0) {
+      const isKnown = this.isTimed && ms < HELD
+      this.speedX = lifted(isKnown ? this.speedX : 0, (px - this.x) / scale, ms)
+      this.speedY = lifted(isKnown ? this.speedY : 0, (py - this.y) / scale, ms)
+    }
+    this.speedX = capped(this.speedX)
+    this.speedY = capped(this.speedY)
+    const { caughtX, caughtY, speedX, speedY } = this
+    const isFast = lengthOf(caughtX, caughtY) >= BOOST && lengthOf(speedX, speedY) >= BOOST
+    if (isFast && ms < HELD && this.isAlong(speedX, speedY)) {
+      this.speedX += caughtX
+      this.speedY += caughtY
+    }
+    this.forget()
+  }
+
+  private isAlong(x: f64, y: f64): boolean {
+    return x * this.caughtX + y * this.caughtY > 0
+  }
+
+  private keep(px: f64, py: f64, now: f64): void {
+    this.x = px
+    this.y = py
+    this.at = now
+  }
+}
+
 /** Which nodes the devices are on. A `Ui` has it, so that `UiNode.states` can start right. @internal */
 export class Routing {
   /** Whether any node wants events. */
@@ -239,12 +360,21 @@ export class Routing {
   dragged: UiNode | null = null
   /** What moves on by itself after a drag. It is called for each frame while it is here. */
   glide: Handler | null = null
+  /** The node that `glide` moves something in. */
+  gliding: UiNode | null = null
+  readonly pace: Pace = new Pace()
   /** When the touch or the frame being handled was, in milliseconds. */
   now: f64 = 0
   /** What `Ui.reveal` is to bring into view. */
   readonly shown: Sides = new Sides()
   /** The tree's `Input`, the last one made. */
   input: Input | null = null
+
+  /** Stops what goes on by itself. */
+  rest(): void {
+    this.glide = null
+    this.gliding = null
+  }
 }
 
 /** Whether a key is held that makes the others a command of the program. @internal */
@@ -366,8 +496,7 @@ const handlerOf = (n: UiNode, on: On): Handler | null => {
 // Whether the handler ran and kept the event.
 const keeps = (event: UiEvent, h: Handler): boolean => {
   event.isPassed = false
-  h.fire()
-  return !event.isPassed
+  return h.fire() && !event.isPassed
 }
 
 // Calls the handler of the nearest node from `n` upwards that has one, and the next while they pass.
@@ -433,8 +562,8 @@ export class Input {
   private finger: i32 = -1
   // Whether the pointer is over the picture.
   private isIn: boolean = false
-  // Whether the finger stopped something that was gliding, so that it clicks nothing.
-  private isCatch: boolean = false
+  // The view that was gliding when the finger landed on it. The finger clicks nothing then.
+  private caught: UiNode | null = null
 
   /**
    * Starts with the pointer over nothing and the focus nowhere. Make one for each `Ui`.
@@ -539,7 +668,7 @@ export class Input {
     const { event, ui } = this
     const { routing } = ui
     if (action === ACTION_PRESS) {
-      this.rest()
+      routing.rest()
     }
     event.x = px / ui.scale
     event.y = py / ui.scale
@@ -594,7 +723,8 @@ export class Input {
    *   the finger moves is how far a view goes on after it lifts.
    */
   touch(id: i32, px: f64, py: f64, action: i32, now: f64): void {
-    const { routing } = this.ui
+    const { routing, scale } = this.ui
+    const { pace } = routing
     if (action === ACTION_PRESS) {
       if (this.finger === id) {
         this.leave()
@@ -604,10 +734,16 @@ export class Input {
         this.finger = id
         this.fromX = px
         this.fromY = py
-        this.touched = this.hit(px, py)
-        this.isCatch = this.rest()
-        if (!this.isCatch) {
+        const over = this.hit(px, py)
+        const { gliding } = routing
+        const caught: UiNode | null = gliding !== null && holds(gliding, over) ? gliding : null
+        this.touched = over
+        this.caught = caught
+        pace.land(px, py, now, caught !== null)
+        if (caught === null) {
           this.pointer(px, py, MOUSE_LEFT, 0, ACTION_PRESS)
+        } else {
+          routing.rest()
         }
       }
       return
@@ -617,17 +753,24 @@ export class Input {
     }
     routing.now = now
     if (action === ACTION_MOVE) {
+      pace.move(px, py, now, scale)
       this.pull(px, py)
       return
     }
+    // The finger may have moved since the last time and lifted at once.
+    if (routing.dragged === null && pace.isAway(px, py)) {
+      this.pull(px, py)
+    }
+    pace.lift(px, py, now, scale)
     this.finger = -1
     const dragged = routing.dragged
     if (dragged !== null) {
       routing.dragged = null
       this.dragTo(dragged, px, py, ACTION_RELEASE)
-    } else if (!this.isCatch) {
+    } else if (this.caught === null) {
       this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
     }
+    this.caught = null
     this.isIn = false
     this.hover(null)
   }
@@ -647,7 +790,7 @@ export class Input {
     }
     routing.now = now
     if (!glide.fire()) {
-      routing.glide = null
+      routing.rest()
     }
     return routing.glide !== null
   }
@@ -663,7 +806,7 @@ export class Input {
     event.start(0)
     event.wheelX = dx / ui.scale
     event.wheelY = dy / ui.scale
-    this.rest()
+    ui.routing.rest()
     if (this.isIn) {
       this.hover(this.hit(this.lastX, this.lastY))
       fire(ui.routing.over, On.Wheel)
@@ -690,7 +833,7 @@ export class Input {
     event.modifiers = modifiers
     event.key = key
     event.code = code
-    this.rest()
+    ui.routing.rest()
     const { focused } = ui.routing
     if (focused !== null && isDrawn(focused)) {
       fire(focused, On.Key)
@@ -725,13 +868,14 @@ export class Input {
     this.isIn = false
     this.finger = -1
     this.touched = null
+    this.caught = null
     this.ui.routing.dragged = null
     this.hold(null)
     this.hover(null)
   }
 
   /**
-   * Takes the pointer, a press, a drag and the focus off a node that is to show something
+   * Takes the pointer, a press, a drag, a glide and the focus off a node that is to show something
    * else, and off all that is in it. A press ends without a click.
    *
    * @param row - the node.
@@ -744,6 +888,9 @@ export class Input {
       routing.dragged = null
       this.finger = -1
     }
+    if (holds(row, routing.gliding)) {
+      routing.rest()
+    }
     if (holds(row, routing.held)) {
       this.hold(null)
     }
@@ -753,14 +900,6 @@ export class Input {
     if (holds(row, routing.focused)) {
       this.focus.take(view)
     }
-  }
-
-  // Stops what goes on by itself, and answers whether there was any.
-  private rest(): boolean {
-    const { routing } = this.ui
-    const was = routing.glide !== null
-    routing.glide = null
-    return was
   }
 
   // The finger moved. It drags, or it is not far enough from where it landed, or nothing
@@ -784,17 +923,25 @@ export class Input {
           this.hold(null)
           this.hover(null)
           routing.dragged = at
+          if (!isNode(at, this.caught)) {
+            routing.pace.forget()
+          }
           this.fromX = px
           this.fromY = py
           return
         }
-        if (input !== null && input.move !== null && !this.isCatch) {
+        if (input !== null && input.move !== null) {
+          if (this.caught !== null) {
+            // It stopped the glide, and now it is for this node after all.
+            this.caught = null
+            this.pointer(this.fromX, this.fromY, MOUSE_LEFT, 0, ACTION_PRESS)
+          }
           break
         }
         at = at.parent
       }
     }
-    if (!this.isCatch) {
+    if (this.caught === null) {
       this.pointer(px, py, MOUSE_NONE, 0, ACTION_MOVE)
     }
   }
