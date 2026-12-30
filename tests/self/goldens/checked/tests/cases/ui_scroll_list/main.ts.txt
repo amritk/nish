@@ -6858,7 +6858,6 @@ struct Dirty (class) size=104 align=8 exported
   method afterLayout -> @nish.Dirty.afterLayout
   method ask -> @nish.Dirty.ask
   method frame -> @nish.Dirty.frame
-  method isBehind -> @nish.Dirty.isBehind
   method tall -> @nish.Dirty.tall
   method settle -> @nish.Dirty.settle
   method layout -> @nish.Dirty.layout
@@ -6948,8 +6947,8 @@ function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Dirty.ask nish.Dirty.content nish.Dirty.isBehind nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0 nish.Dirty.isBehind#0 nish.Dirty.ask#0
+  calls: nish.Dirty.content nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0
   stackSites=0 stackLocals=0
   callee +2:5 empty -> @nish.empty
   callee +3:5 Layout.begin -> @nish.Layout.begin
@@ -6964,12 +6963,6 @@ function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   callee +15:18 takeLast -> @nish.takeLast
   callee +15:60 takeLast -> @nish.takeLast
   callee +16:7 Dirty.paint -> @nish.Dirty.paint
-  callee +18:9 Dirty.isBehind -> @nish.Dirty.isBehind
-  callee +19:7 Dirty.ask -> @nish.Dirty.ask
-function Dirty.isBehind(this: Dirty): boolean -> @nish.Dirty.isBehind [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=104 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Layout.tall
@@ -6980,8 +6973,8 @@ function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported m
 function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Dirty.isBehind nish.Dirty.layout nish.Handler.fire
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.isBehind#0 nish.Dirty.layout#0
+  calls: nish.Dirty.layout nish.Handler.fire
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0
   stackSites=0 stackLocals=0
   local -2:11 followers: Handler[] (const)
   local -1:14 round: i32 (let)
@@ -6989,7 +6982,6 @@ function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
   local +4:16 i: i32 (let)
   local +5:15 h: Handler (const)
   callee +6:13 Handler.fire -> @nish.Handler.fire
-  callee +19:12 Dirty.isBehind -> @nish.Dirty.isBehind
   callee +22:7 Dirty.layout -> @nish.Dirty.layout
 function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -15583,10 +15575,10 @@ function jumps(t: Suite): void -> @jumps
   callee +17:3 Suite.ok -> @nish.Suite.ok
   callee +17:41 Signal<f64>.peek -> @nish.Signal$f64.peek
 function counts(t: Suite): void -> @counts
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Page.constructor
-  calls: Page.constructor Page.range Page.to items nish.Dirty.frame nish.Scroll.endY nish.Signal$f64.peek nish.Signal$i32.set nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.VirtualList.scrollToIndex nish_str_concat nish_str_from_i32
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqI32#0 nish.Suite.eqStr#0
+  calls: Page.constructor Page.range Page.to items nish.Dirty.frame nish.Scroll.endY nish.Signal$f64.peek nish.Signal$i32.peek nish.Signal$i32.set nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.VirtualList.scrollToIndex nish_str_concat nish_str_from_i32
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.eqI32#0 nish.Suite.eqStr#0
   stackSites=2 stackLocals=2
   local +0:9 p: Page (const)
   callee +0:13 new Page -> @Page.constructor
@@ -15606,33 +15598,37 @@ function counts(t: Suite): void -> @counts
   callee +9:46 Page.range -> @Page.range
   callee +10:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +10:43 items -> @items
-  callee +11:3 Suite.ok -> @nish.Suite.ok
-  callee +11:41 Scroll.endY -> @nish.Scroll.endY
-  callee +12:3 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +13:3 Dirty.frame -> @nish.Dirty.frame
-  callee +14:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +14:33 Page.range -> @Page.range
-  callee +15:3 VirtualList.scrollToIndex -> @nish.VirtualList.scrollToIndex
-  callee +16:3 Dirty.frame -> @nish.Dirty.frame
-  callee +17:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +17:41 Page.range -> @Page.range
-  callee +18:3 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +19:3 Dirty.frame -> @nish.Dirty.frame
-  callee +20:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +20:39 Page.range -> @Page.range
-  callee +21:3 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +22:3 Dirty.frame -> @nish.Dirty.frame
-  callee +23:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +23:55 Page.range -> @Page.range
-  callee +24:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +24:57 Page.to -> @Page.to
-  local +25:9 none: Page (const)
-  callee +25:16 new Page -> @Page.constructor
-  callee +26:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +27:3 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +28:3 Dirty.frame -> @nish.Dirty.frame
+  local +11:7 isHidden: boolean (let)
+  local +12:14 row: Row (const)
+  callee +13:48 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +15:3 Suite.ok -> @nish.Suite.ok
+  callee +16:3 Suite.ok -> @nish.Suite.ok
+  callee +16:41 Scroll.endY -> @nish.Scroll.endY
+  callee +17:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +18:3 Dirty.frame -> @nish.Dirty.frame
+  callee +19:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +19:33 Page.range -> @Page.range
+  callee +20:3 VirtualList.scrollToIndex -> @nish.VirtualList.scrollToIndex
+  callee +21:3 Dirty.frame -> @nish.Dirty.frame
+  callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +22:41 Page.range -> @Page.range
+  callee +23:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +24:3 Dirty.frame -> @nish.Dirty.frame
+  callee +25:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +25:39 Page.range -> @Page.range
+  callee +26:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +27:3 Dirty.frame -> @nish.Dirty.frame
+  callee +28:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +28:55 Page.range -> @Page.range
   callee +29:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +29:40 Page.range -> @Page.range
+  callee +29:57 Page.to -> @Page.to
+  local +30:9 none: Page (const)
+  callee +30:16 new Page -> @Page.constructor
+  callee +31:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +32:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +33:3 Dirty.frame -> @nish.Dirty.frame
+  callee +34:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +34:40 Page.range -> @Page.range
 function sizes(t: Suite): void -> @sizes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Page.constructor

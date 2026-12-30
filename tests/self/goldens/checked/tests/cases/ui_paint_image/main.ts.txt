@@ -9236,7 +9236,6 @@ struct Dirty (class) size=104 align=8 exported
   method afterLayout -> @nish.Dirty.afterLayout
   method ask -> @nish.Dirty.ask
   method frame -> @nish.Dirty.frame
-  method isBehind -> @nish.Dirty.isBehind
   method tall -> @nish.Dirty.tall
   method settle -> @nish.Dirty.settle
   method layout -> @nish.Dirty.layout
@@ -9326,8 +9325,8 @@ function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Dirty.ask nish.Dirty.content nish.Dirty.isBehind nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0 nish.Dirty.isBehind#0 nish.Dirty.ask#0
+  calls: nish.Dirty.content nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0
   stackSites=0 stackLocals=0
   callee +2:5 empty -> @nish.empty
   callee +3:5 Layout.begin -> @nish.Layout.begin
@@ -9342,12 +9341,6 @@ function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   callee +15:18 takeLast -> @nish.takeLast
   callee +15:60 takeLast -> @nish.takeLast
   callee +16:7 Dirty.paint -> @nish.Dirty.paint
-  callee +18:9 Dirty.isBehind -> @nish.Dirty.isBehind
-  callee +19:7 Dirty.ask -> @nish.Dirty.ask
-function Dirty.isBehind(this: Dirty): boolean -> @nish.Dirty.isBehind [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=104 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Layout.tall
@@ -9358,8 +9351,8 @@ function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported m
 function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Dirty.isBehind nish.Dirty.layout nish.Handler.fire
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.isBehind#0 nish.Dirty.layout#0
+  calls: nish.Dirty.layout nish.Handler.fire
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0
   stackSites=0 stackLocals=0
   local -2:11 followers: Handler[] (const)
   local -1:14 round: i32 (let)
@@ -9367,7 +9360,6 @@ function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
   local +4:16 i: i32 (let)
   local +5:15 h: Handler (const)
   callee +6:13 Handler.fire -> @nish.Handler.fire
-  callee +19:12 Dirty.isBehind -> @nish.Dirty.isBehind
   callee +22:7 Dirty.layout -> @nish.Dirty.layout
 function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
