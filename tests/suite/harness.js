@@ -440,6 +440,11 @@ const checkBudget = () => {
  */
 const checkStdReads = () => {
   if (stdReads === null) {
+    if (process.platform !== "linux") {
+      console.log(
+        "\nNOTE  section reads: not checked here, only on Linux: elsewhere the system itself may read std/, and the rows of tests/section-reads.json are recorded on Linux"
+      )
+    }
     return
   }
   const reads = stdReads.reads()
@@ -2581,11 +2586,12 @@ export const runFixtureUnderNode = (entry, encoding) =>
 
 watch = stopwatch(() => performance.now() / 1000)
 // A run scripts/section-reads.mjs records gives a row, and is not held to the one it replaces.
-if (isRecording()) {
+// Off Linux no access time is touched, and `checkStdReads` says so.
+if (isRecording() || process.platform !== "linux") {
   stdReads = null
 } else if (keepsAccessTimes(buildDir)) {
   steadyGit(root)
   stdReads = perSection(readsUnder(root, "std"))
-} else if (process.platform === "linux" && process.env.GITHUB_ACTIONS === "true") {
+} else if (process.env.GITHUB_ACTIONS === "true") {
   fail("section reads: this machine keeps no access times, so no row of tests/section-reads.json was checked")
 }
