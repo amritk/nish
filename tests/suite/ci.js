@@ -1213,6 +1213,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.orderFailures(ciScope),
       ],
       [
+        "a section costs more, by what tests/suite-budget.js says, while the job that takes a check over from it is off",
+        related.takenBackFailures(ciScope),
+      ],
+      [
+        "a document called copied and unread is reached by the rows that copy its directory, and by no other row or name",
+        related.copiedFailures(ciScope, tree),
+      ],
+      [
         "only a change to the compiler or the runtime turns the compiler's jobs on",
         related.laneFailures(ciScope),
       ],
@@ -1245,7 +1253,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         movedCases.unkeyedFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
-        "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
+        "ci.yml keys every slice of both sides, no step that fails passes its job, and no shard starts without the list",
         movedCases.wiringFailures(ciYmlText, ciJob),
       ],
     ]) {
@@ -1594,6 +1602,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         '"docs/LANGUAGE.md", "docs/RUN_UNDER_NODE.md", "std/README.md"',
         "lint's link check, which runs on every pull request",
       ],
+      [
+        "docs/check-links.mjs",
+        '"std/README.md", "src/README.md", ...instructionFiles',
+        "lint's link check, which runs on every pull request",
+      ],
       ["runtime/core/host.mjs", "never returns to (docs/wp33-round-trip.md)", "a message"],
       ["runtime/core/host.mjs", "never returns to (docs/RUN_UNDER_NODE.md)", "a message"],
       ["runtime/core/host.mjs", "which Node does not run (docs/RUN_UNDER_NODE.md)", "a message"],
@@ -1644,6 +1657,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/rfc-specs.mjs", "lands spec-first (contracts/README.md)", "a message"],
       ["tests/check-links.test.mjs", '"contracts/README.md": ""', "a fixture's file"],
       ["tests/check-links.test.mjs", '"docs/INSTALL.md", "docs/RUN_UNDER_NODE.md"', "a fixture's file"],
+      ["tests/ci-scope/related.js", /"src\/README\.md"/g, "a fixture's file"],
       ["tests/differential/run.js", "# in docs/wp13-differential.md.", "a line of the file it writes"],
       [
         "tests/interop/chrome-arena.py",
@@ -1803,6 +1817,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const guideNamers = new Set()
     const referenceNamers = new Set()
     const planNamers = new Set()
+    const CARD = "docs/AI.md"
+    const cardNamers = new Set()
     const unopened = []
     const staleMentions = mentions.filter(([f]) => !codeFiles.includes(f)).map(([f]) => f)
     const listings = []
@@ -1817,6 +1833,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
       if (PLAN_NAME.test(text)) {
         planNamers.add(f)
+      }
+      if (documentsIn(text).has(CARD)) {
+        cardNamers.add(f)
       }
       const code = oneSpaced(text)
       const own = mentions.filter(([file]) => file === f)
@@ -1855,6 +1874,36 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
         `of ${codeFiles.length} code files and ${documents.length} documents`,
       ].join("\n")
+    )
+    // `nish` prints where docs/AI.md is, so nearly every section asks its path and
+    // few read it. Each code file that names it, and why: one more may be a read by
+    // a section whose row says otherwise.
+    const namesCard = [
+      [".github/workflows/release.yml", "a copy into the release archive"],
+      ["examples/break-web/build.mjs", "a name the page's text must not hold"],
+      ["package.json", "the packed files"],
+      ["scripts/gen-reference.mjs", "a link in the pages it writes"],
+      ["scripts/section-reads.mjs", "the rows by hand"],
+      ["src/compile.ts", "the path it prints for an agent"],
+      ["tests/break-web/check.mjs", "a name the page's text must not hold"],
+      ["tests/suite/cases.js", "unsafeGetSet reads it"],
+      ["tests/suite/cli.js", "cliChecks looks for it at the printed path"],
+      ["tests/suite/release.js", "releaseChecks compiles its examples and packs it"],
+    ]
+    const readsCard = ["cliChecks", "gfx", "releaseChecks", "unsafeGetSet", "wasmPages"]
+    const cardRows = Object.entries(tree.rows).filter(([, row]) => row.files?.includes(CARD))
+    const cardResolved = Object.values(tree.rows).filter((row) => row.resolves?.includes(CARD)).length
+    const cardRuns = on([CARD]).suite.sections
+    check(
+      `ci-scope: an edit to ${CARD} runs the ${readsCard.length} sections that read it, not the ${cardResolved} that ask its path, and a code file that starts to name it is looked at`,
+      cardResolved > 100 &&
+        cardRows
+          .map(([key]) => key)
+          .sort()
+          .join() === readsCard.join() &&
+        cardRuns.join() === readsCard.join() &&
+        [...cardNamers].sort().join() === namesCard.map(([f]) => f).join(),
+      `rows: ${cardRows.map(([key]) => key).join()}\nrun: ${cardRuns.join()}\nnamed by: ${[...cardNamers].sort().join()}`
     )
     const namers = (found) => [...found].sort().join()
     const rowNames = Object.values(tree.rows)
@@ -1977,12 +2026,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const afterMoved = Object.fromEntries(
       ["success", "skipped", "failure", "cancelled"].map((r) => [r, skippedBy(everyOutput, { moved: r })])
     )
+    // What the runner does with `moved` when a slice of the keys failed: its
+    // `if:` has no status function, so it is skipped, though it was selected.
+    const comparing = scopedJobs.filter((j) => jobHead(j).needs.includes("link-keys"))
     check(
-      "ci.yml: test alone waits for moved, runs whatever that job's result, and is skipped, with windows-native, when its list leaves no shard",
+      "ci.yml: test alone waits for moved, starts no shard on a comparison that failed, was cancelled or was skipped though selected, and is skipped, with windows-native, when its list leaves no shard",
       scopedJobs.filter((j) => jobHead(j).needs.includes("moved")).join() === "test" &&
-        Object.values(afterMoved).every((off) => off === "") &&
+        comparing.join() === "moved" &&
+        !/!cancelled|always|failure/.test(jobHead("moved").cond) &&
+        afterMoved.success === "" &&
+        ["skipped", "failure", "cancelled"].every((r) => afterMoved[r] === withFollowers(["test"])) &&
+        skippedBy({ ...everyOutput, compare: "false" }) === "link-keys moved" &&
         skippedBy(everyOutput, {}, "[]") === withFollowers(["test"]),
-      `skipped after moved: ${JSON.stringify(afterMoved)}\nwith no shard left: ${skippedBy(everyOutput, {}, "[]")}`
+      `skipped after moved: ${JSON.stringify(afterMoved)}\nwait for link-keys: ${comparing.join(" ")}\nwith no shard left: ${skippedBy(everyOutput, {}, "[]")}`
     )
     // ...so nothing inside a job asks again: no runner choice and no step reads
     // a selection, only the rows of a matrix and what each shard has to run.
@@ -2206,15 +2262,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
     check(
       "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native or runner",
-      ciYmlRun === "moved runner windows-native",
+      ciYmlRun === "link-keys moved runner windows-native",
       ciYmlRun
     )
-    // `moved` among them would only find programs to leave out.
+    // `link-keys` and `moved` among them would only find programs to leave out.
     check(
-      "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row but moved",
+      "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row but link-keys and moved",
       releaseEvents.includes("push") &&
         Object.values(releaseRuns).every(
-          (r) => r.said === nine && r.off.join() === "moved" && r.rows === "all"
+          (r) => r.said === nine && [...r.off].sort().join() === "link-keys,moved" && r.rows === "all"
         ),
       JSON.stringify(releaseRuns)
     )
@@ -2291,10 +2347,24 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           moved: { result: "success", outputs: { shards: "" } },
           test: skippedJob,
         },
-        "test: skipped, but this run selected it",
+        `moved: success, and ${ciScope.NOT_COMPARED}; test: skipped, but this run selected it`,
+      ],
+      "a slice of the keys failed, so nothing was compared": [
+        {
+          scope: scoped({ compare: "true", shards: "[1]" }),
+          "link-keys": { result: "failure" },
+          moved: skippedJob,
+          test: skippedJob,
+        },
+        `link-keys: failure; moved: skipped, and ${ciScope.NOT_COMPARED}; test: skipped, but this run selected it`,
+      ],
+      // The shards `scope` chose, green: what the gate let through before.
+      "the comparison failed and the shards ran all the same": [
+        { scope: scoped({ compare: "true", shards: "[1]" }), moved: { result: "failure" }, test: ok },
+        `moved: failure, and ${ciScope.NOT_COMPARED}`,
       ],
       "nothing to compare, the comparison skipped": [
-        { scope: scoped({ compare: "false" }), moved: skippedJob },
+        { scope: scoped({ compare: "false" }), "link-keys": skippedJob, moved: skippedJob },
         "",
       ],
       "nothing to compare, the comparison run": [
@@ -2303,7 +2373,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       "a comparison skipped though selected": [
         { scope: scoped({ compare: "true" }), moved: skippedJob },
-        "moved: skipped, but this run selected it",
+        `moved: skipped, and ${ciScope.NOT_COMPARED}`,
       ],
       "outputs missing": [{ scope: ok, test: skippedJob }, "test: skipped, but this run selected it"],
       "scope failed": [
@@ -3384,6 +3454,12 @@ export const sectionReadsSections = () => {
         said((t) => t.sections.some.lists.push("old")),
         `some reads old, which is gone: ${again} some`,
       ],
+      ["a file only resolved", said((t) => (t.sections.some.resolves = ["lib/a.txt"])), ""],
+      [
+        "a file only resolved that is gone",
+        said((t) => (t.sections.some.resolves = ["lib/gone.txt"])),
+        `some reads lib/gone.txt, which is gone: ${again} some`,
+      ],
       [
         "a file start-up read that is gone",
         said((t) => t.startup.files.push("gone.txt")),
@@ -3423,10 +3499,13 @@ export const sectionReadsSections = () => {
 
     // What a trace says was read. Process 7 runs in /r.
     const readBy = (...lines) => {
-      const { reads, line } = sectionReads.traceReader()
+      const { reads, line, end } = sectionReads.traceReader()
       lines.forEach(line)
-      const shown = ({ files, lists }) =>
-        [...files, ...[...lists].map((listed) => `${listed}/`)].sort().join(" ")
+      end()
+      const shown = ({ files, resolves, lists }) =>
+        [...files, ...[...resolves].map((asked) => `${asked}?`), ...[...lists].map((listed) => `${listed}/`)]
+          .sort()
+          .join(" ")
       return `${shown(reads.startup)} | ${shown(reads.section)}`
     }
     const marked = `7 access("${START_MARK}", F_OK) = -1 ENOENT (No such file or directory)`
@@ -3449,6 +3528,42 @@ export const sectionReadsSections = () => {
         "/r/tool | ",
       ],
       ["a path through a link", ['7 open("/r/link", O_RDONLY) = 3</r/real>'], "/r/link /r/real | "],
+      [
+        "a path that is only resolved",
+        [at, marked, '7 readlink("/r/b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/a | /r/b?",
+      ],
+      [
+        "a path resolved from a directory",
+        [at, '7 readlinkat(AT_FDCWD</r>, "b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/a /r/b? | ",
+      ],
+      [
+        "a path resolved in an open directory",
+        ['7 readlinkat(4</r/d>, "b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/d/b? | ",
+      ],
+      ["a link that is read", ['7 readlink("/r/b", "EINVAL", 1023) = 6'], "/r/b | "],
+      ["a link that is missing", ['7 readlink("/r/b", 0x7ffd, 1023) = -1 ENOENT (…)'], "/r/b | "],
+      [
+        "a path another call interrupts the resolving of",
+        [
+          '7 readlink("/r/b", <unfinished ...>',
+          '8 readlink("/r/c", <unfinished ...>',
+          "7 <... readlink resumed>0x7ffd, 1023) = -1 EINVAL (Invalid argument)",
+          '8 <... readlink resumed>"d", 1023) = 1',
+        ],
+        "/r/b? /r/c | ",
+      ],
+      [
+        "a path whose resolving has no answer",
+        [
+          '7 readlink("/r/b", <unfinished ...>',
+          '8 readlink("/r/c", <unfinished ...>',
+          "8 +++ killed by SIGKILL +++",
+        ],
+        "/r/b /r/c | ",
+      ],
       ["an open in a directory", ['7 openat(4</r/d>, "x", O_RDONLY) = 5</r/d/x>'], "/r/d/x | "],
       ["a stat of an open file", ['7 newfstatat(4</r/d>, "", {st_mode=S_IFREG}, AT_EMPTY_PATH) = 0'], " | "],
       ["a listing", ["7 getdents64(4</r/d>, 0x5 /* 3 entries */, 32768) = 80"], "/r/d/ | "],
@@ -3536,11 +3651,12 @@ export const sectionReadsSections = () => {
 
     // The row those reads make, for a tree of twelve files.
     const twelve = [...tree, "one/only.txt", ...Array.from({ length: 7 }, (_, i) => `rest/${i}.txt`)]
-    const row = (files, lists = []) =>
+    const row = (files, lists = [], resolves = []) =>
       JSON.stringify(
         sectionReads.rowOf(
           {
             files: new Set(files.map((f) => `/r/${f}`)),
+            resolves: new Set(resolves.map((f) => `/r/${f}`)),
             lists: new Set(lists.map((d) => path.join("/r", d))),
           },
           "/r",
@@ -3554,6 +3670,16 @@ export const sectionReadsSections = () => {
       ["part of one", row(lib.slice(1)), { files: lib.slice(1) }],
       ["a directory of one file", row(["one/only.txt"]), { files: ["one/only.txt"] }],
       ["what git does not track", row(["build/out", "../x", "top.txt"]), { files: ["top.txt"] }],
+      [
+        "files only resolved, less the opened one",
+        row(["top.txt"], [], ["top.txt", "lib/b.txt", "lib/a.txt", "build/out", "lib"]),
+        { files: ["top.txt"], resolves: ["lib/a.txt", "lib/b.txt"] },
+      ],
+      [
+        "a resolved file completes no directory",
+        row(lib.slice(1), [], lib),
+        { files: lib.slice(1), resolves: [lib[0]] },
+      ],
       [
         "listings",
         row(["top.txt"], ["one", "lib", "", "build", "../x"]),
@@ -4732,9 +4858,10 @@ export const workflowPermissionsSections = async () => {
     }
 
     // The `test` job's whole condition: quick passed or had nothing to run,
-    // `scope` gave the run a shard, and `moved` did not say that none is left.
+    // `scope` gave the run a shard, and `moved` made its list where one was asked
+    // for, and did not say that none is left.
     const testJobIf =
-      "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && needs.moved.outputs.shards != '[]' }}"
+      "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && needs.moved.outputs.shards != '[]' }}"
 
     /** What a pull request that modifies one file runs: `planTests`'s answer and the lanes that are on. */
     const planOf = (file, jobs = []) => {

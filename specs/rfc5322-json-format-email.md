@@ -114,7 +114,8 @@ domain is longer than 255.
 RFC 5321's limit on a path, 256 octets with its angle brackets, is not checked.
 
 isEmail MUST answer false when a domain that is no literal is not a host name of
-letters, digits and hyphens, as `isHostname` reads one.
+letters, digits and hyphens, as `isHostname` reads one but for its last label,
+which may be all digits.
 {: #R-HOST}
 
 isEmail MUST answer false when a domain literal holds none of these: an IPv4
@@ -390,6 +391,8 @@ joe@[tag:a\b]
 | MH-H-DIGIT-FIRST | `isEmail("joe@3com.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@3com.example"'` | a label that starts with a digit |
 | MH-H-DIGIT-LABEL | `isEmail("joe@411.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@411.example"'` | a label that is all digits |
 | MH-H-DIGIT-LAST | `isEmail("joe@example9")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@example9"'` | a label that ends with a digit |
+| MH-H-QUAD | `isEmail("joe@1.2.3.4")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@1.2.3.4"'` | a domain in the dotted-decimal form, which `isHostname` refuses |
+| MH-H-LAST-DIGIT | `isEmail("joe@a.1")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a.1"'` | a last label that is all digits, which `isHostname` refuses |
 | MH-H-HYPHEN | `isEmail("joe@a-b.c-d-e.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a-b.c-d-e.example"'` | hyphens inside labels |
 | MH-H-HYPHENS | `isEmail("joe@a---b.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a---b.example"'` | hyphens third and fourth, with one before them |
 | MH-H-HYPHENS-LATER | `isEmail("joe@abc--d.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@abc--d.example"'` | hyphens fourth and fifth |

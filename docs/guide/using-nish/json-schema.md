@@ -212,7 +212,9 @@ call `setAssertFormats(true)`. Then it checks the formats of
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
 and `idn-hostname` are two it does not know, so any string passes them.
 `hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
-`xn--` label, so they pass some names that IDNA refuses.
+`xn--` label, so they pass some names that IDNA refuses. `hostname` refuses a
+name whose last label is all digits, such as `1.2.3.4`, which an `email` may have as its
+domain.
 
 **`contentEncoding`, `contentMediaType` and `contentSchema` are annotations** in
 every draft: a string that is not the base64 or the JSON they promise is valid.
@@ -370,10 +372,10 @@ export const main = (): i32 => {
 
 It reads `schemas/order.yaml`, then each file that one refers to, and so on. A
 relative reference is looked for beside the file it is written in, or where that
-file's `$id` says. An absolute `file:` URI works too. For a reference with
-another scheme, such as `https:`, [add that document](#from-anywhere-else)
-yourself, by the URI the reference uses. Do so for a file that has such a URI as
-its `$id` too.
+file's `$id` says. An absolute `file:` URI works too. This loader fetches
+nothing: for a reference with another scheme, such as `https:`,
+[add that document](#from-anywhere-else) yourself, by the URI the reference
+uses. Do so for a file that has such a URI as its `$id` too.
 
 A file whose name ends in `.json` must hold JSON. Any other file is read as JSON
 if it is JSON, and as one YAML document if it is not. A `.json` file is refused
@@ -406,11 +408,90 @@ it, which the YAML reader brings. Paths use `/` and are UTF-8. A path on a
 Windows drive, such as `C:/schemas`, is refused: `setRoot` answers `false`, and
 `compileFile` an error.
 
+### From URLs
+
+`nish/json-schema-http` fetches the documents that a schema's `http` and `https`
+references name:
+
+<!-- nish:ok -->
+```ts
+import { SchemaCompiler } from "nish/json-schema";
+import { SchemaHttpLoader } from "nish/json-schema-http";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+export const main = (): i32 => {
+  const web = new SchemaHttpLoader(new SchemaCompiler());
+  web.allowedHosts = ["schemas.example.com"];
+  const order = new JsonDocument(new JsonLimits());
+  const root = order.parseText('{"$ref": "https://schemas.example.com/order.json"}');
+  const compiled = web.compile(order, root);
+  if (compiled.isErr()) {
+    console.log(compiled.error); // names the URL and what is wrong
+    return 1;
+  }
+  console.log("compiled");
+  return 0;
+};
+```
+
+It fetches `order.json`, then each document that one refers to, and so on. A
+relative reference is resolved against the URL its document was asked for at,
+even if that URL redirected, or against the `$id` in it. For a reference with
+another scheme,
+[add that document](#from-anywhere-else) yourself.
+
+**The loader is off until you turn it on.** Whoever writes a schema chooses the
+URLs in it, so they could make your program call a service beside it. These
+fields decide what it may fetch:
+
+- `allowedHosts` turns it on for the hosts in the list. `schemas.example.com` is
+  that host, and `.example.com` is `example.com` and every host under it. An
+  entry has no port, and a listed host is reached at any port.
+- `remote` turns it on for any host when the list is empty. Your program then
+  looks up every name a schema holds, so prefer the list for schemas that are
+  not your own.
+- `allowPrivateHosts` allows an address that is not public, such as `127.0.0.1`
+  or one on your own network. Without it such an address is refused, for a
+  listed host too. It does not turn the loader on.
+
+A redirect is followed, up to 5 for one document, and each is held to the same
+hosts and addresses. One from `https` to `http` is refused. The proxy that
+variables such as `HTTP_PROXY` name is not used.
+
+An `http` URL has no protection on its way: anyone on the path can change the
+schema. Use `https` where that matters.
+
+The answer must have the status 200. A URL whose path ends in `.json` must hold
+JSON. Any other is read as JSON if it is JSON, and as one YAML document if it is
+not. The server's `Content-Type` is not looked at. Each document is held to 64
+levels, 1,048,576 bytes in a string or a key, and 256 in a number.
+
+One `compile` fetches at most 64 documents and 16,777,216 bytes over all of
+them, and fetches nothing once 30 seconds have passed since it began. Set
+`web.maxFetches`, `web.maxBytes` and `web.timeoutMs` to change that; at 0 nothing
+is fetched. The documents may hold 262,144 values and `web.maxBytes` bytes of
+text between them, where each use of a YAML alias counts again. A host that has not been reached after 10 seconds is an error,
+whatever `timeoutMs` is. The thread waits while a document is fetched.
+
+A document that was fetched stays in the compiler and is not fetched again, so a
+later change to it is not seen. Make a new `SchemaCompiler` and loader to fetch
+it again.
+
+**Do not show an error to whoever wrote the schema.** It can name the private
+address a host has, or say which of your ports answer. It also holds the whole
+URL, so a password or a token in one ends up where you log the error.
+
+The loader needs the capability `net`.
+[`nish run --capabilities`](cli.md) also shows `clock`, `entropy`, `env`,
+`fs.read` and `unsafe` for a program that uses it, which the HTTP client and the
+YAML reader bring.
+
 ### From anywhere else
 
-When schemas are in a table, in your program's text or on a server, load them
-yourself. `compile` fails while something is missing, and `missing()` then lists
-the absolute URIs it needs. Give each to `addResource`, and compile again until
+When schemas are in a table or in your program's text, load them yourself.
+`compile` fails while something is missing, and `missing()` then lists the
+absolute URIs it needs. Give each to `addResource`, and compile again until
 nothing is missing:
 
 <!-- nish:ok -->

@@ -2208,6 +2208,28 @@ joe@[tag:a\b]
             <td align="left">a label that ends with a digit</td>
           </tr>
           <tr>
+            <td align="left">MH-H-QUAD</td>
+            <td align="left">
+              <tt>isEmail("joe@1.2.3.4")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-DOMAIN</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@1.2.3.4"'</tt></td>
+            <td align="left">a domain in the dotted-decimal form, which <tt>isHostname</tt> refuses</td>
+          </tr>
+          <tr>
+            <td align="left">MH-H-LAST-DIGIT</td>
+            <td align="left">
+              <tt>isEmail("joe@a.1")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-DOMAIN</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@a.1"'</tt></td>
+            <td align="left">a last label that is all digits, which <tt>isHostname</tt> refuses</td>
+          </tr>
+          <tr>
             <td align="left">MH-H-HYPHEN</td>
             <td align="left">
               <tt>isEmail("joe@a-b.c-d-e.example")</tt></td>
@@ -2880,38 +2902,39 @@ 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
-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
-7f8Aq9gPRUDWAAA=
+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
 
 -->
 

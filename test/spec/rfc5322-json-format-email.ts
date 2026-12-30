@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 0c30157717e82300258206e938f2d5e71456cc78b787d3d45a46bfd9ed57a947
+// vector-contract-sha256: afc78ccfdbb2abd599f3c700a4eae9cb60366c5d21aa4bbfc20727a0a6c6c0cc
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -1723,7 +1723,8 @@ const clause_M6_A_FULLWIDTH = (t: Suite): boolean => t.eqBool("[M6-A-FULLWIDTH] 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DOMAIN = (t: Suite): boolean => t.eqBool("[MH-H-DOMAIN] three labels (R-HOST)", isEmail("joe@www.example.com"), true);
 
@@ -1732,7 +1733,8 @@ const clause_MH_H_DOMAIN = (t: Suite): boolean => t.eqBool("[MH-H-DOMAIN] three 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_ONE = (t: Suite): boolean => t.eqBool("[MH-H-ONE] one label (R-HOST)", isEmail("joe@localhost"), true);
 
@@ -1741,7 +1743,8 @@ const clause_MH_H_ONE = (t: Suite): boolean => t.eqBool("[MH-H-ONE] one label (R
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_LETTER = (t: Suite): boolean => t.eqBool("[MH-H-LETTER] one letter (R-HOST)", isEmail("joe@a"), true);
 
@@ -1750,7 +1753,8 @@ const clause_MH_H_LETTER = (t: Suite): boolean => t.eqBool("[MH-H-LETTER] one le
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_UPPER = (t: Suite): boolean => t.eqBool("[MH-H-UPPER] upper case (R-HOST)", isEmail("joe@WWW.EXAMPLE.COM"), true);
 
@@ -1759,7 +1763,8 @@ const clause_MH_H_UPPER = (t: Suite): boolean => t.eqBool("[MH-H-UPPER] upper ca
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DIGIT_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-FIRST] a label that starts with a digit (R-HOST)", isEmail("joe@3com.example"), true);
 
@@ -1768,7 +1773,8 @@ const clause_MH_H_DIGIT_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-FIR
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DIGIT_LABEL = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-LABEL] a label that is all digits (R-HOST)", isEmail("joe@411.example"), true);
 
@@ -1777,16 +1783,38 @@ const clause_MH_H_DIGIT_LABEL = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-LAB
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-LAST] a label that ends with a digit (R-HOST)", isEmail("joe@example9"), true);
+
+/**
+ * a domain in the dotted-decimal form, which isHostname refuses
+ *
+ * R-HOST — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain that is no literal is not a host
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
+ */
+const clause_MH_H_QUAD = (t: Suite): boolean => t.eqBool("[MH-H-QUAD] a domain in the dotted-decimal form, which isHostname refuses (R-HOST)", isEmail("joe@1.2.3.4"), true);
+
+/**
+ * a last label that is all digits, which isHostname refuses
+ *
+ * R-HOST — rfc5322-json-format-email §5, MUST:
+ *   isEmail MUST answer false when a domain that is no literal is not a host
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
+ */
+const clause_MH_H_LAST_DIGIT = (t: Suite): boolean => t.eqBool("[MH-H-LAST-DIGIT] a last label that is all digits, which isHostname refuses (R-HOST)", isEmail("joe@a.1"), true);
 
 /**
  * hyphens inside labels
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN] hyphens inside labels (R-HOST)", isEmail("joe@a-b.c-d-e.example"), true);
 
@@ -1795,7 +1823,8 @@ const clause_MH_H_HYPHEN = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN] hyphen
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyphens third and fourth, with one before them (R-HOST)", isEmail("joe@a---b.example"), false);
 
@@ -1804,7 +1833,8 @@ const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyph
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHENS_LATER = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS-LATER] hyphens fourth and fifth (R-HOST)", isEmail("joe@abc--d.example"), true);
 
@@ -1813,7 +1843,8 @@ const clause_MH_H_HYPHENS_LATER = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_THIRD = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-THIRD] a hyphen third alone (R-HOST)", isEmail("joe@ab-c.example"), true);
 
@@ -1822,7 +1853,8 @@ const clause_MH_H_HYPHEN_THIRD = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-T
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_FOURTH = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-FOURTH] a hyphen fourth alone (R-HOST)", isEmail("joe@abc-d.example"), true);
 
@@ -1831,7 +1863,8 @@ const clause_MH_H_HYPHEN_FOURTH = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_63 = (t: Suite): boolean => t.eqBool("[MH-H-63] a label of 63 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"), true);
 
@@ -1840,7 +1873,8 @@ const clause_MH_H_63 = (t: Suite): boolean => t.eqBool("[MH-H-63] a label of 63 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_63_ONE = (t: Suite): boolean => t.eqBool("[MH-H-63-ONE] a name of one label, of 63 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), true);
 
@@ -1849,7 +1883,8 @@ const clause_MH_H_63_ONE = (t: Suite): boolean => t.eqBool("[MH-H-63-ONE] a name
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_64 = (t: Suite): boolean => t.eqBool("[MH-H-64] a label of 64 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"), false);
 
@@ -1858,7 +1893,8 @@ const clause_MH_H_64 = (t: Suite): boolean => t.eqBool("[MH-H-64] a label of 64 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_64_LAST = (t: Suite): boolean => t.eqBool("[MH-H-64-LAST] a last label of 64 characters (R-HOST)", isEmail("joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), false);
 
@@ -1867,7 +1903,8 @@ const clause_MH_H_64_LAST = (t: Suite): boolean => t.eqBool("[MH-H-64-LAST] a la
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_253 = (t: Suite): boolean => t.eqBool("[MH-H-253] a name of 253 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), true);
 
@@ -1876,7 +1913,8 @@ const clause_MH_H_253 = (t: Suite): boolean => t.eqBool("[MH-H-253] a name of 25
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_254 = (t: Suite): boolean => t.eqBool("[MH-H-254] a name of 254 characters (R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), false);
 
@@ -1885,7 +1923,8 @@ const clause_MH_H_254 = (t: Suite): boolean => t.eqBool("[MH-H-254] a name of 25
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DOT = (t: Suite): boolean => t.eqBool("[MH-H-DOT] a dot (R-HOST)", isEmail("joe@."), false);
 
@@ -1894,7 +1933,8 @@ const clause_MH_H_DOT = (t: Suite): boolean => t.eqBool("[MH-H-DOT] a dot (R-HOS
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DOT_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-DOT-FIRST] an empty first label (R-HOST)", isEmail("joe@.example"), false);
 
@@ -1903,7 +1943,8 @@ const clause_MH_H_DOT_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-DOT-FIRST] 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DOT_LAST = (t: Suite): boolean => t.eqBool("[MH-H-DOT-LAST] a dot after the last label, which the root's name has (R-HOST)", isEmail("joe@example."), false);
 
@@ -1912,7 +1953,8 @@ const clause_MH_H_DOT_LAST = (t: Suite): boolean => t.eqBool("[MH-H-DOT-LAST] a 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_DOT_TWICE = (t: Suite): boolean => t.eqBool("[MH-H-DOT-TWICE] an empty label (R-HOST)", isEmail("joe@a..example"), false);
 
@@ -1921,7 +1963,8 @@ const clause_MH_H_DOT_TWICE = (t: Suite): boolean => t.eqBool("[MH-H-DOT-TWICE] 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-FIRST] a hyphen first (R-HOST)", isEmail("joe@-a.example"), false);
 
@@ -1930,7 +1973,8 @@ const clause_MH_H_HYPHEN_FIRST = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-F
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_LAST = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-LAST] a hyphen last (R-HOST)", isEmail("joe@a-.example"), false);
 
@@ -1939,7 +1983,8 @@ const clause_MH_H_HYPHEN_LAST = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-LA
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_END = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-END] a hyphen last in the name (R-HOST)", isEmail("joe@example.a-"), false);
 
@@ -1948,7 +1993,8 @@ const clause_MH_H_HYPHEN_END = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-END
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_HYPHEN_TOP = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-TOP] a hyphen first in the last label (R-HOST)", isEmail("joe@example.-a"), false);
 
@@ -1957,7 +2003,8 @@ const clause_MH_H_HYPHEN_TOP = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN-TOP
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_UNDERSCORE = (t: Suite): boolean => t.eqBool("[MH-H-UNDERSCORE] an underscore (R-HOST)", isEmail("joe@a_b.example"), false);
 
@@ -1966,7 +2013,8 @@ const clause_MH_H_UNDERSCORE = (t: Suite): boolean => t.eqBool("[MH-H-UNDERSCORE
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_SPACE = (t: Suite): boolean => t.eqBool("[MH-H-SPACE] a space (R-HOST)", isEmail("joe@a b.example"), false);
 
@@ -1975,7 +2023,8 @@ const clause_MH_H_SPACE = (t: Suite): boolean => t.eqBool("[MH-H-SPACE] a space 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_PORT = (t: Suite): boolean => t.eqBool("[MH-H-PORT] a port (R-HOST)", isEmail("joe@example:80"), false);
 
@@ -1984,7 +2033,8 @@ const clause_MH_H_PORT = (t: Suite): boolean => t.eqBool("[MH-H-PORT] a port (R-
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_SLASH = (t: Suite): boolean => t.eqBool("[MH-H-SLASH] the character before 0 (R-HOST)", isEmail("joe@a/b.example"), false);
 
@@ -1993,7 +2043,8 @@ const clause_MH_H_SLASH = (t: Suite): boolean => t.eqBool("[MH-H-SLASH] the char
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_BRACE = (t: Suite): boolean => t.eqBool("[MH-H-BRACE] the character after z (R-HOST)", isEmail("joe@a{b.example"), false);
 
@@ -2002,7 +2053,8 @@ const clause_MH_H_BRACE = (t: Suite): boolean => t.eqBool("[MH-H-BRACE] the char
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_COMMA = (t: Suite): boolean => t.eqBool("[MH-H-COMMA] a comma (R-HOST)", isEmail("joe@a,b.example"), false);
 
@@ -2011,7 +2063,8 @@ const clause_MH_H_COMMA = (t: Suite): boolean => t.eqBool("[MH-H-COMMA] a comma 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_UMLAUT = (t: Suite): boolean => t.eqBool("[MH-H-UMLAUT] a letter outside ASCII (R-HOST)", isEmail("joe@bücher.example"), false);
 
@@ -2020,7 +2073,8 @@ const clause_MH_H_UMLAUT = (t: Suite): boolean => t.eqBool("[MH-H-UMLAUT] a lett
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN = (t: Suite): boolean => t.eqBool("[MH-H-XN] a label with the xn-- prefix (R-HOST)", isEmail("joe@xn--9n2bp8q.example"), true);
 
@@ -2029,7 +2083,8 @@ const clause_MH_H_XN = (t: Suite): boolean => t.eqBool("[MH-H-XN] a label with t
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_UPPER = (t: Suite): boolean => t.eqBool("[MH-H-XN-UPPER] the same in upper case (R-HOST)", isEmail("joe@XN--9N2BP8Q.example"), true);
 
@@ -2038,7 +2093,8 @@ const clause_MH_H_XN_UPPER = (t: Suite): boolean => t.eqBool("[MH-H-XN-UPPER] th
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_MIXED = (t: Suite): boolean => t.eqBool("[MH-H-XN-MIXED] the prefix in mixed case (R-HOST)", isEmail("joe@xN--bcher-kva.example"), true);
 
@@ -2047,7 +2103,8 @@ const clause_MH_H_XN_MIXED = (t: Suite): boolean => t.eqBool("[MH-H-XN-MIXED] th
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_TWO = (t: Suite): boolean => t.eqBool("[MH-H-XN-TWO] two characters after the last hyphen (R-HOST)", isEmail("joe@xn--a-ab.example"), true);
 
@@ -2056,7 +2113,8 @@ const clause_MH_H_XN_TWO = (t: Suite): boolean => t.eqBool("[MH-H-XN-TWO] two ch
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_ONE = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE] one character after the last hyphen (R-HOST)", isEmail("joe@xn--ab-a.example"), false);
 
@@ -2065,7 +2123,8 @@ const clause_MH_H_XN_ONE = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE] one ch
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE-ONLY] the prefix and one character (R-HOST)", isEmail("joe@xn--a.example"), false);
 
@@ -2074,7 +2133,8 @@ const clause_MH_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE-ON
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_SHORT = (t: Suite): boolean => t.eqBool("[MH-H-XN-SHORT] the prefix and two characters (R-HOST)", isEmail("joe@xn--ab.example"), true);
 
@@ -2083,7 +2143,8 @@ const clause_MH_H_XN_SHORT = (t: Suite): boolean => t.eqBool("[MH-H-XN-SHORT] th
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XN_BARE = (t: Suite): boolean => t.eqBool("[MH-H-XN-BARE] the prefix alone, which ends in a hyphen (R-HOST)", isEmail("joe@xn--.example"), false);
 
@@ -2092,7 +2153,8 @@ const clause_MH_H_XN_BARE = (t: Suite): boolean => t.eqBool("[MH-H-XN-BARE] the 
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserved label (R-HOST)", isEmail("joe@ab--cd.example"), false);
 
@@ -2101,7 +2163,8 @@ const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserv
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved label with the right first letter (R-HOST)", isEmail("joe@xm--cd.example"), false);
 
@@ -2110,7 +2173,8 @@ const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved lab
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved label with the right second letter (R-HOST)", isEmail("joe@yn--cd.example"), false);
 
@@ -2119,7 +2183,8 @@ const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved lab
  *
  * R-HOST — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a domain that is no literal is not a host
- *   name of letters, digits and hyphens, as isHostname reads one.
+ *   name of letters, digits and hyphens, as isHostname reads one but for its
+ *   last label, which may be all digits.
  */
 const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVED-LAST] a reserved last label (R-HOST)", isEmail("joe@example.ab--cd"), false);
 
@@ -3728,6 +3793,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_DIGIT_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_DIGIT_LABEL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_DIGIT_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_QUAD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_LAST_DIGIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHENS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHENS_LATER(t) ? "1" : "0"}`;

@@ -6,12 +6,12 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 1c9e8355552f1b73ebb934470b8652e28681a991ddbdb44f68e1f9f0479a6b0d
+// vector-contract-sha256: ee3c4bd07d21bd5a414036ec9634d17b8939c33d9e58305ec9a42ed31e8e3b71
 
 import { Suite } from "nish/testing";
-import { pbkdf2HmacSha256 } from "nish/crypto/hmac";
+import { hmacSha256, pbkdf2HmacSha256 } from "nish/crypto/hmac";
 import { Secret, expose, secret, wipe } from "nish:secret";
-import { wrappingAdd } from "nish:unsafe";
+import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
 const hexOf = (bytes: u8[]): string => {
@@ -75,6 +75,17 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
 
 const isNullBytes = (b: u8[] | null): boolean => b === null;
 
+const concatBytes = (a: u8[], b: u8[]): u8[] => {
+  const out: u8[] = [];
+  for (const x of a) {
+    out.push(x);
+  }
+  for (const x of b) {
+    out.push(x);
+  }
+  return out;
+};
+
 /** `b[from, to)`, both ends clamped into the array. */
 const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   const n: i32 = toI32(b.length);
@@ -96,6 +107,51 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   for (let i: i32 = lo; i < hi; i += 1) {
     if (i >= 0 && i < b.length) {
       out.push(b[i]);
+    }
+  }
+  return out;
+};
+
+/**
+ * `a` and `b` combined byte by byte (k 0: xor, 1: and, 2: or), as long as
+ * the longer: the shorter reads as zeros past its end.
+ */
+const bitwiseBytes = (a: u8[], b: u8[], k: i32): u8[] => {
+  const na: i32 = toI32(a.length);
+  const nb: i32 = toI32(b.length);
+  let n: i32 = na;
+  if (nb > n) {
+    n = nb;
+  }
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < n; i += 1) {
+    let x: i32 = 0;
+    if (i < na && i < a.length) {
+      x = toI32(a[i]);
+    }
+    let y: i32 = 0;
+    if (i < nb && i < b.length) {
+      y = toI32(b[i]);
+    }
+    let z: i32 = x ^ y;
+    if (k === 1) {
+      z = x & y;
+    }
+    if (k === 2) {
+      z = x | y;
+    }
+    out.push(toU8(z));
+  }
+  return out;
+};
+
+/** The low `w` bytes of `n`'s bits, little-endian, or big-endian when `be`. */
+const intBytes = (n: u64, w: i32, be: boolean): u8[] => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < w; i += 1) {
+    const k: i32 = be ? w - 1 - i : i;
+    if (k >= 0 && k < 8) {
+      out.push(toU8(n >> toU64(k * 8)));
     }
   }
   return out;
@@ -170,11 +226,43 @@ const clause_PBKDF2_1 = (t: Suite): boolean => t.eqStr("[PBKDF2-1] RFC 7914 §11
 const clause_PBKDF2_2 = (t: Suite): boolean => t.eqStr("[PBKDF2-2] RFC 7914 §11: 80,000 iterations, a 64-byte key (R-PBKDF2, R-ASCII)", hexOrNull(plain_pbkdf2HmacSha256(unhex("50617373776f7264"), unhex("4e61436c"), 80000, 64)), "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d");
 
 /**
+ * a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is
+ *
+ * R-PBKDF2 — RFC 7914 §11, DEFINITION:
+ *   The test vectors below can be used to verify the PBKDF2-HMAC-SHA-256
+ *   [RFC2898] function.
+ *
+ * R-BLOCK — RFC 8018 §5.2, DEFINITION:
+ *   the function F is defined as the exclusive-or sum of the first c
+ *   iterates of the underlying pseudorandom function PRF applied to the
+ *   password P and the concatenation of the salt S and the block index i
+ */
+const clause_PBKDF2_PW_64 = (t: Suite): boolean => t.eqStr("[PBKDF2-PW-64] a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is (R-PBKDF2, R-BLOCK)", hexOrNull(plain_pbkdf2HmacSha256(unhex("6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b"), unhex("73616c74"), 2, 32)), "a858736c1761ff7ff75351b00e8314761c199f7cc28eea967495340c34228e87");
+
+/**
+ * a password one byte longer than the block, which HMAC hashes first
+ *
+ * R-PBKDF2 — RFC 7914 §11, DEFINITION:
+ *   The test vectors below can be used to verify the PBKDF2-HMAC-SHA-256
+ *   [RFC2898] function.
+ *
+ * R-BLOCK — RFC 8018 §5.2, DEFINITION:
+ *   the function F is defined as the exclusive-or sum of the first c
+ *   iterates of the underlying pseudorandom function PRF applied to the
+ *   password P and the concatenation of the salt S and the block index i
+ */
+const clause_PBKDF2_PW_65 = (t: Suite): boolean => t.eqStr("[PBKDF2-PW-65] a password one byte longer than the block, which HMAC hashes first (R-PBKDF2, R-BLOCK)", hexOrNull(plain_pbkdf2HmacSha256(unhex("6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b"), unhex("73616c74"), 2, 32)), "ddff3f4befbd87f443c0d32abcea246f26aa533be46caa8829e6dba1e8566728");
+
+/**
  * dkLen bytes, a prefix of every longer key
  *
  * R-PBKDF2 — RFC 7914 §11, DEFINITION:
  *   The test vectors below can be used to verify the PBKDF2-HMAC-SHA-256
  *   [RFC2898] function.
+ *
+ * R-CONCAT — RFC 8018 §5.2, DEFINITION:
+ *   Concatenate the blocks and extract the first dkLen octets to produce a
+ *   derived key DK
  */
 const clause_P_PREFIX = (t: Suite): boolean => {
   const table_pw: string[] = [
@@ -267,10 +355,116 @@ const clause_P_PREFIX = (t: Suite): boolean => {
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-PREFIX] dkLen bytes, a prefix of every longer key (R-PBKDF2)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}, a = ${v_a}, b = ${v_b}): ${why}`);
+      return t.fail("[P-PREFIX] dkLen bytes, a prefix of every longer key (R-PBKDF2, R-CONCAT)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}, a = ${v_a}, b = ${v_b}): ${why}`);
     }
   }
-  return t.pass("[P-PREFIX] dkLen bytes, a prefix of every longer key (R-PBKDF2) — 32 samples");
+  return t.pass("[P-PREFIX] dkLen bytes, a prefix of every longer key (R-PBKDF2, R-CONCAT) — 32 samples");
+};
+
+/**
+ * U_1 xor U_2 xor U_3, for blocks 1 and 2
+ *
+ * R-BLOCK — RFC 8018 §5.2, DEFINITION:
+ *   the function F is defined as the exclusive-or sum of the first c
+ *   iterates of the underlying pseudorandom function PRF applied to the
+ *   password P and the concatenation of the salt S and the block index i
+ *
+ * R-CONCAT — RFC 8018 §5.2, DEFINITION:
+ *   Concatenate the blocks and extract the first dkLen octets to produce a
+ *   derived key DK
+ */
+const clause_P_BLOCK = (t: Suite): boolean => {
+  const table_pw: string[] = [
+    "86066b3d404f2f2379f7076585fb",
+    "",
+    "fc",
+    "ef338061d2ff5e205dfb7adf55bf2743562849c847464d907c87c02d4a9c32a2bc98e980639a02f13cf3a72186c9cd4c1aa2eea578d043a582aa48b28fef88ba3b5d28fdda74a433b4bc2b73fa9a9c",
+    "b037e0c8c4c0c49ca2f04bc5090b3a46729a5b6144de84be639edb3c5892ebc3a5dd56fd29644bc2613c7da814cbb8d4eae67debce0025a94201e056c9fc79fc9cb0477dd3296d97bc6e174e4b79b237",
+    "773b8c8f9330492ec380079f8ec1b2e9b886a7e17a7a019fb892a869f8a5fb2915d5cf36875a6ed7c0ad31f388bf0e35a5fcc3ce1100610dbdaf8880c6dd185e116a8d70d4b4203c1ac8",
+    "4a8b8f48c8b3944a36bcb9b3",
+    "cdaa5552291926f6ed2e283d3c13a4039248641b4791d8f8d4f34ca59d3b5aa0b465e960ceb4dd0818dad2027b",
+    "0de79e745ae0bd8b5e296f5c66f709ea926b3f3ae736f1fceb5b16b94d58c70e72980c7e522ec3cc2caa035239eda927fa1aab570a098edda755a68817bd5e1ed273ccb54798b09d37ec7527a34a",
+    "",
+    "60346c576484e93bacd2287390165b6bb93f2b9e35aaab3e209d9297d8d71b019a8cfdb885e0e1f9f58fb5bfc1aaa348a1398c54ad07dd7846e8c337662e0e769ca911bdbf87823ca8009800cb549c",
+    "106193a6",
+    "a78363983bac30f9f5f7e2aaea1b31285cc8bd47759ff2076c6e6f5d12482a8d6a9eea7548887be7a49c93cfb4c2fad4c753c92bf937f4a391b73f343a4b182c9290566e",
+    "e5dcc8a7f22b71b87f66b7",
+    "869680b266e8f27ba3e9dc9c101b4336966384b02953dcd342a6130e6fa935390a1a5235603d72413c4c75bdf74206ebb78450292108b7883ffdefe585b86120b811356439b18dc8e3",
+    "bf168e95b520a2f028dd5e9e0656ab24b7d1c18813dc1ae726a25f9814999503aa",
+    "6b74f1",
+    "8181769dca0733062b097fcd2f1051264c9f26d9ac19b4f30dae0f54d7a3a5e7b3c934321a0395a3af88a1",
+    "4e5bf20f4dc09be60b52f2ec05",
+    "230de89bd8ba33",
+    "76091e9b7f5bc49aff85b8b936472a92921352e75369568b0a0fd756c655f8e5d95791567623f4",
+    "386abd48f112e170ec8a",
+    "a996f78182e2959bd53b7eb88e348dd6",
+    "3ea17c52e8ca5bbb651196e0fe559e4d3f6425b1595eefbf6329de677c",
+    "ed1cf18911d0d5a571d0ba53fff1f5dab36ab766c58087051f864c2c30aae47ffc5fc2ae69f04146f16fb2bfc3",
+    "3770610f24116e",
+    "aa03a631ea96ded932db5a28fd865787e3d58a6544ef740d71e47a3ec6027a130eb188d5d862fc0d32d96a023af41e93252dbf53ae60a61e7578665d26eb1d6e6c1cb2af322f",
+    "a76c1b7fef6047817a62e98d0675ac7c8bb7b4ed663b1fd8bf36c32add4789c83a7bba0a68304225aa69623ce82505a3ce4de505a22054b219748bd6b039d36283b8eb65d220816de6c0",
+    "30e5c455fc92cde7514b7eec5c2ca362d9b67cd1d120b9f9bb75f6ad3d8654e15fc6ae5c2fd64c807d77c058059cca89826e08113b8f3dd7566bac5912e0461968d5415ebd506d127af744",
+    "890df3bbd3aac62a4d2912d912d2657fb8824f64740ba42a2a1d762d2ce23a6f07bdb35b1fd364b6e19d34ae63830591c08b851842b88a9aee9d0a5b1bc062a2d1968195",
+    "79f5",
+    "50116103222e193a80a689555eb6106d004cfa5fc420ef1d0a",
+  ];
+  const table_salt: string[] = [
+    "89843ba9dd416819c7240afb94c32e149cc11554955b75e1736d775e061215e2a95a75466bb9db63b9a420c68f0f2d56e60fa9c96666f1c278746c4caab4f8d3fc8b0f0a",
+    "e19b05a82e7da0a76c96713fc709a4025dcb540b273d",
+    "fa4e0c8f725306af",
+    "2888e47722f8512ffa2207bb084770397ba22efdc59fe0629b74cc7f53cc523d031fc9",
+    "fcaea6f18a63fa59c162a4bc0c0990916b0ae710a4a8569067dd4be318e2c1698169cd55832c198060afd2322ff02ab581ea6878cec3b1d25c8addd3e5",
+    "",
+    "cb",
+    "57a8a3c8fdc9c9d89c40cf8bde59f77eb420fc0ba89e9f20d47acc2a806c2c2a95ab1ca94d86a520024e48b2834719ea5004ee9b5462306fd2df06c13a5aee76514c2ad2925ff0fec6f35c2ec33689",
+    "84ad9458aa198e98587f84ca0fdbb8649a66cfc50811622f190ca97dc50435c9498efaec047d6afc4bfbcd401ed3039b005dde25c577a01c691e3fffff21ff4f25e365ac94ff58e66ddf80702c17fdfa",
+    "e078dd070664ab803ce9b7896f722a",
+    "4eac2e5fa798ad4837770d42db8e5964133321597459cc2144839571d986ab374cabac0e04a9fd90db54d51540184a9afd80741e29974a8e1eec7878deb67d27e4c35fafb0",
+    "f4052fe467b395093273",
+    "32852b76ea8e0d0b",
+    "d6849d03bd2d0d7b8497a32043046b1c423678c3a785fbf5adbf0401244d76936d8ee84c295fb64882110b42f8a3fd2445563bc34c155961636a9990276907763b31be1c",
+    "d86154587d09288e22b85570f26841c8cf80a487830d1568e3e6bdabcf1078c1db1b5f910118a8a386acbecf645c2c21629a8d723de3880f2d1eecbd",
+    "d78638dc33742a461854048798337bdfa0a3462acc3257a4abf60963b307766d74c3",
+    "94d521929cb36f57b44d8a9fefd46c5e2f0276790a65c975bd364040bff56cce95c2aa810bef51c421104185c64ca5c14247887d65127b766a4929b52d86628dbd5fcd69fe7be29abe0e",
+    "6992476a2cc0b37411ca0aa29462691af2a21968e7be6d2bcb7709925459e23b7152592a836df21638dd7845ff6e2d8f8bf1dd76a796ffec8d75a3cbc3f1259c32d62ba2",
+    "f8ebdaad4ac3b0fcf823251a13",
+    "c236",
+    "a6f585bbc45a06a71aaec073bcda27d46312404e0f7f072269a0b7d29b97d16c9a1766218a8b04aacf325a1299e59e66a6decdb241a826ddf225dfa81e903e10d74c1c8530587a2e",
+    "57e9723e27c044cc6b5c56d45db75a9eac5be27f56f9be",
+    "f06eb7995f0f234db88f596dc0d5e5b3",
+    "35abb15e10068244ea320804b31a40f2ceb8ca3b9090c41fcc6bd4b9138eb275e5015a8948c6e7a7e91ff84b052119d42f97ac5858dc536b132bee8c",
+    "1fee9140d9f0e03bc23cac9eb60c304bc0b7cc2fd22b73978bb426d6c54ec23e40b72342e109843e0b554cc69084cc84bb6b8e054f2814f8ff6667655be8dc618a345456f2531b46",
+    "cf993ff9ea3e51",
+    "70594a2ec76dfc5f318a770198d82865a9080d8407a23c19fc75c93263310a",
+    "2c4a882b03d61815254c7b74af1363ce6a785f764306f2de37122eeba7d05a5b1182db72084b6549877a8d73bdd417c0586b6649c1b8002d4b650df43fb31b1030d2dfe1724e247d3b",
+    "d9bc0d3db65bc9167e103fe6d5b38dc82866946ee279cae2b9d6e1224be59e1b075f2238e8a2acf0fc925f394c4b762d771341ee8421be6c902dab76695e9e",
+    "be65a4b1bb91116d06234b825c178b4c870477982957041035fb24d287df8940930f1e9681075163cecc67f4b8a3c66d5c7b818fd5eca9aae1f4f61ec770ae55d57df7",
+    "ac235734",
+    "746a67a5f1d6f08cf9",
+  ];
+  const table_i: i32[] = [2, 1, 1, 2, 2, 2, 2, 1, 2, 1, 2, 2, 2, 2, 2, 1, 2, 1, 2, 2, 2, 2, 1, 1, 2, 2, 1, 2, 1, 1, 2, 1];
+  for (let i: i32 = 0; i < 32 && i < table_pw.length && i < table_salt.length && i < table_i.length; i += 1) {
+    const r_pw: string = table_pw[i];
+    const r_salt: string = table_salt[i];
+    const r_i: i32 = table_i[i];
+    const v_pw: u8[] = unhex(r_pw);
+    const v_salt: u8[] = unhex(r_salt);
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const v_u1: u8[] = hmacSha256(v_pw, concatBytes(v_salt, intBytes(toU64(v_i), 4, true)));
+    const v_u2: u8[] = hmacSha256(v_pw, v_u1);
+    const v_u3: u8[] = hmacSha256(v_pw, v_u2);
+    const v_at: i32 = wrappingMul(wrappingSub(v_i, 1), 32);
+    const holds: boolean = (bytesEq(sliceBytes(u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, 1, 64)), v_at, wrappingAdd(v_at, 32)), v_u1) && bytesEq(sliceBytes(u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, 2, 64)), v_at, wrappingAdd(v_at, 32)), bitwiseBytes(v_u1, v_u2, 0)) && bytesEq(sliceBytes(u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, 3, 64)), v_at, wrappingAdd(v_at, 32)), bitwiseBytes(bitwiseBytes(v_u1, v_u2, 0), v_u3, 0)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-BLOCK] U_1 xor U_2 xor U_3, for blocks 1 and 2 (R-BLOCK, R-CONCAT)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-BLOCK] U_1 xor U_2 xor U_3, for blocks 1 and 2 (R-BLOCK, R-CONCAT) — 32 samples");
 };
 
 /**
@@ -405,7 +599,10 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_PBKDF2_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PBKDF2_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PBKDF2_PW_64(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PBKDF2_PW_65(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PREFIX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_BLOCK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_REFUSE(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
