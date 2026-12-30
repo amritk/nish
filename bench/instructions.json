@@ -71,7 +71,7 @@
     "std-synth": { "n": 60, "instructions": 110069992 },
     "sound-foley": { "n": 60, "instructions": 800945799, "commit": "9488c425", "valgrind": "valgrind-3.22.0" },
     "sound-guns": { "n": 9, "instructions": 639889098, "commit": "0d969b60b", "valgrind": "valgrind-3.22.0" },
-    "sound-ambience": { "n": 375, "instructions": 55186102, "commit": "ecc36c535", "valgrind": "valgrind-3.22.0" },
+    "sound-ambience": { "n": 375, "instructions": 55519667, "commit": "a1287ab16", "valgrind": "valgrind-3.22.0" },
     "sound-parts": { "n": 2000, "instructions": 193026169, "commit": "eb24601aa", "valgrind": "valgrind-3.22.0" },
     "sound-mixer": { "n": 200, "instructions": 154942591, "commit": "f262a84e", "valgrind": "valgrind-3.22.0" },
     "sound-room": { "n": 200, "instructions": 189073372, "commit": "700b2cd94", "valgrind": "valgrind-3.22.0" },
