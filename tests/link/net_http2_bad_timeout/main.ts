@@ -1,18 +1,27 @@
-// A connection's timeouts are the program's, fixed at start-up, so one of no
-// time at all would end every connection before its client could answer: the
-// program's mistake, which panics when the connection is made — here a
-// settingsTimeout of 0 ms. It panics, on stderr, with
-//
-//     Http2Connection: settingsTimeout of 0, outside 1 to 2147483647
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
-import { Http2Config, Http2Connection } from "nish/net/http2";
+// A `settingsTimeout` of 0 ms would end every connection before its client
+// could answer, so it makes a refused connection.
+import { H2_ERROR, H2_NEED_MORE, Http2Config, Http2Connection } from "nish/net/http2";
+import { httpFieldBytes } from "nish/net/http-fields";
+
+/** What a connection says for itself: why it is refused, the last event, its error code and what it holds. */
+const report = (what: string, conn: Http2Connection): void => {
+  const event = conn.next();
+  const word = event === H2_ERROR ? "H2_ERROR" : event === H2_NEED_MORE ? "H2_NEED_MORE" : "another event";
+  console.log(`${what}: [${conn.whyRefused()}] next ${word}, error ${conn.errorCode}, output ${conn.outputEnd}, streams ${conn.streams.length}`);
+};
 
 export const main = (): i32 => {
+  const preface = httpFieldBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+  const good = new Http2Connection(new Http2Config());
+  console.log(`the defaults make a connection: [${good.whyRefused()}] wants to write ${good.wantsWrite()}`);
+
   const config = new Http2Config();
-  console.log(`the default timeouts make a connection: ${new Http2Connection(config).wantsWrite()}`);
   config.settingsTimeout = 0;
-  console.log(`unreachable: ${new Http2Connection(config).outputEnd}`);
+  const bad = new Http2Connection(config);
+  report("made", bad);
+  console.log(`takes ${bad.feed(preface, 0, 24)} bytes, room ${bad.inputTail()}, wants to write ${bad.wantsWrite()}, done ${bad.isDone()}`);
+  report("fed", bad);
+  bad.restart();
+  report("restarted", bad);
   return 0;
 };

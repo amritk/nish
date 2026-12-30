@@ -40,6 +40,7 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { dateNewRefused, isBoundDate } from "../features/compat/date"
 import { checkResultMethod, checkResultProperty } from "./result"
+import { tagsPointer } from "./c-layout"
 import { CheckContext } from "./context"
 import { ErrorKind, errorTagMessage } from "../features/failure/failure"
 import { Edit } from "../diagnostics/diagnostics"
@@ -1156,7 +1157,7 @@ const checkSpreadSource = (
   let embedded: FieldInfo | null = null
   if (source.layout) {
     for (const field of source.fields) {
-      if (field.nested !== null || field.cLength >= 0) {
+      if (field.nested !== null || field.cLength >= 0 || field.tagged.length > 0) {
         embedded = field
         break
       }
@@ -1164,6 +1165,10 @@ const checkSpreadSource = (
   }
   if (embedded !== null) {
     const head = `Spread of \`${ctx.table.typeName(got)}\` into \`${ctx.table.typeName(info.type)}\`: field \`${embedded.name}\``
+    if (embedded.tagged.length > 0) {
+      ctx.error(value, `${head} is a C union, which a spread cannot copy, so assign the union by name`)
+      return null
+    }
     ctx.error(
       value,
       embedded.cLength >= 0
@@ -1507,6 +1512,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     return ctx.errorType(
       target,
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
+    )
+  }
+  if (tagsPointer(ctx.table, info, field)) {
+    // WP99 S6: storing another tag would read a member's integer bytes as a pointer.
+    return ctx.errorType(
+      target,
+      `Cannot assign to \`${ctx.textOf(target)}\`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag`
     )
   }
   if (field.errorClass !== null) {

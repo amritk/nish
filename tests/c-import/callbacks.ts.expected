@@ -11,6 +11,11 @@ declare class cb_point {
   a: i32
 }
 
+declare class cb_either {
+  a: CAt<i32, 0>
+  b: CAt<f32, 0>
+}
+
 export declare function cb_qsort(base: CPtr | null, count: u64, size: u64, compare: (arg0: CPtr | null, arg1: CPtr | null) => i32): void
 declare function cb_exec(db: CPtr, sql: string, callback: (arg0: CPtr | null, arg1: i32, arg2: CPtr | null, arg3: CPtr | null) => i32, ctx: CPtr | null, errmsg: OutPtr): i32
 export declare function cb_sink_n(n: i32): void
@@ -33,7 +38,6 @@ export declare function cb_array(f: (arg0: CPtr | null, arg1: i32) => i32): i32
 
 /* Not bound:
  *   struct cb_db: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
- *   union cb_either: a union, which has no Nish type
  *   cb_struct: parameter `f` is a callback that takes a struct by value
  *   cb_union: parameter `f` is a callback that takes a union by value
  *   cb_returns_struct: parameter `f` is a callback that returns a struct by value

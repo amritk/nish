@@ -162,8 +162,8 @@ interface RouterSpan {
 
 /**
  * What a `Router` holds and refuses past. Each field has a default a server
- * can use as it is; the constructor panics on a value no table could work with, and
- * `routerChecked` refuses one.
+ * can use as it is; a table made with a value no table could work with takes no route
+ * and names it in `whyRefused`, and `routerChecked` answers it as an `Err`.
  */
 export class RouterLimits {
   /** The longest pattern, in bytes (1 to 65536). */
@@ -321,27 +321,28 @@ export class Router {
   private foundCount: i32 = 0
   /** During a match: whether a route of another method ended at the path's end. */
   private otherMethod: boolean = false
-  /**
-   * Set by `enter` on a range outside its array, and cleared by the `match`
-   * that reads it: only then does `match` test the ranges again, to panic.
-   * One left set by `tryMatch` costs the next `match` that answers
-   * `ROUTER_NOT_FOUND` a test that passes.
-   */
-  private outside: boolean = false
   /** The nodes the last `match` visited: never more than `nodeCount()`, which the tests pin, and none when the exact-path table answered. */
   private visited: i32 = 0
 
+  /** Why the limits were refused, or "": what `whyRefused` answers. */
+  private fault: string = ""
+
   /**
-   * An empty table. Panics, naming the field, on a limit outside the range `RouterLimits` gives it.
+   * An empty table. With a limit outside the range `RouterLimits` gives it
+   * the table is refused: `whyRefused` names the field, `add` answers
+   * `ROUTER_FULL` for every pattern it could otherwise take, and `match`
+   * finds no route.
    * @param limits the caps, copied out here, so changing them later has no effect on this table
    */
   constructor(limits: RouterLimits) {
-    routerCheckLimits(limits)
-    this.maxPatternBytes = limits.maxPatternBytes
-    this.maxSegments = limits.maxSegments
-    this.maxParams = limits.maxParams
-    this.maxRoutes = limits.maxRoutes
-    this.maxMethods = limits.maxMethods
+    this.fault = routerLimitsFault(limits)
+    // A refused table is sized by the defaults and has room for no route.
+    const held: RouterLimits = this.fault.length === 0 ? limits : new RouterLimits()
+    this.maxPatternBytes = held.maxPatternBytes
+    this.maxSegments = held.maxSegments
+    this.maxParams = held.maxParams
+    this.maxRoutes = this.fault.length === 0 ? held.maxRoutes : 0
+    this.maxMethods = held.maxMethods
     const root: RouterNode = {
       firstChild: ROUTER_NONE,
       nextSibling: ROUTER_NONE,
@@ -361,13 +362,13 @@ export class Router {
     this.methodStart = []
     this.methodEnd = []
     this.methodKey = []
-    // routerCheckLimits holds both to at most 256; the clamps restate that where the
+    // routerLimitsFault holds both to at most 256; the clamps restate that where the
     // prover reads it, so each length fits a `u16` and its sum cannot overflow.
-    let maxSegments: i32 = limits.maxSegments
+    let maxSegments: i32 = held.maxSegments
     if (maxSegments > 256) {
       maxSegments = 256
     }
-    let maxParams: i32 = limits.maxParams
+    let maxParams: i32 = held.maxParams
     if (maxParams < 0 || maxParams > 256) {
       maxParams = 0
     }
@@ -386,6 +387,15 @@ export class Router {
     this.patKind = new Array<i32>(segments)
     this.patStart = new Array<i32>(segments)
     this.patEnd = new Array<i32>(segments)
+  }
+
+  /**
+   * Why this table takes no route: the first limit outside its range, named
+   * with the range it must lie in.
+   * @returns the reason, or "" for a table that works
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /** How many routes the table holds; the next `add` answers this index. */
@@ -921,7 +931,8 @@ export class Router {
    * a negative `ROUTER_*` code. On a route, its parameters are written to
    * `params` as `[start, end)` offsets into `target`, two slots each, in the
    * pattern's order, and a final `*` as one more pair; on a refusal `params`
-   * is untouched. Panics on a range outside its array.
+   * is untouched. A range outside its array is `ROUTER_NOT_FOUND`, tested
+   * once, before a byte of either array is read.
    * @param method the buffer holding the request's method
    * @param mStart where the method starts in `method`
    * @param mEnd where the method ends in `method`
@@ -932,47 +943,6 @@ export class Router {
    * @returns the matched route's index, or `ROUTER_NOT_FOUND`, `ROUTER_METHOD_NOT_ALLOWED` or `ROUTER_TOO_MANY_PARAMS`
    */
   match(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
-    const route: i32 = this.lookup(method, mStart, mEnd, target, tStart, tEnd, params)
-    if (route === ROUTER_NOT_FOUND && this.outside) {
-      this.outside = false
-      routerCheckRanges(method, mStart, mEnd, target, tStart, tEnd)
-    }
-    return route
-  }
-
-  /**
-   * `match` without its panic: a method or target range outside its array
-   * answers `ROUTER_NOT_FOUND`, `params` untouched, as a target that is not
-   * `/`-rooted does. For a server whose ranges come from a parser it does not
-   * want a mistake in to stop the process.
-   * @param method the buffer holding the request's method
-   * @param mStart where the method starts in `method`
-   * @param mEnd where the method ends in `method`
-   * @param target the buffer holding the request target, which may be the same buffer as `method`
-   * @param tStart where the target starts in `target`
-   * @param tEnd where the target ends in `target`, the query included
-   * @param params the caller's scratch for the parameter pairs, two slots for each pair
-   * @returns what `match` answers, or `ROUTER_NOT_FOUND` for a range outside its array
-   */
-  tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
-    return this.lookup(method, mStart, mEnd, target, tStart, tEnd, params)
-  }
-
-  /**
-   * `tryMatch`, and `match` before its panic: a range outside its array is
-   * `ROUTER_NOT_FOUND`, tested once, in `enter`. `match` tests the ranges
-   * again only when `enter` found one outside, so the found and not-found
-   * answers pay for one test.
-   */
-  private lookup(
-    method: u8[],
-    mStart: i32,
-    mEnd: i32,
-    target: u8[],
-    tStart: i32,
-    tEnd: i32,
-    params: i32[]
-  ): i32 {
     if (!this.enter(method, mStart, mEnd, target, tStart, tEnd)) {
       return ROUTER_NOT_FOUND
     }
@@ -987,6 +957,22 @@ export class Router {
       return this.answer(target, params)
     }
     return this.descend(target, tStart, tEnd, params)
+  }
+
+  /**
+   * `match`, under the name it had while `match` panicked on a range outside
+   * its array.
+   * @param method the buffer holding the request's method
+   * @param mStart where the method starts in `method`
+   * @param mEnd where the method ends in `method`
+   * @param target the buffer holding the request target, which may be the same buffer as `method`
+   * @param tStart where the target starts in `target`
+   * @param tEnd where the target ends in `target`, the query included
+   * @param params the caller's scratch for the parameter pairs, two slots for each pair
+   * @returns what `match` answers
+   */
+  tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
+    return this.match(method, mStart, mEnd, target, tStart, tEnd, params)
   }
 
   /**
@@ -1005,7 +991,6 @@ export class Router {
    */
   matchTree(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
     if (!this.enter(method, mStart, mEnd, target, tStart, tEnd)) {
-      routerCheckRanges(method, mStart, mEnd, target, tStart, tEnd)
       return ROUTER_NOT_FOUND
     }
     return this.descend(target, tStart, tEnd, params)
@@ -1014,20 +999,18 @@ export class Router {
   /**
    * The start of every lookup: the range checks, and `wanted` set to the
    * method's index, or -1 for one the table has never seen. False for a range
-   * outside its array, which `match` then panics for, and for a target that
-   * is not `/`-rooted, which is `ROUTER_NOT_FOUND` with `pathEnd` set.
+   * outside its array and for a target that is not `/`-rooted, which sets
+   * `pathEnd`: both are `ROUTER_NOT_FOUND`.
    */
   private enter(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): boolean {
     // The returns are what tell the prover that both ranges are inside their
     // arrays from here on. `tEnd < 0` follows from the tests beside it, but an
     // exit fact keeps a floor per parameter and no relation between two, so
-    // it is what gives `tEnd` its floor in `lookup`.
+    // it is what gives `tEnd` its floor in `match`.
     if (mStart < 0 || mEnd < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
-      this.outside = true
       return false
     }
     if (tStart < 0 || tEnd < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
-      this.outside = true
       return false
     }
     this.visited = 0
@@ -1480,28 +1463,6 @@ const routerSlot = (hash: u32, mask: i32): i32 => {
   return toI32((mixed ^ (mixed >>> 15)) & toU32(mask))
 }
 
-/**
- * Panics for a method or target range outside its array, naming it; returns
- * for ranges inside. `match` calls it only when `enter` found a range
- * outside, so no other answer is tested twice. Apart
- * from the lookup, so that it holds no string of its own.
- */
-const routerCheckRanges = (
-  method: u8[],
-  mStart: i32,
-  mEnd: i32,
-  target: u8[],
-  tStart: i32,
-  tEnd: i32
-): void => {
-  if (mStart < 0 || mEnd < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
-    panic(`Router.match: the method range ${mStart} to ${mEnd} is outside its ${toI32(method.length)} bytes`)
-  }
-  if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
-    panic(`Router.match: the target range ${tStart} to ${tEnd} is outside its ${toI32(target.length)} bytes`)
-  }
-}
-
 /** Why `value` is no `RouterLimits.<field>`, naming it, or "" when it is in `low .. high`. */
 const routerLimitFault = (field: string, value: i32, low: i32, high: i32): string =>
   value < low || value > high ? `RouterLimits.${field}: ${value} is outside ${low} to ${high}` : ""
@@ -1524,7 +1485,12 @@ const routerLimitsFault = (limits: RouterLimits): string => {
   return fault
 }
 
-/** Panics unless every field of `limits` is one a table can work with: a limit outside is the program's mistake. */
+/**
+ * The guard on `routerLimitsFault`: a caller tests that first, so none can
+ * reach the panic. It is what has the compiler evaluate the test on limits
+ * written out in a call, which is how `docs/wp96-fault-eval.md` checks the
+ * evaluator's answers against the ones this module gives natively.
+ */
 const routerCheckLimits = (limits: RouterLimits): void => {
   const fault: string = routerLimitsFault(limits)
   if (fault.length > 0) {
@@ -1535,7 +1501,7 @@ const routerCheckLimits = (limits: RouterLimits): void => {
 /**
  * An empty table, the twin of `Router`'s constructor that refuses a limit
  * outside the range `RouterLimits` gives it as an `Err` rather than
- * panicking: for a program that reads its limits from a file or flags.
+ * making a refused table: for a program that reads its limits from a file or flags.
  * @param limits the caps, copied out by the table, so changing them later has no effect on it
  * @returns the table, or the first limit outside its range, named with the range it must lie in
  */
@@ -1544,6 +1510,7 @@ export const routerChecked = (limits: RouterLimits): Result<Router, string> => {
   if (fault.length > 0) {
     return Err(fault)
   }
+  routerCheckLimits(limits)
   return Ok(new Router(limits))
 }
 

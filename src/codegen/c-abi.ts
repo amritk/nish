@@ -1,4 +1,5 @@
-import { StructInfo } from "../checker/program"
+import { bitfieldBytes } from "../checker/c-layout"
+import { FieldInfo, StructInfo } from "../checker/program"
 import { roundUpTo } from "../checker/structs"
 import { TypeTable } from "../checker/types"
 
@@ -15,7 +16,7 @@ import { TypeTable } from "../checker/types"
 export const C_ABI_SYSV: i32 = 0
 const C_ABI_AAPCS64: i32 = 1
 const C_ABI_APPLE_ARM64: i32 = 2
-const C_ABI_WIN64: i32 = 3
+export const C_ABI_WIN64: i32 = 3
 export const C_ABI_WASM32: i32 = 4
 
 /** The struct travels as the values `CPassing.parts` lists. */
@@ -42,6 +43,44 @@ export class CPart {
   constructor(type: string, offset: i32) {
     this.type = type
     this.offset = offset
+  }
+}
+
+/** One scalar of a struct: its LLVM type, the bytes it is in, and what an ABI asks of it. */
+class CLeaf {
+  type: string
+  offset: i32
+  /** The bytes it covers; those its bits touch, for a bitfield. */
+  bytes: i32
+  /** The bytes of its type, which are the same but for a bitfield. */
+  width: i32
+  /** Whether it, and every struct it is nested in, is at a multiple of its alignment. A bitfield itself always counts as one. */
+  aligned: boolean
+  /** Its first bit in the byte at `offset`, for a bitfield; -1 for any other. */
+  bit: i32
+
+  constructor(type: string, offset: i32, bytes: i32, width: i32, aligned: boolean, bit: i32) {
+    this.type = type
+    this.offset = offset
+    this.bytes = bytes
+    this.width = width
+    this.aligned = aligned
+    this.bit = bit
+  }
+
+  /** Whether any of its bytes is one of the eight from `start`. */
+  touches(start: i32): boolean {
+    return this.offset < start + 8 && this.offset + this.bytes > start
+  }
+
+  /** Whether an integer or float of its type at `start` holds it whole and nothing else of its own. */
+  fillsFrom(start: i32): boolean {
+    return this.offset === start && this.bit <= 0 && this.bytes === this.width
+  }
+
+  /** The bits from `start` to the end of its type, laid from its first bit as clang reads a bitfield. */
+  reach(start: i32): i32 {
+    return (this.offset - start + this.width) * 8 + (this.bit > 0 ? this.bit : 0)
   }
 }
 
@@ -108,46 +147,59 @@ export const classifyArgument = (
   if (abi === C_ABI_SYSV) {
     return classifySysvArgument(table, info, registers)
   }
-  const leaves = leavesOf(table, info)
-  if (abi === C_ABI_WASM32) {
-    return isOneScalar(leaves) ? inParts(leaves, "") : inMemory(PASS_BYVAL, info.align)
-  }
   if (abi === C_ABI_WIN64) {
     return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_POINTER, info.align)
   }
-  if (isHomogeneousFloat(leaves)) {
-    // AAPCS64 gives the aggregate's stack slot 8-byte alignment; Apple packs
-    // stack arguments to their natural alignment instead.
-    return inParts(
-      [new CPart(`[${leaves.length} x ${leaves[0].type}]`, 0)],
-      abi === C_ABI_AAPCS64 ? " alignstack(8)" : ""
-    )
+  const leaves = leavesOf(table, info, abi === C_ABI_WASM32 ? 4 : 8)
+  if (abi === C_ABI_WASM32) {
+    return isOneScalar(info, leaves) ? inOneScalar(leaves) : inMemory(PASS_BYVAL, info.align)
+  }
+  const wide = holdsWide(info)
+  const floats = homogeneousFloats(table, info, leaves)
+  if (floats > 0) {
+    // AAPCS64 gives the aggregate's stack slot 8-byte alignment, or 16 when a
+    // member has it; Apple packs stack arguments to their natural alignment.
+    const slot = wide ? " alignstack(16)" : " alignstack(8)"
+    return inParts([floatsPart(leaves, floats)], abi === C_ABI_AAPCS64 ? slot : "")
   }
   if (info.size > 16) {
     return inMemory(PASS_POINTER, info.align)
+  }
+  // Two registers that start at an even one, for a struct aligned to 16. AAPCS64
+  // asks that of the members and ignores the struct's own attribute, and Apple
+  // counts both.
+  if (abi === C_ABI_AAPCS64 ? wide : info.align >= 16) {
+    return inParts([new CPart("i128", 0)], "")
   }
   return inParts([new CPart(info.size > 8 ? "[2 x i64]" : "i64", 0)], "")
 }
 
 /** How a result of the struct `info`, whose LLVM type is `body`, comes back. */
 export const classifyResult = (table: TypeTable, info: StructInfo, abi: i32, body: string): CPassing => {
-  const leaves = leavesOf(table, info)
-  if (abi === C_ABI_WASM32) {
-    return isOneScalar(leaves) ? inParts(leaves, "") : inMemory(PASS_SRET, info.align)
-  }
   if (abi === C_ABI_WIN64) {
     return fitsWinRegister(info.size) ? inInteger(info.size) : inMemory(PASS_SRET, info.align)
   }
-  if (abi !== C_ABI_SYSV && isHomogeneousFloat(leaves)) {
-    return inParts([new CPart(body, 0)], "")
+  const leaves = leavesOf(table, info, abi === C_ABI_WASM32 ? 4 : 8)
+  if (abi === C_ABI_WASM32) {
+    return isOneScalar(info, leaves) ? inOneScalar(leaves) : inMemory(PASS_SRET, info.align)
+  }
+  if (abi === C_ABI_SYSV) {
+    return info.size > 16 || !leavesAligned(leaves)
+      ? inMemory(PASS_SRET, info.align)
+      : inParts(eightbytesOf(leaves, info.size), "")
+  }
+  const floats = homogeneousFloats(table, info, leaves)
+  if (floats > 0) {
+    // A body of bytes would come back in integer registers, so it is spelled out.
+    return inParts([info.byteBody ? floatsPart(leaves, floats) : new CPart(body, 0)], "")
   }
   if (info.size > 16) {
     return inMemory(PASS_SRET, info.align)
   }
-  if (abi === C_ABI_SYSV) {
-    return inParts(eightbytesOf(leaves, info.size), "")
+  if (info.size <= 8) {
+    return inInteger(info.size)
   }
-  return info.size > 8 ? inParts([new CPart("[2 x i64]", 0)], "") : inInteger(info.size)
+  return inParts([new CPart(info.align >= 16 ? "i128" : "[2 x i64]", 0)], "")
 }
 
 /**
@@ -160,56 +212,92 @@ const classifySysvArgument = (table: TypeTable, info: StructInfo, registers: CRe
   if (info.size > 16) {
     return inMemory(PASS_BYVAL, slot)
   }
-  const parts = eightbytesOf(leavesOf(table, info), info.size)
+  const leaves = leavesOf(table, info, 8)
+  if (!leavesAligned(leaves)) {
+    return inStackSlot(info, slot, registers)
+  }
+  const parts = eightbytesOf(leaves, info.size)
+  let integer = 0
   let sse = 0
   for (const part of parts) {
-    if (isSse(part.type)) {
+    if (!isSse(part.type)) {
+      integer = integer + 1
+    } else if (part.offset === 0 || parts.length > 1) {
+      // clang counts no register for a float that comes after eight bytes of
+      // padding, so it is never the one that sends the struct to the stack.
       sse = sse + 1
     }
   }
-  const integer = parts.length - sse
   if (integer <= registers.integer && sse <= registers.sse) {
     registers.integer = registers.integer - integer
     registers.sse = registers.sse - sse
     return inParts(parts, "")
   }
-  // With no integer register left an integer goes to the stack too, in the slot
-  // the copy would have, and clang passes a small struct as one.
-  return registers.integer <= 0 && info.size <= 8 ? inInteger(info.size) : inMemory(PASS_BYVAL, slot)
+  return inStackSlot(info, slot, registers)
 }
 
-/** The SysV parts of a struct of `size` bytes, at most 16, holding `leaves`. */
-const eightbytesOf = (leaves: CPart[], size: i32): CPart[] => {
+/**
+ * A struct SysV passes on the stack. With no integer register left an integer
+ * goes there too, in the slot the copy would have, and clang passes a small
+ * struct as one.
+ */
+const inStackSlot = (info: StructInfo, slot: i32, registers: CRegisters): CPassing =>
+  registers.integer <= 0 && info.size <= 8 ? inInteger(info.size) : inMemory(PASS_BYVAL, slot)
+
+/** The SysV parts of a struct of `size` bytes, at most 16, holding `leaves`. An eightbyte of padding is none. */
+const eightbytesOf = (leaves: CLeaf[], size: i32): CPart[] => {
   const parts: CPart[] = []
   let start = 0
   while (start < size) {
-    parts.push(new CPart(eightbyteType(leaves, start, size), start))
+    const type = eightbyteType(leaves, start, size)
+    if (type.length > 0) {
+      parts.push(new CPart(type, start))
+    }
     start = start + 8
   }
   return parts
 }
 
 /**
- * The type of the eightbyte at `start`: its scalar when it holds one, two
- * floats as a vector, else an integer of the bytes the struct has there. An
+ * The type of the eightbyte at `start`, or empty when it is all padding: its
+ * floats as one float, two or a double, its integer when nothing in it reaches
+ * past that one, else an integer of the bytes the struct has there. An
  * eightbyte with one integer in it is INTEGER whatever else it holds.
  */
-const eightbyteType = (leaves: CPart[], start: i32, size: i32): string => {
-  let count = 0
-  let only = ""
+const eightbyteType = (leaves: CLeaf[], start: i32, size: i32): string => {
   let sse = true
+  let low = false
+  let high = false
+  let double = false
+  let whole = ""
+  let wholeBits = 0
+  let reach = 0
   for (const leaf of leaves) {
-    if (leaf.offset >= start && leaf.offset < start + 8) {
-      count = count + 1
-      only = leaf.type
-      sse = sse && isSse(leaf.type)
+    if (!leaf.touches(start)) {
+      continue
+    }
+    sse = sse && isSse(leaf.type)
+    double = double || leaf.type === "double"
+    low = low || leaf.offset === start
+    high = high || leaf.offset === start + 4
+    const bits = leaf.reach(start)
+    reach = bits > reach ? bits : reach
+    if (leaf.fillsFrom(start) && bits > wholeBits) {
+      whole = leaf.type
+      wholeBits = bits
     }
   }
-  if (count === 1) {
-    return only
+  if (reach === 0) {
+    return ""
   }
   if (sse) {
-    return "<2 x float>"
+    if (double || !low) {
+      return "double"
+    }
+    return high ? "<2 x float>" : "float"
+  }
+  if (wholeBits === reach && !isSse(whole)) {
+    return whole
   }
   const rest = size - start
   return integerOf(rest < 8 ? rest : 8)
@@ -225,25 +313,111 @@ const isSse = (type: string): boolean =>
 /** Win64 passes a struct in a register only at these sizes. */
 const fitsWinRegister = (size: i32): boolean => size === 1 || size === 2 || size === 4 || size === 8
 
-/** One to four `float`s, or one to four `double`s, and nothing else (AAPCS64's HFA). */
-const isHomogeneousFloat = (leaves: CPart[]): boolean => {
-  if (leaves.length === 0 || leaves.length > 4) {
-    return false
-  }
-  const first = leaves[0].type
+/** Whether every scalar is at a multiple of its alignment; SysV passes a struct where one is not in memory. */
+const leavesAligned = (leaves: CLeaf[]): boolean => {
   for (const leaf of leaves) {
-    if (leaf.type !== first) {
+    if (!leaf.aligned) {
       return false
     }
   }
-  return first === "float" || first === "double"
+  return true
 }
 
 /**
- * Whether the struct is one scalar, nested or in an array of one or not. A C
- * struct's padding comes of a second member, so one scalar always fills it.
+ * How many `float`s, or `double`s, a struct with these `leaves` is made of
+ * (AAPCS64's HFA), or 0 when it is no such struct or has more than four.
  */
-const isOneScalar = (leaves: CPart[]): boolean => leaves.length === 1
+const homogeneousFloats = (table: TypeTable, info: StructInfo, leaves: CLeaf[]): i32 => {
+  const count = floatsFilling(leaves, info.size)
+  return count > 0 && nestedFilled(table, info.fields) ? count : 0
+}
+
+/**
+ * Whether floats fill every struct nested in `fields` too: clang takes one with
+ * padding of its own for no HFA, though a union member beside it has a float in
+ * those bytes.
+ */
+const nestedFilled = (table: TypeTable, fields: FieldInfo[]): boolean => {
+  for (const field of fields) {
+    const nested = field.nested
+    if (nested !== null) {
+      const leaves: CLeaf[] = []
+      addLeaves(leaves, table, nested, 0, 8, true)
+      if (floatsFilling(leaves, nested.size) === 0 || !nestedFilled(table, nested.fields)) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+/**
+ * How many floats of one type fill `size` bytes, at most four, or 0 when they do
+ * not or something else is there. The members of a union share their bytes, so
+ * this counts the places and not the leaves. Where a place is misaligned for a
+ * nested struct, as in a packed one, it still counts.
+ */
+const floatsFilling = (leaves: CLeaf[], size: i32): i32 => {
+  if (leaves.length === 0) {
+    return 0
+  }
+  const type = leaves[0].type
+  if (type !== "float" && type !== "double") {
+    return 0
+  }
+  const width = type === "float" ? 4 : 8
+  for (const leaf of leaves) {
+    if (leaf.type !== type) {
+      return 0
+    }
+  }
+  if (size > 4 * width) {
+    return 0
+  }
+  let at = 0
+  while (at < size) {
+    let held = false
+    for (const leaf of leaves) {
+      held = held || leaf.offset === at
+    }
+    if (!held) {
+      return 0
+    }
+    at = at + width
+  }
+  return at / width
+}
+
+/** The `count` floats of an HFA as one array. */
+const floatsPart = (leaves: CLeaf[], count: i32): CPart => new CPart(`[${count} x ${leaves[0].type}]`, 0)
+
+/**
+ * Whether a member is aligned to 16 bytes or more, which only a nested marked
+ * struct is. A tagged union's payload is not asked: with its tag beside it, it
+ * is past the 16 bytes a register takes.
+ */
+const holdsWide = (info: StructInfo): boolean => {
+  if (info.cPacked) {
+    return false
+  }
+  for (const field of info.fields) {
+    const nested = field.nested
+    if (nested !== null && nested.align >= 16) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether the struct is one scalar that fills it, nested or in an array of one
+ * or not. The only member of a union counts as well: clang takes a union of one
+ * scalar for that scalar, and one of several, which has a leaf for each, for none.
+ */
+const isOneScalar = (info: StructInfo, leaves: CLeaf[]): boolean =>
+  leaves.length === 1 && leaves[0].width === info.size
+
+const inOneScalar = (leaves: CLeaf[]): CPassing => inParts([new CPart(leaves[0].type, 0)], "")
 
 const inParts = (parts: CPart[], attribute: string): CPassing => new CPassing(PASS_PARTS, parts, attribute, 0)
 
@@ -251,34 +425,61 @@ const inInteger = (size: i32): CPassing => inParts([new CPart(integerOf(size), 0
 
 const inMemory = (mode: i32, align: i32): CPassing => new CPassing(mode, [], "", align)
 
-/** Every scalar of `info` with its offset, or none for a struct no register holds. */
-const leavesOf = (table: TypeTable, info: StructInfo): CPart[] => {
-  const leaves: CPart[] = []
+/** Every scalar of `info` where a pointer is `pointer` bytes, or none for a struct no register holds. */
+const leavesOf = (table: TypeTable, info: StructInfo, pointer: i32): CLeaf[] => {
+  const leaves: CLeaf[] = []
   if (info.size <= LARGEST_IN_REGISTERS) {
-    addLeaves(leaves, table, info, 0)
+    addLeaves(leaves, table, info, 0, pointer, true)
   }
   return leaves
 }
 
-const addLeaves = (leaves: CPart[], table: TypeTable, info: StructInfo, base: i32): void => {
+const addLeaves = (
+  leaves: CLeaf[],
+  table: TypeTable,
+  info: StructInfo,
+  base: i32,
+  pointer: i32,
+  placed: boolean
+): void => {
   for (const field of info.fields) {
-    const at = base + field.offset
-    const nested = field.nested
-    if (nested !== null) {
-      addLeaves(leaves, table, nested, at)
-      continue
-    }
-    const type = table.llvmType(field.type)
-    if (field.cLength < 0) {
-      leaves.push(new CPart(type, at))
-      continue
-    }
-    const stride = table.byteSize(field.type)
-    let k = 0
-    while (k < field.cLength) {
-      leaves.push(new CPart(type, at + k * stride))
-      k = k + 1
-    }
+    addFieldLeaves(leaves, table, field, base, pointer, placed)
+  }
+}
+
+/** The scalars of one field; a tagged union's are those of every member, at the same bytes. */
+const addFieldLeaves = (
+  leaves: CLeaf[],
+  table: TypeTable,
+  field: FieldInfo,
+  base: i32,
+  pointer: i32,
+  placed: boolean
+): void => {
+  for (const payload of field.tagged) {
+    addFieldLeaves(leaves, table, payload, base, pointer, placed)
+  }
+  if (field.tagged.length > 0) {
+    return
+  }
+  const at = base + field.offset
+  const nested = field.nested
+  if (nested !== null) {
+    addLeaves(leaves, table, nested, at, pointer, placed && at % nested.align === 0)
+    return
+  }
+  const type = table.llvmType(field.type)
+  const width = table.widthWithPointer(field.type, pointer)
+  if (field.bitWidth >= 0) {
+    leaves.push(new CLeaf(type, at, bitfieldBytes(field), width, placed, field.bitOffset))
+    return
+  }
+  const aligned = placed && at % width === 0
+  const count = field.cLength < 0 ? 1 : field.cLength
+  let k = 0
+  while (k < count) {
+    leaves.push(new CLeaf(type, at + k * width, width, width, aligned, -1))
+    k = k + 1
   }
 }
 

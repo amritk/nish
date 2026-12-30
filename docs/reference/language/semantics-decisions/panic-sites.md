@@ -135,6 +135,7 @@ checker disagree):
 | `contract` | no | a caller contract that can fail |
 | `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
 | `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-tag` | no | a check that a C union's tag names a member, which can fail |
 | `ffi-length` | no | a length check that can fail |
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
@@ -722,6 +723,15 @@ or the pointer of a
   `readStruct` and `readCString` tests stay at every call
   (`tests/cases/panics_ffi_read_struct_null`,
   `tests/cases/panics_ffi_read_cstring_null`)
+
+### `ffi-tag`: a tag no member of a C union has
+
+**`ffi-tag`**: a read of a [C tagged union](../declarations.md#c-struct-layouts) whose tag holds
+a value no variant lists: `` `Event.data` was read while `type` names no
+member of the union ``
+
+- *What proves it away:* nothing: C writes the tag, so the test stays at every
+  read (`tests/cases/panics_ffi_union_tag`)
 
 ### `ffi-length`: a count larger than its buffer
 

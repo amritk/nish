@@ -1,0 +1,19 @@
+[
+  {"flags": ["-D", "BAD_NOTE=1"], "overrides": {}, "message": "tagged.h is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"},
+  {"flags": ["-D", "BAD_NOTE=2"], "overrides": {}, "message": "tagged.h is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"},
+  {"flags": ["-D", "BAD_NOTE=3"], "overrides": {}, "message": "tagged.h is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"},
+  {"flags": ["-D", "BAD_NOTE=4"], "overrides": {}, "message": "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"},
+  {"flags": ["-D", "BAD_NOTE=5"], "overrides": {}, "message": "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"},
+  {"flags": ["-D", "BAD_NOTE=6"], "overrides": {}, "message": "names another tag than `other`, which a member before it names"},
+  {"flags": ["-D", "BAD_NOTE=7"], "overrides": {}, "message": "names the value of `TAGGED_KEY`, which another annotation of the union has"},
+  {"flags": ["-D", "BAD_FIELD"], "overrides": {}, "message": "is not on a member of a union"},
+  {"flags": ["-D", "BAD_FUNCTION"], "overrides": {}, "message": "is not on a member of a union"},
+  {"flags": ["-D", "BAD_NOTE=8"], "overrides": {}, "message": "the annotation `nish:gat(kind, TAGGED_TXT)` in "},
+  {"flags": ["-D", "BAD_NOTE=9"], "overrides": {}, "message": "is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"},
+  {"flags": ["-D", "BAD_NOTE=10"], "overrides": {}, "message": "is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"},
+  {"flags": ["-D", "BAD_NOTE=11"], "overrides": {}, "message": "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"},
+  {"flags": ["-D", "BAD_NOTE=12"], "overrides": {}, "message": "a `nish:` annotation in "},
+  {"flags": ["-D", "BAD_NOTE=13"], "overrides": {}, "message": "a `nish:` annotation in "},
+  {"flags": ["-D", "BAD_NOTE=14"], "overrides": {}, "message": "names a value that is no enumerator of an enum the header declares outside a struct, or one that does not fit an `i32`"},
+  {"flags": ["-D", "BAD_NOTE=15"], "overrides": {}, "message": "c-import: cannot read the annotations clang lists for "}
+]

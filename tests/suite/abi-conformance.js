@@ -1,12 +1,16 @@
 /**
  * WP99 S5: a struct passed or returned by value reaches C as clang passes it.
- * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`.
+ * WP99 S6: a struct a marker lays out has each field where clang has it.
+ * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`,
+ * and those that hold a union beside its tag by `tests/abi-conformance/tagged.js`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { chosen, random } from "../abi-conformance/shapes.js"
+import { layoutDifferences } from "../abi-conformance/layouts.js"
+import { chosen, marked, random } from "../abi-conformance/shapes.js"
 import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
+import { tagged } from "../abi-conformance/tagged.js"
 import {
   HAS_CLANG,
   HOST_TRIPLE,
@@ -172,6 +176,61 @@ const checkOutputs = () => {
   })
 }
 
+/**
+ * Each field of the marked shapes of `table`, held to where clang has it on
+ * every target: in the classes written by hand, and in those `c-import` writes
+ * from the same C for that target.
+ */
+const checkLayouts = (dir, name, table) => {
+  const count = Object.keys(table.reads).length
+  if (count === 0) {
+    return
+  }
+  const source = path.join(dir, "reads.c")
+  const header = path.join(dir, "shapes.h")
+  fs.writeFileSync(source, table.cReads)
+  fs.writeFileSync(header, table.header)
+  const options = { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 }
+  for (const [triple] of TARGETS) {
+    const theirs = path.join(dir, `reads.${triple}.c.ll`)
+    const clang = ["-w", `--target=${triple}`, source]
+    const compiled = spawnSync("clang", [...clang, "-S", "-emit-llvm", "-o", theirs], options)
+    const dumped = spawnSync(
+      "clang",
+      [...clang, "-fsyntax-only", "-Xclang", "-fdump-record-layouts-complete"],
+      options
+    )
+    const byHand = path.join(dir, `reads.${triple}.ts`)
+    fs.writeFileSync(byHand, table.nishReads)
+    const imported = path.join(dir, `imported.${triple}.ts`)
+    const wrote = spawnNish(["c-import", header, "--target", triple, "-o", imported], options)
+    if (wrote.status === 0) {
+      fs.appendFileSync(imported, table.importReads)
+    }
+    for (const [which, program] of [
+      ["the marked structs", byHand],
+      ["the structs c-import binds", imported],
+    ]) {
+      const ours = `${program}.ll`
+      const ran = [compiled, dumped, wrote, spawnNish([program, "--target", triple, "-o", ours], options)]
+      const failed = ran.find((run) => run.status !== 0)
+      const wrong = failed
+        ? [shown(failed)]
+        : layoutDifferences(table.reads, {
+            nish: fs.readFileSync(ours, "utf8"),
+            c: fs.readFileSync(theirs, "utf8"),
+            dump: dumped.stdout,
+            pointer: triple.startsWith("wasm32") ? 4 : 8,
+          })
+      check(
+        `abi-conformance: ${name}, ${triple}: ${which}, all ${count}, are laid out as clang lays them out`,
+        wrong.length === 0,
+        wrong.slice(0, 10).join("\n")
+      )
+    }
+  }
+}
+
 /** The calls of a table of structs, held to clang's functions and run through them. */
 const checkShapes = () => {
   // The chosen shapes name what the classification can get wrong. The random
@@ -179,8 +238,11 @@ const checkShapes = () => {
   for (const [name, table] of [
     ["chosen", chosen()],
     ["random", random(1, 60)],
+    ["marked", marked()],
+    ["random marked", random(2, 60, true)],
+    ["tagged", tagged()],
   ]) {
-    const dir = path.join(buildDir, "abi-conformance", name)
+    const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
@@ -208,6 +270,8 @@ const checkShapes = () => {
             .join("\n")
       )
     }
+    checkLayouts(dir, name, table)
+
     // Without this a reader of the IR that found nothing to compare, or that
     // dropped what differs, would pass every row above.
     const linux = built.get("x86_64-unknown-linux-gnu")

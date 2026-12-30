@@ -321,6 +321,30 @@ the struct written `ByValue<T>`. The rows of the other ten headers do not move:
   function copy the result into an object the caller owns, which is one
   allocation in the caller's arena.
 
+#### After S6
+
+The survey with S5's compiler and with S6's, on the same machine type and
+clang 18.1.3. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `yaml.h` | 48 | 2 → 33 | 73 → 22 | 45 | 11 → 21 |
+| `tests/c-import/survey.h` (fixture) | 32 | 24 → 26 | 10 → 8 | 29 | 9 → 5 |
+
+- **`yaml.h`'s six unnamed members are read.** The structs around them are
+  classes now, so their functions take the class where they took a `CPtr`.
+- **`yaml.h` lists more, not less, as not bound.** Its unions carry no
+  annotation, so each member that holds a pointer is named on its own, where
+  one line stood for the whole struct.
+- **Clang decides every layout.** c-import asks clang for the offsets of a
+  struct that holds a union or a bitfield, or is packed or over-aligned. It
+  writes the markers `CPacked`, `CAligned`, `CSized`, `CAt` and `CBits`
+  ([LANGUAGE.md](LANGUAGE.md#c-struct-layouts)) only where they are needed.
+- **Bitfields on Windows follow Microsoft's rule**, not the Itanium one §6.3
+  names, because clang does so for both Windows triples.
+- **An enum member of an untagged union is its integer**, as an enum is
+  everywhere else in an import, so a read of it has no range check.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -435,8 +459,8 @@ other.
   crossing is a copy, reading the tag to choose the variant, as `ByValue<T>`
   is. A union whose header names no tag binds only its members that hold no
   pointer, each as a copying accessor (a wrong read swaps bits, as `f64` to
-  `u64` does, and cannot reach memory; an enum member is range-checked on
-  read). A member holding a pointer is not bound: a wrong read would make
+  `u64` does, and cannot reach memory; an enum member is read as its integer,
+  with no range check). A member holding a pointer is not bound: a wrong read would make
   one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
@@ -446,8 +470,8 @@ other.
   spelling today (NL4009). S26 writes it as the same tag-plus-union struct,
   so the copy runs both ways.
 - **Bitfields** become accessor properties that mask and shift on read and
-  write. They follow the target's bitfield layout (the Itanium rule on every
-  target Nish has), and c-import reads the offsets clang reports rather than
+  write. They follow the target's bitfield layout (Microsoft's rule on Windows,
+  the Itanium rule on every other target), and c-import reads the offsets clang reports rather than
   recomputing them.
 - **Anonymous nested structs and unions** (`yaml.h`'s six) are flattened
   into the parent with their offsets, as C does.

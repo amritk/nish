@@ -179,7 +179,7 @@ import {
 import { TlsServerConfig } from "nish/net/tls"
 import { HTTP_DATE_LAST_SECOND, HTTP_DATE_SIZE, httpDateWrite } from "nish/net/http-fields"
 import { TLS_RECORD_DONE, TLS_RECORD_STATE_OPEN, TLS_RECORD_WANT_WRITE } from "nish/net/tls/record-server"
-import { TlsTcpServer } from "nish/net/tls-tcp"
+import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp"
 import { any, loadU8x16, ne } from "nish:simd"
 
 /** `next`: nothing to hand over until more input arrives, the output drains, or the program answers. */
@@ -450,10 +450,12 @@ const http1ServerCapFault = (name: string, value: i32, low: i32, high: i32): str
 
 /**
  * The first cap of `config` outside what a connection can work with, as the
- * message `Http1Connection`'s constructor panics with, or "" when every cap
- * is inside.
+ * message `Http1Connection.whyRefused` answers with, or "" when every cap is
+ * inside.
+ * @param config the caps to check
+ * @returns the message, or ""
  */
-const http1ServerConfigFault = (config: Http1Config): string => {
+export const http1ServerConfigFault = (config: Http1Config): string => {
   const big: i32 = 1073741824
   const one: i32 = 1
   const smallest: i32 = 64
@@ -509,21 +511,13 @@ const http1ServerConfigFault = (config: Http1Config): string => {
   return fault
 }
 
-/** Panics unless every cap of `config` is one a connection can work with: a cap outside is the program's mistake. */
-const http1ServerCheckCap = (config: Http1Config): void => {
-  const fault: string = http1ServerConfigFault(config)
-  if (fault.length > 0) {
-    panic(fault)
-  }
-}
-
 /**
  * `n` zeroed bytes, the length a `Http1Config` cap checked: one `new Array`
  * up to 65535, which a `u16` length proves, and pushes on that past it. A
  * negative `n` answers an empty buffer, by contract rather than by panic. No
- * caller in this module reaches it: they pass `outputSize`, which
- * `http1ServerConfigFault` holds at 1024 or more, and the positive constants
- * `HTTP1_FIRST_INPUT` and `HTTP1_FIRST_HEAD`.
+ * caller in this module reaches it: they pass `outputSize` and `chunkSize`,
+ * which `http1ServerConfigFault` holds above 0, the 0 of a server it refused,
+ * and the positive constants `HTTP1_FIRST_INPUT` and `HTTP1_FIRST_HEAD`.
  */
 const http1ServerBytes = (n: i32): u8[] => {
   if (n < 0) {
@@ -810,10 +804,10 @@ export class Http1Config {
 }
 
 /**
- * `config` when every cap is one a connection can work with, the twin of the
- * check `Http1Connection`'s constructor panics on: a program reading its
- * caps from a file or flags checks them here, and refuses the bad one with
- * the message the constructor would panic with, rather than panicking.
+ * `config` when every cap is one a connection can work with: a program
+ * reading its caps from a file or flags checks them here, before it builds
+ * anything, and refuses the bad one with the message
+ * `Http1Connection.whyRefused` would answer.
  *
  * @param config the caps to check, returned as they are when they pass
  * @returns `config`, or the first cap outside its range, named with the range it must lie in
@@ -844,8 +838,8 @@ const http1ConfigCopy = (config: Http1Config): Http1Config => {
 /**
  * A connection under a copy of `config`, checked once, the twin of
  * `Http1Connection`'s constructor that refuses a cap outside what the
- * connection can work with as an `Err` rather than panicking. The connection
- * keeps the copy, so a later change to `config` does not reach it.
+ * connection can work with as an `Err` rather than making a refused one. The
+ * connection keeps the copy, so a later change to `config` does not reach it.
  *
  * @param config the caps the connection is held to, copied and checked now
  * @param date the `Date` its responses carry, shared with other connections; null makes it one of its own
@@ -866,8 +860,8 @@ export const http1ConnectionChecked = (
 /**
  * A server pool under a copy of `config`, checked once, the twin of
  * `Http1Server`'s constructor: a cap outside what a connection can work
- * with is an `Err` here, where the constructor's pool would panic building
- * its first connection. The pool keeps the copy, so a later change to
+ * with is an `Err` here, where the constructor makes a pool that serves
+ * nobody. The pool keeps the copy, so a later change to
  * `config` reaches none of its connections.
  *
  * @param config the caps every slot's connection is held to, copied and checked now
@@ -1228,16 +1222,20 @@ export class Http1Connection {
    */
   private spareHead: u8[]
   private spareSpans: i32[]
+  /** Why the caps refuse this connection, or "" for one that serves: `whyRefused`. */
+  private fault: string
 
   /**
-   * A connection under `config`. A cap outside what the connection can work with panics;
+   * A connection under `config`. With a cap outside what the connection can
+   * work with it is refused: it takes no input, sends nothing, `next`
+   * answers `H1_ERROR`, `isDone` is true, and `whyRefused` names the cap.
    * `http1ConfigChecked` refuses the same caps as a `Result`.
    *
    * @param config the caps the connection is held to, read now and kept
    * @param date the `Date` its responses carry, shared with other connections; null makes it one of its own
    */
   constructor(config: Http1Config, date: HttpDate | null = null) {
-    http1ServerCheckCap(config)
+    this.fault = http1ServerConfigFault(config)
     this.config = config
     // The parser is made first: the arena places each block after the last,
     // so its front fields sit on the lines just behind the connection's own.
@@ -1262,7 +1260,8 @@ export class Http1Connection {
     this.headLengths = []
     // A line must fit whole before the parser can read it, so the buffer
     // holds the longest request line or field line however small a chunk is.
-    // Widened, though every cap is checked to 2^30 above: the sums stay i32.
+    // Widened, though a connection that serves has every cap within 2^30: the
+    // sums stay i32. A refused one holds nothing.
     let limit: i64 = toI64(config.chunkSize)
     const head: i64 = toI64(config.maxHeaderBytes) + toI64(2)
     const line: i64 = toI64(config.maxTarget) + toI64(H1_LINE_OVERHEAD)
@@ -1272,8 +1271,18 @@ export class Http1Connection {
     if (line > limit) {
       limit = line
     }
-    this.bufferLimit = toI32(limit)
+    this.bufferLimit = this.fault.length > 0 ? 0 : toI32(limit)
     this.restart()
+  }
+
+  /**
+   * Why this connection is refused: the cap of its `Http1Config` that no
+   * connection can work with. `restart` keeps a refused connection refused.
+   *
+   * @returns the cap, its value and its range, or "" for a connection that serves
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /** Puts the connection back as the constructor left it, for the next peer. It allocates nothing. */
@@ -1299,7 +1308,7 @@ export class Http1Connection {
     this.opcode = 0
     this.status = 0
     this.pongLength = 0
-    this.state = H1_S_HTTP
+    this.state = this.fault.length > 0 ? H1_S_FAILED : H1_S_HTTP
     this.response = H1_R_NONE
     this.responseFraming = 0
     this.responseLeft = 0
@@ -2991,6 +3000,8 @@ export class Http1Server {
   expireScans: i32 = 0
   /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
   private ticked: i64 = 0
+  /** Why the pool serves nobody, or "": `config` is the pool's own copy, so one check is enough. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving `config` on `listener`.
@@ -3022,8 +3033,20 @@ export class Http1Server {
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
     this.date = new HttpDate()
-    this.scratch = http1ServerBytes(config.chunkSize)
+    this.fault = http1ServerConfigFault(config)
+    // A refused pool reads nothing, and its `chunkSize` can be any number.
+    this.scratch = http1ServerBytes(this.fault.length > 0 ? 0 : config.chunkSize)
     this.peer = new Array<u8>(H1_ADDRESS_SIZE)
+  }
+
+  /**
+   * Why this pool serves nobody: the cap of its `Http1Config` that no
+   * connection can work with. Each socket it accepts is closed.
+   *
+   * @returns the cap, its value and its range, or "" for a pool that serves
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /**
@@ -3034,8 +3057,7 @@ export class Http1Server {
   private build(): Http1Connection | null {
     const config: Http1Config = this.config
     const date: HttpDate = this.date
-    const fault: string = http1ServerConfigFault(config)
-    if (fault.length > 0) {
+    if (this.fault.length > 0) {
       return null
     }
     const conn: Http1Connection = new Http1Connection(config, date)
@@ -3113,13 +3135,13 @@ export class Http1Server {
   connection(slot: i32): Http1Connection {
     const conn: Http1Connection | null = this.tryConnection(slot)
     // Null only for a free slot when no connection could be built: the
-    // pool's caps are bad, which this constructor panics on.
+    // pool's caps are bad, so this one is refused.
     return conn ?? new Http1Connection(this.config, this.date)
   }
 
   /**
    * The connection `slot` holds, as `connection` answers it, or null where
-   * `connection` would panic: the twin for a pool made by `new Http1Server`
+   * `connection` answers a refused one: a pool made by `new Http1Server`
    * whose caps no connection can work with (`http1ServerChecked` makes a
    * pool that never answers null). A free slot, or one out of range, names
    * the first connection built, as `connection`'s does.
@@ -3273,8 +3295,8 @@ export class Http1Server {
   /**
    * Accepts the next waiting connection into a free slot and answers the
    * slot, which the program adds to its loop with `H1_WANT_READ`; -11 when
-   * none is waiting, `H1_POOL_FULL` when every slot is busy (the connection
-   * is closed), or `tcpAccept`'s own failure.
+   * none is waiting, `H1_POOL_FULL` when every slot is busy or `whyRefused`
+   * names a cap (the connection is closed), or `tcpAccept`'s own failure.
    *
    * @returns the new connection's slot, or a negative code as above
    */
@@ -3282,6 +3304,10 @@ export class Http1Server {
     const fd: i32 = tcpAccept(this.listener, this.peer)
     if (fd < 0) {
       return fd
+    }
+    if (this.fault.length > 0) {
+      netClose(fd)
+      return H1_POOL_FULL
     }
     // A slot closed before is taken first, then the next never used, so the
     // first accepts take slots 0, 1, 2 ... and a pool that never fills never
@@ -3763,6 +3789,8 @@ export class Http1TlsServer {
   private expireAfter: i64 = 0
   /** How many calls of `expire` walked every slot. */
   expireScans: i32 = 0
+  /** Why `config` serves nobody, or "": `whyRefused`. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving `config` over TLS under
@@ -3777,14 +3805,28 @@ export class Http1TlsServer {
    * @param size how many connections the pool serves at once
    */
   constructor(tlsConfig: TlsServerConfig, config: Http1Config, listener: i32, size: i32) {
-    this.config = config
+    // A copy, as `Http1Server` keeps: a cap the caller sets on `config` later
+    // reaches no connection built here.
+    this.config = http1ConfigCopy(config)
     this.tls = new TlsTcpServer(tlsConfig, listener, size)
     this.connections = []
     this.outputs = new Http1OutputPool(config.outputSize)
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
     this.date = new HttpDate()
-    this.scratch = http1ServerBytes(config.chunkSize)
+    this.fault = http1ServerConfigFault(config)
+    // A refused pool reads nothing, and its `chunkSize` can be any number.
+    this.scratch = http1ServerBytes(this.fault.length > 0 ? 0 : config.chunkSize)
+  }
+
+  /**
+   * Why this pool serves nobody: the cap of its `Http1Config` that no
+   * connection can work with. `accept` closes each client it takes.
+   *
+   * @returns the cap, its value and its range, or "" for a pool that serves
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /**
@@ -3908,7 +3950,9 @@ export class Http1TlsServer {
    * Accepts the next waiting connection as `TlsTcpServer.accept` does, with
    * the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh
    * connection, building the slot's on its first accept. Answers the slot, or
-   * what `TlsTcpServer.accept` answers.
+   * what `TlsTcpServer.accept` answers. A pool `whyRefused` names a cap of
+   * closes the client and answers `TLS_TCP_POOL_FULL`, with
+   * `ephemeralPrivate` wiped.
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello
    * @param ephemeralPrivate 64 fresh random bytes for this handshake alone: its key share's private key, then its ML-KEM-768 randomness
@@ -3917,6 +3961,10 @@ export class Http1TlsServer {
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {
     const slot: i32 = this.tls.accept(serverRandom, ephemeralPrivate)
     if (slot >= 0) {
+      if (this.fault.length > 0) {
+        this.tls.close(slot)
+        return TLS_TCP_POOL_FULL
+      }
       // `tls` builds a slot past its high-water mark one at a time, so this
       // builds at most the one connection, keeping slot `k`'s at `k`.
       while (toI32(this.connections.length) <= slot) {

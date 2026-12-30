@@ -186,6 +186,7 @@
     "net_handler_short"
   ],
   "g04": [
+    "by_value_shadow",
     "crypto_pki",
     "crypto_pki_dns_constraint",
     "crypto_pki_malformed",
@@ -233,9 +234,8 @@
     "net_http1_write_chunk_window",
     "net_http2_bad_config",
     "net_http2_bad_idle",
+    "net_http2_bad_streams",
     "net_http2_bad_timeout",
-    "net_http2_cleartext_bad_slots",
-    "net_http2_cleartext_bad_timeout",
     "net_http2_frame_bad_window",
     "net_http2_frame_bad_write",
     "net_http3_frame_bad_window",
@@ -682,6 +682,15 @@
     "thread_bcrypt_task"
   ],
   "g12": [
+    "net_http1_server_bad_config_tls",
+    "net_http1_server_bad_pool",
+    "net_http2_bad_window",
+    "net_http2_cleartext_bad_config",
+    "net_http2_cleartext_bad_slots",
+    "net_http2_cleartext_bad_timeout",
+    "net_http_server_bad_listen",
+    "net_http_server_send_window",
+    "net_static_started",
     "net_websocket_batch",
     "thread_channel_exit_paths",
     "thread_channel_kinds",
@@ -698,5 +707,8 @@
     "wp68_be_load",
     "wp68_decimal_heads",
     "wp68_hex"
+  ],
+  "g13": [
+    "net_grpc_started"
   ]
 }

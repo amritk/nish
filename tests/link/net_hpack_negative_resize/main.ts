@@ -1,19 +1,22 @@
-// `HpackEncoder.setMaxTableSize` with a negative size panics in the table's
-// resize, as the constructor does for a negative first size.
-//
-// It panics, on stderr, with
-//
-//     HpackTable.resize: a maximum size of -1
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
-import { HpackEncoder } from "nish/net/hpack";
+// `setMaxTableSize` and `HpackTable.resize` answer false for a negative size,
+// with the maximum and the entries as they were and no update owed for it.
+import { HPACK_INDEX_INCREMENTAL, HpackEncoder } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the compiler does not know the value when it builds the call.
+  const hidden: i32[] = [-1];
   const enc = new HpackEncoder(4096);
-  enc.setMaxTableSize(0);
-  console.log(`resized to ${enc.table.maxSize} bytes`);
-  enc.setMaxTableSize(-1);
-  console.log(`unreachable: resized to ${enc.table.maxSize} bytes`);
+  const name: u8[] = [97];
+  const value: u8[] = [98];
+  const out: u8[] = [];
+  const next: u8[] = [];
+  enc.encodeField(out, name, value, HPACK_INDEX_INCREMENTAL, false);
+  const encoder = enc.setMaxTableSize(hidden[0]);
+  console.log(`an encoder: ${encoder}, ${enc.table.maxSize} bytes, ${enc.table.count()} entries`);
+  const table = enc.table.resize(hidden[0]);
+  console.log(`a table: ${table}, ${enc.table.maxSize} bytes, ${enc.table.count()} entries`);
+  enc.encodeField(next, name, value, HPACK_INDEX_INCREMENTAL, false);
+  console.log(`the next block has no update: ${toI32(next.length)} byte, ${next[0]}`);
+  console.log(`resized: ${enc.setMaxTableSize(0)}, ${enc.table.maxSize} bytes`);
   return 0;
 };

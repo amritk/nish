@@ -1,4 +1,4 @@
-// An HTTP/3 listener with no connection slot panics.
+// An HTTP/3 listener with no connection slot is refused.
 import { bare } from "../net_http_server/taken"
 import { HttpServerLimits } from "nish/net/http-server"
 import { udpBind } from "nish:net"
@@ -8,7 +8,6 @@ import { h3Config, H3Limits, h3QuicConfig } from "../net_http3/peer"
 export const main = (): i32 => {
   const h = bare(new HttpServerLimits())
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE)
-  h.listenHttp3(udpBind("127.0.0.1", 0, 0), h3QuicConfig(new H3Limits()), h3Config(), 0, entropy)
-  console.log("FAIL  the call returned")
+  console.log(`listening ${h.listenHttp3(udpBind("127.0.0.1", 0, 0), h3QuicConfig(new H3Limits()), h3Config(), 0, entropy)}: ${h.whyRefused()}`)
   return 0
 }

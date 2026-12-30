@@ -1331,6 +1331,11 @@ export class FieldInfo {
    */
   jsonRef: boolean
   /**
+   * Whether the field's type is spelled with `number`, whose width
+   * `--number-mode` chooses, so that it is no member of a C union.
+   */
+  viaNumber: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1338,6 +1343,32 @@ export class FieldInfo {
    * (`cArrayField`), so every pass that sizes or walks fields sees a scalar.
    */
   cLength: i32
+  /**
+   * WP99 S6: the byte offset a `CAt<T, Offset>` or a `CBits<T, N, At>` field
+   * of a layout class states, or -1 where the field follows the one before.
+   */
+  cOffset: i32
+  /**
+   * WP99 S6: the bits a `CBits<T, N>` field of a layout class holds, or -1 for
+   * a field that is whole bytes. `type` is the bitfield's declared C type.
+   */
+  bitWidth: i32
+  /**
+   * The first bit of a bitfield inside the byte at `offset`, 0 to 7 from the
+   * least significant; 0 for any other field.
+   */
+  bitOffset: i32
+  /**
+   * WP99 S6: on a C tagged union, a `declare class` field whose type is a
+   * union of interfaces, the payload each variant holds in the union's bytes:
+   * in `TypeTable.variantsOf`'s order, one field at offset 0 with the
+   * variant's second field's name and type. Empty on every other field.
+   */
+  tagged: FieldInfo[]
+  /** The value of `tagBy` that selects each entry of `tagged`. */
+  tagValues: i32[]
+  /** The field of the same class whose value says which of `tagged` is there, or `null`. */
+  tagBy: FieldInfo | null
   /**
    * The class a `new` initializer constructs (`child: Leaf = new Leaf(0)`),
    * set once every constructor's signature is known
@@ -1369,6 +1400,13 @@ export class FieldInfo {
     this.nested = null
     this.link = false
     this.cLength = -1
+    this.cOffset = -1
+    this.bitWidth = -1
+    this.bitOffset = 0
+    this.tagged = []
+    this.tagValues = []
+    this.tagBy = null
+    this.viaNumber = false
     this.type = type
     this.index = 0
     this.offset = 0
@@ -1602,6 +1640,19 @@ export class StructInfo {
   layout: boolean
   /** Pass 1b is collecting this layout's fields, so a nesting cycle is caught. */
   laying: boolean
+  /** WP99 S6: the layout class writes `implements CPacked`: its fields take no padding. */
+  cPacked: boolean
+  /** WP99 S6: the alignment `implements CAligned<N>` raises a layout class to, or 0. */
+  cAlign: i32
+  /** WP99 S6: the bytes `implements CSized<N>` states for a layout class, or 0. */
+  cSize: i32
+  /**
+   * WP99 S6: a layout class whose bytes an LLVM struct type cannot state (a
+   * marker, a bitfield, a stated offset, or a nested class that is one). Its
+   * body is `{ [size x i8] }`, and every access goes to `FieldInfo.offset`
+   * with the alignment that offset has (`src/codegen/c-fields.ts`).
+   */
+  byteBody: boolean
   /**
    * WP48: the class writes `implements Compact` (`nish:compact`), so a field
    * typed exactly this class or this class `| null`, in any class, is a 32-bit
@@ -1623,6 +1674,10 @@ export class StructInfo {
     this.symbol = name
     this.layout = false
     this.laying = false
+    this.cPacked = false
+    this.cAlign = 0
+    this.cSize = 0
+    this.byteBody = false
     this.compact = false
     this.wide = false
     this.kind = kind
@@ -2192,6 +2247,20 @@ export class StructRegistry {
   }
 }
 
+/** An argument of a `declare function` that may be a struct nested in another (`checkNestedLoan`). */
+export class NestedLoan {
+  arg: Node
+  type: i32
+  /** The types of the nodes in `arg`: the module's, or those of the instantiation it was checked in. */
+  nodeTypes: i32[]
+
+  constructor(arg: Node, type: i32, nodeTypes: i32[]) {
+    this.arg = arg
+    this.type = type
+    this.nodeTypes = nodeTypes
+  }
+}
+
 /**
  * Everything the checker knows about one module.
  *
@@ -2241,6 +2310,8 @@ export class CheckedProgram {
    * (`newNode`), and the compilation takes the count back after checking.
    */
   nodeCount: i32
+  /** WP99 S6: the members this module passes to a `declare function`, which a build for Windows judges again. */
+  nestedLoans: NestedLoan[]
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`). `""` is
    * the root package — the program being compiled — which is where every
@@ -2802,6 +2873,7 @@ export class CheckedProgram {
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1
+    this.nestedLoans = []
     this.structs = new StringMap()
     this.structTypes = []
     this.structList = []

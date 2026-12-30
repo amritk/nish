@@ -7,3 +7,8 @@ export const INCLUDE_DIR_LIMIT: i32 = 41
 
 /** Takes a type the included header names. */
 export declare function include_dir_use(n: u32): i32
+export declare function include_dir_holds(p: CPtr): i32
+
+/* Not bound:
+ *   struct holds_part: field `data` is a struct that is not a declare class (`union part_tagged`)
+ */

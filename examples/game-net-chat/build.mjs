@@ -165,8 +165,7 @@ for (const file of [
 fs.copyFileSync(path.join(here, "index.html"), path.join(page, "index.html"))
 fs.copyFileSync(path.join(here, "keys.mjs"), path.join(page, "keys.mjs"))
 
-// The server: a native program. std/net/http-server panics on a misused
-// request, so this build relaxes the no-panic default the game is held to.
-run(nish, ["main.ts", "--allow-panics", "--link", path.join(out, "server")])
+// The server: a native program.
+run(nish, ["main.ts", "--link", path.join(out, "server")])
 fs.rmSync(path.join(out, "server.modules"), { recursive: true, force: true })
 process.stdout.write(`game-net-chat: ${out}\n`)

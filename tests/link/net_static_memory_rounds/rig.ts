@@ -126,7 +126,10 @@ export class RoundRig {
     const h: HttpServer = this.h
     h.wait(1)
     while (h.ready()) {
-      const r: HttpServerRequest = h.take()
+      const r: HttpServerRequest | null = h.take()
+      if (r === null) {
+        break
+      }
       this.taken += 1
       if (r.route === ROUTE_FILE) {
         this.files.serve(h, r, r.tryParamStart(0).unwrapOr(0), r.tryParamEnd(0).unwrapOr(0))

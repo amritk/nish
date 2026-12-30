@@ -1823,6 +1823,9 @@ export const diagnosticsSections = async () => {
       // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
       // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
+      // The same gap (#3307): under f64 the TLS handshake reaches std/crypto/sha3.ts:443. Its default build is strict, and
+      // its f64 warnings are still read, by the `game-net-chat` check after the loop below.
+      ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
     // proven on a tree of its own so the claim does not wait for one to exist.
@@ -1961,6 +1964,21 @@ export const diagnosticsSections = async () => {
       const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
       check(
         `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
+        result.status === 0 && warnings.length === 0,
+        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
+      )
+    }
+
+    // game-net-chat's f64 build is refused strict for the same gap (#3307), so
+    // its performance warnings are read the way the relay's are.
+    {
+      const chat = "examples/game-net-chat/main.ts"
+      const out = path.join(buildDir, "perf_gate", "f64_allowed", "game-net-chat")
+      const args = [chat, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
+      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
+      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
+      check(
+        `performance gate: ${chat} compiles with no performance warning with its panics allowed (--number-mode f64)`,
         result.status === 0 && warnings.length === 0,
         `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
       )
