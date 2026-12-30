@@ -2019,6 +2019,14 @@ const fetchLabels = async (repo, pr, token) => {
 /** The lanes whose jobs take their matrix from the `seeds` job, which runs only for them. */
 const SEED_LANES = ["bootstrap", "nish_cmp", "elision"]
 
+/** The jobs that find the link programs that moved, which run or are skipped together. */
+const COMPARING = ["link-keys", "moved"]
+
+/** What the gate says when the shards did not start for want of the list `moved` makes. */
+export const NOT_COMPARED =
+  "it left no list: the comparison of the link programs with the base commit did not finish, so which of them this change needs is unknown and no test shard started: " +
+  "re-run the failed jobs, or add the ci:full label and re-run all jobs to run every link program without it"
+
 /**
  * The jobs the `scope` job turned off, read back from what it wrote. Each
  * matches the `if:` of that job in ci.yml. Only an explicit "off" counts, so
@@ -2034,7 +2042,7 @@ export const unselected = (outputs) => {
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
     ...(outputs?.quick === "[]" ? ["quick"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
-    ...(off("compare") ? ["moved"] : []),
+    ...(off("compare") ? COMPARING : []),
     ...(off("examples") ? ["examples"] : []),
     ...(off("runner") ? ["runner"] : []),
   ]
@@ -2064,6 +2072,8 @@ export const gate = (needs, expectSkip) => {
     const result = v?.result ?? "no result"
     if (off.has(job) && result !== "skipped") {
       bad.push(`${job}: ${result}, but this run did not select it`)
+    } else if (job === "moved" && !off.has(job) && (result !== "success" || !v.outputs?.shards)) {
+      bad.push(`${job}: ${result}, and ${NOT_COMPARED}`)
     } else if (!off.has(job) && result !== "success") {
       bad.push(`${job}: ${result}${result === "skipped" ? ", but this run selected it" : ""}`)
     }

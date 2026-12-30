@@ -3,7 +3,8 @@
  *
  *   import { outputKey } from "./output-key.js"
  *   const key = await outputKey(tree, `${tree}/build/nish-test`, "std_map")
- *   node tests/output-key.js --base <tree> --base-compiler <nish> --compiler <nish> --out <file>
+ *   node tests/output-key.js --side base --tree <tree> --compiler <nish> --slice 1/2 --out <file>
+ *   node tests/output-key.js --merge <directory of those files> --out <file>
  *
  * `outputKey` compiles one program of `tests/link` in one checkout, the way
  * `runLinkProgram` in `tests/suite/harness.js` does, and hashes everything the
@@ -11,7 +12,9 @@
  * build and run it the same, so a run in one answers for the other: a change to
  * `src/` moves only the programs whose output it moved. `scripts/output-moved.mjs`
  * asks it of two checkouts, and `tests/link-results.js` of two runs. Run as a
- * script it compares this checkout with a base (`compareKeys`), for CI's `moved` job.
+ * script it keys a slice of the programs in one checkout (`sideKeys`), for CI's
+ * `link-keys` jobs, or puts the slices of both checkouts together (`mergeKeys`),
+ * for its `moved` job.
  *
  * **`output`** is what the compiler answered: every file it wrote and its
  * diagnostics, once for each compile the harness makes. That is the build that is
@@ -38,9 +41,10 @@
  * need no compile; a compile or a link that fails is the last one.
  *
  * **What it cannot see** is the machine: the toolchain, the kernel, the clock.
- * Both sides of a comparison are made on one machine, so a new clang moves
- * nothing here, and a caller has to treat a toolchain change as moving
- * everything. Nor can it see a path that no string of the program begins: one
+ * A new clang moves nothing here, and a caller has to treat a toolchain change
+ * as moving everything. Two sides made on two machines can differ by a machine
+ * where they would not on one, which adds a program that moved and never takes
+ * one away. Nor can it see a path that no string of the program begins: one
  * made of character codes (`String.fromCharCode(46)`), spelled with an escape
  * (`"\x2e"`), or taken from the environment (`getenv("F") ?? "x"`). A string
  * that begins one from the working directory is `relativeReads`' to judge.
@@ -637,59 +641,132 @@ const moveOf = (was, now) => {
   return { because: "output", detail: now.refusal ?? `in the base: ${was.refusal}` }
 }
 
+/** The two checkouts a comparison is of. */
+const SIDES = ["base", "head"]
+
+/** Every link program of a checkout, sorted. */
+const programsOf = (tree) =>
+  fs
+    .readdirSync(path.join(tree.top, "tests", "link"))
+    .filter((name) => tree.has(`tests/link/${name}/main.ts`))
+    .sort()
+
+/** Slice `slice` of `of`, from 1. Every `of`-th name, so that programs with like names are spread. */
+const sliceOf = (names, slice, of) => names.filter((_, i) => i % of === slice - 1)
+
 /**
- * The link programs of `head` that differ from `base`'s, with every key of
- * `head`, which `--link-keys` hands to the shards. A program that has a key in
+ * The keys of one checkout, which is one side of a comparison. `names` come from
+ * the head checkout on both sides, so a base can lack a program.
+ *
+ * @param {{tree: string, compiler: string}} side
+ * @param {string[]} names the programs
+ * @param {number} [jobs]
+ * @returns {Promise<Record<string, object>>} what `outputKey` answered for each
+ */
+export const sideKeys = async ({ tree: top, compiler }, names, jobs = defaultJobs()) => {
+  const tree = new Tree(top)
+  const keys = await pool(names, jobs, async (name) => [
+    name,
+    tree.has(`tests/link/${name}/main.ts`)
+      ? await outputKey(tree, compiler, name)
+      : { refusal: "no such program" },
+  ])
+  return Object.fromEntries(keys)
+}
+
+/**
+ * The link programs of the head that differ from the base's, with every key of
+ * the head, which `--link-keys` hands to the shards. A program that has a key in
  * one checkout alone moved, and so did one the two compilers refuse in
  * different words. One refused alike in both has no key, and nothing here says
  * whether it needs to run.
  *
- * @param {{tree: string, compiler: string}} base
- * @param {{tree: string, compiler: string}} head
- * @param {{links?: string[], jobs?: number}} [options] the programs, every one unless said
+ * It throws unless each side answers for each program exactly once: a slice that
+ * is missing would otherwise read as programs nobody has to run.
+ *
+ * @param {string[]} names every program compared
+ * @param {{side: string, keys: Record<string, object>}[]} parts
  */
-export const compareKeys = async (base, head, { links, jobs = defaultJobs() } = {}) => {
-  const was = new Tree(base.tree)
-  const now = new Tree(head.tree)
-  const isProgram = (tree, name) => tree.has(`tests/link/${name}/main.ts`)
-  const names =
-    links ?? fs.readdirSync(path.join(now.top, "tests", "link")).filter((name) => isProgram(now, name))
-  const keys = {}
-  const moves = await pool(names.sort(), jobs, async (name) => {
-    const after = await outputKey(now, head.compiler, name)
-    const { output, link, refusal } = after
-    keys[name] = refusal === null ? { output, link, refusal } : { refusal }
-    const before = isProgram(was, name)
-      ? await outputKey(was, base.compiler, name)
-      : { refusal: "no such program" }
-    const move = moveOf(before, after)
-    return move && { name, ...move }
+export const mergeKeys = (names, parts) => {
+  const sides = Object.fromEntries(SIDES.map((side) => [side, new Map()]))
+  for (const { side, keys } of parts) {
+    if (!SIDES.includes(side)) {
+      throw new Error(`a part is of the side ${side}, not of ${SIDES.join(" or ")}`)
+    }
+    for (const [name, key] of Object.entries(keys)) {
+      if (sides[side].has(name)) {
+        throw new Error(`two parts of the ${side} hold ${name}`)
+      }
+      sides[side].set(name, key)
+    }
+  }
+  const wanted = new Set(names)
+  for (const side of SIDES) {
+    const missing = names.filter((name) => !sides[side].has(name))
+    const strange = [...sides[side].keys()].filter((name) => !wanted.has(name))
+    if (missing.length > 0 || strange.length > 0) {
+      throw new Error(
+        `the parts of the ${side} lack ${missing.length} of ${names.length} programs and hold ${strange.length} unknown ones: ${[...missing, ...strange].slice(0, 5).join(", ")}`
+      )
+    }
+  }
+  const sorted = [...names].sort()
+  const moved = sorted.flatMap((name) => {
+    const move = moveOf(sides.base.get(name), sides.head.get(name))
+    return move === null ? [] : [{ name, ...move }]
   })
-  return { programs: names.length, moved: moves.filter((m) => m !== null), keys }
+  const keys = Object.fromEntries(
+    sorted.map((name) => {
+      const { output, link, refusal } = sides.head.get(name)
+      return [name, refusal === null ? { output, link, refusal } : { refusal }]
+    })
+  )
+  return { programs: sorted.length, moved, keys }
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** The script: one side's slice, or with `--merge` the comparison the slices make. */
+const main = async () => {
   const { values } = parseArgs({
     options: {
-      base: { type: "string" },
-      "base-compiler": { type: "string" },
+      side: { type: "string" },
+      tree: { type: "string" },
       compiler: { type: "string" },
+      slice: { type: "string" },
+      merge: { type: "string" },
       out: { type: "string" },
     },
   })
-  const tree = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-  try {
-    const compared = await compareKeys(
-      { tree: values.base, compiler: values["base-compiler"] },
-      { tree, compiler: values.compiler }
-    )
+  if (values.out === undefined) {
+    throw new Error("--out <file> names no file")
+  }
+  const names = programsOf(new Tree(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")))
+  const write = (answer) => {
     fs.mkdirSync(path.dirname(values.out), { recursive: true })
-    fs.writeFileSync(values.out, JSON.stringify(compared))
+    fs.writeFileSync(values.out, JSON.stringify(answer))
+  }
+  if (values.merge !== undefined) {
+    const files = fs.readdirSync(values.merge).filter((name) => name.endsWith(".json"))
+    const parts = files.map((name) => JSON.parse(fs.readFileSync(path.join(values.merge, name), "utf8")))
+    const compared = mergeKeys(names, parts)
+    write(compared)
     console.log(
       `output-key: ${compared.moved.length} of ${compared.programs} link programs moved or have no key`
     )
-  } catch (error) {
+    return
+  }
+  const { side, tree, compiler, slice = "1/1" } = values
+  const [, index, of] = (/^([1-9]\d*)\/([1-9]\d*)$/.exec(slice) ?? []).map(Number)
+  if (!SIDES.includes(side) || tree === undefined || compiler === undefined || !(index <= of)) {
+    throw new Error("wants --side base|head, --tree, --compiler and --slice <i>/<n>, or --merge")
+  }
+  const mine = sliceOf(names, index, of)
+  write({ side, keys: await sideKeys({ tree, compiler }, mine) })
+  console.log(`output-key: ${mine.length} of ${names.length} link programs of the ${side}`)
+}
+
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main().catch((error) => {
     console.error(`output-key: ${error.message}`)
     process.exitCode = 2
-  }
+  })
 }

@@ -360,7 +360,7 @@ export const commandFailures = (ciScope, script, tree) => {
         }
       }
     }
-    // No plan at all, so the shards are `scope`'s.
+    // No plan at all, so the job is red and no shard starts.
     for (const [name, text, env] of [
       ["a list that is no JSON", "{", undefined],
       [
@@ -382,100 +382,145 @@ export const commandFailures = (ciScope, script, tree) => {
 }
 
 /**
- * What is wrong with how ci.yml hands the list on: a step that fails leaves
- * the shards to `scope`, and no output is given before the list is uploaded.
+ * What is wrong with how ci.yml makes the list and hands it on: a step that may
+ * fail and pass its job, a slice of the keys nobody makes, or a name one job
+ * writes and the next does not read.
  *
  * @param {string} workflow the text of ci.yml
  * @returns {string[]} one line per failure
  */
 export const wiringFailures = (workflow, ciJob) => {
-  const moved = ciJob(workflow, "moved")
-  const test = ciJob(workflow, "test")
-  const steps = moved.split(/\n {6}- /).slice(1)
-  const stepOf = (id) => steps.find((s) => s.includes(`\n        id: ${id}\n`)) ?? ""
+  const [keys, moved, test] = ["link-keys", "moved", "test"].map((job) => ciJob(workflow, job))
+  const stepsOf = (job) => job.split(/\n {6}- /).slice(1)
   const wrong = []
   const wants = (name, held) => {
     if (!held) {
       wrong.push(name)
     }
   }
-  wants(
-    "moved runs when scope says to compare",
-    /\n {4}if: needs\.scope\.outputs\.compare != 'false'\n/.test(moved)
-  )
-  for (const name of ["shards", "plan", "drop", "more"]) {
-    wants(
-      `${name} is given only once the list is uploaded`,
-      moved.includes(
-        `\n      ${name}: \${{ steps.upload.outcome == 'success' && steps.deal.outputs.${name} || '' }}\n`
-      )
-    )
+  /** The place of the step whose text has `mark`, so that an order can be asked. */
+  const at = (job, mark) => {
+    const found = stepsOf(job).flatMap((s, i) => (s.includes(mark) ? [i] : []))
+    wants(`one step has ${mark.trim()}`, found.length === 1)
+    return found[0] ?? -1
   }
-  const from = steps.findIndex((s) => s.includes("\n        id: base\n"))
-  const guarded = from < 0 ? [] : steps.slice(from)
-  wants("the steps from the base commit's tree on are found", guarded.length === 7)
-  for (const step of guarded) {
-    wants(`a failure passes: ${step.split("\n")[0]}`, step.includes("\n        continue-on-error: true\n"))
-  }
-  for (const [id, before] of [
-    ["base-link", "base"],
-    ["compare", "base-link"],
-    ["deal", "compare"],
-    ["upload", "deal"],
+  const step = (job, mark) => stepsOf(job)[at(job, mark)] ?? ""
+  for (const [name, job] of [
+    ["link-keys", keys],
+    ["moved", moved],
   ]) {
     wants(
-      `${id} waits for ${before}`,
-      stepOf(id).includes(`\n        if: steps.${before}.outcome == 'success'\n`)
+      `${name} runs when scope says to compare`,
+      /\n {4}if: needs\.scope\.outputs\.compare != 'false'\n/.test(job)
+    )
+    wants(`no step of ${name} fails and passes its job`, !/\n +continue-on-error:/.test(job))
+    const limits = stepsOf(job).map((s) => Number(/\n {8}timeout-minutes: (\d+)\n/.exec(s)?.[1] ?? 0))
+    const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1] ?? 0)
+    wants(`the limit of ${name} is above its steps'`, limits.reduce((sum, n) => sum + n, 0) < whole)
+  }
+  wants("moved waits for the keys", moved.includes("\n    needs: [scope, link-keys]\n"))
+  for (const name of ["shards", "plan", "drop", "more"]) {
+    wants(`${name} is the deal's`, moved.includes(`\n      ${name}: \${{ steps.deal.outputs.${name} }}\n`))
+  }
+  // Both sides and every slice of each, by the count the key step divides by.
+  const slices = /\n {8}slice: \[(.*)\]\n/.exec(keys)?.[1].split(", ") ?? []
+  wants(
+    "every slice of both sides has a machine",
+    keys.includes("\n        side: [base, head]\n") &&
+      slices.length > 0 &&
+      slices.every((n, i) => Number(n) === i + 1) &&
+      !/\n {8}(in|ex)clude:/.test(keys) &&
+      keys.includes(` --slice "$SLICE/${slices.length}" `) &&
+      keys.includes(`(\${{ matrix.side }}, \${{ matrix.slice }}/${slices.length})\n`)
+  )
+  const order = [
+    [
+      "link-keys",
+      keys,
+      ["\n        id: base\n", " --link ", " --side ", "\n        uses: actions/upload-artifact@"],
+    ],
+    [
+      "moved",
+      moved,
+      ["uses: actions/download-artifact@", " --merge ", " --moved ", "\n        id: upload\n"],
+    ],
+  ]
+  for (const [name, job, marks] of order) {
+    const places = marks.map((mark) => at(job, mark))
+    wants(
+      `the steps of ${name} are in order`,
+      places.every((n, i) => i === 0 || n > places[i - 1])
     )
   }
   for (const [name, text] of [
     ["test waits for moved", "\n    needs: [scope, quick, moved]\n"],
     ["test runs though moved was skipped", "\n    if: ${{ !cancelled() && needs.scope.result == 'success' "],
+    [
+      "a comparison that was asked for and gave no list starts no shard",
+      " && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && ",
+    ],
     ["an empty list starts no shard", "&& needs.moved.outputs.shards != '[]' }}\n"],
     ["the matrix leaves out", "\n        exclude: ${{ fromJSON(needs.moved.outputs.drop || '[]') }}\n"],
     ["the matrix adds", "\n        include: ${{ fromJSON(needs.moved.outputs.more || '[]') }}\n"],
     [
-      "the arguments are scope's without a list",
+      "the arguments are scope's where nothing was compared",
       "fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args",
     ],
     ["the lists are downloaded", "\n        if: needs.moved.outputs.plan != ''\n"],
   ]) {
     wants(name, test.includes(text))
   }
-  // What one side writes is what the other reads: the base commit's tree and
-  // compiler, `scope`'s answer, the list, and the artifact it travels in.
-  const downloads = test.split(/\n {6}- /).find((s) => s.includes("actions/download-artifact@")) ?? ""
+  // What one job writes is what the next reads: the base commit's tree and
+  // compiler, the keys, `scope`'s answer, the list, and the artifacts they
+  // travel in.
+  const base = step(keys, "\n        id: base\n")
+  const link = step(keys, " --link ")
+  const key = step(keys, " --side ")
+  const sent = step(keys, "uses: actions/upload-artifact@")
+  const got = step(moved, "uses: actions/download-artifact@")
+  const merge = step(moved, " --merge ")
+  const deal = step(moved, "\n        id: deal\n")
+  const upload = step(moved, "\n        id: upload\n")
+  const downloads = step(test, "actions/download-artifact@")
   const list = "build/moved/compared.json"
-  for (const [name, step, line] of [
-    ["the base commit's tree", stepOf("base"), 'echo "tree=$tree"; '],
-    ["the base compiler's tree", stepOf("base-link"), "BASE: ${{ steps.base.outputs.tree }}\n"],
-    ["the base compiler", stepOf("base-link"), '--link "$BASE/build/nish" --seed "$SEED"\n'],
-    ["the compared tree", stepOf("compare"), "BASE: ${{ steps.base.outputs.tree }}\n"],
+  for (const [name, text, line] of [
+    ["the base commit's tree", base, 'echo "tree=$tree"; '],
+    ["who makes the base tree", base, "\n        if: matrix.side == 'base'\n"],
+    ["the base compiler's tree", link, "BASE: ${{ steps.base.outputs.tree }}\n"],
+    ["who links the base compiler", link, "\n        if: matrix.side == 'base'\n"],
+    ["the base compiler", link, '--link "$BASE/build/nish" --seed "$SEED"\n'],
+    ["who builds this compiler", step(keys, "/compiler-cache\n"), "\n        if: matrix.side == 'head'\n"],
+    ["the keyed tree", key, "BASE: ${{ steps.base.outputs.tree }}\n"],
+    ["the keyed side", key, "SIDE: ${{ matrix.side }}\n"],
+    ["the keyed slice", key, "SLICE: ${{ matrix.slice }}\n"],
     [
-      "the comparison",
-      stepOf("compare"),
-      `run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out ${list}\n`,
+      "the choice of a side",
+      key,
+      '          tree=.\n          compiler=build/nish-test\n          if [ "$SIDE" = base ]; then\n' +
+        '            tree="$BASE"\n            compiler="$BASE/build/nish"\n          fi\n',
     ],
-    ["scope's answer", stepOf("deal"), "SCOPE: ${{ toJSON(needs.scope.outputs) }}\n"],
-    ["the dealt list", stepOf("deal"), `run: node scripts/ci-scope.mjs --moved ${list}\n`],
-    ["the uploaded name", stepOf("upload"), "\n          name: moved-programs\n"],
-    ["the uploaded path", stepOf("upload"), "\n          path: build/moved/\n"],
+    [
+      "the keys",
+      key,
+      `node tests/output-key.js --side "$SIDE" --tree "$tree" --compiler "$compiler" --slice "$SLICE/${slices.length}" --out "build/link-keys/$SIDE-$SLICE.json"`,
+    ],
+    ["the keys' name", sent, "\n          name: link-keys-${{ matrix.side }}-${{ matrix.slice }}\n"],
+    ["the keys' path", sent, "\n          path: build/link-keys/\n"],
+    ["keys that are missing", sent, "\n          if-no-files-found: error\n"],
+    ["the keys read back", got, "\n          pattern: link-keys-*\n          merge-multiple: true\n"],
+    ["where the keys are read back", `${got}\n`, "\n          path: build/link-keys\n"],
+    ["the comparison", merge, `run: node tests/output-key.js --merge build/link-keys --out ${list}\n`],
+    ["scope's answer", deal, "SCOPE: ${{ toJSON(needs.scope.outputs) }}\n"],
+    ["the dealt list", deal, `run: node scripts/ci-scope.mjs --moved ${list}\n`],
+    ["the uploaded name", upload, "\n          name: moved-programs\n"],
+    ["the uploaded path", upload, "\n          path: build/moved/\n"],
+    ["a list that is missing", upload, "\n          if-no-files-found: error\n"],
     ["the downloaded name", downloads, "\n          name: moved-programs\n"],
     ["the downloaded path", downloads, "\n          path: build/moved\n"],
     ["when it is downloaded", downloads, "\n        if: needs.moved.outputs.plan != ''\n"],
     ["the keys a shard reads", test, ` --link-keys ${list})\n`],
   ]) {
-    wants(`${name} is as the other side has it`, step.includes(line))
+    wants(`${name} is as the other side has it`, `${text}\n`.includes(line))
   }
-  const says = steps.at(-1) ?? ""
-  wants(
-    "a run without a list says so in its summary",
-    says.includes("\n        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}\n") &&
-      says.includes('echo "::warning ') &&
-      says.includes('echo "$said" >> "$GITHUB_STEP_SUMMARY"')
-  )
-  const limits = steps.map((s) => Number(/\n {8}timeout-minutes: (\d+)\n/.exec(s)?.[1] ?? 0))
-  const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(moved)?.[1] ?? 0)
-  wants("the job's limit is above its steps'", limits.reduce((sum, n) => sum + n, 0) < whole)
   return wrong
 }
