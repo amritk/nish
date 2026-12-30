@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 25c2cf12e4610e3a14d81b821983652d8ad4ef9575b6349a2a03e02d27c2e42f
+// vector-contract-sha256: b3d9f008e1baa670b924d5f2ebef04259c66480f4ccc31a3e8f7e5c1cff381fa
 
 import { Suite } from "nish/testing";
 import { rsaParsePrivateKey, rsaPrivateKeyBits, rsaPrivateKeyExponent, rsaPrivateKeyModulus, rsaSignPssSha256, rsaSignPssSha256Salted, rsaSignRaw } from "nish/crypto/rsa-sign";
@@ -1379,6 +1379,35 @@ const clause_P_PSS_4096 = (t: Suite): boolean => {
 };
 
 /**
+ * under the 4096-bit key too, the salt is the SHA-256 of the label, d as k = 512 octets, and mHash
+ *
+ * R-SALT — RFC 8017 §9.1.1, DEFINITION:
+ *   Generate a random octet string salt of length sLen; if sLen = 0, then
+ *   salt is the empty string.
+ */
+const clause_P_SALT_DERIVED_4096 = (t: Suite): boolean => {
+  const table_msg: string[] = [
+    "b0184132ce8317e39aa779d09e2bc0020e712b26e2d4e18bd40d790d2ef7a22350f59581",
+  ];
+  for (let i: i32 = 0; i < 1 && i < table_msg.length; i += 1) {
+    const r_msg: string = table_msg[i];
+    const v_msg: u8[] = unhex(r_msg);
+    const u: Unwrap = new Unwrap();
+    const v_der: u8[] = unhex("308209280201000282020100c87c765063031061be2dfc2aa4cb986c9a69895f94be0b3400dfa5b486c7943e813286fc35d1b8cc181f0b197536dbe08e4b04539f51793d29743b61e625f66fa0516257622eb4726aa774c24f103a3d43e68e479eb15f60015dfbaccd7077b53ed8778e2fe381b809369379fdaf8fc0b6e7a2f0f0deed7eda1bbee5a73f23b2d541c6c627ed79728e57ac7d66d0b365884a0c6ea1d9e8666a3ca8218410d38a52f904d47efae9f4129c13586bb0aca5c0fbc29d44917840ba4a6b16c5b81fbf4e0f1e80aee05dca2196f9880831b593ecd627b30c45fcccb0aef7b2258b7d89519064f2049416a9f31ae44909e7fcd91f233639a0d968d0225129c9bfe703e04b888f3e90751e808be8bdb03f67ba356aedcba42cc0afec1db8d50ae5f58b6c66e0328e99cfb6297028440c5fa00014f21a63da1b648535d81edc5cd2ff1e197fecde3dd57946428b43f6c3137eb2682c5be3cba7d3d3c0cd3d364af904a2ea1a75d46bf96539d6a5d8109d6b84915c3d7d3440a884396f001ba4a9feea6439a48f5c9327b29706ff792b1fce90d42f1b963f5e44db0f1375ad78d8cb9121e21dd7fe2509b597c0def7f5872bdf68b1051922ceb47df56fcc2e7ba4b852ba7788e77675fc9f544b95bdb5190988410ab9995257c439296b8ec27963e37d2008567088c7525f1549dd4621ad0b37bb248a2c1d710a6be0bd1d6b404df18ebdd1020103028202010085a84ee042020aebd41ea81c6ddd104866f1063fb87eb222ab3fc3cdaf2fb829ab7704a823e125dd656a07664e249295b43202e26a3650d370f82796996ea44a6ae0ec3a4174784c471a4dd6df6026d38299b42fbf20ea4000e9527333a04fce29e5a5097542567ab0cf0cfbfe750a8079efc1f5f5e9f3a9e6bd29ee6f7f6d21e3812f2ec548fba1b43a72fe448b2243b0315d9f169145999c287016580b37b18ca6033854a746a2b712b79047cb1dc3d5fd2c68d860fad5d186f20f2e7abfd4deb4bf00749593dc1664a65ab02123b7f3396fccb2d953332074a5216e5cfe5b8bb598a15862b9c6a211ed86069aa890bf6cced115e645e016e0c6867fef57e9ae87a7998c03ef127b1c3ff75539d92faf5b32104e641bdcfa903b2c297fe96a314599e78114fab0a6203a78aeedff898fe1defc49c62357a1d857da51201cdf92f687edc112f5e4c9ff15f1a0ad311d582d6985ac3e8679b0ea1dec0769289e49b31e2247c859bb66106733a2db06b509e2a24881603d4963be7bda7e43f371efbaaa84adcc9bd9ef1318ce8da0800d80f47d53f4266a9ba59ddc95da5b5f74370bdbe5f58cc34f57cde41f2b7252ff2e56c55412d4edfbba6c019e5ea80a5b12800058d43dc74824308a36e569719b0a5575ba294a1c75b19e8846cf478cedf3886ba80d219a4f62fbc7ab1cb41248299085ffd08c16892cbd95d4fdfa4a430282010100eeeb74a34541a7a7503177435d848145a9ffae939c06acf2ab5f11540598c49583bca69c455a37fe2687e8ba6d1fd366ebd8844a2a6e553352786fc1d84053c9083860960d3925cb9e4cf18d1f4971a3f44159a21fe2881f059e35b02486ec1625b1103558dc3934d195a26ec8fff058de2c0d8debba4c12019730080d953188b42f483b9a680e086cb6c963fccd0091886ce0a396677371e39fc3e3a763f5d17af5fadc946d5c2bc3d4807c588bcb6a6d06c34c2f3e2414c45893c1cd83d4cc5f02c0e7c687dac9b3b36da12a6dddc439cccaf4b18f3d8d5258db282972210d9867fb8090169f017125491db37922dcb6f5547447ea1fd03d688c0e86105ef70282010100d6d19f34f92d903d830ce679e20c732839e551f81b23d92dfa816af4a21ce8b7993b251712d606225070039cec1b2d5fae6f1115824cfaff12e1e8d3810e9f011b42b1c326a3af9fbdf8644b8331771833d66be1059381eb3e3fd3b8c95ff9e68638170334dc7a08bb29d3612e3c16f3d07d3345fab9916ee8e6bada33ef458608c8149088979f37ac25bc85fd53138951baa2bcc039fbb819a0ea145ca41ce25050396f84f5169e176e9edc122820c7d290378469006c617033e5755cd2d6228e24b508f7bace95abc1782586fc38ddf04c56cbd4bac12db1fbd1d1831fab95d0bbebcaae960ed157a72d0eacb07cdb94ddfffd09af9f1f1ce6537fee86ef7702820101009f47a31783811a6f8acba4d793adab83c6aa74626804734c723f60e2ae65d863ad286f12d8e6cffec45a9b26f36a8cef47e5ad86c6f438cce1a59fd6902ae286057aeb0eb37b6e87beddf65e14dba117f82b9116bfec5abf591423cac3049d641920b578e5e826233663c19f30aaa03b3ec8090947d1880c010f755ab3b8cbb0781f857d119ab4059dcf30ed533355b65af3406d0eefa24bed152d426f97f93651f951e862f392c7d7e30052e5b2879c48af2cdd74d4180dd83b0d2bde57e332ea01d5efd9afe73122779e6b719e93d82688874dcbb4d3b38c3b3cc570f6c0b3baeffd00600f14aba0c38613ccfb6c9324a38da2da9c15357e45b2b459603f4f02820101008f366a2350c90ad3acb34451415da21ad1438bfabcc290c951ab9ca316bdf07a66276e0f61e40416e04aad1348121e3fc99f60b90188a754b74145e25609bf56122c768219c27515295042dd0220fa10228ef29603b7abf2297fe27b30eaa699aed00f577892fc05d21be240c97d64a28afe222ea72660f49b447c9177f4d90405dab8605b0fbf7a72c3d303fe37625b8bd1c1d32ad1527abbc09c0d931813418ae0264a58a3646964f469e80c1ac085370acfad9b559d964acd43a39337396c5ec3235b4fd1df0e7280fac3af52d093f58839dd387c80c921528be102151d0e8b27f2871f0eb48b8fc4c8b47320533d0de955535bca6a14bdeee25549af4a4f028201004afc2e5c1e774285d29d3b2b7e7df37bda44f3362a6ecaf7681b37d624ec365ab4f2be21c3eb9de53edb524983601fe18c8193f124491cee7cff5f80d8e59d48f0cea196e56468e8d3d401e3df4588dcdf23eabee784fe0dfd4972b3ee4c688e5a61e5ebfc023e350e8489ffeb262dec9c4afff8d1fecf5c9b587756c198b9b590923909114e8d37381a83d3ed28649be08ada1c2d004378cd822fd9df4c797c046eba17d8f3edd4248c585c976c1f4f568d09d9906a66b396b265cb30ca0af7fa4120fc21416fa277011b44bf4719baca10be52263007b1ad4a91e98f28159486cc75f1c8d32517da3e8842d09cdd02cc517637736ad60581f2184fba9ff7e8");
+    const v_key: u8[] = u.get(plain_rsaParsePrivateKey(v_der, 0, 2348));
+    const holds: boolean = bytesEq(u.get(plain_rsaSignPssSha256(v_key, v_msg)), u.get(plain_rsaSignPssSha256Salted(v_key, v_msg, sha256(concatBytes(concatBytes(utf8Bytes("nish rsa-pss-sha256 salt"), sliceBytes(v_der, 532, 1044)), sha256(v_msg))))));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-SALT-DERIVED-4096] under the 4096-bit key too, the salt is the SHA-256 of the label, d as k = 512 octets, and mHash (R-SALT)", `sample ${i + 1} of 1 (len(msg) = ${toI32(v_msg.length)}): ${why}`);
+    }
+  }
+  return t.pass("[P-SALT-DERIVED-4096] under the 4096-bit key too, the salt is the SHA-256 of the label, d as k = 512 octets, and mHash (R-SALT) — 1 samples");
+};
+
+/**
  * under the 4096-bit key a salt of emLen - hLen - 2 = 478 octets verifies, and one octet more is an encoding error
  *
  * R-EM-LENGTH — RFC 8017 §8.1.1, DEFINITION:
@@ -1558,6 +1587,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROOM_2054(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_4096(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PSS_4096(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_SALT_DERIVED_4096(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROOM_4096(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAMPER_MSG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAMPER_SIG(t) ? "1" : "0"}`;
