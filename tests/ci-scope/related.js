@@ -11,6 +11,7 @@ import ts from "typescript"
 import { CORPUS_DIRS } from "../self/corpus.js"
 import { OWN_ROWS, TAKEN_BACK } from "../suite-budget.js"
 import { SECTION_LINKS } from "../suite/sections.js"
+import { uncovered } from "../suite/std-reads.js"
 
 const PLAIN = {
   // It links the runtime, as almost every section does, so its row names a unit of it.
@@ -22,7 +23,7 @@ const PLAIN = {
     lists: [],
   },
   beta: {
-    files: ["tests/cases/one.ts", "tests/data/seed.txt", "tests/data/more/deep.txt"],
+    files: ["tests/cases/one.ts", "tests/data/seed.txt", "tests/data/more/deep.txt", "std/middle.ts"],
     lists: ["docs/guide"],
   },
   gamma: {
@@ -312,9 +313,13 @@ const TABLE = {
     ONLY({ sections: "delta selfHosting", extra: "examples" }),
   ],
   "a benchmark: its readers": [["bench/fast.ts"], ONLY({ sections: "gamma selfHosting" })],
-  "a library module: every importer, through others": [
+  "a library module: every importer, through others, and the sections that read one in std/": [
     ["std/leaf.ts"],
-    ONLY({ sections: "alpha selfHosting", links: "pair", cases: "two", extra: "examples" }),
+    ONLY({ sections: "alpha beta selfHosting", links: "pair", cases: "two", extra: "examples" }),
+  ],
+  "a library module: not the sections that read only what it imports, or a program that imports it": [
+    ["std/middle.ts"],
+    ONLY({ sections: "beta selfHosting", links: "pair", extra: "examples" }),
   ],
   "a library module no program imports": [["std/orphan.ts"], ONLY({ sections: "delta selfHosting" })],
   "a golden of the self-hosting section: that section": [
@@ -582,6 +587,42 @@ export const copiedFailures = ({ COPIED, decide, matches }, tree) =>
           ]),
     ]
   })
+
+/**
+ * What is wrong with the check each run makes of what its sections read of
+ * `std/` (tests/suite/std-reads.js), over this checkout's import graph:
+ * `std/compress/gzip.ts` imports `deflate.ts` and `bytes.ts`, and neither
+ * `zlib.ts` nor `std/date.ts`.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the checkout
+ * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the same, read
+ * @returns {string[]} one line per failure
+ */
+export const coverFailures = ({ stdCover }, root, tree) => {
+  const covers = stdCover(root)
+  const gzip = { files: ["std/compress/gzip.ts"] }
+  const taken = ["std/compress/gzip.ts", "std/compress/deflate.ts", "std/bytes.ts"]
+  const others = ["std/compress/zlib.ts", "std/date.ts"]
+  const { fnref } = tree.rows
+  const lessOne = { ...fnref, files: fnref.files.filter((f) => f !== "std/collections.ts") }
+  const listed = ["std/array.ts", "std/collections.ts"]
+  return [
+    ["what the row names and takes in", gzip, taken, []],
+    ["what it does not", gzip, [...taken, ...others], others],
+    ["a row of all of std/", { files: ["std/**"] }, [...taken, ...others], []],
+    ["no read", { files: [] }, [], []],
+    ["no row", undefined, others, others],
+    ["fnref's row", fnref, listed, []],
+    ["fnref's row less a module", lessOne, listed, ["std/collections.ts"]],
+  ].flatMap(([what, row, read, want]) => {
+    const got = uncovered(new Map([["key", new Set(read)]]), row === undefined ? {} : { key: row }, covers)
+    const wanted = want.length === 0 ? [] : [{ key: "key", missing: want }]
+    return JSON.stringify(got) === JSON.stringify(wanted)
+      ? []
+      : [`${what}: ${JSON.stringify(got)}, want ${JSON.stringify(wanted)}`]
+  })
+}
 
 /**
  * What is wrong with the cost of a section a job takes a check over from: the
