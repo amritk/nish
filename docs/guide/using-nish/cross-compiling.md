@@ -362,11 +362,14 @@ Linux kernel without io_uring, and `netRingState()` answers `-38`.
 
 Each of these stops with exit status 2, unless it says otherwise.
 
-- **No NDK.** The message names the directory it looked in:
+- **No NDK.** The message ends with the directory that holds no NDK:
 
   ```log
   error: --link --target aarch64-linux-android needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with `sh scripts/fetch-android.sh --accept-licenses`, which accepts Google's licence; /opt/ndk holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang
   ```
+
+  With `ANDROID_NDK_HOME` unset and no `nish` package found, there is no such
+  directory. The message then ends with where it looked for the package.
 
 - **Shared memory and prefork.** An import of `nish/sync/shm`,
   `nish/sync/ring` or `nish/net/prefork` is refused when the program compiles,

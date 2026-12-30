@@ -162,12 +162,11 @@ const checkRefusals = (dir, env) => {
   fs.copyFileSync(NISH, path.join(alone, "nish"))
   fs.copyFileSync(probe, path.join(alone, "main.ts"))
   const { ANDROID_NDK_HOME: _, ...unset } = env
-  const lone = spawnSync(path.join(alone, "nish"), ["main.ts", "--link", exe, "--target", ARM64], {
-    cwd: alone,
-    encoding: "utf8",
-    timeout: LIMIT,
-    env: unset,
-  })
+  const lone = spawnSync(
+    path.join(alone, "nish"),
+    withAllowPanics(NISH, ["main.ts", "--link", exe, "--target", ARM64]),
+    { cwd: alone, encoding: "utf8", timeout: LIMIT, env: unset }
+  )
   check(
     "android: a link with no NDK and no package says where the package was looked for",
     lone.status === 2 &&
