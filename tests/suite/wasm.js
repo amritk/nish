@@ -1574,7 +1574,7 @@ export const wasiLinksSections = async () => {
           "gap 1 0.5 2",
           "small 6",
           "own 11",
-          "edge 127 5 7 3 true",
+          "edge 61 5 7 3 true",
           "record 4 2 4 4 9",
           "lend 19",
           "uniform 5 3",
@@ -1603,7 +1603,7 @@ export const wasiLinksSections = async () => {
             m,
             path.join("lazy", "lazy.ll"),
             "lazy.wasm",
-            ["audio.ll", "pass.ll", "sprite.ll", "texture.ll"].map((unit) => at(m, path.join("lazy", unit)))
+            ["pass.ll", "sprite.ll"].map((unit) => at(m, path.join("lazy", unit)))
           )
           return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
         })
@@ -1638,23 +1638,59 @@ export const wasiLinksSections = async () => {
               "\n"
             )
           )
-          // Every `std/gfx` module with a hull is in the program, so a storage that
-          // gains or loses one moves this list.
-          const mirrors = fs
-            .readdirSync(at("2", "lazy"))
-            .flatMap((unit) => fs.readFileSync(at("2", path.join("lazy", unit)), "utf8").split("\n"))
-            .filter((l) => l.startsWith("; nish.mirror "))
-          const hulled = mirrors
-            .filter((l) => l.endsWith(".hull"))
-            .map((l) => l.replace(/^; nish\.mirror nish_storage_\d+_(\w+)\.data .*$/, "$1"))
           check(
-            "wasm-memories crossings: the storages with a hull are the nine std/gfx alone indexes, and a program's own 80,000 bytes have neither a hull nor a touch",
-            hulled.sort().join(" ") ===
-              "GFX_INSTANCES GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES GFX_RUNS GFX_SOUND_POOL GFX_STAGE GFX_TEXELS" &&
-              mirrors.some((l) => /^; nish\.mirror nish_storage_\d+_own\.data 80000$/.test(l)) &&
+            "wasm-memories crossings: a program's own 80,000 bytes have neither a hull nor a touch",
+            /^; nish\.mirror nish_storage_\d+_own\.data 80000$/m.test(ll) &&
               body("ownAt") !== "" &&
               !body("ownAt").includes("nish.touch"),
-            `${mirrors.join("\n")}\n${body("ownAt")}`
+            `${ll.match(/^; nish\.mirror .*$/gm)?.join("\n")}\n${body("ownAt")}`
+          )
+          // The list of hulls is read from every module of `std/gfx` on disk, one
+          // import each, so a storage of any of them that gains or loses a hull
+          // moves it, and so does one of a module added later. `picture.wasm32.ts`
+          // is what `nish/gfx/picture` already is for this target.
+          const gfxModules = fs
+            .readdirSync(path.join(root, "std"), { recursive: true })
+            .map((file) => file.split(path.sep).join("/"))
+            .filter((file) => /^gfx(\/.*)?\.ts$/.test(file) && !file.endsWith(".wasm32.ts"))
+          fs.writeFileSync(
+            at("2", "every.ts"),
+            `${gfxModules
+              .map((file, i) => {
+                const text = fs.readFileSync(path.join(root, "std", file), "utf8")
+                const name = /^export (?:const|function|class) (\w+)/m.exec(text)?.[1]
+                return `import { ${name} as a${i} } from "nish/${file.slice(0, -3)}"\n`
+              })
+              .join("")}export const f = (): i32 => 1\n`
+          )
+          const every = spawnNish(
+            [at("2", "every.ts"), "--allow-panics", "--target", "wasm32", "-o", at("2", "every") + path.sep],
+            { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
+          )
+          const everyIr =
+            every.status === 0
+              ? fs
+                  .readdirSync(at("2", "every"))
+                  .map((unit) => fs.readFileSync(at("2", path.join("every", unit)), "utf8"))
+                  .join("\n")
+              : ""
+          const missed = gfxModules.filter(
+            (file) =>
+              !everyIr.includes(`source_filename = "std/${file}"`) &&
+              !everyIr.includes(`source_filename = "std/${file.slice(0, -3)}.wasm32.ts"`)
+          )
+          const hulled = [
+            ...everyIr.matchAll(/^; nish\.mirror nish_storage_\d+_(\w+)\.data \d+ \S+\.hull$/gm),
+          ]
+          check(
+            "wasm-memories crossings: of every module of std/gfx, seven storages have a hull, those of the sprite and pass recorders",
+            missed.length === 0 &&
+              hulled
+                .map((m) => m[1])
+                .sort()
+                .join(" ") ===
+                "GFX_INSTANCES GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES GFX_RUNS GFX_STAGE",
+            `${shown(every)}\nmissed: ${missed.join(" ")}\n${hulled.map((m) => m[0]).join("\n")}`
           )
           // `late` names a storage before the variable of its loop has an alloca. One
           // outside the entry's head is a real stack slot, which mem2reg leaves.
@@ -1667,42 +1703,36 @@ export const wasiLinksSections = async () => {
                 late.findIndex((l) => l.includes("call void @nish.touch.")),
             late.join("\n")
           )
-          // A hull is matched by the module too, so the same names in a user's
-          // program are any other storage of its own. The two storages of `std/gfx`
-          // over 64 KiB that programs write to have none either.
+          // A hull is matched by the module and its package too, so the same names in a
+          // user's program are any other storage of its own, even in a file whose name
+          // is the one `std/gfx/pass.ts` has in the IR.
+          const project = at("2", "project")
+          fs.mkdirSync(path.join(project, "std", "gfx"), { recursive: true })
           fs.writeFileSync(
-            at("2", "named.ts"),
+            path.join(project, "std", "gfx", "pass.ts"),
             [
-              'import { GFX_FRAMEBUFFER } from "nish/gfx/framebuffer"',
-              'import { GFX_MESH_INSTANCES } from "nish/gfx/mesh"',
               "export const GFX_PASS_COMMANDS: f64[] = new Array<f64>(10000)",
-              "export const GFX_TEXELS = new Int32Array(1048576)",
+              "export const GFX_PASS_SHADER_BYTES = new Int32Array(65536)",
               "export const set = (i: i32, v: f64): void => {",
               "  GFX_PASS_COMMANDS[i] = v",
-              "  GFX_TEXELS[i] = 1",
-              "  GFX_FRAMEBUFFER[i] = 1",
-              "  GFX_MESH_INSTANCES[i] = 1",
+              "  GFX_PASS_SHADER_BYTES[i] = 1",
               "}",
               "",
             ].join("\n")
           )
           const named = spawnNish(
-            [at("2", "named.ts"), "--allow-panics", "--target", "wasm32", "-o", at("2", "named") + path.sep],
-            { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
+            ["std/gfx/pass.ts", "--allow-panics", "--target", "wasm32", "-o", `named${path.sep}`],
+            { cwd: project, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
           )
-          const unitOf = (name) =>
-            named.status === 0 ? fs.readFileSync(at("2", path.join("named", name)), "utf8") : ""
-          const own = unitOf("named.ll")
-          const framebuffer = unitOf("framebuffer.ll")
-          const mesh = unitOf("mesh.ll")
+          const own =
+            named.status === 0 ? fs.readFileSync(path.join(project, "named", "pass.ll"), "utf8") : ""
           check(
-            "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own arrays of gfx's names, the framebuffer and the mesh instances not at all",
+            "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own arrays of gfx's names, in a file of gfx's name, not at all",
             body("record").includes("@nish.touch.at.") &&
               body("recordUniform").includes("@nish.touch.at.") &&
-              own.includes("; nish.mirror nish_storage_0_GFX_TEXELS.data 4194304\n") &&
-              !/nish[._]touch|\.hull/.test(own) &&
-              /^; nish\.mirror nish_storage_\d+_GFX_FRAMEBUFFER\.data 2073600$/m.test(framebuffer) &&
-              /^; nish\.mirror nish_storage_\d+_GFX_MESH_INSTANCES\.data 262144$/m.test(mesh),
+              own.includes('source_filename = "std/gfx/pass.ts"') &&
+              own.includes("; nish.mirror nish_storage_0_GFX_PASS_SHADER_BYTES.data 262144\n") &&
+              !/nish[._]touch|\.hull/.test(own),
             `${shown(named)}\n${body("record")}\n${body("recordUniform")}\n${own}`
           )
         }
@@ -2613,10 +2643,10 @@ export const wasiLinksSections = async () => {
               lines[1][8] === "exchange stable true",
             shown(hostRun)
           )
-          // Under --memory 8 memory 1 is fixed: the exchange area ends at its 4 KiB
+          // Under --memory 4 memory 1 is fixed: the exchange area ends at its 4 KiB
           // panic reserve, so an array that fills the area to the byte crosses and
           // one element more panics "exchange area full", its text still crossing.
-          const fixed = link("2", "fixed.wasm", ["--memory", "8"])
+          const fixed = link("2", "fixed.wasm", ["--memory", "4"])
           const full = fixed.status === 0 ? drive("2", "fixed.wasm", ["full"]) : fixed
           check(
             'wasm-memories hosted: under --memory, an array that fills the exchange area to its panic reserve crosses, and one element more panics "exchange area full"',

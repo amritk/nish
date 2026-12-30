@@ -46,12 +46,13 @@ const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo
  * storage of that name has a hull.
  *
  * **Every hull is a line here.** A touch costs about a nanosecond each time a
- * function runs, so a small function called for every element of an array costs
- * more in touches than copying the array does. These are the arrays `std/gfx`
- * alone indexes, in loops of its own, where that never happens. A program's own
- * array has none whatever its size, and neither do `GFX_FRAMEBUFFER` and
- * `GFX_MESH_INSTANCES`, which programs write to (`docs/wp59-wasm-arena-memory.md`
- * §4.1).
+ * function runs, so a small function called for every element of an array can
+ * cost more in touches than copying the array does. These are the arrays
+ * `std/gfx` records a frame in, for the runner to read: its functions index them
+ * at most once a sprite or a command, beside work that outweighs the touch. A
+ * program's own array has none whatever its size, and neither has an array of
+ * `std/gfx` a program has a reason to index: the framebuffer, mesh instances,
+ * texels and sound samples (`docs/wp59-wasm-arena-memory.md` §4.1).
  */
 const hulledIn = (name: string): string => {
   if (name === "GFX_INSTANCES" || name === "GFX_RUNS" || name === "GFX_STAGE") {
@@ -60,13 +61,7 @@ const hulledIn = (name: string): string => {
   if (name === "GFX_PASS_COMMANDS" || name === "GFX_PASS_UNIFORMS") {
     return "pass"
   }
-  if (name === "GFX_PASS_SHADER_BYTES" || name === "GFX_PASS_WRITES") {
-    return "pass"
-  }
-  if (name === "GFX_SOUND_POOL") {
-    return "audio"
-  }
-  return name === "GFX_TEXELS" ? "texture" : ""
+  return name === "GFX_PASS_SHADER_BYTES" || name === "GFX_PASS_WRITES" ? "pass" : ""
 }
 
 /**

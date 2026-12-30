@@ -36,7 +36,7 @@ const during = (value) => {
 line("raw", during(41))
 
 s.GFX_PASS_SHADER_BYTES[9] = 42
-line("untouched", m.nothing(1), m.useOther(3), s.GFX_TEXELS[3], s.GFX_PASS_SHADER_BYTES[9], m.sizeOf(), s.GFX_PASS_SHADER_BYTES[9])
+line("untouched", m.nothing(1), m.useOther(3), s.GFX_RUNS[3], s.GFX_PASS_SHADER_BYTES[9], m.sizeOf(), s.GFX_PASS_SHADER_BYTES[9])
 line("branch", m.branch(false, 9), m.branch(true, 9), s.GFX_PASS_SHADER_BYTES[9])
 s.GFX_PASS_SHADER_BYTES[65535] = 8
 line("loop", m.loop(0), m.loop(65536))
@@ -79,11 +79,11 @@ commands[2500] = 7
 m.recordEnds()
 line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
 
-s.GFX_TEXELS[2] = 12
+s.GFX_RUNS[2] = 12
 let trapped = false
 try {
-  m.trap(1048576)
+  m.trap(49153)
 } catch {
   trapped = true
 }
-line("trap", trapped, s.GFX_PASS_SHADER_BYTES[1], s.GFX_TEXELS[2])
+line("trap", trapped, s.GFX_PASS_SHADER_BYTES[1], s.GFX_RUNS[2])

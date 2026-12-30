@@ -28,7 +28,7 @@ export const declared = [
   {
     program: recorder,
     file: "pass.ll",
-    changelog: "a page call copies only the storage it touches",
+    changelog: "a page call copies only what it touches of the frame std/gfx records",
     why: "a function that names an array of the pass recorder touches it before use, so it has a write effect, and the `; nish.mirror` line names the hull",
   },
 ]

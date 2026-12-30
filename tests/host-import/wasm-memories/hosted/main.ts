@@ -3,9 +3,8 @@
 // tests/run.js links this program over one memory and two and compares what
 // the page sees. It declares a host source, so its loader is the guarded one.
 import { addInto, doubleI32, fail, measure, quiet, say, sumF64, write } from "./host"
-import { GFX_PASS_COMMANDS, GFX_PASS_SHADER_BYTES } from "nish/gfx/pass"
+import { GFX_PASS_COMMANDS, GFX_PASS_SHADER_BYTES, GFX_PASS_WRITES } from "nish/gfx/pass"
 import { GFX_RUNS } from "nish/gfx/sprite"
-import { GFX_TEXELS } from "nish/gfx/texture"
 
 // These four are arrays a call copies only what it touches of (WP114 S7). `write`
 // and `fail` in host.ts store to them while a call is running.
@@ -78,7 +77,7 @@ const lentAcross = (xs: Int32Array, v: i32): i32 => {
 
 const readTouched = (): i32 => GFX_PASS_SHADER_BYTES[1000]
 
-const readUntouched = (): i32 => GFX_TEXELS[1000]
+const readUntouched = (): i32 => toI32(GFX_PASS_WRITES[1000])
 
 /** `write` stores `v` to each storage: one touched before it, one only after, one lent across it. */
 export const written = (v: i32): i32[] => {
@@ -117,7 +116,7 @@ export const failedRecord = (v: i32): void => {
   GFX_PASS_COMMANDS[7] = toF64(fail(v))
 }
 
-/** Panics once it has touched GFX_PASS_SHADER_BYTES alone, and the page's `onPanic` writes to it and to GFX_TEXELS. */
+/** Panics once it has touched GFX_PASS_SHADER_BYTES alone, and the page's `onPanic` writes to it and to GFX_PASS_WRITES. */
 export const panicked = (v: i32): void => {
   GFX_PASS_SHADER_BYTES[0] = v
   panic("stop")

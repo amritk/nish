@@ -270,9 +270,9 @@ The two alternatives each keep "no copies" and each lose something else:
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
-**The large arrays of `std/gfx` are copied only where a call touches them
-(WP114 S7).** Every other storage is copied whole at every edge, as above,
-whatever its size. Nine arrays have a **hull**, `[lo, hi)`: the bytes of one
+**The arrays `std/gfx` records a frame in are copied only where a call touches
+them (WP114 S7).** Every other storage is copied whole at every edge, as above,
+whatever its size. Seven arrays have a **hull**, `[lo, hi)`: the bytes of one
 that this call has brought into memory 0. A function that names such an array
 touches it first, at its entry, and only the hull is synced, so a call pays
 nothing for the length of one that no function it runs names. A name in a branch
@@ -285,8 +285,6 @@ compiles the code for hulls only into a page that has one.
 | --- | --- |
 | `nish/gfx/sprite` | `GFX_INSTANCES`, `GFX_RUNS`, `GFX_STAGE` |
 | `nish/gfx/pass` | `GFX_PASS_COMMANDS`, `GFX_PASS_UNIFORMS`, `GFX_PASS_SHADER_BYTES`, `GFX_PASS_WRITES` |
-| `nish/gfx/audio` | `GFX_SOUND_POOL` |
-| `nish/gfx/texture` | `GFX_TEXELS` |
 
 | Rule | What breaks without it |
 | --- | --- |
@@ -304,16 +302,20 @@ one touches that element, after its bounds check. Any other use of them
 touches the whole. An array of one of these names in another module has no
 hull.
 
-**Why a list, and not every large storage.** A touch is about a nanosecond each
-time a function runs, and nothing hoists it out of a loop. A page loop that calls
-a small function for each element of a storage pays it every time. When every
-storage over 65,536 bytes had a hull, such loops ran 1.4 to 4.0 times slower than
-with the whole copied, at every size from 80,000 bytes to 16 MiB. So a hull is
-only for an array that `std/gfx` alone indexes, in loops of its own.
-`GFX_FRAMEBUFFER` and `GFX_MESH_INSTANCES` are as large and have none, because
-programs write them directly: with a hull, a helper that sets one pixel of the
-framebuffer ran 26% slower. An array added to `std/gfx` has none until it gets a
-line in `hulledIn`.
+**Why a list, and not every large storage.** A touch is one load and one compare
+each time a function runs, and nothing hoists it out of a loop. A page loop that
+calls a small function for each element of a storage pays it every time, which
+can cost more than copying the whole. So a hull is only for an array a frame is
+recorded in for the runner to read. The functions of `std/gfx` index those at most
+once a sprite (`gfxStage`, `gfxCopySprite`, `gfxAddRun`) or once a command, beside
+work that outweighs the touch. A program's own small function that indexes one of
+the seven in a loop does pay it.
+
+The other large arrays of `std/gfx` have no hull, because a program has a reason to
+index them itself: `GFX_FRAMEBUFFER` a pixel at a time, `GFX_MESH_INSTANCES` an
+instance, `GFX_TEXELS` a texel and `GFX_SOUND_POOL` a sample. An array added to
+`std/gfx` has none until it gets a line in `hulledIn`, and `wasm-memories` compiles
+every module of `std/gfx` and compares the hulls it finds with the seven.
 
 The page sees a difference where a call dies with a write of the page's own
 not yet brought in. There are two ways: a host function writes a storage and

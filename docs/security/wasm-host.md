@@ -510,9 +510,10 @@ open).
 array of `std/gfx` is copied out by its hull, the bytes of it the call touched
 (`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch` rounds a hull's edges
 outward to 4 KiB and clamps them to the storage, so a copy to memory 1 stays
-inside a region the page may read. Every other storage is copied whole. A
-program calls it after the bounds check, and the linked module does not export
-it.
+inside a region the page may read. Every other storage is copied whole.
+Compiled code calls `nish_touch`, and the linked module does not export it. It
+is called with the whole storage at a function's entry, or, for the two arrays
+touched by element, with that element after its bounds check.
 
 The check is "wasm-memories crossings: a call copies only the large storage it
 touches, and lazy.ts answers alike over one memory and two for each rule of a

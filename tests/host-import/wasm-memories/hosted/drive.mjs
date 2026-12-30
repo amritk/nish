@@ -48,7 +48,7 @@ if (process.argv[4] === "throws") {
       host,
       onPanic: () => {
         storage.GFX_PASS_SHADER_BYTES[1000] = 9;
-        storage.GFX_TEXELS[1000] = 9;
+        storage.GFX_PASS_WRITES[1000] = 9;
       },
     });
     const { storage } = own.views();
@@ -60,7 +60,7 @@ if (process.argv[4] === "throws") {
       thrown = e.message;
     }
     console.log(
-      `${name} ${thrown} ${storage.GFX_PASS_SHADER_BYTES[0]} ${storage.GFX_PASS_SHADER_BYTES[1000]} ${storage.GFX_TEXELS[1000]} ${storage.GFX_PASS_COMMANDS[8]}`,
+      `${name} ${thrown} ${storage.GFX_PASS_SHADER_BYTES[0]} ${storage.GFX_PASS_SHADER_BYTES[1000]} ${storage.GFX_PASS_WRITES[1000]} ${storage.GFX_PASS_COMMANDS[8]}`,
     );
   };
   failing("failed", 8);
