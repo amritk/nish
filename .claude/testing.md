@@ -586,6 +586,51 @@ under the trace, or that cannot run on the recording machine, gets a row by
 hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
 marked `"traced": false`. The script's header is the table's format.
 
+### The time budget
+
+A pull request that makes the suite slower says so by raising a number. Two
+checks hold it to that, and neither needs an approval to change:
+
+- **A piece far past its row.** A section or link program has a row of
+  seconds: in `tests/shard-costs.json`, or in `OWN_ROWS` of
+  `tests/suite-budget.js` for a section over 10 s that is not dealt between
+  shards. One that takes more than 4 times its row *and* more than 90 s over it
+  fails. A piece with no row (a short section, or a program newer than the last
+  refit) is held to 90 s. A link program's time is its own, from the start of
+  its build to its last check, whatever ran beside it.
+- **The total.** `TOTAL` in `tests/suite/suite-budget.js` is what the rows added
+  up to when they were last measured, plus 5%. The `suiteBudget` section fails
+  when they add up to more.
+
+The first is enforced in CI alone, on the Linux x64 `test` shards and the
+`quick` job, because the rows are seconds of those runners. It never fails a
+run on your machine, a run with a one-word filter, a piece with a failed check
+of its own, or a piece that was skipped. Nor does it judge a link program that
+built nothing of its own: one that was replayed, or that ran only inside a
+program it shares with others. A slowdown in one of those shows when it next
+builds alone.
+
+When it fails:
+
+1. **Is it yours?** If your change does not touch the test, what it runs or the
+   compiler, compare the time with the same piece in a recent green run. A slow
+   runner moves every piece of its shard. Re-run the job, and say so if it
+   fails again.
+2. **Make the test cheaper.** Compile once and share the result, run fewer
+   sizes or iterations, use a smaller input that still reaches the branch, or
+   wait for an event instead of a time. Do not drop a check or a skip line to
+   get there.
+3. **Or raise the row in the same pull request**, to the number the failure
+   says to raise it to, and say in the body what the time buys. If that takes
+   the rows past `TOTAL`, raise `TOTAL` by the same amount. A new section or
+   program that takes over 90 s gets its first row this way.
+
+Lower a row when you make a test cheaper, so the next slowdown shows. A refit
+of the whole table is `scripts/shard-costs.mjs --write` over ten green runs
+([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)), with
+`--drop 'the bootstrap reaches a fixed point'` when one of them ran that check
+in a shard, which it refuses without. It sets `TOTAL` to the new sum plus 5%.
+
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally

@@ -1,0 +1,4 @@
+{
+  "name": "greet",
+  "nish": { "link": { "libraries": ["dl", "factor"], "libraryDirs": ["vendor"], "sources": ["scale.c"] } }
+}

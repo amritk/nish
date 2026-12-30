@@ -327,7 +327,9 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. What this says of labels
+applies only under the compatibility dialect's [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) feature
+(`--compat` or `--compat=labels`, or `nish.compat` in `package.json`). Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
