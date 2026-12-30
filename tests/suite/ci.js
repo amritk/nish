@@ -2510,9 +2510,22 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         asEverything,
       ],
     }
-    const draftRunMisses = Object.entries(draftRuns)
-      .map(([name, [given, want]]) => [name, draftRun(given), want])
-      .filter(([, got, want]) => got !== want)
+    // The suite's own calls pass `--files`, and CI runs the suite on drafts too.
+    fs.writeFileSync(eventFile, JSON.stringify(snakeKeys({ pullRequest: { number: 7, draft: true } })))
+    const listed = runScope(["src/main.ts"], { PR_LABELS: "[]", GITHUB_EVENT_PATH: eventFile })
+    const draftRunMisses = [
+      ...Object.entries(draftRuns).map(([name, [given, want]]) => [name, draftRun(given), want]),
+      [
+        "a list given by hand in a draft's run",
+        listed.lines.find((l) => l.startsWith("draft=")) ?? "no draft output",
+        "draft=false",
+      ],
+      [
+        "isDraft of a ready event and a draft pull request",
+        String(ciScope.isDraft({ draft: false }, { draft: true })),
+        "false",
+      ],
+    ].filter(([, got, want]) => got !== want)
     check(
       "ci-scope: a run is a draft's only when its event and the API both say so, and ci:full or the Release PR runs everything all the same",
       draftRunMisses.length === 0,
@@ -2579,7 +2592,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       greenDraft.status === 1 &&
         greenDraft.stdout.includes("::error title=This is a draft and its cheap jobs are green::") &&
         greenDraft.stdout.includes(makeReady) &&
-        greenDraft.stdout.includes("add the ci:full label") &&
+        greenDraft.stdout.includes("ask a person to press that button. The ci:full label") &&
         !greenDraft.stdout.includes("FAILED") &&
         redDraft.status === 1 &&
         redDraft.stdout.includes(

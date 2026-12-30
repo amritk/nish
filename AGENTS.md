@@ -337,8 +337,9 @@ moves the head a few times. So CI runs only the cheap jobs on a draft: `scope`,
 1. **Open the pull request as a draft** (`-F draft=true` with
    `gh api repos/amritk/nish/pulls`), finished as above.
 2. **Get `lint` and `quick` green, and have the review converge**, while it is a
-   draft. `ci-gate` is red on every draft. That is not a failure to fix: its
-   annotation says "This is a draft", and names the jobs that did fail, if any.
+   draft. `ci-gate` is red on every draft without `ci:full`. That is not a
+   failure to fix: its annotation says "This is a draft", and names the jobs
+   that did fail, if any.
 3. **Make it ready.** From a cloud session,
    `gh api -X POST repos/amritk/nish/pulls/<n>/ccr/ready_for_review`; elsewhere
    `gh pr ready <n>`, or "Ready for review" on its page. Plain REST has no call
@@ -348,11 +349,12 @@ moves the head a few times. So CI runs only the cheap jobs on a draft: `scope`,
    and several pushes will follow, make it a draft again
    (`.../ccr/convert_to_draft`, `gh pr ready --undo <n>`).
 
-**When making it ready is refused**, or no run starts, add the `ci:full` label
-and re-run all jobs of the newest `ci.yml` run
-(`gh api -X POST repos/amritk/nish/actions/runs/<run>/rerun`): that runs
-everything on the draft, and its gate is green when all of it is. GitHub merges
-no draft, so ask a person to press "Ready for review" then.
+**When making it ready is refused**, ask a person to press "Ready for review":
+GitHub merges no draft, and that press starts the full run. To have the full
+answer before then, add the `ci:full` label. Adding it starts no `ci.yml` run by
+itself: the next push runs everything on the draft, and so does **Re-run all
+jobs**, which a person can press and a cloud session may not (HTTP 403). The
+gate of such a run is green when all of it is.
 
 ### Merging it yourself
 

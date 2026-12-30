@@ -17,7 +17,7 @@ workflow's comments point at.
 
 | Run | What it runs |
 | --- | --- |
-| A draft pull request | [`scope`, `lint` and `quick`](#a-draft-runs-the-cheap-jobs), and a `ci-gate` that is always red |
+| A draft pull request | [`scope`, `lint` and `quick`](#a-draft-runs-the-cheap-jobs), and a `ci-gate` that is red however they ended |
 | A pull request that is ready | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code, and two macOS jobs, `gfx-macos` (Metal) and `cross-macos`, not even then. |
 | A pull request with the `ci:full` label, draft or ready | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
 | `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
@@ -93,9 +93,13 @@ gate stays red. An answer that is missing or cannot be read counts as ready.
 What runs everything wins over a draft: the `ci:full` label, `NISH_CI_SCOPE`,
 the Release PR and every event but `pull_request`.
 
-**`ci:full` is the way out** for someone who cannot make the pull request ready:
-add the label and re-run all jobs of its newest run, since adding it starts none
-by itself.
+**`ci:full` is the way out** for an agent that cannot make its pull request
+ready. Adding the label starts no `ci.yml` run by itself. The next push, or
+**Re-run all jobs**, then runs everything on the draft, and the gate is green
+when all of it is. A cloud session may not re-run all jobs or dispatch the
+workflow (HTTP 403, 30 December 2026), so without a push to make it asks a
+person, and "Ready for review" is the button to ask for: it starts the full run
+too, and no draft can merge.
 
 ### The jobs
 
@@ -387,7 +391,7 @@ macOS. Every lane runs on:
 - a pull request from `release/next`, the Release PR itself;
 - the `ci:full` label (add it, then use **Re-run all jobs**: `scope` reads the
   labels again from the API, and re-running only the failed jobs does not
-  repeat `scope`; it works on a draft too), or the `NISH_CI_SCOPE` repository variable set
+  repeat `scope`; the next push reads it too, and it works on a draft), or the `NISH_CI_SCOPE` repository variable set
   to `full` (the kill switch for every pull request at once). Both match
   without regard to case;
 - a changed-file list that is empty, truncated or cannot be read, a deleted
@@ -441,7 +445,7 @@ empty. `release.yml`'s call and
 ci-scope` pins that.
 
 **The gate to merge on is `ci-gate`, green on the current head.** On a
-[draft](#a-draft-runs-the-cheap-jobs) it is red, always. A pull
+[draft](#a-draft-runs-the-cheap-jobs) it is red. A pull
 request creates as many `test` rows as its files need, from none to nine, so
 counting nine is wrong and the rows alone prove nothing: the gate is what fails
 when a selected row is missing. That is one check that is red whenever any

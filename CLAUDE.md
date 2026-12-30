@@ -236,7 +236,7 @@ attributions in commits, code or PR text.
   on one, and its `ci-gate` is red whatever they did. When those two are green and
   the review has converged, make it ready with
   `gh api -X POST repos/amritk/nish/pulls/<n>/ccr/ready_for_review`, which starts
-  the full run. If that is refused, use `ci:full`
+  the full run. If that is refused, ask a person to; `ci:full` is read at the next push
   ([`AGENTS.md`](AGENTS.md#open-it-as-a-draft-then-make-it-ready)).
 - **You squash-merge it yourself** once the ready run's CI is green
   on the current head, nothing conflicts, and no human requests changes or

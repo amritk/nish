@@ -2130,7 +2130,7 @@ export const DRAFT_GATE =
  */
 export const draftAdvice = (repo, ref) => {
   const pr = /^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? "<number>"
-  return `nothing to fix for the gate itself: it is red on every draft. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, add the ci:full label and re-run all jobs of this run`
+  return `nothing to fix for the gate itself: it is red on every draft. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, ask a person to press that button. The ci:full label makes the next push, or a re-run of all jobs, run everything on the draft`
 }
 
 /**
@@ -2905,8 +2905,8 @@ const main = async () => {
       .split("\n")
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
-    const event = payloadPull(env.GITHUB_EVENT_PATH)
-    emit(decide({ ...base, event: base.event || "pull_request", files, draft: isDraft(event, event) }))
+    // A list given by hand is nobody's draft, whatever run it is asked in.
+    emit(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
   let fetched = { files: null, truncated: false }
