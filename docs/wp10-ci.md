@@ -520,12 +520,24 @@ whole suite runs.
 
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
-runs it, to print where the document is. The rows recorded before the recorder
-could tell still name it as a read, so an edit to it starts six shards until they
-are recorded again (#4469). The recorder puts a file there only when every
-call on it was a `readlink` that answered "not a link". Any other call, a `stat`
-included, makes it a read, and so does a call the trace did not see end. An edit
-selects by `files` alone; a deleted or renamed file runs everything, as before.
+runs it, to print where the document is. Of the 129 rows that named it as a read,
+five do read it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
+looks for a sentence in it, `gfx` and `wasmPages` pack it, and `cliChecks` looks
+whether it is there. The other 124 list it under `resolves`, so an edit to it starts
+one shard, not six (#4469).
+
+These rows were sorted without recording them again. A kernel watch for opens of the
+file, over a run of every section, found the first four; the checks that machine had
+to skip (Windows, graphics, the playground pipeline) were read instead. The watch does
+not see a `stat` or an `access`, so the fifth was found by reading the code that names
+the file. `node tests/run.js ci-scope` pins the five, and the code files that name the
+document. It does not see a new section that packs the whole repository with `npm
+pack` and never names the file: whoever adds one records its row.
+
+The recorder puts a file in `resolves` only when every call on it was a `readlink`
+that answered "not a link". Any other call, a `stat` included, makes it a read, and
+so does a call the trace did not see end. An edit selects by `files` alone; a
+deleted or renamed file runs everything, as before.
 
 **Nor is a copy of its directory.** Five sections copy, list or compile the whole of
 `src/`, `src/README.md` with it, and look at the code there alone. `COPIED` in
