@@ -1153,6 +1153,10 @@ const STD_COUNTED = [
     name: "sound-guns",
     what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
   },
+  {
+    name: "sound-ambience",
+    what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",

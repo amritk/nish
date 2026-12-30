@@ -301,6 +301,7 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
+| [`nish/sound/ambience`](game-sound.md#a-place-that-is-never-silent) | Wind, rain, a stream, a fire, thunder, a machine, ventilation and a distant battle, made as they play, at a strength the game changes |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
 | [`nish/sound/foley`](game-sound.md#footsteps) | Footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials that follow size and force |
 | [`nish/sound/guns`](game-sound.md#guns-grenades-and-a-bomb) | Six guns, near, far, indoors and suppressed, and the sounds of handling one; grenades and a bomb; and `shotInWorld`, which places the blast and the crack of a shot where a listener hears them |

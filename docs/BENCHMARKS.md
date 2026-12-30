@@ -10739,3 +10739,66 @@ These are file sizes, which are exact and have no band. The first row's three
 files, and the second row's two native ones, are byte for byte what the compiler
 at `e1981641b` builds, before the modules existed. The second row's wasm file is
 the same size there.
+
+## WP112 S7: what a place that is never silent costs
+
+`bench/sound-ambience.ts` with any argument prints what each bed of
+[`nish/sound/ambience`](guide/using-nish/game-sound.md#a-place-that-is-never-silent)
+costs in nanoseconds a frame. Each makes a minute and a half of sound at full
+strength:
+
+```sh
+nish bench/sound-ambience.ts --profile speed --allow-panics --link /tmp/sound-ambience
+cp /tmp/sound-ambience /tmp/sound-ambience-copy
+taskset -c 2 /tmp/sound-ambience time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `b7bcd356`.
+
+| part | median, ns a frame | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `Wind` | 13.97 | 11.48 to 15.01 | 12.13 | 11.53 to 14.16 | -13.2 % |
+| `Rain` | 13.54 | 12.46 to 15.50 | 12.71 | 12.49 to 15.37 | -6.2 % |
+| `Stream` | 21.48 | 19.84 to 26.22 | 20.17 | 19.89 to 23.33 | -6.1 % |
+| `Fire` | 12.17 | 11.96 to 15.38 | 12.07 | 11.93 to 14.72 | -0.8 % |
+| `Thunder` | 4.19 | 4.06 to 5.09 | 4.28 | 4.06 to 5.07 | +2.3 % |
+| `Machine` | 15.59 | 14.65 to 19.97 | 15.29 | 14.77 to 20.32 | -1.9 % |
+| `Vent` | 10.78 | 9.65 to 12.25 | 9.95 | 9.70 to 12.32 | -7.8 % |
+| `Battle`, planning only | 0.24 | 0.21 to 0.32 | 0.22 | 0.21 to 0.31 | -6.2 % |
+| all eight | 93.41 | 84.32 to 105.41 | 87.23 | 85.53 to 105.59 | -6.6 % |
+
+The budget is 0.8 % of a core for eight beds, generation only, which is 167 ns a
+frame at 48,000 frames a second. All eight take 0.45 %, and the slowest single
+round, at 106 ns, took 0.51 %. A battle makes no samples of its own: it plans
+plays of the sounds the game gives it, and what the mixer spends on those voices
+is in [WP112 S3](#wp112-s3-what-the-voices-of-nishsoundmixer-cost), not here.
+Its row includes the clock that times it.
+
+What a bed adds to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built its
+own. These programs are not in the repository. Each has one function that
+returns the sum of 128 samples, which `main` prints; the wasm build exports the
+function and has no `main`. The first fills its block with `out.fill(0.25)`. The
+others make one bed at 48,000 frames a second, set it to full strength (a storm
+is given one strike 500 metres away instead) and take its first block. `Battle`
+has no row: it has no block to take, and a program that uses one also links the
+mixer and the sounds it plays.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| `Wind` | 28,120 | 26,888 | 9,334 |
+| `Rain` | 27,616 | 26,880 | 12,042 |
+| `Stream` | 28,992 | 28,336 | 12,444 |
+| `Fire` | 32,240 | 30,528 | 13,560 |
+| `Thunder` | 26,040 | 27,096 | 9,293 |
+| `Machine` | 26,848 | 26,544 | 9,709 |
+| `Vent` | 25,416 | 25,352 | 9,160 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `b7bcd356` builds, before the
+module existed.

@@ -471,7 +471,8 @@ read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
 a browser game draws and plays through, `sound-foley` for every kind of sound
 `nish/sound/foley` and `nish/sound/effects` make, `sound-guns` for every kind of sound
-`nish/sound/guns` makes and a shot in the world, `sound-parts` for every part of `nish/sound/parts` over
+`nish/sound/guns` makes and a shot in the world, `sound-ambience` for a second of
+each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
 played by every instrument of `nish/sound/instruments`, `sound-room` for `nish/sound/room` with

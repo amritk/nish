@@ -32271,6 +32271,7 @@
         "std/testing.ts",
         "tests/link/gfx_math/main.ts",
         "tests/link/gfx_noise/main.ts",
+        "tests/link/sound_ambience/main.ts",
         "tests/link/sound_foley/main.ts",
         "tests/link/sound_guns/main.ts",
         "tests/link/sound_measure.ts",
