@@ -109,6 +109,7 @@ export const declared = [
         "net_http_server_h2c",
         "net_http_server_h3_head",
         "net_http_server_h3_slots",
+        "net_http3_server_listen_wide",
         "net_http_server_h3_twice",
         "net_http_server_h3_webtransport",
         "net_http_server_h3_zero_timeout",
@@ -442,7 +443,6 @@ export const declared = [
     ],
     [
       ...link([
-        "net_http3_server_listen_wide",
         "net_http_server_bad_param",
         "net_http_server_end_short",
         "net_http_server_end_unstarted",
