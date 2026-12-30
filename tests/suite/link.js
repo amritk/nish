@@ -6237,8 +6237,9 @@ int main(void) { return run(); }
 
       // An override that would change nothing the run binds is refused too: a
       // function from an included header, one `allow` leaves out, a static,
-      // inline or variadic one, one whose type the generator cannot read, a
-      // freer that is not bound, and each key that says nothing new.
+      // inline or variadic one given nothing, one whose type the generator
+      // cannot read, a freer that is not bound, and each key that says nothing
+      // new.
       fs.writeFileSync(path.join(cImportDir, "refuse-inc.h"), "int inc_fn(int x);\n")
       fs.writeFileSync(
         path.join(cImportDir, "refuse.h"),
@@ -6271,11 +6272,11 @@ int main(void) { return run(); }
           '{ "functions": { "i_helper": {} } }',
           "`i_helper` is an empty object, which changes nothing",
         ],
-        ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is not bound (variadic)"],
+        ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is an empty object, which changes nothing"],
         [
           "refuse.h",
-          '{ "functions": { "r_take": { "return": { "owned": "r_free_v" } } } }',
-          "`r_take` is freed by `r_free_v`, which is not bound (variadic)",
+          '{ "functions": { "r_take": { "return": { "owned": "inc_fn" } } } }',
+          "`r_take` is freed by `inc_fn`, which is not bound (declared in another header)",
         ],
         [
           "buffers.h",
@@ -6390,6 +6391,20 @@ int main(void) { return run(); }
           shown(run)
         )
       }
+
+      // A variadic function is bound, so it can be the freer an override names.
+      const freerFile = path.join(cImportDir, "variadic-freer.overrides.json")
+      fs.writeFileSync(freerFile, '{ "functions": { "r_take": { "return": { "owned": "r_free_v" } } } }')
+      const freerRun = cImport([path.join(cImportDir, "refuse.h"), "--overrides", freerFile, "-o", out])
+      const freerText = freerRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      check(
+        "c-import: an override can name a variadic freer",
+        freerText.includes(
+          "// The result is owned: free it with r_free_v.\nexport declare function r_take()"
+        ) && freerText.includes("export declare function r_free_v(p: CPtr, ...args: CVarArg[]): void\n"),
+        shown(freerRun)
+      )
 
       // A bare `enum e;` after an included header's definition is a
       // redeclaration, not the definition: the other file's enumerators stay
