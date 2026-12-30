@@ -115,25 +115,30 @@ Every array a call fills from the key — the ChaCha20
 state, the keystream block, the Poly1305 one-time key, its `r` and the
 accumulator, and on open the tag computed for comparison — is zeroed with
 `wipe`'s volatile stores before the call returns, on the refusal path too,
-so that no optimiser can drop the zeroing of an array about to die. The
-caller's own key, and the words the rounds keep in registers, are not this
-module's to reach.
+so that no optimiser can drop the zeroing of an array about to die. Not
+wiped here: the caller's own key, and any word of the rounds or of Poly1305
+that the compiler keeps in a register or spills to the stack.
 
 </scalar-detail>
 
 <scalar-detail title="Poly1305">
 
-**Poly1305** keeps its accumulator and its key `r` as five limbs of 26 bits
-each in `u64`, so limb `i` holds bits `26i` to `26i + 25` of a 130-bit
-number. RFC 8439 §3 asks for constant-time arithmetic without saying how;
-26-bit limbs are the common idea for 64-bit multiplies, and they are what
-makes the arithmetic fit: a limb product is below 2^56, five of them sum
-below 2^58, and 2^130 = 5 (mod p) folds the top of a product back into the
-bottom as a multiply by five.
+**Poly1305** has two representations of its accumulator and its key `r`, and
+`mulHighIsNative()`, a constant, picks one per target. RFC 8439 §3 asks for
+constant-time arithmetic without saying how; both fold the top of a product
+back into the bottom as a multiply by five, since 2^130 = 5 (mod p).
 
-`poly1305Block` says why each sum fits. The reduction is by carries and
-masks, and the final reduction into `[0, p)` picks between `h` and `h - p`
-with `ctSelect` on a mask made from a borrow, never with a comparison.
+- Where the full 64 by 64 multiply is one instruction (x86-64, aarch64), the
+  accumulator is two whole 64-bit words and the few bits above them, and a
+  block takes four full products. `poly1305Blocks64` says why it fits.
+- Elsewhere (wasm32, Node) it is five limbs of 26 bits each in `u64`, so limb
+  `i` holds bits `26i` to `26i + 25`: a limb product is below 2^56 and five
+  of them sum below 2^58, with no high half to ask for. `poly1305Block` says
+  why each sum fits.
+
+Both reduce by carries and masks, and the final reduction into `[0, p)`
+picks between `h` and `h - p` with `ctSelect` on a mask made from a carry or
+a borrow, never with a branch.
 
 </scalar-detail>
 
@@ -147,14 +152,13 @@ compares all sixteen bytes by ORing their differences into one word before it
 decrypts anything, and a mismatch is decided on that one word.
 
 Verified by disassembly (`tests/cases/ct_asm_chacha20poly1305`, read by
-`tests/ct-asm.js` for x86-64 and aarch64): the key clamp, one Poly1305 block
-(the load, the multiply and the partial reduction), the final reduction and
-the addition of `s`, and the tag compare, each straight-line with no
-secret-addressed load. The fixture holds copies of those four functions,
-because the check reads one compiled module;
-`tests/link/crypto_chacha20poly1305` holds the copies to these originals. The
-ChaCha20 rounds and the loops that drive both halves are discipline, not
-proof: the check refuses a loop's own back-edge, so it cannot read them.
+`tests/ct-asm.js` for x86-64 and aarch64): the key clamp, the block (the
+load, the multiply and the partial reduction) and the final reduction with
+the addition of `s`, each for both representations, and the tag compare,
+with no secret branch and no secret-addressed load. The fixture holds copies
+of those functions, because the check reads one compiled module;
+`tests/link/crypto_chacha20poly1305` holds the copies to these originals, and
+runs both representations natively and on wasm32.
 
 </scalar-detail>
 

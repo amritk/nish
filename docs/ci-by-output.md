@@ -122,6 +122,20 @@ separate caches, on one 4-core Intel Xeon at 2.30 GHz:
 
 That is 48% less CPU time. Each side ran once, so there is no noise band.
 
+The acceptance check of this change measured it again on 2026-12-29, with
+`/usr/bin/time -v` around the same command: `df5b21e7^` against `e1981641`, one
+run at a time on a 4-core machine with nothing else running (its CPU model was
+not noted), twice a side:
+
+| | `-O1` | `-O0` |
+| --- | --- | --- |
+| CPU time, user and system | 499 s, 506 s | 217 s, 183 s |
+| Checks passed | 68 of 68, twice | the same 68, twice |
+
+That is 57% and 64% less CPU time. The first measurement ran both sides beside
+each other on one machine, and this one did not, so compare within a table and
+not between the two.
+
 What `-O0` must not lose is a bug that `-O1` catches. One bug per program,
 planted in a scratch copy of `runtime/sqlite/nish-sqlite.c` with the program's
 own flags, failed it at both levels with the same exit code. The unchanged
@@ -312,9 +326,9 @@ The 12 were `break_gfx` in `c6a6e2b6`, `reject_with_record_routes` in `42830396`
 `net_relay_f64`, `net_http1_parse_diff` and `std_compress`), two in `5382c2ee` and
 one in `0ac78fbb`. Of the 42, 40 are in commits that changed one of the three
 trees. The other two are `httparena_entry` in `76af6cbc` and `754b6264`, which
-changed that program's own directory. So the 337 above holds by today's rule, as
-long as the `moved` job gives its list: without one, the shards run what the
-changed paths select.
+changed that program's own directory. So the 337 above holds by today's rule. It
+does not depend on the `moved` job giving its list either: without one no shard
+starts and the gate is red ([why](wp10-ci.md#only-the-link-programs-that-moved)).
 
 | Commit | Version | `src/` | `std/` | `runtime/` | Other files | Failed | New `output` | New `link` | No key | Not listed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -545,7 +559,8 @@ Two things in them are worth watching over the week:
   because their output and link inputs were the base's, and 941 because
   they have no key and no changed path selects them.
 - **`moved` is not free.** It took 15 minutes in the first of those runs and 21
-  in the second, and the shards wait for it.
+  in the second, and the shards wait for it. Since then four machines share the
+  work ([how](wp10-ci.md#only-the-link-programs-that-moved)).
 
 Seven whole days from 30 December are the first fair comparison. Run this on or
 after 6 January 2027:

@@ -17,6 +17,7 @@ const JUDGES = [
   ...[".github/workflows/ci.yml", ".github/actions/apt-install/action.yml", "package-lock.json"],
   ...["scripts/build.sh", "scripts/fetch-seed.sh", "scripts/output-moved.mjs", "tests/link-groups.js"],
   ...["tests/link-results.js", "tests/output-key.js", "tests/suite/harness.js"],
+  "tests/suite/link-groups.js",
 ]
 
 const asFiles = (names) => names.map((name) => ({ path: name, status: "modified" }))
@@ -120,24 +121,22 @@ const DEALS = {
     "",
   ],
   "nothing moved and nothing else chosen: no shard": [{ s1: shard("--links pair,solo") }, [], {}, {}, ""],
-  "a shard's sections, cases and filters keep its number, and a shard of programs alone goes": [
+  "sections, cases, filters and programs of every shard are dealt together, on as few as hold them": [
     { s1: shard("--links pair"), s2: shard("--sections beta --cases one"), s3: shard("", "gfx") },
     because("output", "pair"),
     {
-      s2: "--sections beta --cases @build/moved/cases-2.txt --links @build/moved/links-2.txt",
-      s3: "",
+      s1: "--sections beta --cases @build/moved/cases-1.txt --links @build/moved/links-1.txt",
     },
-    { "cases-2.txt": "one", "links-2.txt": "pair" },
+    { "cases-1.txt": "one", "links-1.txt": "pair" },
     "",
   ],
-  "a group whose link inputs moved stays on one shard, and only it is shared": [
+  "only a program whose link inputs moved is shared": [
     { s1: shard("--sections alpha"), s2: shard("--sections beta") },
     [...because("link", "pair", "solo"), ...because("output", "json_text")],
     {
-      s1: "--sections alpha --links @build/moved/links-1.txt --share @build/moved/share-1.txt",
-      s2: "--sections beta --links @build/moved/links-2.txt",
+      s1: "--sections alpha,beta --links @build/moved/links-1.txt --share @build/moved/share-1.txt",
     },
-    { "links-1.txt": "pair solo", "share-1.txt": "pair solo", "links-2.txt": "json_text" },
+    { "links-1.txt": "json_text pair solo", "share-1.txt": "pair solo" },
     "",
   ],
   "the loop changed: the sample runs beside what moved": [
@@ -227,18 +226,10 @@ export const dealFailures = (ciScope, tree) => {
       tree.sections.filter((key) => !ciScope.QUICK.includes(key)).sort()
     )
     expect(`${name}, whole suite: the cases`, listed("--cases"), ["*"])
-    for (const [need, { sections, shard: at }] of Object.entries(ciScope.NEEDS)) {
-      const strays = sections.filter(
-        (key) =>
-          !ciScope.QUICK.includes(key) &&
-          !` ${got.plan[`s${at}`]?.args ?? ""} `
-            .match(/--sections (\S+)/)?.[1]
-            .split(",")
-            .includes(key)
-      )
-      if (strays.length > 0) {
-        wrong.push(`${name}, whole suite: ${strays} left shard ${at}, whose steps go by ${need}`)
-      }
+    // ci.yml's steps go by the names a shard's `needs` hold, wherever its sections went.
+    for (const [key, { args, needs }] of Object.entries(got.plan)) {
+      const sections = / --sections (\S+)/.exec(` ${args}`)?.[1].split(",") ?? []
+      expect(`${name}, whole suite: the needs of ${key}`, needs, ciScope.needsOf(sections))
     }
     if (got.shards.length > 9 || JSON.stringify(got.plan).length > 90_000) {
       wrong.push(
@@ -295,17 +286,17 @@ export const commandFailures = (ciScope, script, tree) => {
         .filter(Boolean)
         .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
     )
-    const args = "--sections licences --links @build/moved/links-2.txt"
-    const want = { shards: "[2]", drop: '[{"shard":1}]', more: "[]" }
+    const args = "--sections licences --links @build/moved/links-1.txt"
+    const want = { shards: "[1]", drop: '[{"shard":2}]', more: "[]" }
     for (const [name, value] of Object.entries(want)) {
       if (outputs[name] !== value) {
         wrong.push(`the output ${name} is ${outputs[name]}, not ${value}`)
       }
     }
-    if (got.status !== 0 || JSON.parse(outputs.plan ?? "{}").s2?.args !== args) {
+    if (got.status !== 0 || JSON.parse(outputs.plan ?? "{}").s1?.args !== args) {
       wrong.push(`it exits ${got.status} with the plan ${outputs.plan}`)
     }
-    const list = path.join(dir, "links-2.txt")
+    const list = path.join(dir, "links-1.txt")
     const listed = fs.existsSync(list) ? fs.readFileSync(list, "utf8") : ""
     if (listed !== `${[first, second].sort().join("\n")}\n`) {
       wrong.push(`the list beside the comparison holds ${JSON.stringify(listed)}`)
@@ -317,14 +308,18 @@ export const commandFailures = (ciScope, script, tree) => {
     }
     // The first name in order is one of the sample's, whatever moved.
     const least = [...tree.links].sort()[0]
-    const sampled = run(JSON.stringify({ programs: 9, moved: [], keys: {} }), {
+    const sampled = run(JSON.stringify({ programs: tree.links.size, moved: [], keys: {} }), {
       SCOPE: JSON.stringify({ ...scope, sample: "true" }),
     })
     const extra = Math.ceil(tree.links.size / 10)
     if (!sampled.summary.includes(`${extra} more run as the sample a change to tests/suite/link.js takes`)) {
       wrong.push(`with a sample the summary says ${sampled.summary}`)
     }
-    if (!fs.readFileSync(path.join(dir, "links-2.txt"), "utf8").split("\n").includes(least)) {
+    const left = `${tree.links.size - extra} skipped because their key is the base's`
+    if (!sampled.summary.includes(left)) {
+      wrong.push(`with a sample the summary says ${sampled.summary}, not ${left}`)
+    }
+    if (!fs.readFileSync(path.join(dir, "links-1.txt"), "utf8").split("\n").includes(least)) {
       wrong.push(`${least} is not dealt as part of the sample`)
     }
     // One of the sample that moved is counted with what moved, not again.
@@ -336,8 +331,7 @@ export const commandFailures = (ciScope, script, tree) => {
         wrong.push(`with a program of the sample moved the summary says ${both.summary}, not ${said}`)
       }
     }
-    // What `scope` writes for the job to read: whether there is a sample, and the
-    // plan of a run that compares, which is not the one of a run that does not.
+    // What `scope` writes for the job to read: whether there is a sample, and its plan.
     for (const [file, sample] of [
       ["tests/suite/link.js", true],
       ["std/json.ts", false],
@@ -360,17 +354,14 @@ export const commandFailures = (ciScope, script, tree) => {
       })
       const written = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n") : []
       const { suite, lanes } = ciScope.decide({ event: "pull_request", files: [{ path: file }], tree })
-      const planOf = (compare) => JSON.stringify(ciScope.planTests(suite, lanes, tree, compare).plan)
-      if (planOf(true) === planOf(false)) {
-        wrong.push(`${file} has the same plan whether or not the run compares, so it shows nothing`)
-      }
-      for (const line of ["compare=true", `sample=${sample}`, `plan=${planOf(true)}`]) {
+      const { plan } = ciScope.planTests(suite, lanes, tree)
+      for (const line of ["compare=true", `sample=${sample}`, `plan=${JSON.stringify(plan)}`]) {
         if (!written.includes(line)) {
           wrong.push(`a change to ${file} does not write ${line.slice(0, 300)}`)
         }
       }
     }
-    // No plan at all, so the shards are `scope`'s.
+    // No plan at all, so the job is red and no shard starts.
     for (const [name, text, env] of [
       ["a list that is no JSON", "{", undefined],
       [
@@ -472,7 +463,20 @@ export const unkeyedFailures = (ciScope, script, tree) => {
         wrong.push(`${file}, with no output unkeyed: not every program with no key runs`)
       }
     }
+    for (const file of Object.keys(ciScope.COPIED)) {
+      const changed = path.join(dir, "files.txt")
+      fs.writeFileSync(changed, file)
+      const { compare, unkeyed, shards } = command(["--files", changed])
+      if (compare !== "false" || unkeyed !== "false" || shards !== "[]") {
+        wrong.push(`${file} alone: compare is ${compare}, unkeyed ${unkeyed}, shards ${shards}`)
+      }
+    }
     for (const [name, change, want] of [
+      [
+        "a copied document beside a source",
+        { files: asFiles([...Object.keys(ciScope.COPIED), "src/compile.ts"]) },
+        true,
+      ],
       ["a module moved out of std/", { files: [{ path: "docs/a.md", previous: "std/a.ts" }] }, true],
       ["a module moved into src/", { files: [{ path: "src/a.ts", previous: "docs/a.md" }] }, true],
       ["a page beside a source", { files: asFiles(["docs/unread.md", "runtime/runtime-text.c"]) }, true],
@@ -493,104 +497,165 @@ export const unkeyedFailures = (ciScope, script, tree) => {
 }
 
 /**
- * What is wrong with how ci.yml hands the list on: a step that fails leaves
- * the shards to `scope`, and no output is given before the list is uploaded.
+ * What is wrong with how ci.yml makes the list and hands it on: a step that may
+ * fail and pass its job, a slice of the keys nobody makes, or a name one job
+ * writes and the next does not read.
  *
  * @param {string} workflow the text of ci.yml
  * @returns {string[]} one line per failure
  */
 export const wiringFailures = (workflow, ciJob) => {
-  const moved = ciJob(workflow, "moved")
-  const test = ciJob(workflow, "test")
+  const [keys, moved, test] = ["link-keys", "moved", "test"].map((job) => ciJob(workflow, job))
   const scope = ciJob(workflow, "scope")
-  const steps = moved.split(/\n {6}- /).slice(1)
-  const stepOf = (id) => steps.find((s) => s.includes(`\n        id: ${id}\n`)) ?? ""
+  const stepsOf = (job) => job.split(/\n {6}- /).slice(1)
   const wrong = []
   const wants = (name, held) => {
     if (!held) {
       wrong.push(name)
     }
   }
-  wants(
-    "moved runs when scope says to compare",
-    /\n {4}if: needs\.scope\.outputs\.compare != 'false'\n/.test(moved)
-  )
   for (const name of ["compare", "sample", "unkeyed", "shards", "plan", "quick"]) {
     wants(`scope hands on ${name}`, scope.includes(`\n      ${name}: \${{ steps.scope.outputs.${name} }}\n`))
   }
-  for (const name of ["shards", "plan", "drop", "more"]) {
-    wants(
-      `${name} is given only once the list is uploaded`,
-      moved.includes(
-        `\n      ${name}: \${{ steps.upload.outcome == 'success' && steps.deal.outputs.${name} || '' }}\n`
-      )
-    )
+  /** The place of the step whose text has `mark`, so that an order can be asked. */
+  const at = (job, mark) => {
+    const found = stepsOf(job).flatMap((s, i) => (s.includes(mark) ? [i] : []))
+    wants(`one step has ${mark.trim()}`, found.length === 1)
+    return found[0] ?? -1
   }
-  const from = steps.findIndex((s) => s.includes("\n        id: base\n"))
-  const guarded = from < 0 ? [] : steps.slice(from)
-  wants("the steps from the base commit's tree on are found", guarded.length === 7)
-  for (const step of guarded) {
-    wants(`a failure passes: ${step.split("\n")[0]}`, step.includes("\n        continue-on-error: true\n"))
-  }
-  for (const [id, before] of [
-    ["base-link", "base"],
-    ["compare", "base-link"],
-    ["deal", "compare"],
-    ["upload", "deal"],
+  const step = (job, mark) => stepsOf(job)[at(job, mark)] ?? ""
+  for (const [name, job] of [
+    ["link-keys", keys],
+    ["moved", moved],
   ]) {
     wants(
-      `${id} waits for ${before}`,
-      stepOf(id).includes(`\n        if: steps.${before}.outcome == 'success'\n`)
+      `${name} runs when scope says to compare`,
+      /\n {4}if: needs\.scope\.outputs\.compare != 'false'\n/.test(job)
+    )
+    wants(`no step of ${name} fails and passes its job`, !/\n +continue-on-error:/.test(job))
+    const limits = stepsOf(job).map((s) => Number(/\n {8}timeout-minutes: (\d+)\n/.exec(s)?.[1] ?? 0))
+    const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1] ?? 0)
+    wants(`the limit of ${name} is above its steps'`, limits.reduce((sum, n) => sum + n, 0) < whole)
+  }
+  // The gate checks out the files its script loads and no others.
+  const gated =
+    /sparse-checkout: \|\n((?: {12}\S+\n)+)/.exec(ciJob(workflow, "ci-gate"))?.[1].trim().split(/\s+/) ?? []
+  const loads = new Set(["scripts/ci-scope.mjs"])
+  for (const file of loads) {
+    const text = fs.readFileSync(path.join(import.meta.dirname, "../..", file), "utf8")
+    for (const [, name] of text.matchAll(/^(?:import |[^"]* from )"(\.[^"]+)"/gm)) {
+      loads.add(path.posix.join(path.posix.dirname(file), name))
+    }
+  }
+  wants(
+    "the gate checks out what its script imports",
+    JSON.stringify(gated.toSorted()) === JSON.stringify([...loads].sort())
+  )
+  wants("moved waits for the keys", moved.includes("\n    needs: [scope, link-keys]\n"))
+  for (const name of ["shards", "plan", "drop", "more"]) {
+    wants(`${name} is the deal's`, moved.includes(`\n      ${name}: \${{ steps.deal.outputs.${name} }}\n`))
+  }
+  // Both sides and every slice of each, by the count the key step divides by.
+  const slices = /\n {8}slice: \[(.*)\]\n/.exec(keys)?.[1].split(", ") ?? []
+  wants(
+    "every slice of both sides has a machine",
+    keys.includes("\n        side: [base, head]\n") &&
+      slices.length > 0 &&
+      slices.every((n, i) => Number(n) === i + 1) &&
+      !/\n {8}(in|ex)clude:/.test(keys) &&
+      keys.includes(` --slice "$SLICE/${slices.length}" `) &&
+      keys.includes(`(\${{ matrix.side }}, \${{ matrix.slice }}/${slices.length})\n`)
+  )
+  const order = [
+    [
+      "link-keys",
+      keys,
+      ["\n        id: base\n", " --link ", " --side ", "\n        uses: actions/upload-artifact@"],
+    ],
+    [
+      "moved",
+      moved,
+      ["uses: actions/download-artifact@", " --merge ", " --moved ", "\n        id: upload\n"],
+    ],
+  ]
+  for (const [name, job, marks] of order) {
+    const places = marks.map((mark) => at(job, mark))
+    wants(
+      `the steps of ${name} are in order`,
+      places.every((n, i) => i === 0 || n > places[i - 1])
     )
   }
   for (const [name, text] of [
     ["test waits for moved", "\n    needs: [scope, quick, moved]\n"],
     ["test runs though moved was skipped", "\n    if: ${{ !cancelled() && needs.scope.result == 'success' "],
+    [
+      "a comparison that was asked for and gave no list starts no shard",
+      " && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && ",
+    ],
     ["an empty list starts no shard", "&& needs.moved.outputs.shards != '[]' }}\n"],
     ["the matrix leaves out", "\n        exclude: ${{ fromJSON(needs.moved.outputs.drop || '[]') }}\n"],
     ["the matrix adds", "\n        include: ${{ fromJSON(needs.moved.outputs.more || '[]') }}\n"],
     [
-      "the arguments are scope's without a list",
+      "the arguments are scope's where nothing was compared",
       "fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args",
     ],
     ["the lists are downloaded", "\n        if: needs.moved.outputs.plan != ''\n"],
   ]) {
     wants(name, test.includes(text))
   }
-  // What one side writes is what the other reads: the base commit's tree and
-  // compiler, `scope`'s answer, the list, and the artifact it travels in.
-  const downloads = test.split(/\n {6}- /).find((s) => s.includes("actions/download-artifact@")) ?? ""
+  // The shards are dealt again by number, so `scope`'s plan says nothing of a run that compared.
+  wants("no step of test goes by scope's plan alone", !test.includes("fromJSON(needs.scope.outputs.plan)"))
+  // What one job writes is what the next reads: the base commit's tree and
+  // compiler, the keys, `scope`'s answer, the list, and the artifacts they
+  // travel in.
+  const base = step(keys, "\n        id: base\n")
+  const link = step(keys, " --link ")
+  const key = step(keys, " --side ")
+  const sent = step(keys, "uses: actions/upload-artifact@")
+  const got = step(moved, "uses: actions/download-artifact@")
+  const merge = step(moved, " --merge ")
+  const deal = step(moved, "\n        id: deal\n")
+  const upload = step(moved, "\n        id: upload\n")
+  const downloads = step(test, "actions/download-artifact@")
   const list = "build/moved/compared.json"
-  for (const [name, step, line] of [
-    ["the base commit's tree", stepOf("base"), 'echo "tree=$tree"; '],
-    ["the base compiler's tree", stepOf("base-link"), "BASE: ${{ steps.base.outputs.tree }}\n"],
-    ["the base compiler", stepOf("base-link"), '--link "$BASE/build/nish" --seed "$SEED"\n'],
-    ["the compared tree", stepOf("compare"), "BASE: ${{ steps.base.outputs.tree }}\n"],
+  for (const [name, text, line] of [
+    ["the base commit's tree", base, 'echo "tree=$tree"; '],
+    ["who makes the base tree", base, "\n        if: matrix.side == 'base'\n"],
+    ["the base compiler's tree", link, "BASE: ${{ steps.base.outputs.tree }}\n"],
+    ["who links the base compiler", link, "\n        if: matrix.side == 'base'\n"],
+    ["the base compiler", link, '--link "$BASE/build/nish" --seed "$SEED"\n'],
+    ["who builds this compiler", step(keys, "/compiler-cache\n"), "\n        if: matrix.side == 'head'\n"],
+    ["the keyed tree", key, "BASE: ${{ steps.base.outputs.tree }}\n"],
+    ["the keyed side", key, "SIDE: ${{ matrix.side }}\n"],
+    ["the keyed slice", key, "SLICE: ${{ matrix.slice }}\n"],
     [
-      "the comparison",
-      stepOf("compare"),
-      `run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out ${list}\n`,
+      "the choice of a side",
+      key,
+      '          tree=.\n          compiler=build/nish-test\n          if [ "$SIDE" = base ]; then\n' +
+        '            tree="$BASE"\n            compiler="$BASE/build/nish"\n          fi\n',
     ],
-    ["scope's answer", stepOf("deal"), "SCOPE: ${{ toJSON(needs.scope.outputs) }}\n"],
-    ["the dealt list", stepOf("deal"), `run: node scripts/ci-scope.mjs --moved ${list}\n`],
-    ["the uploaded name", stepOf("upload"), "\n          name: moved-programs\n"],
-    ["the uploaded path", stepOf("upload"), "\n          path: build/moved/\n"],
+    [
+      "the keys",
+      key,
+      `node tests/output-key.js --side "$SIDE" --tree "$tree" --compiler "$compiler" --slice "$SLICE/${slices.length}" --out "build/link-keys/$SIDE-$SLICE.json"`,
+    ],
+    ["the keys' name", sent, "\n          name: link-keys-${{ matrix.side }}-${{ matrix.slice }}\n"],
+    ["the keys' path", sent, "\n          path: build/link-keys/\n"],
+    ["keys that are missing", sent, "\n          if-no-files-found: error\n"],
+    ["the keys read back", got, "\n          pattern: link-keys-*\n          merge-multiple: true\n"],
+    ["where the keys are read back", `${got}\n`, "\n          path: build/link-keys\n"],
+    ["the comparison", merge, `run: node tests/output-key.js --merge build/link-keys --out ${list}\n`],
+    ["scope's answer", deal, "SCOPE: ${{ toJSON(needs.scope.outputs) }}\n"],
+    ["the dealt list", deal, `run: node scripts/ci-scope.mjs --moved ${list}\n`],
+    ["the uploaded name", upload, "\n          name: moved-programs\n"],
+    ["the uploaded path", upload, "\n          path: build/moved/\n"],
+    ["a list that is missing", upload, "\n          if-no-files-found: error\n"],
     ["the downloaded name", downloads, "\n          name: moved-programs\n"],
     ["the downloaded path", downloads, "\n          path: build/moved\n"],
     ["when it is downloaded", downloads, "\n        if: needs.moved.outputs.plan != ''\n"],
     ["the keys a shard reads", test, ` --link-keys ${list})\n`],
   ]) {
-    wants(`${name} is as the other side has it`, step.includes(line))
+    wants(`${name} is as the other side has it`, `${text}\n`.includes(line))
   }
-  const says = steps.at(-1) ?? ""
-  wants(
-    "a run without a list says so in its summary",
-    says.includes("\n        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}\n") &&
-      says.includes('echo "::warning ') &&
-      says.includes('echo "$said" >> "$GITHUB_STEP_SUMMARY"')
-  )
-  const limits = steps.map((s) => Number(/\n {8}timeout-minutes: (\d+)\n/.exec(s)?.[1] ?? 0))
-  const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(moved)?.[1] ?? 0)
-  wants("the job's limit is above its steps'", limits.reduce((sum, n) => sum + n, 0) < whole)
   return wrong
 }

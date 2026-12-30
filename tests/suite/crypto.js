@@ -858,6 +858,8 @@ export const cryptoChecksSections = () => {
     // WP41 S2: X25519 takes its ten-limb field there for the same reason, so the
     // RFC 7748 vectors answer for that field on wasm32. The five-limb field is
     // not linked there; `ct_asm_x25519`'s wasi build below runs a copy of it.
+    // WP41 S3: Poly1305 takes its 26-bit limbs there, which no native build of
+    // the module reaches, so the AEAD's vectors answer for them on wasm32.
     for (const [program, what, area] of [
       ["crypto_bcrypt", "the bcrypt vectors", "bcrypt"],
       ["crypto_bcrypt_batch", "the bcrypt batch", "bcrypt"],
@@ -867,6 +869,7 @@ export const cryptoChecksSections = () => {
       ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
       ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
       ["crypto_x25519", "the X25519 vectors", "x25519"],
+      ["crypto_chacha20poly1305", "the ChaCha20-Poly1305 vectors", "chacha20poly1305"],
     ]) {
       if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
         continue
@@ -1856,7 +1859,7 @@ export const cryptoChecksSections = () => {
             : `${blocks.length} blocks, ${stray.length} unlike the module's loop body:\n${stray[0] ?? ""}\n--- module:\n${loopBody}`
         )
 
-        // ct_asm_chacha20poly1305's loop copies are the module's text with a `ct`
+        // ct_asm_chacha20poly1305's loop and 64-bit-limb copies are the module's text with a `ct`
         // prefix and an `export`, so a module edit the copy misses fails here, not
         // silently. `ctPoly1305AbsorbWhole` is the head of poly1305Absorb up to the
         // end of its whole-blocks loop; the padded tail stays discipline.
@@ -1871,7 +1874,16 @@ export const cryptoChecksSections = () => {
             new RegExp(`\\nconst ${name} = (?:[^\\n]*\\{\\n[\\s\\S]*?\\n\\}\\n|[^\\n]*[^{\\n]\\n)`)
           )?.[0]
         const drifted = []
-        for (const name of ["chacha20Rotl", "chacha20Core", "chacha20XorInto"]) {
+        for (const name of [
+          "chacha20Rotl",
+          "chacha20Core",
+          "chacha20XorInto",
+          "poly1305Clamp64",
+          "poly1305Blocks64",
+          "poly1305Finish64",
+          "poly1305Blocks26",
+          "poly1305Blocks",
+        ]) {
           const copy = bodyOf(chachaFixture, name)
           if (copy === undefined || copy !== bodyOf(chachaSource, name)) {
             drifted.push(name)

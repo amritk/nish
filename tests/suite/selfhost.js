@@ -5328,7 +5328,7 @@ export const selfHostingSections = async () => {
     // has the section, which `scope` says by a need (`NEEDS`). In a full run
     // that is the shard the harness pins the section to.
     const needing = (need) =>
-      `contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
+      `contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
     const pinnedAs = (need, key) =>
       ciScope.NEEDS[need].sections.includes(key) && ciScope.NEEDS[need].shard === DEALT_SECTIONS[key].pinned
 
@@ -5418,6 +5418,15 @@ export const selfHostingSections = async () => {
             nativeJob
           ),
         "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
+      )
+      // The shards upload the artifact, and a red `quick` skips them. A shard that
+      // failed may still have uploaded it, so only a skipped `test` keeps the job off.
+      const nativeIf = /^ {4}if: (.*)$/m.exec(nativeJob)?.[1] ?? ""
+      check(
+        "ci.yml: the windows-native job does not start when the shards that link its programs were skipped",
+        / && needs\.test\.result != 'skipped' /.test(nativeIf) &&
+          /^ {4}needs: \[(?:.*, )?test(?:, .*)?\]$/m.test(nativeJob),
+        nativeIf
       )
     }
 

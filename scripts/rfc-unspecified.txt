@@ -21,10 +21,8 @@ std/compress/zlib.ts RFC9110
 std/crypto/base64url.ts RFC5802
 std/crypto/base64url.ts RFC6455
 std/crypto/base64url.ts RFC7515
-std/crypto/hmac.ts RFC2104
 std/crypto/hmac.ts RFC5802
 std/crypto/hmac.ts RFC7677
-std/crypto/hmac.ts RFC8018
 std/crypto/jwt.ts RFC3629
 std/crypto/jwt.ts RFC7515
 std/crypto/jwt.ts RFC7518
@@ -155,7 +153,6 @@ std/net/quic-listener.ts RFC9001
 std/net/quic-listener.ts RFC9002
 std/net/quic-packet.ts RFC8446
 std/net/quic-packet.ts RFC8999
-std/net/quic-packet.ts RFC9001
 std/net/quic-recovery.ts RFC3168
 std/net/quic-recovery.ts RFC8899
 std/net/quic-recovery.ts RFC9000

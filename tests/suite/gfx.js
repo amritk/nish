@@ -957,6 +957,54 @@ export const gfxMat4AllocSections = () => {
       )
     }
   }
+
+  // --- nish/sound/music: only set-up allocates ---
+  // A game calls `update` every frame and the rest whenever something happens, so
+  // std/sound/music.ts says nothing after `new Music` allocates. This follows every call
+  // they make, through the mixer as well, as tests/link/sound_music compiles them.
+  if (!only || "sound_music_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_music_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_music", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    // The test has an `instruments.ts` of its own, so the library's gets the longer name.
+    const units = ["music.ll", "std_sound_instruments.ll", "mixer.ll", "ears.ll", "parts.ll"].map((name) =>
+      path.join(dir, name)
+    )
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const calls = ["update", "play", "goTo", "stop", "fade", "sting", "section", "bar", "beat"]
+    const starts = calls.map((name) => `nish.Music.${name}`)
+    const reached = new Set(starts)
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        // `nish_str_eq` compares two names and makes nothing.
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init", "nish_str_eq"].includes(to)) {
+          continue
+        }
+        // The inlined allocator is defined in the module, so it is named here.
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/music: only set-up allocates",
+      read && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read; not defined in music.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {

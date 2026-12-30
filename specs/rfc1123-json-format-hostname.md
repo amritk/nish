@@ -31,8 +31,7 @@ RFC 952's, letters, digits and hyphens in labels joined by dots, with the first
 character relaxed by Section 2.1 of RFC 1123, inside {{Section 2 of RFC1123}}. The name is not looked up.
 
 This spec claims what its rules and rows show. A rule that says when the answer
-is false makes no promise about every other string. One rule of the RFC is not held
-here: no row asks it, and it is left to a follow-up.
+is false makes no promise about every other string.
 
 # Interface
 
@@ -89,6 +88,21 @@ the root, so 253 characters is the longest name it can carry. A name of 254 or
 255 characters, which RFC 1123 asks software to handle where it can, is refused
 for that reason.
 
+# The Last Label
+
+> a valid host name can never have the dotted-decimal form #.#.#.#, since at least the highest-level component label will be alphabetic.
+> {{Section 2 of RFC1123}}
+{: #R-ALPHABETIC gi="blockquote"}
+
+isHostname MUST answer false when the last label is all digits, whether or not a
+label comes before it.
+{: #R-LAST-LABEL}
+
+The rule takes the RFC's reason, not only its example: `a.1` and `123` do not have
+the form #.#.#.#, and their highest-level label is not alphabetic either. A last
+label that has a digit beside a letter or a hyphen is allowed, since `xn--`
+labels do.
+
 # Reserved Labels {#reserved}
 
 isHostname MUST answer false when a label has hyphens third and fourth, unless
@@ -124,6 +138,11 @@ forall (a: string /* 64..80 alpha digit */) => !isHostname(a + ".example") && !i
 ~~~ ts-property
 // P-RESERVED covers R-RESERVED — hyphens third and fourth are refused after two letters or digits that are not `xn`
 forall (a: string /* 2..2 "abcmXyz019" */, b: string /* 2..8 alpha digit */) => !isHostname(a + "--" + b + ".example") && isHostname("xn--" + b + ".example")
+~~~
+
+~~~ ts-property
+// P-LAST covers R-LAST-LABEL — a last label of digits is refused alone and after any label, and allowed before one or beside a letter
+forall (a: string /* 1..20 alpha digit */, d: string /* 1..20 digit */) => !isHostname(d) && !isHostname(a + "." + d) && isHostname(d + ".example") && isHostname(a + ".x" + d) && isHostname(a + "." + d + "x")
 ~~~
 
 # Test Vectors
@@ -181,6 +200,16 @@ reference written from the rules above.
 | H-XM | `isHostname("xm--cd.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xm--cd.example"'` | a reserved label with the right first letter |
 | H-YN | `isHostname("yn--cd.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"yn--cd.example"'` | a reserved label with the right second letter |
 | H-RESERVED-LAST | `isHostname("example.ab--cd")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.ab--cd"'` | a reserved last label |
+| H-QUAD | `isHostname("1.2.3.4")` | `false` | R-ALPHABETIC, R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1.2.3.4"'` | the dotted-decimal form |
+| H-QUAD-BIG | `isHostname("999.999.999.999")` | `false` | R-ALPHABETIC, R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"999.999.999.999"'` | the dotted-decimal form, of no IPv4 address |
+| H-LAST-DIGIT | `isHostname("a.1")` | `false` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1"'` | a last label of one digit |
+| H-LAST-DIGITS | `isHostname("www.example.0129")` | `false` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"www.example.0129"'` | a last label of digits after two labels of letters |
+| H-ALL-DIGITS | `isHostname("123")` | `false` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"123"'` | one label, of digits alone |
+| H-ONE-DIGIT | `isHostname("1")` | `false` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1"'` | one digit |
+| H-LAST-LETTER-END | `isHostname("a.1b")` | `true` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1b"'` | a last label that starts with a digit |
+| H-LAST-LETTER | `isHostname("1.2.3.b4")` | `true` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1.2.3.b4"'` | a last label that ends with a digit, after labels of digits |
+| H-LAST-HYPHEN | `isHostname("a.1-2")` | `true` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1-2"'` | a last label of digits and a hyphen |
+| H-LAST-XN | `isHostname("example.xn--9n2bp8q")` | `true` | R-LAST-LABEL, R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.xn--9n2bp8q"'` | a last label with the `xn--` prefix |
 
 # Out of Scope
 

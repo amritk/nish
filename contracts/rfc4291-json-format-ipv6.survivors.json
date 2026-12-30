@@ -2,23 +2,18 @@
   "allowSurvivors": [
     {
       "file": "std/json-format.ts",
-      "line": 132,
+      "line": 134,
       "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
     },
     {
       "file": "std/json-format.ts",
-      "line": 377,
+      "line": 379,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 386,
+      "line": 388,
       "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 408,
-      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
@@ -27,22 +22,27 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 417,
-      "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 423,
-      "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 427,
+      "line": 412,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 446,
+      "line": 419,
+      "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 425,
+      "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 429,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 448,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     }
   ]

@@ -6731,83 +6731,78 @@
   "allowSurvivors": [
     {
       "file": "std/json-format.ts",
-      "line": 121,
+      "line": 123,
       "reason": "Equivalent: the constants are only names to compare, and the new value is no other set's."
     },
     {
       "file": "std/json-format.ts",
-      "line": 122,
+      "line": 124,
       "reason": "Equivalent: the value becomes that of JF_SEGMENT, which no caller passes, and the test for this set comes first, so it answers as before."
     },
     {
       "file": "std/json-format.ts",
-      "line": 123,
+      "line": 125,
       "reason": "Equivalent: no caller passes this set, and the value becomes that of JF_USERINFO, whose test comes first."
     },
     {
       "file": "std/json-format.ts",
-      "line": 125,
+      "line": 127,
       "reason": "Equivalent: the value becomes that of JF_QUERY, which holds the same ASCII characters, the only ones these two checkers read."
     },
     {
       "file": "std/json-format.ts",
-      "line": 126,
+      "line": 128,
       "reason": "Equivalent: the new value is no other set's, or is that of JF_FRAGMENT, which holds the same ASCII characters, the only ones these two checkers read."
     },
     {
       "file": "std/json-format.ts",
-      "line": 132,
+      "line": 134,
       "reason": "Equivalent: no caller passes a negative index, and -2 or 0 past the end is as little a unit of the grammar as -1, U+0000 being in no rule."
     },
     {
       "file": "std/json-format.ts",
-      "line": 142,
+      "line": 144,
       "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
     },
     {
       "file": "std/json-format.ts",
-      "line": 143,
+      "line": 145,
       "reason": "Equivalent: never answered, as every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
     },
     {
       "file": "std/json-format.ts",
-      "line": 146,
+      "line": 148,
       "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
     },
     {
       "file": "std/json-format.ts",
-      "line": 147,
+      "line": 149,
       "reason": "Equivalent: never answered, as every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
     },
     {
       "file": "std/json-format.ts",
-      "line": 150,
+      "line": 152,
       "reason": "Equivalent: every caller steps from an index inside `s` by the 1 to 4 units it has just read there, so nothing is negative, no step is 0 and none runs past the end."
     },
     {
       "file": "std/json-format.ts",
-      "line": 160,
+      "line": 162,
       "reason": "Equivalent: the answer is only compared with `v`, and no unit these bounds move is its upper case."
     },
     {
       "file": "std/json-format.ts",
-      "line": 377,
+      "line": 379,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 386,
-      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
       "line": 388,
-      "reason": "Equivalent: the unit let in is `/`, which ends the authority before an address is read."
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 408,
-      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+      "line": 390,
+      "reason": "Equivalent: the unit let in is `/`, which ends the authority before an address is read."
     },
     {
       "file": "std/json-format.ts",
@@ -6816,67 +6811,42 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 417,
+      "line": 412,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 419,
       "reason": "Equivalent: this only stops early. A ninth group is refused by the count at the end as well, with or without a `::`."
     },
     {
       "file": "std/json-format.ts",
-      "line": 423,
+      "line": 425,
       "reason": "Equivalent: a group read one digit shorter or longer still has a fifth digit to refuse, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 427,
+      "line": 429,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 446,
+      "line": 448,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 690,
+      "line": 710,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
       "file": "std/json-format.ts",
-      "line": 694,
+      "line": 714,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
       "file": "std/json-format.ts",
-      "line": 698,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 699,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 702,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 712,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 713,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 716,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 717,
+      "line": 718,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -6886,37 +6856,7 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 725,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 726,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 727,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 728,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 729,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 730,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 731,
+      "line": 722,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -6927,16 +6867,6 @@
     {
       "file": "std/json-format.ts",
       "line": 733,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 734,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 735,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -6952,21 +6882,6 @@
     {
       "file": "std/json-format.ts",
       "line": 739,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 741,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 742,
-      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
-    },
-    {
-      "file": "std/json-format.ts",
-      "line": 744,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -6991,7 +6906,17 @@
     },
     {
       "file": "std/json-format.ts",
+      "line": 749,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
       "line": 750,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 751,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -7006,6 +6931,11 @@
     },
     {
       "file": "std/json-format.ts",
+      "line": 754,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
       "line": 755,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
@@ -7016,12 +6946,12 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 758,
+      "line": 757,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
       "file": "std/json-format.ts",
-      "line": 760,
+      "line": 759,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -7031,7 +6961,17 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 763,
+      "line": 762,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 764,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 765,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -7056,7 +6996,7 @@
     },
     {
       "file": "std/json-format.ts",
-      "line": 771,
+      "line": 772,
       "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
     },
     {
@@ -7066,127 +7006,187 @@
     },
     {
       "file": "std/json-format.ts",
+      "line": 775,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 776,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 778,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
       "line": 780,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 781,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 783,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 786,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 787,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 788,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 790,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 791,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 793,
+      "reason": "Not reached: only the IRI and URI template checkers read a character past ASCII. The rfc3987-json-format-iri contract covers it."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 800,
       "reason": "Equivalent: the caller has handled `%` already, and `-` is unreserved, so it is in every set before this is asked."
     },
     {
       "file": "std/json-format.ts",
-      "line": 811,
+      "line": 831,
       "reason": "Equivalent: every caller passes an index inside `s`, so the test is never true."
     },
     {
       "file": "std/json-format.ts",
-      "line": 812,
+      "line": 832,
       "reason": "Equivalent: never answered: every caller passes an index inside `s`."
     },
     {
       "file": "std/json-format.ts",
-      "line": 817,
+      "line": 837,
       "reason": "Equivalent: -1 makes the caller's step fail as 0 makes it stop, a width of 2 reads the second hex digit again, which every set holds, and at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 819,
+      "line": 839,
       "reason": "Equivalent: 0x80 is a continuation octet, which starts no character."
     },
     {
       "file": "std/json-format.ts",
-      "line": 820,
+      "line": 840,
       "reason": "Equivalent: -1 makes the caller's step fail, which refuses the string as 0 does."
     },
     {
       "file": "std/json-format.ts",
-      "line": 822,
+      "line": 842,
       "reason": "Equivalent: `iri` is false in these two checkers, so the first answer is never given, and -1 makes the caller's step fail, which refuses the string as 0 does."
     },
     {
       "file": "std/json-format.ts",
-      "line": 834,
+      "line": 854,
       "reason": "Equivalent: this index is one a step has already moved past 0, and a failed step answers a negative number either way."
     },
     {
       "file": "std/json-format.ts",
-      "line": 844,
+      "line": 864,
       "reason": "Equivalent: a search that reads the unit at `to` and finds it answers `to`, which is also the answer for not finding it."
     },
     {
       "file": "std/json-format.ts",
-      "line": 860,
+      "line": 880,
       "reason": "Equivalent: an empty range is refused as an IPv6 address, which is where it goes either way: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 865,
+      "line": 885,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 868,
+      "line": 888,
       "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 881,
+      "line": 901,
       "reason": "Equivalent: the other unit looked for is `?`, which ends the authority before it is searched."
     },
     {
       "file": "std/json-format.ts",
-      "line": 889,
+      "line": 909,
       "reason": "Equivalent: both branches set it before it is read."
     },
     {
       "file": "std/json-format.ts",
-      "line": 893,
+      "line": 913,
       "reason": "Equivalent: `host` is `to` only where nothing is left of the authority, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
     },
     {
       "file": "std/json-format.ts",
-      "line": 929,
+      "line": 949,
       "reason": "Equivalent: the unit at 0 is a letter there, which the loop steps over."
     },
     {
       "file": "std/json-format.ts",
-      "line": 930,
+      "line": 950,
       "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 937,
+      "line": 957,
       "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 946,
+      "line": 966,
       "reason": "Equivalent: only whether it is negative is asked."
     },
     {
       "file": "std/json-format.ts",
-      "line": 947,
+      "line": 967,
       "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 949,
+      "line": 969,
       "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 953,
+      "line": 973,
       "reason": "Equivalent: an authority starts after a `//`, so at 2 or later."
     },
     {
       "file": "std/json-format.ts",
-      "line": 971,
+      "line": 991,
       "reason": "Equivalent: at `length` the unit read is -1, which is no unit of the grammar."
     },
     {
       "file": "std/json-format.ts",
-      "line": 972,
+      "line": 992,
       "reason": "Equivalent: the `?` that starts the query is itself a character a query may hold, and is no `#`."
     },
     {
       "file": "std/json-format.ts",
-      "line": 979,
+      "line": 999,
       "reason": "Equivalent: what is left here is empty or starts with `#`, and at `length` the unit read is -1, which is no unit of the grammar."
     }
   ]

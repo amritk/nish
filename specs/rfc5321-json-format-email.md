@@ -418,6 +418,8 @@ joe@[tag:a\b]
 | MH-H-DIGIT-FIRST | `isEmail("joe@3com.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@3com.example"'` | a label that starts with a digit |
 | MH-H-DIGIT-LABEL | `isEmail("joe@411.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@411.example"'` | a label that is all digits |
 | MH-H-DIGIT-LAST | `isEmail("joe@example9")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@example9"'` | a label that ends with a digit |
+| MH-H-QUAD | `isEmail("joe@1.2.3.4")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@1.2.3.4"'` | a domain in the dotted-decimal form, which `isHostname` refuses |
+| MH-H-LAST-DIGIT | `isEmail("joe@a.1")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@a.1"'` | a last label that is all digits, which `isHostname` refuses |
 | MH-H-HYPHEN | `isEmail("joe@a-b.c-d-e.example")` | `true` | R-DOMAIN, R-SUB-DOMAIN, R-LDH | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@a-b.c-d-e.example"'` | hyphens inside labels |
 | MH-H-HYPHENS | `isEmail("joe@a---b.example")` | `false` | R-DOMAIN, R-HOST | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@a---b.example"'` | hyphens third and fourth, with one before them |
 | MH-H-HYPHENS-LATER | `isEmail("joe@abc--d.example")` | `true` | R-DOMAIN | `python3 -I ../specs/rfc5321-json-format-email.ref.py email '"joe@abc--d.example"'` | hyphens fourth and fifth |

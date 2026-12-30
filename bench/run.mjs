@@ -1162,6 +1162,10 @@ const STD_COUNTED = [
     what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
   },
   {
+    name: "sound-music",
+    what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
+  },
+  {
     name: "std-temporal-arith",
     what: "PlainDate, PlainDateTime, Duration and Instant add, until and since over 256 values",
   },
