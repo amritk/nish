@@ -2323,7 +2323,7 @@
   "outOfScope": [
     {
       "name": "rsaSignPssSha256Into",
-      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\")"
+      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its boolean result beside the array it writes waits on amritk/vector#290"
     },
     {
       "name": "rsaSignPssSha256SaltedInto",
@@ -2335,15 +2335,15 @@
     },
     {
       "name": "RSA_SIGN_MIN_BITS",
-      "reason": "an i32 constant a property cannot call; every property reads a 2048-bit key, which is that minimum"
+      "reason": "an i32 constant a property cannot call (amritk/vector#291); every property reads a 2048-bit key, which is that minimum"
     },
     {
       "name": "RSA_SIGN_MAX_BITS",
-      "reason": "an i32 constant a property cannot call; a 4096-bit key is held by tests/link/crypto_rsa_sign"
+      "reason": "an i32 constant a property cannot call (amritk/vector#291); a 4096-bit key is held by tests/link/crypto_rsa_sign"
     },
     {
       "name": "RSA_PSS_SHA256_SALT_SIZE",
-      "reason": "an i32 constant a property cannot call; P-SALT-DERIVED holds the 32-octet salt"
+      "reason": "an i32 constant a property cannot call (amritk/vector#291); P-SALT-DERIVED holds the 32-octet salt"
     }
   ]
 }
