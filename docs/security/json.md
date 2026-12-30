@@ -1432,12 +1432,22 @@ and so does a listed one that has come to agree ("formats: every case agrees
 with upstream or is listed", "formats: the listed cases"). A program that acts
 on an internationalised name must not take `format` as proof that IDNA allows it.
 
+**On the OpenAPI and AsyncAPI schemas the answers are ajv's.** 1,167 documents,
+most of them a published example with one thing broken, are checked against the
+published schemas of OpenAPI 2.0, 3.0 and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0. The
+verdict is that of ajv 8.21.0, set up as Spectral sets it up, and so is each error, in
+order, except in 105 cases of OpenAPI 3.1, where ajv takes a `$dynamicRef` to the
+wrong schema and the draft's answer is held instead
+([`tests/json-schema-ajv`](https://github.com/amritk/nish/blob/main/tests/json-schema-ajv/README.md)). ajv's answers are
+committed, and `tests/json-schema-ajv/pack.js --check` fails when a schema or a
+document has changed since they were given.
+
 ### Tests
 
 - `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
-  `std_json_schema` and `std_json_schema_file`: every line quoted in this
-  section. Each has a twin under `--number-mode f64`, `std_json_schema_f64` and
-  `std_json_schema_file_f64`, and `std_json_schema_caps` and
-  `std_json_schema_file_caps` pin the capabilities.
+  `std_json_schema`, `std_json_schema_ajv` and `std_json_schema_file`: every line
+  quoted in this section. The first and the last have a twin under
+  `--number-mode f64`, `std_json_schema_f64` and `std_json_schema_file_f64`, and
+  `std_json_schema_caps` and `std_json_schema_file_caps` pin the capabilities.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-schema.ts` and `std/json-schema-file.ts` in both number modes.
