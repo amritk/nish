@@ -89,6 +89,7 @@ export class Options {
    */
   emitHeader: string
   emitHpp: string
+  emitRust: string
   emitDts: string
   /**
    * WP50 stage 2: the files `--host` names, as written, each a host module: the
@@ -421,6 +422,7 @@ export class Options {
     this.compactLinks = false
     this.emitHeader = ""
     this.emitHpp = ""
+    this.emitRust = ""
     this.emitDts = ""
     this.hosts = []
     this.emitLink = ""
