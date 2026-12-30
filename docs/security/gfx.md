@@ -1386,16 +1386,17 @@ keeps, so each is held to a range before it is used. The checks are in
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
-| An offset is between 0 and the end of the child, NaN is 0, and a signal written out of range is put right by the next frame | `Axis.near`, `settle` (`std/ui/scroll.ts`) | "one that is no number becomes the start" and "one past the end becomes the end" (`ui_scroll_view`) |
+| An offset is between 0 and the end of the child, NaN is 0, and a signal written out of range is put right by the next frame in which the view has room | `Axis.near`, `settle` (`std/ui/scroll.ts`) | "one that is no number becomes the start" and "one past the end becomes the end" (`ui_scroll_view`) |
 | A wheel of NaN moves nothing, and a finger at NaN leaves the view in range | `Axis.canGo`, `Axis.near` | "a wheel that is no number does nothing" (`ui_scroll_view`) and "one that is nowhere leaves the view in range" (`ui_scroll_touch`) |
-| A glide ends: its speed has a limit and falls with time, and a finger that gave no time between its moves has none. The loop sleeps again after it | `Axis.sample`, `Axis.fling` | "moves with no time between them have no speed" and "and stops asking once it is at rest" (`ui_scroll_touch`) |
-| An input that moves nothing asks for no frame, so events at an end do not keep the loop drawing | `Axis.go` | "a wheel at the end asks for nothing" (`ui_scroll_touch`) |
+| A finger is taken to go at most 8 pixels a millisecond, and one that lifts at NaN has no speed | `capped` (`std/ui/events.ts`) | "a finger is never faster than a finger" and "and one that lifts nowhere leaves no glide" (`ui_scroll_touch`) |
+| A glide lasts a time that its first speed decides, and the loop sleeps again after it | `glide` (`std/ui/scroll.ts`) | "0.5 pixels a millisecond: 333 ms, 58 pixels" (`ui_scroll_touch`) |
 | A tap clicks, and a finger that scrolls does not click what it landed on | `Input.pull` (`std/ui/events.ts`) | "and then it does not click" (`ui_scroll_touch`) |
 | What a view cuts off is not found under the pointer | `Input.hit` | "and not where the view cuts it off" (`ui_scroll_view`) |
 | A list has at most 4,096 rows, whatever the size of the view, the height of a row or the count | `VirtualList.need` (`std/ui/virtual-list.ts`) | "no view has more than 4096 rows" (`ui_scroll_list`) |
 | A measured row counts as at least 1 high. Otherwise items with no height would let the list go through all of them in one frame | `VirtualList.measure` | "rows with no height count as 1 high" (`ui_scroll_measured`) |
-| A count below 0 is 0, and one above what a list can number is held to it: 1,073,741,824 items of one height, 16,777,216 measured ones | `VirtualList.items` | "fewer than none are none" and "and end where the rows still have a number" (`ui_scroll_list`), "the most items there can be" (`ui_scroll_measured`) |
-| A row that is given another item loses its press, its pointer and the focus, so neither a click nor a key meant for one item reaches another | `Input.drop` | "a press whose row went to another item is no click" and "and the view has it once the row has another item" (`ui_scroll_list`) |
+| A count below 0 gives no row an item | `VirtualList.place` | "fewer than none are none" (`ui_scroll_list`) |
+| A count above what a list can number is held to it: 1,073,741,824 items of one height, 16,777,216 measured ones | `VirtualList.items` | "and end where the rows still have a number" (`ui_scroll_list`), "the most items there can be" (`ui_scroll_measured`) |
+| A row that is given another item loses its press, its pointer, the focus and the glide of a view in it, so neither a click nor a key meant for one item reaches another | `Input.drop` | "a press whose row went to another item is no click" and "and the view has it once the row has another item" (`ui_scroll_list`), "until the row has another item" (`ui_scroll_touch`) |
 | Scrolling keeps no memory: from one end of a million items to the other, and in a measured list once the heights there are known | `VirtualList.point`, `Heights.put` | "which took nothing from the arena" (`ui_scroll_list`) and "a step takes nothing from the arena" (`ui_scroll_measured`) |
 
 A measured list keeps 8 bytes for each item up to the furthest one that was in view,

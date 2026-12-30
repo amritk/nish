@@ -682,8 +682,8 @@ where the pointer is on it, while `app.onEvent` is given pixels of the window.
   with a handler for that event. `pointerEvents(false)` lets the pointer through a node
   and all it holds.
 - **`ui.event.pass()` hands the event on.** A handler that has no use for this one calls
-  it, and the next node up with a handler gets the event. That is how a slider leaves
-  Page Up to the list it is in.
+  it, and the next node up with a handler gets the event. That is how a view that is at
+  its end leaves the wheel to the view it is in.
 - **A finger is the left button until it drags.** A tap clicks. Once the finger has moved
   8 pixels, the nearest `onDrag` that does not pass takes it, and the press ends without a
   click. A node with `onPointerMove` keeps the finger instead, as a slider does. Only the
@@ -768,13 +768,17 @@ as high as its child, and has nothing to scroll. The child is as wide as the vie
 you give it a `width`; then the view scrolls sideways too.
 
 - **What moves it.** The wheel, a finger, the thumb of the scrollbar, the arrow keys, Page Up,
-  Page Down, Home and End. A finger that lets go while it moves leaves the view
-  gliding until friction or an end stops it, and then the program sleeps again.
+  Page Down, Home and End.
+- **A flick glides on**, as on the web, until friction or an end stops it, and then the
+  program sleeps again. A second flick the same way adds its speed to the first. A finger
+  that lands on the view stops it and clicks nothing. The wheel, a key, a press or a write of
+  another value to `x` or `y` stops it too.
 - **From code**, write `scroll.x` and `scroll.y`, or call `scroll.by(dx, dy)`, which answers
   whether anything moved. `scroll.show(left, top, width, height)` scrolls no further than it
   takes to show a part of the child.
 - **A value outside the child is put right by the next frame**: past the end is the end, and
-  NaN is the start. Until that frame the signal holds what you wrote.
+  NaN is the start. Until that frame the signal holds what you wrote, and a view that has no
+  height or width yet keeps it until it has one.
 - **Scrolling lays out nothing.** It moves what the last layout placed, and paints the view.
 - **The scrollbar has the theme's `border` colour.** It shows only while there is more than
   fits. A press beside the thumb does not scroll.
@@ -783,8 +787,9 @@ you give it a `width`; then the view scrolls sideways too.
 way, the wheel, the finger or the key goes to the outer one. A drag that the inner view took
 stays with it until the finger lifts, even at its end.
 
-**A control in a view.** A drag that starts on a button scrolls, and the button does not
-click. One that starts on a slider moves the slider. A key goes to the control with the focus
+**A control in a view.** A finger that drags from a button scrolls the view, and the button
+does not click. When no view around the button can move that way, the finger is still on the
+button, and lifting it there clicks. One that starts on a slider moves the slider. A key goes to the control with the focus
 first, so Home and Page Down move a slider that has it, and scroll when a button has it.
 
 ### A long list

@@ -9449,7 +9449,7 @@ high, whose rows are 24 high, so 30 are in view. `few` has 1,000 items and
 `many` has 1,000,000. `measured` has 1,000,000 whose heights come from laying
 them out, and `drawn` is `many` with `std/ui/paint` drawing each frame on the
 CPU; the other three stop after the layout. Each list is moved three ways:
-`still` turns the wheel by 4 pixels, which puts no other item in view, `row`
+`still` turns the wheel by 4 pixels, which gives no row another item, `row`
 moves by one row, and `jump` goes to an item far away. Building the list and
 warming it up are outside the clock.
 
@@ -9485,7 +9485,8 @@ A list of 1,000,000 items costs what one of 1,000 does, and the graph has 209
 nodes in both. By the medians, moving by a row lays out four nodes in about
 7 microseconds, and a jump that points every row at another item takes about 54.
 Heights read from the layout add about 0.5 microseconds to a row and 6 to a
-jump. Drawing is most of a frame: 640 to 800 microseconds here, on one CPU core
+jump. The rows of `measured` come out as high as the estimate, so no height
+changes, and the cost of taking a new one is not in these figures. Drawing is most of a frame: 640 to 800 microseconds here, on one CPU core
 and with no GPU. Why a `drawn-still` frame costs more than a `drawn-row` one was
 not looked into. No other toolkit was timed.
 

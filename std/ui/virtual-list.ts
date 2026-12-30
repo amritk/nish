@@ -511,7 +511,8 @@ const start = (l: VirtualList): VirtualList => {
 }
 
 /**
- * Makes a list whose rows are all as high as each other.
+ * Makes a list whose rows are all as high as each other. It has at most 4,096 of them, so a
+ * view that is higher than those stays empty below the last one.
  *
  * @param ui - the tree the list is for.
  * @param count - how many items there are. Below 0 is none, and the list follows a change: one
@@ -526,7 +527,7 @@ export const virtualList = (ui: Ui, count: Signal<i32>, rowHeight: i32, build: B
 /**
  * Makes a list whose rows are as high as what is in them. The first item in view stays where
  * it is while rows are measured, and a list at its end stays at its end. It shows the first
- * 16,777,216 items and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
+ * 16,777,216 items in at most 4,096 rows, and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
  * the furthest one that was in view, rounded up to a power of two.
  *
  * @param ui - the tree the list is for.

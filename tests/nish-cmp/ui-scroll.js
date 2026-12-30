@@ -2,7 +2,8 @@
 // wheel, a moving pointer and a node that shows a part of its child, and the
 // frame can run handlers after a layout, so the modules of every program that
 // builds a tree move. A program that imports nish/ui/scroll or
-// nish/ui/virtual-list is refused by a compiler without them.
+// nish/ui/virtual-list, or calls `clip` on a node, is refused by a compiler
+// without them.
 
 const changelog = "scroll containers and virtualList"
 
@@ -76,4 +77,12 @@ const refused = [
   why: "the program imports a module that the compiler it is compared with does not have",
 }))
 
-export const declared = [...trees, ...refused]
+// It imports neither module, and calls the method that the scroll container is made of.
+const clip = {
+  program: "tests/cases/ui_scroll_clip/main.ts",
+  file: "exit",
+  changelog,
+  why: "the program calls clip on a node, which the compiler it is compared with does not have",
+}
+
+export const declared = [...trees, ...refused, clip]
