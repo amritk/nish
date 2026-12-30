@@ -62,9 +62,9 @@ belong to `toLocaleUpperCase` and `toLocaleLowerCase`, which Nish refuses.
 <scalar-detail title="A string that does not change is answered as it is">
 
 **A string that does not change is answered as it is**, with no allocation.
-Any other is built in one buffer of the text's own length, which grows once
-if the answer is longer. The characters of ASCII never reach the mapping
-tables.
+Any other is built in one buffer of the text's own length, which a longer one
+replaces once if the answer outgrows it. The characters of ASCII never reach
+the mapping tables.
 
 </scalar-detail>
 

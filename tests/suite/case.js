@@ -325,9 +325,9 @@ const CALLS_BOTH = `export const main = (): i32 => {
 /**
  * What a program that calls both methods may grow by, in bytes of the linked
  * file at `--profile speed` (`-O3`) and `--profile size` (`-Oz`). It measured
- * 16,360 and 14,760, of which the tables are 8,367. The linker keeps only the
- * tables a method reads: `toUpperCase` alone adds 7,816 and 7,688, and
- * `toLowerCase` alone, which carries the sigma rule, 12,536 and 11,192.
+ * 16,728 and 14,920, of which the tables are 8,367. The linker keeps only the
+ * tables a method reads: `toUpperCase` alone adds 8,152 and 7,800, and
+ * `toLowerCase` alone, which carries the sigma rule, 12,872 and 11,368.
  */
 const CARRIED_BUDGETS = { speed: 17_408, size: 15_872 }
 

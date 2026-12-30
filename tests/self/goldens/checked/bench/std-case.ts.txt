@@ -202,37 +202,48 @@ function putMapped(out: u8[], at: i32, mapped: i32, toUpper: boolean): i32 -> @n
   local +4:11 cp: i32 (const)
   callee +4:21 expansionAt -> @nish.expansionAt
   callee +6:14 putCodePoint -> @nish.putCodePoint
-function grownFor(out: u8[], written: i32, left: i32): u8[] -> @nish.grownFor
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: out
-  pointer out: size=0 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local +0:7 room: i32 (let)
-  local +9:9 grown: u8[] (const)
-  local +10:12 i: i32 (let)
-function convertBytes(text: string, first: i32, toUpper: boolean): string -> @nish.convertBytes
+function convertInto(out: u8[], start: i32, text: string, from: i32, toUpper: boolean, longer: boolean): string -> @nish.convertInto
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: first text toUpper
-  calls: nish.asciiMapped nish.grownFor nish.letterAt nish.mappedAt nish.putByte nish.putMapped nish.stepAhead nish.unitsOf nish_panic_slice nish_str_concat nish_str_new
+  sharedWrite: via nish.putMapped
+  escaping: from longer start text toUpper
+  calls: nish.asciiMapped nish.convertRest nish.letterAt nish.mappedAt nish.putByte nish.putMapped nish.stepAhead nish.unitsOf nish_panic_slice nish_str_new
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.putMapped#0 nish.putByte#0 nish.convertRest#0
   stackSites=0 stackLocals=0
-  local -3:9 length: i32 (const)
-  local -2:7 out: u8[] (let)
-  local -1:12 i: i32 (let)
-  local +2:7 at: i32 (let)
-  local +3:7 written: i32 (let)
-  local +4:7 grown: boolean (let)
-  local +6:11 unit: i32 (const)
-  local +7:11 decoded: i32 (const)
-  callee +7:55 letterAt -> @nish.letterAt
-  local +8:9 next: i32 (let)
-  callee +10:14 putMapped -> @nish.putMapped
-  callee +10:38 mappedAt -> @nish.mappedAt
-  callee +12:14 putByte -> @nish.putByte
-  callee +12:60 asciiMapped -> @nish.asciiMapped
-  callee +16:12 stepAhead -> @nish.stepAhead
-  callee +16:32 unitsOf -> @nish.unitsOf
-  callee +24:13 grownFor -> @nish.grownFor
+  local +0:9 length: i32 (const)
+  local +1:7 at: i32 (let)
+  local +2:7 written: i32 (let)
+  local +4:11 unit: i32 (const)
+  local +5:11 decoded: i32 (const)
+  callee +5:55 letterAt -> @nish.letterAt
+  local +6:9 next: i32 (let)
+  callee +8:14 putMapped -> @nish.putMapped
+  callee +8:38 mappedAt -> @nish.mappedAt
+  callee +10:14 putByte -> @nish.putByte
+  callee +10:60 asciiMapped -> @nish.asciiMapped
+  callee +13:14 convertRest -> @nish.convertRest
+  callee +16:10 stepAhead -> @nish.stepAhead
+  callee +16:30 unitsOf -> @nish.unitsOf
+function convertRest(out: u8[], written: i32, text: string, at: i32, toUpper: boolean, longer: boolean): string -> @nish.convertRest
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: at text toUpper written
+  calls: nish.convertInto nish_panic_slice nish_str_concat nish_str_new
+  pointer out: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  local +2:7 room: i32 (let)
+  local +3:9 left: i32 (const)
+  local +12:9 wide: u8[] (const)
+  local +13:12 i: i32 (let)
+  callee +16:10 convertInto -> @nish.convertInto
+function convertBytes(text: string, first: i32, toUpper: boolean): string -> @nish.convertBytes
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: first text toUpper
+  calls: nish.convertInto
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  local +1:9 out: u8[] (const)
+  local +2:12 i: i32 (let)
+  callee +5:10 convertInto -> @nish.convertInto
 function utf16Of(cp: i32): string -> @nish.utf16Of
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_new
@@ -260,8 +271,7 @@ function convertUnits(text: string, first: i32, toUpper: boolean): string -> @ni
   callee +14:10 stepAhead -> @nish.stepAhead
   callee +14:30 unitsOf -> @nish.unitsOf
 function convert(text: string, toUpper: boolean): string -> @nish.convert
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.convertBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text toUpper
   calls: nish.convertBytes nish.convertUnits nish.firstChange nish.textIsBytes
   stackSites=0 stackLocals=0
@@ -271,15 +281,13 @@ function convert(text: string, toUpper: boolean): string -> @nish.convert
   callee +4:26 convertBytes -> @nish.convertBytes
   callee +4:63 convertUnits -> @nish.convertUnits
 function toUpperCase(text: string): string -> @nish.toUpperCase [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.convert
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
   calls: nish.convert
   stackSites=0 stackLocals=0
   callee +0:54 convert -> @nish.convert
 function toLowerCase(text: string): string -> @nish.toLowerCase [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.convert
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
   calls: nish.convert
   stackSites=0 stackLocals=0
@@ -299,8 +307,7 @@ function generate(word: string): string -> @generate
   local +0:9 parts: string[] (const)
   local +1:12 i: i32 (let)
 function lengths(text: string): i64 -> @lengths
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish.toUpperCase
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: text
   calls: nish.toLowerCase nish.toUpperCase nish_arena_mark nish_arena_release
   stackSites=0 stackLocals=0
@@ -308,7 +315,7 @@ function lengths(text: string): i64 -> @lengths
   callee +0:81 toLowerCase -> @nish.toLowerCase
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via lengths
+  sharedWrite: via nish_print
   calls: generate lengths nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i64
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)

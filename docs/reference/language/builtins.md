@@ -4098,7 +4098,7 @@ These are all of them; any other name is refused
   `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
   `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `includes`, `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -4354,9 +4354,10 @@ the answer is `s` itself, and nothing is allocated.
 
 Neither takes an argument, and there is no locale: `toLocaleUpperCase` and
 `toLocaleLowerCase` are refused, and the message names the method to write. The
-answers are Node's where Node carries the same Unicode version. A program run
-under Node, the output of `--emit-ts` included, calls JavaScript's own methods
-and follows that Node's version.
+answers are Node's where Node carries the same Unicode version. Under Node, and
+in the output of `--emit-ts`, a method call is JavaScript's own and follows that
+Node's version; `toUpperCase` and `toLowerCase` imported from `nish/case` keep
+the module's tables there too.
 
 - *Lowering:* a call of `toUpperCase` or `toLowerCase` of `nish/case`
   (`std/case.ts`), a module the checker adds to a program that calls one of the

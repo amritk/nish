@@ -21,9 +21,9 @@
  * belong to `toLocaleUpperCase` and `toLocaleLowerCase`, which Nish refuses.
  *
  * **A string that does not change is answered as it is**, with no allocation.
- * Any other is built in one buffer of the text's own length, or, when the
- * answer is longer, built again in one of three times that. The characters of
- * ASCII never reach the mapping tables.
+ * Any other is built in one buffer of the text's own length, which a longer one
+ * replaces once if the answer outgrows it. The characters of ASCII never reach
+ * the mapping tables.
  *
  * **Bytes that are not UTF-8 stay as they are.** Natively a string can hold
  * them (`substring` can cut a character), and each one is copied unchanged.
@@ -40,8 +40,6 @@ const CASE_DISTANCE_BIAS: i32 = 131072
 const CASE_ASCII_DISTANCE: i32 = 32
 /** The most bytes a string can hold, and the most elements an array can. */
 const CASE_LONGEST: i32 = 2147483647
-/** A text shorter than this has room for three times its length in a string. */
-const CASE_TRIPLES_BELOW: i32 = 715827882
 /** `Σ`, the only character whose lower case depends on its neighbours. */
 const CASE_CAPITAL_SIGMA: i32 = 0x3a3
 /** `ς`, what `Σ` becomes at the end of a word. */
@@ -404,60 +402,87 @@ const putMapped = (out: u8[], at: i32, mapped: i32, toUpper: boolean): i32 => {
 }
 
 /**
- * Write `text` in the other case into `out`, for a string of UTF-8 bytes whose
- * first change is at `first`.
- *
- * @returns How many bytes the answer has, or -1 when `out` has no room for them.
+ * The first `start` bytes of `out`, and after them `text` from `from` on in the
+ * other case, for a string of UTF-8 bytes. `longer` says that `out` is the
+ * longer buffer of `convertRest`, so there is no longer one to go to.
  */
-const convertInto = (out: u8[], text: string, first: i32, toUpper: boolean): i32 => {
+const convertInto = (
+  out: u8[],
+  start: i32,
+  text: string,
+  from: i32,
+  toUpper: boolean,
+  longer: boolean
+): string => {
   const length: i32 = toI32(text.length)
-  for (let i: i32 = 0; i < first && i < length && i < toI32(out.length); i += 1) {
-    out[i] = toU8(toI32(text.charCodeAt(i)))
-  }
-  let at: i32 = first
-  let written: i32 = first
-  while (at >= 0 && at < length && written >= 0) {
+  let at: i32 = from
+  let written: i32 = start
+  while (at >= 0 && at < length) {
     const unit: i32 = toI32(text.charCodeAt(at))
     const decoded: i32 = unit < CASE_ASCII_END ? -1 : letterAt(text, at)
+    let next: i32 = 0
     if (decoded >= 0) {
-      written = putMapped(out, written, mappedAt(text, at, decoded, toUpper), toUpper)
+      next = putMapped(out, written, mappedAt(text, at, decoded, toUpper), toUpper)
     } else {
-      written = putByte(out, written, unit < CASE_ASCII_END ? asciiMapped(unit, toUpper) : unit)
+      next = putByte(out, written, unit < CASE_ASCII_END ? asciiMapped(unit, toUpper) : unit)
     }
+    if (next < 0) {
+      return convertRest(out, written, text, at, toUpper, longer)
+    }
+    written = next
     at = stepAhead(text, at, unitsOf(decoded))
   }
-  return written
+  return written >= 0 && written <= toI32(out.length) ? String.fromBytes(out, 0, written) : text
 }
 
 /**
- * `text` in the other case, for a string of UTF-8 bytes whose first change is
- * at `first`. Each buffer is a `const`, so that a parallel body may call this:
- * a write through a `let` array counts as one the caller can see.
+ * The rest of `convertInto` where `out` is full: its first `written` bytes are
+ * kept, and the character of `text` at `at` is read again.
+ *
+ * The longer buffer is a `const` passed to `convertInto`, not a new value of
+ * `out`, so that a parallel body may call this: a write through an array that
+ * is assigned again counts as one the caller can see.
  */
-const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
-  const length: i32 = toI32(text.length)
-  const near: u8[] = new Array<u8>(length)
-  const written: i32 = convertInto(near, text, first, toUpper)
-  if (written >= 0 && written <= toI32(near.length)) {
-    return String.fromBytes(near, 0, written)
+const convertRest = (
+  out: u8[],
+  written: i32,
+  text: string,
+  at: i32,
+  toUpper: boolean,
+  longer: boolean
+): string => {
+  if (longer) {
+    // The answer is longer than any string. So is this join, which stops the
+    // program as every join too long for a string does.
+    return String.fromBytes(out, 0, toI32(out.length)) + text
   }
-  // The answer is longer than the text. No character more than triples: two
-  // bytes become six at the most (`ΐ`).
+  const length: i32 = toI32(text.length)
+  // No character more than triples: two bytes become six at the most (`ΐ`).
   let room: i32 = CASE_LONGEST
-  if (length >= 0 && length < CASE_TRIPLES_BELOW) {
-    room = length * 3
+  const left: i32 = at >= 0 && at < length ? length - at : 0
+  // Both below a quarter of the most a string can hold, so the sum is below it.
+  // The masks change nothing: they are what proves it.
+  if (written >= 0 && written < 0x1fffffff && left >= 0 && left < 0x1fffffff) {
+    room = (written & 0x1fffffff) + (left & 0x1fffffff) * 3
   }
   if (room < 0) {
     return text
   }
   const wide: u8[] = new Array<u8>(room)
-  const widened: i32 = convertInto(wide, text, first, toUpper)
-  if (widened >= 0 && widened <= toI32(wide.length)) {
-    return String.fromBytes(wide, 0, widened)
+  for (let i: i32 = 0; i < written && i < toI32(out.length) && i < toI32(wide.length); i += 1) {
+    wide[i] = out[i]
   }
-  // The answer is longer than any string. So is this join, which stops the
-  // program as every join too long for a string does.
-  return String.fromBytes(wide, 0, toI32(wide.length)) + text
+  return convertInto(wide, written, text, at, toUpper, true)
+}
+
+/** `text` in the other case, for a string of UTF-8 bytes whose first change is at `first`. */
+const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
+  const length: i32 = toI32(text.length)
+  const out: u8[] = new Array<u8>(length)
+  for (let i: i32 = 0; i < first && i < length && i < toI32(out.length); i += 1) {
+    out[i] = toU8(toI32(text.charCodeAt(i)))
+  }
+  return convertInto(out, first, text, first, toUpper, false)
 }
 
 /** `cp` as a string under Node, whose units are UTF-16. */
