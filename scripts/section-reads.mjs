@@ -109,6 +109,7 @@ export const BY_HAND = {
       "std/gfx/cull.ts",
       "std/gfx/ease.ts",
       "std/gfx/mat4.ts",
+      "std/gfx/noise.ts",
       "std/gfx/picture.ts",
       "std/gfx/ray.ts",
       "std/gfx/shapes.ts",
