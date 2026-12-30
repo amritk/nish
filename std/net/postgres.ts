@@ -186,9 +186,10 @@
  *  as a later key's row does; with `sorted` false it does not (no Sort node,
  *  when `orderBy` is ""), rows are answered in whatever order they come, and
  *  every last event waits for the execution's end. It reads no clock, and after
- *  its constructor allocates only when a take needs more room than its own or
- *  its run's arrays have (the connection's output buffer a take writes into may
- *  also grow, up to its `maxOutput`); when to take is the program's.
+ *  its constructor allocates only when a take has filled its arrays with more
+ *  requests waiting (they double before the next key is known to fit), or binds
+ *  more than its run's arrays hold (the connection's output buffer a take writes
+ *  into may also grow, up to its `maxOutput`); when to take is the program's.
  *
  * **Batching writes.** `PgBatcher` is for reads only, and this module has no
  * counterpart that merges different requests' writes into one statement. A
@@ -5747,113 +5748,110 @@ export class PgBatcher {
     const sizes: i32[] = this.qSizes
     const maxRequests: i32 = this.maxRequests
     const maxBytes: i32 = this.maxBytes
-    let table: i32[] = this.table
-    let keySlots: i32[] = this.keySlots
-    let keyEntries: i32[] = this.keyEntries
-    let keyCounts: i32[] = this.keyCounts
-    let takenKeys: i32[] = this.takenKeys
-    // The table's length less one: a power of two, at least 2, by `grow`; -1 before the first.
-    let mask: i32 = toI32(table.length) - 1
     let keys: i32 = 0
     let taken: i32 = 0
     let bytes: i32 = 2
     // `q` walks the ring from `head`, one slot per request taken; the tests on it, and on the
     // key-table entries below, state for the prover the bounds the queue and `grow` keep.
     let q: i32 = this.head
-    while (taken < count && taken < maxRequests) {
-      if (taken >= toI32(takenKeys.length)) {
-        this.grow(keys)
-        table = this.table
-        keySlots = this.keySlots
-        keyEntries = this.keyEntries
-        keyCounts = this.keyCounts
-        takenKeys = this.takenKeys
-        mask = toI32(table.length) - 1
+    // The outer loop runs once for each size the arrays grow to: held in constants, they cost
+    // the inner one, which every request goes through, no reload.
+    while (true) {
+      const { table, keySlots, keyEntries, keyCounts, takenKeys } = this
+      // A power of two, at least 2, by `grow`; -1 before the first.
+      const mask: i32 = toI32(table.length) - 1
+      while (taken < count && taken < maxRequests && taken < toI32(takenKeys.length)) {
+        if (q < 0 || q >= toI32(tags.length) || q >= toI32(hashes.length) || q >= toI32(sizes.length)) {
+          break
+        }
+        // Probe for the key: a slot holding it, or the empty slot it would take;
+        // -1 after `PG_BATCH_PROBES` occupied ones, when the key is bound again,
+        // its own ordinal and rows, and left out of the table.
+        const hash: i32 = hashes[q]
+        let slot: i32 = hash & mask
+        let k: i32 = -1
+        let probes: i32 = 0
+        while (probes < PG_BATCH_PROBES) {
+          if (slot < 0 || slot >= toI32(table.length)) {
+            probes = PG_BATCH_PROBES
+            break
+          }
+          const held: i32 = table[slot]
+          if (held <= 0) {
+            break
+          }
+          const seen: i32 = held - 1
+          if (seen >= toI32(keyEntries.length)) {
+            probes = PG_BATCH_PROBES
+            break
+          }
+          const e: i32 = keyEntries[seen]
+          if (e >= 0 && e < toI32(hashes.length) && hashes[e] === hash && this.sameKey(e, q)) {
+            k = seen
+            break
+          }
+          probes += 1
+          // Steps of 1, 2, 3, ...: over a power of two they reach every slot once.
+          slot = toI32((toI64(slot) + toI64(probes)) & toI64(mask))
+        }
+        if (probes >= PG_BATCH_PROBES) {
+          slot = -1
+        }
+        if (k < 0) {
+          let comma: i32 = 0
+          if (keys > 0) {
+            comma = 1
+          }
+          const size: i32 = sizes[q]
+          const added: i32 = keys
+          // A key is one of the taken, fewer than `grow`'s arrays hold.
+          if (
+            toI64(size) + toI64(comma) > toI64(maxBytes) - toI64(bytes) ||
+            added < 0 ||
+            added >= toI32(keySlots.length) ||
+            added >= toI32(keyEntries.length) ||
+            added >= toI32(keyCounts.length)
+          ) {
+            break
+          }
+          // Past `keys` until the bind succeeds, so unread if it does not.
+          keySlots[added] = slot
+          keyEntries[added] = q
+          keyCounts[added] = 0
+          if (!this.bindKey(conn, q)) {
+            break
+          }
+          // At most `maxBytes`, by the test above.
+          bytes = toI32(toI64(bytes) + toI64(size) + toI64(comma))
+          k = added
+          keys = added + 1
+          if (slot >= 0 && slot < toI32(table.length)) {
+            table[slot] = keys
+          }
+        }
+        // A key's count is of the requests taken so far.
+        if (k < 0 || k >= toI32(keyCounts.length)) {
+          break
+        }
+        const kc: i32 = keyCounts[k]
+        if (kc < 0 || kc >= count || taken >= toI32(takenKeys.length)) {
+          break
+        }
+        keyCounts[k] = kc + 1
+        takenKeys[taken] = k
+        taken += 1
+        q += 1
+        if (q === toI32(tags.length)) {
+          q = 0
+        }
       }
-      if (q < 0 || q >= toI32(tags.length) || q >= toI32(hashes.length) || q >= toI32(sizes.length)) {
+      // Below the arrays' length, the inner loop stopped at a key that did not fit.
+      if (taken < toI32(takenKeys.length) || taken >= count || taken >= maxRequests) {
         break
       }
-      // Probe for the key: a slot holding it, or the empty slot it would take;
-      // -1 after `PG_BATCH_PROBES` occupied ones, when the key is bound again,
-      // its own ordinal and rows, and left out of the table.
-      const hash: i32 = hashes[q]
-      let slot: i32 = hash & mask
-      let k: i32 = -1
-      let probes: i32 = 0
-      while (probes < PG_BATCH_PROBES) {
-        if (slot < 0 || slot >= toI32(table.length)) {
-          probes = PG_BATCH_PROBES
-          break
-        }
-        const held: i32 = table[slot]
-        if (held <= 0) {
-          break
-        }
-        const seen: i32 = held - 1
-        if (seen >= toI32(keyEntries.length)) {
-          probes = PG_BATCH_PROBES
-          break
-        }
-        const e: i32 = keyEntries[seen]
-        if (e >= 0 && e < toI32(hashes.length) && hashes[e] === hash && this.sameKey(e, q)) {
-          k = seen
-          break
-        }
-        probes += 1
-        // Steps of 1, 2, 3, ...: over a power of two they reach every slot once.
-        slot = toI32((toI64(slot) + toI64(probes)) & toI64(mask))
-      }
-      if (probes >= PG_BATCH_PROBES) {
-        slot = -1
-      }
-      if (k < 0) {
-        let comma: i32 = 0
-        if (keys > 0) {
-          comma = 1
-        }
-        const size: i32 = sizes[q]
-        const added: i32 = keys
-        // A key is one of the taken, fewer than `grow`'s arrays hold.
-        if (
-          toI64(size) + toI64(comma) > toI64(maxBytes) - toI64(bytes) ||
-          added < 0 ||
-          added >= toI32(keySlots.length) ||
-          added >= toI32(keyEntries.length) ||
-          added >= toI32(keyCounts.length)
-        ) {
-          break
-        }
-        // Past `keys` until the bind succeeds, so unread if it does not.
-        keySlots[added] = slot
-        keyEntries[added] = q
-        keyCounts[added] = 0
-        if (!this.bindKey(conn, q)) {
-          break
-        }
-        // At most `maxBytes`, by the test above.
-        bytes = toI32(toI64(bytes) + toI64(size) + toI64(comma))
-        k = added
-        keys = added + 1
-        if (slot >= 0 && slot < toI32(table.length)) {
-          table[slot] = keys
-        }
-      }
-      // A key's count is of the requests taken so far.
-      if (k < 0 || k >= toI32(keyCounts.length)) {
-        break
-      }
-      const kc: i32 = keyCounts[k]
-      if (kc < 0 || kc >= count || taken >= toI32(takenKeys.length)) {
-        break
-      }
-      keyCounts[k] = kc + 1
-      takenKeys[taken] = k
-      taken += 1
-      q += 1
-      if (q === toI32(tags.length)) {
-        q = 0
-      }
+      this.grow(keys)
     }
+    const { table, keySlots, keyCounts, takenKeys } = this
     for (let k: i32 = 0; k < keys && k < toI32(keySlots.length); k++) {
       const slot: i32 = keySlots[k]
       if (slot >= 0 && slot < toI32(table.length)) {
@@ -5953,7 +5951,8 @@ export class PgBatcher {
    * `PG_BATCH_MIN_GROWTH` and at most `maxRequests`, and the table to at least
    * twice that, so it is at most half full. Called as `take` fills them, not
    * sized from the queue: `maxBytes` or the connection can stop a take after a
-   * few of a long queue.
+   * few of a long queue. The next key is not tested first, so a take one of them
+   * stops just as its arrays fill has doubled them unused.
    */
   private grow(keys: i32): void {
     const oldEntries: i32[] = this.keyEntries

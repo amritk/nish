@@ -2,10 +2,12 @@
 // 65536: batch-scale.ts's cells against a throwaway PostgreSQL 18 cluster of
 // its own.
 //
-//   npm run build && node bench/postgres/batch-scale.mjs [--validate] [--runs N] [--compiler <nish>] [--base <nish>]
+//   npm run build && node bench/postgres/batch-scale.mjs [--validate] [--runs N] [--cpu N] [--compiler <nish>] [--base <nish>]
 //     --validate  every cell once, one timed round: every request must be
 //                 answered as the statement says; nothing is reported
 //     --runs N    timed runs of every cell (default 7)
+//     --cpu N     pin every client to CPU N and the server to the others, with
+//                 taskset (Linux, two CPUs or more)
 //     --base <nish>  a second compiler, with its own std/, to compare against.
 //                 Every run of a cell then times three binaries one after the
 //                 other: the build, the base, and a byte-identical copy of
@@ -73,6 +75,7 @@ const fail = (msg) => {
 
 let runs = 7
 let validate = false
+let clientCpu = null
 let baseSpec = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
@@ -83,6 +86,16 @@ for (let i = 2; i < argv.length; i++) {
     if (!Number.isInteger(runs) || runs < 1) {
       fail("--runs needs a positive integer")
     }
+  } else if (argv[i] === "--cpu") {
+    clientCpu = Number(argv[++i])
+    if (
+      !Number.isInteger(clientCpu) ||
+      clientCpu < 0 ||
+      clientCpu >= os.cpus().length ||
+      os.cpus().length < 2
+    ) {
+      fail("--cpu needs the number of one of two or more CPUs")
+    }
   } else if (argv[i] === "--base" && argv[i + 1] !== undefined) {
     baseSpec = path.resolve(argv[++i])
   } else {
@@ -92,6 +105,16 @@ for (let i = 2; i < argv.length; i++) {
 
 const asPostgres = (cmd, args) =>
   process.getuid() === 0 ? ["runuser", ["-u", "postgres", "--", cmd, ...args]] : [cmd, args]
+
+/** The CPUs the server may run on under --cpu: every one but the client's. */
+const serverCpus = os
+  .cpus()
+  .map((_, k) => k)
+  .filter((k) => k !== clientCpu)
+  .join(",")
+/** The command line of `cmd`, held to `cpus` by taskset when --cpu is given. */
+const pinned = (cpus, cmd, args) =>
+  clientCpu === null ? [cmd, args] : ["taskset", ["-c", String(cpus), cmd, ...args]]
 
 const run = (cmd, args, step, postgres = false) => {
   const [c, a] = postgres ? asPostgres(cmd, args) : [cmd, args]
@@ -161,8 +184,16 @@ run(
 )
 const opts = `-c listen_addresses=127.0.0.1 -c port=${port} -c unix_socket_directories=${dir} -c fsync=off`
 run(
-  path.join(pgBin, "pg_ctl"),
-  ["-D", data, "-o", opts, "-l", path.join(dir, "log"), "-w", "start"],
+  ...pinned(serverCpus, path.join(pgBin, "pg_ctl"), [
+    "-D",
+    data,
+    "-o",
+    opts,
+    "-l",
+    path.join(dir, "log"),
+    "-w",
+    "start",
+  ]),
   "pg_ctl start",
   true
 )
@@ -183,7 +214,10 @@ if (!validate && Math.floor(major) !== 18) {
 /** One run of a cell by the binary `exe`: its parsed line. */
 const cell = (exe, mode, n, rounds) => {
   const args = [mode, String(port), "postgres", "unused", "postgres", String(n), String(rounds)]
-  const r = spawnSync(exe, args, { encoding: "utf8" })
+  const r = spawnSync(...pinned(clientCpu, exe, args), { encoding: "utf8" })
+  if (r.error !== undefined) {
+    fail(`batch-scale did not start: ${r.error.message}`)
+  }
   const line = r.stdout.trim().split("\n").pop() ?? ""
   if (r.status !== 0 || !line.startsWith("keys ")) {
     fail(`batch-scale ${args.join(" ")} exited ${r.status}:\n${r.stdout}${r.stderr}`)
@@ -200,7 +234,7 @@ const cell = (exe, mode, n, rounds) => {
 }
 
 console.log(
-  `PostgreSQL ${version}, ${os.cpus()[0]?.model ?? "unknown CPU"}, ${os.cpus().length} CPUs, ${os.platform()} ${os.release()}`
+  `PostgreSQL ${version}, ${os.cpus()[0]?.model ?? "unknown CPU"}, ${os.cpus().length} CPUs, ${os.platform()} ${os.release()}${clientCpu === null ? "" : `, client on CPU ${clientCpu}, server on ${serverCpus}`}`
 )
 
 if (validate) {

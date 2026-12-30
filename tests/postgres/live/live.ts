@@ -1455,7 +1455,9 @@ const collidingKey = (j: i32): i64 => (toI64(j) << toI64(32)) + ((toI64(j) * GOL
  * request's own key, rows in order and `done` after them; or `failed`, when
  * `fails`. Checks too that one execution answered them all and none waits,
  * and, by the rows the server sent, whether each key was bound once: it was
- * unless the case `collides`, when repeats must have been bound again.
+ * unless the case `collides`, when repeats must have been bound again. A key
+ * with no row bound twice sends nothing more, so that check says nothing of
+ * such a key, nor of a case where the server sends no row at all.
  * Prints a line of counts.
  */
 const scaleCase = (target: PgTarget, label: string, n: i32, distinct: i32, select: string, fails: boolean, collides: boolean, keyOf: (t: i32) => i64): i32 => {

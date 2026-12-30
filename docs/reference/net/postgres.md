@@ -423,9 +423,10 @@ The statement orders its rows by ordinal, so a key's last events come as soon
 as a later key's row does; with `sorted` false it does not (no Sort node,
 when `orderBy` is ""), rows are answered in whatever order they come, and
 every last event waits for the execution's end. It reads no clock, and after
-its constructor allocates only when a take needs more room than its own or
-its run's arrays have (the connection's output buffer a take writes into may
-also grow, up to its `maxOutput`); when to take is the program's.
+its constructor allocates only when a take has filled its arrays with more
+requests waiting (they double before the next key is known to fit), or binds
+more than its run's arrays hold (the connection's output buffer a take writes
+into may also grow, up to its `maxOutput`); when to take is the program's.
 
 </scalar-detail>
 

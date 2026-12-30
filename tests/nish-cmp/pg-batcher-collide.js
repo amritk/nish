@@ -132,7 +132,7 @@ export const declared = [
   ),
   row(
     "tests/link/std_postgres_batch_scale/main.ts",
-    "the program now also checks keys that share a hash at every size, against the PgBatcher whose table and probe bound this change moves"
+    "the program's shared-hash cases move to either side of the new bound of 32, and it gains a take of 60,000 keys, close to the fullest the table gets, against the PgBatcher whose table and probe bound this change moves"
   ),
   row(
     "tests/link/std_postgres_batch_sizing/main.ts",
