@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 474c7543df3b3366a87e7a4e566444cc4f56885c39793be6881ec8060b5b49d8
+// vector-contract-sha256: 563567035fefae6f198dfe743f1d80179a3899a0b54e019c9c8a5b165b835ea0
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -1999,6 +1999,38 @@ const clause_P_RANGE_HIGH = (t: Suite): boolean => {
   return t.pass("[P-RANGE-HIGH] a valid signature whose s is 1 is invalid once s is written as q + 1 (R-COMPAT) — 29 samples");
 };
 
+/**
+ * for the A.2.5 key and a digest whose first candidate k is above q, the signature is the one the next candidate gives, and no digest a bit away has it
+ *
+ * R-DETERMINISTIC — RFC 6979 §3, DEFINITION:
+ *   Deterministic (EC)DSA is the process of generating an (EC)DSA signature
+ *   over an input message m by using the standard (EC)DSA signature
+ *   generation process (discussed in the previous section), except that the
+ *   value k, instead of being randomly generated, is obtained through the
+ *   process described in this section.
+ *
+ * R-HMAC-H — RFC 6979 §3.1.1, DEFINITION:
+ *   Here, we use HMAC with the same hash function H as the one used to
+ *   process the input message prior to signature generation or verification.
+ */
+const clause_P_RETRY = (t: Suite): boolean => {
+  const table_bit: i32[] = [227, 0, 1, 254, 255, 141, 152, 237, 248, 247, 3, 96, 18, 136, 246, 7, 252, 134, 250, 163, 249, 29, 131, 93, 41, 77, 151, 48, 61];
+  for (let i: i32 = 0; i < 29 && i < table_bit.length; i += 1) {
+    const r_bit: i32 = table_bit[i];
+    const v_bit: i32 = r_bit;
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = (bytesEq(u.get(plain_p256Sign(unhex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"), unhex("000000000000000000000000000000000000000000000000000003ec3373a693"))), unhex("638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23")) && (p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), unhex("000000000000000000000000000000000000000000000000000003ec3373a693"), unhex("638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23")) === true) && (p256Verify(unhex("0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"), flipBit(unhex("000000000000000000000000000000000000000000000000000003ec3373a693"), v_bit), unhex("638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23")) === false));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-RETRY] for the A.2.5 key and a digest whose first candidate k is above q, the signature is the one the next candidate gives, and no digest a bit away has it (R-DETERMINISTIC, R-HMAC-H)", `sample ${i + 1} of 29 (bit = ${v_bit}): ${why}`);
+    }
+  }
+  return t.pass("[P-RETRY] for the A.2.5 key and a digest whose first candidate k is above q, the signature is the one the next candidate gives, and no digest a bit away has it (R-DETERMINISTIC, R-HMAC-H) — 29 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc6979-p256-ecdsa");
   let ran: string = "";
@@ -2035,6 +2067,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EDGE_LIMB(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PUB_OCTET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RANGE_HIGH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_RETRY(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

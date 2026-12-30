@@ -181,7 +181,8 @@ keyword, so they are recorded here, not excluded:
   SHA-256 vectors fix the signature, and so the nonce, for the printed key.
 - Section 3.4: a k that gives r = 0 is unsuitable, and the generation loops.
   Finding a key and message that reach it is as hard as a preimage of the
-  hash, so no vector or property can drive that path.
+  hash, so no vector or property can drive it. P-RETRY takes the same loop
+  round again for a k above q.
 - Section 4: implementations should use defensive measures against side
   channels. Timing is not observable by a functional test; the
   constant-time disassembly check holds the P-256 arithmetic through
@@ -318,6 +319,12 @@ forall (x: u8[] /* 32..32 */, msg: u8[] /* 0..40 */, bit: i32 /* 0..7 */) =>
 // P-RANGE-HIGH covers R-COMPAT — a valid signature whose s is 1 is invalid once s is written as q + 1
 forall (bit: i32 /* 0..255 */) =>
   p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], [af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01]) === true && p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], flipBit([af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], bit), [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01]) === false && p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], [af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 ff ff ff ff 00 00 00 00 ff ff ff ff ff ff ff ff bc e6 fa ad a7 17 9e 84 f3 b9 ca c2 fc 63 25 52]) === false
+~~~
+
+~~~ ts-property
+// P-RETRY covers R-DETERMINISTIC, R-HMAC-H — for the A.2.5 key and a digest whose first candidate k is above q, the signature is the one the next candidate gives, and no digest a bit away has it
+forall (bit: i32 /* 0..255 */) =>
+  unwrap(p256Sign([c9 af a9 d8 45 ba 75 16 6b 5c 21 57 67 b1 d6 93 4e 50 c3 db 36 e8 9b 12 7b 8a 62 2b 12 0f 67 21], [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 ec 33 73 a6 93])) === [63 86 98 f0 1a 6b 94 d2 a0 62 ef fd 1e fd 40 11 9f 1c 2f 91 c9 2e bf 89 f5 ce 49 ea 7b 36 8d ff 14 95 a8 a0 a4 f1 58 f1 f7 ff 6e 52 32 75 4d 0d e1 01 ae 7d e0 06 1c 59 1b 02 da 70 49 11 bc 23] && p256Verify([04 60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 79 03 fe 10 08 b8 bc 99 a4 1a e9 e9 56 28 bc 64 f2 f1 b2 0c 2d 7e 9f 51 77 a3 c2 94 d4 46 22 99], [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 ec 33 73 a6 93], [63 86 98 f0 1a 6b 94 d2 a0 62 ef fd 1e fd 40 11 9f 1c 2f 91 c9 2e bf 89 f5 ce 49 ea 7b 36 8d ff 14 95 a8 a0 a4 f1 58 f1 f7 ff 6e 52 32 75 4d 0d e1 01 ae 7d e0 06 1c 59 1b 02 da 70 49 11 bc 23]) === true && p256Verify([04 60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 79 03 fe 10 08 b8 bc 99 a4 1a e9 e9 56 28 bc 64 f2 f1 b2 0c 2d 7e 9f 51 77 a3 c2 94 d4 46 22 99], flipBit([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 ec 33 73 a6 93], bit), [63 86 98 f0 1a 6b 94 d2 a0 62 ef fd 1e fd 40 11 9f 1c 2f 91 c9 2e bf 89 f5 ce 49 ea 7b 36 8d ff 14 95 a8 a0 a4 f1 58 f1 f7 ff 6e 52 32 75 4d 0d e1 01 ae 7d e0 06 1c 59 1b 02 da 70 49 11 bc 23]) === false
 ~~~
 
 # Vectors

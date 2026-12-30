@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "70ad04aa5cb56c55c5ee5961a8a304a8eaaf26206f984295693c8222aa260302"
+      "sha256": "b5133a7e103f0825ccec0353898d555a7cda77cf77be3e62ad6b1423678560f4"
     },
     {
       "id": "rfc6979",
@@ -3560,6 +3560,101 @@
           }
         ]
       }
+    },
+    {
+      "kind": "property",
+      "id": "P-RETRY",
+      "title": "for the A.2.5 key and a digest whose first candidate k is above q, the signature is the one the next candidate gives, and no digest a bit away has it",
+      "covers": ["R-DETERMINISTIC", "R-HMAC-H"],
+      "forall": [
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "p256Sign",
+                    "args": [
+                      {
+                        "hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+                      },
+                      {
+                        "hex": "000000000000000000000000000000000000000000000000000003ec3373a693"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "hex": "638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23"
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+                  },
+                  {
+                    "hex": "000000000000000000000000000000000000000000000000000003ec3373a693"
+                  },
+                  {
+                    "hex": "638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "000000000000000000000000000000000000000000000000000003ec3373a693"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "638698f01a6b94d2a062effd1efd40119f1c2f91c92ebf89f5ce49ea7b368dff1495a8a0a4f158f1f7ff6e5232754d0de101ae7de0061c591b02da704911bc23"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "outOfScope": [
@@ -4228,6 +4323,11 @@
       "file": "std/crypto/p256.ts",
       "line": 4107,
       "reason": "Not equivalent, and out of a vector's reach: it needs an r or an s of 0, or one whose limbs are all 0 or 1. Finding a key and message for that is as hard as a preimage."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 4116,
+      "reason": "Equivalent: this also takes step h.3 once the signature is made or the call has failed, and the loop ends there without reading K or V again."
     },
     {
       "file": "std/crypto/p256.ts",

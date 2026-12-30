@@ -642,6 +642,11 @@
     },
     {
       "file": "std/crypto/p256.ts",
+      "line": 4116,
+      "reason": "Equivalent: this also takes step h.3 once the signature is made or the call has failed, and the loop ends there without reading K or V again."
+    },
+    {
+      "file": "std/crypto/p256.ts",
       "line": 4118,
       "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
     },
