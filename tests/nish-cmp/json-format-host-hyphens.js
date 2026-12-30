@@ -154,6 +154,9 @@ const programs = [
   "tests/link/std_json_schema_file/main.ts",
   "tests/link/std_json_schema_file_caps/main.ts",
   "tests/link/std_json_schema_file_f64/main.ts",
+  "tests/link/std_json_schema_http/main.ts",
+  "tests/link/std_json_schema_http_caps/main.ts",
+  "tests/link/std_json_schema_http_f64/main.ts",
 ]
 
 export const declared = programs.map((program) => ({
