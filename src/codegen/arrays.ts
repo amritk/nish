@@ -39,7 +39,7 @@ import {
   recordStoreType,
 } from "../analysis/bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
-import { crossesPage, Emitter, LoopTarget } from "./emit"
+import { Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./builtins"
 import {
   emitFloatArithmetic,
@@ -52,14 +52,7 @@ import {
 } from "./ops"
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
 import { emitWalk } from "../features/collections/emit"
-import {
-  elementTouched,
-  hasHull,
-  hullGlobal,
-  storageBytes,
-  storageNamed,
-  touchElement,
-} from "../features/module-storage/mirror"
+import { declareMirror, elementTouched, storageNamed, touchElement } from "../features/module-storage/mirror"
 import { RootTraces, rootTable } from "../features/module-storage/root"
 import { emitChannelWalk } from "../features/parallel/emit"
 import { isAtomicArrayConstructor, isChannelReader, isGuardedAccess } from "../features/parallel/parallel"
@@ -3412,20 +3405,7 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   if (kept) {
     rootTable(emitter, traces, info, data)
   }
-  // WP59 S2: a two-memory build mirrors each block a page reads at the same
-  // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
-  // size in bytes, which the `[N x %struct.P]` spelling does not say to
-  // `scripts/build.sh`, and its hull when it has one (WP114 S7). A comment: code
-  // generation drops it.
-  if (!info.root && crossesPage(emitter.opts)) {
-    const bytes = storageBytes(emitter.program, emitter.table, info)
-    let hull = ""
-    if (hasHull(emitter.opts, emitter.program, emitter.table, info)) {
-      emitter.declareGlobal(hullGlobal(info))
-      hull = ` ${info.storageSymbol}.hull`
-    }
-    emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}${hull}`)
-  }
+  declareMirror(emitter, info)
   emitter.declareGlobal(
     `@${info.storageSymbol} = ${info.exported ? "" : "internal "}global ${ARRAY_STRUCT} { i64 ${info.intValue}, i64 ${info.intValue}, i8* bitcast (${data}* @${info.storageSymbol}.data to i8*) }, align 8`
   )

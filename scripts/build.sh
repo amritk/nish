@@ -2326,18 +2326,7 @@ case "$profile${lib:+ library}" in
         mirror_rows=""
         mirror_count=0
         hull_field=""
-        for i in "${host_inputs[@]}"; do
-          case "$i" in
-            *.ll)
-              if grep -qE '^; nish\.mirror [^ ]+ [0-9]+ [^ ]' "$i"; then
-                hull_field=" unsigned int *hull;"
-                host_define+=(-DNISH_WASM_HULLS)
-                break
-              fi ;;
-          esac
-        done
         {
-          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes;%s };\n' "$hull_field"
           for i in "${host_inputs[@]}"; do
             case "$i" in
               *.ll)
@@ -2354,15 +2343,20 @@ case "$profile${lib:+ library}" in
                   if [ -n "$hull" ]; then
                     printf 'extern unsigned int nish_h%d[] __asm__("%s");\n' "$mirror_count" "$hull"
                     hull_ref=", nish_h$mirror_count"
+                    hull_field=" unsigned int *hull;"
                   fi
                   mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u$hull_ref}, "
                   mirror_count=$((mirror_count + 1))
                 done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)( [^ ]+)?$/\1 \2\3/p' "$i") ;;
             esac
           done
+          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes;%s };\n' "$hull_field"
           printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u} };\n' "$mirror_rows"
           printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
         } > "$mirror_c"
+        if [ -n "$hull_field" ]; then
+          host_define+=(-DNISH_WASM_HULLS)
+        fi
         host_inputs+=("$mirror_c")
         # Each host import the compiler marks `; nish.cross <name>` is called
         # through its `__wrap_<name>`, which copies its strings and windows

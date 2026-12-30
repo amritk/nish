@@ -1579,12 +1579,16 @@ export const wasiLinksSections = async () => {
         const lazyRuns = sides((m) => {
           // Two modules, so the units go to a directory of their own.
           const compiled = spawnNish(
-            [at(m, "lazy.ts"), "--allow-panics", "--target", "wasm32"].concat([
+            [
+              at(m, "lazy.ts"),
+              "--allow-panics",
+              "--target",
+              "wasm32",
               "--emit-dts",
               at(m, "lazy.d.ts"),
               "-o",
               `${at(m, "lazy")}${path.sep}`,
-            ]),
+            ],
             { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv(m) }
           )
           if (compiled.status !== 0) {

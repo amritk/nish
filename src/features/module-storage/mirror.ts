@@ -40,11 +40,13 @@ import { Node, NodeKind } from "../../syntax/nodes"
  */
 const HULL_OVER_BYTES: i64 = 65536
 
-/** The storage's size in bytes, read in the module that declares it: only there is its element's class sure to be known. */
-export const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 => {
-  const stride = elementStride(info.scope ?? program, table, info.storageElem)
-  return info.intValue * toI64(stride)
-}
+/** An element's size in bytes, read in the module that declares the storage: only there is its class sure to be known. */
+const storageStride = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i32 =>
+  elementStride(info.scope ?? program, table, info.storageElem)
+
+/** The storage's size in bytes. */
+const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 =>
+  info.intValue * toI64(storageStride(program, table, info))
 
 /**
  * Whether an element of `info` is touched where it is used, not the whole
@@ -72,12 +74,34 @@ export const hasHull = (opts: Options, program: CheckedProgram, table: TypeTable
   crossesPage(opts) &&
   (touchesByElement(info) || storageBytes(program, table, info) > HULL_OVER_BYTES)
 
-/** The hull of storage `info`, empty until a call touches it. */
-export const hullGlobal = (info: ConstInfo): string =>
-  `@${info.storageSymbol}.hull = global [2 x i32] zeroinitializer, align 8`
+/**
+ * WP59 S2: a two-memory build mirrors each block a page reads at the same
+ * offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3). `scripts/build.sh`
+ * needs its size in bytes, which the `[N x %struct.P]` spelling does not say,
+ * and its hull when it has one, empty until a call touches it. A comment
+ * carries both: code generation drops it.
+ */
+export const declareMirror = (emitter: Emitter, info: ConstInfo): void => {
+  if (info.root || !crossesPage(emitter.opts)) {
+    return
+  }
+  const symbol = info.storageSymbol
+  const bytes = storageBytes(emitter.program, emitter.table, info)
+  let hull = ""
+  if (hasHull(emitter.opts, emitter.program, emitter.table, info)) {
+    emitter.declareGlobal(`@${symbol}.hull = global [2 x i32] zeroinitializer, align 8`)
+    hull = ` ${symbol}.hull`
+  }
+  emitter.declareGlobal(`; nish.mirror ${symbol}.data ${bytes}${hull}`)
+}
 
-/** Declares what a touch of `info` calls and names, and answers its operands for `@nish_touch`: the hull, the data and the size. */
-const touchOperands = (emitter: Emitter, info: ConstInfo): string => {
+/**
+ * The end of a touch of `info`, from inside its `copy` block: copies `[from, to)`
+ * in, declaring what that calls and names. The data's address is loaded from the
+ * storage's header, which is what an importing module already declares, and LLVM
+ * folds the load where it can see the header.
+ */
+const copyIn = (emitter: Emitter, info: ConstInfo, from: string, to: string): string => {
   const symbol = info.storageSymbol
   emitter.declare("declare void @nish_touch(i32*, i8*, i32, i32, i32)")
   if (info.origin !== emitter.program.source) {
@@ -85,15 +109,14 @@ const touchOperands = (emitter: Emitter, info: ConstInfo): string => {
   }
   const bytes = storageBytes(emitter.program, emitter.table, info)
   const hull = `i32* getelementptr inbounds ([2 x i32], [2 x i32]* @${symbol}.hull, i32 0, i32 0)`
-  return `${hull}, i8* %data, i32 ${bytes}`
-}
+  return `  %data = load i8*, i8** getelementptr inbounds (%struct.nish_array, %struct.nish_array* @${symbol}, i32 0, i32 2), align 8
+  call void @nish_touch(${hull}, i8* %data, i32 ${bytes}, i32 ${from}, i32 ${to})
+  br label %done
 
-/**
- * The storage's data, `%data`, as its header gives it. The header is what an
- * importing module already declares, and LLVM folds the load where it can see it.
- */
-const dataLoad = (info: ConstInfo): string =>
-  `  %data = load i8*, i8** getelementptr inbounds (%struct.nish_array, %struct.nish_array* @${info.storageSymbol}, i32 0, i32 2), align 8`
+done:
+  ret void
+}`
+}
 
 /**
  * Touches the whole of storage `info` at the entry of the function being
@@ -105,7 +128,6 @@ export const touchStorage = (emitter: Emitter, info: ConstInfo): void => {
     return
   }
   const name = `nish.touch.${info.storageSymbol}`
-  const operands = touchOperands(emitter, info)
   const bytes = storageBytes(emitter.program, emitter.table, info)
   emitter.module.addRawDefinition(`define internal void @${name}() alwaysinline nounwind willreturn {
 entry:
@@ -114,13 +136,7 @@ entry:
   br i1 %in, label %done, label %copy
 
 copy:
-${dataLoad(info)}
-  call void @nish_touch(${operands}, i32 0, i32 ${bytes})
-  br label %done
-
-done:
-  ret void
-}`)
+${copyIn(emitter, info, "0", `${bytes}`)}`)
   emitter.fn.addEntryTouch(`call void @${name}()`)
 }
 
@@ -136,8 +152,7 @@ export const touchElement = (emitter: Emitter, info: ConstInfo | null, idx: stri
     return
   }
   const name = `nish.touch.at.${info.storageSymbol}`
-  const operands = touchOperands(emitter, info)
-  const stride = elementStride(emitter.program, emitter.table, info.storageElem)
+  const stride = storageStride(emitter.program, emitter.table, info)
   const hull = `@${info.storageSymbol}.hull, i32 0`
   emitter.module.addRawDefinition(`define internal void @${name}(i64 %i) alwaysinline nounwind willreturn {
 entry:
@@ -151,14 +166,8 @@ entry:
   br i1 %in, label %done, label %copy
 
 copy:
-${dataLoad(info)}
   %end = add i32 %at, ${stride}
-  call void @nish_touch(${operands}, i32 %at, i32 %end)
-  br label %done
-
-done:
-  ret void
-}`)
+${copyIn(emitter, info, "%at", "%end")}`)
   emitter.fn.emit(`call void @${name}(i64 ${idx})`)
 }
 

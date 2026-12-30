@@ -64,16 +64,14 @@ const neighbour = Object.values(s).some((v) => v.byteOffset >= end && v.byteOffs
 line("edge", m.edge(), s.odd[0], s.odd[17634], neighbour)
 
 const commands = s.GFX_PASS_COMMANDS
-if (commands) {
-  commands[3071] = 9
-  commands[1500] = 4
-  line("record", m.record(2), commands[0], commands[12], commands[1500], commands[3071])
-  line("lend", m.lendCommands())
-  commands[1000] = 6
-  commands[2500] = 7
-  m.recordEnds()
-  line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
-}
+commands[3071] = 9
+commands[1500] = 4
+line("record", m.record(2), commands[0], commands[12], commands[1500], commands[3071])
+line("lend", m.lendCommands())
+commands[1000] = 6
+commands[2500] = 7
+m.recordEnds()
+line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
 
 s.other[2] = 12
 let trapped = false
