@@ -1,5 +1,6 @@
 // The moods, and what tension does.
 import { Band, Composer, fullBand, Mood, Score } from "nish/sound/compose"
+import { Drum, drumNote } from "nish/sound/instruments"
 import { Bar, REST } from "nish/sound/music"
 import { Suite } from "nish/testing"
 import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreText, textFrom, tuneSlots, writeBars } from "./reading"
@@ -8,7 +9,11 @@ import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreT
 class Measure {
   notes: f64 = 0.0
   layers: f64 = 0.0
-  /** How many notes each player has: the bass, the chords, the pulse, the tune and the drums. */
+  /**
+   * How many notes each player has: the bass, the chords, the pulse, the tune
+   * and the drums. Of the drums only the hats count: half the tension brings
+   * crashes and fills, which are more notes without a busier rhythm.
+   */
   readonly each: f64[] = new Array<f64>(5)
   /**
    * The mean pitch each starts a bar on, which says nothing of the drums. A bar
@@ -18,6 +23,15 @@ class Measure {
   readonly pitches: f64[] = new Array<f64>(5)
   /** The mean level of all notes. */
   level: f64 = 0.0
+}
+
+/** How many hats a bar of drums has. */
+const hatsOf = (bar: Bar): f64 => {
+  let hats: f64 = 0.0
+  for (const note of inUse(bar)) {
+    hats += note.pitch === drumNote(Drum.Hat) ? 1.0 : 0.0
+  }
+  return hats
 }
 
 const measure = (band: Band, mood: Mood, tension: f64): Measure => {
@@ -31,13 +45,14 @@ const measure = (band: Band, mood: Mood, tension: f64): Measure => {
     for (let i: i32 = 0; i < toI32(bars.length); i++) {
       const bar = bars[i]
       const count = notesOf(bar)
+      const held = i === 4 ? hatsOf(bar) : count
       const pitch = toF64(firstPitch(bar))
       for (const note of inUse(bar)) {
         levels += note.level
       }
       m.notes += count
       if (i < toI32(each.length)) {
-        each[i] += count
+        each[i] += held
       }
       if (i < toI32(pitches.length)) {
         pitches[i] += pitch / 32.0
