@@ -1,13 +1,13 @@
 // A fixture for the WP24 A1 asynchronous N-API exports (`--emit-napi-async`,
 // the interop section of `tests/run.js`) and for `tests/nish-cmp.js`.
 //
-// Four shapes in one file, because the flag's whole surface is which of them
-// gets a `<name>Async` twin and which is named in the shim with a reason:
+// Four shapes in one file, each with a `<name>Async` twin:
 // `spin` is the long scalar call the flag exists for; `digest` is the one that
 // *allocates* while it runs, so it proves the arena bracket the exec callback
 // takes on the worker's own arena; `label` and `total` are the string and the
-// borrowed-array shapes that stay synchronous, because the arena is per-thread
+// borrowed-array shapes, which cross by a copy, because the arena is per-thread
 // and a typed array's bytes belong to the JS thread that lent them.
+// `tests/link/napi_async_bytes` holds the copies themselves.
 
 /** A long scalar call: a xorshift chain, so the loop is work LLVM cannot fold into a formula. */
 export const spin = (rounds: i32): i32 => {
@@ -58,10 +58,10 @@ export const touch = (rounds: i32): void => {
   }
 }
 
-/** A string result: no `labelAsync`, because the string lives in the arena. */
+/** A string result: `labelAsync` copies it out, because the string lives in the worker's arena. */
 export const label = (n: i32): string => `n=${n}`
 
-/** A borrowed typed array: no `totalAsync`, because the bytes are the caller's. */
+/** A borrowed typed array: `totalAsync` reads a copy, because the bytes are the caller's. */
 export const total = (xs: Int32Array): i32 => {
   let sum: i32 = 0
   for (const x of xs) {

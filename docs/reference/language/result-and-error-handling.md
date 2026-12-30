@@ -465,9 +465,25 @@ booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
 unpacks a result. A `Result` held by pointer is arena memory the next call may
-recycle, so it does not cross to Node, and it crosses to a page as one shape
-only: the result `Result<string, E>`, which the wasm loader copies out before
-it releases the arena (below).
+recycle, so it crosses only as a result, copied out before the arena is
+released. To Node that is any `Result` whose arms are numbers, booleans,
+strings or the arrays an addon exchanges, as the same object
+(`tests/link/napi_async_bytes`); to a page it is one shape,
+`Result<string, E>` (below). As a parameter it crosses to neither.
+
+`--emit-napi-async` adds a `<name>Async` beside every function the addon
+exports, unless the module already exports that name. It answers a promise and
+runs on another thread. It works on a copy of each string and typed array, made
+when it is called: a later change to the caller's array does not reach it, and
+what the function writes to an array parameter stays in the copy, where the
+synchronous call writes to the caller's array.
+
+The promise of `<name>Async` resolves with what the synchronous call returns,
+`{ ok: false, error }` included, and rejects where that call would throw. It
+also rejects when there is no memory for a copy, or when Node refuses to create
+or queue the call, or cancels it. No memory for the copy of the *result* is found
+out after the function has run, so what the function did stays done
+(`tests/link/napi_async_bytes`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
