@@ -5,8 +5,8 @@ import { SOUND_HEARD, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Music, Song } from "nish/sound/music"
 import { Suite } from "nish/testing"
 import { clickSize, peakOf } from "../sound_measure"
-import { apart, heard } from "./listen"
-import { Twin, USUAL } from "./twin"
+import { apart, heard, loudest } from "./listen"
+import { frameOf, Twin, USUAL } from "./twin"
 
 /** At 120 a beat is 24,000 frames and a bar 96,000. */
 const BEAT: f64 = 24000.0
@@ -107,20 +107,82 @@ const stingers = (t: Suite): void => {
   t.ok("a stinger plays over the top from the next beat", over.same())
 }
 
+/** A stinger with no section to keep time with, and a section that starts while it sounds. */
+const stingingAlone = (t: Suite): void => {
+  const between: f64 = 1234.0
+  const alone = roads()
+  alone.run(between)
+  alone.music.sting("win")
+  alone.expect(between, Drum.HighTom, USUAL)
+  alone.expect(between + BEAT, Drum.LowTom, USUAL)
+  alone.run(3.0 * BEAT)
+  t.ok("a stinger with no section does not wait for a beat", alone.same())
+
+  const before = roads()
+  before.run(between)
+  before.music.sting("win")
+  before.music.goTo("b")
+  before.expect(between, Drum.HighTom, USUAL)
+  before.expect(between, Drum.Snare, USUAL)
+  before.expect(between + BEAT, Drum.LowTom, USUAL)
+  before.expect(between + 4.0 * BEAT, Drum.Snare, USUAL)
+  before.run(between + 5.0 * BEAT)
+  t.ok("a stinger asked for just before the first section is heard", before.same())
+
+  const during = roads()
+  during.music.sting("win")
+  during.expect(0.0, Drum.HighTom, USUAL)
+  during.run(between)
+  during.music.play("b")
+  during.expect(between, Drum.Snare, USUAL)
+  during.expect(BEAT, Drum.LowTom, USUAL)
+  during.expect(between + 4.0 * BEAT, Drum.Snare, USUAL)
+  during.run(between + 5.0 * BEAT)
+  t.ok("a stinger that sounds plays on as a section starts", during.same())
+}
+
+/** One bar of a kick, and a stinger over it. */
+const stung = (tune: string, tempo: f64 = 120.0): Twin => {
+  const world = new SoundWorld(480000)
+  const kit = drumKit()
+  kit.renderAll(world)
+  const song = new Song(tempo)
+  const made =
+    song.track("kit", kit, "drums").isOk() &&
+    song.section("a", 1).isOk() &&
+    song.part("a", "kit", "k . . .").isOk() &&
+    song.stinger("win", kit, "drums", tune).isOk()
+  return new Twin(world, made ? song : new Song(tempo))
+}
+
+/** At 112 a beat is 25,714 2/7 frames, so notes counted from the start of the stinger round to other frames. */
+const stingingInTime = (t: Suite): void => {
+  const beat = (n: f64): f64 => frameOf(n * 48.0, 112.0)
+  const twin = stung("t l . .", 112.0)
+  const { music } = twin
+  music.play("a")
+  twin.expect(beat(0.0), Drum.Kick, USUAL)
+  twin.run(100.0)
+  music.sting("win")
+  twin.expect(beat(1.0), Drum.HighTom, USUAL)
+  twin.expect(beat(2.0), Drum.LowTom, USUAL)
+  twin.expect(beat(4.0), Drum.Kick, USUAL)
+  twin.run(beat(5.0) + 100.0)
+  music.sting("win")
+  twin.expect(beat(6.0), Drum.HighTom, USUAL)
+  twin.expect(beat(7.0), Drum.LowTom, USUAL)
+  twin.run(beat(7.0) + 100.0)
+  // This one waits for the one that sounds.
+  music.sting("win")
+  twin.expect(beat(8.0), Drum.Kick, USUAL)
+  twin.expect(beat(8.0), Drum.HighTom, USUAL)
+  twin.expect(beat(9.0), Drum.LowTom, USUAL)
+  twin.run(beat(11.0))
+  t.ok("a stinger's notes fall on the same samples as the song's", twin.same() && beat(2.0) === 51429.0)
+}
+
 /** A stinger asked for again while it plays, and one that is stopped. */
 const stingingAgain = (t: Suite): void => {
-  const stung = (tune: string): Twin => {
-    const world = new SoundWorld(480000)
-    const kit = drumKit()
-    kit.renderAll(world)
-    const song = new Song(120.0)
-    const made =
-      song.track("kit", kit, "drums").isOk() &&
-      song.section("a", 1).isOk() &&
-      song.part("a", "kit", "k . . .").isOk() &&
-      song.stinger("win", kit, "drums", tune).isOk()
-    return new Twin(world, made ? song : new Song(120.0))
-  }
   const short = "t l r s . . . ."
   const twin = stung(short)
   const { music } = twin
@@ -202,6 +264,56 @@ const layers = (t: Suite): void => {
   t.ok("a gain and a time that are no numbers are 0", twin.peak === 0.0)
 }
 
+/**
+ * How far a held pad that `Music.fade` turns down in `beats` from the frame
+ * `from` is from one that `fadeLayer` turns down in `frames`, or 1,000 when it
+ * does not go down.
+ */
+const unlike = (from: i32, beats: f64, frames: f64, section: boolean): f64 => {
+  const sounds: f32[][] = []
+  for (const byHand of [false, true]) {
+    const world = new SoundWorld(480000)
+    const pad = new Instrument(Timbre.Pad, 57, 57, 6.0)
+    pad.renderAll(world)
+    const song = new Song(120.0)
+    const made =
+      song.track("p", pad, "l").isOk() &&
+      song.section("a", 4).isOk() &&
+      song.part("a", "p", "A3 | . | . | .").isOk() &&
+      song.stinger("s", pad, "l", "A3 | . | . | .").isOk()
+    const music = new Music(world, song)
+    if (!made || !(section ? music.play("a") : music.sting("s"))) {
+      return 1000.0
+    }
+    music.update(200000)
+    heard(world, from)
+    if (byHand) {
+      world.fadeLayer(0, 0.1, frames)
+    } else {
+      music.fade("l", 0.1, beats)
+    }
+    sounds.push(heard(world, 90112))
+  }
+  if (toI32(sounds.length) < 2) {
+    return 1000.0
+  }
+  const down = loudest(sounds[0], 0, 4800) > 4.0 * loudest(sounds[0], 85312, 90112)
+  return down ? apart(sounds[0], sounds[1], 0, 90112) : 1000.0
+}
+
+/** Where a fade ends, against one of the length that takes, in frames. The mixer mixes 128 at a time. */
+const landing = (t: Suite): void => {
+  const inside: i32 = 774 * 128
+  const from = toF64(inside)
+  t.ok("a fade of two beats ends on the first beat after them", unlike(inside, 2.0, 7.0 * BEAT - from, true) === 0.0)
+  t.ok("a fade of half a beat does too", unlike(inside, 0.5, 5.0 * BEAT - from, true) === 0.0)
+  t.ok("a fade of no beats ends on the next beat", unlike(inside, 0.0, 5.0 * BEAT - from, true) === 0.0)
+  t.ok("or on the one after when that is under 20 ms away", unlike(95872, 0.0, 5.0 * BEAT - 95872.0, true) === 0.0)
+  t.ok("a fade of one beat from a beat takes just that", unlike(96000, 1.0, BEAT, true) === 0.0)
+  t.ok("a fade with no section takes its own time", unlike(inside, 0.5, 0.5 * BEAT, false) === 0.0)
+  t.ok("and is at once in no beats, though a stinger sounds", unlike(inside, 0.0, 0.0, false) === 0.0)
+}
+
 /** How large the largest click is as a layer with one held pad goes from `a` to `b`. */
 const step = (a: f64, b: f64, beats: f64): f64 => {
   const world = new SoundWorld(480000)
@@ -236,7 +348,8 @@ const shifting = (t: Suite): void => {
     song.track("a", kit, "one").isOk() &&
     song.track("b", kit, "two").isOk() &&
     song.section("s", 1).isOk() &&
-    song.part("s", "b", "k").isOk()
+    song.part("s", "b", "k").isOk() &&
+    song.stinger("hit", kit, "two", "k").isOk()
   // The song's second layer is the world's fourth, and the last there is for the second player.
   const music = new Music(world, song, 2)
   world.fadeLayer(3, 0.0, 0.0)
@@ -245,12 +358,43 @@ const shifting = (t: Suite): void => {
   t.ok("a song's layers start at the one asked for", made && peakOf(heard(world, 24000)) === 0.0)
   music.stop()
   heard(world, 1024)
+  music.sting("hit")
+  music.update(24000)
+  t.ok("a stinger's layer is counted from there too", peakOf(heard(world, 24000)) === 0.0)
+  world.fadeLayer(3, 1.0, 0.0)
+  music.fade("two", 0.0, 0.0)
+  music.play("s")
+  music.update(24000)
+  t.ok("and so is the layer that fade changes", peakOf(heard(world, 24000)) === 0.0)
+  music.stop()
+  heard(world, 1024)
   const last = new Music(world, song, 99)
   world.fadeLayer(15, 0.0, 0.0)
   last.play("s")
   last.update(24000)
   t.ok("layers past the last are held to the last", peakOf(heard(world, 24000)) === 0.0)
   t.ok("and the world still plays", world.playNote(kit.soundOf(0), 0, SOUND_NOW, 1.0, 1.0, 0.0) >= 0)
+}
+
+/** A track and a stinger that are not in the middle, nor at the usual loudness. */
+const placed = (t: Suite): void => {
+  const world = new SoundWorld(480000)
+  const kit = drumKit()
+  kit.renderAll(world)
+  const song = new Song(120.0)
+  const made =
+    song.track("kit", kit, "drums", 0.5, -1.0).isOk() &&
+    song.section("a", 1).isOk() &&
+    song.part("a", "kit", "k . . .").isOk() &&
+    song.stinger("win", kit, "drums", "t", 0.8, 0.6).isOk()
+  const twin = new Twin(world, song)
+  twin.music.play("a")
+  twin.expect(0.0, Drum.Kick, 0.5 * USUAL, -1.0)
+  twin.run(100.0)
+  twin.music.sting("win")
+  twin.expect(BEAT, Drum.HighTom, 0.8 * USUAL, 0.6)
+  twin.run(3.0 * BEAT)
+  t.ok("a track and a stinger are as loud, and where, as they are written", made && twin.same())
 }
 
 /** What a world gives with every voice it can sound taken by an effect twice as loud as the song's kick. */
@@ -288,9 +432,13 @@ export const changes = (t: Suite): void => {
   sections(t)
   following(t)
   stingers(t)
+  stingingAlone(t)
+  stingingInTime(t)
   stingingAgain(t)
   layers(t)
+  landing(t)
   clicks(t)
   shifting(t)
+  placed(t)
   crowded(t)
 }

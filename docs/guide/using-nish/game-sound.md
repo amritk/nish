@@ -749,7 +749,7 @@ The game asked for the fight at frame 60. The boss section came in at frame
 
 | Call | What it does | When |
 | --- | --- | --- |
-| `play(section)` | starts a section from its first bar | now |
+| `play(section)` | starts a section from its first bar; a stinger that sounds plays on | now |
 | `goTo(section)` | changes section | when this bar ends |
 | `fade(layer, gain, beats)` | brings a layer in or out | from now, and there on a beat |
 | `sting(name)` | plays a short tune over the top | on the next beat |

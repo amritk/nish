@@ -47,9 +47,11 @@
  * after that: asking for a section, a layer or a stinger the song does not
  * have answers false.
  *
- * A note starts on its exact sample, whatever the frame rate: its place is
- * worked out from the start of the song, so no error adds up. Where a note is
- * cut short, it stops at the first `update` after that place.
+ * A note is given to the world for its exact sample, whatever the frame rate:
+ * its place is worked out from the start of the song, so no error adds up. The
+ * world starts it there while it has a voice free, as `SoundWorld.playNote`
+ * says. Where a note is cut short, it stops at the first `update` after that
+ * place.
  *
  * After `new Music`, nothing here allocates. The suite's "nish/sound/music:
  * only set-up allocates" pins it on the emitted IR. Every index is guarded by
@@ -77,7 +79,7 @@ const QUIET: f64 = 0.45
 /** The most bars a section or a pattern has. */
 const LONGEST: i32 = 256
 
-/** The shortest a layer takes to come or go, in frames: 20 ms, too slow to click. */
+/** The shortest a layer takes to come or go while a section plays, in frames: 20 ms, too slow to click. */
 const SHORTEST_FADE: f64 = 960.0
 
 const PLUS: i32 = 43
@@ -503,6 +505,9 @@ class Reader {
   }
 }
 
+const noSection = (section: string, track: string): SongError =>
+  new SongError(section, track, -1, `the song has no section "${section}"`)
+
 /** A piece of music: what it is played with, and what is played. */
 export class Song {
   /** Its speed, in beats a minute. */
@@ -551,7 +556,9 @@ export class Song {
    * Where a place in the music falls once it swings.
    *
    * @param start the place in a bar, in steps of which a beat has `BEAT_STEPS`
-   * @returns the same, moved later when it is not on a beat
+   * @returns the same, moved later when it is inside a pair of the notes that
+   *   swing. The start of a pair stays: every beat, and with sixteenths every
+   *   eighth too
    */
   swung(start: i32): f64 {
     const pair = this.pair
@@ -659,10 +666,10 @@ export class Song {
     const from = this.sectionNamed(section)
     const to = this.sectionNamed(next)
     if (from < 0 || from >= toI32(sections.length)) {
-      return Err(new SongError(section, "", -1, `the song has no section "${section}"`))
+      return Err(noSection(section, ""))
     }
     if (to < 0) {
-      return Err(new SongError(next, "", -1, `the song has no section "${next}"`))
+      return Err(noSection(next, ""))
     }
     sections[from].next = to
     return Ok()
@@ -680,6 +687,10 @@ export class Song {
   part(section: string, track: string, text: string): Result<void, SongError> {
     const tracks = this.tracks
     const at = this.trackNamed(track)
+    // Before the text, whose mistakes name the section.
+    if (this.sectionNamed(section) < 0) {
+      return Err(noSection(section, track))
+    }
     if (at < 0 || at >= toI32(tracks.length)) {
       return Err(new SongError(section, track, -1, `${section}: the song has no track "${track}"`))
     }
@@ -701,7 +712,7 @@ export class Song {
     const s = this.sectionNamed(section)
     const at = this.trackNamed(track)
     if (s < 0 || s >= toI32(sections.length)) {
-      return Err(new SongError(section, track, -1, `the song has no section "${section}"`))
+      return Err(noSection(section, track))
     }
     if (at < 0) {
       return Err(new SongError(section, track, -1, `${section}: the song has no track "${track}"`))
@@ -836,6 +847,9 @@ class Line {
   private next: i32 = 0
   /** The frame a stinger that plays starts again on; less than 0 when it does not. */
   private again: f64 = -1.0
+  /** That frame as `enter` takes it. */
+  private againOrigin: f64 = 0.0
+  private againFrom: f64 = 0.0
   private readonly single: boolean
   private on: boolean = false
 
@@ -869,12 +883,14 @@ class Line {
     this.on = true
   }
 
-  /** Play a stinger from the frame `at`. One that plays goes on until then. */
-  strike(at: f64): void {
+  /** Play a stinger from `from` steps after the frame `origin`. One that plays goes on until then. */
+  strike(origin: f64, from: f64): void {
     if (this.on) {
-      this.again = at
+      this.again = frameAt(origin, from, this.step)
+      this.againOrigin = origin
+      this.againFrom = from
     } else {
-      this.enter(this.pattern, 0, at, 0.0)
+      this.enter(this.pattern, 0, origin, from)
     }
   }
 
@@ -883,7 +899,7 @@ class Line {
     const { again } = this
     if (again >= 0.0 && again < end) {
       this.roll(now, again)
-      this.enter(this.pattern, 0, again, 0.0)
+      this.enter(this.pattern, 0, this.againOrigin, this.againFrom)
     }
     this.roll(now, end)
   }
@@ -932,26 +948,30 @@ class Line {
       if (at >= end) {
         break
       }
-      // A note whose frame has gone by, because no update came, is not played late.
+      this.end(note.pitch, at)
+      // A note whose frame has gone by, because no update came, is not played
+      // late, but what it ends does not ring on.
       if (at >= now) {
         this.start(note.pitch, note.level, at)
+      } else {
+        this.settle(now)
       }
       i++
     }
     this.next = i
   }
 
-  private start(pitch: i32, level: f64, at: f64): void {
-    const { world, player } = this
-    if (pitch === REST) {
+  /** Cut what a note at the frame `at` ends: all there is, an open hat, or nothing. */
+  private end(pitch: i32, at: f64): void {
+    if (pitch === REST || this.single) {
       this.cut(REST, at)
-      return
-    }
-    if (this.single) {
-      this.cut(REST, at)
-    } else if (player.instrument.timbre === Timbre.Drums && pitch === drumNote(Drum.Hat)) {
+    } else if (this.player.instrument.timbre === Timbre.Drums && pitch === drumNote(Drum.Hat)) {
       this.cut(drumNote(Drum.OpenHat), at)
     }
+  }
+
+  private start(pitch: i32, level: f64, at: f64): void {
+    const { world, player } = this
     const sound = player.instrument.soundOf(pitch)
     if (sound === SOUND_NO_SOUND) {
       return
@@ -1078,7 +1098,8 @@ export class Music {
   }
 
   /**
-   * Start a section from its first bar, now. What played before stops.
+   * Start a section from its first bar, now. The section that played before
+   * stops; a stinger plays on.
    *
    * @param section the section
    * @returns false when the song has no such section, and then nothing changes
@@ -1088,7 +1109,7 @@ export class Music {
     if (wanted < 0) {
       return false
     }
-    this.stop()
+    this.quiet()
     this.origin = this.soonest()
     this.from = 0.0
     this.enter(wanted, 0)
@@ -1117,11 +1138,7 @@ export class Music {
 
   /** Stop, stingers too. The notes die away in 5 ms. */
   stop(): void {
-    this.at = -1
-    this.wanted = -1
-    for (const line of this.lines) {
-      line.hush()
-    }
+    this.quiet()
     for (const line of this.extras) {
       line.hush()
     }
@@ -1136,7 +1153,8 @@ export class Music {
    *   it, which is 1 until something changes it
    * @param beats how long it takes. It takes this long, or as much longer as
    *   the next beat is away, and 20 ms or more. When no section plays there is
-   *   no beat to wait for, and 0 is at once. Held to 0 to 1,024
+   *   no beat to wait for: it takes this long, and 0 is at once, even while a
+   *   stinger sounds. Held to 0 to 1,024
    * @returns false when the song has no such layer
    */
   fade(layer: string, gain: f64, beats: f64): boolean {
@@ -1146,8 +1164,11 @@ export class Music {
     }
     const now = this.world.now()
     const least = within(beats, 0.0, 1024.0, 0.0) * toF64(BEAT_STEPS) * this.step
-    const frames =
-      this.at < 0 ? least : this.beatAt(now + (least > SHORTEST_FADE ? least : SHORTEST_FADE) - 1.0) - now
+    let frames = least
+    if (this.at >= 0) {
+      const beat = this.beatAt(now + Math.max(least, SHORTEST_FADE) - 1.0)
+      frames = frameAt(this.origin, beat, this.step) - now
+    }
     this.world.fadeLayer(shifted(this.first, number), gain, frames)
     return true
   }
@@ -1165,8 +1186,13 @@ export class Music {
     if (i < 0 || i >= toI32(extras.length)) {
       return false
     }
-    const at = this.at < 0 ? this.soonest() : this.beatAt(this.soonest())
-    extras[i].strike(at)
+    const soonest = this.soonest()
+    if (this.at < 0) {
+      extras[i].strike(soonest, 0.0)
+    } else {
+      // Counted from the start of the song, or its notes could round to a sample beside the song's.
+      extras[i].strike(this.origin, this.beatAt(soonest))
+    }
     return true
   }
 
@@ -1240,18 +1266,26 @@ export class Music {
     return within(steps / toF64(BEAT_STEPS), 0.0, toF64(this.song.beats), 0.0)
   }
 
+  /** Stop the section that plays. */
+  private quiet(): void {
+    this.at = -1
+    this.wanted = -1
+    for (const line of this.lines) {
+      line.hush()
+    }
+  }
+
   /** The first frame no note has been started for. */
   private soonest(): f64 {
     const now = this.world.now()
     return Math.max(this.until, now)
   }
 
-  /** The frame of the first beat that is not before `frame`. */
+  /** The first beat that is not before `frame`, in steps from the start of the song. */
   private beatAt(frame: f64): f64 {
     const each = toF64(BEAT_STEPS)
     const beat = Math.floor((frame - this.origin) / (each * this.step))
-    const at = frameAt(this.origin, beat * each, this.step)
-    return at >= frame ? at : frameAt(this.origin, (beat + 1.0) * each, this.step)
+    return (frameAt(this.origin, beat * each, this.step) >= frame ? beat : beat + 1.0) * each
   }
 
   /** The bar after this one: of the section asked for, of this section, or of the one after it. */

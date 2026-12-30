@@ -23,3 +23,12 @@ export const apart = (a: f32[], b: f32[], from: i32, to: i32): f64 => {
   }
   return far
 }
+
+/** The loudest sample from `from` up to `to`. */
+export const loudest = (xs: f32[], from: i32, to: i32): f64 => {
+  let most: f64 = 0.0
+  for (let i = from; i < to; i++) {
+    most = Math.max(most, Math.abs(sampleAt(xs, i)))
+  }
+  return most
+}

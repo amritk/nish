@@ -112,9 +112,11 @@ that names the section, the track and the place in the text. Nothing fails
 after that: asking for a section, a layer or a stinger the song does not
 have answers false.
 
-A note starts on its exact sample, whatever the frame rate: its place is
-worked out from the start of the song, so no error adds up. Where a note is
-cut short, it stops at the first `update` after that place.
+A note is given to the world for its exact sample, whatever the frame rate:
+its place is worked out from the start of the song, so no error adds up. The
+world starts it there while it has a voice free, as `SoundWorld.playNote`
+says. Where a note is cut short, it stops at the first `update` after that
+place.
 
 After `new Music`, nothing here allocates. The suite's "nish/sound/music:
 only set-up allocates" pins it on the emitted IR. Every index is guarded by
@@ -157,7 +159,7 @@ class Music
 | `beat(): f64` | How far into the bar the world is, for a game that moves with the music. |
 | `fade(layer: string, gain: f64, beats: f64): boolean` | Bring a layer of the song to a gain, such as the drums in when a fight starts. It changes evenly, and is there on a beat. |
 | `goTo(section: string): boolean` | Go to a section when the bar that plays ends. The last one asked for before then is the one that plays, from its first bar, and so is the section that plays already. When no section plays, this is `play`. |
-| `play(section: string): boolean` | Start a section from its first bar, now. What played before stops. |
+| `play(section: string): boolean` | Start a section from its first bar, now. The section that played before stops; a stinger plays on. |
 | `section(): string` | The section that plays. |
 | `sting(stinger: string): boolean` | Play a stinger over the top, from the next beat, or now when no section plays. One that is playing already goes on until there and starts again. |
 | `stop(): void` | Stop, stingers too. The notes die away in 5 ms. |

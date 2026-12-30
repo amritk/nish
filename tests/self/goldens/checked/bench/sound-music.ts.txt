@@ -3643,7 +3643,7 @@ struct Sounding (class) size=24 align=8
   field voice: i32 index=2 offset=16
   field pitch: i32 index=3 offset=20
   constructor -> @nish.Sounding.constructor
-struct Line (class) size=96 align=8
+struct Line (class) size=112 align=8
   field origin: f64 index=0 offset=0 initialized
   field from: f64 index=1 offset=8 initialized
   field player: Player index=2 offset=16 readonly
@@ -3657,8 +3657,10 @@ struct Line (class) size=96 align=8
   field bar: i32 index=10 offset=72 initialized
   field next: i32 index=11 offset=76 initialized
   field again: f64 index=12 offset=80 initialized
-  field single: boolean index=13 offset=88 readonly
-  field on: boolean index=14 offset=89 initialized
+  field againOrigin: f64 index=13 offset=88 initialized
+  field againFrom: f64 index=14 offset=96 initialized
+  field single: boolean index=15 offset=104 readonly
+  field on: boolean index=16 offset=105 initialized
   constructor -> @nish.Line.constructor
   method rest -> @nish.Line.rest
   method enter -> @nish.Line.enter
@@ -3667,6 +3669,7 @@ struct Line (class) size=96 align=8
   method roll -> @nish.Line.roll
   method turn -> @nish.Line.turn
   method play -> @nish.Line.play
+  method end -> @nish.Line.end
   method start -> @nish.Line.start
   method cut -> @nish.Line.cut
   method settle -> @nish.Line.settle
@@ -3694,6 +3697,7 @@ struct Music (class) size=80 align=8 exported
   method section -> @nish.Music.section
   method bar -> @nish.Music.bar
   method beat -> @nish.Music.beat
+  method quiet -> @nish.Music.quiet
   method soonest -> @nish.Music.soonest
   method beatAt -> @nish.Music.beatAt
   method turn -> @nish.Music.turn
@@ -3937,6 +3941,12 @@ function Reader.readNote(this: Reader, bar: Bar, start: i32, from: i32, to: i32)
   callee +13:18 Reader.wrong -> @nish.Reader.wrong
   local +15:11 strong: f64 (const)
   callee +16:5 Bar.add -> @nish.Bar.add
+function noSection(section: string, track: string): SongError -> @nish.noSection
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=48
+  escaping: section track
+  calls: nish.SongError.constructor nish_alloc_struct nish_str_concat
+  stackSites=0 stackLocals=0
+  callee +0:3 new SongError -> @nish.SongError.constructor
 function Song.constructor(this: Song, tempo: f64, beats: i32): void -> @nish.Song.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: beats tempo
@@ -4010,7 +4020,7 @@ function Song.follow(this: Song, section: string, next: string): Result<void, So
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:5
   escaping: next section
-  calls: nish.Song.sectionNamed nish.SongError.constructor nish_alloc_struct nish_str_concat
+  calls: nish.Song.sectionNamed nish.noSection nish_alloc_struct
   pointer this: size=80 writesThrough=false captured=false passedTo=nish.Song.sectionNamed#0 nish.Song.sectionNamed#0
   stackSites=0 stackLocals=0
   local -9:11 sections: Section[] (const)
@@ -4018,29 +4028,31 @@ function Song.follow(this: Song, section: string, next: string): Result<void, So
   callee -8:18 Song.sectionNamed -> @nish.Song.sectionNamed
   local -7:11 to: i32 (const)
   callee -7:16 Song.sectionNamed -> @nish.Song.sectionNamed
-  callee -5:18 new SongError -> @nish.SongError.constructor
-  callee -2:18 new SongError -> @nish.SongError.constructor
+  callee -5:18 noSection -> @nish.noSection
+  callee -2:18 noSection -> @nish.noSection
 function Song.part(this: Song, section: string, track: string, text: string): Result<void, SongError> -> @nish.Song.part [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.Song.place
   escaping: section text track
-  calls: nish.Reader.constructor nish.Reader.read nish.Song.place nish.Song.trackNamed nish.SongError.constructor nish.barSteps nish_alloc_struct nish_str_concat
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Song.trackNamed#0 nish.Song.place#0
+  calls: nish.Reader.constructor nish.Reader.read nish.Song.place nish.Song.sectionNamed nish.Song.trackNamed nish.SongError.constructor nish.barSteps nish.noSection nish_alloc_struct nish_str_concat
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Song.trackNamed#0 nish.Song.sectionNamed#0 nish.Song.place#0
   stackSites=1 stackLocals=1
   local +0:11 tracks: Player[] (const)
   local +1:11 at: i32 (const)
   callee +1:16 Song.trackNamed -> @nish.Song.trackNamed
-  callee +3:18 new SongError -> @nish.SongError.constructor
-  local +5:11 reader: Reader (const)
-  callee +5:20 new Reader -> @nish.Reader.constructor
-  callee +5:76 barSteps -> @nish.barSteps
-  callee +6:12 Song.place -> @nish.Song.place
-  callee +6:39 Reader.read -> @nish.Reader.read
+  callee +3:9 Song.sectionNamed -> @nish.Song.sectionNamed
+  callee +4:18 noSection -> @nish.noSection
+  callee +7:18 new SongError -> @nish.SongError.constructor
+  local +9:11 reader: Reader (const)
+  callee +9:20 new Reader -> @nish.Reader.constructor
+  callee +9:76 barSteps -> @nish.barSteps
+  callee +10:12 Song.place -> @nish.Song.place
+  callee +10:39 Reader.read -> @nish.Reader.read
 function Song.place(this: Song, section: string, track: string, pattern: Pattern): Result<void, SongError> -> @nish.Song.place [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:5
   escaping: section track
-  calls: nish.Part.constructor nish.Song.sectionNamed nish.Song.trackNamed nish.SongError.constructor nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  calls: nish.Part.constructor nish.Song.sectionNamed nish.Song.trackNamed nish.SongError.constructor nish.noSection nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
   pointer this: size=80 writesThrough=false captured=false passedTo=nish.Song.sectionNamed#0 nish.Song.trackNamed#0
   pointer pattern: size=8 writesThrough=true captured=true passedTo=nish.Part.constructor#2
   stackSites=0 stackLocals=0
@@ -4049,7 +4061,7 @@ function Song.place(this: Song, section: string, track: string, pattern: Pattern
   callee -27:15 Song.sectionNamed -> @nish.Song.sectionNamed
   local -26:11 at: i32 (const)
   callee -26:16 Song.trackNamed -> @nish.Song.trackNamed
-  callee -24:18 new SongError -> @nish.SongError.constructor
+  callee -24:18 noSection -> @nish.noSection
   callee -21:18 new SongError -> @nish.SongError.constructor
   local -19:11 into: Section (const)
   local -18:11 bars: i32 (const)
@@ -4106,7 +4118,7 @@ function Line.constructor(this: Line, world: SoundWorld, song: Song, player: Pla
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: layer pattern player song world
   calls: nish.Sounding.constructor nish.framesPerStep nish_alloc_struct nish_array_grow
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer world: size=240 writesThrough=true captured=true
   pointer song: size=80 writesThrough=true captured=true passedTo=nish.framesPerStep#0
   pointer player: size=32 writesThrough=true captured=true
@@ -4119,29 +4131,30 @@ function Line.constructor(this: Line, world: SoundWorld, song: Song, player: Pla
 function Line.rest(this: Line): void -> @nish.Line.rest [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Line.enter(this: Line, pattern: Pattern, bar: i32, origin: f64, from: f64): void -> @nish.Line.enter [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: bar from origin pattern
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   pointer pattern: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function Line.strike(this: Line, at: f64): void -> @nish.Line.strike [method]
+function Line.strike(this: Line, origin: f64, from: f64): void -> @nish.Line.strike [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: at
-  calls: nish.Line.enter
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Line.enter#0
+  escaping: from origin
+  calls: nish.Line.enter nish.frameAt
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Line.enter#0
   stackSites=0 stackLocals=0
-  callee +2:7 Line.enter -> @nish.Line.enter
+  callee +0:20 frameAt -> @nish.frameAt
+  callee +4:7 Line.enter -> @nish.Line.enter
 function Line.run(this: Line, now: f64, end: f64): void -> @nish.Line.run [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Line.roll
   escaping: end now
   calls: nish.Line.enter nish.Line.roll
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Line.roll#0 nish.Line.enter#0 nish.Line.roll#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Line.roll#0 nish.Line.enter#0 nish.Line.roll#0
   stackSites=0 stackLocals=0
   local +0:11 again: f64 (const)
   callee +2:7 Line.roll -> @nish.Line.roll
@@ -4152,7 +4165,7 @@ function Line.roll(this: Line, now: f64, end: f64): void -> @nish.Line.roll [met
   sharedWrite: via nish.Line.play
   escaping: end now
   calls: nish.Line.play nish.Line.turn
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Line.play#0 nish.Line.turn#0 nish.Line.play#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Line.play#0 nish.Line.turn#0 nish.Line.play#0
   stackSites=0 stackLocals=0
   callee +0:5 Line.play -> @nish.Line.play
   callee +1:12 Line.turn -> @nish.Line.turn
@@ -4161,7 +4174,7 @@ function Line.turn(this: Line, end: f64): boolean -> @nish.Line.turn [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.after nish.barSteps nish.frameAt
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 size: i32 (const)
   callee -6:18 barSteps -> @nish.barSteps
@@ -4171,37 +4184,46 @@ function Line.turn(this: Line, end: f64): boolean -> @nish.Line.turn [method]
 function Line.play(this: Line, now: f64, end: f64): void -> @nish.Line.play [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Bar.count nish.Line.start nish.Song.swung nish.barSteps nish.frameAt
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Line.start#0
+  escaping: now
+  calls: nish.Bar.count nish.Line.end nish.Line.settle nish.Line.start nish.Song.swung nish.barSteps nish.frameAt
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Line.end#0 nish.Line.start#0 nish.Line.settle#0
   stackSites=0 stackLocals=0
-  local -24:11 bars: Bar[] (const)
-  local -23:11 bar: i32 (const)
-  local -19:11 { notes }: Bar (const)
-  local -19:13 notes: Note[] (const)
-  local -18:11 count: i32 (const)
-  callee -18:19 Bar.count -> @nish.Bar.count
-  local -17:11 size: i32 (const)
-  callee -17:18 barSteps -> @nish.barSteps
-  local -16:9 i: i32 (let)
-  local -14:13 note: Note (const)
-  local -10:13 at: f64 (const)
-  callee -10:18 frameAt -> @nish.frameAt
-  callee -10:51 Song.swung -> @nish.Song.swung
-  callee -4:9 Line.start -> @nish.Line.start
-function Line.start(this: Line, pitch: i32, level: f64, at: f64): void -> @nish.Line.start [method]
+  local -28:11 bars: Bar[] (const)
+  local -27:11 bar: i32 (const)
+  local -23:11 { notes }: Bar (const)
+  local -23:13 notes: Note[] (const)
+  local -22:11 count: i32 (const)
+  callee -22:19 Bar.count -> @nish.Bar.count
+  local -21:11 size: i32 (const)
+  callee -21:18 barSteps -> @nish.barSteps
+  local -20:9 i: i32 (let)
+  local -18:13 note: Note (const)
+  local -14:13 at: f64 (const)
+  callee -14:18 frameAt -> @nish.frameAt
+  callee -14:51 Song.swung -> @nish.Song.swung
+  callee -10:7 Line.end -> @nish.Line.end
+  callee -6:9 Line.start -> @nish.Line.start
+  callee -4:9 Line.settle -> @nish.Line.settle
+function Line.end(this: Line, pitch: i32, at: f64): void -> @nish.Line.end [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Line.cut
+  escaping: at
+  calls: nish.Line.cut nish.drumNote
+  pointer this: size=112 writesThrough=false captured=false passedTo=nish.Line.cut#0 nish.Line.cut#0
+  stackSites=0 stackLocals=0
+  callee +0:7 Line.cut -> @nish.Line.cut
+  callee +1:76 drumNote -> @nish.drumNote
+  callee +2:7 Line.cut -> @nish.Line.cut
+  callee +2:16 drumNote -> @nish.drumNote
+function Line.start(this: Line, pitch: i32, level: f64, at: f64): void -> @nish.Line.start [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at pitch
-  calls: nish.Instrument.rateOf nish.Instrument.soundOf nish.Line.cut nish.SoundWorld.playNote nish.SoundWorld.setPriority nish.after nish.drumNote
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Line.cut#0 nish.Line.cut#0 nish.Line.cut#0
+  calls: nish.Instrument.rateOf nish.Instrument.soundOf nish.SoundWorld.playNote nish.SoundWorld.setPriority nish.after
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -26:11 world: SoundWorld (const)
-  local -26:20 player: Player (const)
-  callee -24:7 Line.cut -> @nish.Line.cut
-  callee -20:7 Line.cut -> @nish.Line.cut
-  callee -19:71 drumNote -> @nish.drumNote
-  callee -18:7 Line.cut -> @nish.Line.cut
-  callee -18:16 drumNote -> @nish.drumNote
+  local -17:11 world: SoundWorld (const)
+  local -17:20 player: Player (const)
   local -16:11 sound: i32 (const)
   callee -16:19 Instrument.soundOf -> @nish.Instrument.soundOf
   local -12:11 rate: f64 (const)
@@ -4217,7 +4239,7 @@ function Line.cut(this: Line, pitch: i32, at: f64): void -> @nish.Line.cut [meth
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 ringing: Sounding[] (const)
   local -4:22 used: i32 (const)
@@ -4227,7 +4249,7 @@ function Line.settle(this: Line, now: f64): void -> @nish.Line.settle [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.SoundWorld.playing nish.SoundWorld.stop
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:11 ringing: Sounding[] (const)
   local -8:22 used: i32 (const)
@@ -4241,7 +4263,7 @@ function Line.hush(this: Line): void -> @nish.Line.hush [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.SoundWorld.stop
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +2:11 ringing: Sounding[] (const)
   local +2:22 used: i32 (const)
@@ -4287,12 +4309,12 @@ function Music.play(this: Music, section: string): boolean -> @nish.Music.play [
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: section
-  calls: nish.Music.enter nish.Music.soonest nish.Music.stop nish.Song.sectionNamed
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Music.stop#0 nish.Music.soonest#0 nish.Music.enter#0
+  calls: nish.Music.enter nish.Music.quiet nish.Music.soonest nish.Song.sectionNamed
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Music.quiet#0 nish.Music.soonest#0 nish.Music.enter#0
   stackSites=0 stackLocals=0
   local -5:11 wanted: i32 (const)
   callee -5:20 Song.sectionNamed -> @nish.Song.sectionNamed
-  callee -1:5 Music.stop -> @nish.Music.stop
+  callee -1:5 Music.quiet -> @nish.Music.quiet
   callee +0:19 Music.soonest -> @nish.Music.soonest
   callee +2:5 Music.enter -> @nish.Music.enter
 function Music.goTo(this: Music, section: string): boolean -> @nish.Music.goTo [exported method]
@@ -4307,19 +4329,18 @@ function Music.goTo(this: Music, section: string): boolean -> @nish.Music.goTo [
   callee -4:20 Song.sectionNamed -> @nish.Song.sectionNamed
 function Music.stop(this: Music): void -> @nish.Music.stop [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.Line.hush
-  pointer this: size=80 writesThrough=true captured=false
+  sharedWrite: via nish.Music.quiet
+  calls: nish.Line.hush nish.Music.quiet
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Music.quiet#0
   stackSites=0 stackLocals=0
-  local +2:16 line: Line (const)
-  callee +3:7 Line.hush -> @nish.Line.hush
-  local +5:16 line: Line (const)
-  callee +6:7 Line.hush -> @nish.Line.hush
+  callee +0:5 Music.quiet -> @nish.Music.quiet
+  local +1:16 line: Line (const)
+  callee +2:7 Line.hush -> @nish.Line.hush
 function Music.fade(this: Music, layer: string, gain: f64, beats: f64): boolean -> @nish.Music.fade [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SoundWorld.fadeLayer
   escaping: beats gain layer
-  calls: nish.Music.beatAt nish.Song.layer nish.SoundWorld.fadeLayer nish.SoundWorld.now nish.___std_sound_music$.within nish.shifted
+  calls: llvm.maximum.f64 nish.Music.beatAt nish.Song.layer nish.SoundWorld.fadeLayer nish.SoundWorld.now nish.___std_sound_music$.within nish.frameAt nish.shifted
   pointer this: size=80 writesThrough=false captured=false passedTo=nish.Music.beatAt#0
   stackSites=0 stackLocals=0
   local +0:11 number: i32 (const)
@@ -4328,25 +4349,27 @@ function Music.fade(this: Music, layer: string, gain: f64, beats: f64): boolean 
   callee +4:17 SoundWorld.now -> @nish.SoundWorld.now
   local +5:11 least: f64 (const)
   callee +5:19 within -> @nish.___std_sound_music$.within
-  local +6:11 frames: f64 (const)
-  callee +7:29 Music.beatAt -> @nish.Music.beatAt
-  callee +8:5 SoundWorld.fadeLayer -> @nish.SoundWorld.fadeLayer
-  callee +8:26 shifted -> @nish.shifted
+  local +6:9 frames: f64 (let)
+  local +8:13 beat: f64 (const)
+  callee +8:20 Music.beatAt -> @nish.Music.beatAt
+  callee +9:16 frameAt -> @nish.frameAt
+  callee +11:5 SoundWorld.fadeLayer -> @nish.SoundWorld.fadeLayer
+  callee +11:26 shifted -> @nish.shifted
 function Music.sting(this: Music, stinger: string): boolean -> @nish.Music.sting [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Line.strike
   escaping: stinger
   calls: nish.Line.strike nish.Music.beatAt nish.Music.soonest nish.Song.stingerNamed
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Music.soonest#0 nish.Music.beatAt#0 nish.Music.soonest#0
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Music.soonest#0 nish.Music.beatAt#0
   stackSites=0 stackLocals=0
   local +0:11 extras: Line[] (const)
   local +1:11 i: i32 (const)
   callee +1:15 Song.stingerNamed -> @nish.Song.stingerNamed
-  local +5:11 at: f64 (const)
-  callee +5:30 Music.soonest -> @nish.Music.soonest
-  callee +5:47 Music.beatAt -> @nish.Music.beatAt
-  callee +5:59 Music.soonest -> @nish.Music.soonest
-  callee +6:5 Line.strike -> @nish.Line.strike
+  local +5:11 soonest: f64 (const)
+  callee +5:21 Music.soonest -> @nish.Music.soonest
+  callee +7:7 Line.strike -> @nish.Line.strike
+  callee +10:7 Line.strike -> @nish.Line.strike
+  callee +10:37 Music.beatAt -> @nish.Music.beatAt
 function Music.update(this: Music, frames: i32): void -> @nish.Music.update [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4388,6 +4411,14 @@ function Music.beat(this: Music): f64 -> @nish.Music.beat [exported method]
   local +0:11 steps: f64 (const)
   callee +0:20 SoundWorld.now -> @nish.SoundWorld.now
   callee +1:12 within -> @nish.___std_sound_music$.within
+function Music.quiet(this: Music): void -> @nish.Music.quiet [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.Line.hush
+  pointer this: size=80 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +2:16 line: Line (const)
+  callee +3:7 Line.hush -> @nish.Line.hush
 function Music.soonest(this: Music): f64 -> @nish.Music.soonest [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.maximum.f64 nish.SoundWorld.now
@@ -4402,9 +4433,7 @@ function Music.beatAt(this: Music, frame: f64): f64 -> @nish.Music.beatAt [expor
   stackSites=0 stackLocals=0
   local +0:11 each: f64 (const)
   local +1:11 beat: f64 (const)
-  local +2:11 at: f64 (const)
-  callee +2:16 frameAt -> @nish.frameAt
-  callee +3:31 frameAt -> @nish.frameAt
+  callee +2:13 frameAt -> @nish.frameAt
 function Music.turn(this: Music): void -> @nish.Music.turn [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

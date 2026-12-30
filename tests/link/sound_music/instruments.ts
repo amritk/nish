@@ -77,7 +77,7 @@ const pitches = (t: Suite): void => {
     let bad: i32 = 0
     let lowest: f64 = 1000.0
     let highest: f64 = -1000.0
-    for (let note: i32 = LOWEST_NOTE + 3; note <= HIGHEST_NOTE; note += 4) {
+    for (let note: i32 = LOWEST_NOTE; note <= HIGHEST_NOTE; note++) {
       const xs = noteSound(timbre, note, 1.4)
       const off = offPitch(xs, 600, note)
       worst = Math.max(worst, off)

@@ -38,11 +38,13 @@ class Due {
   readonly at: f64
   readonly level: f64
   readonly note: i32
+  readonly pan: f64
 
-  constructor(at: f64, note: i32, level: f64) {
+  constructor(at: f64, note: i32, level: f64, pan: f64) {
     this.at = at
     this.note = note
     this.level = level
+    this.pan = pan
   }
 }
 
@@ -71,8 +73,8 @@ export class Twin {
   }
 
   /** Expect a drum on a frame. Give them in order. */
-  expect(at: f64, drum: Drum, level: f64): void {
-    this.due.push(new Due(at, drumNote(drum), level))
+  expect(at: f64, drum: Drum, level: f64, pan: f64 = 0.0): void {
+    this.due.push(new Due(at, drumNote(drum), level, pan))
   }
 
   /** Mix both worlds up to the frame `to`, in frames of a game or less. */
@@ -93,7 +95,7 @@ export class Twin {
     let i = this.next
     while (i >= 0 && i < toI32(due.length) && due[i].at < other.now() + toF64(frames)) {
       const one = due[i]
-      other.playNote(played.soundOf(one.note), 0, one.at, 1.0, one.level, 0.0)
+      other.playNote(played.soundOf(one.note), 0, one.at, 1.0, one.level, one.pan)
       i++
     }
     this.next = i

@@ -341,7 +341,7 @@ class Maker {
       }
       case Timbre.ElectricPiano: {
         this.body.fill(block, hz, 1.0, 0.25 + 1.3 * dying(t, seconds * 0.25))
-        // The strike's tone is 14 times the pitch, so it is left out where that is past hearing.
+        // The strike's tone is 14 times the pitch. Where that is past hearing, a plain tone at the pitch takes its place.
         this.tine.fill(other, hz, 14.0, hz * 16.0 < 20000.0 ? 0.5 : 0.0)
         const bright = 0.35 * dying(t, 0.06)
         mixInto(block, other, bright, bright)

@@ -71,6 +71,7 @@ const names = (t: Suite): void => {
   t.eqStr("following from nowhere", said(song.follow("sea", "road")), `the song has no section "sea"`)
   t.eqStr("following to nowhere", said(song.follow("road", "sea")), `the song has no section "sea"`)
   t.eqStr("a part in no section", said(song.part("sea", "bass", ".")), `the song has no section "sea"`)
+  t.eqStr("a part in no section, and wrong too", said(song.part("sea", "bass", "H9")), `the song has no section "sea"`)
   t.eqStr("a part", said(song.part("road", "bass", "A1 . C#2+Eb2? -")), "")
   t.eqStr("a second part", said(song.part("road", "bass", ".")), "road, bass: the track already has a part there")
   t.eqStr("a stinger that is wrong", said(song.stinger("win", bass, "top", "A1 x")), `win, bar 1, position 3: "x" is not a note`)
@@ -178,8 +179,18 @@ const limits = (t: Suite): void => {
   const music = new Music(world, odd, 2147483647)
   const played = music.play("road")
   music.update(-800)
-  music.update(2147483647)
+  music.update(48000)
   t.ok("a pattern with no bars plays nothing", empty && played && world.voiceCount() === 0 && music.section() === "road")
+
+  // A bar of 12 seconds, so a minute has five kicks.
+  const slow = new Song(20.0)
+  const kit = drumKit()
+  kit.renderAll(world)
+  const kicks = slow.track("kit", kit, "l").isOk() && slow.section("a", 1).isOk() && slow.part("a", "kit", "k").isOk()
+  const steady = new Music(world, slow)
+  steady.play("a")
+  steady.update(2147483647)
+  t.ok("an update is held to a minute", kicks && world.voiceCount() === 5)
 }
 
 export const writing = (t: Suite): void => {

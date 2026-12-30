@@ -3,8 +3,8 @@ import { Drum, drumKit, drumNote, Instrument, Timbre } from "nish/sound/instrume
 import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Bar, Music, Pattern, REST, Song } from "nish/sound/music"
 import { Suite } from "nish/testing"
-import { clickSize, peakOf, sampleAt } from "../sound_measure"
-import { apart, heard } from "./listen"
+import { clickSize, peakOf } from "../sound_measure"
+import { apart, heard, loudest } from "./listen"
 import { frameOf, Twin, USUAL } from "./twin"
 
 const TEN_MINUTES: f64 = 28800000.0
@@ -99,8 +99,11 @@ const starting = (t: Suite): void => {
   t.ok("stop leaves silence", peakOf(heard(twin.world, 96000)) === 0.0 && twin.music.section() === "")
 }
 
-/** What `text` sounds like on `instrument`, one bar at 120, mixed 128 frames at a time. */
-const playedBy = (instrument: Instrument, text: string, frames: i32): f32[] => {
+/**
+ * What `text` sounds like on `instrument`, one bar at 120, mixed 128 frames at
+ * a time. From the frame `from` up to `to` no update comes.
+ */
+const playedBy = (instrument: Instrument, text: string, frames: f64, from: f64 = 0.0, to: f64 = 0.0): f32[] => {
   const world = new SoundWorld(960000)
   instrument.renderAll(world)
   const song = new Song(120.0)
@@ -108,8 +111,10 @@ const playedBy = (instrument: Instrument, text: string, frames: i32): f32[] => {
   const music = new Music(world, song)
   const out: f32[] = []
   if (made && music.play("a")) {
-    for (let i: i32 = 0; i < frames; i += 128) {
-      music.update(128)
+    while (world.now() < frames) {
+      if (world.now() < from || world.now() >= to) {
+        music.update(128)
+      }
       for (const x of heard(world, 128)) {
         out.push(x)
       }
@@ -118,41 +123,40 @@ const playedBy = (instrument: Instrument, text: string, frames: i32): f32[] => {
   return out
 }
 
-/** The loudest sample from `from` up to `to`. */
-const loudest = (xs: f32[], from: i32, to: i32): f64 => {
-  let most: f64 = 0.0
-  for (let i = from; i < to; i++) {
-    most = Math.max(most, Math.abs(sampleAt(xs, i)))
-  }
-  return most
-}
-
 const cutting = (t: Suite): void => {
   // A rest at the second beat, frame 24000. A stop takes 240 frames, and starts within 128 of its place.
   const chords = (): Instrument => new Instrument(Timbre.Pad, 57, 64, 3.0)
-  const long = playedBy(chords(), "A3+C4+E4 . . .", 48000)
-  const cut = playedBy(chords(), "A3+C4+E4 - . .", 48000)
+  const long = playedBy(chords(), "A3+C4+E4 . . .", 48000.0)
+  const cut = playedBy(chords(), "A3+C4+E4 - . .", 48000.0)
   t.ok("a dot lets the notes ring", loudest(long, 24500, 48000) > 0.1)
   t.ok("a rest does not reach back", apart(long, cut, 0, 24000) === 0.0)
   t.ok("a rest silences every note of a chord", loudest(cut, 24400, 48000) === 0.0)
   t.ok("and does not click", clickSize(cut, 23000, 25000) <= clickSize(long, 10000, 40000) * 1.5)
 
   const bass = (): Instrument => new Instrument(Timbre.Bass, 33, 45, 3.0)
-  const two = playedBy(bass(), "A1 A2 . .", 48000)
-  const second = playedBy(bass(), ". A2 . .", 48000)
+  const two = playedBy(bass(), "A1 A2 . .", 48000.0)
+  const second = playedBy(bass(), ". A2 . .", 48000.0)
   t.ok("a bass plays one note at a time", apart(two, second, 24400, 48000) === 0.0 && peakOf(second) > 0.1)
-  const pads = playedBy(chords(), "A3 E4 . .", 48000)
-  const alone = playedBy(chords(), ". E4 . .", 48000)
-  const both = playedBy(bass(), "A1+A2 . . .", 48000)
-  const upper = playedBy(bass(), "A2 . . .", 48000)
+  const lead = (): Instrument => new Instrument(Timbre.Lead, 57, 69, 3.0)
+  const leads = playedBy(lead(), "A3 A4 . .", 48000.0)
+  t.ok("and so does a lead", apart(leads, playedBy(lead(), ". A4 . .", 48000.0), 24400, 48000) === 0.0 && peakOf(leads) > 0.1)
+  // No update comes from before the second beat until after it.
+  const rest = playedBy(chords(), "A3+C4+E4 - . .", 48000.0, 20000.0, 30000.0)
+  t.ok("a rest that was missed ends the notes late", loudest(rest, 24500, 30000) > 0.1 && loudest(rest, 30400, 48000) === 0.0)
+  const skipped = playedBy(bass(), "A1 A2 . .", 48000.0, 20000.0, 30000.0)
+  t.ok("and so does a bass note that was missed", loudest(skipped, 24500, 30000) > 0.05 && loudest(skipped, 30400, 48000) === 0.0)
+  const pads = playedBy(chords(), "A3 E4 . .", 48000.0)
+  const alone = playedBy(chords(), ". E4 . .", 48000.0)
+  const both = playedBy(bass(), "A1+A2 . . .", 48000.0)
+  const upper = playedBy(bass(), "A2 . . .", 48000.0)
   t.ok("the notes of one step on a bass sound together", apart(both, upper, 9600, 24000) > 0.05)
   t.ok("a pad plays as many as are written", apart(pads, alone, 24400, 48000) > 0.05)
 
-  const open = playedBy(drumKit(), "o k . . . . . .", 24000)
-  const closed = playedBy(drumKit(), "o h . . . . . .", 24000)
-  const hat = playedBy(drumKit(), ". h . . . . . .", 24000)
+  const open = playedBy(drumKit(), "o k . . . . . .", 24000.0)
+  const closed = playedBy(drumKit(), "o h . . . . . .", 24000.0)
+  const hat = playedBy(drumKit(), ". h . . . . . .", 24000.0)
   t.ok("a closed hat ends an open one", apart(closed, hat, 12400, 24000) === 0.0 && peakOf(hat) > 0.05)
-  const kick = playedBy(drumKit(), ". k . . . . . .", 24000)
+  const kick = playedBy(drumKit(), ". k . . . . . .", 24000.0)
   t.ok("another drum does not", apart(open, kick, 12400, 24000) > 0.001)
 }
 
