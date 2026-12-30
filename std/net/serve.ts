@@ -2095,8 +2095,8 @@ class ServeConns {
  * @param handle the program's answer to a request, run as its own task
  * @param stats where the server counts what it did, the caller's
  * @returns 0 once stopped; -22 (EINVAL), serving nothing, when `limits` holds
- * a `connections` or `inFlight` below 1, a negative `responseBytes` or a
- * control byte in `server`; or the negative error `pollCreate` or the wake
+ * a `connections` or `inFlight` below 1, a negative `responseBytes`, a
+ * control byte in `server` or a cap `Http1Config` refuses; or the negative error `pollCreate` or the wake
  * socket's `unixSocketPair` answered
  */
 export const serveOn = async (
@@ -2115,6 +2115,12 @@ export const serveOn = async (
     return H1_INVALID
   }
   const c: ServeConns = new ServeConns(limits, listener, router)
+  if (c.server.whyRefused().length > 0) {
+    if (c.loop >= 0) {
+      netClose(c.loop)
+    }
+    return H1_INVALID
+  }
   if (c.loop < 0) {
     return c.loop
   }

@@ -300,7 +300,7 @@ function ArenaServer.constructor(this: ArenaServer, fd1: i32, fd2: i32, slots: i
   pointer tls: size=40 writesThrough=true captured=true passedTo=nish.HttpServer.listenHttp1Tls#2
   pointer data: size=72 writesThrough=true captured=true
   pointer db: size=112 writesThrough=true captured=true
-  stackSites=5 stackLocals=2
+  stackSites=4 stackLocals=1
   local +0:11 router: Router (const)
   callee +0:20 new Router -> @nish.Router.constructor
   callee +1:5 Router.add -> @nish.Router.add
@@ -336,7 +336,7 @@ function ArenaServer.constructor(this: ArenaServer, fd1: i32, fd2: i32, slots: i
   local +55:11 staticLimits: StaticLimits (const)
   callee +58:18 new StaticFiles -> @nish.StaticFiles.constructor
 function ArenaServer.listenH2Tls(this: ArenaServer, fd: i32, tls: TlsServerConfig, slots: i32): void -> @ArenaServer.listenH2Tls [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd slots
   calls: nish.HttpServer.listenHttp2Tls nish_alloc_struct
@@ -380,12 +380,12 @@ function ArenaServer.turn(this: ArenaServer, key: Secret<u8[]> | null): boolean 
   callee +2:19 ArenaServer.waitMs -> @ArenaServer.waitMs
   callee +4:9 HttpServer.fired -> @nish.HttpServer.fired
   callee +7:12 HttpServer.ready -> @nish.HttpServer.ready
-  local +8:13 r: HttpServerRequest (const)
-  callee +8:36 HttpServer.take -> @nish.HttpServer.take
-  callee +10:9 ArenaServer.socket -> @ArenaServer.socket
-  callee +12:9 ArenaServer.answer -> @ArenaServer.answer
-  callee +16:5 ArenaDb.turn -> @ArenaDb.turn
-  callee +17:5 ArenaServer.release -> @ArenaServer.release
+  local +8:13 r: HttpServerRequest | null (const)
+  callee +8:43 HttpServer.take -> @nish.HttpServer.take
+  callee +13:9 ArenaServer.socket -> @ArenaServer.socket
+  callee +15:9 ArenaServer.answer -> @ArenaServer.answer
+  callee +19:5 ArenaDb.turn -> @ArenaDb.turn
+  callee +20:5 ArenaServer.release -> @ArenaServer.release
 function ArenaServer.release(this: ArenaServer, now: i64): void -> @ArenaServer.release [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -416,7 +416,7 @@ function ArenaServer.sendNumber(this: ArenaServer, r: HttpServerRequest, v: i64)
   local -1:14 k: i32 (let)
   callee +2:5 HttpServer.send -> @nish.HttpServer.send
 function ArenaServer.queryDecimal(this: ArenaServer, r: HttpServerRequest, name: string, fallback: i32): i64 -> @ArenaServer.queryDecimal [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServerRequest.query
   escaping: fallback name
   calls: arenaDecimal nish.HttpServerRequest.query
@@ -618,7 +618,7 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   escaping: at
-  calls: ArenaDb.constructor ArenaServer.constructor ArenaServer.listenH2Tls ArenaServer.listenH3 ArenaServer.turn arenaArg arenaChain arenaDataset arenaQuicConfig arenaRandom arenaSlotSplit arenaTlsConfig llvm.fptosi.sat.i32.f64 nish.HttpServer.watch nish.preforkArgs nish.preforkIndex nish.preforkListener nish.preforkWith nish.preforkWorkerCount nish.wipe$$Secret$arr.u8 nish.x509ParseRsaPrivateKey nish_alloc_struct nish_getenv nish_main$arrow0 nish_main$arrow1 nish_net_local_port nish_panic_overflow nish_parse_number nish_print nish_read_file nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_udp_bind portOf
+  calls: ArenaDb.constructor ArenaServer.constructor ArenaServer.listenH2Tls ArenaServer.listenH3 ArenaServer.turn arenaArg arenaChain arenaDataset arenaQuicConfig arenaRandom arenaSlotSplit arenaTlsConfig llvm.fptosi.sat.i32.f64 nish.HttpServer.watch nish.HttpServer.whyRefused nish.preforkArgs nish.preforkIndex nish.preforkListener nish.preforkWith nish.preforkWorkerCount nish.wipe$$Secret$arr.u8 nish.x509ParseRsaPrivateKey nish_alloc_struct nish_getenv nish_main$arrow0 nish_main$arrow1 nish_net_local_port nish_panic_overflow nish_parse_number nish_print nish_read_file nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_udp_bind portOf
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkArgs#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 arenaArg#0 nish.preforkIndex#0 nish.preforkWith#0 nish.preforkListener#0
   stackSites=1 stackLocals=1
   local +0:9 given: string[] (const)
@@ -690,11 +690,14 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   callee +118:30 arenaTlsConfig -> @arenaTlsConfig
   callee +121:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
   callee +123:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +124:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
-  callee +124:21 portOf -> @portOf
-  callee +124:33 portOf -> @portOf
-  callee +124:46 portOf -> @portOf
-  callee +124:61 portOf -> @portOf
-  callee +125:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +128:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +130:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +125:9 refused: string (const)
+  callee +125:27 HttpServer.whyRefused -> @nish.HttpServer.whyRefused
+  callee +129:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +133:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
+  callee +133:21 portOf -> @portOf
+  callee +133:33 portOf -> @portOf
+  callee +133:46 portOf -> @portOf
+  callee +133:61 portOf -> @portOf
+  callee +134:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +137:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +139:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8

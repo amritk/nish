@@ -284,8 +284,8 @@ where the server counts what it did, the caller's
 <scalar-field name="returns" type="Promise&lt;i32&gt;">
 
 0 once stopped; -22 (EINVAL), serving nothing, when `limits` holds
-a `connections` or `inFlight` below 1, a negative `responseBytes` or a
-control byte in `server`; or the negative error `pollCreate` or the wake
+a `connections` or `inFlight` below 1, a negative `responseBytes`, a
+control byte in `server` or a cap `Http1Config` refuses; or the negative error `pollCreate` or the wake
 socket's `unixSocketPair` answered
 
 </scalar-field>

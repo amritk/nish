@@ -1,1 +1,6 @@
-a one-millisecond timeout makes a server of 4 slots
+a one-millisecond timeout makes a server of 4 slots: []
+refused: Http2CleartextServer: prefaceTimeout is 0 ms; at least 1 is needed
+it has 0 slots, 0 busy
+accept answers H2C_POOL_FULL: true, 0 busy
+the client reads 0 bytes
+adopt answers H2C_POOL_FULL: true
