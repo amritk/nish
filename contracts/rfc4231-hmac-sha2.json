@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "ac3b1dbbff50558e3abdd39e34f5c406c4efe0f723aebbf7c2437c63fccce3cb"
+      "sha256": "637e0393685c3334e274b9a234379a4d2b2639acc09c48dc867df464b639636a"
     },
     {
       "id": "rfc2104",
@@ -79,7 +79,7 @@
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC also uses a secret key for calculation and verification of the message authentication values.",
-      "note": "neither RFC says how a tag is checked, and Section 5 of [RFC2104] lets an application send a truncated one. hmacSha256Verify takes the whole 32-byte tag alone: it answers false for any other, a shorter or a longer one included."
+      "note": "neither RFC says how a tag is checked, and Section 5 of [RFC2104] lets an application send a truncated one. The sentence quoted says only that the key serves to verify. That hmacSha256Verify takes the whole 32-byte tag alone, and answers false for any other, a shorter or a longer one included, is nish's reading of it and not a rule of either RFC. The row TC1-VERIFY cites Section 1 of RFC 4231 for its result because that section defines the HMAC-SHA-256 the tag must equal; it says nothing about verification."
     },
     {
       "id": "R-SHORT-KEY",
@@ -2093,17 +2093,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 115,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 116,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 117,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2123,17 +2123,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 125,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 126,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 127,
-      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2153,17 +2153,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 135,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 136,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 137,
-      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2353,17 +2353,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 637,
-      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 639,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 640,
-      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
     }
   ]
 }

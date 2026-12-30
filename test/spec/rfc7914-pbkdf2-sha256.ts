@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7b33a4146ae83bdc396f73524f236fc27442a733054103d4530c52641e98ba70
+// vector-contract-sha256: ee3c4bd07d21bd5a414036ec9634d17b8939c33d9e58305ec9a42ed31e8e3b71
 
 import { Suite } from "nish/testing";
 import { hmacSha256, pbkdf2HmacSha256 } from "nish/crypto/hmac";

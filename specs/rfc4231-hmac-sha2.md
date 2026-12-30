@@ -41,7 +41,9 @@ to exclude. The wiping of secret intermediates lies outside what a
 functional test can observe and is held by nish's own tests instead. The
 key blocks, hashed key, inner digest and hashers are wiped before return,
 held under -O2 by tests/wipes/crypto.js ("crypto_hmac crypto_hkdf: the wipes
-survive -O2"); the caller's own key array is recorded in
+survive -O2"). One part has no such check: hmacSha512 wipes its inner digest
+and both hashers in the source, and no root in that file reaches the method
+that does it, HmacSha512.tag. The caller's own key array is recorded in
 docs/security/crypto-k1.md (K1-7) and docs/security/secret.md.
 
 The time hmacSha256Verify takes is outside a functional test too: the rows
@@ -197,9 +199,12 @@ forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256(key, text
 {: #R-VERIFY gi="blockquote"}
 
 Note: neither RFC says how a tag is checked, and Section 5 of {{RFC2104}}
-lets an application send a truncated one. hmacSha256Verify takes the whole
-32-byte tag alone: it answers false for any other, a shorter or a longer one
-included.
+lets an application send a truncated one. The sentence quoted says only that
+the key serves to verify. That hmacSha256Verify takes the whole 32-byte tag
+alone, and answers false for any other, a shorter or a longer one included,
+is nish's reading of it and not a rule of either RFC. The row TC1-VERIFY cites
+Section 1 of RFC 4231 for its result because that section defines the
+HMAC-SHA-256 the tag must equal; it says nothing about verification.
 
 ~~~ ts-property
 // P-VERIFY-256 covers R-HMAC-SHA256, R-VERIFY — hmacSha256Verify accepts the tag hmacSha256 gives

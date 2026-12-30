@@ -23,17 +23,17 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 115,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 116,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 117,
-      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -158,7 +158,7 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 1346,
-      "reason": "Equivalent: done starts at 0 and only grows, so its lower bound never decides."
+      "reason": "Equivalent: done starts at 0 and only grows, so a lower bound of -1 passes exactly when a lower bound of 0 does. The contract kills the mutants that raise the bound."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -178,7 +178,7 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 1372,
-      "reason": "Equivalent: t is 32 bytes long, SHA256_SIZE, so the two bounds on j stop on the same byte, and done is never negative, so its lower bound never decides. The bound against dk.length does decide, and the contract kills its mutants."
+      "reason": "Equivalent: t is 32 bytes long, SHA256_SIZE, so the two bounds on j stop on the same byte, and done is never negative, so a lower bound of -1 passes exactly when a lower bound of 0 does. Raising that bound never finishes, and the contract kills the mutants of the bound against dk.length."
     },
     {
       "file": "std/crypto/hmac.ts",

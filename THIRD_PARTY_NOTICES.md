@@ -1252,6 +1252,12 @@ RFC 5321 from the IETF BibXML Service, kept unedited.
 `.refcache/reference.RFC.5322.xml` is the same: the `<reference>` element for
 RFC 5322 from the IETF BibXML Service, kept unedited.
 
+`.refcache/reference.RFC.2104.xml` is the same: the `<reference>` element for
+RFC 2104 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8018.xml` is the same: the `<reference>` element for
+RFC 8018 from the IETF BibXML Service, kept unedited.
+
 ## Public-domain algorithms
 
 These are named here so that nobody has to audit them again. They need no
