@@ -36,6 +36,22 @@ export const halves = (xs: f64[]): f64[] => {
   return out
 }
 
+/** Two- and four-byte elements, whose size is not the count of them. */
+export const doubled = (xs: u16[]): u16[] => {
+  const out: u16[] = []
+  for (const x of xs) {
+    out.push(toU16(toI32(x) ^ (toI32(x) << 1)))
+  }
+  return out
+}
+export const words = (xs: i32[]): i32[] => {
+  const out: i32[] = []
+  for (const x of xs) {
+    out.push(x ^ -1)
+  }
+  return out
+}
+
 /** A string or an array in either arm of a `Result`. */
 export const head = (xs: u8[], n: i32): Result<u8[], string> => {
   if (n < 0 || n > xs.length) {
@@ -49,6 +65,13 @@ export const head = (xs: u8[], n: i32): Result<u8[], string> => {
   }
   return Ok(out)
 }
+
+/** An array in the error arm. */
+export const reject = (xs: u8[], least: i32): Result<i32, u8[]> =>
+  xs.length < least ? Err(xs) : Ok(xs.length)
+
+/** Two eight-byte numbers, a `Result` held by pointer though neither arm needs a copy. */
+export const wide = (n: i32): Result<i64, f64> => (n < 0 ? Err(toF64(n) / 2) : Ok(toI64(n) << toI64(40)))
 
 /** A `Result` with no value in its success arm. */
 export const check = (text: string): Result<void, string> =>
@@ -76,7 +99,7 @@ export const fill = (xs: u8[], value: i32): void => {
   }
 }
 
-/** Numbers alone: this one's wrapper owns nothing and is what it was. */
+/** Numbers alone: this one's wrapper owns nothing. */
 export const twice = (n: i32): i32 => n ^ (n << 1)
 
 // Named as the shim names its own helpers, which must not be taken for these.

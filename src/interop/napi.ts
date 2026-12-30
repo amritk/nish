@@ -259,10 +259,10 @@ const napiScalarReader = (table: TypeTable, t: i32): ScalarReader | null => {
   }
 }
 
-/** `napi_get_value_int32(env, <value>, <dest>)`, plus the `&lossless` the bigint getters take. */
+/** `napi_get_value_int32(env, <value>, <dest>)`, plus the `&nish_lossless` the bigint getters take. */
 const napiScalarGet = (s: ScalarReader, value: string, dest: string): string => {
   if (s.lossless) {
-    return `${s.getter}(env, ${value}, ${dest}, &lossless)`
+    return `${s.getter}(env, ${value}, ${dest}, &nish_lossless)`
   }
   return `${s.getter}(env, ${value}, ${dest})`
 }
@@ -818,11 +818,28 @@ export class Plan {
 }
 
 /**
- * The C names of the parameters inside a wrapper, which has the work item's
- * fields and locals of its own beside them.
+ * The C names of the parameters inside a wrapper, where each one is a local. A
+ * local hides whatever has its name, so a parameter moves when that is
+ * something the wrapper needs, `callee` and the functions of N-API and of the
+ * runtime included. The other direction is the temporaries a reader makes,
+ * `a_hdr` for an array `a`: a parameter called `a_hdr` moves out of their way,
+ * and so does an `a` whose temporary would hide a `callee` called `a_hdr`.
  */
-const napiParamNames = (names: string[]): string[] =>
-  cNamesBeside(names, ["work", "deferred", "payload", "lossless"])
+const napiParamNames = (names: string[], callee: string): string[] => {
+  // The work item's fields, a local of the synchronous wrapper, and the C
+  // library functions that a wrapper calls while its parameters are in scope.
+  const beside = [callee, "work", "deferred", "payload", "malloc", "calloc", "free"]
+  for (const name of names) {
+    let clashes = name.startsWith("napi_") || name.startsWith("nish_") || callee.startsWith(`${name}_`)
+    for (const other of names) {
+      clashes = clashes || name.startsWith(`${other}_`)
+    }
+    if (clashes) {
+      beside.push(name)
+    }
+  }
+  return cNamesBeside(names, beside)
+}
 
 /** Whether the shim bridges `fn`, and so declares its C prototype. */
 export const napiBridges = (table: TypeTable, fn: ExternalFunction): boolean =>
@@ -927,19 +944,19 @@ const napiHeapCopy = (box: Boxer | null, value: string): string => {
     return value
   }
   if (box.kind === BOX_STRING) {
-    return `nish_shim_string_copy(${value})`
+    return `nish_napi_string_copy(${value})`
   }
   const view = box.view
-  return view === null ? value : `nish_shim_array_copy(${value}, ${view.elemSize})`
+  return view === null ? value : `nish_napi_array_copy(${value}, ${view.elemSize})`
 }
 
 /** What the work item holds for the argument read as `v`: its value, or the copy it owns. */
 const napiArgumentCopy = (r: Reader, v: string, i: i32): string => {
   if (r.kind === READ_STRING) {
-    return `nish_shim_string_own(env, argv[${i}])`
+    return `nish_napi_string_own(env, argv[${i}])`
   }
   const view = r.view
-  return view === null ? v : `nish_shim_array_copy(&${v}_hdr, ${view.elemSize})`
+  return view === null ? v : `nish_napi_array_copy(&${v}_hdr, ${view.elemSize})`
 }
 
 /** The C test for a result `execute` could not copy, or `""` when there is nothing to copy. */
@@ -987,16 +1004,19 @@ const napiMissingCopy = (box: Boxer): string => {
  * promise that settled either way and an environment that is going away. An
  * export with nothing to copy has no helper and frees its item as it stands.
  *
- * Everything this writes is named `nish_shim_`, and so are the helpers that make
- * copies: a wrapper is `nish_napi_<name>`, so an export called `array_copy`, or
- * one called `exec_query` beside `query`, would otherwise take one of the names.
+ * Everything written once for each export is named `nish_shim_<kind>_<name>`, the
+ * synchronous wrapper's `sync` included, and the helpers every export shares are
+ * `nish_napi_`. An export can have any name at all, `string_arg` or `array_copy`
+ * included, so the two prefixes are what keeps it from taking a helper's; the
+ * kind does the same for `exec_query` beside `query`.
  */
 const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
   const name = jsExportName(sig)
   const jsName = `${name}Async`
   const n = sig.paramNames.length
-  const params = napiParamNames(sig.paramNames)
+  const callee = cFunctionName(sig.name).ident
+  const params = napiParamNames(sig.paramNames, callee)
   const work = `nish_shim_work_${name}`
   const isVoid = table.kindOf(sig.returnType) === T_VOID
   const isResult = p.box.kind === BOX_RESULT
@@ -1043,15 +1063,15 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
     args.push(`nish_w->${params[i]}`)
     i = i + 1
   }
-  lines.push(`static void nish_shim_exec_${name}(napi_env env, void *data) {`)
+  lines.push(`static void nish_shim_exec_${name}(napi_env env, void *nish_data) {`)
   lines.push("  (void)env; /* N-API forbids reaching the JS engine here: this runs off the loop thread. */")
-  lines.push(`  ${work} *nish_w = (${work} *)data;`)
+  lines.push(`  ${work} *nish_w = (${work} *)nish_data;`)
   lines.push("  /* The arena is thread-local, so the mark and the release are")
   lines.push("   * both this worker's. A pool thread is reused, so the bracket is what")
   lines.push("   * keeps its arena flat across calls instead of growing for the process's")
   lines.push("   * whole life. */")
   lines.push("  uint64_t nish_mark = nish_arena_mark();")
-  const call = `${cFunctionName(sig.name).ident}(${args.join(", ")})`
+  const call = `${callee}(${args.join(", ")})`
   if (isUnpacked) {
     const ret = cType(table, sig.returnType, POS_RETURN, false)
     lines.push(`  ${ret}${spaceAfter(ret)}nish_r = ${call};`)
@@ -1067,8 +1087,8 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   lines.push("}")
   lines.push("")
 
-  lines.push(`static void nish_shim_done_${name}(napi_env env, napi_status status, void *data) {`)
-  lines.push(`  ${work} *nish_w = (${work} *)data;`)
+  lines.push(`static void nish_shim_done_${name}(napi_env env, napi_status status, void *nish_data) {`)
+  lines.push(`  ${work} *nish_w = (${work} *)nish_data;`)
   lines.push("  napi_value out;")
   if (isResult) {
     lines.push("  napi_value payload;")
@@ -1135,7 +1155,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
       i = i + 1
     }
     if (usesLossless) {
-      lines.push("  bool lossless;")
+      lines.push("  bool nish_lossless;")
     }
   }
   pushReaders(lines, p, params, jsName, FAIL_REJECT, p.runsGetter, false, table.json)
@@ -1186,12 +1206,13 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   const sig = p.fn.sig
   const name = jsExportName(sig)
   const n = sig.paramNames.length
-  const params = napiParamNames(sig.paramNames)
+  const callee = cFunctionName(sig.name).ident
+  const params = napiParamNames(sig.paramNames, callee)
   const scoped = p.scoped
   const isResult = p.box.kind === BOX_RESULT
   const mode = scoped ? FAIL_RELEASE : FAIL_THROW
   const lines: string[] = []
-  lines.push(`static napi_value nish_napi_${name}(napi_env env, napi_callback_info info) {`)
+  lines.push(`static napi_value nish_shim_sync_${name}(napi_env env, napi_callback_info info) {`)
   if (n === 0) {
     lines.push("  (void)info;")
   } else {
@@ -1220,7 +1241,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
       i = i + 1
     }
     if (usesLossless) {
-      lines.push("  bool lossless;")
+      lines.push("  bool nish_lossless;")
     }
   }
   const isSplit = scoped && p.runsGetter
@@ -1240,7 +1261,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
     args.push(params[i])
     i = i + 1
   }
-  const call = `${cFunctionName(sig.name).ident}(${args.join(", ")})`
+  const call = `${callee}(${args.join(", ")})`
   lines.push("  napi_value out;")
   if (table.kindOf(sig.returnType) === T_VOID) {
     lines.push(`  ${call};`)
@@ -1607,12 +1628,19 @@ export const generateNapiShim = (
   lines.push("}")
   lines.push("")
   if (needsAsync) {
-    lines.push("/* Settle a promise the call already committed to answering: reject it with a")
-    lines.push(" * TypeError rather than throwing, because the caller is holding it by then. */")
+    lines.push("/* Settle a promise the call already committed to answering: reject it rather than")
+    lines.push(" * throw, because the caller is holding it by then. JavaScript that threw while an")
+    lines.push(" * argument was read or a result was built left its exception pending, and leaving")
+    lines.push(" * it there would throw it a second time: the promise rejects with it, which is what")
+    lines.push(" * the synchronous wrapper throws. Anything else is a TypeError. */")
     lines.push("static void nish_napi_reject_at(napi_env env, napi_deferred deferred, const char *message) {")
+    lines.push("  bool pending = false;")
     lines.push("  napi_value text, error;")
-    lines.push("  if (napi_create_string_utf8(env, message, NAPI_AUTO_LENGTH, &text) == napi_ok &&")
-    lines.push("      napi_create_type_error(env, NULL, text, &error) == napi_ok)")
+    lines.push("  if (napi_is_exception_pending(env, &pending) == napi_ok && pending &&")
+    lines.push("      napi_get_and_clear_last_exception(env, &error) == napi_ok)")
+    lines.push("    napi_reject_deferred(env, deferred, error);")
+    lines.push("  else if (napi_create_string_utf8(env, message, NAPI_AUTO_LENGTH, &text) == napi_ok &&")
+    lines.push("           napi_create_type_error(env, NULL, text, &error) == napi_ok)")
     lines.push("    napi_reject_deferred(env, deferred, error);")
     lines.push("  else")
     lines.push("    /* The engine cannot even build the error. Settle it anyway: an unsettled")
@@ -1620,20 +1648,11 @@ export const generateNapiShim = (
     lines.push("    napi_reject_deferred(env, deferred, nish_napi_undefined(env));")
     lines.push("}")
     lines.push("")
-    lines.push("/* The same, as the failing `return` of a wrapper that has a promise to answer. A")
-    lines.push(" * getter that threw left its exception pending, and leaving it there would throw it")
-    lines.push(" * out of the call: the promise rejects with it, which is what the synchronous")
-    lines.push(" * wrapper throws. */")
+    lines.push("/* The same, as the failing `return` of a wrapper that has a promise to answer. */")
     lines.push(
       "static napi_value nish_napi_reject(napi_env env, napi_deferred deferred, napi_value promise, const char *message) {"
     )
-    lines.push("  bool pending = false;")
-    lines.push("  napi_value thrown;")
-    lines.push("  if (napi_is_exception_pending(env, &pending) == napi_ok && pending &&")
-    lines.push("      napi_get_and_clear_last_exception(env, &thrown) == napi_ok)")
-    lines.push("    napi_reject_deferred(env, deferred, thrown);")
-    lines.push("  else")
-    lines.push("    nish_napi_reject_at(env, deferred, message);")
+    lines.push("  nish_napi_reject_at(env, deferred, message);")
     lines.push("  return promise;")
     lines.push("}")
     lines.push("")
@@ -1642,7 +1661,7 @@ export const generateNapiShim = (
     lines.push("/* A JS string as a string in memory of its own, for a call that runs on another")
     lines.push(" * thread: `nish_napi_string_arg` without the arena, which is this thread's.")
     lines.push(" * NULL when it cannot be made. */")
-    lines.push("static nish_str *nish_shim_string_own(napi_env env, napi_value value) {")
+    lines.push("static nish_str *nish_napi_string_own(napi_env env, napi_value value) {")
     lines.push("  size_t len;")
     lines.push("  if (napi_get_value_string_utf8(env, value, NULL, 0, &len) != napi_ok) return NULL;")
     lines.push("  nish_str *s = (nish_str *)malloc(sizeof(uint64_t) + len + 1);")
@@ -1658,7 +1677,7 @@ export const generateNapiShim = (
   }
   if (needsStringCopy) {
     lines.push("/* A string out of the arena that is about to be released; NULL when it cannot be made. */")
-    lines.push("static nish_str *nish_shim_string_copy(const nish_str *from) {")
+    lines.push("static nish_str *nish_napi_string_copy(const nish_str *from) {")
     lines.push("  nish_str *s = (nish_str *)malloc(sizeof(uint64_t) + from->len + 1);")
     lines.push("  if (s == NULL) return NULL;")
     lines.push("  s->len = from->len;")
@@ -1672,7 +1691,7 @@ export const generateNapiShim = (
     lines.push("/* An array as one block, its elements straight after its header, so freeing the")
     lines.push(" * header frees both whatever the function did to `data`; NULL when it cannot be")
     lines.push(" * made. The header is 24 bytes, which leaves every element type aligned. */")
-    lines.push("static nish_array *nish_shim_array_copy(const nish_array *from, size_t elem_size) {")
+    lines.push("static nish_array *nish_napi_array_copy(const nish_array *from, size_t elem_size) {")
     lines.push("  nish_array *a = (nish_array *)malloc(sizeof *a + from->len * elem_size);")
     lines.push("  if (a == NULL) return NULL;")
     lines.push("  a->len = a->cap = from->len;")
@@ -1732,7 +1751,7 @@ export const generateNapiShim = (
   lines.push("} nish_napi_exports[] = {")
   for (const p of plans) {
     const js = jsExportName(p.fn.sig)
-    lines.push(`  {"${js}", nish_napi_${js}},`)
+    lines.push(`  {"${js}", nish_shim_sync_${js}},`)
   }
   for (const p of asyncPlans) {
     const js = jsExportName(p.fn.sig)

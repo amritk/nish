@@ -15,8 +15,13 @@ const REFERENCE_NOTE = [
   " * an arena pointer, which JavaScript is not. */",
 ].join("\n")
 
-/** The candidate's shim with the reference's note above the skipped exports. */
-const withReferenceNote = (text) => text.split(NOTE).join(REFERENCE_NOTE)
+/** The candidate's shim with the reference's note, wrapper names and local for a bigint. */
+const withReferenceNames = (text) =>
+  text
+    .split(NOTE)
+    .join(REFERENCE_NOTE)
+    .replaceAll("nish_shim_sync_", "nish_napi_")
+    .replace(/\bnish_lossless\b/g, "lossless")
 
 /** One declaration for each `[program, file]`. */
 const each = (why, files) => files.map(([program, file]) => ({ program, file, changelog, why }))
@@ -45,13 +50,13 @@ const reordered = [
 export const declared = [
   {
     changelog,
-    why: "the note above the skipped exports says a returned `Result` crosses whatever its width; putting the three lines back gives the reference's shim",
-    undo: withReferenceNote,
+    why: "a wrapper is named `nish_shim_sync_<export>`, apart from the shim's own helpers, its bigint local starts `nish_`, and the note above the skipped exports says a returned `Result` crosses whatever its width; putting those names and the note's three lines back gives the reference's shim",
+    undo: withReferenceNames,
   },
   {
     changelog,
     why: "the wrapper has a local named `payload`, so a parameter of that name is spelled `payload_` inside the shim and nowhere else",
-    undo: (text) => withReferenceNote(text).replace(/\bpayload_(_hdr|_took)?\b/g, "payload$1"),
+    undo: (text) => withReferenceNames(text).replace(/\bpayload_(_hdr|_took)?\b/g, "payload$1"),
   },
   ...each(
     "a function that returns a `Result` too wide for a register was listed as not bridged and now has a wrapper that returns the tagged object",

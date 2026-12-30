@@ -1831,14 +1831,14 @@ export const cliChecksSections = () => {
         : ""
       check(
         "add.napi.c registers `add` with type checks and a NAPI_MODULE_INIT",
-        shim.includes('{"add", nish_napi_add},') &&
+        shim.includes('{"add", nish_shim_sync_add},') &&
           shim.includes("type != napi_number") &&
           shim.includes("NAPI_MODULE_INIT()"),
         shim
       )
       check(
         "strings.napi.c bridges string functions (arena strings in, napi_create_string_utf8 out, released per call) and exposes nish_reset_arena",
-        stringsShim.includes('{"pick", nish_napi_pick},') &&
+        stringsShim.includes('{"pick", nish_shim_sync_pick},') &&
           stringsShim.includes("nish_napi_string_arg(env, argv[1])") &&
           stringsShim.includes("napi_create_string_utf8(env, result->data, result->len, &out)") &&
           stringsShim.includes("uint64_t mark = nish_arena_mark();") &&
@@ -2123,9 +2123,9 @@ export const cliChecksSections = () => {
       const genFnShim = genFnText("napi.c")
       check(
         "interop_generic_fn.napi.c exports and wraps each instantiation under its C name",
-        genFnJsNames.every((name) => genFnShim.includes(`{"${name}", nish_napi_${name}},`)) &&
-          genFnShim.includes('{"nish_gen_identity_str", nish_napi_nish_gen_identity_str},') &&
-          !/nish_napi_[A-Za-z0-9_]*[$.]/.test(genFnShim),
+        genFnJsNames.every((name) => genFnShim.includes(`{"${name}", nish_shim_sync_${name}},`)) &&
+          genFnShim.includes('{"nish_gen_identity_str", nish_shim_sync_nish_gen_identity_str},') &&
+          !/nish_shim_[A-Za-z0-9_]*[$.]/.test(genFnShim),
         genFnShim
       )
       if (genFn.status === 0 && !hasNodeHeaders) {
@@ -2273,8 +2273,8 @@ export const cliChecksSections = () => {
           "Holder.pick<i32>(this: Holder, a: number, b: number): number  -- not exported to JS"
         ) &&
           ![...genMethodDts.matchAll(/^ {2}([^\s/*(]+)\(/gm)].some((m) => /[$.]/.test(m[1])) &&
-          !/nish_napi_[A-Za-z0-9_]*[$.]/.test(genMethodShim) &&
-          !genMethodShim.includes("nish_napi_nish_gen_Holder"),
+          !/nish_shim_[A-Za-z0-9_]*[$.]/.test(genMethodShim) &&
+          !genMethodShim.includes("nish_shim_sync_nish_gen_Holder"),
         genMethodDts + genMethodShim
       )
       if (genMethodDts.length > 0) {
@@ -2467,7 +2467,7 @@ export const cliChecksSections = () => {
         : ""
       check(
         "interop-async.napi.c registers spinAsync/digestAsync beside the synchronous exports and queues them on libuv",
-        shimAsync.includes('{"spin", nish_napi_spin},') &&
+        shimAsync.includes('{"spin", nish_shim_sync_spin},') &&
           shimAsync.includes('{"spinAsync", nish_shim_async_spin},') &&
           shimAsync.includes('{"digestAsync", nish_shim_async_digest},') &&
           // A `void` result is the shape whose work item has no `result` field and
@@ -2484,7 +2484,7 @@ export const cliChecksSections = () => {
       )
       check(
         "the exec callback brackets the call with the worker's own arena mark/release and never touches env",
-        shimAsync.includes("static void nish_shim_exec_spin(napi_env env, void *data) {") &&
+        shimAsync.includes("static void nish_shim_exec_spin(napi_env env, void *nish_data) {") &&
           shimAsync.includes("(void)env; /* N-API forbids reaching the JS engine here") &&
           shimAsync.includes("uint64_t nish_mark = nish_arena_mark();") &&
           shimAsync.includes("nish_arena_release(nish_mark);"),
@@ -2504,13 +2504,13 @@ export const cliChecksSections = () => {
         "a string result and an array argument have an asynchronous twin, and a copy to cross with",
         shimAsync.includes('{"labelAsync", nish_shim_async_label},') &&
           shimAsync.includes('{"totalAsync", nish_shim_async_total},') &&
-          shimAsync.includes("nish_shim_array_copy(&") &&
-          shimAsync.includes("nish_shim_string_copy(") &&
+          shimAsync.includes("nish_napi_array_copy(&") &&
+          shimAsync.includes("nish_napi_string_copy(") &&
           !shimAsync.includes("-- no `"),
         shimAsync
       )
-      // The copy costs a scalar call nothing: `spinAsync` is, to the byte, the text it was
-      // before an array or a string could cross.
+      // The copy costs a scalar call nothing: `spinAsync` is the text it was before an
+      // array or a string could cross, apart from the names of the wrapper's own locals.
       const spinAsyncStart = shimAsync.indexOf(
         "/* tests/self/interop-async.ts: spin(rounds: number): number -- asynchronously"
       )
@@ -2519,7 +2519,7 @@ export const cliChecksSections = () => {
         shimAsync.indexOf("/* tests/self/interop-async.ts: digest(", spinAsyncStart)
       )
       check(
-        "a scalar export's asynchronous twin is byte-identical to the one written before strings and arrays crossed",
+        "a scalar export's asynchronous twin is the same text, apart from the names, as before strings and arrays crossed",
         spinAsyncText === fs.readFileSync(path.join(linkDir, "napi_async_bytes/spin.napi.c"), "utf8"),
         spinAsyncText
       )
@@ -3068,8 +3068,8 @@ export const main = (): i32 => {
           "static napi_status nish_napi_result(napi_env env, bool ok, napi_value payload, napi_value *out)"
         ) &&
           resShim.includes('napi_set_named_property(env, obj, ok ? "value" : "error", payload)') &&
-          resShim.includes('{"half", nish_napi_half},') &&
-          resShim.includes('{"describe", nish_napi_describe},') &&
+          resShim.includes('{"half", nish_shim_sync_half},') &&
+          resShim.includes('{"describe", nish_shim_sync_describe},') &&
           resShim.includes('napi_get_named_property(env, argv[0], r_flag ? "value" : "error", &r_arm)') &&
           resShim.includes(
             "openFile(path: string): Result<number, IoError> -- not bridged: it returns Result<number, IoError>"
@@ -3194,7 +3194,7 @@ export const main = (): i32 => {
           widthsShim.includes("uint16_t x = (uint16_t)x_raw;") &&
           // u32 needs no temporary: the getter already writes its type.
           widthsShim.includes("uint32_t x;\n  if (napi_typeof(env, argv[0], &type)") &&
-          widthsShim.includes("napi_get_value_bigint_uint64(env, argv[0], &x, &lossless)") &&
+          widthsShim.includes("napi_get_value_bigint_uint64(env, argv[0], &x, &nish_lossless)") &&
           widthsShim.includes("float x = nish_napi_f32(x_raw);") &&
           widthsShim.includes("static float nish_napi_f32(double value) {") &&
           // The boxers: unsigned goes back through napi_create_uint32, f32 as a double.
@@ -4232,22 +4232,75 @@ export const main = (): i32 => {
         skip(
           `Node headers not found (${path.join(nodeInclude, "node_api.h")}): napi_async_bytes addon build skipped`
         )
-      } else if (emitted.status === 0 && has("clang")) {
-        const strict = spawnSync("clang", [
-          "-std=c11",
-          "-Wall",
-          "-Wextra",
-          "-Werror",
-          "-DNISH_THREADS=1",
-          `-I${path.join(root, "runtime")}`,
-          `-I${nodeInclude}`,
-          "-fsyntax-only",
-          bytesFile("shim.c"),
-        ])
+      } else if (!has("clang")) {
+        skip("clang not found: napi_async_bytes addon build skipped")
+      } else if (emitted.status === 0) {
+        const syntaxOf = (file) =>
+          spawnSync(
+            "clang",
+            [
+              ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-DNISH_THREADS=1", "-fsyntax-only"],
+              ...[`-I${path.join(root, "runtime")}`, `-I${nodeInclude}`, file],
+            ],
+            { timeout: 60_000 }
+          )
+        const strict = syntaxOf(bytesFile("shim.c"))
         check(
           "napi_async_bytes: the shim compiles under -std=c11 -Wall -Wextra -Werror",
           strict.status === 0,
           String(strict.stderr)
+        )
+        // A local of a wrapper hides the function it calls when the two share a name, and a
+        // `static` helper takes the name of a wrapper: each is a shim clang refuses. The names
+        // come from the generator and the header, so a helper added there is tried here.
+        const generator = fs.readFileSync(path.join(root, "src/interop/napi.ts"), "utf8")
+        const perExport = [...generator.matchAll(/nish_(?:napi|shim)_\w*\$\{/g)].map((m) => m[0])
+        const header = fs.readFileSync(path.join(root, "runtime/nish.h"), "utf8")
+        const helpers = new Set(
+          [...`${generator}${header}`.matchAll(/nish_(?:napi|shim)_(\w*[a-z0-9])\b/g)].map((m) => m[1])
+        )
+        // Nish has no way to declare a function called `undefined`.
+        helpers.delete("undefined")
+        const words = (
+          "work deferred payload malloc calloc free memcpy data status lossless env info argc argv type " +
+          "out result mark napi_ok napi_number napi_typeof napi_value nish_w nish_r nish_data nish_mark " +
+          "nish_name nish_flag nish_promise nish_deferred nish_lossless nish_alloc_struct nish_str_new NULL " +
+          "s_raw s_len xs_hdr xs_raw xs_took r_ok r_arm r_flag r_value_raw r_error_raw"
+        ).split(" ")
+        const collisions = [
+          // Every helper the shim can write is written, so each has something to collide with.
+          "export const everyKind = (s: string, xs: u8[], f: f32, r: Result<f32, i32>, d: integer<1, 7>): " +
+            "Result<string, u8[]> => (r.ok && f > r.value && d > 1 ? Ok(s) : Err(xs))",
+          "export const bytesBack = (xs: u8[]): u8[] => xs",
+          "export const stringBack = (s: string): string => s",
+          ...[...helpers, "data", "lossless", "a_hdr"].map(
+            (name) => `export const ${name} = (n: i32): i32 => n`
+          ),
+          ...words.map(
+            (name, i) =>
+              `export const taken${i} = (${name}: i32, s: string, xs: u8[], n: i64, r: Result<f32, i32>): ` +
+              `Result<i64, string> => (r.ok && ${name} > xs.length ? Ok(n) : Err(s))`
+          ),
+          // The name of the function itself, and the temporary that would hide it.
+          "export const own = (own: i32, s: string): i32 => own ^ s.length",
+          "export const b_hdr = (b: i32[]): i32 => b.length",
+        ]
+        fs.writeFileSync(bytesFile("collide.ts"), `${collisions.join("\n")}\n`)
+        const clashing = ["--emit-napi", "--emit-napi-async"].map((flag) => {
+          const shim = bytesFile(`collide${flag}.c`)
+          const compiled = spawnNish(
+            [bytesFile("collide.ts"), "-o", bytesFile("collide.ll"), "--threads", flag, shim],
+            { cwd: root, encoding: "utf8" }
+          )
+          return compiled.status === 0 ? syntaxOf(shim) : compiled
+        })
+        check(
+          "no export or parameter name collides with the shim's own",
+          helpers.size > 15 &&
+            perExport.length > 0 &&
+            perExport.every((name) => /^nish_shim_[a-z]+_\$\{$/.test(name)) &&
+            clashing.every((r) => r.status === 0),
+          `${perExport.join(" ")}\n${clashing.map((r) => String(r.stderr)).join("\n")}`
         )
         fs.copyFileSync(path.join(bytesCase, "probe.c"), bytesFile("probe.c"))
         const built = spawnSync(
@@ -4263,7 +4316,7 @@ export const main = (): i32 => {
             "napi",
             "--threads",
           ],
-          { cwd: root }
+          { cwd: root, timeout: 300_000 }
         )
         check("napi_async_bytes: the napi profile builds the addon", built.status === 0, String(built.stderr))
         // A promise nothing settles leaves Node with nothing to wait for, and a deadlock

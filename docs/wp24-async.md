@@ -164,7 +164,10 @@ and the Nish function is unchanged. Decisions:
   record is [security/napi.md](https://github.com/amritk/nish/blob/main/docs/security/napi.md).
 - **`<name>Async` rejects and never throws**: it rejects with the kind of error
   the synchronous call throws: a `TypeError` for an argument of the wrong type,
-  a `RangeError` for one out of range.
+  a `RangeError` for one out of range. It has rejections of its own as well,
+  each a `TypeError`: `out of memory`, `cannot copy the arguments`,
+  `cannot create the async work`, `cannot queue the async work` and
+  `the call did not run`, when Node cancelled it.
 - **Measured** with `examples/node-addon-async.mjs` and a 5 ms ticker (§11c):
 
   | | call | worst loop stall | ticks during the call |

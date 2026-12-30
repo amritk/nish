@@ -19,14 +19,22 @@ if (isMainThread) {
       (value) => ({ "=": value instanceof Object && "length" in value ? [...value] : value }),
       (err) => ({ "!": err.message })
     )
-  /** A `Result` object with its typed array spelled as a plain one. */
-  const plain = (r) => (r.value instanceof Uint8Array ? { ...r, value: [...r.value] } : r)
+  /** A `Result` object with its typed array spelled as a plain one, and a bigint as text. */
+  const plain = (r) =>
+    Object.fromEntries(
+      Object.entries(r).map(([key, x]) => [
+        key,
+        x instanceof Uint8Array ? [...x] : typeof x === "bigint" ? `${x}n` : x,
+      ])
+    )
+  /** JSON, with a bigint as text because JSON has none. */
+  const spell = (value) => JSON.stringify(value, (_, x) => (typeof x === "bigint" ? `${x}n` : x))
 
   // The answer of each shape, beside its synchronous twin's.
   const agree = async (name, ...args) => {
     const sync = addon[name](...args)
     const promised = addon[`${name}Async`](...args)
-    const same = JSON.stringify(await promised) === JSON.stringify(sync)
+    const same = spell(await promised) === spell(sync)
     say(`${name}(${args.map((a) => JSON.stringify(a)).join(",")}) agrees`, same)
     return promised
   }
@@ -42,8 +50,14 @@ if (isMainThread) {
   await agree("echo", "a\0b")
   await agree("describe", "w", bytes(1, 2, 3), 7)
   await agree("halves", Float64Array.from([1, 3]))
+  say("doubled", [...(await agree("doubled", Uint16Array.from([1, 300])))])
+  say("words", [...(await agree("words", Int32Array.from([0, 70000])))])
   say("head ok", plain(await agree("head", bytes(7, 8, 9), 2)))
   say("head error", await agree("head", bytes(), 1))
+  say("reject ok", plain(await agree("reject", bytes(1, 2), 1)))
+  say("reject error", plain(await agree("reject", bytes(1, 2), 3)))
+  say("wide ok", plain(await agree("wide", 3)))
+  say("wide error", plain(await agree("wide", -3)))
   say("check ok", Object.keys(await agree("check", "x")))
   say("check error", await agree("check", ""))
   say("count ok", await agree("count", bytes(1, 2), 1))
@@ -57,7 +71,8 @@ if (isMainThread) {
     await agree(`${step}_reverse`, 1)
   }
   const large = new Uint8Array(1 << 20).fill(3)
-  say("a megabyte each way", (await addon.sameAsync(large)).every((x) => x === 3))
+  const back = await addon.sameAsync(large)
+  say("a megabyte each way", back.length === large.length && back.every((x) => x === 3))
   const borrowed = bytes(1, 2)
   await addon.fillAsync(borrowed, 9)
   const untouched = [...borrowed]
@@ -86,6 +101,19 @@ if (isMainThread) {
   say("a getter that detaches, sync", addon.pick(lentSync, "t", detacher(lentSync)))
   const lentAsync = bytes(1, 2, 4)
   say("a getter that detaches, async", await settle(addon.pickAsync(lentAsync, "t", detacher(lentAsync))))
+
+  // A getter can also take the arena back to its start and allocate from there. A
+  // string or a mark the synchronous wrapper took before it ran would be over
+  // memory that is by then something else's.
+  const rewinder = {
+    get ok() {
+      addon.nish_reset_arena()
+      addon.shout("x".repeat(64))
+      return true
+    },
+    value: 5,
+  }
+  say("a getter that resets the arena", addon.pick(bytes(1, 2), "a string of its own", rewinder))
 
   // A bad argument rejects, after a good one as well as alone.
   say("a number for bytes", await settle(addon.reverseAsync(1)))
@@ -120,6 +148,22 @@ if (isMainThread) {
     const settled = "=" in call ? await settle(call["="]) : "threw"
     say(`${what} for a Result`, [settled, JSON.stringify(settled) === JSON.stringify(sync)])
   }
+
+  // Building a `Result` object runs JavaScript too, when something has put a
+  // setter where the object inherits from. What it throws belongs to the promise.
+  Object.defineProperty(Object.prototype, "value", {
+    configurable: true,
+    set: () => {
+      throw new Error("the value setter")
+    },
+  })
+  const boxedSync = thrown(() => addon.head(bytes(1), 1))
+  const boxedAsync = await addon.headAsync(bytes(1), 1).then(
+    () => "resolved",
+    (err) => err.message
+  )
+  delete Object.prototype.value
+  say("a throwing setter while the result is built", [boxedAsync, boxedAsync === boxedSync["!"]])
   say("live after settling", addon.live())
 
   // Each allocation of a call fails in turn: the item, each argument, the result.
@@ -158,8 +202,9 @@ if (isMainThread) {
 
   // A worker torn down with calls queued and running.
   const worker = new Worker(new URL(import.meta.url), { workerData: file })
-  await new Promise((resolve) => worker.once("message", resolve))
+  const inFlight = await new Promise((resolve) => worker.once("message", resolve))
   await worker.terminate()
+  say("the worker had calls in flight", inFlight > 0)
   say("live after a terminated worker", addon.live())
 } else {
   const input = new Uint8Array(1 << 20)

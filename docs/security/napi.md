@@ -6,7 +6,8 @@ exported function and hand its answer back. It says which thread owns each
 buffer, what frees it on each path, and the test that pins each property. It
 was written when strings and typed arrays began to cross `<name>Async` by a
 copy (WP97 S3), against `main` at `4006a420a`, and cites functions rather than
-lines. The `nish_napi_*` and `nish_shim_*` names are those of the generated C.
+lines. In the generated C, a helper every export shares is `nish_napi_*`, and what is
+written once for each export is `nish_shim_<kind>_<name>`.
 
 **Result.** No JavaScript value reaches the exported function without its type
 being checked. An asynchronous call owns everything it uses: it works on
@@ -28,7 +29,7 @@ made rejects the promise. Four Low findings are recorded:
 
 | File | Functions |
 | --- | --- |
-| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_shim_string_own`, `nish_shim_string_copy`, `nish_shim_array_copy`, `nish_napi_reject`, `nish_napi_reject_at`, `nish_napi_range_reject`, and the `nish_shim_*_<name>` of each asynchronous export |
+| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_napi_string_own`, `nish_napi_string_copy`, `nish_napi_array_copy`, `nish_napi_reject`, `nish_napi_reject_at`, `nish_napi_range_reject`, and the `nish_shim_*_<name>` of each export |
 
 Out of scope:
 
@@ -75,9 +76,9 @@ both even if the function replaced `data` by pushing.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | NAPI-1 | Low | `src/interop/napi.ts` (`napiWrapper`, `napiAsyncWrapper`) | A `Result` argument is an object, and reading `ok`, `value` or `error` runs its getters. The wrapper read arguments in order, so a getter on a later argument ran after an earlier typed array was borrowed. A getter that transferred the array's buffer left the function a pointer and a length for memory the array no longer held. `pick(xs, "t", trap)` answered `t:7:5`, seven elements read from the detached buffer. | **Fixed.** Both wrappers read every `Result` argument before they borrow an array. The same call now answers `t:0:5`: the array is empty by the time it is borrowed. The lines "a getter that detaches, sync" and "a getter that detaches, async" of `tests/link/napi_async_bytes/drive.expected` fail with the old order. |
-| NAPI-2 | Low | `src/interop/napi.ts` (`nish_shim_drop_<name>`) | The copies of an asynchronous call are freed without being overwritten, so a password or key passed as an argument, or returned, stays in freed memory until it is reused. | **Accepted.** The JavaScript string or typed array it was copied from is not wiped either, so wiping the copy would not remove the secret from the process. |
+| NAPI-2 | Low | `src/interop/napi.ts` (`nish_shim_drop_<name>`) | The copies of an asynchronous call are freed without being overwritten, so a password or key passed as an argument, or returned, stays in freed memory until it is reused. | **Accepted.** JavaScript cannot wipe a string, so for a string the copy is one more of a secret that already stays. A typed array is different: a caller can overwrite its own with `fill(0)`, and the freed copy still holds the secret. An addon that takes a key passes it to the synchronous export, which borrows the array and makes no copy, and wipes the array afterwards. |
 | NAPI-3 | Low | `src/interop/napi.ts` (`napiAsyncWrapper`) | Each call copies its arguments when it is made and holds them until it settles. libuv runs four calls at a time by default and queues the rest, so a program that calls faster than the pool finishes holds memory for every waiting call. | **Accepted.** The shim cannot know what the right bound is. A server bounds the requests it has in flight, as it does for any other asynchronous work. |
-| NAPI-4 | Low | `src/interop/napi.ts` (`nish_napi_reject`) | Reading `ok`, `value` or `error` of `undefined`, `null` or an object whose getter throws leaves an exception pending in Node. The wrapper then rejected its promise with the exception still pending, so Node threw it out of the call. A caller that only handles the promise's rejection did not catch it, and an uncaught exception ends the process. | **Fixed.** `nish_napi_reject` takes the pending exception and rejects with it, the value the synchronous wrapper throws. The five "for a Result" lines of `drive.expected` read `threw` without the fix. |
+| NAPI-4 | Low | `src/interop/napi.ts` (`nish_napi_reject_at`) | Reading `ok`, `value` or `error` of `undefined`, `null` or an object whose getter throws leaves an exception pending in Node. The wrapper then rejected its promise with the exception still pending, so Node threw it out of the call. A caller that only handles the promise's rejection did not catch it, and an uncaught exception ends the process. Building a `Result` object can run a setter that throws, inherited from `Object.prototype`, and left its exception pending the same way. | **Fixed.** `nish_napi_reject_at`, which every rejection goes through, takes the pending exception and rejects with it, the value the synchronous wrapper throws. The five "for a Result" lines of `drive.expected` read `threw` without the fix, and "a throwing setter while the result is built" fails without it. |
 
 ## Properties verified
 
@@ -115,8 +116,22 @@ their own answer ("64 at once").
 **A wrong argument rejects and names itself**, also when an earlier argument
 was right ("bad after good").
 
-**A scalar call is unchanged by the copies** ("a scalar export's asynchronous
-twin is byte-identical to the one written before strings and arrays crossed").
+**A scalar call is unchanged by the copies.** Its twin is the text it was
+before they existed, apart from the names of the wrapper's own variables ("a
+scalar export's asynchronous twin is the same text, apart from the names, as
+before strings and arrays crossed").
+
+**An argument is read after every getter has run.** A getter can reset the
+addon's arena, so the synchronous wrapper takes its mark, and copies its
+strings, after the last one ("a getter that resets the arena").
+
+**A name shared with the shim is a build error or renamed, never another
+call.** The generated C keeps its own names apart from the module's by prefix,
+and a parameter that would hide a name a wrapper uses is renamed. One check
+compiles both shims of a module with an export for each helper of the generated
+C and a parameter for each of the names a wrapper needs ("no export or parameter
+name collides with the shim's own"). A parameter named after a C type, such as
+`int32_t`, is not renamed: clang refuses that shim, so no addon is built.
 
 A typed array over shared memory can be written by another thread while it is
 copied. The copy may then mix old and new bytes. Its length was read once, so
@@ -124,8 +139,9 @@ the copy stays inside both buffers. This was read in the code, not tested.
 
 ## Tests
 
-`a scalar export's asynchronous twin is byte-identical to the one written
+`a scalar export's asynchronous twin is the same text, apart from the names, as
 before strings and arrays crossed`;
+`no export or parameter name collides with the shim's own`;
 `a string result and an array argument have an asynchronous twin, and a copy to
 cross with`;
 `napi_async_bytes: every export has an asynchronous twin`;

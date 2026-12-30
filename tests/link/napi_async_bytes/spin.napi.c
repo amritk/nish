@@ -6,9 +6,9 @@ typedef struct {
   int32_t result;
 } nish_shim_work_spin;
 
-static void nish_shim_exec_spin(napi_env env, void *data) {
+static void nish_shim_exec_spin(napi_env env, void *nish_data) {
   (void)env; /* N-API forbids reaching the JS engine here: this runs off the loop thread. */
-  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)data;
+  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)nish_data;
   /* The arena is thread-local, so the mark and the release are
    * both this worker's. A pool thread is reused, so the bracket is what
    * keeps its arena flat across calls instead of growing for the process's
@@ -18,8 +18,8 @@ static void nish_shim_exec_spin(napi_env env, void *data) {
   nish_arena_release(nish_mark);
 }
 
-static void nish_shim_done_spin(napi_env env, napi_status status, void *data) {
-  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)data;
+static void nish_shim_done_spin(napi_env env, napi_status status, void *nish_data) {
+  nish_shim_work_spin *nish_w = (nish_shim_work_spin *)nish_data;
   napi_value out;
   if (status != napi_ok)
     nish_napi_reject_at(env, nish_w->deferred, "spinAsync: the call did not run");
