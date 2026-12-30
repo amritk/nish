@@ -675,6 +675,43 @@ each `{"format": "<name>"}`, are not kept. The pack ships in no package:
 Test cases from JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite-format/LICENSE-json-schema-test-suite.
 ```
 
+### `tests/json-schema-ajv/LICENSE-openapi`
+
+The [OpenAPI Specification](https://github.com/OAI/OpenAPI-Specification),
+Copyright The Linux Foundation, under the Apache License 2.0. The licence text is
+upstream's `LICENSE`, verbatim. Six files of its `schemas/`, and 32 documents of
+its `examples/` and `tests/v3.1/`, at commit `69d8b79` (tag 3.1.1), are packed
+into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from the OpenAPI Specification (https://github.com/OAI/OpenAPI-Specification). Copyright The Linux Foundation. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-openapi. Modified: see below.
+```
+
+### `tests/json-schema-ajv/LICENSE-asyncapi`
+
+The [AsyncAPI JSON Schemas](https://github.com/asyncapi/spec-json-schemas) and
+the examples of the [AsyncAPI specification](https://github.com/asyncapi/spec),
+Copyright 2016-2025 AsyncAPI Initiative and The Linux Foundation, under the
+Apache License 2.0. The licence text is upstream's `LICENSE`, verbatim, and the
+two upstream `NOTICE` files are beside it as `NOTICE-asyncapi` and
+`NOTICE-asyncapi-spec`. The examples of 2.0.0 come with the licence file of that
+version, `LICENSE-asyncapi-2-0-0`, which is the same licence, Copyright 2017 API
+Changelog Ltd. and 2017-2019 Fran Méndez. The eight schemas, at commit `e609fc2`,
+and 45 documents, at commits `b21cf1d` (2.0.0), `1824379` (2.6.0) and `d78dcea`
+(3.0.0), are packed into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+Upstream puts a copy of the draft-07 meta-schema in each schema, which is under
+the BSD-3-Clause licence in `tests/json-schema-suite/LICENSE-json-schema-spec`.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from AsyncAPI (https://github.com/asyncapi/spec-json-schemas, https://github.com/asyncapi/spec). Copyright 2016-2025 AsyncAPI Initiative, The Linux Foundation, 2017 API Changelog Ltd. and 2017-2019 Fran Méndez. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-asyncapi. Modified: see below.
+```
+
 ### `tests/schema-corpus/documents/changesets/LICENSE`
 
 [`@changesets/config`](https://github.com/changesets/changesets), Copyright (c)
@@ -982,6 +1019,10 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/json-schema-suite/remotes.txt` | JSON-Schema-Test-Suite `remotes/` at `89e83a7`: the 61 documents the groups refer to, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite/metaschemas.txt` | `json-schema.org`: the 19 meta-schemas of draft-04 to 2020-12, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | BSD-3-Clause | `tests/json-schema-suite/LICENSE-json-schema-spec` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (commit `89e83a74014617ffbe79a56d83d14d054cd11417`): all 884 cases of 20 files of `tests/draft2020-12/optional/format/`, packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-ajv/metaschemas-openapi.txt` | OpenAPI-Specification `schemas/` at `69d8b79`: the schemas of 2.0 and 3.0, and the four of 3.1, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/documents-openapi.txt` | OpenAPI-Specification `examples/` and `tests/v3.1/` at `69d8b79`: 32 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/metaschemas-asyncapi.txt` | asyncapi/spec-json-schemas `schemas/` at `e609fc2`: the schemas of 2.0.0 to 2.6.0 and of 3.0.0, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
+| `tests/json-schema-ajv/documents-asyncapi.txt` | asyncapi/spec `examples/` at `b21cf1d`, `1824379` and `d78dcea`: 45 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/metadata-types/schema.json` | `datamodel-code-generator` 0.116.0, `tests/data/generation_platform/binding/metadata-types.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/metadata-types/LICENSE` |
@@ -1051,6 +1092,9 @@ against, so a modified copy is caught.
 
 `rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
+
+`rfcs/rfc8448.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8448.txt>, notices intact.
 
 `rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
@@ -1143,6 +1187,7 @@ against, so a modified copy is caught.
 | 5322 | Internet Message Format | IETF | © The IETF Trust (2008) |
 | 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
 | 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
+| 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1209,6 +1254,9 @@ please reproduce this note if possible. All five were published before the IETF
 Trust's Legal Provisions, RFC 1123 with no copyright notice, so their excerpts
 rely on §3.c.iii alone.
 
+Portions of the TLS 1.3 key schedule contract, spec and test are likewise
+derived from IETF RFC 8448; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1257,6 +1305,9 @@ RFC 2104 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.8018.xml` is the same: the `<reference>` element for
 RFC 8018 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
+RFC 8448 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

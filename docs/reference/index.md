@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 74 modules.
+Drawing into a frame of pixels and making short sounds: 75 modules.
 
 </scalar-card>
 
@@ -238,6 +238,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/sound/mixer`](sound/mixer.md) | Sounds placed in a world, and heard by two ears in it. |
 | [`nish/sound/music`](sound/music.md) | Music written in code, in layers that come and go as the game changes. |
 | [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
+| [`nish/sound/room`](sound/room.md) | What the surroundings do to a sound: the echoes of the nearest surfaces, and the tail the room leaves behind it. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/atlas`](ui/atlas.md) | The glyphs of one font at one size, drawn once and kept side by side in one bitmap. |

@@ -1,0 +1,6 @@
+the defaults make a server of 4 slots: []
+a cap set later reaches no connection: []
+refused: Http1Config.chunkSize: 0 is outside 1 to 1073741824
+accept answers TLS_TCP_POOL_FULL: true, 0 busy
+the client reads 7 bytes: record type 21, alert 1 0
+the other server takes a client: slot 0, []

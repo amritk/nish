@@ -72,8 +72,9 @@
     "sound-foley": { "n": 60, "instructions": 800945799, "commit": "9488c425", "valgrind": "valgrind-3.22.0" },
     "sound-guns": { "n": 9, "instructions": 639889098, "commit": "0d969b60b", "valgrind": "valgrind-3.22.0" },
     "sound-parts": { "n": 2000, "instructions": 193026169, "commit": "eb24601aa", "valgrind": "valgrind-3.22.0" },
-    "sound-mixer": { "n": 200, "instructions": 153707310, "commit": "f9da3f88a", "valgrind": "valgrind-3.22.0" },
-    "sound-music": { "n": 1500, "instructions": 517106782, "commit": "44f3d2ab4", "valgrind": "valgrind-3.22.0" },
+    "sound-mixer": { "n": 200, "instructions": 154942591, "commit": "f262a84e", "valgrind": "valgrind-3.22.0" },
+    "sound-room": { "n": 200, "instructions": 189073372, "commit": "700b2cd94", "valgrind": "valgrind-3.22.0" },
+    "sound-music": { "n": 1500, "instructions": 521179093, "commit": "5cd1eff10", "valgrind": "valgrind-3.22.0" },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-format": { "n": 180, "instructions": 137379898, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-parse": { "n": 150, "instructions": 144466814, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
@@ -163,6 +164,8 @@
     { "row": "std-ui-layout", "from": 96206699, "to": 96474406, "why": "Layout.snap adds the shift of a node to its place, which is what a scroll container moves its child by, and a layout asks of its root whether it is a box apart. Measured in one container with valgrind-3.22.0 against the base commit: 96,215,930 to 96,474,406.", "pr": null },
     { "row": "std-ui-app", "from": 335265979, "to": 336457603, "why": "A frame looks for nodes that were shifted and for a glide that goes on, and Layout.snap adds the shift of a node to its place. It is about 220 instructions a frame. Measured in one container with valgrind-3.22.0 against the base commit: 335,378,391 to 336,457,603.", "pr": null },
     { "row": "std-ui-paint", "from": 231618469, "to": 232250205, "why": "Each node painted is asked whether it cuts off what is in it, and Layout.snap adds the shift of a node to its place. Measured in one container with valgrind-3.22.0 against the base commit: 231,662,335 to 232,250,205.", "pr": null },
-    { "row": "std-ui-text", "from": 85763913, "to": 85887564, "why": "Layout.snap adds the shift of a node to its place, and a frame looks for nodes that were shifted. Measured in one container with valgrind-3.22.0 against the base commit: 85,780,610 to 85,887,564.", "pr": null }
+    { "row": "std-ui-text", "from": 85763913, "to": 85887564, "why": "Layout.snap adds the shift of a node to its place, and a frame looks for nodes that were shifted. Measured in one container with valgrind-3.22.0 against the base commit: 85,780,610 to 85,887,564.", "pr": null },
+    { "row": "sound-mixer", "from": 153707310, "to": 154942591, "why": "The mixer gained rooms, and the program sets none: each world now makes a reverb and the memory of its echoes once (about 175,000), and each block asks whether a room is open, clears what the room hears, and settles how much of each voice that is (about 5,300 a block, or 83 a voice, +0.73%). In one container, valgrind-3.22.0: base 153,707,388 and head 154,942,591 at n=200, base 299,826,609 and head 302,122,216 at n=400", "pr": 4498 },
+    { "row": "sound-music", "from": 517106782, "to": 521179093, "why": "The mixer gained rooms, and the program sets none: each world now makes a reverb and the memory of its echoes once, and each block asks whether a room is open, clears what the room hears, and settles how much of each voice that is (+0.79%). In one container, valgrind-3.22.0: base 517,117,622 and head 521,179,093 at n=1500, base 754,305,028 and head 763,687,531 at n=3000, so the rise is in the blocks and not in the start", "pr": 4498 }
   ]
 }

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 790921609c16d5117d146e9b6f035c5a9353f1d70dc42b1b4c57cd81deb95561
+// vector-contract-sha256: 15f795551cd3ccc19509e2b765a79c286b9866c18d0b1cdb9fb3c38bb7a19622
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -1557,11 +1557,11 @@ const clause_MH_H_HYPHEN = (t: Suite): boolean => t.eqBool("[MH-H-HYPHEN] hyphen
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
-const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyphens third and fourth, with one before them (R-DOMAIN, R-HOST)", isEmail("joe@a---b.example"), false);
+const clause_MH_H_HYPHENS = (t: Suite): boolean => t.eqBool("[MH-H-HYPHENS] hyphens third and fourth, with one before them (R-DOMAIN, R-HOST)", isEmail("joe@a---b.example"), true);
 
 /**
  * hyphens fourth and fifth
@@ -1611,9 +1611,9 @@ const clause_MH_H_63_ONE = (t: Suite): boolean => t.eqBool("[MH-H-63-ONE] a name
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
 const clause_MH_H_64 = (t: Suite): boolean => t.eqBool("[MH-H-64] a label of 64 characters (R-DOMAIN, R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"), false);
 
@@ -1625,9 +1625,9 @@ const clause_MH_H_64 = (t: Suite): boolean => t.eqBool("[MH-H-64] a label of 64 
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
 const clause_MH_H_64_LAST = (t: Suite): boolean => t.eqBool("[MH-H-64-LAST] a last label of 64 characters (R-DOMAIN, R-HOST)", isEmail("joe@example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), false);
 
@@ -1647,9 +1647,9 @@ const clause_MH_H_253 = (t: Suite): boolean => t.eqBool("[MH-H-253] a name of 25
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
 const clause_MH_H_254 = (t: Suite): boolean => t.eqBool("[MH-H-254] a name of 254 characters (R-DOMAIN, R-HOST)", isEmail("joe@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), false);
 
@@ -1816,9 +1816,9 @@ const clause_MH_H_XN_TWO = (t: Suite): boolean => t.eqBool("[MH-H-XN-TWO] two ch
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
 const clause_MH_H_XN_ONE = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE] one character after the last hyphen (R-DOMAIN, R-HOST)", isEmail("joe@xn--ab-a.example"), false);
 
@@ -1830,9 +1830,9 @@ const clause_MH_H_XN_ONE = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE] one ch
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
 const clause_MH_H_XN_ONE_ONLY = (t: Suite): boolean => t.eqBool("[MH-H-XN-ONE-ONLY] the prefix and one character (R-DOMAIN, R-HOST)", isEmail("joe@xn--a.example"), false);
 
@@ -1860,11 +1860,11 @@ const clause_MH_H_XN_BARE = (t: Suite): boolean => t.eqBool("[MH-H-XN-BARE] the 
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
-const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserved label (R-DOMAIN, R-HOST)", isEmail("joe@ab--cd.example"), false);
+const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserved label (R-DOMAIN, R-HOST)", isEmail("joe@ab--cd.example"), true);
 
 /**
  * a reserved label with the right first letter
@@ -1874,11 +1874,25 @@ const clause_MH_H_AB = (t: Suite): boolean => t.eqBool("[MH-H-AB] another reserv
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
-const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved label with the right first letter (R-DOMAIN, R-HOST)", isEmail("joe@xm--cd.example"), false);
+const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved label with the right first letter (R-DOMAIN, R-HOST)", isEmail("joe@xm--cd.example"), true);
+
+/**
+ * a reserved label with the right first letter and one character after its hyphens
+ *
+ * R-DOMAIN — RFC 5321 §4.1.2, DEFINITION:
+ *   Domain = sub-domain *("." sub-domain)
+ *
+ * R-HOST — rfc5321-json-format-email §7, MUST:
+ *   isEmail MUST answer false when a domain name is longer than 253
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
+ */
+const clause_MH_H_XM_SHORT = (t: Suite): boolean => t.eqBool("[MH-H-XM-SHORT] a reserved label with the right first letter and one character after its hyphens (R-DOMAIN, R-HOST)", isEmail("joe@xm--c.example"), true);
 
 /**
  * a reserved label with the right second letter
@@ -1888,11 +1902,11 @@ const clause_MH_H_XM = (t: Suite): boolean => t.eqBool("[MH-H-XM] a reserved lab
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
-const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved label with the right second letter (R-DOMAIN, R-HOST)", isEmail("joe@yn--cd.example"), false);
+const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved label with the right second letter (R-DOMAIN, R-HOST)", isEmail("joe@yn--cd.example"), true);
 
 /**
  * a reserved last label
@@ -1902,11 +1916,11 @@ const clause_MH_H_YN = (t: Suite): boolean => t.eqBool("[MH-H-YN] a reserved lab
  *
  * R-HOST — rfc5321-json-format-email §7, MUST:
  *   isEmail MUST answer false when a domain name is longer than 253
- *   characters, has a label longer than 63, or has a label with hyphens
- *   third and fourth that is not an xn-- label with two characters or more
- *   after its last hyphen.
+ *   characters, has a label longer than 63, or has a label that starts with
+ *   xn--, in either case, and does not have two characters or more after its
+ *   last hyphen.
  */
-const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVED-LAST] a reserved last label (R-DOMAIN, R-HOST)", isEmail("joe@example.ab--cd"), false);
+const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVED-LAST] a reserved last label (R-DOMAIN, R-HOST)", isEmail("joe@example.ab--cd"), true);
 
 /**
  * a tab is refused between quotes, with or without a backslash
@@ -3542,6 +3556,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_XN_BARE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_AB(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_XM(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_XM_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_YN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_RESERVED_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAB(t) ? "1" : "0"}`;

@@ -1,0 +1,10 @@
+[-1, +24): feed true, writeData true, held 0
+[0, +-1): feed true, writeData true, held 0
+[1, +24): feed true, writeData true, held 0
+[25, +0): feed true, writeData true, held 0
+[2147483647, +2147483647): feed true, writeData true, held 0
+received -1: false, held 0
+received a byte past the room: false, held 0
+received the last i32: false, held 0
+received none: true, held 0
+feed the preface: 24, wants more true

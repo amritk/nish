@@ -578,7 +578,7 @@ export const gfxMat4AllocSections = () => {
       [path.join(root, "tests", "link", "sound_mixer", "main.ts"), "--deny-panics", "-o", dir],
       { cwd: root, encoding: "utf8" }
     )
-    const units = ["mixer", "ears"].map((name) => path.join(dir, `${name}.ll`))
+    const units = ["mixer", "ears", "room"].map((name) => path.join(dir, `${name}.ll`))
     const ready = built.status === 0 && units.every((ll) => fs.existsSync(ll))
     const bodies = new Map(
       units.flatMap((ll) =>
@@ -591,7 +591,7 @@ export const gfxMat4AllocSections = () => {
     )
     const quiet = ["nish_floor", "nish_round_init"]
     // Walk from every exported method to all that it reaches.
-    const wanted = ["mixer", "ears"].flatMap((name) => {
+    const wanted = ["mixer", "ears", "room"].flatMap((name) => {
       let owner = ""
       return fs
         .readFileSync(path.join(root, "std", "sound", `${name}.ts`), "utf8")

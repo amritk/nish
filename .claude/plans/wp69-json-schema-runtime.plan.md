@@ -99,22 +99,22 @@ stages:
   - id: s5-differential
     title: WP69 S5 — the ajv differential over the meta-schemas
     goal: Verdicts and, with all errors, keyword, instancePath and schemaPath equal to ajv 8 configured as Spectral configures it, over the vendored OpenAPI and AsyncAPI meta-schemas and a document corpus; the guide page and reference complete.
-    verification: node tests/run.js std_json_schema && node tests/run.js std_json_format && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    verification: node tests/run.js std_json_schema && node tests/run.js std_json_format && node tests/run.js spec && node scripts/rfc-specs.mjs && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
+    status: done
     issue: 2033
     todos:
       - id: s5-corpus
         content: Vendor the OpenAPI 2.0, 3.0, 3.1 and AsyncAPI 2.x and 3.0 meta-schemas and a document corpus, with their licences in THIRD_PARTY_NOTICES.md — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
       - id: s5-ajv-diff
         content: Add the answer generator with its --check mode, commit its answers beside the corpus, and the differential that reads them — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        status: done
       - id: s5-reserved-labels
-        content: Accept a host name label with `--` third and fourth that does not start with `xn--` (#4302), in std/json-format.ts, its tests and every page that states the refusal — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        content: Accept a host name label with `--` third and fourth that does not start with `xn--` (#4302), in std/json-format.ts, its tests, the R-RESERVED rule of the hostname and email specs with their contracts, and every page that states the refusal — see WP69 S5 — the ajv differential over the meta-schemas
+        status: done
       - id: s5-docs
-        content: Complete the guide page and the std/README.md rows for all three modules — see WP69 S5 — the ajv differential over the meta-schemas
-        status: pending
+        content: Complete the guide page and the std/README.md rows for all three modules, leaving #4522 (the deep value test) and #4523 (checking the guide programs' output) to the session that builds them — see WP69 S5 — the ajv differential over the meta-schemas
+        status: done
 ---
 
 # WP69 — JSON Schema validation at run time (plan)
@@ -224,7 +224,7 @@ Tests, against a local HTTP server started by the test: the loader off by defaul
 
 ## WP69 S5 — the ajv differential over the meta-schemas
 
-**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `tests/json-schema-ajv/**` (new: meta-schemas, corpus, generator, answers), `tests/link/std_json_schema*/**`, `std/json-schema.ts` (only to fix a difference the corpus finds), `std/json-format.ts` (the reserved-label rule, #4302), `tests/link/std_json_format/**`, `docs/security/json.md`, `std/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/README.md` (the WP69 row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/typed-json.md` (the same rule)
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `tests/json-schema-ajv/**` (new: meta-schemas, corpus, generator, answers), `tests/link/std_json_schema*/**`, `std/json-schema.ts` (only to fix a difference the corpus finds), `std/json-format.ts` (the reserved-label rule, #4302), `tests/link/std_json_format/**`, `docs/security/json.md`, `std/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/README.md` (the WP69 row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/typed-json.md` (the same rule), `specs/*json-format*`, `contracts/*json-format*` and `test/spec/*json-format*` (the rule as the specs state it, and the source pins every contract on `std/json-format.ts` holds), `docs/wp68-shared-libraries.md` (the one line that cites a line of `std/json-format.ts`), `tests/nish-cmp/json-format*.js` (the declared difference)
 
 **Model:** opus
 
@@ -234,11 +234,15 @@ The reference is ajv 8 configured as Spectral configures it at `16aae2b6f444`: o
 
 Vendor the meta-schemas and the corpus under `tests/`, each with its upstream notice kept and a row in `THIRD_PARTY_NOTICES.md` ([`.claude/licensing.md`](../../.claude/licensing.md)). Complete the guide page (every option, the three loaders' capabilities, the unusable reasons) and the `std/README.md` rows for `nish/json-schema`, `nish/json-schema-file` and `nish/json-schema-http`.
 
+#4522 (a named test for a deep value, in `tests/link/std_json_schema/limits.ts`) and #4523 (comparing the guide page's programs with what it shows) are built at the same time by a separate session. This stage does neither. It edits the same guide page and test directory, so a small merge there is expected: keep both sides.
+
 ### Host name labels with two hyphens third and fourth
 
 Folded in from #4302, whose answer is under `## Decisions`. `isHostname` in `std/json-format.ts` refuses `ab--cd` today, because IDNA reserves such labels; RFC 1034 and RFC 1123 allow it, and the suite's draft-04 and draft-06 files call `ab--cd.example` valid. Drop that refusal for a label that does not start with `xn--`, for `hostname` and so for the domain of an `email`. The checks on an `xn--` label stay as they are.
 
 First run every draft's packed `hostname` and `email` cases against the change (`idn-hostname` and `idn-email` are not checked): a case that starts to disagree stops this part, and goes back to #4302. The two draft-04 and draft-06 cases that `tests/link/std_json_schema/waiting.ts` lists for this rule start to pass, so their entries go, with the count in `docs/security/json.md`. The assertions in `tests/link/std_json_format/units.ts` turn round, and the module comment, `std/README.md` and the three guide pages that state the refusal say what holds now. The PR carries `Fixes #4302` beside `Fixes #2033`.
+
+The refusal is also a spec rule since #4461: **R-RESERVED** in `specs/rfc1123-json-format-hostname.md`, and its use in the `rfc5321` and `rfc5322` email specs. Change the rule and its rows there (a label with `--` third and fourth is accepted unless it starts with `xn--`), and the `.ref.py` beside each. #4485 is the model for the files that move: the `.xml`, `contracts/*.json`, `.survivors.json` and `test/spec/*.ts` of every spec on `std/json-format.ts` pin its lines, so all of them are regenerated, never edited, with the pinned vector (`bash scripts/fetch-vector.sh`, `bash scripts/build-spec.sh`, then `vector spec extract`, `spec check --run-sources --nish-root .`, `spec mutate` and `spec stale`; the commands are in the S10 stages of [the vector-spec plan](vector-spec-coverage.plan.md)).
 
 ### How the differential gets ajv's answers
 

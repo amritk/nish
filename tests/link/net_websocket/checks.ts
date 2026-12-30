@@ -462,6 +462,12 @@ export const websocketChecks = (): i32 => {
     toI32(-1)
   );
   t.eqI32("and -1 for a length that is not a multiple of 4", base64StdPadDecodedLength(encoded, at0, toI32(7)), toI32(-1));
+  const windows: i32[] = [-1, 4, 0, -4, 0, 12, 4, 8, 8, 4];
+  for (let w = 0; w + 1 < windows.length; w += 2) {
+    const wOff: i32 = windows[w];
+    const wLen: i32 = windows[w + 1];
+    t.eqI32(`and -1 for the range ${wOff}, ${wLen} of 8 bytes`, base64StdPadDecodedLength(encoded, wOff, wLen), toI32(-1));
+  }
 
   // --- The client's side of the handshake (§4.1) ------------------------------
   const nonce: u8[] = bytesOf("the sample nonce");

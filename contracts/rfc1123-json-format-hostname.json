@@ -4,7 +4,7 @@
   "source": {
     "title": "Host Names for nish/json-format",
     "main": "rfc1123-json-format-hostname",
-    "sha256": "9ac6383eddcc8da2f1c4b809c311f197336c33e79dd57bd3c6620277f78ce402"
+    "sha256": "e73521a4fefe4b13af03e238aac2cbc595beba559265b973a05fb830533bb27d"
   },
   "sources": [
     {
@@ -92,7 +92,13 @@
       "id": "R-RESERVED",
       "section": "6",
       "level": "MUST",
-      "quote": "isHostname MUST answer false when a label has hyphens third and fourth, unless it starts with xn--, in either case, and has two characters or more after its last hyphen."
+      "quote": "isHostname MUST answer false when a label starts with xn--, in either case, and does not have two characters or more after its last hyphen."
+    },
+    {
+      "id": "R-OTHER-RESERVED",
+      "section": "6",
+      "level": "MUST",
+      "quote": "isHostname MUST answer true for a label with hyphens third and fourth that starts with two other characters, when the rest of this document allows it."
     }
   ],
   "exclusions": [],
@@ -265,7 +271,7 @@
       "kind": "vector",
       "id": "H-HYPHENS",
       "title": "hyphens third and fourth, with one before them",
-      "covers": ["R-RESERVED"],
+      "covers": ["R-OTHER-RESERVED"],
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a---b.example\"'"
       },
@@ -277,7 +283,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -949,7 +955,7 @@
       "kind": "vector",
       "id": "H-AB",
       "title": "another reserved label",
-      "covers": ["R-RESERVED"],
+      "covers": ["R-OTHER-RESERVED"],
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"ab--cd.example\"'"
       },
@@ -961,14 +967,14 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
       "kind": "vector",
       "id": "H-XM",
       "title": "a reserved label with the right first letter",
-      "covers": ["R-RESERVED"],
+      "covers": ["R-OTHER-RESERVED"],
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xm--cd.example\"'"
       },
@@ -980,14 +986,14 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
       "kind": "vector",
       "id": "H-YN",
       "title": "a reserved label with the right second letter",
-      "covers": ["R-RESERVED"],
+      "covers": ["R-OTHER-RESERVED"],
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"yn--cd.example\"'"
       },
@@ -999,14 +1005,14 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
       "kind": "vector",
       "id": "H-RESERVED-LAST",
       "title": "a reserved last label",
-      "covers": ["R-RESERVED"],
+      "covers": ["R-OTHER-RESERVED"],
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.ab--cd\"'"
       },
@@ -1018,7 +1024,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -1576,8 +1582,8 @@
     {
       "kind": "property",
       "id": "P-RESERVED",
-      "title": "hyphens third and fourth are refused after two letters or digits that are not `xn`",
-      "covers": ["R-RESERVED"],
+      "title": "after hyphens third and fourth, one character is enough unless the label starts with `xn`",
+      "covers": ["R-RESERVED", "R-OTHER-RESERVED"],
       "forall": [
         {
           "name": "a",
@@ -1589,14 +1595,46 @@
         {
           "name": "b",
           "type": "string",
-          "minLen": 2,
-          "maxLen": 8,
+          "minLen": 1,
+          "maxLen": 1,
           "alphabet": ["alpha", "digit"]
         }
       ],
       "assert": {
         "op": "and",
         "args": [
+          {
+            "call": "isHostname",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "--"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "str": ".example"
+                  }
+                ]
+              }
+            ]
+          },
           {
             "op": "not",
             "args": [
@@ -1610,15 +1648,7 @@
                         "op": "strConcat",
                         "args": [
                           {
-                            "op": "strConcat",
-                            "args": [
-                              {
-                                "var": "a"
-                              },
-                              {
-                                "str": "--"
-                              }
-                            ]
+                            "str": "xn--"
                           },
                           {
                             "var": "b"
@@ -1644,7 +1674,15 @@
                     "op": "strConcat",
                     "args": [
                       {
-                        "str": "xn--"
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "xn--"
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
                       },
                       {
                         "var": "b"

@@ -74,7 +74,7 @@
  *
  * Written from RFC 6455, not ported from another implementation.
  */
-import { base64StdPadDecodedLength, base64StdPadEncode, base64StdPadEncodeInto } from "nish/crypto/base64url"
+import { base64StdPadDecodedLength, base64StdPadEncodeRange } from "nish/crypto/base64url"
 import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
 import { tryCopyBytes } from "nish/bytes"
 import {
@@ -1051,10 +1051,12 @@ const websocketBytesOf = (text: string): u8[] => {
   return out
 }
 
-/** The length of a valid `Sec-WebSocket-Key`: 16 bytes in padded base64. */
 /** Zero as an `i32`, for offsets under `--number-mode f64`. */
 const WS_ZERO: i32 = 0
 
+/** The length of the nonce a `Sec-WebSocket-Key` encodes. */
+const WS_NONCE_LENGTH: i32 = 16
+/** The length of a valid `Sec-WebSocket-Key`: 16 bytes in padded base64. */
 const WS_KEY_LENGTH: i32 = 24
 /** The length of `Sec-WebSocket-Accept`: 20 bytes of SHA-1 in padded base64. */
 const WS_ACCEPT_LENGTH: i32 = 28
@@ -1129,8 +1131,7 @@ export class WsAcceptKey {
       return false
     }
     this.hasher.digestInto(input, WS_ZERO, toI32(input.length), this.digest, WS_ZERO)
-    base64StdPadEncodeInto(this.digest, WS_ZERO, SHA1_SIZE, this.value, WS_ZERO)
-    return true
+    return base64StdPadEncodeRange(this.digest, WS_ZERO, SHA1_SIZE, this.value, WS_ZERO) === WS_ACCEPT_LENGTH
   }
 }
 
@@ -1146,7 +1147,7 @@ export const websocketAcceptKey = (key: string): string => {
   const digest: u8[] = new Array<u8>(SHA1_SIZE)
   new Sha1().digestInto(input, WS_ZERO, toI32(input.length), digest, WS_ZERO)
   const text: u8[] = new Array<u8>(WS_ACCEPT_LENGTH)
-  base64StdPadEncodeInto(digest, WS_ZERO, SHA1_SIZE, text, WS_ZERO)
+  base64StdPadEncodeRange(digest, WS_ZERO, SHA1_SIZE, text, WS_ZERO)
   return http1Text(text, 0, WS_ACCEPT_LENGTH, false)
 }
 
@@ -1536,10 +1537,12 @@ const websocketElementIs = (value: string, a: i32, b: i32, word: string): boolea
  * @returns The 24-character key, or null when `nonce` is not 16 bytes.
  */
 export const websocketClientKey = (nonce: u8[]): string | null => {
-  if (toI32(nonce.length) !== 16) {
+  if (toI32(nonce.length) !== WS_NONCE_LENGTH) {
     return null
   }
-  return base64StdPadEncode(nonce)
+  const text: u8[] = new Array<u8>(WS_KEY_LENGTH)
+  base64StdPadEncodeRange(nonce, WS_ZERO, WS_NONCE_LENGTH, text, WS_ZERO)
+  return http1Text(text, 0, WS_KEY_LENGTH, false)
 }
 
 /**

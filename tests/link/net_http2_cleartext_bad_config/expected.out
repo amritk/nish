@@ -1,0 +1,4 @@
+a short preface answers H2_INVALID: true, 0 busy
+a whole one takes slot 0, 1 busy
+refused: Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215
+it has 0 slots, and adopt answers H2C_POOL_FULL: true

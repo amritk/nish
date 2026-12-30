@@ -105,14 +105,19 @@ labels do.
 
 # Reserved Labels {#reserved}
 
-isHostname MUST answer false when a label has hyphens third and fourth, unless
-it starts with `xn--`, in either case, and has two characters or more after its
-last hyphen.
+isHostname MUST answer false when a label starts with `xn--`, in either case, and
+does not have two characters or more after its last hyphen.
 {: #R-RESERVED}
 
 This is stricter than {{Section 2 of RFC1123}}, which allows such a label. The
-rule is this module's, for the labels IDNA reserves, and not a reading of that
-RFC. The Punycode after `xn--` is not decoded.
+rule is this module's, for the labels that claim to be Punycode, and not a reading
+of that RFC. The Punycode after `xn--` is not decoded.
+
+isHostname MUST answer true for a label with hyphens third and fourth that starts
+with two other characters, when the rest of this document allows it.
+{: #R-OTHER-RESERVED}
+
+IDNA reserves those labels too, but the DNS holds them and names in use have them.
 
 ~~~ ts-property
 // P-LABEL covers R-FIRST, R-LIBERAL, R-NUMERIC — a label of letters and digits, whichever comes first, is part of a host name
@@ -136,8 +141,8 @@ forall (a: string /* 64..80 alpha digit */) => !isHostname(a + ".example") && !i
 ~~~
 
 ~~~ ts-property
-// P-RESERVED covers R-RESERVED — hyphens third and fourth are refused after two letters or digits that are not `xn`
-forall (a: string /* 2..2 "abcmXyz019" */, b: string /* 2..8 alpha digit */) => !isHostname(a + "--" + b + ".example") && isHostname("xn--" + b + ".example")
+// P-RESERVED covers R-RESERVED, R-OTHER-RESERVED — after hyphens third and fourth, one character is enough unless the label starts with `xn`
+forall (a: string /* 2..2 "abcmXyz019" */, b: string /* 1..1 alpha digit */) => isHostname(a + "--" + b + ".example") && !isHostname("xn--" + b + ".example") && isHostname("xn--" + b + b + ".example")
 ~~~
 
 ~~~ ts-property
@@ -160,7 +165,7 @@ reference written from the rules above.
 | H-DIGIT-LABEL | `isHostname("411.example")` | `true` | R-NUMERIC | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"411.example"'` | a label that is all digits |
 | H-DIGIT-LAST | `isHostname("example9")` | `true` | R-ANSWER | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example9"'` | a label that ends with a digit |
 | H-HYPHEN | `isHostname("a-b.c-d-e.example")` | `true` | R-ANSWER | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a-b.c-d-e.example"'` | hyphens inside labels |
-| H-HYPHENS | `isHostname("a---b.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a---b.example"'` | hyphens third and fourth, with one before them |
+| H-HYPHENS | `isHostname("a---b.example")` | `true` | R-OTHER-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a---b.example"'` | hyphens third and fourth, with one before them |
 | H-HYPHENS-LATER | `isHostname("abc--d.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"abc--d.example"'` | hyphens fourth and fifth |
 | H-HYPHEN-THIRD | `isHostname("ab-c.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"ab-c.example"'` | a hyphen third alone |
 | H-HYPHEN-FOURTH | `isHostname("abc-d.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"abc-d.example"'` | a hyphen fourth alone |
@@ -196,10 +201,10 @@ reference written from the rules above.
 | H-XN-ONE-ONLY | `isHostname("xn--a.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xn--a.example"'` | the prefix and one character |
 | H-XN-SHORT | `isHostname("xn--ab.example")` | `true` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xn--ab.example"'` | the prefix and two characters |
 | H-XN-BARE | `isHostname("xn--.example")` | `false` | R-SYNTAX | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xn--.example"'` | the prefix alone, which ends in a hyphen |
-| H-AB | `isHostname("ab--cd.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"ab--cd.example"'` | another reserved label |
-| H-XM | `isHostname("xm--cd.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xm--cd.example"'` | a reserved label with the right first letter |
-| H-YN | `isHostname("yn--cd.example")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"yn--cd.example"'` | a reserved label with the right second letter |
-| H-RESERVED-LAST | `isHostname("example.ab--cd")` | `false` | R-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.ab--cd"'` | a reserved last label |
+| H-AB | `isHostname("ab--cd.example")` | `true` | R-OTHER-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"ab--cd.example"'` | another reserved label |
+| H-XM | `isHostname("xm--cd.example")` | `true` | R-OTHER-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"xm--cd.example"'` | a reserved label with the right first letter |
+| H-YN | `isHostname("yn--cd.example")` | `true` | R-OTHER-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"yn--cd.example"'` | a reserved label with the right second letter |
+| H-RESERVED-LAST | `isHostname("example.ab--cd")` | `true` | R-OTHER-RESERVED | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.ab--cd"'` | a reserved last label |
 | H-QUAD | `isHostname("1.2.3.4")` | `false` | R-ALPHABETIC, R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1.2.3.4"'` | the dotted-decimal form |
 | H-QUAD-BIG | `isHostname("999.999.999.999")` | `false` | R-ALPHABETIC, R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"999.999.999.999"'` | the dotted-decimal form, of no IPv4 address |
 | H-LAST-DIGIT | `isHostname("a.1")` | `false` | R-LAST-LABEL | `python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1"'` | a last label of one digit |
