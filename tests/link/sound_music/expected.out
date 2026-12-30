@@ -1,0 +1,166 @@
+PASS  bass: every note is within 3 cents of its pitch
+PASS  bass: every note starts and ends on 0
+PASS  bass: four octaves are within 6 dB of one loudness
+PASS  plucked string: every note is within 3 cents of its pitch
+PASS  plucked string: every note starts and ends on 0
+PASS  plucked string: four octaves are within 6 dB of one loudness
+PASS  pad: every note is within 3 cents of its pitch
+PASS  pad: every note starts and ends on 0
+PASS  pad: four octaves are within 6 dB of one loudness
+PASS  lead: every note is within 3 cents of its pitch
+PASS  lead: every note starts and ends on 0
+PASS  lead: four octaves are within 6 dB of one loudness
+PASS  electric piano: every note is within 3 cents of its pitch
+PASS  electric piano: every note starts and ends on 0
+PASS  electric piano: four octaves are within 6 dB of one loudness
+PASS  bells: every note is within 3 cents of its pitch
+PASS  bells: every note starts and ends on 0
+PASS  bells: four octaves are within 6 dB of one loudness
+PASS  an instrument renders its whole range
+PASS  every note between two rendered ones is within 3 cents too
+PASS  a note outside the range has no sound
+PASS  the kit has nine drums
+PASS  every drum starts and ends on 0 and has a peak of 0.9
+PASS  the kit takes about 6 seconds of the bank
+PASS  a kick and the toms are low
+PASS  the hats and the ride are high
+PASS  a snare is both
+PASS  an open hat is longer than two closed ones
+PASS  a drum has no pitched samples
+PASS  a kit rendered 800 samples a frame is the one rendered at once
+PASS  an instrument says when the bank had no room
+PASS  the notes that had no room are no sound, and the others play
+PASS  a note that is not rendered yet has no sound
+PASS  a range past the ends is held to them
+PASS  a length that is no number is a second
+PASS  a length is held to a tenth of a second to ten
+PASS  a note that is not one
+PASS  a note with no octave
+PASS  a drum that is not one
+PASS  a note for a drum
+PASS  the third note of a chord
+PASS  a rest in a chord
+PASS  a chord with no end
+PASS  a note too low
+PASS  a note too high
+PASS  an empty pattern
+PASS  a bar with no steps
+PASS  five steps in four beats
+PASS  more steps than a bar can have
+PASS  more bars than the section
+PASS  a track that is not there
+PASS  a letter that is not ASCII
+PASS  257 bars
+PASS  a mistake says where it is
+PASS  a second track of one name
+PASS  a second section of one name
+PASS  a section with no bars
+PASS  a section too long
+PASS  following from nowhere
+PASS  following to nowhere
+PASS  a part in no section
+PASS  a part in no section, and wrong too
+PASS  a part
+PASS  a second part
+PASS  a stinger that is wrong
+PASS  a stinger that is refused leaves no layer
+PASS  a stinger
+PASS  a second stinger of one name
+PASS  what is there is found by its name
+PASS  a song has 16 layers
+PASS  a 17th layer
+PASS  a 17th track in a layer there is
+PASS  a pattern is read
+PASS  its notes
+PASS  the letters of the drums are read
+PASS  its drums
+PASS  a bar of three beats takes nine steps
+PASS  its triplets
+PASS  a tempo is held to 20 to 400, and is 120 when it is no number
+PASS  a bar has 1 to 16 beats
+PASS  full swing puts the second eighth on the last triplet
+PASS  what is between moves with it
+PASS  sixteenths swing alone
+PASS  swing is held, and is none when it is no number
+PASS  a place before the bar is its start
+PASS  a bar with room has no notes
+PASS  a bar takes notes in order
+PASS  a note out of order is refused
+PASS  a level is held to 0 to 1
+PASS  a cleared bar keeps its room
+PASS  a song with nothing in it has nothing to play
+PASS  a pattern with no bars plays nothing
+PASS  an update is held to a minute
+PASS  a song plays
+PASS  ten minutes of notes start on their exact sample
+PASS  the place in the song is known
+PASS  and the place in the bar
+PASS  full swing plays the second eighth on the last triplet
+PASS  notes nobody asked for in time are left out, and the song keeps its place
+PASS  nothing plays before play
+PASS  a song starts on the frame it is asked for
+PASS  a section that is not there changes nothing
+PASS  play starts again from the first bar
+PASS  stop leaves silence
+PASS  a dot lets the notes ring
+PASS  a rest does not reach back
+PASS  a rest silences every note of a chord
+PASS  and does not click
+PASS  a bass plays one note at a time
+PASS  and so does a lead
+PASS  a rest that was missed ends the notes late
+PASS  and so does a bass note that was missed
+PASS  the notes of one step on a bass sound together
+PASS  a pad plays as many as are written
+PASS  a closed hat ends an open one
+PASS  another drum does not
+PASS  32 notes of one track ring at once
+PASS  stop ends every one of 32 notes
+PASS  a rest ends every one of 32 notes
+PASS  play ends every one of 32 notes
+PASS  stop ends the notes of a song that has played 320
+PASS  the first of 32 bass notes started at once still sounds
+PASS  a pattern that is not text is placed
+PASS  a bar written while the other plays is heard, and nothing past its end is
+PASS  an instrument that is not rendered is silent
+PASS  a world with no voice left refuses the notes and counts them
+PASS  going to a section when nothing plays starts it
+PASS  a section that is not there is refused
+PASS  the section stays to the end of its bar
+PASS  the last section asked for starts on the next bar, and goes on
+PASS  a change asked for one frame before the bar makes it
+PASS  going to the section that plays starts it from its first bar
+PASS  a section goes on to the one that follows it, which goes round
+PASS  a stinger that is not there is refused
+PASS  a stinger plays now when no section does, and once
+PASS  a stinger plays over the top from the next beat
+PASS  a stinger with no section does not wait for a beat
+PASS  a stinger asked for just before the first section is heard
+PASS  a stinger that sounds plays on as a section starts
+PASS  a stinger's notes fall on the same samples as the song's
+PASS  a stinger asked for again plays on to the beat it starts again on
+PASS  a stinger keeps its last note in the frame it starts again in
+PASS  stop ends a stinger, and one that waits to start again
+PASS  a layer that is not there is refused
+PASS  a layer changes at once when nothing plays
+PASS  a layer at 0 is silent
+PASS  a layer comes in
+PASS  a layer has reached its gain on the beat
+PASS  a gain and a time that are no numbers are 0
+PASS  a fade of two beats ends on the first beat after them
+PASS  a fade of half a beat does too
+PASS  a fade of no beats ends on the next beat
+PASS  or on the one after when that is under 20 ms away
+PASS  a fade of one beat from a beat takes just that
+PASS  a fade with no section takes its own time
+PASS  and is at once in no beats, though a stinger sounds
+PASS  a layer comes in with no click
+PASS  a layer goes out in no beats with no click
+PASS  a song's layers start at the one asked for
+PASS  a stinger's layer is counted from there too
+PASS  and so is the layer that fade changes
+PASS  layers past the last are held to the last
+PASS  and the world still plays
+PASS  a track and a stinger are as loud, and where, as they are written
+PASS  a quiet note is heard among 64 louder effects
+nish/sound/music: 165 passed, 0 failed, 0 skipped

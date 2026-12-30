@@ -30979,6 +30979,7 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "std/array.ts",
+        "std/failure.ts",
         "std/gfx/cull.ts",
         "std/gfx/ease.ts",
         "std/gfx/mat4.ts",
@@ -30994,6 +30995,7 @@
         "tests/link/sound_guns/main.ts",
         "tests/link/sound_measure.ts",
         "tests/link/sound_mixer/main.ts",
+        "tests/link/sound_music/*.ts",
         "tests/link/sound_parts/main.ts",
         "tests/speed-link.txt"
       ]
@@ -60367,6 +60369,7 @@
         "runtime/sqlite/*.c",
         "scripts/build.sh",
         "std/array.ts",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
         "std/failure.ts",
@@ -60377,7 +60380,10 @@
         "std/json.ts",
         "std/math.ts",
         "std/sound/ears.ts",
+        "std/sound/instruments.ts",
         "std/sound/mixer.ts",
+        "std/sound/music.ts",
+        "std/sound/parts.ts",
         "std/sqlite.ts",
         "std/testing.ts",
         "std/threads.ts",
@@ -60398,6 +60404,8 @@
         "tests/link/sound_measure.ts",
         "tests/link/sound_mixer/expected.out",
         "tests/link/sound_mixer/main.ts",
+        "tests/link/sound_music/*.ts",
+        "tests/link/sound_music/expected.out",
         "tests/link/sqlite_memory/*.ts",
         "tests/link/sqlite_memory/expected.out",
         "tests/link/std_sqlite_vfs_wasi/expected.wasi.out",
@@ -60433,7 +60441,8 @@
         "tests/link/thread_scope_reclaim_escapes/expected.out",
         "tests/link/thread_scope_reclaim_escapes/main.ts",
         "tests/link/thread_task_string/expected.out",
-        "tests/link/thread_task_string/main.ts"
+        "tests/link/thread_task_string/main.ts",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime/sqlite"
