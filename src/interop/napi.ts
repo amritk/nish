@@ -101,6 +101,8 @@ import {
   TypeTable,
 } from "../checker/types"
 
+const CHAR_UNDERSCORE: i32 = 95
+
 /**
  * `a Float64Array`, `an Int32Array`, `a Uint8Array`.
  *
@@ -851,10 +853,16 @@ const napiParamNames = (names: string[], name: string, callee: string): string[]
       beside.push(param)
     }
     for (const needed of own) {
-      let spelled = param
-      while (needed.startsWith(`${spelled}_`)) {
-        beside.push(spelled)
-        spelled = `${spelled}_`
+      // Every spelling of `param` whose temporaries can be `needed`: each `_` that
+      // follows it there ends one.
+      if (needed.startsWith(param)) {
+        for (
+          let end = param.length;
+          end < needed.length && needed.charCodeAt(end) === CHAR_UNDERSCORE;
+          end++
+        ) {
+          beside.push(needed.slice(0, end))
+        }
       }
     }
   }
