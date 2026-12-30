@@ -1730,6 +1730,44 @@ export const releaseChecksSections = async () => {
           absent.length === 0,
           absent.join("\n")
         )
+        // Three pages of the package, held to shipping here because this section packs:
+        // `wasmPages` and `gfx`, which run them, would read every module of std/ to ask.
+        check(
+          "gfx: npm pack ships runtime/page-gfx.mjs and runtime/page-gfx.d.ts",
+          files.includes("runtime/page-gfx.mjs") && files.includes("runtime/page-gfx.d.ts"),
+          files.join("\n")
+        )
+        check(
+          "page-frame: npm pack ships runtime/page-frame.mjs and runtime/page-frame.d.ts",
+          files.includes("runtime/page-frame.mjs") && files.includes("runtime/page-frame.d.ts"),
+          files.join("\n")
+        )
+        // nish/page/game, and what examples/game-starter/build.mjs reads from the installed package.
+        const gamePage = [
+          "runtime/page-game.mjs",
+          "runtime/page-game.d.ts",
+          "runtime/page-frame.mjs",
+          "runtime/page-parts.mjs",
+          "runtime/page-parts.d.ts",
+          "runtime/page-socket.mjs",
+          "runtime/page-socket.d.ts",
+          "runtime/page-datagram.mjs",
+          "runtime/page-datagram.d.ts",
+          "runtime/page-fetch.mjs",
+          "runtime/page-fetch.d.ts",
+          "runtime/page-device.mjs",
+          "runtime/page-device.d.ts",
+          "runtime/page-save.mjs",
+          "runtime/page-save.d.ts",
+          "runtime/page.mjs",
+          "runtime/runtime-wasm.c",
+          "scripts/build.sh",
+        ]
+        check(
+          "game-page: npm pack ships nish/page/game, its imports and what build.mjs links with",
+          gamePage.every((f) => files.includes(f)),
+          `missing: ${gamePage.filter((f) => !files.includes(f)).join(", ")}`
+        )
         // A script that ships has to be able to load in the tarball it ships in: every
         // relative import it makes has to be a file the tarball also carries, and every bare
         // one has to be a runtime dependency rather than a devDependency. `scripts/` is

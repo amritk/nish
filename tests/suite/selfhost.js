@@ -10,7 +10,7 @@ import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { resolveSeed, spawnSeed } from "../self/seed.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
-import { programs as corpusPrograms, extraArgs as corpusArgs } from "../self/corpus.js"
+import { programs as corpusPrograms, extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
@@ -6567,12 +6567,11 @@ export const faultEvalSections = async () => {
           }
           return reaching.get(spec)
         }
-        const tsIn = (at) => fs.readdirSync(at, { recursive: true }).filter((f) => f.endsWith(".ts"))
         const swept = fs
           .readdirSync(linkDir)
           .filter((name) => fs.existsSync(path.join(linkDir, name, "main.ts")))
           .filter((name) =>
-            tsIn(path.join(linkDir, name)).some((f) => {
+            tsUnder(path.join(linkDir, name)).some((f) => {
               const text = fs.readFileSync(path.join(linkDir, name, f), "utf8")
               return (
                 /Fault\b/.test(text) || [...text.matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1]))
@@ -6709,7 +6708,7 @@ export const faultEvalSections = async () => {
               if (!copied.has(next) && fs.existsSync(path.join(linkDir, next))) {
                 copied.add(next)
                 fs.cpSync(path.join(linkDir, next), path.join(tree, next), { recursive: true })
-                for (const f of tsIn(path.join(linkDir, next))) {
+                for (const f of tsUnder(path.join(linkDir, next))) {
                   for (const m of fs
                     .readFileSync(path.join(linkDir, next, f), "utf8")
                     .matchAll(/from "\.\.\/([^/"]+)\//g)) {
