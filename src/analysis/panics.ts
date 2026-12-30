@@ -194,6 +194,12 @@ export const PANIC_MAP_SEED: i32 = 27
  * not something the compiler can see, so every such argument holds the site.
  */
 export const PANIC_FFI_CALLBACK: i32 = 28
+/**
+ * A read of a C tagged union (`loadCUnion` in `src/codegen/c-union.ts`) whose
+ * tag names no member the class lists. C wrote that tag, so no proof about the
+ * program says which values it takes, and every read holds the site.
+ */
+export const PANIC_FFI_TAG: i32 = 29
 
 /** The name a kind is written as in `--emit-panics`. */
 const panicKindName = (kind: i32): string => {
@@ -226,6 +232,8 @@ const panicKindName = (kind: i32): string => {
       return "ffi-nul"
     case PANIC_FFI_NULL:
       return "ffi-null"
+    case PANIC_FFI_TAG:
+      return "ffi-tag"
     case PANIC_FFI_LENGTH:
       return "ffi-length"
     case PANIC_REGION:
@@ -1527,6 +1535,10 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         "a C function reads a string to its first NUL byte, so a string that holds one panics before the call: " +
         "pass a literal with no NUL in it, or turn the string away first with " +
         '`if (s.indexOf("\\u0000") >= 0) return`, and the check is proven'
+      )
+    case PANIC_FFI_TAG:
+      return (
+        "C writes the tag of its union, and may write a value the class lists no member for: " + OUT_OF_SCOPE
       )
     case PANIC_FFI_NULL: {
       const reader = calledName(program, node)

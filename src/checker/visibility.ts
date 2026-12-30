@@ -37,6 +37,7 @@
 // the open-world answer: a new output mode is open until it is added here with
 // the reason it is closed.
 
+import { C_ABI_SYSV, C_ABI_WASM32, cAbiOf } from "../codegen/c-abi"
 import { resolveTarget } from "../codegen/target"
 import { Options } from "../driver/options"
 import { charSignOf } from "../tools/c-import/model"
@@ -64,14 +65,23 @@ export class BuildMode {
    * keeps the declared layout in such a build, for every class.
    */
   layoutsShared: boolean
+  /** `cAbiOfBuild` of the build. */
+  cAbi: i32
   /** `charSignOf` the build's target, or empty on a host with no triple. */
   charSign: string
 
-  constructor(closedWorld: boolean, everySymbolPublic: boolean, layoutsShared: boolean, charSign: string) {
+  constructor(
+    closedWorld: boolean,
+    everySymbolPublic: boolean,
+    layoutsShared: boolean,
+    charSign: string,
+    cAbi: i32
+  ) {
     this.closedWorld = closedWorld
     this.everySymbolPublic = everySymbolPublic
     this.layoutsShared = layoutsShared
     this.charSign = charSign
+    this.cAbi = cAbi
   }
 }
 
@@ -128,11 +138,21 @@ export const linksPageModule = (opts: Options): boolean =>
  * struct crosses by value, who extends a narrow integer and how a plain `char`
  * is signed. `buildsWasmModule` asks about the program's own memory; this asks
  * which C answers a `declare function`. The two differ for an `--emit-dts`
- * compile whose IR a native link takes: one beside a native sidecar, or one
- * that `--link` links here, as `--lib` does through it.
+ * compile whose IR a native link takes: one beside a native sidecar, which
+ * `--lib` always is, or one that `--link` links here.
  */
 export const callsWasmC = (opts: Options): boolean =>
   isWasmBuild(opts) || (linksPageModule(opts) && opts.link.length === 0)
+
+/** The convention a build calls C with, one of `src/codegen/c-abi.ts`'s. */
+export const cAbiOfBuild = (opts: Options): i32 => {
+  if (callsWasmC(opts)) {
+    return C_ABI_WASM32
+  }
+  // A host with no triple of its own (a BSD) is an x86-64 System V one.
+  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
+  return target === null ? C_ABI_SYSV : cAbiOf(target.triple)
+}
 
 /**
  * Whether the build describes its exports to a host, which then calls them by
@@ -177,7 +197,8 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
   const foreign = declaresForeign(programs)
   const wasm = isWasmBuild(opts)
   const closed = opts.link.length > 0 && !wasm && !sidecar && !foreign
-  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm, charSignOfBuild(opts))
+  const shared = sidecar || foreign || wasm
+  return new BuildMode(closed, !opts.strictExports, shared, charSignOfBuild(opts), cAbiOfBuild(opts))
 }
 
 /**
