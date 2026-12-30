@@ -121,24 +121,22 @@ const DEALS = {
     "",
   ],
   "nothing moved and nothing else chosen: no shard": [{ s1: shard("--links pair,solo") }, [], {}, {}, ""],
-  "a shard's sections, cases and filters keep its number, and a shard of programs alone goes": [
+  "sections, cases, filters and programs of every shard are dealt together, on as few as hold them": [
     { s1: shard("--links pair"), s2: shard("--sections beta --cases one"), s3: shard("", "gfx") },
     because("output", "pair"),
     {
-      s2: "--sections beta --cases @build/moved/cases-2.txt --links @build/moved/links-2.txt",
-      s3: "",
+      s1: "--sections beta --cases @build/moved/cases-1.txt --links @build/moved/links-1.txt",
     },
-    { "cases-2.txt": "one", "links-2.txt": "pair" },
+    { "cases-1.txt": "one", "links-1.txt": "pair" },
     "",
   ],
-  "a group whose link inputs moved stays on one shard, and only it is shared": [
+  "only a program whose link inputs moved is shared": [
     { s1: shard("--sections alpha"), s2: shard("--sections beta") },
     [...because("link", "pair", "solo"), ...because("output", "json_text")],
     {
-      s1: "--sections alpha --links @build/moved/links-1.txt --share @build/moved/share-1.txt",
-      s2: "--sections beta --links @build/moved/links-2.txt",
+      s1: "--sections alpha,beta --links @build/moved/links-1.txt --share @build/moved/share-1.txt",
     },
-    { "links-1.txt": "pair solo", "share-1.txt": "pair solo", "links-2.txt": "json_text" },
+    { "links-1.txt": "json_text pair solo", "share-1.txt": "pair solo" },
     "",
   ],
   "the loop changed: the sample runs beside what moved": [
@@ -228,18 +226,10 @@ export const dealFailures = (ciScope, tree) => {
       tree.sections.filter((key) => !ciScope.QUICK.includes(key)).sort()
     )
     expect(`${name}, whole suite: the cases`, listed("--cases"), ["*"])
-    for (const [need, { sections, shard: at }] of Object.entries(ciScope.NEEDS)) {
-      const strays = sections.filter(
-        (key) =>
-          !ciScope.QUICK.includes(key) &&
-          !` ${got.plan[`s${at}`]?.args ?? ""} `
-            .match(/--sections (\S+)/)?.[1]
-            .split(",")
-            .includes(key)
-      )
-      if (strays.length > 0) {
-        wrong.push(`${name}, whole suite: ${strays} left shard ${at}, whose steps go by ${need}`)
-      }
+    // ci.yml's steps go by the names a shard's `needs` hold, wherever its sections went.
+    for (const [key, { args, needs }] of Object.entries(got.plan)) {
+      const sections = / --sections (\S+)/.exec(` ${args}`)?.[1].split(",") ?? []
+      expect(`${name}, whole suite: the needs of ${key}`, needs, ciScope.needsOf(sections))
     }
     if (got.shards.length > 9 || JSON.stringify(got.plan).length > 90_000) {
       wrong.push(
@@ -296,17 +286,17 @@ export const commandFailures = (ciScope, script, tree) => {
         .filter(Boolean)
         .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
     )
-    const args = "--sections licences --links @build/moved/links-2.txt"
-    const want = { shards: "[2]", drop: '[{"shard":1}]', more: "[]" }
+    const args = "--sections licences --links @build/moved/links-1.txt"
+    const want = { shards: "[1]", drop: '[{"shard":2}]', more: "[]" }
     for (const [name, value] of Object.entries(want)) {
       if (outputs[name] !== value) {
         wrong.push(`the output ${name} is ${outputs[name]}, not ${value}`)
       }
     }
-    if (got.status !== 0 || JSON.parse(outputs.plan ?? "{}").s2?.args !== args) {
+    if (got.status !== 0 || JSON.parse(outputs.plan ?? "{}").s1?.args !== args) {
       wrong.push(`it exits ${got.status} with the plan ${outputs.plan}`)
     }
-    const list = path.join(dir, "links-2.txt")
+    const list = path.join(dir, "links-1.txt")
     const listed = fs.existsSync(list) ? fs.readFileSync(list, "utf8") : ""
     if (listed !== `${[first, second].sort().join("\n")}\n`) {
       wrong.push(`the list beside the comparison holds ${JSON.stringify(listed)}`)
@@ -329,7 +319,7 @@ export const commandFailures = (ciScope, script, tree) => {
     if (!sampled.summary.includes(left)) {
       wrong.push(`with a sample the summary says ${sampled.summary}, not ${left}`)
     }
-    if (!fs.readFileSync(path.join(dir, "links-2.txt"), "utf8").split("\n").includes(least)) {
+    if (!fs.readFileSync(path.join(dir, "links-1.txt"), "utf8").split("\n").includes(least)) {
       wrong.push(`${least} is not dealt as part of the sample`)
     }
     // One of the sample that moved is counted with what moved, not again.
@@ -341,8 +331,7 @@ export const commandFailures = (ciScope, script, tree) => {
         wrong.push(`with a program of the sample moved the summary says ${both.summary}, not ${said}`)
       }
     }
-    // What `scope` writes for the job to read: whether there is a sample, and the
-    // plan of a run that compares, which is not the one of a run that does not.
+    // What `scope` writes for the job to read: whether there is a sample, and its plan.
     for (const [file, sample] of [
       ["tests/suite/link.js", true],
       ["std/json.ts", false],
@@ -365,11 +354,8 @@ export const commandFailures = (ciScope, script, tree) => {
       })
       const written = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n") : []
       const { suite, lanes } = ciScope.decide({ event: "pull_request", files: [{ path: file }], tree })
-      const planOf = (compare) => JSON.stringify(ciScope.planTests(suite, lanes, tree, compare).plan)
-      if (planOf(true) === planOf(false)) {
-        wrong.push(`${file} has the same plan whether or not the run compares, so it shows nothing`)
-      }
-      for (const line of ["compare=true", `sample=${sample}`, `plan=${planOf(true)}`]) {
+      const { plan } = ciScope.planTests(suite, lanes, tree)
+      for (const line of ["compare=true", `sample=${sample}`, `plan=${JSON.stringify(plan)}`]) {
         if (!written.includes(line)) {
           wrong.push(`a change to ${file} does not write ${line.slice(0, 300)}`)
         }
@@ -617,6 +603,8 @@ export const wiringFailures = (workflow, ciJob) => {
   ]) {
     wants(name, test.includes(text))
   }
+  // The shards are dealt again by number, so `scope`'s plan says nothing of a run that compared.
+  wants("no step of test goes by scope's plan alone", !test.includes("fromJSON(needs.scope.outputs.plan)"))
   // What one job writes is what the next reads: the base commit's tree and
   // compiler, the keys, `scope`'s answer, the list, and the artifacts they
   // travel in.

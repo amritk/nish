@@ -5346,7 +5346,7 @@ export const selfHostingSections = async () => {
     // has the section, which `scope` says by a need (`NEEDS`). In a full run
     // that is the shard the harness pins the section to.
     const needing = (need) =>
-      `contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
+      `contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
     const pinnedAs = (need, key) =>
       ciScope.NEEDS[need].sections.includes(key) && ciScope.NEEDS[need].shard === DEALT_SECTIONS[key].pinned
 
