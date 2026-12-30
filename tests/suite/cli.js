@@ -2418,8 +2418,7 @@ export const cliChecksSections = () => {
       // The shim runs the Nish function on whatever thread N-API handed it, which for a
       // `require()`d addon is Node's main thread, so a 200 ms call blocked Node's event
       // loop for 200 ms (wp24-async.md 5.1). `--emit-napi-async` adds a promise-returning
-      // `<name>Async` beside every export whose arguments and result are plain scalars and
-      // runs it on libuv's thread pool. The compiled function does not change, so what is
+      // `<name>Async` beside every bridged export and runs it on libuv's thread pool. The compiled function does not change, so what is
       // under test is the generated C: that the flag is additive and inert when absent,
       // that a build without the thread-local arena is refused rather than raced, and that
       // the two call shapes agree on every answer.
@@ -2501,16 +2500,27 @@ export const cliChecksSections = () => {
         shimAsync
       )
       check(
-        "the string and borrowed-array exports stay synchronous and the shim names the reason",
-        shimAsync.includes(
-          "-- no `labelAsync`: it returns string, which lives in the worker thread's arena"
-        ) &&
-          shimAsync.includes(
-            "-- no `totalAsync`: parameter 1 (xs) is number[], which the call would borrow across threads"
-          ) &&
-          !shimAsync.includes('{"labelAsync"') &&
-          !shimAsync.includes('{"totalAsync"'),
+        "a string result and an array argument have an asynchronous twin, and a copy to cross with",
+        shimAsync.includes('{"labelAsync", nish_napi_async_label},') &&
+          shimAsync.includes('{"totalAsync", nish_napi_async_total},') &&
+          shimAsync.includes("nish_napi_array_copy(&") &&
+          shimAsync.includes("nish_napi_string_copy(") &&
+          !shimAsync.includes("-- no `"),
         shimAsync
+      )
+      // The copy costs a scalar call nothing: `spinAsync` is, to the byte, the text it was
+      // before an array or a string could cross.
+      const spinAsyncStart = shimAsync.indexOf(
+        "/* tests/self/interop-async.ts: spin(rounds: number): number -- asynchronously"
+      )
+      const spinAsyncText = shimAsync.slice(
+        spinAsyncStart,
+        shimAsync.indexOf("/* tests/self/interop-async.ts: digest(", spinAsyncStart)
+      )
+      check(
+        "a scalar export's asynchronous twin is byte-identical to the one written before strings and arrays crossed",
+        spinAsyncText === fs.readFileSync(path.join(linkDir, "napi_async_bytes/spin.napi.c"), "utf8"),
+        spinAsyncText
       )
       check(
         "an asynchronous shim refuses to compile without the thread-local arena, rather than racing it",
@@ -4184,6 +4194,94 @@ export const main = (): i32 => {
         )
       } else if (emitted.status === 0) {
         skip("wasm-ld not found: interop_rng wasm loader check skipped")
+      }
+    }
+
+    // ---- WP97 S3: strings and arrays across `<name>Async` ---------------------------------
+    // The arena belongs to one thread and a typed array to the JS engine, so an asynchronous
+    // call carries a `malloc`ed copy of each. `probe.c` is the shim with `malloc` counted and
+    // failable, and `drive.mjs` prints what each claim came to: the answers beside the
+    // synchronous twin's, every allocation of a call failing in turn, and nothing left
+    // allocated after a call that settled, was refused, or whose environment was torn down.
+    // It runs under `napi` as well as `interop`, the two names a change to the shim is tried with.
+    if (!only || "napi_async_bytes".includes(only) || "interop".includes(only)) {
+      const bytesDir = path.join(buildDir, "napi_async_bytes")
+      const bytesFile = (name) => path.join(bytesDir, name)
+      const bytesCase = path.join(linkDir, "napi_async_bytes")
+      fs.mkdirSync(bytesDir, { recursive: true })
+      const emitted = spawnNish(
+        [
+          "tests/link/napi_async_bytes/bytes.ts",
+          "-o",
+          bytesFile("bytes.ll"),
+          "--threads",
+          "--emit-napi-async",
+          bytesFile("shim.c"),
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(
+        "napi_async_bytes: every export has an asynchronous twin",
+        emitted.status === 0 && !fs.readFileSync(bytesFile("shim.c"), "utf8").includes("-- no `"),
+        emitted.stderr
+      )
+      const nodeInclude =
+        process.env.NODE_INCLUDE || path.join(path.dirname(process.execPath), "..", "include", "node")
+      if (!fs.existsSync(path.join(nodeInclude, "node_api.h"))) {
+        skip(
+          `Node headers not found (${path.join(nodeInclude, "node_api.h")}): napi_async_bytes addon build skipped`
+        )
+      } else if (emitted.status === 0 && has("clang")) {
+        const strict = spawnSync("clang", [
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-DNISH_THREADS=1",
+          `-I${path.join(root, "runtime")}`,
+          `-I${nodeInclude}`,
+          "-fsyntax-only",
+          bytesFile("shim.c"),
+        ])
+        check(
+          "napi_async_bytes: the shim compiles under -std=c11 -Wall -Wextra -Werror",
+          strict.status === 0,
+          String(strict.stderr)
+        )
+        fs.copyFileSync(path.join(bytesCase, "probe.c"), bytesFile("probe.c"))
+        const built = spawnSync(
+          "bash",
+          [
+            "scripts/build.sh",
+            bytesFile("bytes.ll"),
+            "runtime/runtime.c",
+            bytesFile("probe.c"),
+            "-o",
+            bytesFile("bytes.node"),
+            "--profile",
+            "napi",
+            "--threads",
+          ],
+          { cwd: root }
+        )
+        check("napi_async_bytes: the napi profile builds the addon", built.status === 0, String(built.stderr))
+        // A promise nothing settles leaves Node with nothing to wait for, and a deadlock
+        // leaves it waiting: the first is a short transcript, the second is this timeout.
+        const driven =
+          built.status === 0
+            ? spawnSync("node", [path.join(bytesCase, "drive.mjs"), bytesFile("bytes.node")], {
+                cwd: root,
+                encoding: "utf8",
+                timeout: 120_000,
+              })
+            : null
+        check(
+          "napi_async_bytes: strings and arrays cross <name>Async by a copy, a failed copy rejects, and every copy is freed",
+          driven !== null &&
+            driven.status === 0 &&
+            driven.stdout === fs.readFileSync(path.join(bytesCase, "drive.expected"), "utf8"),
+          String(built.stderr) + (driven ? driven.stdout + driven.stderr : "")
+        )
       }
     }
 

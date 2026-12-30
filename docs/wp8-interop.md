@@ -43,6 +43,7 @@ runtime prototype and `NISH_SYMBOL`, and is C11- and C++-clean under
 | `string` | `const nish_str *` in, `nish_str *` out | `string`, copied both ways | not available (no runtime strings in freestanding wasm) |
 | `i32[]`, `f32[]`, `f64[]`, `i64[]`, and since WP30 `u8[]`, `u16[]`, `u32[]`, `u64[]` | `const nish_array *` if never written through, else `nish_array *` | the matching typed array, borrowed in, copied out | the matching typed array, copied in and out |
 | a by-value `Result` over scalars | a one-word struct (WP17) | `{ ok, value }` / `{ ok, error }` | the same union |
+| a `Result` with a string or array arm | a pointer to its struct | out only, as the same object, copied | out only, as `Result<string, E>` |
 | classes, `T \| null`, `string[]`, `boolean[]`, nested arrays, `Map` | `struct X *` / `nish_array *` in the header | not bridged | not exported |
 
 A default parameter and a rest parameter are a Nish call site's work
@@ -273,7 +274,8 @@ dropped under a message that named no type.
 
 ### Arrays and strings across the boundary
 
-**A typed-array argument is borrowed, not copied.** The shim checks the
+**A typed-array argument is borrowed, not copied**, by the synchronous wrapper.
+The shim checks the
 element kind and builds the `nish_array` header on the C stack over the typed
 array's own bytes. A million-element `Float64Array` therefore crosses in the
 time it takes to read one pointer, and `fill(xs, 7)` writes into the buffer
@@ -296,8 +298,8 @@ bridged calls.
 The synchronous shim runs on Node's main thread, so a 200 ms function blocks
 the event loop for 200 ms. That is the defect
 [wp24-async.md](wp24-async.md) §5.1 names A1. `--emit-napi-async` writes the
-same shim **plus** a promise-returning `<name>Async` for every export whose
-arguments and result are scalars. It uses `napi_create_async_work` on libuv's
+same shim **plus** a promise-returning `<name>Async` for every export it
+bridges. It uses `napi_create_async_work` on libuv's
 pool. There is no language surface: all of the asynchrony is generated C.
 Measured with `examples/node-addon-async.mjs`, the worst loop stall during a
 220 ms call fell from 218 ms to 0.36 ms.
@@ -308,11 +310,18 @@ Measured with `examples/node-addon-async.mjs`, the worst loop stall during a
   `--threads` (exit 2), because a non-TLS reference would link silently.
 - **`<name>Async` rejects; it never throws.** The promise is created before the
   arguments are read.
-- **Scalars only.** A string result lives in the worker's arena. A typed array
-  is borrowed only for the duration of the callback that read it, which an
-  asynchronous call outlives. A by-value `Result` parameter crosses, but a
-  `Result` result does not yet. Marshalling through a `malloc`ed copy would
-  lift these restrictions, and was left out deliberately.
+- **Strings and arrays cross by a `malloc`ed copy** (WP97 S3). A string result
+  lives in the worker's arena, and a typed array is borrowed only for the
+  callback that read it, which an asynchronous call outlives. So each string or
+  array argument is one `malloc` and one copy on the JS thread, and a result is
+  one more on the worker. An export over scalars pays nothing for it. A write
+  to an array parameter stays in the copy.
+- **A `Result` resolves**, with the object the synchronous wrapper returns, on
+  either arm. The promise rejects for a bad argument or a call that could not
+  be made.
+
+Which thread owns each buffer, and what frees it on each path, is
+[security/napi.md](https://github.com/amritk/nish/blob/main/docs/security/napi.md).
 
 Without the flag, `--emit-napi` writes a byte-identical shim.
 

@@ -142,7 +142,7 @@ later `async` would be decided in the checker, which owns the semantics.
 
 **No language surface, no new syntax, no coroutine.** `--emit-napi-async
 <shim.c>` writes the `--emit-napi` shim plus a promise-returning `<name>Async`
-beside every export whose arguments and result are plain scalars. The call runs
+beside every export the shim bridges. The call runs
 on libuv's thread pool through `napi_create_async_work`, and the Nish function
 is unchanged. Decisions:
 
@@ -154,9 +154,14 @@ is unchanged. Decisions:
   without `--threads` (exit 2), because a `-shared -fPIC` link accepts a
   TLS/non-TLS mismatch without a word. The exec callback brackets the call with
   `nish_arena_mark`/`release` on the worker's own arena.
-- **Scalars only.** A mark taken on the JS thread cannot be released on a
-  worker. A typed array is borrowed from an `ArrayBuffer` only for the duration
-  of one callback.
+- **Strings and arrays cross by a `malloc`ed copy.** A mark taken on the JS
+  thread cannot be released on a worker, and a typed array is borrowed from an
+  `ArrayBuffer` only for the duration of one callback. A1 therefore shipped for
+  scalars only. WP97 S3 added the copy, for `dispatch` in a web framework's
+  addon: arguments are copied before the work is queued, a result before the
+  worker releases its arena, and the completion callback frees both. A `Result`
+  resolves with the object the synchronous export returns, on either arm. The
+  record is [security/napi.md](https://github.com/amritk/nish/blob/main/docs/security/napi.md).
 - **`<name>Async` rejects and never throws**: a bad argument settles as a
   rejected `TypeError`.
 - **Measured** with `examples/node-addon-async.mjs` and a 5 ms ticker (§11c):
@@ -246,8 +251,9 @@ mixed tuple is not reachable either: `Pair<A, B>` stops at two (wp23 §5).
 
 ## 10. Open
 
-- **Strings and arrays across `<name>Async`**, through a `malloc`ed copy, and a
-  by-value `Result` result. Both wait for a real addon to argue for them.
+- ~~Strings and arrays across `<name>Async`, through a `malloc`ed copy, and a
+  by-value `Result` result.~~ Built by WP97 S3 (§5.1), whose web-framework addon
+  is the program that needed them.
 - **A `sleep(ms)` builtin.** The case for it is weaker now that `pollWait`
   takes a timeout.
 - ~~Whether the fourth escape flow is WP20's or this note's.~~ Neither built it
