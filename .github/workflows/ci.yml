@@ -3003,7 +3003,8 @@ jobs:
   windows-native:
     name: windows (windows-latest, native)
     needs: [scope, test]
-    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' }}
+    # A red `quick` skips `test`, and then there is no artifact to run.
+    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' && needs.test.result != 'skipped' }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
