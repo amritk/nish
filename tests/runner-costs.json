@@ -5112,6 +5112,8 @@
     "gfx_mat4_wasm": 0.4,
     "gfx_math": 0.4,
     "gfx_math_wasm": 0.5,
+    "gfx_noise": 0.4,
+    "gfx_noise_wasm": 0.5,
     "gfx_shapes": 0.4,
     "gfx_shapes_wasm": 0.5,
     "httparena_entry": 115.7,

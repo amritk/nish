@@ -628,17 +628,20 @@ const RUNTIME_COPIES = [
   "sqliteObjects",
   "stdRelativeImport",
   "tlsRecordSizeLimit",
-  "wasmPages",
 ]
 
+/** Those of {@link RUNTIME_COPIES} whose row names modules of `std/` one by one. */
+const LISTS_STD = ["fnref", "gfx", "runtimeChecks", "sanitizers", "tlsRecordSizeLimit"]
+
 /**
- * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES},
- * for the same reasons, the scripts that read the `.ts` files of a copy,
- * `licences`, which looks for copied notices in the `.ts` files, and
- * `caseMapping`, which looks for the names they declare.
+ * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES}
+ * whose row does not list its modules, for the same reasons; the scripts that
+ * read the `.ts` files of a copy; `licences`, which looks for copied notices
+ * in the `.ts` files; and `caseMapping`, which looks for the names they
+ * declare.
  */
 const STD_COPIES = [
-  ...RUNTIME_COPIES,
+  ...RUNTIME_COPIES.filter((key) => !LISTS_STD.includes(key)),
   "bench",
   "caseMapping",
   "cliChecks",
@@ -1173,6 +1176,12 @@ const loads = (dir, starts, within = () => true) => {
   return seen
 }
 
+/** Every file git tracks in the checkout `dir`. */
+const trackedFiles = (dir) =>
+  execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
+    .split("\0")
+    .filter(Boolean)
+
 /**
  * What the selection reads of a checkout. It throws on whatever it cannot
  * read, and `decide` then runs everything.
@@ -1182,20 +1191,13 @@ const loads = (dir, starts, within = () => true) => {
  *   suite's keys, cases and link programs, and the import graph both ways
  */
 export const readTree = (dir = root) => {
-  const files = execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
-    .split("\0")
-    .filter(Boolean)
+  const files = trackedFiles(dir)
   const json = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))
   const reads = json("tests/section-reads.json")
   const costs = json("tests/shard-costs.json")
   const ownSeconds = json("tests/runner-costs.json").link
   const { edges } = importGraph(dir, files)
-  const importers = new Map()
-  for (const [from, tos] of edges) {
-    for (const to of tos) {
-      importers.set(to, [...(importers.get(to) ?? []), from])
-    }
-  }
+  const importers = importersIn(edges)
   const sections = sectionKeys(dir)
   const areas = Object.fromEntries(
     files
@@ -1628,6 +1630,43 @@ const coreOf = (file, tree) => {
   return own
 }
 
+/** Who imports whom: `edges` the other way round. */
+const importersIn = (edges) => {
+  const importers = new Map()
+  for (const [from, tos] of edges) {
+    for (const to of tos) {
+      importers.set(to, [...(importers.get(to) ?? []), from])
+    }
+  }
+  return importers
+}
+
+/**
+ * A module of `std/` with every one that imports it, and theirs; any other
+ * file alone. A section that reads one of them compiles this one with it, so
+ * a module's new import starts what reaches it with no row to rewrite.
+ */
+const takenInBy = (file, importers) =>
+  file.startsWith("std/") ? [...reached([file], importers)].filter((f) => f.startsWith("std/")) : [file]
+
+/**
+ * Whether a change to a file of `std/` starts the section with a row, for the
+ * check that each section reads nothing else of it (tests/suite/std-reads.js).
+ *
+ * @param {string} dir the repository's root
+ * @returns {(row: object, file: string) => boolean} the answer for one row and one file
+ */
+export const stdCover = (dir) => {
+  let importers
+  return (row, file) => {
+    if (readsFile(row, file)) {
+      return true
+    }
+    importers ??= importersIn(importGraph(dir, trackedFiles(dir)).edges)
+    return takenInBy(file, importers).some((f) => readsFile(row, f))
+  }
+}
+
 /** Each row less its entries that hold all of `src/` or `runtime/` or a directory of it, made once. */
 const nearRows = new WeakMap()
 const nearRow = (row) => {
@@ -1641,17 +1680,20 @@ const nearRow = (row) => {
 }
 
 /**
- * The sections whose row names a file, less `selfHosting`. A row that holds
- * all of `src/` or `runtime/`, or a directory of it, only says that the
- * section compiles or links something, so for a file of those a row counts
- * when it names the file closer than by `**`; and none does for a C unit of
- * {@link RUNTIME_CORE}'s.
+ * The sections whose row names a file, or a module of `std/` that takes it in
+ * ({@link takenInBy}), less `selfHosting`. A row that holds all of `src/` or
+ * `runtime/`, or a directory of it, only says that the section compiles or
+ * links something, so for a file of those a row counts when it names the file
+ * closer than by `**`; and none does for a C unit of {@link RUNTIME_CORE}'s.
  */
 const readersOf = (file, tree) => {
   if (RUNTIME_AREAS.some((a) => a.core && matches(file, a.files))) {
     return []
   }
-  return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(nearRow(tree.rows[key]), file))
+  const names = takenInBy(file, tree.importers)
+  return tree.sections.filter(
+    (key) => key !== SELF_HOSTING && names.some((name) => readsFile(nearRow(tree.rows[key]), name))
+  )
 }
 
 /**

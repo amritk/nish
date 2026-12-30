@@ -2485,6 +2485,21 @@
                               ]
                             }
                           },
+                          "/noise": {
+                            "type": "page",
+                            "title": "noise",
+                            "filepath": "docs/reference/gfx/noise.md",
+                            "head": {
+                              "title": "noise · Nish",
+                              "meta": [{ "property": "og:title", "content": "noise" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/noise"
+                                }
+                              ]
+                            }
+                          },
                           "/pass": {
                             "type": "page",
                             "title": "pass",
