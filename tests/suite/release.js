@@ -7144,6 +7144,23 @@ export const licencesSections = async () => {
         leaked.length === 0,
         leaked.join("\n")
       )
+
+      // The measured ears are under a licence that asks for a notice, so only a program that
+      // imports them itself may carry them: no module of std/ brings them in.
+      const std = path.join(root, "std")
+      const carriers = fs.readdirSync(std, { recursive: true }).filter(
+        (name) =>
+          name.endsWith(".ts") &&
+          /\bfrom\s+"[^"]*ears-measured(?:\.ts)?"/.test(
+            // An example in a comment imports nothing.
+            fs.readFileSync(path.join(std, name), "utf8").replace(/^\s*(?:\*|\/\/).*$/gm, "")
+          )
+      )
+      check(
+        "third-party-licence: no module of std/ imports nish/sound/ears-measured",
+        fs.existsSync(path.join(std, "sound", "ears-measured.ts")) && carriers.length === 0,
+        carriers.join("\n")
+      )
     }
 
     // ---- No tool attribution: the hook ---------------------------------------------------

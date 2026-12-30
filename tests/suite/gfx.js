@@ -575,16 +575,12 @@ export const gfxMat4AllocSections = () => {
     )
   }
   // --- nish/sound/ears-measured: the table without its download ---
-  // Its size, its symmetry, its delays, and that nothing else in std/ imports it.
+  // Its size, its symmetry and its delays.
   if (!only || "sound_mixer_ears".includes(only)) {
     const run = spawnSync(process.execPath, [path.join(root, "tests", "sound", "ear-table.mjs"), "--check"], {
       encoding: "utf8",
     })
-    check(
-      "nish/sound/ears-measured: the table is whole and only a program that asks for it has it",
-      run.status === 0,
-      shown(run)
-    )
+    check("nish/sound/ears-measured: the table is whole", run.status === 0, shown(run))
   }
   // --- nish/sound/mixer: only set-up allocates ---
   // The same reading of the mixer and its ears, whose bodies are taken together

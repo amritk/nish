@@ -5,12 +5,11 @@
  *
  *   node tests/sound/ear-table.mjs --check   exit 1 with a line for each thing wrong
  *
- * It holds the size, the symmetry, the range of the delays, and that nothing
- * else in `std/` imports the table, so that only a program that asks for it
- * carries its data and owes its notice. How the table sounds beside the computed
- * one is held by `tests/link/sound_mixer`, which runs both through the same
- * checks. `node scripts/gen-ear-table.mjs --check` rebuilds the file from the
- * download.
+ * It holds the size, the symmetry and the range of the delays. How the table
+ * sounds beside the computed one is held by `tests/link/sound_mixer`, which runs
+ * both through the same checks. That nothing else in `std/` imports it is held
+ * by `node tests/run.js third-party-licence`. `node scripts/gen-ear-table.mjs
+ * --check` rebuilds the file from the download.
  */
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -90,13 +89,6 @@ for (let ring = 0; ring < RINGS; ring++) {
 }
 expect(Math.min(...delays) === 0, `the shortest delay is ${Math.min(...delays)}, not 0`)
 expect(Math.max(...delays) === LONGEST, `the longest delay is ${Math.max(...delays)}, not ${LONGEST}`)
-
-for (const name of fs.readdirSync(std, { recursive: true })) {
-  if (name.endsWith(".ts")) {
-    const text = fs.readFileSync(path.join(std, name), "utf8")
-    expect(!/^\s*(?:import|export|\}).*from\s+"[^"]*ears-measured/m.test(text), `std/${name} imports the table`)
-  }
-}
 
 for (const line of wrong) {
   console.error(`ear-table: ${line}`)
