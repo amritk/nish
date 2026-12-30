@@ -5447,8 +5447,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:421:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:421:21", "allowed": true }
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:425:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:425:21", "allowed": true }
               ]
             },
             {
@@ -5457,7 +5457,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:389:21", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:393:21", "allowed": true }
               ]
             },
             {
@@ -5466,7 +5466,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:874:22", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1038:22", "allowed": true }
               ]
             },
             {
@@ -5475,13 +5475,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:821:20", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:834:32", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:836:7", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:836:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:837:11", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:847:26", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:847:26", "allowed": true }
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:985:20", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:998:32", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1000:7", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1000:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:1001:11", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:1011:26", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1011:26", "allowed": true }
               ]
             },
             {
@@ -5490,13 +5490,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:778:22", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:781:24", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:781:24", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:785:85", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:786:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:786:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:787:9", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:942:22", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:945:24", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:945:24", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:949:85", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:950:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:950:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:951:9", "proven": true }
               ]
             },
             {
@@ -5505,23 +5505,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:353:20", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:353:20", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:354:72", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:355:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:355:12", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:361:3", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:361:10", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:361:17", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:362:3", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:362:23", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:362:30", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:363:3", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:363:10", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:363:17", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:364:3", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:364:23", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:364:30", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:357:20", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:357:20", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:358:72", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:359:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:359:12", "proven": true },
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:365:3", "proven": true },
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:365:10", "proven": true },
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:365:17", "proven": true },
@@ -5533,7 +5521,19 @@
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:367:17", "proven": true },
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:368:3", "proven": true },
                 { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:368:23", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:368:30", "proven": true }
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:368:30", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:369:3", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:369:10", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:369:17", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:370:3", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:370:23", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:370:30", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:371:3", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:371:10", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:371:17", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:372:3", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:372:23", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:372:30", "proven": true }
               ]
             },
             {
@@ -5542,7 +5542,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:655:21", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:819:21", "allowed": true }
               ]
             },
             {
