@@ -335,6 +335,10 @@ const TEN_MINUTES_OF_MIXES: i32 = 56250
 class Room {
   readonly world: SoundWorld
   readonly ear: Ear
+  /** What was heard, as far as a loop of it needs. */
+  readonly tape: f32[] = []
+  /** Whether each ear by itself was given only numbers from -1 to 1. */
+  fits: boolean = true
   private readonly out: Float32Array
   private readonly step: f32[]
 
@@ -351,6 +355,7 @@ class Room {
     let left: f64 = 0.0
     let first = true
     for (const x of this.out) {
+      this.fits = this.fits && toF64(x) >= -LOUDEST && toF64(x) <= LOUDEST
       if (first) {
         left = toF64(x)
       } else if (place >= 0 && place < toI32(this.step.length)) {
@@ -360,6 +365,11 @@ class Room {
       first = !first
       if (place >= STEP) {
         this.ear.hear(this.step)
+        for (const x of this.step) {
+          if (toI32(this.tape.length) < LOOP_FRAMES) {
+            this.tape.push(x)
+          }
+        }
         place = 0
       }
     }
@@ -392,6 +402,40 @@ const shotsOf = (seed: i32, strength: f64, bursts: f64): f64 => {
     world.mix(out, RATE)
   }
   return shots
+}
+
+/**
+ * How evenly the waits between the shots of a burst are spread from 0.08 to
+ * 0.14 seconds: the share of them in the emptiest quarter of that, so 0.25 at
+ * best and next to 0 when every wait is the same.
+ */
+const uneven = (): f64 => {
+  const world = new SoundWorld()
+  const pop = zeros(1)
+  const battle = new Battle(1, [world.add(pop)], 0.0)
+  battle.set(1.0, 1.0)
+  const out = new Float32Array(96)
+  const quarters: f64[] = [0.0, 0.0, 0.0, 0.0]
+  let all: f64 = 0.0
+  let wait: f64 = 0.0
+  for (let ms: i32 = 0; ms < 60000; ms++) {
+    battle.play(world, 0.0, 0.0, 0.0, 1.0, 48)
+    wait += 1.0
+    if (world.voiceCount() > 0) {
+      const quarter = toI32(Math.floor((wait - 80.0) / 15.0))
+      if (quarter >= 0 && quarter < toI32(quarters.length)) {
+        quarters[quarter] += 1.0
+        all += 1.0
+      }
+      wait = 0.0
+    }
+    world.mix(out, 48)
+  }
+  let least: f64 = all
+  for (const n of quarters) {
+    least = Math.min(least, n)
+  }
+  return least / all
 }
 
 /** What a second of a battle sounded like, planned all at once. */
@@ -448,8 +492,9 @@ const testBattle = (t: Suite): void => {
   const room = fought(1, 1.0, 0.5, TEN_MINUTES_OF_MIXES)
   const ear = room.ear
   below(t, "battle: ten minutes, each within 2 dB of the others", ear.spread(), 2.0)
-  t.ok("battle: every sample is a number from -1 to 1", ear.inRange())
+  t.ok("battle: every sample of each ear is a number from -1 to 1", room.fits)
   below(t, "battle: nothing in ten minutes comes back", comesBack(ear), FRESH)
+  above(t, "battle: a loop of it is found out", comesBack(looped(room.tape, MINUTE)), LOOPED)
   t.ok("battle: the world took every shot", room.world.refused() === 0)
   t.ok("battle: a strength of 0 is silent", fought(1, 0.0, 1.0, 500).ear.peak === 0.0)
   t.ok("battle: so is one that is not a number", fought(1, NAN, 1.0, 500).ear.peak === 0.0)
@@ -458,6 +503,8 @@ const testBattle = (t: Suite): void => {
   t.nearF64("battle: single shots, about two a second", shotsOf(1, 1.0, 0.0), 120.0, 30.0)
   t.nearF64("battle: half the strength is half the shots", shotsOf(1, 0.5, 0.0), 60.0, 25.0)
   above(t, "battle: bursts make it over twice as many", shotsOf(1, 1.0, 1.0), 250.0)
+
+  above(t, "battle: the shots of a burst are unevenly spaced", uneven(), 0.12)
 
   const pops = barrage(0.0, 0.1, 1.0)
   above(t, "battle: each shot starts by itself", pops.starts / pops.shots, 0.7)
@@ -634,31 +681,59 @@ const testStep = <B extends Bed>(t: Suite, name: string, bed: B, set: (strength:
   above(t, `${name}: and so does a jump down`, down / full, 0.4)
 }
 
+/**
+ * Jump a bed from full strength to nothing. `testSwitch` holds the fall from
+ * above, and a bed cut dead is under any line, so this holds it from below: the
+ * first 8 samples are still close to as loud as the bed was.
+ */
+const testDrop = <B extends Bed>(t: Suite, name: string, bed: B, set: (strength: f64) => void): void => {
+  let down: f64 = 0.0
+  let full: f64 = 0.0
+  for (let turn: i32 = 0; turn < STEPS; turn++) {
+    set(1.0)
+    // The step that comes up from silence is not at full strength.
+    bed.next()
+    for (let step: i32 = 0; step < 5; step++) {
+      full += startOf(bed) / 5.0
+    }
+    set(0.0)
+    down += startOf(bed)
+    bed.next()
+  }
+  above(t, `${name}: a jump to nothing starts from where it was too`, down / full, 0.4)
+}
+
 const testControls = (t: Suite): void => {
   const wind = new Wind(RATE, 1)
   testSwitch(t, "wind", wind, (s: f64): void => wind.set(s, 0.5))
   testJump(t, "wind", wind, (how: f64): void => wind.set(1.0, how))
   testStep(t, "wind", wind, (s: f64): void => wind.set(s, 0.0))
+  testDrop(t, "wind", wind, (s: f64): void => wind.set(s, 0.0))
   const rain = new Rain(RATE, 1)
   testSwitch(t, "rain", rain, (s: f64): void => rain.set(s, 0.5))
   testJump(t, "rain", rain, (how: f64): void => rain.set(1.0, how))
   testStep(t, "rain", rain, (s: f64): void => rain.set(s, 0.0))
+  testDrop(t, "rain", rain, (s: f64): void => rain.set(s, 0.0))
   const stream = new Stream(RATE, 1)
   testSwitch(t, "stream", stream, (s: f64): void => stream.set(s, 0.5))
   testJump(t, "stream", stream, (how: f64): void => stream.set(1.0, how))
   testStep(t, "stream", stream, (s: f64): void => stream.set(s, 0.0))
+  testDrop(t, "stream", stream, (s: f64): void => stream.set(s, 0.0))
   const fire = new Fire(RATE, 1)
   testSwitch(t, "fire", fire, (s: f64): void => fire.set(s, 0.5))
   testJump(t, "fire", fire, (how: f64): void => fire.set(1.0, how))
   testStep(t, "fire", fire, (s: f64): void => fire.set(s, 0.0))
+  testDrop(t, "fire", fire, (s: f64): void => fire.set(s, 0.0))
   const machine = new Machine(RATE, 1, 100.0)
   testSwitch(t, "machine", machine, (s: f64): void => machine.set(s, 0.5))
   testJump(t, "machine", machine, (how: f64): void => machine.set(1.0, how))
   testStep(t, "machine", machine, (s: f64): void => machine.set(s, 0.0))
+  testDrop(t, "machine", machine, (s: f64): void => machine.set(s, 0.0))
   const vent = new Vent(RATE, 1)
   testSwitch(t, "ventilation", vent, (s: f64): void => vent.set(s, 0.5))
   testJump(t, "ventilation", vent, (how: f64): void => vent.set(1.0, how))
   testStep(t, "ventilation", vent, (s: f64): void => vent.set(s, 0.0))
+  testDrop(t, "ventilation", vent, (s: f64): void => vent.set(s, 0.0))
 }
 
 /** The samples a spectrum reads. */
@@ -700,17 +775,24 @@ class Drips {
   late: f64 = 0.0
 }
 
-/** Listen for ten minutes to what is louder than `level`. */
-const dripsOf = <B extends Bed>(bed: B, level: f64): Drips => {
+/**
+ * Listen for ten minutes to what is louder than `level`. `dull` takes the high
+ * notes out first: from 0 for none of them to nearly 1.
+ */
+const dripsOf = <B extends Bed>(bed: B, level: f64, dull: f64): Drips => {
   const waits: f64[] = []
   const drips = new Drips()
   let wait: f64 = 0.0
   let busy: f64 = 0.0
+  let once: f64 = 0.0
+  let twice: f64 = 0.0
   for (let step: i32 = 0; step < TEN_MINUTES; step++) {
     let n: f64 = 0.0
     let start: f64 = -1.0
     for (const x of bed.next()) {
-      if (start < 0.0 && Math.abs(toF64(x)) > level) {
+      once = toF64(x) + (once - toF64(x)) * dull
+      twice = once + (twice - once) * dull
+      if (start < 0.0 && Math.abs(twice) > level) {
         start = n
       }
       n += 1.0
@@ -741,13 +823,39 @@ const testDrips = (t: Suite, name: string, drips: Drips): void => {
   above(t, `${name}: that keep to no grid`, drips.late, 0.25)
 }
 
-/** How often a sound crosses zero in the ten milliseconds from `from`. */
-const crossings = (xs: readonly f32[], from: i32): f64 => {
+/** How often a sound crosses zero in the `span` samples from `from`. */
+const crossings = (xs: readonly f32[], from: i32, span: i32): f64 => {
   let n: f64 = 0.0
-  for (let i: i32 = 0; i < 480; i++) {
+  for (let i: i32 = 0; i < span; i++) {
     n += sampleAt(xs, plus(from, i)) < 0.0 !== sampleAt(xs, plus(from, i + 1)) < 0.0 ? 1.0 : 0.0
   }
   return n
+}
+
+/** The single drops of a light rain. */
+class Drops {
+  count: f64 = 0.0
+  peak: f64 = 0.0
+  /** How often they cross zero as they start, on average. */
+  pitch: f64 = 0.0
+}
+
+/** A minute of the drops of one size, told from the wash behind them. */
+const dropsOf = (size: f64): Drops => {
+  const xs = heard(rainOf(1, 0.05, size), MINUTE * STEP)
+  const drops = new Drops()
+  drops.peak = peakOf(xs)
+  let quiet: f64 = 0.0
+  for (let i: i32 = 0; i < MINUTE * STEP; i++) {
+    quiet -= 1.0
+    if (quiet <= 0.0 && Math.abs(sampleAt(xs, i)) > 0.5 * drops.peak) {
+      drops.count += 1.0
+      drops.pitch += crossings(xs, i, 96)
+      quiet = 960.0
+    }
+  }
+  drops.pitch /= drops.count
+  return drops
 }
 
 /**
@@ -766,8 +874,8 @@ const rise = (): f64 => {
     for (let i: i32 = 0; i < RATE * 10 - 14000; i++) {
       quiet -= 1.0
       if (quiet <= 0.0 && Math.abs(sampleAt(xs, i)) > 0.06) {
-        first += crossings(xs, i)
-        then += crossings(xs, plus(i, 960))
+        first += crossings(xs, i, 480)
+        then += crossings(xs, plus(i, 960), 480)
         quiet = 14000.0
       }
     }
@@ -781,10 +889,25 @@ const popping = (): f64 => {
   return bandDb(power, RATE, 500.0, 900.0) - bandDb(power, RATE, 1800.0, 3000.0)
 }
 
+/** How far what a 100 Hz machine has at 95 Hz stands over what it has at 100, in dB. */
+const dragged = (load: f64): f64 => {
+  const power = spectrum(heard(machineOf(1, 1.0, load), LONG + RATE), RATE)
+  return bandDb(power, RATE, 92.5, 97.5) - bandDb(power, RATE, 97.5, 102.5)
+}
+
 /** How much more of a wind is in the 100 Hz around its whistle than in the same below it, in dB. */
 const whistle = (strength: f64, hz: f64): f64 => {
   const power = spectrum(heard(windOf(1, strength, 0.0), LONG + RATE), RATE)
   return bandDb(power, RATE, hz - 50.0, hz + 50.0) - bandDb(power, RATE, hz * 0.75 - 50.0, hz * 0.75 + 50.0)
+}
+
+/** `span` samples of a sound from `from` on. */
+const pieceOfSound = (xs: readonly f32[], from: i32, span: i32): f32[] => {
+  const piece = zeros(span)
+  for (let i: i32 = 0; i < span && i < toI32(piece.length); i++) {
+    piece[i] = toF32(sampleAt(xs, plus(from, i)))
+  }
+  return piece
 }
 
 const testCharacter = (t: Suite): void => {
@@ -795,17 +918,30 @@ const testCharacter = (t: Suite): void => {
   above(t, "wind: gusts make it come and go", swing(windOf(1, 0.6, 1.0)) - swing(windOf(1, 0.6, 0.0)), 6.0)
   above(t, "rain: a downpour is 12 dB over a shower", levelOf(rainOf(1, 1.0, 0.5)) - levelOf(rainOf(1, 0.2, 0.5)), 12.0)
   above(t, "rain: big drops are lower", brightness(rainOf(1, 1.0, 0.0), 1500.0) - brightness(rainOf(1, 1.0, 1.0), 1500.0), 6.0)
-  testDrips(t, "rain: drops", dripsOf(rainOf(1, 0.05, 1.0), 0.1))
+  const small = dropsOf(0.0)
+  const big = dropsOf(1.0)
+  below(t, "rain: big drops are fewer", big.count / small.count, 0.6)
+  above(t, "rain: and louder", big.peak / small.peak, 3.0)
+  below(t, "rain: and lower", big.pitch / small.pitch, 0.4)
+  testDrips(t, "rain: drops", dripsOf(rainOf(1, 0.05, 1.0), 0.1, 0.0))
   above(t, "stream: a torrent is 10 dB over a trickle", levelOf(streamOf(1, 1.0, 0.5)) - levelOf(streamOf(1, 0.2, 0.5)), 10.0)
   above(t, "stream: deep water is lower", brightness(streamOf(1, 1.0, 0.0), 700.0) - brightness(streamOf(1, 1.0, 1.0), 700.0), 6.0)
-  testDrips(t, "stream: bubbles", dripsOf(streamOf(1, 0.05, 1.0), 0.06))
+  testDrips(t, "stream: bubbles", dripsOf(streamOf(1, 0.05, 1.0), 0.06, 0.0))
   above(t, "stream: a bubble rises as it rings", rise(), 1.022)
   above(t, "fire: a blaze is 6 dB over embers", levelOf(fireOf(1, 1.0, 0.0)) - levelOf(fireOf(1, 0.2, 0.0)), 6.0)
   above(t, "fire: crackle is bright", brightness(fireOf(1, 1.0, 1.0), 1000.0) - brightness(fireOf(1, 1.0, 0.0), 1000.0), 6.0)
-  testDrips(t, "fire: pops", dripsOf(fireOf(1, 0.05, 0.2), 0.2))
+  // The crackle is as loud as the pops, but two octaves over them.
+  testDrips(t, "fire: pops", dripsOf(fireOf(1, 0.05, 0.2), 0.05, 0.93))
   above(t, "fire: pops are lower than the crackle", popping(), -8.0)
   above(t, "machine: louder", levelOf(machineOf(1, 1.0, 0.5)) - levelOf(machineOf(1, 0.2, 0.5)), 12.0)
   above(t, "machine: load is rougher", brightness(machineOf(1, 1.0, 1.0), 220.0) - brightness(machineOf(1, 1.0, 0.0), 220.0), 6.0)
+  below(t, "machine: idle, it hums at its pitch", dragged(0.0), -10.0)
+  above(t, "machine: and load drags that down", dragged(1.0), 10.0)
+  // A hum that did not waver would be the same in every period.
+  const whine = new Machine(RATE, 1, 400.0)
+  whine.set(1.0, 0.0)
+  const hum = heard(whine, 12 * RATE)
+  below(t, "machine: its hum wavers", alike(pieceOfSound(hum, RATE, RATE), pieceOfSound(hum, 11 * RATE, RATE)), 0.7)
   const high = new Machine(RATE, 1, 400.0)
   high.set(1.0, 0.0)
   above(t, "machine: a higher hum is higher", brightness(high, 220.0) - brightness(machineOf(1, 1.0, 0.0), 220.0), 6.0)
@@ -912,6 +1048,20 @@ const edge = (xs: readonly f32[], hz: f64): f64 => {
   return bandDb(power, RATE, hz, 20000.0) - bandDb(power, RATE, 20.0, 300.0)
 }
 
+/** How long the first strike a storm 10 km off makes by itself lasts, in seconds. */
+const ownStrike = (seed: i32): f64 => {
+  const bed = thunderOf(seed, 1.0, 10000.0)
+  let steps: f64 = 0.0
+  for (let step: i32 = 0; step < 40 * SECOND; step++) {
+    const loud = peakOf(bed.next()) > 0.0
+    if (loud) {
+      bed.set(0.0, 10000.0)
+      steps += 1.0
+    }
+  }
+  return steps / toF64(SECOND)
+}
+
 const testThunder = (t: Suite): void => {
   const near = clap(200.0)
   const mid = clap(3000.0)
@@ -929,6 +1079,16 @@ const testThunder = (t: Suite): void => {
   const distant = heard(thunderOf(1, 1.0, 12000.0), MINUTE * STEP)
   const lead = loudnessDb(close, 0, 60 * RATE) - loudnessDb(distant, 0, 60 * RATE)
   above(t, "thunder: its own strikes are as far off as they are set", lead, 5.0)
+  let shortest: f64 = INFINITE
+  let longest: f64 = 0.0
+  for (let seed: i32 = 1; seed <= 20; seed++) {
+    const lasts = ownStrike(seed)
+    shortest = Math.min(shortest, lasts)
+    longest = Math.max(longest, lasts)
+  }
+  above(t, "thunder: its own strikes are no nearer than two thirds", shortest, lastsOf(clap(6600.0)))
+  below(t, "thunder: and no further than four thirds", longest, lastsOf(clap(13400.0)))
+  above(t, "thunder: and differ in between", longest - shortest, 4.0)
   const again = tally(3000.0, 3000.0, SECOND)
   t.ok("thunder: a second strike never softens the first", again.softer === 0.0)
   above(t, "thunder: and mostly makes more of it", again.louder, 20.0)
@@ -996,9 +1156,20 @@ const testSeeds = (t: Suite): void => {
   seeds(t, "stream", streamOf(1, 1.0, 0.5), streamOf(1, 1.0, 0.5), streamOf(2, 1.0, 0.5))
   seeds(t, "fire", fireOf(1, 1.0, 0.5), fireOf(1, 1.0, 0.5), fireOf(2, 1.0, 0.5))
   seeds(t, "ventilation", ventOf(1, 1.0, 0.5), ventOf(1, 1.0, 0.5), ventOf(2, 1.0, 0.5))
+  seeds(t, "thunder", struck(1), struck(1), struck(2))
+  const war = fought(1, 1.0, 0.5, 1000).tape
+  t.ok("battle: one seed is one sound", same(war, fought(1, 1.0, 0.5, 1000).tape))
+  below(t, "battle: two seeds have nothing in common", alike(war, fought(2, 1.0, 0.5, 1000).tape), 0.1)
   const hum = heard(machineOf(1, 1.0, 0.5), 10 * RATE)
   t.ok("machine: one seed is one sound", same(hum, heard(machineOf(1, 1.0, 0.5), 10 * RATE)))
   t.ok("machine: two seeds are two sounds", !same(hum, heard(machineOf(2, 1.0, 0.5), 10 * RATE)))
+}
+
+/** One clap close by, of the storm with this seed. */
+const struck = (seed: i32): Thunder => {
+  const bed = new Thunder(RATE, seed)
+  bed.strike(100.0)
+  return bed
 }
 
 /** Every way a setting can be wrong. */
@@ -1106,12 +1277,12 @@ const testFeed = (t: Suite): void => {
   const world = new SoundWorld()
   const wind = windOf(1, 1.0, 0.0)
   const voice = world.playLive(1.0, 0.0, 0.0, 1.0)
+  feed(wind, world, voice, -1)
+  t.ok("feed: a mix of fewer than none is none", world.liveHeld(voice) === 0)
   feed(wind, world, voice, FRAMES)
   t.ok("feed: a voice holds the next mix", world.liveHeld(voice) === FRAMES)
   feed(wind, world, voice, FRAMES)
   t.ok("feed: and is given no more than that", world.liveHeld(voice) === FRAMES)
-  feed(wind, world, voice, -1)
-  t.ok("feed: a mix of fewer than none is none", world.liveHeld(voice) === FRAMES)
   feed(wind, world, voice, 2147483647)
   t.ok("feed: a huge one is held to 3,968", world.liveHeld(voice) === 3968)
   const unheard = windOf(2, 1.0, 0.0)

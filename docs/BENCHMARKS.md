@@ -10336,7 +10336,9 @@ own. These programs are not in the repository. Each has one function that
 returns the sum of 128 samples, which `main` prints; the wasm build exports the
 function and has no `main`. The first fills its block with `out.fill(0.25)`. The
 others make one bed at 48,000 frames a second, set it to full strength (a storm
-is given one strike 500 metres away instead) and take its first block.
+is given one strike 500 metres away instead) and take its first block. `Battle`
+has no row: it has no block to take, and a program that uses one also links the
+mixer and the sounds it plays.
 
 | program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
 | --- | ---: | ---: | ---: |

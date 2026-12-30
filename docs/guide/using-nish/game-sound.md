@@ -681,7 +681,8 @@ recording to load and no loop for the player to notice.
 All but [`Battle`](#a-battle-far-away) are **beds**. Make one once, with a seed.
 The first number of `set` says how strong it is, from 0 to 1, and the second what
 it is like. Then call `feed` before each `mix`, and it keeps a live voice
-supplied. A stream is over there, so it has one voice.
+supplied. It makes at most 3,968 frames ahead, so a voice runs out part of
+the way through a longer mix. A stream is over there, so it has one voice.
 Rain is all around, so it has two, one on each side of the listener:
 
 <!-- nish:ok -->
@@ -743,7 +744,7 @@ that has begun rumbles to its end.
 `Thunder` strikes by itself, as often as its strength says. To follow a flash
 that your game draws, leave the strength at 0 and call `strike(distance)`. Its
 sound starts then, so call it about 3 seconds after the flash for each kilometre.
-A strike further off than the last one is not heard while that one is still much
+A strike further off than the last one is not heard while that one is still
 louder.
 
 ### A battle far away

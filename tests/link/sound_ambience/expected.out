@@ -27,14 +27,16 @@ PASS  thunder: every sample is a number from -1 to 1
 PASS  thunder: nothing in ten minutes comes back
 PASS  thunder: a loop of it is found out
 PASS  battle: ten minutes, each within 2 dB of the others
-PASS  battle: every sample is a number from -1 to 1
+PASS  battle: every sample of each ear is a number from -1 to 1
 PASS  battle: nothing in ten minutes comes back
+PASS  battle: a loop of it is found out
 PASS  battle: the world took every shot
 PASS  battle: a strength of 0 is silent
 PASS  battle: so is one that is not a number
 PASS  battle: single shots, about two a second
 PASS  battle: half the strength is half the shots
 PASS  battle: bursts make it over twice as many
+PASS  battle: the shots of a burst are unevenly spaced
 PASS  battle: each shot starts by itself
 PASS  battle: half the volume is a quarter of the energy
 PASS  battle: it is on the ambience bus
@@ -53,6 +55,7 @@ PASS  wind: a strength of 0 is exactly silent
 PASS  wind: a jump of its character clicks no louder than it does by itself
 PASS  wind: a jump up starts from where it was
 PASS  wind: and so does a jump down
+PASS  wind: a jump to nothing starts from where it was too
 PASS  rain: silent until it is set
 PASS  rain: from nothing to full and back stays under the line between them
 PASS  rain: and is heard in between
@@ -60,6 +63,7 @@ PASS  rain: a strength of 0 is exactly silent
 PASS  rain: a jump of its character clicks no louder than it does by itself
 PASS  rain: a jump up starts from where it was
 PASS  rain: and so does a jump down
+PASS  rain: a jump to nothing starts from where it was too
 PASS  stream: silent until it is set
 PASS  stream: from nothing to full and back stays under the line between them
 PASS  stream: and is heard in between
@@ -67,6 +71,7 @@ PASS  stream: a strength of 0 is exactly silent
 PASS  stream: a jump of its character clicks no louder than it does by itself
 PASS  stream: a jump up starts from where it was
 PASS  stream: and so does a jump down
+PASS  stream: a jump to nothing starts from where it was too
 PASS  fire: silent until it is set
 PASS  fire: from nothing to full and back stays under the line between them
 PASS  fire: and is heard in between
@@ -74,6 +79,7 @@ PASS  fire: a strength of 0 is exactly silent
 PASS  fire: a jump of its character clicks no louder than it does by itself
 PASS  fire: a jump up starts from where it was
 PASS  fire: and so does a jump down
+PASS  fire: a jump to nothing starts from where it was too
 PASS  machine: silent until it is set
 PASS  machine: from nothing to full and back stays under the line between them
 PASS  machine: and is heard in between
@@ -81,6 +87,7 @@ PASS  machine: a strength of 0 is exactly silent
 PASS  machine: a jump of its character clicks no louder than it does by itself
 PASS  machine: a jump up starts from where it was
 PASS  machine: and so does a jump down
+PASS  machine: a jump to nothing starts from where it was too
 PASS  ventilation: silent until it is set
 PASS  ventilation: from nothing to full and back stays under the line between them
 PASS  ventilation: and is heard in between
@@ -88,6 +95,7 @@ PASS  ventilation: a strength of 0 is exactly silent
 PASS  ventilation: a jump of its character clicks no louder than it does by itself
 PASS  ventilation: a jump up starts from where it was
 PASS  ventilation: and so does a jump down
+PASS  ventilation: a jump to nothing starts from where it was too
 PASS  wind: a storm is 12 dB over a breeze
 PASS  wind: and brighter
 PASS  wind: a storm whistles
@@ -95,6 +103,9 @@ PASS  wind: and a breeze does, lower
 PASS  wind: gusts make it come and go
 PASS  rain: a downpour is 12 dB over a shower
 PASS  rain: big drops are lower
+PASS  rain: big drops are fewer
+PASS  rain: and louder
+PASS  rain: and lower
 PASS  rain: drops: are heard one by one
 PASS  rain: drops: at odd moments
 PASS  rain: drops: that keep to no grid
@@ -112,6 +123,9 @@ PASS  fire: pops: that keep to no grid
 PASS  fire: pops are lower than the crackle
 PASS  machine: louder
 PASS  machine: load is rougher
+PASS  machine: idle, it hums at its pitch
+PASS  machine: and load drags that down
+PASS  machine: its hum wavers
 PASS  machine: a higher hum is higher
 PASS  ventilation: louder
 PASS  ventilation: fast air hisses
@@ -126,6 +140,9 @@ PASS  thunder: only a near one cracks
 PASS  thunder: a crack takes a step to arrive
 PASS  thunder: and so does a rumble
 PASS  thunder: its own strikes are as far off as they are set
+PASS  thunder: its own strikes are no nearer than two thirds
+PASS  thunder: and no further than four thirds
+PASS  thunder: and differ in between
 PASS  thunder: a second strike never softens the first
 PASS  thunder: and mostly makes more of it
 PASS  thunder: a far strike does not hush a near one
@@ -152,6 +169,10 @@ PASS  fire: one seed is one sound
 PASS  fire: two seeds have nothing in common
 PASS  ventilation: one seed is one sound
 PASS  ventilation: two seeds have nothing in common
+PASS  thunder: one seed is one sound
+PASS  thunder: two seeds have nothing in common
+PASS  battle: one seed is one sound
+PASS  battle: two seeds have nothing in common
 PASS  machine: one seed is one sound
 PASS  machine: two seeds are two sounds
 PASS  wind: no setting makes a sample that is not one
@@ -180,11 +201,11 @@ PASS  a rate of 1000001 is 48,000
 PASS  every bed keeps to its range at a rate of 1000
 PASS  every bed keeps to its range at a rate of 44100
 PASS  every bed keeps to its range at a rate of 1000000
+PASS  feed: a mix of fewer than none is none
 PASS  feed: a voice holds the next mix
 PASS  feed: and is given no more than that
-PASS  feed: a mix of fewer than none is none
 PASS  feed: a huge one is held to 3,968
 PASS  feed: a voice that is not there takes one step of a bed
 PASS  feed: two seeds are wide
 PASS  feed: one seed twice is a point in the middle
-sound_ambience: 189 passed, 0 failed, 0 skipped
+sound_ambience: 210 passed, 0 failed, 0 skipped
