@@ -84,7 +84,10 @@ export const main = (): i32 => {
   while (running) {
     server.wait(TURN_MS)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r = server.take()
+      if (r === null) {
+        break
+      }
       if (r.pathIs("/api/session")) {
         server.send(r, 200, json, session, 0, toI32(session.length))
       } else if (r.pathIs("/games/api/session")) {

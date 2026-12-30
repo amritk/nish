@@ -85,7 +85,11 @@ export class StaticRig {
     const h: HttpServer = this.h
     h.waitSigned(wait, key)
     while (h.ready()) {
-      this.answer(h.take())
+      const r: HttpServerRequest | null = h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
     const handler: HttpHandler = this.handler
     handler.wait(0)
