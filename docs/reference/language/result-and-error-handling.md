@@ -92,7 +92,7 @@ pointer somewhere that outlives the frame — an object literal, `push` — in
 which case it is an arena bump like any other escaping allocation
 (`tests/cases/res_by_value_param` shows both in one golden).
 
-Eight bytes is where the six supported targets agree about a register rather
+Eight bytes is where the supported targets agree about a register rather
 than a number worth tuning; the measurements, and the one place the packing
 still costs something against C and Rust, are in
 [wp17-result-abi.md](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md).

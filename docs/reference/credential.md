@@ -107,6 +107,10 @@ once the secret is there.
 
 </scalar-detail>
 
+On Android there is no such store for a program to ask, so the auto backend is
+files there, and a store made for the Keychain or the Secret Service answers
+`CRED_E_STORE`.
+
 <scalar-detail title="The lock">
 
 `set` and `delete` hold it, and a second writer is answered

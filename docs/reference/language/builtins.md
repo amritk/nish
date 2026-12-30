@@ -1994,7 +1994,8 @@ supplies the arguments (`examples/wasi-host.mjs`).
   (`` `process.argv` is read-only ``).
 
 **`process.platform` and `process.arch`** describe the machine the **program**
-runs on, so a cross build reports the *target*. Each is `"unknown"` for
+runs on, so a cross build reports the *target*. On Android `process.platform`
+is `"android"`, not `"linux"`. Each is `"unknown"` for
 anything this compiler has no target triple for, every WASI and every
 `--target wasm32` build included. Neither can be assigned to. Unlike
 `process.argv` they carry no rule about the entry point: a wasm or N-API
