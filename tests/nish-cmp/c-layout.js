@@ -21,8 +21,9 @@ const layouts = [
   "docs/cookbook/decl-ffi-union.ts",
 ]
 
-// The modules new in this change import `src/analysis/parallel.ts`, and export
-// functions that take a string, so they move where their siblings do.
+// The modules new in this change import `src/analysis/parallel.ts` and
+// `std/json-format.ts`, and export functions that take a string, so they move
+// where their siblings do.
 const newModules = [
   "src/checker/c-layout",
   "src/codegen/c-fields",
@@ -39,6 +40,12 @@ export const declared = [
       file: "parallel.ll",
       changelog: "Keep an array grown through a helper's answer",
       why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+    },
+    {
+      program: `${module}.ts`,
+      file: "json-format.ll",
+      changelog: "refuse a host name whose last label is all digits in std/json-format",
+      why: "`isHostname` in `nish/json-format` reads back over the digits at the end of the name and refuses a last label that is only digits",
     },
     ...["d.ts", "mjs"].map((sidecar) => ({
       program: `${module}.ts`,
