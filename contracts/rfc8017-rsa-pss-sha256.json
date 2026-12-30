@@ -10,7 +10,7 @@
     {
       "id": "rfc8017-rsa-pss-sha256",
       "path": "../specs/rfc8017-rsa-pss-sha256.xml",
-      "sha256": "69e119b78cfc06a19dcbc3e5d046b2be342cedc6d45509a87157c35e987435f3"
+      "sha256": "e925255dae05486f82a8c81373e66f5b07813586f2aa54aa2da4f4ad8882f915"
     },
     {
       "id": "rfc8017",
@@ -5323,7 +5323,7 @@
     },
     {
       "name": "rsaSignPssSha256Into",
-      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\")"
+      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its boolean result beside the array it writes waits on amritk/vector#290"
     },
     {
       "name": "rsaSignPssSha256SaltedInto",
@@ -5331,15 +5331,15 @@
     },
     {
       "name": "RSA_SIGN_MIN_BITS",
-      "reason": "an i32 constant a vector or property cannot call; P-KEY-2048 holds the smallest modulus accepted"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-KEY-2048 holds the smallest modulus accepted"
     },
     {
       "name": "RSA_SIGN_MAX_BITS",
-      "reason": "an i32 constant a vector or property cannot call; P-KEY-4096 holds the largest modulus accepted"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-KEY-4096 holds the largest modulus accepted"
     },
     {
       "name": "RSA_PSS_SHA256_SALT_SIZE",
-      "reason": "an i32 constant a vector or property cannot call; P-TLS-SALT holds the 32-octet salt"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-TLS-SALT holds the 32-octet salt"
     }
   ]
 }
