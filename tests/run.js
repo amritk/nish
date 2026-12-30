@@ -81,6 +81,7 @@ import {
   cImport2Sections,
   interopLibSections,
   hppSections,
+  rustSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -139,6 +140,7 @@ import {
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
+  pageBox3dSections,
   pageJoltSections,
   wasmSymbolsSections,
   pageSizesSections,
@@ -347,6 +349,7 @@ netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
 await hppSections()
+await rustSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()
@@ -365,6 +368,7 @@ await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+pageBox3dSections()
 await outputKeySections()
 await linkGroupsSections()
 syncMainSections()

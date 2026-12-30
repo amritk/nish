@@ -5856,6 +5856,7 @@
     "simd_parallel_capture": 0.2,
     "sound_effects": 0.6,
     "sound_foley": 0.6,
+    "sound_guns": 0.6,
     "sound_mixer": 0.6,
     "sound_music": 0.6,
     "sound_parts": 0.6,

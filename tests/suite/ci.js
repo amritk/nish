@@ -1216,12 +1216,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         movedCases.compareFailures(ciScope, tree),
       ],
       [
-        "the shards run the programs that moved and the chosen ones with no key, each once, and as few shards as they need",
+        "the shards run the programs that moved and the ones with no key it is told to, each once, and as few shards as they need",
         movedCases.dealFailures(ciScope, tree),
       ],
       [
         "--moved writes the plan, its lists and the counts, and nothing when the list cannot be read",
         movedCases.commandFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
+      ],
+      [
+        "a change to src/, std/ or runtime/ runs every link program with no output key, and any other only the chosen ones",
+        movedCases.unkeyedFailures(ciScope, path.join(root, "scripts/ci-scope.mjs"), tree),
       ],
       [
         "ci.yml runs scope's shards when the base compiler, the base tree or the list is missing",
@@ -2302,10 +2306,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g),
     ].map((m) => m[1])
     // What `scope` writes besides a lane, and `why`, which no job reads.
-    const notLanes = "rows quick compare sample shards plan delegate delegate_ir examples runner".split(" ")
+    const notLanes =
+      "rows quick compare sample unkeyed shards plan delegate delegate_ir examples runner".split(" ")
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, quick, compare, sample, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      "ci-scope: the scope job outputs every lane, rows, quick, compare, sample, unkeyed, shards, plan, delegate, delegate_ir, examples and runner, ci.yml reads no other, and ci-gate needs every job",
       [...lanes, ...notLanes].every((l) => outputs.includes(l)) &&
         outputs.length === lanes.length + notLanes.length &&
         read.every((u) => outputs.includes(u)) &&
@@ -4170,6 +4175,18 @@ export const workflowPermissionsSections = async () => {
       "std/term.ts",
       "runtime/nish.d.ts",
     ]
+    // What the `rust` section opens of its own, less the guide's page, whose
+    // one check needs no toolchain and so runs on a shard.
+    const rustOwn = [
+      "tests/run.js",
+      "tests/pool.js",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+      "tests/suite/link.js",
+      ...filesUnder("tests/rust"),
+      ...["handles", "names", "values"].map((name) => `tests/hpp/${name}/lib.ts`),
+      ...filesUnder("tests/link/rust_static_library"),
+    ]
     const laneCommands = snakeKeys({
       bootstrap: {
         "bash scripts/bootstrap.sh --verify": [
@@ -4271,6 +4288,10 @@ export const workflowPermissionsSections = async () => {
           "bench/techempower/db-main.ts",
           "bench/techempower/async-db-main.ts",
         ],
+      },
+      rust: {
+        "compiler-cache": compilerCache,
+        "node tests/run.js rust": [...importsOf("tests/run.js"), ...rustOwn],
       },
       gfx: {
         "compiler-cache": compilerCache,
@@ -4594,6 +4615,33 @@ export const workflowPermissionsSections = async () => {
       "ci-scope: a compiler lane comes on, or is deferred by name, for every file its own commands open that is not a program",
       harnessGaps.length === 0,
       harnessGaps.join("\n")
+    )
+
+    // No shard has a Rust toolchain, so no shard stands in for this lane: a pull
+    // request must turn it on for each of these, programs included.
+    const rustRead = ["src/interop/rust.ts", "std/text.ts", "runtime/nish.h", "scripts/build.sh"]
+    const rustOff = [...rustOwn, ...rustRead].filter((f) => {
+      const changed = [{ path: f, status: "modified" }]
+      return !ciScope.decide({ event: "pull_request", files: changed, jobs: [], tree }).lanes.rust
+    })
+    const rustUnasked = ciScope.decide({
+      event: "pull_request",
+      files: [{ path: "tests/cases/arr_push.ts", status: "modified" }],
+      jobs: [],
+      tree,
+    }).lanes.rust
+    check(
+      "ci-scope: a pull request that changes a file only the rust section reads runs the rust job, and one that changes another case does not",
+      rustOff.length === 0 && rustUnasked === false,
+      `left off: ${rustOff.join(", ") || "none"}; on for another case: ${rustUnasked}`
+    )
+    const rustJob = ciJob(ciYmlText, "rust")
+    check(
+      "ci.yml: the rust job fails without a Rust toolchain, on a skip and on a summary with no pass",
+      /^ +NISH_REQUIRE_RUST: "1"$/m.test(rustJob) &&
+        rustJob.includes("grep -E '^[1-9][0-9]* passed, 0 failed'") &&
+        rustJob.includes("if grep -E '^SKIP  '"),
+      rustJob
     )
 
     // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope:

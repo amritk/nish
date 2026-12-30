@@ -4533,8 +4533,12 @@ import headerEnums from "./abi" -> function @headerEnums
 import headerHandles from "./abi" -> function @headerHandles
 import headerLayouts from "./abi" -> function @headerLayouts
 import HeaderRecord from "./abi" -> struct HeaderRecord
+import isAsciiLetter from "./abi" -> function @isAsciiLetter
 import isCKeyword from "./abi" -> function @isCKeyword
+import isIdentByteOf from "./abi" -> function @isIdentByteOf
 import isIncludedName from "./abi" -> function @isIncludedName
+import methodClass from "./abi" -> function @methodClass
+import ownName from "./abi" -> function @ownName
 import paramCTypes from "./abi" -> function @paramCTypes
 import POS_RETURN from "./abi" -> const POS_RETURN
 import pushAll from "./abi" -> function @pushAll
@@ -4543,6 +4547,7 @@ import spaceAfter from "./abi" -> function @spaceAfter
 import stripHeaderSuffix from "./abi" -> function @stripHeaderSuffix
 import tsSignatureLine from "./abi" -> function @tsSignatureLine
 import typedView from "./abi" -> function @typedView
+import writesElements from "./abi" -> function @writesElements
 import elementNotes from "./header" -> function @elementNotes
 import NO_C_SPELLING from "./header" -> const NO_C_SPELLING
 import OWNED_MAIN from "./header" -> const OWNED_MAIN
@@ -4559,10 +4564,6 @@ import StringBuilder from "../support/strings" -> struct StringBuilder
 import StringSet from "../support/map" -> struct StringSet
 import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.filter from "nish/array" -> generic function filter
-const CHAR_ZERO: i32 = 48
-const CHAR_NINE: i32 = 57
-const CHAR_UPPER_A: i32 = 65
-const CHAR_UPPER_Z: i32 = 90
 const CHAR_UNDERSCORE: i32 = 95
 const CHAR_LOWER_A: i32 = 97
 const CHAR_LOWER_Z: i32 = 122
@@ -4717,18 +4718,11 @@ function handleClass(table: TypeTable, fns: ExternalFunction[], info: StructInfo
   callee +35:5 pushAll -> @pushAll
 function methodOwner(fn: ExternalFunction): StructInfo | null -> @methodOwner
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+  calls: methodClass
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
-  local +0:18 paramNames: string[] (const)
-  local +0:30 decl: Node (const)
-function ownName(sourceName: string): string -> @ownName
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: sourceName
-  calls: nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
-  stackSites=0 stackLocals=0
-  local +0:9 dot: i32 (const)
+  callee +0:17 methodClass -> @methodClass
 function memberName(fn: ExternalFunction, className: string): string -> @memberName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: className
@@ -4888,8 +4882,8 @@ function converted(maybe: boolean, cpp: string, helper: string): Crossing -> @co
 function goingIn(table: TypeTable, fn: ExternalFunction, t: i32, c: string, space: string): Crossing -> @goingIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: c t
-  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName converted cppElementOf handleIn nish_alloc_struct nish_str_concat qualified
-  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isNullable#0 handleIn#0 cppElementOf#0
+  calls: Crossing.constructor TypeTable.isNullable TypeTable.stripNull cStructName converted cppElementOf handleIn nish_alloc_struct nish_str_concat qualified writesElements
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isNullable#0 handleIn#0 cppElementOf#0 writesElements#0
   pointer fn: size=32 writesThrough=false captured=false passedTo=handleIn#1
   stackSites=0 stackLocals=0
   local +0:9 bare: i32 (const)
@@ -4903,11 +4897,12 @@ function goingIn(table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
   callee +6:9 new Crossing -> @Crossing.constructor
   callee +7:9 new Crossing -> @Crossing.constructor
   callee +10:12 converted -> @converted
-  local +13:9 elem: string (const)
-  callee +13:16 cppElementOf -> @cppElementOf
-  callee +15:12 converted -> @converted
-  callee +17:10 new Crossing -> @Crossing.constructor
-  callee +17:23 qualified -> @qualified
+  local +12:9 elem: string (const)
+  callee +12:16 cppElementOf -> @cppElementOf
+  callee +12:42 writesElements -> @writesElements
+  callee +14:12 converted -> @converted
+  callee +16:10 new Crossing -> @Crossing.constructor
+  callee +16:23 qualified -> @qualified
 function comingOut(table: TypeTable, fn: ExternalFunction, t: i32, c: string, space: string): Crossing -> @comingOut
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: c t
@@ -4967,25 +4962,16 @@ function isLibraryMacro(name: string): boolean -> @isLibraryMacro
   callee +0:7 lowerMacros -> @lowerMacros
   local +3:7 i: i32 (let)
   local +5:11 c: i32 (const)
-function isCppLetter(c: i32): boolean -> @isCppLetter
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-function isCppIdentifierByte(c: i32): boolean -> @isCppIdentifierByte
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: c
-  calls: isCppLetter
-  stackSites=0 stackLocals=0
-  callee +0:3 isCppLetter -> @isCppLetter
 function isCppIdentifier(name: string): boolean -> @isCppIdentifier
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isCppIdentifierByte
+  calls: isIdentByteOf
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
-  callee +2:10 isCppIdentifierByte -> @isCppIdentifierByte
+  callee +2:10 isIdentByteOf -> @isIdentByteOf
 function namespaceName(outFile: string): string -> @namespaceName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: outFile
-  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename endsWithFold isCKeyword isCReservedSymbol isCppIdentifierByte isCppLetter isLibraryMacro isLibraryName nish_str_concat nish_str_eq nish_str_new platformNames stripHeaderSuffix
+  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename endsWithFold isAsciiLetter isCKeyword isCReservedSymbol isIdentByteOf isLibraryMacro isLibraryName nish_str_concat nish_str_eq nish_str_new platformNames stripHeaderSuffix
   stackSites=1 stackLocals=1
   local +0:9 file: string (const)
   callee +0:16 basename -> @basename
@@ -4995,12 +4981,12 @@ function namespaceName(outFile: string): string -> @namespaceName
   callee +4:14 endsWithFold -> @endsWithFold
   local +7:9 out: StringBuilder (const)
   callee +7:15 new StringBuilder -> @StringBuilder.constructor
-  callee +9:29 isCppLetter -> @isCppLetter
+  callee +9:29 isAsciiLetter -> @isAsciiLetter
   callee +10:5 StringBuilder.add -> @StringBuilder.add
   local +12:7 i: i32 (let)
   local +14:11 c: i32 (const)
   callee +15:5 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +15:17 isCppIdentifierByte -> @isCppIdentifierByte
+  callee +15:17 isIdentByteOf -> @isIdentByteOf
   local +18:9 name: string (const)
   callee +18:16 StringBuilder.toText -> @StringBuilder.toText
   local +19:9 taken: boolean (const)

@@ -39,8 +39,12 @@ import {
   headerHandles,
   headerLayouts,
   HeaderRecord,
+  isAsciiLetter,
   isCKeyword,
+  isIdentByteOf,
   isIncludedName,
+  methodClass,
+  ownName,
   paramCTypes,
   POS_RETURN,
   pushAll,
@@ -49,6 +53,7 @@ import {
   stripHeaderSuffix,
   tsSignatureLine,
   typedView,
+  writesElements,
 } from "./abi"
 import { elementNotes, NO_C_SPELLING, OWNED_MAIN } from "./header"
 import { StructInfo } from "../checker/program"
@@ -59,10 +64,6 @@ import { Node, NodeKind } from "../syntax/nodes"
 import { StringBuilder } from "../support/strings"
 import { StringSet } from "../support/map"
 
-const CHAR_ZERO: i32 = 48
-const CHAR_NINE: i32 = 57
-const CHAR_UPPER_A: i32 = 65
-const CHAR_UPPER_Z: i32 = 90
 const CHAR_UNDERSCORE: i32 = 95
 const CHAR_LOWER_A: i32 = 97
 const CHAR_LOWER_Z: i32 = 122
@@ -718,17 +719,8 @@ const handleClass = (
 
 /** The handle class `fn` is a method of, or `null`: a static method and a constructor are not. */
 const methodOwner = (fn: ExternalFunction): StructInfo | null => {
-  const { owner, paramNames, decl } = fn.sig
-  if (owner === null || !owner.handle || decl.kind === NodeKind.Constructor) {
-    return null
-  }
-  return paramNames.length > 0 && paramNames[0] === "this" ? owner : null
-}
-
-/** `open`, of `Pair.open`: a method's own name. */
-const ownName = (sourceName: string): string => {
-  const dot = sourceName.indexOf(".")
-  return dot < 0 ? sourceName : sourceName.substring(dot + 1)
+  const owner = methodClass(fn.sig)
+  return owner !== null && owner.handle ? owner : null
 }
 
 /** What a method is called in its class: its own name, unless C++ or the class has that. */
@@ -882,8 +874,7 @@ const goingIn = (table: TypeTable, fn: ExternalFunction, t: i32, c: string, spac
   if (bare === T_STRING) {
     return converted(maybe, "::std::string_view", "str")
   }
-  // The C header's `const` does not follow a write made once `| null` is ruled out.
-  const elem = cppElementOf(table, bare, maybe ? "" : c)
+  const elem = cppElementOf(table, bare, writesElements(table, t, c) ? "" : "const ")
   if (elem.length > 0) {
     return converted(maybe, `::nish::span<${elem}>`, `array<${elem}>`)
   }
@@ -953,16 +944,10 @@ const isLibraryMacro = (name: string): boolean => {
   return name.length > 1
 }
 
-const isCppLetter = (c: i32): boolean =>
-  (c >= CHAR_LOWER_A && c <= CHAR_LOWER_Z) || (c >= CHAR_UPPER_A && c <= CHAR_UPPER_Z)
-
-const isCppIdentifierByte = (c: i32): boolean =>
-  isCppLetter(c) || (c >= CHAR_ZERO && c <= CHAR_NINE) || c === CHAR_UNDERSCORE
-
 const isCppIdentifier = (name: string): boolean => {
   let i = 0
   while (i < name.length) {
-    if (!isCppIdentifierByte(name.charCodeAt(i))) {
+    if (!isIdentByteOf(name.charCodeAt(i))) {
       return false
     }
     i = i + 1
@@ -981,13 +966,13 @@ const namespaceName = (outFile: string): string => {
   }
   const out = new StringBuilder()
   // C++ reserves a global name that starts with `_`.
-  if (stem.length === 0 || !isCppLetter(stem.charCodeAt(0))) {
+  if (stem.length === 0 || !isAsciiLetter(stem.charCodeAt(0))) {
     out.add("n")
   }
   let i = 0
   while (i < stem.length) {
     const c = stem.charCodeAt(i)
-    out.addChar(isCppIdentifierByte(c) ? c : CHAR_UNDERSCORE)
+    out.addChar(isIdentByteOf(c) ? c : CHAR_UNDERSCORE)
     i = i + 1
   }
   const name = out.toText()

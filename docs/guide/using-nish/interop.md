@@ -49,6 +49,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
+| `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -340,12 +341,11 @@ export default { plugins: [nish({ entries: ["src/stats.ts"] })] };
 ```
 
 In a build, `import { add } from "./stats.ts"` gets the wasm build, compiled,
-linked with `--profile wasm-host --inline` and loaded with `loadSync`. Under
-`vite serve` the import stays the TypeScript itself. Entries are paths from
-the project root. An import of a file listed in `entries` may leave out the
-`.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
-import is left to Vite. Vite's extension order still holds: with a `stats.js`
-beside `stats.ts`, `"../stats"` is the JavaScript file.
+linked with `--profile wasm-host --inline` and loaded with `loadSync`. Entries
+are paths from the project root. An import of a file listed in `entries` may
+leave out the `.ts` (`"../stats"`) or name the directory whose `index.ts` it
+is; any other import is left to Vite. Vite's extension order still holds: with
+a `stats.js` beside `stats.ts`, `"../stats"` is the JavaScript file.
 
 The wasm build has two memories, which stable Safari does not run yet. For a
 page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
@@ -364,10 +364,18 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
-An entry is one Nish file, besides the host modules it imports. One that
-imports another Nish file, the standard library's included, stops the build
-with `modules would be written`. `vite serve` can still run such an entry, so
-try a `vite build` too.
+An entry can import your other Nish files, npm packages and the standard
+library: they are all linked into its one wasm module. List only the files the
+page imports. An edit to any of your files an entry reads loads its module
+again, under `vite serve` and `vite build --watch`.
+
+Under `vite serve` the import stays the TypeScript itself, unless the entry
+reads a `nish/` package module, such as `nish/signals`, directly or through
+another file. The library calls builtins a browser lacks, so that entry is
+compiled and runs as the wasm build does. Any other entry runs with
+JavaScript's own arithmetic there, so try a `vite build` too. Vite finds the
+npm packages such an entry imports, so one whose `exports` has only a `nish`
+condition fails there: it needs a `default` as well.
 
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
@@ -1188,7 +1196,8 @@ add(2, 3) = 5
 
 For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
 that close themselves and text and buffers in the C++ library's types:
-[From C++](building-a-library.md#from-c).
+[From C++](building-a-library.md#from-c). For a Rust one, `--emit-rust` does the
+same, and cargo can build the library: [Nish and Rust](rust.md).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
