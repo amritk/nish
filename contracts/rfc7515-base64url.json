@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/base64url — the unpadded base64url of JWS",
     "main": "rfc7515-base64url",
-    "sha256": "53c224a73a9caaf16fea2653c62d20899f1930431a9424d682f23b6560664d1e"
+    "sha256": "147533f505dde8e8b21cf66208a697ea9f0965d601d18a7a158025aa1e35adf1"
   },
   "sources": [
     {
@@ -995,14 +995,53 @@
     {
       "kind": "property",
       "id": "P-OTHER",
-      "title": "a character outside the alphabet is refused wherever it stands in a text",
+      "title": "a printable character outside the alphabet is refused in each place of a group and of a two-character ending",
       "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
       "forall": [
         {
-          "name": "a",
+          "name": "x",
           "type": "string",
-          "minLen": 0,
-          "maxLen": 5,
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            ".",
+            "/",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "`",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        },
+        {
+          "name": "g",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
           "alphabet": [
             "A",
             "B",
@@ -1071,52 +1110,10 @@
           ]
         },
         {
-          "name": "x",
+          "name": "t",
           "type": "string",
-          "minLen": 1,
-          "maxLen": 1,
-          "alphabet": [
-            " ",
-            "\t",
-            "\n",
-            "\r",
-            "!",
-            "\"",
-            "#",
-            "$",
-            "%",
-            "&",
-            "'",
-            "(",
-            ")",
-            "*",
-            "+",
-            ",",
-            ".",
-            "/",
-            ":",
-            ";",
-            "<",
-            "=",
-            ">",
-            "?",
-            "@",
-            "[",
-            "\\",
-            "]",
-            "^",
-            "`",
-            "{",
-            "|",
-            "}",
-            "~"
-          ]
-        },
-        {
-          "name": "b",
-          "type": "string",
-          "minLen": 0,
-          "maxLen": 5,
+          "minLen": 3,
+          "maxLen": 3,
           "alphabet": [
             "A",
             "B",
@@ -1186,33 +1183,725 @@
         }
       ],
       "assert": {
-        "op": "isNull",
-        "args": [
+        "let": [
           {
-            "call": "base64urlDecode",
-            "args": [
-              {
-                "op": "strConcat",
-                "args": [
-                  {
-                    "op": "strConcat",
-                    "args": [
-                      {
-                        "var": "a"
-                      },
-                      {
-                        "var": "x"
-                      }
-                    ]
-                  },
-                  {
-                    "var": "b"
-                  }
-                ]
-              }
-            ]
+            "name": "a",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "b",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 1
+                }
+              ]
+            }
+          },
+          {
+            "name": "c",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 2
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "x"
+                            },
+                            {
+                              "var": "t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "x"
+                                },
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "var": "b"
+                                    },
+                                    {
+                                      "var": "c"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "b"
+                                },
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "var": "x"
+                                    },
+                                    {
+                                      "var": "c"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "t"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "x"
+                            },
+                            {
+                              "str": "A"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "A"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-CONTROL",
+      "title": "a control character is refused in each place of a group and of a two-character ending",
+      "covers": ["R-RESTRICTION", "R-REFUSE-CHAR"],
+      "forall": [
+        {
+          "name": "i",
+          "type": "i32",
+          "min": 0,
+          "max": 32
+        },
+        {
+          "name": "g",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 3,
+          "maxLen": 3,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "-",
+            "_"
+          ]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "op": "ascii",
+                  "args": [
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "op": "le64",
+                          "args": [
+                            {
+                              "op": "%",
+                              "args": [
+                                {
+                                  "op": "+",
+                                  "args": [
+                                    {
+                                      "var": "i"
+                                    },
+                                    {
+                                      "int": 127
+                                    }
+                                  ]
+                                },
+                                {
+                                  "int": 128
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "a",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "b",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 1
+                }
+              ]
+            }
+          },
+          {
+            "name": "c",
+            "value": {
+              "op": "charAt",
+              "args": [
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 2
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "x"
+                            },
+                            {
+                              "var": "t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "x"
+                                },
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "var": "b"
+                                    },
+                                    {
+                                      "var": "c"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "b"
+                                },
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "var": "x"
+                                    },
+                                    {
+                                      "var": "c"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "t"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "x"
+                            },
+                            {
+                              "str": "A"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "base64urlDecode",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "A"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "samples": 256
     },

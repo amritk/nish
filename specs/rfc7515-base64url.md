@@ -134,10 +134,40 @@ forall (t: string /* 1..37 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 where t.length % 4 === 1
 ~~~
 
+P-OTHER and P-CONTROL put one character in each place of a full group and in
+each place of a two-character ending. No other character of their texts sets a
+pad bit, and no text has a length of 1 mod 4, so the one character is what is
+refused. P-CONTROL draws U+007F as i = 0 and U+0000 to U+001F as 1 to 32.
+
 ~~~ ts-property
-// P-OTHER covers R-RESTRICTION, R-REFUSE-CHAR — a character outside the alphabet is refused wherever it stands in a text
+// P-OTHER covers R-RESTRICTION, R-REFUSE-CHAR — a printable character outside the alphabet is refused in each place of a group and of a two-character ending
 // samples: 256
-forall (a: string /* 0..5 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */, x: string /* 1..1 " \t\n\r!\"#$%&'()*+,./:;<=>?@[\\]^`{|}~" */, b: string /* 0..5 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */) => base64urlDecode(a + x + b) === null
+forall (
+  x: string /* 1..1 " !\"#$%&'()*+,./:;<=>?@[\\]^`{|}~" */,
+  g: string /* 4..4 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */,
+  t: string /* 3..3 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */,
+) => {
+  const a = t.charAt(0);
+  const b = t.charAt(1);
+  const c = t.charAt(2);
+  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null;
+}
+~~~
+
+~~~ ts-property
+// P-CONTROL covers R-RESTRICTION, R-REFUSE-CHAR — a control character is refused in each place of a group and of a two-character ending
+// samples: 256
+forall (
+  i: i32 /* 0..32 */,
+  g: string /* 4..4 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */,
+  t: string /* 3..3 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" */,
+) => {
+  const x = unwrap(ascii(le64((i + 127) % 128).slice(0, 1)));
+  const a = t.charAt(0);
+  const b = t.charAt(1);
+  const c = t.charAt(2);
+  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null;
+}
 ~~~
 
 ~~~ ts-property
@@ -148,9 +178,7 @@ forall (x: u8[] /* 0..24 */, w: string /* 1..2 " \t\n\r" */) => base64urlDecode(
 
 # Out of Scope
 
-A property's text holds printable ASCII, tab, LF and CR only, so no property
-tries another control character or a character above U+007F. One row holds a
-character above U+007F.
+No property tries a character above U+007F. One row holds one.
 
 Both functions refuse more than 2^31 - 1 bytes: base64urlEncode panics and
 base64urlDecode answers null. No row can hold an input that long.
