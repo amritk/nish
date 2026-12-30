@@ -743,6 +743,9 @@ processor running near 2.9 GHz, with every voice moving:
 | 64 of 256 placed | 2.1 % | 3.4 % | 9.5 % |
 | 64, on speakers | 0.7 % | 1.0 % | 2.2 % |
 
+A room with five walls named adds about 0.4 % of a core to a program and 0.7 % to
+a page with SIMD, with 64 sounds playing.
+
 The modules for the pages were linked by `scripts/build.sh` with `--opt speed`.
 A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
