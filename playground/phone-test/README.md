@@ -63,3 +63,6 @@ line here, and that deploys it.
   in the stops. The longest frame has a line of its own.
 - Turning the phone keeps the line at the top. For one frame the page was wider
   and the canvas was not yet, and the text was laid out at a width between the two.
+- The text is in another font, Cousine, because the licence of the first one is
+  not one this repository takes. The letters are as wide as before. Heavy, dashed
+  and rounded box lines, and most arrows, now show as an empty box.

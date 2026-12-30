@@ -42,8 +42,9 @@ is green on the current head, with the summary of `quick` and of each
 `test (…, shard N/9)` row read for its skip count like a local run (`AGENTS.md` →
 "Trusting a test run"). CI runs a `quick` job, then the sections and cases a changed
 file needs and the link programs whose output or link inputs moved (one with no output
-key: if a changed path selects it), on one to nine shards or none; the step summaries of
-`scope` and `moved` say which. That leans to less: the Release PR's run holds the rest,
+key: if the PR changes `src/`, `std/` or `runtime/`, or a changed path selects it), on one
+to nine shards or none; the step summary of `scope` says what each changed file runs, and
+that of `moved` counts the programs without naming them. That leans to less: the Release PR's run holds the rest,
 and the `ci:full` label asks for everything. Run the whole `npm test` locally only when
 the change is to the suite itself (`tests/run.js`, `tests/pool.js`, the harness in
 `tests/suite/`) or CI cannot answer (a fork PR), and say so in the PR body.
@@ -185,6 +186,10 @@ A builtin whose answer changes greps its old answer across
 `docs/LANGUAGE.md`, `docs/guide/` and `runtime/nish.d.ts`. A security record
 whose scope changes, or that opens or closes a finding, updates its row or the
 "Open findings" table in `docs/security/README.md`.
+
+**A change to which tests CI runs re-checks the evidence for the old rule.** Grep
+`docs/ci-by-output.md`, `docs/wp10-ci.md`, `CLAUDE.md` and `AGENTS.md` for each rule
+the PR changes, and redo any replay or count that assumed it, in the same PR.
 
 ## Spending tokens
 

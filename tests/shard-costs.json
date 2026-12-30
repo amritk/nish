@@ -1850,6 +1850,7 @@
     "simd_parallel_capture": 0.2,
     "sound_effects": 6.7,
     "sound_foley": 35.1,
+    "sound_guns": 5,
     "sound_mixer": 0.4,
     "sound_parts": 0.7,
     "sound_room": 0.3,
@@ -2456,5 +2457,6 @@
   "wasmSymbols": 37,
   "pageC": 16,
   "pageJolt": 71,
+  "pageBox3d": 60,
   "outputKey": 55
 }
