@@ -621,8 +621,7 @@ export class Paint {
     const above = parent === null ? TOP : parent.id
     const isRecut = (this.word(id, CLIP) !== 0) !== n.isClip
     const from = this.word(id, PARENT)
-    const isOver =
-      isRecut || from !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
+    const isOver = isRecut || from !== above || getLength(looks, cell(id, SIDES, ALPHA)) !== n.alpha
     if (
       !isOver &&
       count === this.word(id, COUNT) &&
@@ -693,7 +692,9 @@ export class Paint {
       const bottom = n.edge(3) * scale
       // `draw` left the round corners in the box, and a view cuts to its sides alone.
       this.list.pushClip(
-        box.place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING)).round(NOTHING)
+        box
+          .place(x + left, y + top, larger(w - left - right, NOTHING), larger(h - top - bottom, NOTHING))
+          .round(NOTHING)
       )
       // `walk` looks inside where the sides meet the damage.
       this.reach(x, y, w, h)

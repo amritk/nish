@@ -243,12 +243,17 @@ const STEADY: f64 = 0.15
 
 const lengthOf = (x: f64, y: f64): f64 => Math.sqrt(x * x + y * y)
 
-// NaN is no speed.
-const capped = (v: f64): f64 => (v > -FASTEST ? Math.min(v, FASTEST) : v < 0 ? -FASTEST : 0)
+// NaN is no speed, here and below.
+const capped = (v: f64): f64 => {
+  if (v > -FASTEST) {
+    return Math.min(v, FASTEST)
+  }
+  return v < 0 ? -FASTEST : 0
+}
 
 const sampled = (before: f64, v: f64, weight: f64): f64 => {
   const now = before + (v - before) * weight
-  return now === now ? now : 0
+  return Math.abs(now) >= 0 ? now : 0
 }
 
 // The speed of a finger that went `by` in the `ms` up to when it lifted. When it got there is

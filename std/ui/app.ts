@@ -42,7 +42,15 @@ import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } fr
 import { GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
-import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE, MOUSE_LEFT, TermEvent } from "../term"
+import {
+  ACTION_MOVE,
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_FOCUS,
+  EVENT_MOUSE,
+  MOUSE_LEFT,
+  TermEvent,
+} from "../term"
 import { Dirty, takeLast } from "./dirty"
 import { Input } from "./events"
 import { Ui, UiNode } from "./node"
