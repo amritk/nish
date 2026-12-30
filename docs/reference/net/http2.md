@@ -22,6 +22,7 @@ import {
   Http2Connection,
   Http2Pools,
   Http2Stream,
+  http2ConfigFault,
 } from "nish/net/http2";
 ```
 
@@ -57,6 +58,12 @@ const serve = (received: u8[], n: i32): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="http2​Config​Fault" icon="phosphor/regular/function" href="#http2configfault">
+
+What is wrong with `config`, in words, for a program that reads its caps from outside.
+
+</scalar-card>
 
 <scalar-card title="Http2​Config" icon="phosphor/regular/cube" href="#http2config">
 
@@ -196,6 +203,30 @@ it from its `HttpDate` (RFC 9110 §6.6.1).
 
 Written from RFC 9113 and RFC 8441, not ported from another implementation.
 
+## Functions
+
+### http2ConfigFault
+
+What is wrong with `config`, in words, for a program that reads its caps from outside. A connection
+or a server made under a config this finds fault with is refused, and its `whyRefused` says the same.
+
+```ts
+const http2ConfigFault: (config: Http2Config) => string
+```
+
+<scalar-field name="config" type="Http2Config" required>
+
+the caps to check, against what RFC 9113 and this module allow; read, not kept
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the first cap out of range with its range, as
+  `Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215`; "" when every cap is allowed
+
+</scalar-field>
+
 ## Classes
 
 ### Http2Config
@@ -235,7 +266,7 @@ class Http2Connection
 
 | Member | |
 | --- | --- |
-| `new Http2Connection(config: Http2Config)` | A connection under `config`, owing its SETTINGS — and the WINDOW_UPDATE that raises the connection's window, when `connectionWindowSize` asks for one — since a server's preface is its SETTINGS (§3.4): the first `wantsWrite`, `next` or response writes them into `output`. It holds no buffer until then, so `output` is empty after the constructor and after `restart`: a caller that reads `output` itself calls `wantsWrite` first. A cap outside what RFC 9113 allows panics. |
+| `new Http2Connection(config: Http2Config)` | A connection under `config`, owing its SETTINGS — and the WINDOW_UPDATE that raises the connection's window, when `connectionWindowSize` asks for one — since a server's preface is its SETTINGS (§3.4): the first `wantsWrite`, `next` or response writes them into `output`. It holds no buffer until then, so `output` is empty after the constructor and after `restart`: a caller that reads `output` itself calls `wantsWrite` first. A cap outside what RFC 9113 allows makes a refused connection: it has failed from the start with `errorCode` H2_INTERNAL_ERROR, `restart` leaves it so, it holds no stream and no buffer, and it sends nothing. `whyRefused` names the cap. |
 | `active: i32` | Streams with a slot. |
 | `data: u8[]` | H2_DATA's bytes: the input buffer, valid until the next `feed`. |
 | `dataLength: i32` | How many bytes of `data`, from `dataStart`, H2_DATA hands the program; 0 for an empty DATA. |
@@ -278,12 +309,13 @@ class Http2Connection
 | `reset(id: i32, code: i32): i32` | Resets stream `id` with `code` (§6.4), from the program's side: CANCEL, say. Answers 0, `H2_AGAIN` when the output has no room for the frame yet (the stream stays open), or `H2_CLOSED`. |
 | `respond(id: i32, status: i32, names: u8[][], values: u8[][], endStream: boolean): i32` | Answers stream `id` with `status` and the fields `names[k]`: `values[k]`, lowercase and none of them connection-specific; END_STREAM when `endStream`. A 1xx status but 101 may come before the final one and may not end the stream. The block is encoded into the output before it answers. |
 | `rest(): void` | Gives back every buffer the connection holds and does not need: the input once all of it is read, which ends the last H2_DATA's window; the output once all of it is sent; the header block while none is open. A carrier calls it once the program is done with the last event, so a connection waiting on its peer holds no buffer. A buffer its pool refuses fails the connection with H2_INTERNAL_ERROR. |
-| `restart(): void` | Puts the connection back as the constructor left it, for the next peer: every stream closed, both HPACK tables empty, every buffer given back, and the server's SETTINGS owed again. It allocates nothing, which is what lets a carrier reuse one connection per slot (WP34 N9). A pool that refuses a buffer fails the new connection at once with H2_INTERNAL_ERROR. |
+| `restart(): void` | Puts the connection back as the constructor left it, for the next peer: every stream closed, both HPACK tables empty, every buffer given back, and the server's SETTINGS owed again. It allocates nothing, which is what lets a carrier reuse one connection per slot (WP34 N9). A pool that refuses a buffer fails the new connection at once with H2_INTERNAL_ERROR, and one made under a config with a bad cap stays refused. |
 | `sendGoaway(code: i32): boolean` | Writes GOAWAY with `code`, naming the last stream the peer had opened when the server's first GOAWAY went: no later one may name a higher stream (§6.8). Answers whether it fit. |
 | `settleCredit(): boolean` | Sends the WINDOW_UPDATEs `consumeBody` owed when the output had no room for them, for a caller that has just drained the output and may call `next` only once the peer sends more, which a peer at a closed window never does. |
 | `streamWindow(): i32` | The window each stream this side opens advertises: `max(initialWindowSize, 65535)`, and so the most body a held stream can have unconsumed. |
 | `timeOut(now: i64): void` | Ends a connection `expired` at `now`: the connection fails with GOAWAY SETTINGS_TIMEOUT when the peer never acknowledged the server's SETTINGS in time (§6.5.3), and with GOAWAY NO_ERROR when it was idle. The carrier sends what it can of the output, then closes. |
 | `wantsWrite(): boolean` | Whether the output holds bytes to send; the SETTINGS a fresh connection owes are written first. |
+| `whyRefused(): string` | Why the connection serves nobody: the cap of its config that is out of range. |
 | `writeData(id: i32, buf: u8[], off: i32, len: i32, endStream: boolean): i32` | Sends as much of `buf[off, off + len)` on stream `id` as the stream's window, the connection's window, and the output allow, in frames no larger than the peer's SETTINGS_MAX_FRAME_SIZE, and answers how much. END_STREAM goes on the last frame when `endStream` and every byte was taken. `len` 0 with `endStream` ends the stream: on its last DATA frame while that is the newest frame in the output and unsent, and otherwise with an empty DATA frame. Answers `H2_AGAIN` when nothing could be taken — after H2_WINDOW for the stream or the connection, or once the output has drained, it may be tried again — and `H2_CLOSED` for a stream with no final response head or that has ended. |
 | `writeTrailers(id: i32, names: u8[][], values: u8[][]): i32` | Ends stream `id` with a trailer section, after its response head (§8.1). The block carries no `:status` and no `date`, and is encoded into the output before it answers. |
 

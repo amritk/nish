@@ -3,6 +3,10 @@
 // Data model: LP64
 // Regenerate: nish c-import names.h --target x86_64-unknown-linux-gnu -o names.ts
 
+declare class only_reserved {
+  a: i32
+}
+
 export const ok_value: i32 = 2
 export const FINE: i32 = 4
 
@@ -27,4 +31,22 @@ export declare function two_in_rev(in_: i32, in_1: i32): i32
  *   OutI32: the name of an out class the module may declare
  *   let: a word Nish reserves
  *   ok_value: the module already gives `ok_value` to an earlier constant
+ *   struct evals: field `eval` is named with a word Nish reserves
+ *   struct global_fields: field `globalThis` is named with a word Nish reserves
+ *   struct argument_fields: field `arguments` is named with a word Nish reserves
+ *   FailureCode: its name is a word or type Nish reserves
+ *   FailureField: the name of a type every Nish module has
+ *   PublicFailure: the name of a type every Nish module has
+ *   Error: the name of a type every Nish module has
+ *   struct words: field `implements` is named with a word Nish reserves
+ *   Reflect: its name is a word or type Nish reserves
+ *   struct CPacked: its name `CPacked` is a word or type Nish reserves
+ *   struct CAligned: its name `CAligned` is a word or type Nish reserves
+ *   struct CSized: its name `CSized` is a word or type Nish reserves
+ *   struct CAt: its name `CAt` is a word or type Nish reserves
+ *   struct CBits: its name `CBits` is a word or type Nish reserves
+ *   globalThis: its name is a word or type Nish reserves
+ *   a declaration whose name is not printable ASCII: its name is not an ASCII identifier
+ *   a declaration whose name is not printable ASCII: its name is not an ASCII identifier
+ *   arguments: its name is a word or type Nish reserves
  */

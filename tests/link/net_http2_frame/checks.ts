@@ -359,6 +359,7 @@ export const frameChecks = (): i32 => {
       !http2TryReadHeader(tried, whole, below, 9) &&
       !http2TryReadHeader(tried, whole, 9, 9) &&
       !http2TryReadHeader(tried, whole, farOff, 9) &&
+      !http2TryReadHeader(tried, whole, ZERO, toI32(whole.length) + 1) &&
       tried.length === 8
   );
   t.ok("the last nine bytes hold a header", http2TryReadHeader(new Http2Frame(), whole, 8, 9));

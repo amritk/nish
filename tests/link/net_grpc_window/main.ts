@@ -110,7 +110,10 @@ class WindowRig {
   step(): void {
     this.h.wait(1)
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       const call: i32 = toI32(this.indexes.length)
       this.indexes.push(r.index)
       if (this.grpc.call(r) !== GRPC_CALL) {

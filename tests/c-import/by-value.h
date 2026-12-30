@@ -28,7 +28,8 @@ int32_t use_function(struct Function v);
 int32_t use_global(struct globalThis v);
 int32_t use_box(struct nish_box v);
 int32_t named_words(int32_t Function, int32_t globalThis);
-/* What no class holds stays out, with the reason. */
+/* A union, a bitfield and a packed struct cross as their classes. What no class
+   holds stays out, with the reason. */
 union num { int32_t i; float f; };
 struct flags { unsigned a : 3; };
 struct __attribute__((packed)) tight { uint8_t t; uint32_t v; };

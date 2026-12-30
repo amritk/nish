@@ -2,7 +2,7 @@
 
 # nish/net/http2-tls
 
-HTTP/2 over TLS 1.3 on TCP: a pool of `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a program that owns its readiness loop. Slot 0's connection is built with the server, so a bad `Http2Config` is refused there; every other slot's is built on the first accept into it.
+HTTP/2 over TLS 1.3 on TCP: a pool of `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a program that owns its readiness loop. Slot 0's connection is built with the server, and a bad `Http2Config` shows there in `whyRefused`; every other slot's is built on the first accept into it.
 
 ```ts
 import {
@@ -126,7 +126,7 @@ class Http2TlsServer
 
 | Member | |
 | --- | --- |
-| `new Http2TlsServer(tlsConfig: TlsServerConfig, config: Http2Config, listener: i32, size: i32)` | A pool of `size` slots, at least one, serving HTTP/2 under `config` over TLS under `tlsConfig` on `listener`. Only slot 0's connection is made here, so a config it refuses panics now, with its words; every other slot's is made by the first `accept` into it and kept. Frame buffers are borrowed from `pools` as a connection needs them. |
+| `new Http2TlsServer(tlsConfig: TlsServerConfig, config: Http2Config, listener: i32, size: i32)` | A pool of `size` slots, at least one, serving HTTP/2 under `config` over TLS under `tlsConfig` on `listener`. Only slot 0's connection is made here; every other slot's is made by the first `accept` into it and kept. Frame buffers are borrowed from `pools` as a connection needs them. A `config` with a cap out of range makes a refused server: `accept` closes every connection it takes, and `whyRefused` names the cap. |
 | `connections: Http2Connection[]` | The connections made so far, slot `k`'s at `k`: slot 0's, made by the constructor, and one for each slot accepted into since. |
 | `date: HttpDate` | The `date` every slot's responses carry, formatted once a second for all of them: each slot's `Http2Connection.date` is its bytes, refreshed by `connection` and `next`. `date.pin` fixes its clock. |
 | `readonly pools: Http2Pools` | The frame buffers every slot's connection borrows: one of each per slot at most, none made up front. |
@@ -145,6 +145,7 @@ class Http2TlsServer
 | `rest(slot: i32): void` | Gives back the buffers `slot`'s connection holds and has emptied, so an idle slot holds none. |
 | `signP256(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with `key`, as `TlsTcpServer.signP256` does. |
 | `size(): i32` | How many slots the pool has, made or not. |
+| `whyRefused(): string` | Why the server accepts nobody: the cap of its `Http2Config` that is out of range. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: what TLS and HTTP/2 hold goes out. |
 
 ## Constants

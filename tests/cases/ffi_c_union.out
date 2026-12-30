@@ -1,0 +1,11 @@
+key 33, a pointer: true
+churned 999
+key 33, a pointer: true
+neg 2.5
+txt 9, after 77
+C reads 42, tag 3, after 77
+C reads 55, tag -2
+a 1234
+b 0.5, lead 5
+C reads 999, tag 1
+true

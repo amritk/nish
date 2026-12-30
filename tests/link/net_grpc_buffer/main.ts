@@ -103,7 +103,10 @@ class BufferRig {
   step(): void {
     this.h.wait(5)
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       if (this.open.length === 0) {
         if (this.grpc.open(r) !== GRPC_CALL) {
           continue
