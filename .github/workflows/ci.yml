@@ -93,6 +93,7 @@
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
+#       On a draft only scope, lint and quick run, and ci-gate is red.
 #
 # Also reusable via `workflow_call`: release.yml runs it before packing a tag.
 # Nothing runs here after a merge to main (see `on:` below).
@@ -111,8 +112,15 @@ name: CI
 # `merge_group` is a merge queue's run. No queue is turned on for main: it is a
 # ruleset setting, and this trigger is what would let the required check report
 # on its temporary `gh-readonly-queue/main/*` branches.
+#
+# `ready_for_review` is not one of the types a bare `pull_request:` stands for. A
+# draft's run is `scope`, `lint` and `quick`, and its `ci-gate` is red whatever
+# they did; making the pull request ready starts the run that can merge it
+# (docs/wp10-ci.md, "A draft runs the cheap jobs"). There is no
+# `converted_to_draft`: the head is the same, and its verdict stands.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_call:
   # release-lock.yml starts the Release PR's run this way (`release/next`) when
@@ -254,6 +262,9 @@ jobs:
       examples: ${{ steps.scope.outputs.examples }}
       # The `runner` job: `false` on a pull request without ci:full.
       runner: ${{ steps.scope.outputs.runner }}
+      # `true` when the pull request is a draft, whose gate is always red; the
+      # gate does not pass without this output either.
+      draft: ${{ steps.scope.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

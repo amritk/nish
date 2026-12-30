@@ -1813,7 +1813,8 @@ const related = (lists) =>
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
  * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean, unkeyed: boolean}}
+ * @param {boolean} [change.draft] whether it is a draft (`isDraft`); anything but `true` is not
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean, unkeyed: boolean, draft: boolean}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
  *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does;
@@ -1822,9 +1823,37 @@ const related = (lists) =>
  *   for the shards to run in place of the ones `suite` names; `sample` is whether they run one
  *   in ten beside them, because the loop over the programs changed; `unkeyed` is whether they run
  *   every program with no output key, and not only those `suite` names, which is true whenever
- *   the change is to `BUILT_WITH` or cannot be told
+ *   the change is to `BUILT_WITH` or cannot be told; `draft` is whether this run is a draft's,
+ *   which `ci-gate` never passes
  */
 export const decide = (change) => {
+  const ready = decideReady(change)
+  // What runs everything whatever the change is (`ci:full` for one) wins over a draft.
+  if (change.draft !== true || byReadSet(change).everything) {
+    return { ...ready, draft: false }
+  }
+  // The `quick` sections the ready run would have, and no job that costs more.
+  const { quick } = planTests(ready.suite, ready.lanes, change.tree ?? checkout)
+  const none = Object.fromEntries(LANES.map((l) => [l.name, false]))
+  return {
+    full: null,
+    lanes: none,
+    rows: "native",
+    deferred: [],
+    suite: { ...NOTHING, sections: quick, why: ready.suite.why },
+    runner: false,
+    compare: false,
+    sample: false,
+    unkeyed: false,
+    draft: true,
+  }
+}
+
+/** A selection that runs nothing. */
+const NOTHING = { everything: null, sections: [], links: [], cases: [], words: [], examples: false }
+
+/** `decide` for a pull request that is not a draft. */
+const decideReady = (change) => {
   const { full, lanes, everything } = byReadSet(change)
   // A file list it cannot read defers nothing: whether a pull request
   // changes a deferred lane's own paths is a fact about that list.
@@ -2066,6 +2095,19 @@ const fetchLabels = async (repo, pr, token) => {
   return list.length >= 100 ? [...names, "ci:full"] : names
 }
 
+/**
+ * Whether a run is a draft's: only when the event says so and the pull request
+ * still is one. Each alone may be old. A re-run keeps the event of the first
+ * run, from before the pull request was made ready, and the API may answer
+ * from before the event that made it ready. Anything else, a field that is
+ * missing included, is not a draft and runs what a ready pull request does.
+ *
+ * @param {unknown} event the pull request in the event's payload
+ * @param {unknown} live the pull request as the API has it now
+ * @returns {boolean} true when both say `draft: true`
+ */
+export const isDraft = (event, live) => event?.draft === true && live?.draft === true
+
 /** The lanes whose jobs take their matrix from the `seeds` job, which runs only for them. */
 const SEED_LANES = ["bootstrap", "nish_cmp", "elision"]
 
@@ -2076,6 +2118,22 @@ const COMPARING = ["link-keys", "moved"]
 export const NOT_COMPARED =
   "it left no list: the comparison of the link programs with the base commit did not finish, so which of them this change needs is unknown and no test shard started: " +
   "re-run the failed jobs, or add the ci:full label and re-run all jobs to run every link program without it"
+
+/** What the gate says of a draft's run, whatever its jobs did. */
+export const DRAFT_GATE =
+  "draft: this run left out the test shards and the side lanes, so it can merge nothing"
+
+/**
+ * What to do about a draft's red gate, for the agent or the person who reads it.
+ *
+ * @param {string} repo `owner/name`
+ * @param {string} ref GITHUB_REF, `refs/pull/<n>/merge` on a pull request
+ * @returns {string} one line
+ */
+export const draftAdvice = (repo, ref) => {
+  const pr = /^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? "<number>"
+  return `nothing to fix for the gate itself: it is red on every draft without ci:full. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, ask a person to press that button. The ci:full label makes the next push, or a re-run of all jobs, run everything on the draft`
+}
 
 /**
  * The jobs the `scope` job turned off, read back from what it wrote. Each
@@ -2103,6 +2161,13 @@ export const unselected = (outputs) => {
  * every other job was skipped. A selected job that is skipped means something
  * it needs failed, or its `if:` and this script disagree; either fails.
  *
+ * A draft's run always fails, and `DRAFT_GATE` is the only line when nothing
+ * else is wrong. GitHub finds the required check by its name on the head
+ * commit and takes a skipped one for a pass, and making a pull request ready
+ * leaves the head as it is: a green or skipped gate here would be the green of
+ * the ready pull request until its own run starts. A `scope` that does not say
+ * whether it is a draft fails as well.
+ *
  * @param {Record<string, {result: string, outputs?: Record<string, string>}>} needs `toJSON(needs)`
  * @param {string[]} expectSkip the job ids skipped on this run for a reason `scope` does not decide
  * @returns {string[]} one line per job that fails the gate; empty when it passes
@@ -2127,6 +2192,10 @@ export const gate = (needs, expectSkip) => {
     } else if (!off.has(job) && result !== "success") {
       bad.push(`${job}: ${result}${result === "skipped" ? ", but this run selected it" : ""}`)
     }
+  }
+  const { draft } = needs.scope.outputs ?? {}
+  if (draft !== "false") {
+    bad.push(draft === "true" ? DRAFT_GATE : "scope: it did not say whether this is a draft")
   }
   return bad
 }
@@ -2625,7 +2694,7 @@ export const planDecision = (decision, tree = checkout) => {
  * @returns {void}
  */
 const emit = (decision) => {
-  const { full, lanes, rows, deferred: deferredOff, runner, compare, sample, unkeyed } = decision
+  const { full, lanes, rows, deferred: deferredOff, runner, compare, sample, unkeyed, draft } = decision
   const { built, written, suite, planned } = planDecision(decision)
   const { shards, plan, quick } = planned
   const sharded = withoutSections(suite, quick)
@@ -2665,6 +2734,9 @@ const emit = (decision) => {
   if (full !== null) {
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
   }
+  if (draft) {
+    why = `the pull request is a draft, so only lint and the quick job (${quick.join(", ") || "no section"}) run; making it ready starts the rest`
+  }
   const lines = [
     ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
@@ -2679,6 +2751,7 @@ const emit = (decision) => {
     `delegate_ir=${delegateIr(planned)}`,
     `examples=${examples}`,
     `runner=${runner}`,
+    `draft=${draft}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
@@ -2786,11 +2859,24 @@ const main = async () => {
     for (const line of bad) {
       console.log(`ci-gate: ${line}`)
     }
-    console.log(
-      bad.length === 0
-        ? "ci-gate: every selected job succeeded and every other was skipped"
-        : "ci-gate: FAILED"
-    )
+    if (bad.includes(DRAFT_GATE)) {
+      const title =
+        bad.length === 1 ? "This is a draft and its cheap jobs are green" : "This is a draft and a job failed"
+      const advice = draftAdvice(env.GITHUB_REPOSITORY ?? "", env.GITHUB_REF ?? "")
+      // The annotation is what the check run's own page and the API show.
+      const said = bad.length === 1 ? advice : `first fix ${bad.slice(0, -1).join("; ")}. Then: ${advice}`
+      console.log(`::error title=${title}::${said}`)
+      if (env.GITHUB_STEP_SUMMARY) {
+        fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${title}\n\n${said}\n`)
+      }
+    }
+    let verdict = "ci-gate: FAILED"
+    if (bad.length === 0) {
+      verdict = "ci-gate: every selected job succeeded and every other was skipped"
+    } else if (bad.join() === DRAFT_GATE) {
+      verdict = "ci-gate: red because this is a draft, and for no other reason"
+    }
+    console.log(verdict)
     process.exitCode = bad.length === 0 ? 0 : 1
     return
   }
@@ -2816,6 +2902,7 @@ const main = async () => {
       .split("\n")
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
+    // A list given by hand is nobody's draft, whatever run it is asked in.
     emit(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
@@ -2823,13 +2910,21 @@ const main = async () => {
   if (SCOPED_EVENTS.has(base.event)) {
     try {
       const repo = env.GITHUB_REPOSITORY ?? ""
-      const pr = env.PR_NUMBER || payloadPr(env.GITHUB_EVENT_PATH)
+      const event = payloadPull(env.GITHUB_EVENT_PATH)
+      const pr = env.PR_NUMBER || String(event?.number ?? "")
       const token = env.GITHUB_TOKEN ?? ""
       base.labels = [...base.labels, ...(await fetchLabels(repo, pr, token))]
       fetched = await fetchFiles(repo, pr, token)
       const paths = fetched.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
       if (paths.some(editsJobs)) {
         fetched.jobs = await fetchJobs({ repo, sha: env.GITHUB_SHA ?? "", token, paths })
+      }
+      // Last, so that a run that could not read the change is no draft's.
+      if (event?.draft === true) {
+        fetched.draft = isDraft(
+          event,
+          await (await readRepo({ repo, token, get: fetch }, `pulls/${pr}`)).json()
+        )
       }
     } catch (err) {
       fetched = { files: null, truncated: false }
@@ -2840,17 +2935,17 @@ const main = async () => {
 }
 
 /**
- * The pull request's number from the event payload the runner wrote, so a
- * step needs no `${{ github.event... }}` of its own; empty when there is none.
+ * The pull request in the event payload the runner wrote, so a step needs no
+ * `${{ github.event... }}` of its own; undefined when there is none.
  *
  * @param {string | undefined} file GITHUB_EVENT_PATH
- * @returns {string} the number, or ""
+ * @returns {{number?: number, draft?: boolean} | undefined} the pull request
  */
-const payloadPr = (file) => {
+const payloadPull = (file) => {
   try {
-    return String(JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.pull_request?.number ?? "")
+    return JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.pull_request
   } catch {
-    return ""
+    return undefined
   }
 }
 
