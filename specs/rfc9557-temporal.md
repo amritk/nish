@@ -267,6 +267,7 @@ to the recipient, it restates this profile's.
 | YEAR-END | `zonedDateTimeFromOrNull("2022-12-31T23:30:00Z[Asia/Tokyo]")` | `"2023-01-01T08:30:00+09:00[Asia/Tokyo]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-12-31T23:30:00Z[Asia/Tokyo]'` | December 31 carried into the next year |
 | SUB-MINUTE | `zonedDateTimeFromOrNull("1971-01-01T12:00:00Z[Africa/Monrovia]")` | `"1971-01-01T11:15:30-00:45[Africa/Monrovia]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1971-01-01T12:00:00Z[Africa/Monrovia]'` | an offset of -00:44:30, exact in the local time and printed to the nearest minute |
 | BEFORE-1970 | `zonedDateTimeFromOrNull("1969-07-20T20:17:40Z[America/New_York]")` | `"1969-07-20T16:17:40-04:00[America/New_York]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1969-07-20T20:17:40Z[America/New_York]'` | an instant before 1970 |
+| LAST-1969 | `zonedDateTimeFromOrNull("1969-12-31T23:59:59Z[UTC]")` | `"1969-12-31T23:59:59+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1969-12-31T23:59:59Z[UTC]'` | the last second of 1969 |
 | CALENDAR-FIRST-OF-THREE | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-FIRST | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601][u-ca=japanese][u-ca=hebrew]'` | three elective u-ca keys, the first one chosen |
 | ISO-ELECTIVE | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-SUFFIX-TAG | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][u-ca=iso8601]'` | an elective tag this reader can process |
 | TAG-EDGES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-IGNORE, R-SUFFIX-KEY, R-KEY-INITIAL, R-KEY-CHAR, R-SUFFIX-VALUE, R-SUFFIX-VALUES | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][az-09_=09-AZ-az]'` | an unknown elective tag with the first and last letter and digit of each range |
@@ -339,3 +340,10 @@ vector 0.8.1 reads a class result back through its `/* project */` method
 and refuses a null Expected for it, so none of these can be a row. The
 form they need, a projected class result that may be null, is
 amritk/vector#286. Until it ships, these answers are untested here.
+
+contracts/rfc9557-temporal.survivors.json lists, with a reason each, the
+lines of std/temporal.ts with a mutant that no row here kills. Most are
+reached only through the functions and classes of nish/temporal outside
+this reader. The rest are lines only a refusal reaches, bounds beyond the
+years 0000 to 9999, equivalent forms, fields the printed string leaves
+out, and ISO 8601 forms that RFC 9557's grammar does not have.

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 10c8639dfe25bc68d190b637ded109327ecc21a522ecb5eba32fa0a43f44e4c6
+// vector-contract-sha256: 9431a2164dbc8d64ecbfe91c88ea40450cf5d0b4a59d14a3bf4525b6fe4c6f94
 
 import { Suite } from "nish/testing";
 import { ZonedDateTime, zonedDateTimeFromOrNull } from "nish/temporal";
@@ -554,6 +554,21 @@ const clause_BEFORE_1970 = (t: Suite): boolean => {
 };
 
 /**
+ * the last second of 1969
+ *
+ * R-Z — RFC 9557 §3.4, DEFINITION:
+ *   Instead, applications that receive these strings can calculate the local
+ *   offset and local time using the rules of the time zone suffix
+ */
+const clause_LAST_1969 = (t: Suite): boolean => {
+  const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1969-12-31T23:59:59Z[UTC]");
+  if (proj_r === null) {
+    return t.fail("[LAST-1969] the last second of 1969 (R-Z)", "zonedDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[LAST-1969] the last second of 1969 (R-Z)", proj_r.toString(), "1969-12-31T23:59:59+00:00[UTC]");
+};
+
+/**
  * three elective u-ca keys, the first one chosen
  *
  * R-FIRST — RFC 9557 §3.3, MUST:
@@ -1086,6 +1101,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_YEAR_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SUB_MINUTE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_BEFORE_1970(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LAST_1969(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CALENDAR_FIRST_OF_THREE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_ISO_ELECTIVE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TAG_EDGES(t) ? "1" : "0"}`;
