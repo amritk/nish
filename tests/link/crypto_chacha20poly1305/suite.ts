@@ -557,10 +557,10 @@ export const runSuite = (): i32 => {
   );
 
   // --- Poly1305 at the 64-bit words' carries ------------------------------------
-  // Each of these fails for a carry computed off by one that every RFC 8439
-  // vector here lets through. The second also fails when the fold's carry is
-  // lost: its last block multiplies that bit back into the tag. The tags are
-  // those of the Python cryptography package 50.0.1 (OpenSSL).
+  // The first three and the last fail for a carry off by one, and the second for
+  // a lost fold carry, that every RFC 8439 vector here lets through. The other
+  // two are values at a limit of the final reduction. The tags are those of the
+  // Python cryptography package 50.0.1 (OpenSSL).
   tagBoth(
     t,
     "word carries: a carry out of a full middle word is one, not two",

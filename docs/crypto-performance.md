@@ -66,7 +66,8 @@ per-message arrays in a scratch the key owns.
 
 Against Go purego, the gap is 1.35x to 1.40x; the 2.3x to 2.5x of the verdict
 column is against OpenSSL's scalar assembly. Two things in
-`std/crypto/chacha20poly1305.ts` cost more than they need to:
+`std/crypto/chacha20poly1305.ts` cost more than they needed to when that table
+was recorded, and the first still does:
 
 - `chacha20XorInto` makes one 64-byte block per call of `chacha20Core`, into a
   fresh `u32[16]`, and XORs it in byte by byte. There is no interleave of

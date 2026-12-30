@@ -10354,26 +10354,43 @@ operations a run) the 26-bit limbs still run:
 S3's medians are 0.980x to 1.043x the base and its minimums 0.977x to 1.041x.
 The copy, which is the same bytes as the base, reads 0.983x to 1.014x and 0.978x
 to 1.045x. The lowest pair of medians is `open` at 1 MiB, 0.993x and 0.980x, where
-the copy read 1.000x and 0.987x; S3's minimums there are 0.984x and 1.009x.
+the copy read 1.000x and 0.987x; S3's minimums there are 0.984x and 1.009x. The
+0.980x is 0.003 outside the copy's range, so that size was run again on the same
+CPU, for longer: 90 interleaved rounds a run in rotated order, 40 operations a
+round. S3 is then level with the base:
+
+| Run | Binary | open, 1 MiB | Ratio | Ratio of minimums |
+| --- | --- | ---: | ---: | ---: |
+| 3 | base | 4,948 (4,726–7,580) | | |
+| 3 | copy | 4,958 (4,751–6,604) | 0.998x | 0.995x |
+| 3 | S3 | 4,949 (4,739–7,665) | 1.000x | 0.997x |
+| 4 | base | 5,073 (4,869–8,036) | | |
+| 4 | copy | 5,054 (4,838–8,348) | 1.004x | 1.006x |
+| 4 | S3 | 5,062 (4,768–8,434) | 1.002x | 1.021x |
 
 An earlier version of S3 sent every one-block message part through the
-many-block loop, and `open` at 64 B looked slower for it on wasm32. A longer run
-settled that size, in rotated order on the same CPU. Ratios to the base:
+many-block loop, and `open` at 64 B looked slower for it on wasm32. So a
+one-block part now calls the block function directly. A longer run of that size,
+in rotated order on the same CPU, with times in microseconds and ratios to the
+base:
 
-| Workload, 64 B | Rounds | Binary | Minimum | 25th percentile | Median |
-| --- | ---: | --- | ---: | ---: | ---: |
-| open, 60,000 operations | 120 | copy | 1.007x | 1.001x | 1.006x |
-| | | one-block parts through the loop | 1.020x | 0.985x | 0.991x |
-| | | S3 | 0.996x | 0.999x | 1.004x |
-| open, 400,000 operations | 40 | copy | 1.003x | 1.005x | 1.000x |
-| | | one-block parts through the loop | 0.980x | 0.993x | 0.993x |
-| | | S3 | 1.010x | 1.008x | 1.000x |
-| seal, 400,000 operations | 30 | copy | 0.967x | 0.996x | 1.000x |
-| | | one-block parts through the loop | 0.989x | 0.994x | 1.000x |
-| | | S3 | 0.986x | 1.000x | 1.001x |
+| Workload, 64 B | Rounds | Binary | Median (spread) | Minimum | 25th percentile | Median |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| open, 60,000 operations | 120 | base | 0.770 (0.700–1.363) | | | |
+| | | copy | 0.786 (0.703–1.341) | 0.995x | 0.985x | 0.980x |
+| | | one-block parts through the loop | 0.782 (0.712–1.426) | 0.983x | 0.994x | 0.984x |
+| | | S3 | 0.774 (0.714–1.405) | 0.980x | 0.991x | 0.994x |
+| open, 400,000 operations | 40 | base | 0.645 (0.610–1.159) | | | |
+| | | copy | 0.638 (0.610–1.113) | 0.999x | 0.995x | 1.010x |
+| | | one-block parts through the loop | 0.648 (0.625–1.140) | 0.975x | 0.977x | 0.994x |
+| | | S3 | 0.650 (0.613–1.102) | 0.995x | 0.985x | 0.991x |
+| seal, 400,000 operations | 30 | base | 0.651 (0.634–0.829) | | | |
+| | | copy | 0.651 (0.632–1.132) | 1.004x | 1.004x | 0.999x |
+| | | one-block parts through the loop | 0.655 (0.628–1.156) | 1.009x | 0.998x | 0.994x |
+| | | S3 | 0.651 (0.633–0.752) | 1.001x | 1.004x | 1.001x |
 
-So a one-block part calls the block function directly, and wasm32 is level with
-the base.
+S3's medians are 0.991x to 1.001x, inside the copy's 0.980x to 1.010x. The two
+versions are too close for this run to separate at the median.
 
 Code size, of a program that makes one seal call:
 
@@ -10419,7 +10436,7 @@ taskset -c 2 node examples/wasi-host.mjs aead.wasm chacha20poly1305-seal 16384 9
 Against other languages, with S3 built: `node bench/crypto/run.mjs --only
 chacha20poly1305-seal,chacha20poly1305-open` on the same machine, 11 rounds asked
 and each case rounded up to a multiple of twice its columns. Cells are medians in
-MB/s, the band is a byte-identical copy of the Nish binary, and the last two
+MB/s (the script prints no spread, so none is given), the band is a byte-identical copy of the Nish binary, and the last two
 columns divide times. [The recorded table](#crypto-against-other-languages) is
 older, from another CPU and other toolchains, so the two are not a before and an
 after. This run used OpenSSL 3.0.13, Go 1.27.5, rustc 1.100.1 and Node 22.24.0.

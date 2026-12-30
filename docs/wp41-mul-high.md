@@ -180,8 +180,13 @@ spreads and the commands are in
 Every bar holds. The smallest native ratio is 1.122x at the minimum, over a bar
 of 1.1x and a copy that moved by at most 1.9%. On wasm32 the medians are 0.980x
 to 1.043x, against 0.983x to 1.014x for the copy, and the minimums 0.977x to
-1.041x, against 0.978x to 1.045x. A longer run of the 64-byte messages, where a
-slower call would show first, reads 1.000x to 1.004x at the median. A seal
+1.041x, against 0.978x to 1.045x. The 0.980x, `open` at 1 MiB, is just outside
+the copy's range; two runs of 90 rounds at that size read 1.000x and 1.002x. A
+longer run of the 64-byte messages, where a slower call would show first, reads
+0.991x to 1.001x at the median, against 0.980x to 1.010x for the copy. The RFC
+8439 vectors and the AEAD tests also pass under Node, in both number modes, from
+the TypeScript that `--emit-ts` writes. That was run by hand; no check repeats
+it. A seal
 caller is no larger on either target. The wasm32 module is not the same bytes: a
 message part of one block now calls the block function directly, not a loop over
 blocks.
