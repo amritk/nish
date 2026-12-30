@@ -1869,11 +1869,13 @@ exports, unless the module already exports that name. It answers a promise and
 runs on another thread. It works on a copy of each string and typed array, made
 when it is called: a later change to the caller's array does not reach it, and
 what the function writes to an array parameter stays in the copy, where the
-synchronous call writes to the caller's array. The promise resolves with what
-the synchronous call returns, `{ ok: false, error }` included, and rejects
-where that call would throw. It also rejects when the call could not be made on
-another thread: its arguments could not be copied, or Node refused to queue it
-or cancelled it (`tests/link/napi_async_bytes`).
+synchronous call writes to the caller's array.
+
+The promise of `<name>Async` resolves with what the synchronous call returns,
+`{ ok: false, error }` included, and rejects where that call would throw. It
+also rejects when the call could not be made on another thread: its arguments
+could not be copied, or Node refused to queue it or cancelled it
+(`tests/link/napi_async_bytes`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
