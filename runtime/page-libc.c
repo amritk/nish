@@ -326,6 +326,15 @@ int32_t WASI(fd_seek)(int32_t fd, int64_t offset, int32_t whence, int32_t positi
 
 int32_t WASI(fd_close)(int32_t fd) { return is_console(fd) ? WASI_OK : WASI_EBADF; }
 
+/* wasi-libc's own `close` first reads the directories a WASI host opened for the
+   program. Weak, because `freopen` brings in the object that holds libc's copy. */
+__attribute__((weak)) int close(int fd) {
+    int32_t error = WASI(fd_close)(fd);
+    if (!error) return 0;
+    errno = error;
+    return -1;
+}
+
 int32_t WASI(fd_fdstat_get)(int32_t fd, int32_t out) {
     if (!is_console(fd)) return WASI_EBADF;
     struct wasi_fdstat *stat = (struct wasi_fdstat *)(uintptr_t)out;
