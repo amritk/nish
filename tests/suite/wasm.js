@@ -1578,9 +1578,12 @@ export const wasiLinksSections = async () => {
         const lazyRuns = sides((m) => {
           // Two modules, so the units go to a directory of their own.
           const compiled = spawnNish(
-            [at(m, "lazy.ts"), "--allow-panics", "--target", "wasm32"].concat(
-              ["--emit-dts", at(m, "lazy.d.ts"), "-o", `${at(m, "lazy")}${path.sep}`]
-            ),
+            [at(m, "lazy.ts"), "--allow-panics", "--target", "wasm32"].concat([
+              "--emit-dts",
+              at(m, "lazy.d.ts"),
+              "-o",
+              `${at(m, "lazy")}${path.sep}`,
+            ]),
             { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv(m) }
           )
           if (compiled.status !== 0) {
@@ -2446,8 +2449,7 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories hosted: a storage the host writes during an import is read back by the module, untouched, touched or lent, over one memory and two",
             lines.every(
-              (l) =>
-                l[9] === "written 0,3,4,3,3,0 | 3,4,5,4,3004,0" && l[10] === "recorded 5.5,5,5.25"
+              (l) => l[9] === "written 0,3,4,3,3,0 | 3,4,5,4,3004,0" && l[10] === "recorded 5.5,5,5.25"
             ),
             shownBoth
           )
