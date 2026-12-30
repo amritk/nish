@@ -3,20 +3,35 @@
 // Data model: LP64
 // Regenerate: nish c-import layout.h --target x86_64-unknown-linux-gnu -o layout.ts
 
+declare class p implements CPacked {
+  tag: u8
+  v: u32
+}
+
+declare class a16 implements CAligned<16> {
+  x: i32
+}
+
+declare class pk implements CPacked {
+  tag: u8
+  d: f64
+}
+
+declare class fa implements CAligned<8> {
+  x: CAt<i32, 0>
+  y: CAt<i32, 8>
+}
+
 declare class plain {
   x: i32
   y: u32
 }
 
-export declare function use_p(v: CPtr): i32
+declare function use_p(v: p): i32
 declare function use_plain(v: plain): i32
 export declare function use_la(v: CPtr): i32
 
 /* Not bound:
- *   struct p: packed or aligned layout (PackedAttr), which a declare class does not follow
- *   struct a16: packed or aligned layout (AlignedAttr), which a declare class does not follow
- *   struct pk: packed or aligned layout (MaxFieldAlignmentAttr), which a declare class does not follow
- *   struct fa: packed or aligned layout (AlignedAttr on field `y`), which a declare class does not follow
  *   struct wa: field `w` is a typedef with its own `aligned` attribute
  *   struct la: field `a` is a typedef with its own `aligned` attribute
  */

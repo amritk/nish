@@ -1,9 +1,6 @@
 import { FunctionSig, StructInfo } from "../checker/program"
-import { callsWasmC } from "../checker/visibility"
+import { cAbiOfBuild } from "../checker/visibility"
 import {
-  C_ABI_SYSV,
-  C_ABI_WASM32,
-  cAbiOf,
   classifyArgument,
   classifyResult,
   copyBytes,
@@ -14,9 +11,9 @@ import {
   PASS_PARTS,
   PASS_SRET,
 } from "./c-abi"
-import { copyStruct, structBodyLine, structInfoOf, structTypeName } from "./classes"
+import { copyStruct, freshCopy, structBodyLine, structInfoOf, structTypeName } from "./classes"
+import { castTo } from "./c-fields"
 import { Emitter } from "./emit"
-import { resolveTarget } from "./target"
 
 // The IR of a `ByValue<T>` parameter or result (WP99 S5): `src/codegen/c-abi.ts`
 // says how the struct travels, and this file writes the `declare` and the call
@@ -30,15 +27,7 @@ import { resolveTarget } from "./target"
 const COPY_ALIGN: i32 = 16
 
 /** The convention `emitter` calls C with. */
-const cAbiFor = (emitter: Emitter): i32 => {
-  const opts = emitter.opts
-  if (callsWasmC(opts)) {
-    return C_ABI_WASM32
-  }
-  // A host with no triple of its own (a BSD) is an x86-64 System V one.
-  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
-  return target === null ? C_ABI_SYSV : cAbiOf(target.triple)
-}
+export const cAbiFor = (emitter: Emitter): i32 => cAbiOfBuild(emitter.opts)
 
 /** What a call answers: `{ A, B }` for a result in two registers, `void` for one C writes through a pointer. */
 const resultText = (passing: CPassing): string => {
@@ -214,7 +203,7 @@ const passArgument = (
   const body = structTypeName(info)
   const copy = stackCopy(emitter, info)
   const from = emitter.fn.emitValue(`bitcast ${body}* ${value} to i8*`)
-  copyStruct(emitter, copy, COPY_ALIGN, from, 1, info.size)
+  copyStruct(emitter, copy, copyAlign(info), from, 1, info.size)
   if (passing.mode !== PASS_PARTS) {
     passed.push(`${memoryText(passing, body)} ${castTo(emitter, copy, body)}`)
     return
@@ -249,16 +238,17 @@ export const emitByValueResult = (
       i = i + 1
     }
   }
-  const object = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${info.size})`)
-  copyStruct(emitter, object, 8, call.copy, COPY_ALIGN, info.size)
-  return castTo(emitter, object, structTypeName(info))
+  return freshCopy(emitter, info, call.copy, copyAlign(info))
 }
+
+/** The alignment of a stack copy of `info`: what a register part asks for, or its class's own when that is more. */
+const copyAlign = (info: StructInfo): i32 => (info.align > COPY_ALIGN ? info.align : COPY_ALIGN)
 
 /** An `i8*` to a fresh entry-block slot for one `info`, whose body the module then has. */
 const stackCopy = (emitter: Emitter, info: StructInfo): string => {
   declareBody(emitter, info)
   const words = copyBytes(info) / 8
-  const slot = emitter.fn.emitAlloca(`${info.name}.copy`, `[${words} x i64]`, COPY_ALIGN)
+  const slot = emitter.fn.emitAlloca(`${info.name}.copy`, `[${words} x i64]`, copyAlign(info))
   return emitter.fn.emitValue(`bitcast [${words} x i64]* ${slot} to i8*`)
 }
 
@@ -281,7 +271,3 @@ const partPointer = (emitter: Emitter, copy: string, part: CPart): string => {
       : emitter.fn.emitValue(`getelementptr inbounds i8, i8* ${copy}, i64 ${part.offset}`)
   return castTo(emitter, at, part.type)
 }
-
-/** The `i8*` `from` as a `<type>*`; an `i8` part is one already. */
-const castTo = (emitter: Emitter, from: string, type: string): string =>
-  type === "i8" ? from : emitter.fn.emitValue(`bitcast i8* ${from} to ${type}*`)

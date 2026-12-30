@@ -1,0 +1,1 @@
+cannot `extends` or `implements`: a C struct layout is its own fields

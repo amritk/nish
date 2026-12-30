@@ -81,7 +81,7 @@ const narrowSignedMax = (type: i32): i64 => (toI64(1) << toI64(intBits(type) - 1
  * `u32` zero-extended, and `i64` and `u64` as their 64 bits, so a `u64` past
  * 2^63 is held negative and only its type says it is not.
  */
-const heldBits = (type: i32, value: i64): i64 => {
+export const heldBits = (type: i32, value: i64): i64 => {
   const bits = intBits(type)
   if (bits === 64) {
     return value
