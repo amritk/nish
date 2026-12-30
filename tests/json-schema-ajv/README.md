@@ -22,7 +22,7 @@ hand, and the answers are committed. CI runs `pack.js --check`, which runs no aj
 `pack.js` has the full commits, and each pack names its own. All of it is under
 the Apache License 2.0: [`LICENSE-openapi`](LICENSE-openapi),
 [`LICENSE-asyncapi`](LICENSE-asyncapi) and, for the documents of 2.0.0,
-[`LICENSE-asyncapi-2.0.0`](LICENSE-asyncapi-2.0.0), with the upstream notices
+[`LICENSE-asyncapi-2-0-0`](LICENSE-asyncapi-2-0-0), with the upstream notices
 [`NOTICE-asyncapi`](NOTICE-asyncapi) and
 [`NOTICE-asyncapi-spec`](NOTICE-asyncapi-spec). `THIRD_PARTY_NOTICES.md` lists the
 files.

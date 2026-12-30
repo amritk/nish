@@ -698,7 +698,7 @@ Copyright 2016-2025 AsyncAPI Initiative and The Linux Foundation, under the
 Apache License 2.0. The licence text is upstream's `LICENSE`, verbatim, and the
 two upstream `NOTICE` files are beside it as `NOTICE-asyncapi` and
 `NOTICE-asyncapi-spec`. The examples of 2.0.0 come with the licence file of that
-version, `LICENSE-asyncapi-2.0.0`, which is the same licence, Copyright 2017 API
+version, `LICENSE-asyncapi-2-0-0`, which is the same licence, Copyright 2017 API
 Changelog Ltd. and 2017-2019 Fran Méndez. The eight schemas, at commit `e609fc2`,
 and 45 documents, at commits `b21cf1d` (2.0.0), `1824379` (2.6.0) and `d78dcea`
 (3.0.0), are packed into two files, one per line, by
