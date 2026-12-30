@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f41a3c9b2161b9b3b1ccb7546693f3a59a6785c343f9bb8e4814a43de771ab0c
+// vector-contract-sha256: 64a76e5325a1d3fb4f71a91dd360bbee1d1859ae925f8c3ea45e2d48bbfa3588
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -1877,6 +1877,128 @@ const clause_P_EDGE_LIMB = (t: Suite): boolean => {
   return t.pass("[P-EDGE-LIMB] the private keys 2^0, 2^32, 2^64 and so on to 2^224, each with one nonzero 32-bit word, are in range, so each signs and verifies (R-PRIV-RANGE, R-COMPAT) — 26 samples");
 };
 
+/**
+ * a public key of 65 octets whose first octet is not 04 is invalid
+ *
+ * R-PUB — RFC 6979 §2.2, DEFINITION:
+ *   For ECDSA, the public key is the curve point: U = xG
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_PUB_OCTET = (t: Suite): boolean => {
+  const table_x: string[] = [
+    "928d346632d4ddb061acec8b6558a2686fd0ad58a2b0d334ee611046c8c96e3c",
+    "0b9db55f0740af2554b981c4edf130d6ba1427daa815af3dde4c833bb5712e3e",
+    "970487e04b9a62a5ac45b8f0dfc4beb36760df7f3757a7b9419fd743de7922bc",
+    "90ee21bb513a28bf5099ba0b56cf6a0dccaeb6eed62f41b0c8f1b3615c29756d",
+    "f175fbd773e0185a7f7bf88961fdc8dec7fe283ee5e017fb703cb99d871ca561",
+    "09112d0ac57038bcf00b5081281329c05292c890615174e836c559bbdd72148d",
+    "ffc8a57470e22900cf8818dcca364f5c875d13681c5aac4d2767931108dcda34",
+    "d4759fd5cd8b012646150917e886eebef9f520b36b2cb7cfb01c3479e34abdaf",
+    "3585199113ea83dee7efd4686bf281bfe255fd8406d1db069536f6052d4ad964",
+    "554a8c7d551352612ad14674b3b80dc4edcf0514b7e1fa3c7e3dfcc4cb50eaa7",
+    "6a56ae6df728a13817893fecb371a10d8eab4013a818627b272e6e57ed600922",
+    "1ac87d831041e8f6bc4d1c87b249c1ebffafab164dc5ac36a539687b6f7bcc14",
+    "7d7ce45c8ba94f73cba0cec9e2ec47be6b9f7daa42f165fb2afcf4f4b4b4391f",
+    "6957da4c87824d9aa20ae5af7c81460ab4cfe1e10604282439b323b449fce8db",
+    "14a28db1fd959a7c8eb9c6d459c65852399f0d1b5e573d1ffe429d9b5fc6e3f6",
+    "001162e60b84734304a0dae401ef84b171ec19a740d41556d5a003d50be1ce2f",
+    "bcbf995aa61a4ffe01dd11ee515232f5018b3cb2c6bfc8713b41cda55e227eba",
+    "fee800930731b1eac803407459e6e024a20c4dec705e32a53f721d452646873f",
+    "750c70498be2422c9556b3bb0b971d9ccd381fb1c6a1082cf25d133b484c586a",
+    "740bf66b5a20e1e99a953f5d59519038902c63ec58b3fe4a4bab0d929ae6d4d0",
+    "1bb0d7383af85134c6bee6f65b6c2d85b1ad75855ea332bc9be5c69ef2bb2461",
+    "51fe51849b5404aa08bdd81c607982e78fb6f6fdfec04c2cef5fbd85aeb98ea9",
+    "006f3012853bc47bea3929169389683f73174e1c498e20c55d9055d55f84005f",
+    "a531cb2c8687f4caa7f33f29dda506cbac87603e5de281513c5664c4c4b2a722",
+    "d4bb141ab4eaa29baf2833c4be48234322e45c14792f1e7e07969919fa262bd9",
+    "28a3b8536a2a9c0231d8a2c8da3fe00dc96838134c0cefd239582d1544202a44",
+    "dc8af517b8fe7ad0215867ce77b8fc936944d09af0d2918905488fe21d0d3271",
+    "d2b587558c813354b85f733579bf2066e651093c7fecf8e681c90e68f0508a7f",
+    "0ce807d49e0e87bb4fecc031da709091b063dc726ef4fab8d9a91e9fab15fd99",
+    "176ad941b18082602aa8a62823a9d371dc341f5fb595c6e5b74264907be7f8ba",
+    "021c16893c7f07de4f411c4cfcda46c2094d3ef2841de995fba5148608ca0c7b",
+    "edb28d3e94ed5cc939a03676ff0e7d1d9dfeba5efcec36e475afefb6143d264f",
+    "6e122851c6c684aba157d7d60479a6e75f2e5712e71676487496faa4bb8678fa",
+    "7a673050b228eb1166a41d9c55851ed083b8169cec53618adae193bb916f5c5d",
+  ];
+  const table_msg: string[] = [
+    "35",
+    "b39dd81d223503e3a9912449",
+    "",
+    "44",
+    "6331994fbc18daf3bde8d3bf4eba30d6b599e973a86aacb6a690dfa7c0ff590197ab3e1bf6d4ef",
+    "614c76eda196b1fc03c7ea45f5a217ef5f7b9114bd475cddb2291d5d5e86d81a9323d634d1281279",
+    "1bdb5655b008897d883838a30a99eedd53d4d0f09c41dba808674907d89c6f724c02687fa968a9",
+    "9e6c0509abe75cb22320a18bb49162e6a7af8c766bc64fb6c794ec2252",
+    "777e",
+    "ab29461f68a4c3",
+    "6dbbe66561842303c7016efed1de895a92d464ec",
+    "3599499a5d85",
+    "5c3ede020f1e",
+    "08",
+    "959a65cc7be5c24d6a4e263b94c74b0956fd1437527293a21a7d57423e3b1f8bff",
+    "df4696f6e3a0b4b2eb82",
+    "5d43c7dc00e9a825f6e66c4f315507a7ebb32cca",
+    "f744be728c85d0a60c5883b4d0c9909d9202fd33e5b82a993b9976a8b70d84565b2dafcc",
+    "18939ddb3e8313fa5e31fd35",
+    "d80e9e793277a99f4cf4bad2a3abcb3a588c7526f5ec5eae87d1d9ae046f34eb568d4de906044e",
+    "bf40ffcb246dcabbcd",
+    "4c7af34cbdf01ecb693a679583",
+    "ceafe6d8c7765b89a6071d",
+    "bc9838a9890167b654e5ec17beb10b",
+    "ce4c6323989f9d",
+    "d7475f4e57f4d58dee",
+    "62a26b7e0727d6",
+    "a878668028fd6cb747fdd955",
+    "fbfc7e86d9c3e4588440b246468474f2",
+    "44f06da22a6639e85fba147c6b",
+    "9a2a7874af16d37e7ee55f4e9a",
+    "fb50442026c24a7ae682",
+    "dee9dc804cfb199571659167053fcd1810e2a230c29d84588bde49f09756dbf0d2ea89",
+    "fbd904303ee4a12ffa30bc57",
+  ];
+  const table_bit: i32[] = [2, 6, 4, 3, 2, 6, 0, 1, 6, 7, 5, 6, 5, 5, 6, 1, 0, 4, 1, 2, 0, 1, 6, 1, 0, 6, 3, 3, 1, 4, 6, 7, 2, 3];
+  for (let i: i32 = 0; i < 34 && i < table_x.length && i < table_msg.length && i < table_bit.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const r_bit: i32 = table_bit[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
+    const v_bit: i32 = r_bit;
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = (p256VerifySha256(flipBit(u.get(plain_p256PublicKey(v_x)), v_bit), v_msg, u.get(plain_p256SignSha256(v_x, v_msg))) === false);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-PUB-OCTET] a public key of 65 octets whose first octet is not 04 is invalid (R-PUB, R-COMPAT)", `sample ${i + 1} of 34 (len(x) = ${toI32(v_x.length)}, len(msg) = ${toI32(v_msg.length)}, bit = ${v_bit}): ${why}`);
+    }
+  }
+  return t.pass("[P-PUB-OCTET] a public key of 65 octets whose first octet is not 04 is invalid (R-PUB, R-COMPAT) — 34 samples");
+};
+
+/**
+ * a valid signature whose s is 1 is invalid once s is written as q + 1
+ *
+ * R-COMPAT — RFC 6979 §1, DEFINITION:
+ *   Produced signatures remain fully compatible with plain DSA and ECDSA.
+ */
+const clause_P_RANGE_HIGH = (t: Suite): boolean => {
+  const table_bit: i32[] = [5, 0, 1, 254, 255, 233, 247, 29, 52, 164, 95, 2, 13, 4, 214, 241, 208, 6, 149, 173, 192, 249, 243, 7, 115, 3, 251, 172, 10];
+  for (let i: i32 = 0; i < 29 && i < table_bit.length; i += 1) {
+    const r_bit: i32 = table_bit[i];
+    const v_bit: i32 = r_bit;
+    const holds: boolean = ((p256Verify(unhex("041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb60000000000000000000000000000000000000000000000000000000000000001")) === true) && (p256Verify(unhex("041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"), flipBit(unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), v_bit), unhex("60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb60000000000000000000000000000000000000000000000000000000000000001")) === false) && (p256Verify(unhex("041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"), unhex("af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"), unhex("60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632552")) === false));
+    if (!holds) {
+      return t.fail("[P-RANGE-HIGH] a valid signature whose s is 1 is invalid once s is written as q + 1 (R-COMPAT)", `sample ${i + 1} of 29 (bit = ${v_bit}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-RANGE-HIGH] a valid signature whose s is 1 is invalid once s is written as q + 1 (R-COMPAT) — 29 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc6979-p256-ecdsa");
   let ran: string = "";
@@ -1911,6 +2033,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EDGE_CARRY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_POINT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EDGE_LIMB(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_PUB_OCTET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_RANGE_HIGH(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

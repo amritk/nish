@@ -308,6 +308,18 @@ forall (d: u8[] /* 32..32 */) =>
   p256Verify(unwrap(p256PublicKey(concat(zeros(31), concat(fill(1, 1), zeros(0))))), d, unwrap(p256Sign(concat(zeros(31), concat(fill(1, 1), zeros(0))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(27), concat(fill(1, 1), zeros(4))))), d, unwrap(p256Sign(concat(zeros(27), concat(fill(1, 1), zeros(4))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(23), concat(fill(1, 1), zeros(8))))), d, unwrap(p256Sign(concat(zeros(23), concat(fill(1, 1), zeros(8))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(19), concat(fill(1, 1), zeros(12))))), d, unwrap(p256Sign(concat(zeros(19), concat(fill(1, 1), zeros(12))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(15), concat(fill(1, 1), zeros(16))))), d, unwrap(p256Sign(concat(zeros(15), concat(fill(1, 1), zeros(16))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(11), concat(fill(1, 1), zeros(20))))), d, unwrap(p256Sign(concat(zeros(11), concat(fill(1, 1), zeros(20))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(7), concat(fill(1, 1), zeros(24))))), d, unwrap(p256Sign(concat(zeros(7), concat(fill(1, 1), zeros(24))), d))) === true && p256Verify(unwrap(p256PublicKey(concat(zeros(3), concat(fill(1, 1), zeros(28))))), d, unwrap(p256Sign(concat(zeros(3), concat(fill(1, 1), zeros(28))), d))) === true
 ~~~
 
+~~~ ts-property
+// P-PUB-OCTET covers R-PUB, R-COMPAT — a public key of 65 octets whose first octet is not 04 is invalid
+forall (x: u8[] /* 32..32 */, msg: u8[] /* 0..40 */, bit: i32 /* 0..7 */) =>
+  p256VerifySha256(flipBit(unwrap(p256PublicKey(x)), bit), msg, unwrap(p256SignSha256(x, msg))) === false
+~~~
+
+~~~ ts-property
+// P-RANGE-HIGH covers R-COMPAT — a valid signature whose s is 1 is invalid once s is written as q + 1
+forall (bit: i32 /* 0..255 */) =>
+  p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], [af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01]) === true && p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], flipBit([af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], bit), [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01]) === false && p256Verify([04 1a 3b e6 ae 1b 3b ef 61 22 c5 c9 8c 16 ef 99 92 29 49 19 53 02 aa f2 e4 03 7c 3c 5f 4b 52 4a f2 bb 74 2d b2 ca b3 85 3a f4 7c a9 25 6b 01 b6 59 d6 29 7a 5a 9f db 9a 8e 2c 85 43 32 19 41 8d ad], [af 2b db e1 aa 9b 6e c1 e2 ad e1 d6 94 f4 1f c7 1a 83 1d 02 68 e9 89 15 62 11 3d 8a 62 ad d1 bf], [60 fe d4 ba 25 5a 9d 31 c9 61 eb 74 c6 35 6d 68 c0 49 b8 92 3b 61 fa 6c e6 69 62 2e 60 f2 9f b6 ff ff ff ff 00 00 00 00 ff ff ff ff ff ff ff ff bc e6 fa ad a7 17 9e 84 f3 b9 ca c2 fc 63 25 52]) === false
+~~~
+
 # Vectors
 
 | Id | Call | Expected | Covers | Source | Title |

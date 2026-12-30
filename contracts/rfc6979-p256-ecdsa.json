@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "fb8957bf66e26136530ab7513e3d9f3c2f5857d16617d4a223e04731424c7477"
+      "sha256": "70ad04aa5cb56c55c5ee5961a8a304a8eaaf26206f984295693c8222aa260302"
     },
     {
       "id": "rfc6979",
@@ -3388,6 +3388,178 @@
           }
         ]
       }
+    },
+    {
+      "kind": "property",
+      "id": "P-PUB-OCTET",
+      "title": "a public key of 65 octets whose first octet is not 04 is invalid",
+      "covers": ["R-PUB", "R-COMPAT"],
+      "forall": [
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        },
+        {
+          "name": "msg",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 7
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "p256VerifySha256",
+            "args": [
+              {
+                "op": "flipBit",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "p256PublicKey",
+                        "args": [
+                          {
+                            "var": "x"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "var": "bit"
+                  }
+                ]
+              },
+              {
+                "var": "msg"
+              },
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "p256SignSha256",
+                    "args": [
+                      {
+                        "var": "x"
+                      },
+                      {
+                        "var": "msg"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-RANGE-HIGH",
+      "title": "a valid signature whose s is 1 is invalid once s is written as q + 1",
+      "covers": ["R-COMPAT"],
+      "forall": [
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"
+                  },
+                  {
+                    "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+                  },
+                  {
+                    "hex": "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb60000000000000000000000000000000000000000000000000000000000000001"
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"
+                  },
+                  {
+                    "op": "flipBit",
+                    "args": [
+                      {
+                        "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+                      },
+                      {
+                        "var": "bit"
+                      }
+                    ]
+                  },
+                  {
+                    "hex": "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb60000000000000000000000000000000000000000000000000000000000000001"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "p256Verify",
+                "args": [
+                  {
+                    "hex": "041a3be6ae1b3bef6122c5c98c16ef99922949195302aaf2e4037c3c5f4b524af2bb742db2cab3853af47ca9256b01b659d6297a5a9fdb9a8e2c85433219418dad"
+                  },
+                  {
+                    "hex": "af2bdbe1aa9b6ec1e2ade1d694f41fc71a831d0268e9891562113d8a62add1bf"
+                  },
+                  {
+                    "hex": "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632552"
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "outOfScope": [
@@ -3414,6 +3586,498 @@
     {
       "name": "P256_SIGNATURE_SIZE",
       "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-SIG-FORM holds the 64-octet signature"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 245,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 338,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 383,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 428,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 455,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 544,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 589,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 634,
+      "reason": "Equivalent: this carry is always 0: for operands below p, the accumulator plus one limb's product is below (2^64 + 1)p, which is below 2^320."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 661,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 706,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 745,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 746,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 754,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 777,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 781,
+      "reason": "Equivalent: every call these exports make passes a new point's coordinate, where these limbs are already 0."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 782,
+      "reason": "Equivalent: every call these exports make passes a new point's coordinate, where these limbs are already 0."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 787,
+      "reason": "Equivalent: every call these exports make passes a new point's coordinate, where these limbs are already 0."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 791,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 882,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 885,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 985,
+      "reason": "Equivalent: the carry needs an accumulator within about 2^192 of 2n, and after one or two of the eight steps it is still about 2^193 short of that."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1020,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1023,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1051,
+      "reason": "Equivalent: the carry needs an accumulator within about 2^192 of 2n, and after one or two of the eight steps it is still about 2^193 short of that."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1124,
+      "reason": "Equivalent: the carry needs an accumulator within about 2^192 of 2n, and after one or two of the eight steps it is still about 2^193 short of that."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1159,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1162,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1190,
+      "reason": "Equivalent: the carry needs an accumulator within about 2^192 of 2n, and after one or two of the eight steps it is still about 2^193 short of that."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1298,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1301,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1437,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1440,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1576,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1579,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1715,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1718,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1819,
+      "reason": "Equivalent: the carry needs a top limb of ffffffff with the three limbs below it at their tops too, and that is above n, while the operand is below n."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1854,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1857,
+      "reason": "Equivalent: checked for each of the 2^32 values of the reduction word that this product takes, this carry changes nothing."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1885,
+      "reason": "Equivalent: the carry needs a top limb of ffffffff with the three limbs below it at their tops too, and that is above n, while the operand is below n."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1911,
+      "reason": "Equivalent: the word is 0, 1 or all ones, and the select that takes it only asks whether it is zero."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1932,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 1984,
+      "reason": "Equivalent: the word is 0, 1 or all ones, and the select that takes it only asks whether it is zero."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2015,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2030,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2039,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2112,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2127,
+      "reason": "Equivalent: the test always passes: every caller these exports reach passes a constant offset whose 32 bytes are inside the array. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2182,
+      "reason": "Equivalent: the test always passes: every caller these exports reach passes a constant offset whose 32 bytes are inside the array. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2236,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2237,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2253,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2261,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2287,
+      "reason": "Equivalent: every argument is in [-2^30, 2^30), where bit 30 is the sign bit too."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2291,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2326,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2342,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2363,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2385,
+      "reason": "Not proved equivalent: each step still keeps the inverse exact, but the 590-step bound is proved only for the - 1. A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2408,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2416,
+      "reason": "Not proved equivalent: the correction below keeps the division exact whatever md and me start at, and the start only keeps d and e in (-2n, n). A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2417,
+      "reason": "Not proved equivalent: the correction below keeps the division exact whatever md and me start at, and the start only keeps d and e in (-2n, n). A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2418,
+      "reason": "Not proved equivalent: the correction below keeps the division exact whatever md and me start at, and the start only keeps d and e in (-2n, n). A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2419,
+      "reason": "Not proved equivalent: the correction below keeps the division exact whatever md and me start at, and the start only keeps d and e in (-2n, n). A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2448,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2475,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2493,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2497,
+      "reason": "Not proved equivalent: it matters only for a d of -n or less at the end. A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2510,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2511,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2512,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2513,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2514,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2515,
+      "reason": "Equivalent: the length test always passes: every caller passes limb arrays this module makes at a fixed length. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2525,
+      "reason": "21 batches are equivalent: g is 0 by then, so another changes nothing. 19 are not proved so: 570 steps are fewer than the 590 that bound every input. A C model of the function gives the same inverse, and no input fails in 200,000 random ones for each modulus."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2534,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts this function's wipes of d and e in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2535,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts this function's wipes of d and e in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2536,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts this function's zero stores."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2537,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts this function's zero stores."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2538,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts this function's zero stores."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2554,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2559,
+      "reason": "Equivalent: the array is new, so its limbs are already 0, and a later line overwrites limb 6."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2560,
+      "reason": "Equivalent: the array is new, so its limbs are already 0, and a later line overwrites limb 6."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2604,
+      "reason": "Equivalent: every point is overwritten or set by p256SetIdentity before anything reads it."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2648,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2649,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2650,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2655,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2656,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2657,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2658,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2659,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2660,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2661,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2662,
+      "reason": "The wipe clears a buffer no output reads. tests/wipes/crypto.js counts these wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2674,
+      "reason": "Not equivalent: the exports this contract tests call this only on a new point, which is already the identity. Without this line tests/link/crypto_p256_ecdh fails."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2675,
+      "reason": "Not equivalent: the exports this contract tests call this only on a new point, which is already the identity. Without this line tests/link/crypto_p256 fails."
+    },
+    {
+      "file": "std/crypto/p256.ts",
+      "line": 2676,
+      "reason": "Not equivalent: the exports this contract tests call this only on a new point, which is already the identity. Without this line tests/link/crypto_p256_ecdh fails."
     }
   ]
 }
