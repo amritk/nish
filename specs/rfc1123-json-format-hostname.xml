@@ -42,8 +42,7 @@ appear in all capitals, as shown here.</t>
 RFC 952's, letters, digits and hyphens in labels joined by dots, with the first
 character relaxed by Section 2.1 of RFC 1123, inside <xref section="2" sectionFormat="of" target="RFC1123"/>. The name is not looked up.</t>
       <t>This spec claims what its rules and rows show. A rule that says when the answer
-is false makes no promise about every other string. One rule of the RFC is not held
-here: no row asks it, and it is left to a follow-up.</t>
+is false makes no promise about every other string.</t>
     </section>
     <section anchor="interface">
       <name>Interface</name>
@@ -91,6 +90,19 @@ the root, so 253 characters is the longest name it can carry. A name of 254 or
 255 characters, which RFC 1123 asks software to handle where it can, is refused
 for that reason.</t>
     </section>
+    <section anchor="the-last-label">
+      <name>The Last Label</name>
+      <blockquote anchor="R-ALPHABETIC">
+        <t>a valid host name can never have the dotted-decimal form #.#.#.#, since at least the highest-level component label will be alphabetic.
+<xref section="2" sectionFormat="of" target="RFC1123"/></t>
+      </blockquote>
+      <t anchor="R-LAST-LABEL">isHostname <bcp14>MUST</bcp14> answer false when the last label is all digits, whether or not a
+label comes before it.</t>
+      <t>The rule takes the RFC's reason, not only its example: <tt>a.1</tt> and <tt>123</tt> do not have
+the form #.#.#.#, and their highest-level label is not alphabetic either. A last
+label that has a digit beside a letter or a hyphen is allowed, since <tt>xn--</tt>
+labels do.</t>
+    </section>
     <section anchor="reserved">
       <name>Reserved Labels</name>
       <t anchor="R-RESERVED">isHostname <bcp14>MUST</bcp14> answer false when a label has hyphens third and fourth, unless
@@ -119,6 +131,10 @@ forall (a: string /* 64..80 alpha digit */) => !isHostname(a + ".example") && !i
       <sourcecode type="ts-property"><![CDATA[
 // P-RESERVED covers R-RESERVED — hyphens third and fourth are refused after two letters or digits that are not `xn`
 forall (a: string /* 2..2 "abcmXyz019" */, b: string /* 2..8 alpha digit */) => !isHostname(a + "--" + b + ".example") && isHostname("xn--" + b + ".example")
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-LAST covers R-LAST-LABEL — a last label of digits is refused alone and after any label, and allowed before one or beside a letter
+forall (a: string /* 1..20 alpha digit */, d: string /* 1..20 digit */) => !isHostname(d) && !isHostname(a + "." + d) && isHostname(d + ".example") && isHostname(a + ".x" + d) && isHostname(a + "." + d + "x")
 ]]></sourcecode>
     </section>
     <section anchor="test-vectors">
@@ -665,6 +681,116 @@ reference written from the rules above.</t>
               <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.ab--cd"'</tt></td>
             <td align="left">a reserved last label</td>
           </tr>
+          <tr>
+            <td align="left">H-QUAD</td>
+            <td align="left">
+              <tt>isHostname("1.2.3.4")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ALPHABETIC, R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1.2.3.4"'</tt></td>
+            <td align="left">the dotted-decimal form</td>
+          </tr>
+          <tr>
+            <td align="left">H-QUAD-BIG</td>
+            <td align="left">
+              <tt>isHostname("999.999.999.999")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ALPHABETIC, R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"999.999.999.999"'</tt></td>
+            <td align="left">the dotted-decimal form, of no IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-DIGIT</td>
+            <td align="left">
+              <tt>isHostname("a.1")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1"'</tt></td>
+            <td align="left">a last label of one digit</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-DIGITS</td>
+            <td align="left">
+              <tt>isHostname("www.example.0129")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"www.example.0129"'</tt></td>
+            <td align="left">a last label of digits after two labels of letters</td>
+          </tr>
+          <tr>
+            <td align="left">H-ALL-DIGITS</td>
+            <td align="left">
+              <tt>isHostname("123")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"123"'</tt></td>
+            <td align="left">one label, of digits alone</td>
+          </tr>
+          <tr>
+            <td align="left">H-ONE-DIGIT</td>
+            <td align="left">
+              <tt>isHostname("1")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1"'</tt></td>
+            <td align="left">one digit</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-LETTER-END</td>
+            <td align="left">
+              <tt>isHostname("a.1b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1b"'</tt></td>
+            <td align="left">a last label that starts with a digit</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-LETTER</td>
+            <td align="left">
+              <tt>isHostname("1.2.3.b4")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"1.2.3.b4"'</tt></td>
+            <td align="left">a last label that ends with a digit, after labels of digits</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-HYPHEN</td>
+            <td align="left">
+              <tt>isHostname("a.1-2")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-LAST-LABEL</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"a.1-2"'</tt></td>
+            <td align="left">a last label of digits and a hyphen</td>
+          </tr>
+          <tr>
+            <td align="left">H-LAST-XN</td>
+            <td align="left">
+              <tt>isHostname("example.xn--9n2bp8q")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-LAST-LABEL, R-RESERVED</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '"example.xn--9n2bp8q"'</tt></td>
+            <td align="left">a last label with the <tt>xn--</tt> prefix</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -752,94 +878,105 @@ reference written from the rules above.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-AAA=
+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
+8/Uv6+0/Ml4gY3NSAAA=
 
 -->
 

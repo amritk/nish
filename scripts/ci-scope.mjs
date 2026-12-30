@@ -1412,6 +1412,7 @@ const KEY_JUDGES = [
   "tests/link-results.js",
   "tests/output-key.js",
   "tests/suite/harness.js",
+  "tests/suite/link-groups.js",
 ]
 
 /** What every link program is built with: a change here runs each one with no output key. */

@@ -204,12 +204,14 @@ own source until the seed compiles it, which is the next release.
    rejection a message that names the construct. A statement that cannot fall
    through returns `true` from `checkStatement`.
 5. **Diagnostics.** A new diagnostic is an entry added by hand to
-   `src/diagnostics/codes.ts`, with the next free number in its band; never renumber or
-   reuse a code. `scripts/gen-diagnostic-codes.mjs` is frozen: `--check`
-   validates the registry's format and that every code is unique, and writes
-   nothing. The diagnostic also needs a program that *reaches its words*
-   (`tests/wordings/`, checked by `tests/diagnostic-coverage.js` inside
-   `npm test`), or a line with a reason in `tests/wordings/unreachable.txt`.
+   `src/diagnostics/codes.ts`, with the number its plan reserves, or else the
+   next free number in its band that no plan reserves; never renumber or reuse a
+   code. `scripts/gen-diagnostic-codes.mjs` prints those free numbers and writes
+   nothing: `--check` validates the registry's format, that every code is unique
+   and that no two plans reserve one. The diagnostic also needs a program that
+   *reaches its words* (`tests/wordings/`, checked by
+   `tests/diagnostic-coverage.js` inside `npm test`), or a line with a reason in
+   `tests/wordings/unreachable.txt`.
 6. **Emitter.** Add the `case` to `src/codegen/emit.ts` and the lowering to its
    `emit-*.ts` family; read only the side tables; name every new basic block;
    hoist allocas with `emitAlloca`; reference runtime symbols only through

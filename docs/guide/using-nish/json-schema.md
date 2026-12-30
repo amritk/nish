@@ -212,7 +212,9 @@ call `setAssertFormats(true)`. Then it checks the formats of
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
 and `idn-hostname` are two it does not know, so any string passes them.
 `hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
-`xn--` label, so they pass some names that IDNA refuses.
+`xn--` label, so they pass some names that IDNA refuses. `hostname` refuses a
+name whose last label is all digits, such as `1.2.3.4`, which an `email` may have as its
+domain.
 
 **`contentEncoding`, `contentMediaType` and `contentSchema` are annotations** in
 every draft: a string that is not the base64 or the JSON they promise is valid.
