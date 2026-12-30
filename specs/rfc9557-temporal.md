@@ -222,7 +222,9 @@ zone's rules reach only by its repeating rule, zone offsets that are not
 whole minutes, the largest and smallest offset time zone, the first and last
 year RFC 3339 writes, fractions of a second of up to nine digits, the
 last day of most months, and a date the offset carries over a day, a month
-and a year. Of the grammar's characters, these have no row: an underscore
+and a year. Section 1.2's "2020-01-01T00:00+01:00[Europe/Paris]" and
+"2020-01-01T00:00+01:00[+01:00]" have no row: they leave out the seconds
+that the grammar of Section 4.1 requires. Of the grammar's characters, these have no row: an underscore
 that starts a key, which Section 3.2 has a recipient reject, and in a time
 zone name a "." anywhere or a "\_" that starts a part, since the Time Zone
 Database has no such name.
@@ -330,6 +332,9 @@ have no rows. It answers null for these strings of RFC 9557:
 * "1996-12-19T16:39:57-08:00" (Figure 4) and
   "2022-07-08T00:14:07+01:00[knort=blargel]" (Section 3.3), which have no
   time zone in brackets, and Figure 7, which has none either;
+* "2022-07-08T00:14:07Z[u-ca=chinese]" and
+  "2022-07-08T00:14:07Z[u-ca=chinese][u-ca=japanese]" (Section 3.3), which
+  have no time zone in brackets and a calendar that is not iso8601;
 * "1996-12-19T16:39:57-08:00[America/Los_Angeles][u-ca=hebrew]"
   (Figure 6), whose calendar is not iso8601;
 * "2022-07-08T00:14:07+01:00[Europe/Paris]" (Section 3.3) and both of

@@ -273,22 +273,22 @@
     {
       "file": "std/temporal.ts",
       "line": 396,
-      "reason": "temporalPutYear: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutYear: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 400,
-      "reason": "temporalPutYear: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutYear: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 401,
-      "reason": "temporalPutYear: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutYear: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 402,
-      "reason": "temporalPutYear: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutYear: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
@@ -588,12 +588,12 @@
     {
       "file": "std/temporal.ts",
       "line": 557,
-      "reason": "temporalPutDate: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutDate: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 558,
-      "reason": "temporalPutDate: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutDate: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
@@ -603,12 +603,12 @@
     {
       "file": "std/temporal.ts",
       "line": 600,
-      "reason": "temporalPutTime: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutTime: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 601,
-      "reason": "temporalPutTime: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "temporalPutTime: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
@@ -2718,12 +2718,12 @@
     {
       "file": "std/temporal.ts",
       "line": 2723,
-      "reason": "TemporalReader.readOffset: a default the reader overwrites or never reads for text RFC 9557 admits"
+      "reason": "TemporalReader.readOffset: read for every ±HH:MM offset, but the mutant's -1 is outside 0 to 59, and the reader takes 0 for a value out of range"
     },
     {
       "file": "std/temporal.ts",
       "line": 2724,
-      "reason": "TemporalReader.readOffset: a default the reader overwrites or never reads for text RFC 9557 admits"
+      "reason": "TemporalReader.readOffset: read for every ±HH:MM offset, but the mutant's -1 is outside 0 to 999999999, and the reader takes 0 for a value out of range"
     },
     {
       "file": "std/temporal.ts",
@@ -3043,7 +3043,7 @@
     {
       "file": "std/temporal.ts",
       "line": 2976,
-      "reason": "temporalRangeIs: moves a bound of the capital letters past A or Z, and neither \"utc\" nor \"iso8601\" has either letter or one next to it in ASCII"
+      "reason": "temporalRangeIs: moves a bound of the capital letters past A or Z; neither \"utc\" nor \"iso8601\" has either letter or one next to it in ASCII, and a key compared with \"u-ca\" has no capital letter"
     },
     {
       "file": "std/temporal.ts",
@@ -3423,17 +3423,17 @@
     {
       "file": "std/temporal.ts",
       "line": 4475,
-      "reason": "PlainDateTime.toString: both of the printer's paths write the same text for the years 0000 to 9999, the only ones RFC 9557 writes"
+      "reason": "PlainDateTime.toString: both of the printer's paths write the same text for a local year of 0000 to 9999, and RFC 9557 cannot write any other, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 4488,
-      "reason": "PlainDateTime.toString: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "PlainDateTime.toString: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
       "line": 4491,
-      "reason": "PlainDateTime.toString: runs only for a year outside 0000 to 9999, which RFC 9557 cannot write"
+      "reason": "PlainDateTime.toString: runs only for a local year outside 0000 to 9999, an answer RFC 9557 cannot write, so no row expects one"
     },
     {
       "file": "std/temporal.ts",
@@ -4748,7 +4748,7 @@
     {
       "file": "std/temporal.ts",
       "line": 6274,
-      "reason": "temporalZoneFor: a refusal; the mutant only takes more text or refuses the same text, and a row whose answer is null waits on amritk/vector#286"
+      "reason": "temporalZoneFor: a refusal; the mutants take more text or refuse the same text, which only a null answer shows (amritk/vector#286), except the one that starts at the second character, which also refuses W-SU, a backward link not every Time Zone Database installs, so no row uses it"
     },
     {
       "file": "std/temporal.ts",
@@ -4823,17 +4823,17 @@
     {
       "file": "std/temporal.ts",
       "line": 6375,
-      "reason": "temporalDayStart: feeds a field of the answer that toString() does not print"
+      "reason": "temporalDayStart: a date-time reaches this only for hoursInDay, which toString() does not print; the text of a date alone, whose instant it is, is outside the grammar of RFC 9557"
     },
     {
       "file": "std/temporal.ts",
       "line": 6377,
-      "reason": "temporalDayStart: feeds a field of the answer that toString() does not print"
+      "reason": "temporalDayStart: a date-time reaches this only for hoursInDay, which toString() does not print; the text of a date alone, whose instant it is, is outside the grammar of RFC 9557"
     },
     {
       "file": "std/temporal.ts",
       "line": 6421,
-      "reason": "temporalZoned: feeds a field of the answer that toString() does not print"
+      "reason": "temporalZoned: the mutant multiplies by 1000001, an error under 0.1 s away from zero on an offset of whole seconds, which toString() loses when it rounds the offset to the minute"
     },
     {
       "file": "std/temporal.ts",

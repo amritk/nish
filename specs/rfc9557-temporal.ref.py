@@ -52,7 +52,8 @@ def minutes_of(size):
 def zone_of(text):
     """The name and rules of a bracketed time zone; None when there is no such name."""
     if text[0] in "+-":
-        return text, timezone(offset_of(text))
+        # An offset of zero has no sign to keep, so the profile names it +00:00.
+        return "+00:00" if text == "-00:00" else text, timezone(offset_of(text))
     names = [name for name in available_timezones() if name.lower() == text.lower()]
     return (names[0], ZoneInfo(names[0])) if names else None
 
