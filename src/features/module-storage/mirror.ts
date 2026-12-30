@@ -1,13 +1,14 @@
 /**
- * WP114 S7: what a page call copies of a large storage
+ * WP114 S7: what a page call copies of `std/gfx`'s large arrays
  * (`docs/wp59-wasm-arena-memory.md` §4.1).
  *
  * A two-memory build keeps module storage in memory 0 and shows the page a
- * mirror of it in memory 1, synced at the edges of a call. A large storage
- * (`hasHull`) has a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of it this call
- * has brought into memory 0, which are the only ones synced. So the program
- * touches a storage before it uses it: `@nish_touch` (`runtime/runtime-wasm.c`)
- * copies in what the hull lacks and widens it.
+ * mirror of it in memory 1, synced at the edges of a call. The large arrays of
+ * `std/gfx` (`hulledIn`) have a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of
+ * one that this call has brought into memory 0, which are the only ones synced.
+ * So a function touches such a storage before it uses it: `@nish_touch`
+ * (`runtime/runtime-wasm.c`) copies in what the hull lacks and widens it. Every
+ * other storage is copied whole at every call.
  *
  * **A function touches a storage at its entry**, whole, wherever it names one
  * except for its `.length`. The runtime refuses a page's call into a module that
@@ -25,20 +26,12 @@
  * recorder for the largest frame, and most frames fill a little of it.
  */
 import { CheckedProgram, ConstInfo, elementStride } from "../../checker/program"
-import { isGfxPassModule } from "../../checker/std-modules"
+import { isGfxModule } from "../../checker/std-modules"
 import { TypeTable } from "../../checker/types"
 import { crossesPage, Emitter } from "../../codegen/emit"
 import { unwrapParens } from "../../codegen/util"
 import { Options } from "../../driver/options"
 import { Node, NodeKind } from "../../syntax/nodes"
-
-/**
- * The largest storage copied whole at every call. A touch is about a nanosecond
- * each time a function runs, so a small function called for every element of an
- * array costs more in touches than copying the array does. 64 KiB is where a
- * copy passes a microsecond (`docs/wp59-wasm-arena-memory.md` §4.1).
- */
-const HULL_OVER_BYTES: i64 = 65536
 
 /** An element's size in bytes, read in the module that declares the storage: only there is its class sure to be known. */
 const storageStride = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i32 =>
@@ -49,30 +42,54 @@ const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo
   info.intValue * toI64(storageStride(program, table, info))
 
 /**
- * Whether an element of `info` is touched where it is used, not the whole
- * storage at the function's entry. Both names are matched with the module that
- * declares them, so an array of that name in another program is not one. Only
- * an indexed read or write is by element: any other use still touches the whole.
+ * The part of `std/gfx` that declares the hulled storage `name`, or "" when no
+ * storage of that name has a hull.
+ *
+ * **Every hull is a line here.** A touch costs about a nanosecond each time a
+ * function runs, so a small function called for every element of an array costs
+ * more in touches than copying the array does. These are the arrays `std/gfx`
+ * alone indexes, in loops of its own, where that never happens. A program's own
+ * array has none whatever its size, and neither do `GFX_FRAMEBUFFER` and
+ * `GFX_MESH_INSTANCES`, which programs write to (`docs/wp59-wasm-arena-memory.md`
+ * §4.1).
  */
-const touchesByElement = (info: ConstInfo): boolean => {
-  if (info.name !== "GFX_PASS_COMMANDS" && info.name !== "GFX_PASS_UNIFORMS") {
-    return false
+const hulledIn = (name: string): string => {
+  if (name === "GFX_INSTANCES" || name === "GFX_RUNS" || name === "GFX_STAGE") {
+    return "sprite"
   }
-  const home = info.scope
-  return home !== null && isGfxPassModule(home.packageName, home.source.path)
+  if (name === "GFX_PASS_COMMANDS" || name === "GFX_PASS_UNIFORMS") {
+    return "pass"
+  }
+  if (name === "GFX_PASS_SHADER_BYTES" || name === "GFX_PASS_WRITES") {
+    return "pass"
+  }
+  if (name === "GFX_SOUND_POOL") {
+    return "audio"
+  }
+  return name === "GFX_TEXELS" ? "texture" : ""
 }
 
 /**
- * Whether storage `info` has a hull, so a use of it needs a touch: one over
- * `HULL_OVER_BYTES`, or one touched by element, where the touch saves the part
- * of it a frame leaves unused. Root storage has none: no page reads it, so
- * nothing mirrors it.
+ * Whether storage `info` has a hull, so a use of it needs a touch. The name is
+ * matched with the module that declares it, so an array of that name in another
+ * program has none.
  */
-export const hasHull = (opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean =>
-  info.storage &&
-  !info.root &&
-  crossesPage(opts) &&
-  (touchesByElement(info) || storageBytes(program, table, info) > HULL_OVER_BYTES)
+export const hasHull = (opts: Options, info: ConstInfo): boolean => {
+  if (!info.storage || !crossesPage(opts)) {
+    return false
+  }
+  const part = hulledIn(info.name)
+  const home = info.scope
+  return part.length > 0 && home !== null && isGfxModule(part, home.packageName, home.source.path)
+}
+
+/**
+ * Whether an element of the hulled storage `info` is touched where it is used,
+ * not the whole storage at the function's entry. Only an indexed read or write
+ * is by element: any other use still touches the whole.
+ */
+const touchesByElement = (info: ConstInfo): boolean =>
+  info.name === "GFX_PASS_COMMANDS" || info.name === "GFX_PASS_UNIFORMS"
 
 /**
  * WP59 S2: a two-memory build mirrors each block a page reads at the same
@@ -88,7 +105,7 @@ export const declareMirror = (emitter: Emitter, info: ConstInfo): void => {
   const symbol = info.storageSymbol
   const bytes = storageBytes(emitter.program, emitter.table, info)
   let hull = ""
-  if (hasHull(emitter.opts, emitter.program, emitter.table, info)) {
+  if (hasHull(emitter.opts, info)) {
     emitter.declareGlobal(`@${symbol}.hull = global [2 x i32] zeroinitializer, align 8`)
     hull = ` ${symbol}.hull`
   }
@@ -124,7 +141,7 @@ done:
  * in its low half, so a storage already in costs one load and one compare.
  */
 export const touchStorage = (emitter: Emitter, info: ConstInfo): void => {
-  if (!hasHull(emitter.opts, emitter.program, emitter.table, info)) {
+  if (!hasHull(emitter.opts, info)) {
     return
   }
   const name = `nish.touch.${info.storageSymbol}`
@@ -174,11 +191,7 @@ ${copyIn(emitter, info, "%at", "%end")}`)
 /** The storage `receiver` names when an index into it is touched by element, or `null`. */
 export const elementTouched = (emitter: Emitter, receiver: Node): ConstInfo | null => {
   const info = storageNamed(emitter, receiver)
-  return info !== null &&
-    touchesByElement(info) &&
-    hasHull(emitter.opts, emitter.program, emitter.table, info)
-    ? info
-    : null
+  return info !== null && touchesByElement(info) && hasHull(emitter.opts, info) ? info : null
 }
 
 /** The module storage `expr` names, or `null`. */

@@ -2,15 +2,9 @@
 // imports and exports functions that take a string, so it moves where its siblings do.
 const program = "src/features/module-storage/mirror.ts"
 
-// The programs whose IR gains hulls and touches: each names a storage over 64 KiB, or a
-// pass array of gfx, in a module compiled for two memories.
-const touched = [
-  ["tests/link/gfx_shapes_wasm/main.ts", ["mesh.ll", "pass.ll"]],
-  ["tests/link/gfx_stream/main.ts", ["main.ll"]],
-  ["tests/link/std_host_datagram_wasm32/main.ts", ["datagram.wasm32.ll"]],
-  ["tests/link/std_host_game/main.ts", ["game.ll", "main.ll"]],
-  ["tests/link/std_host_socket_wasm32/main.ts", ["socket.wasm32.ll"]],
-]
+// The one program compiled for two memories that reaches a storage with a hull: the pass
+// recorder's four arrays (`hulledIn`, src/features/module-storage/mirror.ts).
+const recorder = "tests/link/gfx_shapes_wasm/main.ts"
 
 export const declared = [
   {
@@ -31,12 +25,10 @@ export const declared = [
     changelog: "page passes a string to a wasm export",
     why: "an export that takes a string is declared in the `.d.ts` and wrapped in the `.mjs`, where the reference lists it as a comment",
   })),
-  ...touched.flatMap(([source, files]) =>
-    files.map((file) => ({
-      program: source,
-      file,
-      changelog: "a page call copies only the storage it touches",
-      why: "a function that names a large storage touches it before use, so it has a write effect, and the `; nish.mirror` line names the hull",
-    }))
-  ),
+  {
+    program: recorder,
+    file: "pass.ll",
+    changelog: "a page call copies only the storage it touches",
+    why: "a function that names an array of the pass recorder touches it before use, so it has a write effect, and the `; nish.mirror` line names the hull",
+  },
 ]

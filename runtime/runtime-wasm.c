@@ -1275,9 +1275,9 @@ uint32_t nish_arms_out(const unsigned char *r) {
  * host import runs. scripts/build.sh writes the table, one row per exported
  * `<name>.data`, from the program's IR.
  *
- * A large storage has a hull (§4.1): `[hull[0], hull[1])`, the bytes of it
- * that this call has brought into memory 0. Only those are synced, so a call
- * pays nothing for a storage that no function it runs names. The program brings
+ * A large array of std/gfx has a hull (§4.1): `[hull[0], hull[1])`, the bytes
+ * of it that this call has brought into memory 0. Only those are synced, so a
+ * call pays nothing for one that no function it runs names. The program brings
  * bytes in with `nish_touch` before it uses them
  * (src/features/module-storage/mirror.ts); the end of the call empties the
  * hull. A row with no hull is copied whole, and scripts/build.sh defines

@@ -37,8 +37,9 @@ if (process.argv[4] === "full") {
 }
 // `throws`: a host function that writes three storages and then throws. Over one
 // memory every write is the module's storage. Over two, a write stays where the
-// call had touched nothing, and TOUCHED's is overwritten when the call ends. The
-// command stays because `failedRecord` touches its element only after the import.
+// call had touched nothing, and the one to GFX_PASS_SHADER_BYTES is overwritten
+// when the call ends. The command stays because `failedRecord` touches its
+// element only after the import.
 // `panicked` is the same with the page's `onPanic` as the writer.
 if (process.argv[4] === "throws") {
   const failing = (name, v) => {
@@ -46,8 +47,8 @@ if (process.argv[4] === "throws") {
     const own = loadSync(readFileSync(wasm), {
       host,
       onPanic: () => {
-        storage.TOUCHED[1000] = 9;
-        storage.UNTOUCHED[1000] = 9;
+        storage.GFX_PASS_SHADER_BYTES[1000] = 9;
+        storage.GFX_TEXELS[1000] = 9;
       },
     });
     const { storage } = own.views();
@@ -59,7 +60,7 @@ if (process.argv[4] === "throws") {
       thrown = e.message;
     }
     console.log(
-      `${name} ${thrown} ${storage.TOUCHED[0]} ${storage.TOUCHED[1000]} ${storage.UNTOUCHED[1000]} ${storage.GFX_PASS_COMMANDS[8]}`,
+      `${name} ${thrown} ${storage.GFX_PASS_SHADER_BYTES[0]} ${storage.GFX_PASS_SHADER_BYTES[1000]} ${storage.GFX_TEXELS[1000]} ${storage.GFX_PASS_COMMANDS[8]}`,
     );
   };
   failing("failed", 8);
@@ -82,9 +83,11 @@ console.log(`exchange stable ${mark === after}`);
 host.page.storage = m.views().storage;
 console.log(`written ${m.written(3).join(",")} | ${m.written(4).join(",")}`);
 console.log(`recorded ${m.recorded(5).join(",")}`);
-const { LENT } = host.page.storage;
-LENT[15001] = 21;
-console.log(`windowed ${m.windowed(10).join(",")} ${LENT[15000]} ${LENT[15001]}`);
+const { GFX_RUNS } = host.page.storage;
+GFX_RUNS[15001] = 21;
+console.log(`windowed ${m.windowed(10).join(",")} ${GFX_RUNS[15000]} ${GFX_RUNS[15001]}`);
+m.windowAlone();
+console.log(`window alone ${GFX_RUNS[15000]} ${GFX_RUNS[15001]}`);
 try {
   m.loud(3000);
 } catch {}

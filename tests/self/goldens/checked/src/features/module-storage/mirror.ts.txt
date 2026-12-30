@@ -4360,14 +4360,13 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import ConstInfo from "../../checker/program" -> struct ConstInfo
 import elementStride from "../../checker/program" -> function @elementStride
-import isGfxPassModule from "../../checker/std-modules" -> function @isGfxPassModule
+import isGfxModule from "../../checker/std-modules" -> function @isGfxModule
 import TypeTable from "../../checker/types" -> struct TypeTable
 import crossesPage from "../../codegen/emit" -> function @crossesPage
 import Emitter from "../../codegen/emit" -> struct Emitter
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import Options from "../../driver/options" -> struct Options
 import Node from "../../syntax/nodes" -> struct Node
-const HULL_OVER_BYTES: i64 = 65536
 function storageStride(program: CheckedProgram, table: TypeTable, info: ConstInfo): i32 -> @storageStride
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: elementStride
@@ -4384,31 +4383,33 @@ function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo
   pointer info: size=128 writesThrough=false captured=false passedTo=storageStride#2
   stackSites=0 stackLocals=0
   callee +0:25 storageStride -> @storageStride
-function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: isGfxPassModule nish_str_eq
+function hulledIn(name: string): string -> @hulledIn
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function hasHull(opts: Options, info: ConstInfo): boolean -> @hasHull [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via crossesPage
+  calls: crossesPage hulledIn isGfxModule
+  pointer opts: size=304 writesThrough=false captured=false passedTo=crossesPage#0
   pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 home: CheckedProgram | null (const)
-  callee +1:27 isGfxPassModule -> @isGfxPassModule
-function hasHull(opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean -> @hasHull [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via crossesPage
-  calls: crossesPage storageBytes touchesByElement
-  pointer opts: size=304 writesThrough=false captured=false passedTo=crossesPage#0
-  pointer program: size=1160 writesThrough=false captured=false passedTo=storageBytes#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=storageBytes#1
-  pointer info: size=128 writesThrough=false captured=false passedTo=touchesByElement#0 storageBytes#2
+  callee +0:25 crossesPage -> @crossesPage
+  local +3:9 part: string (const)
+  callee +3:16 hulledIn -> @hulledIn
+  local +4:9 home: CheckedProgram | null (const)
+  callee +5:46 isGfxModule -> @isGfxModule
+function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 crossesPage -> @crossesPage
-  callee +1:4 touchesByElement -> @touchesByElement
-  callee +1:30 storageBytes -> @storageBytes
 function declareMirror(emitter: Emitter, info: ConstInfo): void -> @declareMirror [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesPage
   calls: Emitter.declareGlobal crossesPage hasHull nish_str_concat nish_str_from_i64 storageBytes
   pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0 Emitter.declareGlobal#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=storageBytes#2 hasHull#3
+  pointer info: size=128 writesThrough=false captured=false passedTo=storageBytes#2 hasHull#1
   stackSites=0 stackLocals=0
   callee +0:21 crossesPage -> @crossesPage
   local +3:9 symbol: string (const)
@@ -4436,7 +4437,7 @@ function touchStorage(emitter: Emitter, info: ConstInfo): void -> @touchStorage 
   sharedWrite: via hasHull
   calls: IRFunction.addEntryTouch IRModule.addRawDefinition copyIn hasHull nish_panic_overflow nish_str_concat nish_str_from_i64 storageBytes
   pointer emitter: size=488 writesThrough=false captured=false passedTo=copyIn#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=hasHull#3 storageBytes#2 copyIn#1
+  pointer info: size=128 writesThrough=false captured=false passedTo=hasHull#1 storageBytes#2 copyIn#1
   stackSites=0 stackLocals=0
   callee +0:8 hasHull -> @hasHull
   local +3:9 name: string (const)
@@ -4468,8 +4469,8 @@ function elementTouched(emitter: Emitter, receiver: Node): ConstInfo | null -> @
   stackSites=0 stackLocals=0
   local +0:9 info: ConstInfo | null (const)
   callee +0:16 storageNamed -> @storageNamed
-  callee +2:5 touchesByElement -> @touchesByElement
-  callee +3:5 hasHull -> @hasHull
+  callee +1:27 touchesByElement -> @touchesByElement
+  callee +1:53 hasHull -> @hasHull
 function storageNamed(emitter: Emitter, expr: Node): ConstInfo | null -> @storageNamed [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index unwrapParens

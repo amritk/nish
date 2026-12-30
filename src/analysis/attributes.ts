@@ -5435,15 +5435,22 @@ class FactCollector {
   /**
    * A name of module storage a page call copies on use (WP114 S7). The touch
    * stores into the storage's bytes, so it is a write even where the program only
-   * reads (`src/features/module-storage/mirror.ts`).
+   * reads (`src/features/module-storage/mirror.ts`). The name before `.length`
+   * touches nothing: a length is in the header (`emitArrayLength`).
    */
   collectStorageTouch(node: Node): void {
     if (node.kind !== NodeKind.Ident) {
       return
     }
-    const program = this.unit.program
-    const info = program.nodeConstants[node.id]
-    if (info !== null && hasHull(this.opts, program, this.table, info)) {
+    const info = this.unit.program.nodeConstants[node.id]
+    if (info === null || !hasHull(this.opts, info)) {
+      return
+    }
+    let parent = this.unit.parents.parentOf(node)
+    while (parent !== null && parent.kind === NodeKind.Paren) {
+      parent = this.unit.parents.parentOf(parent)
+    }
+    if (parent === null || parent.kind !== NodeKind.Member || parent.text !== "length") {
       this.facts.readsMemory = true
       this.facts.effect = EFFECT_WRITE
     }

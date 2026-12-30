@@ -7550,15 +7550,17 @@ function FactCollector.collectCGlobalFacts(this: FactCollector, node: Node): voi
   callee +6:9 isStore -> @isStore
   callee +6:26 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
 function FactCollector.collectStorageTouch(this: FactCollector, node: Node): void -> @FactCollector.collectStorageTouch [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: hasHull nish_panic_index
+  calls: ParentTable.parentOf hasHull nish_panic_index nish_str_eq
   pointer this: size=96 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
-  local -3:11 program: CheckedProgram (const)
-  local -2:11 info: ConstInfo | null (const)
-  callee -1:26 hasHull -> @hasHull
+  local -9:11 info: ConstInfo | null (const)
+  callee -8:27 hasHull -> @hasHull
+  local -5:9 parent: Node | null (let)
+  callee -5:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee -3:16 ParentTable.parentOf -> @ParentTable.parentOf
 function FactCollector.collectArrayFacts(this: FactCollector, node: Node): void -> @FactCollector.collectArrayFacts [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

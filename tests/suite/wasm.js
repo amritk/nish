@@ -1557,11 +1557,11 @@ export const wasiLinksSections = async () => {
         }
 
         // tests/module-storage/lazy.ts is one export a rule of WP114 S7's hulls: a
-        // call copies only the large storage it touches, and the page sees what it
-        // saw when every call copied the whole of each.
+        // call copies only what it touches of std/gfx's large storage, and the page
+        // sees what it saw when every call copied the whole of each.
         const lazyAnswers = [
           "raw 41",
-          "untouched 2 1 1 42 20000 42",
+          "untouched 2 1 1 42 65536 42",
           "branch -1 42 42",
           "loop 0 50",
           "bump 53 53 8",
@@ -1570,7 +1570,8 @@ export const wasiLinksSections = async () => {
           "between 3008 8",
           "gap 1 0.5 2",
           "small 6",
-          "edge 31 5 7 true",
+          "own 11",
+          "edge 127 5 7 3 true",
           "record 4 2 4 4 9",
           "lend 19",
           "uniform 5 3",
@@ -1578,7 +1579,7 @@ export const wasiLinksSections = async () => {
           "trap true 77 12",
         ]
         const lazyRuns = sides((m) => {
-          // Two modules, so the units go to a directory of their own.
+          // Several modules, so the units go to a directory of their own.
           const compiled = spawnNish(
             [
               at(m, "lazy.ts"),
@@ -1595,9 +1596,12 @@ export const wasiLinksSections = async () => {
           if (compiled.status !== 0) {
             return compiled
           }
-          const linked = linkWith(m, path.join("lazy", "lazy.ll"), "lazy.wasm", [
-            at(m, path.join("lazy", "pass.ll")),
-          ])
+          const linked = linkWith(
+            m,
+            path.join("lazy", "lazy.ll"),
+            "lazy.wasm",
+            ["audio.ll", "pass.ll", "sprite.ll", "texture.ll"].map((unit) => at(m, path.join("lazy", unit)))
+          )
           return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
         })
         check(
@@ -1616,52 +1620,86 @@ export const wasiLinksSections = async () => {
             const group = / (#\d+) \{$/.exec(body(name).split("\n")[0])?.[1]
             return ll.split("\n").find((l) => l.startsWith(`attributes ${group} =`)) ?? ""
           }
+          const touchOf = (name) =>
+            new RegExp(`call void @nish\\.touch\\.nish_storage_\\d+_${name}\\(\\)`, "g")
           check(
-            "wasm-memories crossings: a storage over 64 KiB has a hull and one of 64 KiB has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
-            ll.includes("; nish.mirror nish_storage_0_alone.data 80000 nish_storage_0_alone.hull\n") &&
-              ll.includes("; nish.mirror nish_storage_0_level.data 65536\n") &&
-              body("loop").split("call void @nish.touch.nish_storage_0_alone()").length === 2 &&
+            "wasm-memories crossings: a function that reads a hulled storage in a loop touches it once and is not readonly, one that reads its length touches nothing and is, and one memory has none of it",
+            body("loop").match(touchOf("GFX_PASS_SHADER_BYTES"))?.length === 1 &&
               attributesOf("first").includes("nounwind willreturn") &&
               !/readonly|readnone/.test(attributesOf("first")) &&
               body("sizeOf") !== "" &&
               !body("sizeOf").includes("nish.touch") &&
+              /readonly|readnone/.test(attributesOf("sizeOf")) &&
               !/nish[._]touch|\.hull/.test(plain),
-            [body("loop"), body("first"), attributesOf("first"), body("sizeOf")].join("\n")
+            [body("loop"), body("first"), attributesOf("first"), body("sizeOf"), attributesOf("sizeOf")].join(
+              "\n"
+            )
+          )
+          // Every `std/gfx` module with a hull is in the program, so a storage that
+          // gains or loses one moves this list.
+          const mirrors = fs
+            .readdirSync(at("2", "lazy"))
+            .flatMap((unit) => fs.readFileSync(at("2", path.join("lazy", unit)), "utf8").split("\n"))
+            .filter((l) => l.startsWith("; nish.mirror "))
+          const hulled = mirrors
+            .filter((l) => l.endsWith(".hull"))
+            .map((l) => l.replace(/^; nish\.mirror nish_storage_\d+_(\w+)\.data .*$/, "$1"))
+          check(
+            "wasm-memories crossings: the storages with a hull are the nine std/gfx alone indexes, and a program's own 80,000 bytes have neither a hull nor a touch",
+            hulled.sort().join(" ") ===
+              "GFX_INSTANCES GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES GFX_RUNS GFX_SOUND_POOL GFX_STAGE GFX_TEXELS" &&
+              mirrors.some((l) => /^; nish\.mirror nish_storage_\d+_own\.data 80000$/.test(l)) &&
+              body("ownAt") !== "" &&
+              !body("ownAt").includes("nish.touch"),
+            `${mirrors.join("\n")}\n${body("ownAt")}`
           )
           // `late` names a storage before the variable of its loop has an alloca. One
           // outside the entry's head is a real stack slot, which mem2reg leaves.
           const late = body("late").split("\n")
           check(
             "wasm-memories crossings: a function's touches stand after every alloca of its entry block, one made after a storage was named included",
-            late.some((l) => l.includes("call void @nish.touch.nish_storage_0_alone()")) &&
+            late.some((l) => touchOf("GFX_PASS_SHADER_BYTES").test(l)) &&
               late.findLastIndex((l) => l.includes(" = alloca ")) > late.findIndex((l) => l === "entry:") &&
               late.findLastIndex((l) => l.includes(" = alloca ")) <
                 late.findIndex((l) => l.includes("call void @nish.touch.")),
             late.join("\n")
           )
-          // Only gfx's own pass arrays are touched by element. The same name in a
-          // user's program is any other storage, touched whole.
+          // A hull is matched by the module too, so the same names in a user's
+          // program are any other storage of its own. The two storages of `std/gfx`
+          // over 64 KiB that programs write to have none either.
           fs.writeFileSync(
             at("2", "named.ts"),
             [
+              'import { GFX_FRAMEBUFFER } from "nish/gfx/framebuffer"',
+              'import { GFX_MESH_INSTANCES } from "nish/gfx/mesh"',
               "export const GFX_PASS_COMMANDS: f64[] = new Array<f64>(10000)",
+              "export const GFX_TEXELS = new Int32Array(1048576)",
               "export const set = (i: i32, v: f64): void => {",
               "  GFX_PASS_COMMANDS[i] = v",
+              "  GFX_TEXELS[i] = 1",
+              "  GFX_FRAMEBUFFER[i] = 1",
+              "  GFX_MESH_INSTANCES[i] = 1",
               "}",
               "",
             ].join("\n")
           )
           const named = spawnNish(
-            [at("2", "named.ts"), "--allow-panics", "--target", "wasm32", "-o", at("2", "named.ll")],
+            [at("2", "named.ts"), "--allow-panics", "--target", "wasm32", "-o", at("2", "named") + path.sep],
             { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
           )
-          const own = named.status === 0 ? fs.readFileSync(at("2", "named.ll"), "utf8") : ""
+          const unitOf = (name) =>
+            named.status === 0 ? fs.readFileSync(at("2", path.join("named", name)), "utf8") : ""
+          const own = unitOf("named.ll")
+          const framebuffer = unitOf("framebuffer.ll")
+          const mesh = unitOf("mesh.ll")
           check(
-            "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own array of the same name whole",
+            "wasm-memories crossings: gfx's pass arrays are touched by element, and a program's own arrays of gfx's names, the framebuffer and the mesh instances not at all",
             body("record").includes("@nish.touch.at.") &&
               body("recordUniform").includes("@nish.touch.at.") &&
-              own.includes("call void @nish.touch.") &&
-              !own.includes("@nish.touch.at."),
+              own.includes("; nish.mirror nish_storage_0_GFX_TEXELS.data 4194304\n") &&
+              !/nish[._]touch|\.hull/.test(own) &&
+              /^; nish\.mirror nish_storage_\d+_GFX_FRAMEBUFFER\.data 2073600$/m.test(framebuffer) &&
+              /^; nish\.mirror nish_storage_\d+_GFX_MESH_INSTANCES\.data 262144$/m.test(mesh),
             `${shown(named)}\n${body("record")}\n${body("recordUniform")}\n${own}`
           )
         }
@@ -2446,7 +2484,7 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories hosted: an array argument, strings, windows, a storage window and two windows over one array reach the page alike over one memory and two",
             sides.every((r) => r.status === 0) &&
-              lines[0].slice(0, 13).join("\n") === lines[1].slice(0, 13).join("\n") &&
+              lines[0].slice(0, 14).join("\n") === lines[1].slice(0, 14).join("\n") &&
               [
                 "sum 46 0",
                 'say "n=7 é"',
@@ -2472,9 +2510,17 @@ export const wasiLinksSections = async () => {
             shownBoth
           )
           check(
-            "wasm-memories hosted: a storage over 64 KiB lent to a host function's window is read and written there by the host, and read back by the module and the page, over one memory and two",
-            lines.every((l) => l[11] === "windowed 20,42 20 42"),
+            "wasm-memories hosted: a storage with a hull lent to a host function's window is read and written there by the host, and read back by the module and the page, over one memory and two",
+            lines.every((l) => l[11] === "windowed 20,42 20 42" && l[12] === "window alone 40 84"),
             shownBoth
+          )
+          // The page's bytes are the storage's here with or without the touch, so
+          // what says that the window is a use of it is the IR.
+          const windowAlone = /^define [^\n]*@windowAlone\([\s\S]*?^}/m.exec(crossIr)?.[0] ?? ""
+          check(
+            "wasm-memories hosted: a function that names a storage only in a host function's window touches it",
+            /call void @nish\.touch\.nish_storage_\d+_GFX_RUNS\(\)/.test(windowAlone),
+            windowAlone
           )
           const throws = ["1", "2"].map((m, i) =>
             sides[i].status === 0 ? drive(m, "main.wasm", ["throws"]) : sides[i]
@@ -2490,15 +2536,15 @@ export const wasiLinksSections = async () => {
           )
           check(
             "wasm-memories hosted: a panic's text crosses whole over one memory, and over two is cut at a character boundary to memory 1's 4 KiB reserve",
-            lines[0][12] === "panic true" &&
-              lines[0][13] === "text false 3001 true" &&
-              lines[1][12] === "panic true" &&
-              lines[1][13] === "text true 2048 true",
+            lines[0][13] === "panic true" &&
+              lines[0][14] === "text false 3001 true" &&
+              lines[1][13] === "panic true" &&
+              lines[1][14] === "text true 2048 true",
             shownBoth
           )
           check(
             "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
-            lines[0][14] === "after dead true" && lines[1][14] === "after dead true",
+            lines[0][15] === "after dead true" && lines[1][15] === "after dead true",
             shownBoth
           )
           // The same program compiled with --emit-dts and no --target. Its panics
@@ -2564,10 +2610,10 @@ export const wasiLinksSections = async () => {
               lines[1][8] === "exchange stable true",
             shown(hostRun)
           )
-          // Under --memory 4 memory 1 is fixed: the exchange area ends at its 4 KiB
+          // Under --memory 8 memory 1 is fixed: the exchange area ends at its 4 KiB
           // panic reserve, so an array that fills the area to the byte crosses and
           // one element more panics "exchange area full", its text still crossing.
-          const fixed = link("2", "fixed.wasm", ["--memory", "4"])
+          const fixed = link("2", "fixed.wasm", ["--memory", "8"])
           const full = fixed.status === 0 ? drive("2", "fixed.wasm", ["full"]) : fixed
           check(
             'wasm-memories hosted: under --memory, an array that fills the exchange area to its panic reserve crosses, and one element more panics "exchange area full"',

@@ -1,50 +1,53 @@
 // WP114 S7: a page call copies only the storage it touches. Each export is one
 // row of the rules in docs/wp59-wasm-arena-memory.md, section 4.1, written so that
 // a build which breaks the rule answers differently over two memories than over
-// one. `tests/wasm-memories/lazy.mjs` drives it. Every storage but `small`,
-// `level` and `secret` is over the 65,536 bytes above which one is copied by its
-// hull.
-import { GFX_PASS_COMMANDS, GFX_PASS_UNIFORMS } from "nish/gfx/pass"
+// one. `tests/wasm-memories/lazy.mjs` drives it. The storages of `std/gfx` are the
+// ones with a hull, and the program's own have none, whatever their size. The
+// imports name one storage of every `std/gfx` module that has a hull.
+import { GFX_SOUND_POOL } from "nish/gfx/audio"
+import {
+  GFX_PASS_COMMANDS,
+  GFX_PASS_SHADER_BYTES,
+  GFX_PASS_UNIFORMS,
+  GFX_PASS_WRITES,
+} from "nish/gfx/pass"
+import { GFX_INSTANCES, GFX_RUNS, GFX_SPRITES_USED } from "nish/gfx/sprite"
+import { GFX_TEXELS } from "nish/gfx/texture"
 
-export const alone = new Int32Array(20000)
-export const other = new Int32Array(20000)
-export const wide = new Float64Array(10000)
 export const small = new Int32Array(8)
-/** 65,536 bytes, the most that is still copied whole. */
-export const level = new Float64Array(8192)
-/** 70,540 bytes: its end is not on a 4 KiB edge, so its hull stops short of one. */
-export const odd = new Int32Array(17635)
+/** 80,000 bytes of the program's own, copied whole at every call. */
+export const own = new Int32Array(20000)
 const secret = new Int32Array(2048)
 
 /** Names no storage at all. */
 export const nothing = (n: i32): i32 => n + 1
 
-/** Names `other` alone. */
+/** Names `GFX_TEXELS` alone. */
 export const useOther = (i: i32): i32 => {
-  other[i] = other[i] + 1
-  return other[i]
+  GFX_TEXELS[i] = GFX_TEXELS[i] + 1
+  return GFX_TEXELS[i]
 }
 
 /** Reads only a length, which is in the header. */
-export const sizeOf = (): i32 => alone.length
+export const sizeOf = (): i32 => GFX_PASS_SHADER_BYTES.length
 
 /** Only reads, at an index that needs no check, so its touch is its one effect. */
-export const first = (): i32 => alone[0]
+export const first = (): i32 => GFX_PASS_SHADER_BYTES[0]
 
-/** Named in a branch alone. */
+/** Names `GFX_PASS_SHADER_BYTES` in a branch only. */
 export const branch = (yes: boolean, i: i32): i32 => {
   if (yes) {
-    return alone[i]
+    return GFX_PASS_SHADER_BYTES[i]
   }
   return -1
 }
 
-/** Named in a loop alone. */
+/** Names `GFX_PASS_SHADER_BYTES` in a loop only. */
 export const loop = (n: i32): i32 => {
   let sum = 0
   for (let i = 0; i < n; i++) {
-    if (i < alone.length) {
-      sum += alone[i]
+    if (i < GFX_PASS_SHADER_BYTES.length) {
+      sum += GFX_PASS_SHADER_BYTES[i]
     }
   }
   return sum
@@ -52,7 +55,7 @@ export const loop = (n: i32): i32 => {
 
 /** Names a storage before the variables of its loop, whose allocas still come first. */
 export const late = (n: i32): i32 => {
-  alone[0] = 0
+  GFX_PASS_SHADER_BYTES[0] = 0
   let sum = 0
   for (let i = 0; i < n; i++) {
     sum += i
@@ -62,9 +65,9 @@ export const late = (n: i32): i32 => {
 
 /** Read and written in one place. */
 export const bump = (i: i32): i32 => {
-  alone[i] += 1
-  alone[i] += 10
-  return alone[i]
+  GFX_PASS_SHADER_BYTES[i] += 1
+  GFX_PASS_SHADER_BYTES[i] += 10
+  return GFX_PASS_SHADER_BYTES[i]
 }
 
 const sumOf = (xs: Int32Array): i32 => {
@@ -76,38 +79,48 @@ const sumOf = (xs: Int32Array): i32 => {
 }
 
 /** Lent to a function that never names it. */
-export const lent = (): i32 => sumOf(alone)
+export const lent = (): i32 => sumOf(GFX_PASS_SHADER_BYTES)
 
-const peek = (i: i32): i32 => alone[i]
+const peek = (i: i32): i32 => GFX_PASS_SHADER_BYTES[i]
 
 /** Reads through a function that only reads, twice, with a write between. */
 export const between = (i: i32): i32 => {
   const before = peek(i)
-  alone[i] = before + 5
+  GFX_PASS_SHADER_BYTES[i] = before + 5
   return before * 1000 + peek(i)
 }
 
 /** Writes both ends, so what lies between must come in first. */
 export const ends = (): void => {
-  wide[0] = 1
-  wide[9999] = 2
+  GFX_PASS_WRITES[0] = 1
+  GFX_PASS_WRITES[65535] = 2
+}
+
+const lastRun = (v: i32): void => {
+  GFX_RUNS[49152] = v
 }
 
 /**
- * Writes the first element of every other storage, then `odd` to its last byte.
- * A hull that ran past the end of `odd` would copy the page's bytes over what
- * follows it in memory 0, its own hull among them, and the page would never get
- * what was written to `odd`.
+ * Writes the first element of every other storage, then `GFX_RUNS` to its last
+ * byte. A hull that ran past the end of `GFX_RUNS` would copy the page's bytes
+ * over `GFX_SPRITES_USED`, which follows it in memory 0 and is written by then.
  */
 export const edge = (): f64 => {
-  alone[0] = 1
-  other[0] = 2
-  wide[0] = 4
+  GFX_PASS_SHADER_BYTES[0] = 1
+  GFX_TEXELS[0] = 2
+  GFX_PASS_WRITES[0] = 4
+  GFX_INSTANCES[0] = 32
+  GFX_SOUND_POOL[0] = 64
   small[0] = 8
   secret[0] = 16
-  odd[17634] = 7
-  return toF64(alone[0]) + toF64(other[0]) + wide[0] + toF64(small[0]) + toF64(secret[0])
+  GFX_SPRITES_USED[0] = 3
+  lastRun(7)
+  const whole = GFX_PASS_SHADER_BYTES[0] + GFX_TEXELS[0] + small[0] + secret[0]
+  return toF64(whole) + toF64(GFX_PASS_WRITES[0]) + toF64(GFX_INSTANCES[0]) + toF64(GFX_SOUND_POOL[0])
 }
+
+/** A small function that names a large storage of the program's own. */
+export const ownAt = (i: i32): i32 => own[i]
 
 /** Two commands recorded by element, as a frame that draws twice does. */
 export const record = (v: f64): f64 => {
@@ -142,6 +155,6 @@ export const lendCommands = (): f64 => total(GFX_PASS_COMMANDS)
 
 /** Traps after a write, which the page sees as it does over one memory. */
 export const trap = (i: i32): i32 => {
-  alone[1] = 77
-  return other[i]
+  GFX_PASS_SHADER_BYTES[1] = 77
+  return GFX_TEXELS[i]
 }
