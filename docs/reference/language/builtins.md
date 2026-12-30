@@ -6609,7 +6609,9 @@ or the signal and socket scopes (ABI 6); best-effort names them.
 and emit no call, since the host already holds a module to its imports;
 `--profile wasm` refuses IR built with `--sandbox` for the host. A `.ll`
 built with `--sandbox` and linked on a platform other than Linux refuses to
-run, exit 126.
+run, exit 126. The Android targets (`aarch64-linux-android`,
+`x86_64-linux-android`) refuse the flag, exit 2, since Android confines each
+app itself.
 
 **No byte of a program's IR moves without the flag**: the entry, its
 `@llvm.used` slot and the two declarations are emitted only under

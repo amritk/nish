@@ -365,7 +365,7 @@ Each of these stops with exit status 2, unless it says otherwise.
 - **No NDK.** The message names the directory it looked in:
 
   ```log
-  error: --link --target aarch64-linux-android needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with `sh scripts/fetch-android.sh`; /opt/ndk holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang
+  error: --link --target aarch64-linux-android needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with `sh scripts/fetch-android.sh --accept-licenses`, which accepts Google's licence; /opt/ndk holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang
   ```
 
 - **Shared memory and prefork.** An import of `nish/sync/shm`,

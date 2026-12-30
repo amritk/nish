@@ -1083,8 +1083,9 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   counted as **delegated** and names the shard that proves it, so no shard's
   summary claims checks it did not make. A dealt section works in a directory
   of its own and reads nothing another section writes, since the shard that
-  runs it runs none of the others it used to run beside. The `android`
-  section is a dealt section too, pinned to the shard that has the NDK.
+  runs it runs none of the others it used to run beside.
+  The `android` section is a dealt section too, pinned to the shard that has
+  the NDK.
 
   On a pull request, crypto-bench's timing leaves the shard
   (`--delegate-bench-timing`, honoured on a `pull_request` event only). The

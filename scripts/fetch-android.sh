@@ -111,6 +111,10 @@ unpack() {
 mkdir -p build
 work="$(mktemp -d build/.fetch-android.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
+# dash runs no EXIT trap when a signal ends it, so each signal exits by itself.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 stage="$work/android"
 
 fetch "$ndk_zip" "$ndk_sha256"

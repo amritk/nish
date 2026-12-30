@@ -39,6 +39,15 @@ const LIMIT = 300_000
 /** What a failed run says: how it was killed when it was, else its status and streams. */
 const told = (r) => r.death ?? shown(r)
 
+/** Tools this section lacks: a skip on a contributor's machine, and a failure in CI, which installs them all. */
+const unmet = (text) => {
+  if (process.env.GITHUB_ACTIONS === "true") {
+    check(text, false, "CI installs these, and a skip there would read as a pass nobody ran")
+  } else {
+    skip(text)
+  }
+}
+
 /** The units an Android build leaves out, as `scripts/build.sh` does: they call what Android has no answer to. */
 const LEFT_OUT = ["runtime/runtime-sandbox.c", "runtime/runtime-shm.c"]
 
@@ -127,7 +136,7 @@ const checkRefusals = (dir, env) => {
     [
       "a link with no NDK",
       ["--link", exe],
-      `--link --target ${ARM64} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh\`; ${noNdk} holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang`,
+      `--link --target ${ARM64} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh --accept-licenses\`, which accepts Google's licence; ${noNdk} holds no toolchains/llvm/prebuilt/linux-x86_64/bin/clang`,
       { ANDROID_NDK_HOME: noNdk },
     ],
   ]) {
@@ -147,6 +156,25 @@ const checkRefusals = (dir, env) => {
       shown(r)
     )
   }
+  // A compiler with no package beside it has no directory to have looked for the NDK in.
+  const alone = path.join(dir, "alone")
+  fs.mkdirSync(alone)
+  fs.copyFileSync(NISH, path.join(alone, "nish"))
+  fs.copyFileSync(probe, path.join(alone, "main.ts"))
+  const { ANDROID_NDK_HOME: _, ...unset } = env
+  const lone = spawnSync("./nish", ["main.ts", "--link", exe, "--target", ARM64], {
+    cwd: alone,
+    encoding: "utf8",
+    timeout: LIMIT,
+    env: unset,
+  })
+  check(
+    "android: a link with no NDK and no package says where the package was looked for",
+    lone.status === 2 &&
+      lone.stderr.includes("there is no package root to look for a fetched one in (looked in ") &&
+      !lone.stderr.includes("build/android/ndk"),
+    shown(lone)
+  )
   // A run path comes from the program's package, and the refusal is made before
   // any tool of the NDK runs, so an NDK with an empty compiler shows it.
   const place = path.join(dir, "rpath")
@@ -221,12 +249,14 @@ const checkRefusals = (dir, env) => {
     '#!/bin/sh\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && printf x > "$2"; shift; done\n',
     { mode: 0o755 }
   )
-  const swapped = spawnSync("sh", ["scripts/fetch-android.sh", "--accept-licenses"], {
-    cwd: forged,
-    encoding: "utf8",
-    timeout: LIMIT,
-    env: { ...env, PATH: `${path.join(forged, "bin")}${path.delimiter}${process.env.PATH}` },
-  })
+  const fetchForged = () =>
+    spawnSync("sh", ["scripts/fetch-android.sh", "--accept-licenses"], {
+      cwd: forged,
+      encoding: "utf8",
+      timeout: LIMIT,
+      env: { ...env, PATH: `${path.join(forged, "bin")}${path.delimiter}${process.env.PATH}` },
+    })
+  const swapped = fetchForged()
   check(
     "android: a download whose sha256 is not its pin stops the fetch with nothing installed",
     swapped.status === 1 &&
@@ -234,6 +264,21 @@ const checkRefusals = (dir, env) => {
       fs.readdirSync(path.join(forged, "build")).length === 0,
     shown(swapped)
   )
+  // A curl that signals the script it runs under stands for a fetch stopped part way.
+  for (const [signal, status] of [
+    ["HUP", 129],
+    ["INT", 130],
+    ["TERM", 143],
+  ]) {
+    fs.writeFileSync(path.join(forged, "bin/curl"), `#!/bin/sh\nkill -${signal} "$PPID"\n`)
+    const stopped = fetchForged()
+    const left = fs.readdirSync(path.join(forged, "build"))
+    check(
+      `android: a fetch stopped by SIG${signal} leaves nothing under build/`,
+      stopped.status === status && left.length === 0,
+      `${shown(stopped)}\nleft: ${left.join(" ")}`
+    )
+  }
 }
 
 /**
@@ -432,7 +477,7 @@ const checkPrograms = async (dir, env) => {
 const checkDebuggers = (dir) => {
   const lacks = ["clang", "ld.lld"].filter((tool) => !has(tool))
   if (lacks.length > 0) {
-    skip(`android debuggers: needs ${lacks.join(", ")}`)
+    unmet(`android debuggers: needs ${lacks.join(", ")}`)
     return
   }
   const note = `__attribute__((section(".note.android.ident"), used, aligned(4)))
@@ -475,7 +520,7 @@ static const struct { int name, desc, type; char owner[4]; int abi[4]; } note = 
     check(`android: a file for ${triple} links for the debuggers to read`, cc.status === 0, shown(cc))
     for (const [name, command] of Object.entries(debuggers)) {
       if (!has(name)) {
-        skip(`android debuggers: ${name} is not installed`)
+        unmet(`android debuggers: ${name} is not installed`)
         continue
       }
       const [tool, load, ask] = command(exe, zero)
@@ -528,12 +573,9 @@ const checkAndroid = async () => {
     ...(fs.existsSync(clang) ? [] : ["the NDK"]),
   ]
   if (missing.length > 0) {
-    const text = `android: needs ${missing.join(", ")} (apt install qemu-user; sh scripts/fetch-android.sh --accept-licenses, which accepts Google's licence)`
-    if (env.GITHUB_ACTIONS === "true") {
-      check(text, false, "CI installs these, and a skip there would read as a pass nobody ran")
-    } else {
-      skip(text)
-    }
+    unmet(
+      `android: needs ${missing.join(", ")} (apt install qemu-user; sh scripts/fetch-android.sh --accept-licenses, which accepts Google's licence)`
+    )
     return
   }
   checkPin(ndk)

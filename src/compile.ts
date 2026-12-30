@@ -4202,15 +4202,26 @@ const crossCompiler = (cross: CrossLink): string =>
  * neither is asked for on PATH.
  */
 const androidLink = (target: string): CrossLink => {
-  const named = getenv("ANDROID_NDK_HOME")
-  const place = named === null || named.length === 0 ? `${findPackage().root}/build/android/ndk` : named
+  let place = getenv("ANDROID_NDK_HOME") ?? ""
+  let why = ""
+  if (place.length === 0) {
+    const pkg = findPackage()
+    if (pkg.root.length > 0) {
+      place = `${pkg.root}/build/android/ndk`
+    } else {
+      why = `ANDROID_NDK_HOME is not set, and there is no package root to look for a fetched one in (${pkg.where()})`
+    }
+  }
+  if (why.length === 0) {
+    why = `${place} holds no ${NDK_CLANG}`
+  }
   // Absolute, as every sysroot is: build.sh compiles from inside `runtime/`.
   const ndk = realPath(place)
   if (ndk === null || realPath(`${ndk}/${NDK_CLANG}`) === null) {
     return new CrossLink(
       "",
       "",
-      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh\`; ${place} holds no ${NDK_CLANG}`
+      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh --accept-licenses\`, which accepts Google's licence; ${why}`
     )
   }
   return new CrossLink(target, ndk, "")
