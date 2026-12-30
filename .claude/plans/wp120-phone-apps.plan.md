@@ -133,13 +133,13 @@ One after another, because each edits the build script, the fetch script or the 
 - A phone-only file is linked only for a phone.
 - Cloud sessions have no Mac and no fast emulator. S2 to S4 use CI's jobs for that, a push at a time, and say in the PR which facts come from there.
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/security/README.md`, `tests/nish-cmp/**` (one new file a change), `tests/section-reads.json`, `tests/runner-costs.json`, `tests/shard-costs.json`, `docs/guide/index.md`, `docs/guide/using-nish/standard-library.md`, `docs/wp7-runtime.md`, `tests/runtime-budgets.js`, `docs/wp10-ci.md`, `THIRD_PARTY_NOTICES.md`.
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/security/README.md`, `tests/nish-cmp/**` (one new file a change), `tests/section-reads.json`, `tests/runner-costs.json`, `tests/shard-costs.json`, `docs/guide/index.md`, `docs/guide/using-nish/standard-library.md`, `docs/wp7-runtime.md`, `tests/runtime-budgets.js`, `docs/wp10-ci.md`, `scripts/section-reads.mjs`, `scripts/shard-costs.mjs`, `THIRD_PARTY_NOTICES.md`.
 
 **Generated, rebuilt by any stage and never edited by hand:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `examples/break-web/help.ts`, `demos/**`, `std/gpu/sys.ts`.
 
 ## WP120 S1 — Nish programs build for Android
 
-**Owns:** `src/codegen/target.ts`, `src/codegen/c-abi.ts`, `src/capabilities/{capabilities,c-symbols}.ts`, `src/driver/{compilation,run-cache}.ts`, `src/compile.ts`, `src/diagnostics/codes.ts`, `scripts/build.sh`, `scripts/fetch-android.sh` (new), `runtime/{runtime,runtime-os,runtime-shm,runtime-sandbox,runtime-uring}.c`, `std/host/save-place.ts`, `docs/LANGUAGE.md`, `docs/guide/using-nish/cross-compiling.md`, `docs/guide/using-nish/cli.md`, `runtime/nish.d.ts`, `std/credential.ts`, `.github/workflows/ci.yml`, `docs/security/{supply-chain,runtime,sandbox,credential}.md`, `tests/cases/ffi_*_android.*` (new), `tests/link/android_*/**` (new), `tests/suite/{android,link,sections,harness}.js`, `tests/run.js`, `tests/runtime/range-test.c`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`
+**Owns:** `src/codegen/target.ts`, `src/codegen/c-abi.ts`, `src/capabilities/{capabilities,c-symbols}.ts`, `src/driver/{compilation,run-cache}.ts`, `src/compile.ts`, `src/diagnostics/codes.ts`, `scripts/build.sh`, `scripts/fetch-android.sh` (new), `runtime/{runtime,runtime-os,runtime-shm,runtime-sandbox,runtime-uring}.c`, `runtime/nish.h`, `std/host/save-place.ts`, `docs/LANGUAGE.md`, `docs/guide/using-nish/cross-compiling.md`, `docs/guide/using-nish/cli.md`, `runtime/nish.d.ts`, `std/credential.ts`, `.github/workflows/ci.yml`, `docs/security/{supply-chain,runtime,sandbox,credential}.md`, `tests/cases/ffi_*_android.*` (new), `tests/link/android_*/**` (new), `tests/suite/{android,link,sections,harness}.js`, `tests/run.js`, `tests/runtime/range-test.c`, `scripts/ci-scope.mjs`, `tests/suite/ci.js`
 
 **Starts** at once.
 
