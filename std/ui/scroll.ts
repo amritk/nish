@@ -34,7 +34,8 @@
  *
  * **A finger that lets go while it moves leaves the view gliding**, as a page on the web
  * does on a phone, until friction or an end stops it. A finger that lands on the view stops
- * it and clicks nothing. When that finger flicks on the same way, the two speeds add up. A
+ * it and clicks nothing, unless it then drags a node with `onPointerMove`, which gets it as
+ * a press. When that finger flicks on the same way, the two speeds add up. A
  * press, the wheel, a key or a write of another value to the signal also ends a glide.
  *
  * **What it cannot use goes on.** At its end, a view gives the wheel, the finger and the key
@@ -195,9 +196,12 @@ class Axis {
     }
   }
 
-  /** Goes a part of the glide, from its start. An end stops it, and so does another write. */
+  /**
+   * Goes a part of the glide, from its start. An end stops it, and so does another write. A
+   * view that lost its size stays where it is, as `settle` leaves it.
+   */
   coast(part: f64): boolean {
-    if (this.run === 0 || this.at.peek() !== this.put) {
+    if (this.run === 0 || !(this.room > 0) || this.at.peek() !== this.put) {
       this.run = 0
       return false
     }

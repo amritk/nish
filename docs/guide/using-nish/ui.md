@@ -687,7 +687,8 @@ where the pointer is on it, while `app.onEvent` is given pixels of the window.
 - **A finger is the left button until it drags.** A tap clicks. Once the finger has moved
   8 pixels, the nearest `onDrag` that does not pass takes it, and the press ends without a
   click. A node with `onPointerMove` keeps the finger instead, as a slider does. Only the
-  first finger down counts, and a mouse never fires `onDrag`.
+  first finger down counts, and a mouse never fires `onDrag`. On a page, a finger that lands,
+  moves and lifts between two frames clicks where it lifted.
 - **The left button holds the node it went down on.** Moves and the release go to that node
   until the button comes up, so a slider can be dragged from outside its box. A node with
   `onPointerDown`, `onPointerUp` or `onPointerMove` holds it as one with `onClick` does,
@@ -771,7 +772,8 @@ you give it a `width`; then the view scrolls sideways too.
   Page Down, Home and End.
 - **A flick glides on**, as on the web, until friction or an end stops it, and then the
   program sleeps again. A second flick the same way adds its speed to the first. A finger
-  that lands on the view stops it and clicks nothing. The wheel, a key, a press or a write of
+  that lands on the view stops it and clicks nothing, unless it then drags a node with
+  `onPointerMove`. The wheel, a key, a press or a write of
   another value to `x` or `y` stops it too.
 - **From code**, write `scroll.x` and `scroll.y`, or call `scroll.by(dx, dy)`, which answers
   whether anything moved. `scroll.show(left, top, width, height)` scrolls no further than it

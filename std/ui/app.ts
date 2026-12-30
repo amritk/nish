@@ -157,6 +157,17 @@ const hasFinger = (read: GfxInput): boolean => {
   return false
 }
 
+// The next press of the left button in a frame's events, or how many events there are.
+const nextPress = (events: TermEvent[], from: i32): i32 => {
+  for (let i = from; i >= 0 && i < toI32(events.length); i += 1) {
+    const e = events[i]
+    if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {
+      return i
+    }
+  }
+  return toI32(events.length)
+}
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
@@ -323,8 +334,10 @@ export class UiApp {
   // read. Those that were down before go first: one that lifted makes way for one that landed.
   private touches(read: GfxInput): void {
     const { input } = this
+    const { events } = read.step
     const across = this.stretchX()
     const down = this.stretchY()
+    let press = toI32(0)
     for (let turn = toI32(0); turn < 2; turn += 1) {
       for (let i = toI32(0); i < GFX_TOUCHES; i += 1) {
         const t = read.touch(i)
@@ -333,13 +346,24 @@ export class UiApp {
         }
         const x = windowToPicture(t.x, across)
         const y = windowToPicture(t.y, down)
+        let isMoved = !t.pressed
         if (t.pressed) {
-          input.touch(t.id, x, y, ACTION_PRESS, t.changedAt)
+          // A finger has its last place only. Where it landed is in the press that a native
+          // window sends with it. A page sends none, so there it landed where it is.
+          press = nextPress(events, press)
+          if (press >= 0 && press < toI32(events.length)) {
+            const { px, py } = events[press]
+            press += 1
+            isMoved = px !== t.x || py !== t.y
+            input.touch(t.id, windowToPicture(px, across), windowToPicture(py, down), ACTION_PRESS, t.downAt)
+          } else {
+            input.touch(t.id, x, y, ACTION_PRESS, t.changedAt)
+          }
         }
         // A finger that lifted has moved up to an earlier moment, which is not known.
         if (t.released) {
           input.touch(t.id, x, y, ACTION_RELEASE, t.changedAt)
-        } else if (!t.pressed) {
+        } else if (isMoved) {
           input.touch(t.id, x, y, ACTION_MOVE, t.changedAt)
         }
       }

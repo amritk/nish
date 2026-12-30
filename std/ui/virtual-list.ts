@@ -49,7 +49,8 @@
  *
  * **The focus.** When a row with the focus scrolls so far out that it is given another item,
  * the focus goes to the view of the list, where the keys go on scrolling. Tab goes through the
- * items in their order and scrolls to them.
+ * items in their order and scrolls to them. A frame may lay out the list more than once, and a
+ * row that another item had in between loses the focus or its press, though it ends as it was.
  *
  * The view scrolls as in `nish/ui/scroll`, which also says what size it needs.
  */
@@ -530,7 +531,8 @@ export const virtualList = (ui: Ui, count: Signal<i32>, rowHeight: i32, build: B
  * Makes a list whose rows are as high as what is in them. The first item in view stays where
  * it is while rows are measured, and a list at its end stays at its end. It shows the first
  * 16,777,216 items in at most 4,096 rows, and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
- * the furthest one that was in view, rounded up to a power of two.
+ * the furthest one that was in view, rounded up to a power of two. The height of a row must
+ * not follow `scroll.y`: such a list never settles, and asks for a frame for ever.
  *
  * @param ui - the tree the list is for.
  * @param count - how many items there are, as for `virtualList`.

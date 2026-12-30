@@ -1388,9 +1388,11 @@ keeps, so each is held to a range before it is used. The checks are in
 | --- | --- | --- |
 | An offset is between 0 and the end of the child, NaN is 0, and a signal written out of range is put right by the next frame in which the view has room | `Axis.near`, `settle` (`std/ui/scroll.ts`) | "one that is no number becomes the start" and "one past the end becomes the end" (`ui_scroll_view`) |
 | A wheel of NaN moves nothing, and a finger at NaN leaves the view in range | `Axis.canGo`, `Axis.near` | "a wheel that is no number does nothing" (`ui_scroll_view`) and "one that is nowhere leaves the view in range" (`ui_scroll_touch`) |
-| A finger is taken to go at most 8 pixels a millisecond, and one that lifts at NaN has no speed | `capped` (`std/ui/events.ts`) | "a finger is never faster than a finger" and "and one that lifts nowhere leaves no glide" (`ui_scroll_touch`) |
+| A finger is taken to go at most 8 pixels a millisecond | `capped` (`std/ui/events.ts`) | "a finger is never faster than a finger" (`ui_scroll_touch`) |
+| A finger that lifts at NaN leaves no glide | `Axis.canGo` (`std/ui/scroll.ts`) | "and one that lifts nowhere leaves no glide" (`ui_scroll_touch`) |
 | A glide lasts a time that its first speed decides, and the loop sleeps again after it | `glide` (`std/ui/scroll.ts`) | "0.5 pixels a millisecond: 333 ms, 58 pixels" (`ui_scroll_touch`) |
 | A tap clicks, and a finger that scrolls does not click what it landed on | `Input.pull` (`std/ui/events.ts`) | "and then it does not click" (`ui_scroll_touch`) |
+| On a native window, a finger that lands, moves and lifts within one frame does not click where it lifted. On a page it still does: only its last place is known there | `UiApp.touches` (`std/ui/app.ts`) | "a flick within a frame clicks nothing" (`ui_scroll_touch`) |
 | What a view cuts off is not found under the pointer | `Input.hit` | "and not where the view cuts it off" (`ui_scroll_view`) |
 | A list has at most 4,096 rows, whatever the size of the view, the height of a row or the count | `VirtualList.need` (`std/ui/virtual-list.ts`) | "no view has more than 4096 rows" (`ui_scroll_list`) |
 | A measured row counts as at least 1 high. Otherwise items with no height would let the list go through all of them in one frame | `VirtualList.measure` | "rows with no height count as 1 high" (`ui_scroll_measured`) |
