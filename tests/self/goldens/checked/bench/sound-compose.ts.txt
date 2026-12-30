@@ -26,6 +26,7 @@ const FILLS: f64 = 0.5
 const CLIMB: f64 = 0.3
 const OCTAVE: i32 = 7
 const CHORD_STEPS: readonly i32[] = [7, 9, 11, 14, 4]
+const EARLY: f64 = 0.499
 const ENDLESS: string = "endless"
 struct Dice (class) size=4 align=4
   field state: u32 index=0 offset=0
@@ -94,6 +95,7 @@ struct Composer (class) size=104 align=8 exported
   method write -> @nish.Composer.write
   method change -> @nish.Composer.change
   method begin -> @nish.Composer.begin
+  method weight -> @nish.Composer.weight
   method after -> @nish.Composer.after
   method plays -> @nish.Composer.plays
   method busy -> @nish.Composer.busy
@@ -365,7 +367,7 @@ function Score.constructor(this: Score, beats: i32): void -> @nish.Score.constru
   callee +5:17 new Bar -> @nish.Bar.constructor
   callee +6:18 new Bar -> @nish.Bar.constructor
 function Composer.constructor(this: Composer, band: Band, mood: Mood, key: i32, seed: i32, beats: i32): void -> @nish.Composer.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: band beats key mood seed
   calls: nish.Dice.constructor nish.Tune.constructor nish.beatsOf nish.pitchClass nish.recipeOf nish.sizeOf nish_alloc_struct
   pointer this: size=104 writesThrough=true captured=false
@@ -374,7 +376,6 @@ function Composer.constructor(this: Composer, band: Band, mood: Mood, key: i32, 
   callee +0:16 pitchClass -> @nish.pitchClass
   callee +1:18 beatsOf -> @nish.beatsOf
   callee +2:17 sizeOf -> @nish.sizeOf
-  callee +2:24 beatsOf -> @nish.beatsOf
   callee +3:17 new Dice -> @nish.Dice.constructor
   callee +6:7 recipeOf -> @nish.recipeOf
   callee +7:7 recipeOf -> @nish.recipeOf
@@ -474,27 +475,33 @@ function Composer.begin(this: Composer): void -> @nish.Composer.begin [exported 
   callee +0:18 Dice.below -> @nish.Dice.below
   callee +2:7 Tune.draw -> @nish.Tune.draw
   callee +3:7 Tune.draw -> @nish.Tune.draw
+function Composer.weight(this: Composer, from: i32, to: i32): f64 -> @nish.Composer.weight [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.amount nish.follows nish.rest nish.small
+  pointer this: size=104 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 below: integer<0, 1023> (const)
+  callee +0:19 small -> @nish.small
+  local +1:11 above: integer<0, 1023> (const)
+  callee +1:19 small -> @nish.small
+  callee +2:12 amount -> @nish.amount
+  callee +2:44 follows -> @nish.follows
+  callee +2:52 rest -> @nish.rest
 function Composer.after(this: Composer, chord: i32): i32 -> @nish.Composer.after [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Dice.roll
   escaping: chord
-  calls: nish.Dice.roll nish.amount nish.follows nish.rest nish.small
-  pointer this: size=104 writesThrough=false captured=false
+  calls: nish.Composer.weight nish.Dice.roll
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Composer.weight#0 nish.Composer.weight#0
   stackSites=0 stackLocals=0
-  local +0:11 likes: f64[] (const)
-  local +1:11 from: integer<0, 1023> (const)
-  callee +1:18 small -> @nish.small
-  local +2:9 total: f64 (let)
-  local +3:14 to: i32 (let)
-  callee +4:16 amount -> @nish.amount
-  callee +4:36 follows -> @nish.follows
-  callee +4:44 rest -> @nish.rest
-  local +6:9 left: f64 (let)
-  callee +6:21 Dice.roll -> @nish.Dice.roll
-  local +7:14 to: i32 (let)
-  callee +8:15 amount -> @nish.amount
-  callee +8:35 follows -> @nish.follows
-  callee +8:43 rest -> @nish.rest
+  local +0:9 total: f64 (let)
+  local +1:14 to: i32 (let)
+  callee +2:16 Composer.weight -> @nish.Composer.weight
+  local +4:9 left: f64 (let)
+  callee +4:21 Dice.roll -> @nish.Dice.roll
+  local +5:14 to: i32 (let)
+  callee +6:15 Composer.weight -> @nish.Composer.weight
 function Composer.plays(this: Composer, player: i32): boolean -> @nish.Composer.plays [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: player
@@ -583,7 +590,7 @@ function Composer.place(this: Composer, bar: Bar, slot: i32, note: i32, lift: i3
   callee +12:7 Bar.add -> @nish.Bar.add
   callee +12:38 Composer.level -> @nish.Composer.level
 function Composer.writeBass(this: Composer, bar: Bar, chord: i32): void -> @nish.Composer.writeBass [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.open
   escaping: chord
   calls: nish.Composer.lift nish.Composer.note nish.Composer.place nish.Composer.plays nish.Composer.strokes nish.entry nish.open nish.small nish.strikes
@@ -599,18 +606,18 @@ function Composer.writeBass(this: Composer, bar: Bar, chord: i32): void -> @nish
   local +4:11 lift: integer<0, 1023> (const)
   callee +4:18 Composer.lift -> @nish.Composer.lift
   callee +5:5 open -> @nish.open
-  local +6:14 i: i32 (let)
-  callee +6:38 Composer.plays -> @nish.Composer.plays
-  local +7:13 slot: integer<0, 1023> (const)
-  callee +7:20 small -> @nish.small
-  local +8:13 above: integer<0, 1023> (const)
-  callee +8:21 small -> @nish.small
-  callee +8:27 entry -> @nish.entry
-  callee +9:11 strikes -> @nish.strikes
-  callee +10:9 Composer.place -> @nish.Composer.place
-  callee +10:31 Composer.note -> @nish.Composer.note
+  callee +6:10 Composer.plays -> @nish.Composer.plays
+  local +9:14 i: i32 (let)
+  local +10:13 slot: integer<0, 1023> (const)
+  callee +10:20 small -> @nish.small
+  local +11:13 above: integer<0, 1023> (const)
+  callee +11:21 small -> @nish.small
+  callee +11:27 entry -> @nish.entry
+  callee +12:11 strikes -> @nish.strikes
+  callee +13:9 Composer.place -> @nish.Composer.place
+  callee +13:31 Composer.note -> @nish.Composer.note
 function Composer.writePads(this: Composer, bar: Bar, chord: i32): void -> @nish.Composer.writePads [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.open
   escaping: chord
   calls: nish.Composer.lift nish.Composer.note nish.Composer.place nish.Composer.plays nish.Composer.strokes nish.open nish.small nish.strikes
@@ -624,18 +631,18 @@ function Composer.writePads(this: Composer, bar: Bar, chord: i32): void -> @nish
   local +3:11 count: integer<0, 1023> (const)
   callee +3:19 Composer.strokes -> @nish.Composer.strokes
   callee +4:5 open -> @nish.open
-  local +5:14 i: i32 (let)
-  callee +5:38 Composer.plays -> @nish.Composer.plays
-  local +6:13 slot: integer<0, 1023> (const)
-  callee +6:20 small -> @nish.small
-  callee +7:11 strikes -> @nish.strikes
-  local +9:18 above: i32 (let)
-  local +10:17 step: i32 (const)
-  callee +11:11 Composer.place -> @nish.Composer.place
-  callee +11:33 Composer.note -> @nish.Composer.note
-  callee +11:50 Composer.lift -> @nish.Composer.lift
+  callee +5:10 Composer.plays -> @nish.Composer.plays
+  local +8:14 i: i32 (let)
+  local +9:13 slot: integer<0, 1023> (const)
+  callee +9:20 small -> @nish.small
+  callee +10:11 strikes -> @nish.strikes
+  local +12:18 above: i32 (let)
+  local +13:17 step: i32 (const)
+  callee +14:11 Composer.place -> @nish.Composer.place
+  callee +14:33 Composer.note -> @nish.Composer.note
+  callee +14:50 Composer.lift -> @nish.Composer.lift
 function Composer.writePulse(this: Composer, bar: Bar, chord: i32): void -> @nish.Composer.writePulse [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.open
   escaping: chord
   calls: nish.Composer.lift nish.Composer.note nish.Composer.place nish.Composer.plays nish.Composer.strokes nish.chordStep nish.open nish.rest nish.small nish.strikes
@@ -653,16 +660,16 @@ function Composer.writePulse(this: Composer, bar: Bar, chord: i32): void -> @nis
   local +5:9 turn: integer<0, 1023> (let)
   local +6:11 next: i32 (const)
   callee +7:5 open -> @nish.open
-  local +8:14 i: i32 (let)
-  callee +8:38 Composer.plays -> @nish.Composer.plays
-  local +9:13 slot: integer<0, 1023> (const)
-  callee +9:20 small -> @nish.small
-  callee +10:11 strikes -> @nish.strikes
-  local +11:15 above: integer<0, 1023> (const)
-  callee +11:23 chordStep -> @nish.chordStep
-  callee +12:9 Composer.place -> @nish.Composer.place
-  callee +12:31 Composer.note -> @nish.Composer.note
-  callee +13:16 rest -> @nish.rest
+  callee +8:10 Composer.plays -> @nish.Composer.plays
+  local +11:14 i: i32 (let)
+  local +12:13 slot: integer<0, 1023> (const)
+  callee +12:20 small -> @nish.small
+  callee +13:11 strikes -> @nish.strikes
+  local +14:15 above: integer<0, 1023> (const)
+  callee +14:23 chordStep -> @nish.chordStep
+  callee +15:9 Composer.place -> @nish.Composer.place
+  callee +15:31 Composer.note -> @nish.Composer.note
+  callee +16:16 rest -> @nish.rest
 function Composer.writeTune(this: Composer, bar: Bar, chord: i32, at: i32): void -> @nish.Composer.writeTune [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.open
@@ -700,7 +707,7 @@ function Composer.writeTune(this: Composer, bar: Bar, chord: i32, at: i32): void
   callee +16:45 Composer.note -> @nish.Composer.note
   callee +20:7 Bar.add -> @nish.Bar.add
 function Composer.writeDrums(this: Composer, bar: Bar, at: i32): void -> @nish.Composer.writeDrums [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Bar.clear
   calls: nish.Bar.clear nish.Composer.hit nish.Composer.plays nish.Composer.strokes nish.___std_sound_compose$.held nish.small nish.strikes
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.Composer.strokes#0 nish.Composer.plays#0 nish.Composer.hit#0 nish.Composer.hit#0 nish.Composer.hit#0 nish.Composer.hit#0 nish.Composer.hit#0
@@ -715,17 +722,17 @@ function Composer.writeDrums(this: Composer, bar: Bar, at: i32): void -> @nish.C
   local +3:11 wild: boolean (const)
   local +4:11 fill: i32 (const)
   callee +6:5 Bar.clear -> @nish.Bar.clear
-  local +7:14 i: i32 (let)
-  callee +7:38 Composer.plays -> @nish.Composer.plays
-  local +8:13 slot: integer<0, 1023> (const)
-  callee +8:20 small -> @nish.small
-  callee +10:9 Composer.hit -> @nish.Composer.hit
-  callee +12:11 strikes -> @nish.strikes
+  callee +7:10 Composer.plays -> @nish.Composer.plays
+  local +10:14 i: i32 (let)
+  local +11:13 slot: integer<0, 1023> (const)
+  callee +11:20 small -> @nish.small
   callee +13:9 Composer.hit -> @nish.Composer.hit
+  callee +15:11 strikes -> @nish.strikes
   callee +16:9 Composer.hit -> @nish.Composer.hit
   callee +19:9 Composer.hit -> @nish.Composer.hit
-  callee +20:18 strikes -> @nish.strikes
-  callee +21:9 Composer.hit -> @nish.Composer.hit
+  callee +22:9 Composer.hit -> @nish.Composer.hit
+  callee +23:18 strikes -> @nish.strikes
+  callee +24:9 Composer.hit -> @nish.Composer.hit
 function Composer.hit(this: Composer, bar: Bar, slot: i32, drum: Drum): void -> @nish.Composer.hit [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Bar.add
