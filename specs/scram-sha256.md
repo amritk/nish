@@ -45,8 +45,6 @@ from a command that `spec check --run-sources` runs:
   literal, so the printed text never equals a hex or byte-array Expected.
 - S4, the refusal this profile adds in {{refused-count}}.
 
-S1 and S4 label the iteration count `i`, the name RFC 5802 gives it.
-
 The arguments are the exchange's: the password 'pencil', the salt the server
 sends as `s=W22ZaJ0SNY7soEsUEjb6gQ==` (the 16 bytes `[5b 6d 99 68 9d 12 35 8e
 ec a0 4b 14 12 36 fa 81]`), the iteration count 4096, and the AuthMessage
