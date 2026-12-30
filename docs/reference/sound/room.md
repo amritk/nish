@@ -144,7 +144,7 @@ class Echoes
 | `clearWall(wall: i32): void` | Take a wall away. |
 | `feed(seat: i32, line: readonly f32[], first: i32, frames: i32): void` | Keep a block of a voice, a little softer at the top, as a surface gives it back. |
 | `hear(x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64, surface: f64): void` | Start a block, and say where the listener is. |
-| `keep(seat: i32, voice: i32, age: i32, loud: f64): boolean` | Say that a voice still plays in this block. |
+| `keep(seat: i32, voice: i32, age: i32, loud: f64, bus: i32): boolean` | Say that a voice still plays in this block. |
 | `setGround(height: f64): void` | Say how high the ground is. |
 | `setWall(wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean` | Name a wall: a flat surface with no edges, through a place. |
 | `sit(voice: i32, age: i32, loud: f64, late: boolean, bus: i32): i32` | Give a voice a seat, if it is loud enough for one. Eight voices have one at a time, and at most two are made to give theirs up in a block. A voice that starts takes the seat of one as loud as itself that has played for longer. One that is under way has to be a quarter louder, so that two do not take a seat from each other in turn, and leaves the last echoes of a voice that has ended alone. |

@@ -127,7 +127,7 @@ const report = (name: string, from: f64): void => {
   console.log(`${name}: ${nanos / (toF64(TIMED_BLOCKS) * toF64(FRAMES))}`)
 }
 
-/** Print what a frame of one scene costs. With `changing`, the room is another one every ten blocks. */
+/** Print what a frame of one scene costs. With `changing`, the room is on its way to another in every block. */
 const timeScene = (name: string, room: Room, placed: i32, notes: i32, walls: i32, changing: boolean): f64 => {
   const scene = new Scene(room, placed, notes, walls)
   let total: f64 = 0.0
@@ -137,7 +137,7 @@ const timeScene = (name: string, room: Room, placed: i32, notes: i32, walls: i32
       from = toF64(monotonicNanos())
     }
     if (changing && turn % 10 === 0) {
-      scene.enter(roomOf(turn / 10), 0.02)
+      scene.enter(roomOf(turn / 10), toF64(10 * FRAMES) / toF64(RATE))
     }
     scene.play(turn)
     total += scene.check()

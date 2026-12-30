@@ -10246,7 +10246,7 @@ The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, Node
 v22.24.0, 10 interleaved rounds after one that was thrown away. The native and
 the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
 medians of the same code. The bench code is the squash commit on `main` that
-adds this section, on top of `main` at `b7bcd3561`. Both modules are linked by
+adds this section, on top of `main` at `a9dfd8d67`. Both modules are linked by
 `scripts/build.sh` with `--profile wasi --opt speed`.
 
 Nanoseconds a frame, the median and then the least and the most. A frame lasts
@@ -10254,59 +10254,61 @@ Nanoseconds a frame, the median and then the least and the most. A frame lasts
 
 | what plays | native | wasm | simd128 | native A-vs-A | wasm A-vs-A | % of the core: native | wasm | simd128 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| the reverb alone | 13.57 (13.50 to 14.81) | 31.04 (26.36 to 33.61) | 23.98 (21.28 to 35.60) | 2.8 % | 2.4 % | 0.07 | 0.15 | 0.12 |
-| 64 moving, no room | 364 (359 to 391) | 1773 (1743 to 1859) | 598 (590 to 630) | 0.1 % | 0.8 % | 1.75 | 8.51 | 2.87 |
-| 64 moving, a hall and the ground | 417 (409 to 431) | 1895 (1880 to 1934) | 670 (652 to 691) | 0.7 % | 0.7 % | 2.00 | 9.09 | 3.21 |
-| 64 moving, a hall and five walls | 448 (443 to 483) | 2024 (1995 to 2108) | 733 (712 to 775) | 1.1 % | 0.2 % | 2.15 | 9.71 | 3.52 |
-| 64 moving, rooms that change | 472 (465 to 534) | 2063 (2027 to 2162) | 747 (738 to 775) | 1.1 % | 0.2 % | 2.27 | 9.90 | 3.59 |
-| 48 moving and 16 notes, no room | 360 (352 to 382) | 1508 (1490 to 1667) | 586 (574 to 613) | 0.5 % | 0.8 % | 1.73 | 7.24 | 2.81 |
-| 48 moving and 16 notes, five walls | 445 (439 to 466) | 1765 (1740 to 1899) | 705 (691 to 727) | 0.6 % | 1.3 % | 2.14 | 8.47 | 3.38 |
+| the reverb alone | 13.51 (13.47 to 13.78) | 32.88 (26.08 to 41.31) | 22.74 (21.18 to 36.33) | 1.6 % | 5.9 % | 0.06 | 0.16 | 0.11 |
+| 64 moving, no room | 364 (359 to 367) | 1763 (1744 to 1806) | 603 (588 to 652) | 0.2 % | 0.2 % | 1.75 | 8.46 | 2.89 |
+| 64 moving, a hall and the ground | 413 (408 to 429) | 1886 (1863 to 1931) | 668 (655 to 701) | 0.5 % | 0.0 % | 1.98 | 9.05 | 3.20 |
+| 64 moving, a hall and five walls | 446 (443 to 459) | 2014 (1996 to 2080) | 723 (706 to 747) | 0.2 % | 1.3 % | 2.14 | 9.67 | 3.47 |
+| 64 moving, rooms that change | 468 (464 to 485) | 2045 (2021 to 2121) | 745 (736 to 773) | 0.5 % | 0.8 % | 2.24 | 9.82 | 3.58 |
+| 48 moving and 16 notes, no room | 356 (351 to 370) | 1516 (1489 to 1542) | 581 (573 to 597) | 0.4 % | 0.2 % | 1.71 | 7.28 | 2.79 |
+| 48 moving and 16 notes, five walls | 443 (436 to 449) | 1761 (1735 to 1816) | 705 (692 to 726) | 0.4 % | 1.0 % | 2.13 | 8.45 | 3.39 |
 
 Every voice is placed, heard through the two ears and going round the listener,
 except the notes. The eight loudest have echoes. "Rooms that change" has five
-walls and is always between two rooms, which is the dearest a room gets. "The
-reverb alone" has no voices.
+walls and is between two rooms in every block, which is the dearest a room gets.
+"The reverb alone" has no voices.
 
 The budget of the plan is 0.6 % of one 3 GHz core for the reverb and the echoes
 together, which is 375 cycles a frame. The clock of this machine is not fixed,
-and it ran between 3.0 and 3.4 GHz here. So the native program was timed again
-beside a loop of known length that measures the clock, in 15 more rounds. "What
-the room adds" is a row less the row without a room, taken in each round:
+and it ran between 3.1 and 3.4 GHz here. So the native program was timed again
+beside a loop of known length that measures the clock, in 15 more interleaved
+rounds of it and a byte-identical copy. "What the room adds" is a row less the
+row without a room, taken in each round:
 
-| what plays | cycles a frame | what the room adds | % of a core at 3 GHz, added |
-| --- | ---: | ---: | ---: |
-| 64 moving, no room | 1,199 (1,166 to 1,320) | | |
-| 64 moving, a hall and the ground | 1,362 (1,326 to 1,454) | 169 (85 to 230) | 0.27 |
-| 64 moving, a hall and five walls | 1,483 (1,447 to 1,508) | 284 (127 to 325) | 0.45 |
-| 64 moving, rooms that change | 1,565 (1,522 to 1,586) | 353 (255 to 420) | 0.57 |
-| 48 moving and 16 notes, no room | 1,185 (1,136 to 1,228) | | |
-| 48 moving and 16 notes, five walls | 1,470 (1,427 to 2,093) | 286 (235 to 904) | 0.46 |
+| what plays | cycles a frame | A-vs-A | what the room adds | the same, by the copy | % of a core at 3 GHz, added |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the reverb alone | 46 (45 to 51) | 0.0 % | | | |
+| 64 moving, no room | 1,198 (1,167 to 1,228) | 0.1 % | | | |
+| 64 moving, a hall and the ground | 1,366 (1,329 to 1,402) | 0.5 % | 170 (133 to 207) | 164 (5 to 189) | 0.27 |
+| 64 moving, a hall and five walls | 1,474 (1,440 to 1,544) | 0.6 % | 279 (244 to 330) | 286 (175 to 329) | 0.45 |
+| 64 moving, rooms that change | 1,550 (1,509 to 1,650) | 0.3 % | 351 (320 to 435) | 359 (215 to 413) | 0.56 |
+| 48 moving and 16 notes, no room | 1,172 (1,160 to 1,244) | 0.1 % | | | |
+| 48 moving and 16 notes, five walls | 1,462 (1,434 to 1,627) | 0.2 % | 288 (197 to 424) | 286 (249 to 323) | 0.46 |
 
-**The median of every row is inside the budget, and a room that is changing is
-inside it by 6 %**, with single rounds that go over. Two earlier runs of the
-same program on this machine put that row at 348 and 404 cycles, so read it as at
-the budget and not as well under it. A room that stays as it is has more to
-spare.
+**A room that stays as it is meets the budget. A room that is changing is at it**:
+its median is 4 to 6 % under, and single rounds go over. A second run of the
+same two programs put that row at 359 and 351 cycles. Before that, a cheaper
+form of the row, in which two blocks of ten had settled, read 348, 353 and once
+404, which is over the 375.
 
 The other budget is 3 % of a 3 GHz core, 1,875 cycles, for 64 voices with the
-room and a full song. The dearest row takes 1,565. There is no song in it, only
+room and a full song. The dearest row takes 1,550. There is no song in it, only
 16 notes in place of 16 voices in the last two rows, so WP112 S8 has to measure
 that budget again.
 
 A page with SIMD is to stay under 5 % and takes at most 3.6 % of this core. A
-page without SIMD has no budget and takes 9.9 %.
+page without SIMD has no budget and takes 9.8 %.
 
 What the room adds to a linked program, built on the same machine and by the
 commands in [WP112 S3](#wp112-s3-what-the-voices-of-nishsoundmixer-cost). These
-programs are not in the repository. "Before" is `main` at `b7bcd3561`:
+programs are not in the repository. "Before" is `main` at `a9dfd8d67`:
 
 | program | native, `--profile speed`, bytes: before | after | native, `--profile size`, bytes: before | after | wasm, `--profile wasm-host`, bytes: before | after |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | no sound | 19,336 | 19,336 | 18,776 | 18,776 | 1,325 | 1,325 |
-| one placed sound | 51,688 | 76,792 | 45,432 | 61,912 | 27,271 | 43,307 |
-| one placed sound in a hall | | 76,808 | | 61,928 | | 43,418 |
-| every method that S3 had | 57,056 | 81,104 | 49,904 | 65,760 | 31,568 | 47,593 |
-| every method | | 81,344 | | 66,000 | | 48,250 |
+| one placed sound | 51,688 | 76,808 | 45,432 | 61,944 | 27,271 | 43,321 |
+| one placed sound in a hall | | 76,824 | | 61,960 | | 43,432 |
+| every method that S3 had | 57,056 | 81,120 | 49,904 | 65,792 | 31,568 | 47,607 |
+| every method | | 81,360 | | 66,032 | | 48,264 |
 
 These are file sizes, which are exact and have no band. The three files without
 sound are byte for byte the same before and after. A program that uses the mixer

@@ -541,11 +541,12 @@ out of a tunnel while a shot still rings in it. What was already in the air then
 dies away as the new room has it: quickly in the open, and within the change
 itself when you go to `Room.None`.
 
-The first **echo** tells a listener how near the walls are. In a room, the eight
-loudest sounds with a place each give one off the ground, which `setGround` puts
-at a height. Name up to five walls with `setWall`, by a place on the wall and the
-way it faces, and they give one off each wall as well. Your game knows its walls,
-so keep naming the nearest ones as the player goes about:
+The first **echo** tells a listener how near the walls are. In a room, up to
+eight sounds with a place each give one off the ground, which `setGround` puts
+at a height. The loudest of those that start have them first. A sound that grows
+louder later may go without. Name up to five walls with `setWall`, by a place on
+the wall and the way it faces, and they give one off each wall as well. Your
+game knows its walls, so keep naming the nearest ones as the player goes about:
 
 <!-- nish:ok -->
 ```ts
@@ -590,10 +591,12 @@ nowhere: silence
 in a tunnel: it still rings
 ```
 
-Two surfaces give no echo of a sound: one that is between it and the listener,
-and one so far off that its echo would come more than a third of a second after
-the sound, which is some 114 metres further to go. A wall has no edges, so clear
-one with `clearWall` when the player has gone past its end.
+A surface gives no echo of a sound when it is between it and the listener, or
+when either of them is right on it, so put the ears and a footstep a little
+above the ground. Nor does one so far off that its echo would come more than a
+third of a second after the sound, which is some 114 metres further to go. A
+wall has no edges, so clear one with `clearWall` when the player has gone past
+its end.
 
 Notes and music are not in the room. `setSend(voice, 0.3)` puts one there, and
 for a sound with a place it says how much more or less of it the room hears.
@@ -745,7 +748,7 @@ processor running near 2.9 GHz, with every voice moving:
 | 64 of 256 placed | 2.1 % | 3.4 % | 9.5 % |
 | 64, on speakers | 0.7 % | 1.0 % | 2.2 % |
 
-A room with five walls named adds about 0.4 % of a core to a program and 0.7 % to
+A room with five walls named adds about 0.4 % of a core to a program and 0.6 % to
 a page with SIMD, with 64 sounds playing.
 
 The modules for the pages were linked by `scripts/build.sh` with `--opt speed`.

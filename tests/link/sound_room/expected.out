@@ -47,7 +47,7 @@ PASS  and then comes
 PASS  a tail is over with its room
 PASS  and leaves silence
 PASS  a room that comes back has nothing of what sounded in it before
-PASS  a tail is no louder in a longer room than it was
+PASS  a tail is less than half as loud in a longer room as it was
 PASS  and what was in the smaller one ends softly
 PASS  the ground: the echo is as late as its way is longer
 PASS  and on the side it comes from
@@ -81,6 +81,9 @@ PASS  so does the eighth
 PASS  a ninth that is quieter does not
 PASS  one that is louder takes a place
 PASS  and so does one that is as loud and starts
+PASS  eight that come after eight have them too
+PASS  when a room comes, the loudest eight have one
+PASS  an echo that is under way when the room is left does not come after it
 PASS  each shot of a burst has its echo, long after it
 PASS  a short sound has its echo after it ends
 PASS  and with eight loops beside it
@@ -115,14 +118,21 @@ PASS  and one of 0 is none
 PASS  a note is not in the room
 PASS  unless it is sent there
 PASS  a send that is not a number is none
+PASS  and so is one below 0
+PASS  one over 1,000 is 1,000
+PASS  a sound does not have the send of the one before it
 PASS  a bus has the echoes of its voices
 PASS  a bus at half its volume has half the tail
 PASS  and half the echo
+PASS  a loop that goes to another bus has its echo there
+PASS  and none on the one it left
 PASS  a sound that goes on in silence has the tail of one that ends
 PASS  a world with a room is heard in it
 PASS  and one that has left it is not, bit for bit
+PASS  a change of room takes half a second
 PASS  through headphones an echo is as late, to the width of a head
 PASS  a change in no number of seconds is made at once
+PASS  one of over a minute takes a minute
 PASS  a sample that is no number is not heard in the room
 PASS  nor does it change a tail under way
 PASS  a block that is too long, too short or empty does nothing
@@ -130,10 +140,25 @@ PASS  a wall that is nowhere, or is a sixth, is refused
 PASS  and changes nothing: the echo is as late as its way is longer
 PASS  and on the side it comes from
 PASS  and as loud as that way leaves it
+PASS  the ground is not moved to NaN: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  the ground is not moved to Infinity: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  the ground is not moved to -Infinity: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  the ground is not moved to 1e+30: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
+PASS  the ground is not moved to -1e+30: the echo is as late as its way is longer
+PASS  and on the side it comes from
+PASS  and as loud as that way leaves it
 PASS  no seat is taken at first
 PASS  a voice is given a seat
 PASS  it is not another's
-PASS  it keeps it
+PASS  it keeps it, and goes where its voice does
 PASS  and is nowhere past the last
 PASS  a sample that is no number has no echo
-nish/sound/room: 138 passed, 0 failed, 0 skipped
+nish/sound/room: 163 passed, 0 failed, 0 skipped

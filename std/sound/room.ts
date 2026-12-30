@@ -403,8 +403,9 @@ export class Reverb {
   /**
    * Add the tail of a block to a left and a right one.
    *
-   * @param send what the room hears: one channel, `frames` samples from 0. A
-   *   sample that is not a number, or is beyond a million, is silence
+   * @param send what the room hears: one channel, `frames` rounded up to a
+   *   multiple of four. A sample that is not a number, or is beyond a million,
+   *   is silence
    * @param left the left channel, `frames` rounded up to a multiple of four
    * @param right the right channel, the same
    * @param frames 1 to 128; any other number does nothing, and so does a block
@@ -924,9 +925,10 @@ export class Echoes {
    * @param voice the number of the voice
    * @param age which of the voices that have had that number it is
    * @param loud how loud it is now
+   * @param bus the number that `bus` gives back from here on, 0 or more
    * @returns whether the seat is still its own
    */
-  keep(seat: i32, voice: i32, age: i32, loud: f64): boolean {
+  keep(seat: i32, voice: i32, age: i32, loud: f64, bus: i32): boolean {
     if (seat < 0 || seat >= toI32(this.seats.length)) {
       return false
     }
@@ -936,6 +938,7 @@ export class Echoes {
     }
     s.state = PLAYING
     s.loud = loud
+    s.bus = bus
     return true
   }
 
@@ -1022,7 +1025,8 @@ export class Echoes {
    * Where a seat is to be heard.
    *
    * @param seat a number from 0, up to `ECHO_SEATS`
-   * @returns what `sit` was given for it, or -1 when it has nothing to add
+   * @returns what `sit` or `keep` was last given for it, or -1 when it has
+   *   nothing to add
    */
   bus(seat: i32): i32 {
     if (seat < 0 || seat >= toI32(this.seats.length) || this.seats[seat].state === FREE) {

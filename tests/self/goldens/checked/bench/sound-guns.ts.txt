@@ -3486,10 +3486,10 @@ function Echoes.busy(this: Echoes): boolean -> @nish.Echoes.busy [exported metho
   stackSites=0 stackLocals=0
   local +0:9 taken: boolean (let)
   local +1:16 s: Seat (const)
-function Echoes.keep(this: Echoes, seat: i32, voice: i32, age: i32, loud: f64): boolean -> @nish.Echoes.keep [exported method]
+function Echoes.keep(this: Echoes, seat: i32, voice: i32, age: i32, loud: f64, bus: i32): boolean -> @nish.Echoes.keep [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: loud seat
+  escaping: bus loud seat
   pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 s: Seat (const)
