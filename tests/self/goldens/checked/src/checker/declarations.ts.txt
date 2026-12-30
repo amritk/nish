@@ -359,15 +359,15 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @pushTypes$arrow0
-function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0 [exported instance]
+function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: byValueCall$arrow0 nish_array_grow
+  calls: calledParamType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (part) => ... -> @byValueCall$arrow0
+  callee +3:14 (part) => ... -> @calledParamType$arrow0
 function map<i32, string, (member) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.22.emitDynTagCheck$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: emitDynTagCheck$arrow0 nish_array_grow
@@ -4486,6 +4486,7 @@ import annotationSpelling from "./arrays" -> function @annotationSpelling
 import collectFormat from "./variadic" -> function @collectFormat
 import collectVariadic from "./variadic" -> function @collectVariadic
 import formatArguments from "./variadic" -> function @formatArguments
+import lastRest from "./variadic" -> function @lastRest
 import refuseFixedVariadic from "./variadic" -> function @refuseFixedVariadic
 import settleVariadic from "./variadic" -> function @settleVariadic
 import functionTypeHereMessage from "./generics" -> function @functionTypeHereMessage
@@ -4540,66 +4541,66 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: owner sig
-  calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull byValueArguments collectFormat collectOptional collectParamForm collectVariadic deferExportedLayout deferForeignLayout followsDefaultMessage formatArguments functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveByValue resolveType settleVariadic
+  calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull byValueArguments collectFormat collectOptional collectParamForm collectVariadic deferExportedLayout deferForeignLayout followsDefaultMessage formatArguments functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource lastRest nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveByValue resolveType settleVariadic
   pointer ctx: size=464 writesThrough=true captured=true passedTo=collectVariadic#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 byValueArguments#1 formatArguments#1 collectFormat#0 resolveByValue#2 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 settleVariadic#0 refuseMixedForms#0
   pointer sig: size=360 writesThrough=true captured=true passedTo=collectVariadic#1 collectFormat#1 collectOptional#1 collectParamForm#1 settleVariadic#1 refuseMixedForms#1
-  pointer list: size=40 writesThrough=false captured=false passedTo=collectParamForm#4 settleVariadic#2 refuseMixedForms#2
+  pointer list: size=40 writesThrough=false captured=false passedTo=lastRest#0 collectParamForm#4 settleVariadic#2 refuseMixedForms#2
   stackSites=0 stackLocals=0
-  local +5:9 last: i32 (const)
-  local +6:9 variadic: i32 (const)
-  local +7:14 param: Node (const)
-  callee +9:7 collectVariadic -> @collectVariadic
-  local +12:11 name: string (const)
-  callee +18:9 isFunctionParameter -> @isFunctionParameter
-  callee +22:9 CheckContext.error -> @CheckContext.error
-  callee +22:26 functionParameterFormMessage -> @functionParameterFormMessage
-  callee +24:9 CheckContext.error -> @CheckContext.error
-  callee +24:26 followsDefaultMessage -> @followsDefaultMessage
-  local +30:13 recordReader: boolean (const)
-  callee +31:9 isSqliteSource -> @isSqliteSource
-  callee +32:26 isThreadsSource -> @isThreadsSource
-  callee +33:9 CheckContext.error -> @CheckContext.error
-  callee +33:38 functionTypeHereMessage -> @functionTypeHereMessage
-  callee +37:9 CheckContext.error -> @CheckContext.error
-  local +50:11 untypedDefault: boolean (const)
-  local +55:9 annotation: Node (let)
-  local +56:9 counted: string (let)
-  local +58:13 args: Node (const)
-  local +59:13 pair: boolean (const)
-  callee +61:9 CheckContext.error -> @CheckContext.error
-  callee +68:9 CheckContext.error -> @CheckContext.error
-  local +72:15 count: string (const)
-  callee +77:11 CheckContext.error -> @CheckContext.error
-  local +82:11 lent: Node | null (const)
-  callee +82:61 byValueArguments -> @byValueArguments
-  local +83:11 format: Node | null (const)
-  callee +83:63 formatArguments -> @formatArguments
-  local +84:9 type: i32 (let)
-  callee +86:14 collectFormat -> @collectFormat
-  callee +88:14 resolveByValue -> @resolveByValue
-  callee +90:14 resolveType -> @resolveType
-  callee +92:48 isForeignBuffer -> @isForeignBuffer
-  callee +93:7 CheckContext.error -> @CheckContext.error
-  local +95:9 duplicate: boolean (let)
-  local +96:16 seen: string (const)
-  callee +102:7 CheckContext.error -> @CheckContext.error
-  callee +110:41 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +114:9 rejectForeignPointer -> @rejectForeignPointer
-  callee +116:7 rejectOpaque -> @rejectOpaque
-  local +120:13 where: string (const)
-  callee +121:7 rejectStoredMask -> @rejectStoredMask
-  callee +125:38 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +125:57 TypeTable.stripNull -> @TypeTable.stripNull
-  local +126:13 where: string (const)
-  callee +129:9 deferForeignLayout -> @deferForeignLayout
-  callee +131:9 deferExportedLayout -> @deferExportedLayout
-  callee +137:9 isCompatOptional -> @isCompatOptional
-  callee +138:7 collectOptional -> @collectOptional
-  local +148:13 before: i32 (const)
-  callee +149:7 collectParamForm -> @collectParamForm
-  callee +150:7 nameLiftedFeature -> @nameLiftedFeature
-  callee +153:3 settleVariadic -> @settleVariadic
-  callee +154:3 refuseMixedForms -> @refuseMixedForms
+  local +5:9 variadic: i32 (const)
+  callee +5:30 lastRest -> @lastRest
+  local +6:14 param: Node (const)
+  callee +8:7 collectVariadic -> @collectVariadic
+  local +11:11 name: string (const)
+  callee +17:9 isFunctionParameter -> @isFunctionParameter
+  callee +21:9 CheckContext.error -> @CheckContext.error
+  callee +21:26 functionParameterFormMessage -> @functionParameterFormMessage
+  callee +23:9 CheckContext.error -> @CheckContext.error
+  callee +23:26 followsDefaultMessage -> @followsDefaultMessage
+  local +29:13 recordReader: boolean (const)
+  callee +30:9 isSqliteSource -> @isSqliteSource
+  callee +31:26 isThreadsSource -> @isThreadsSource
+  callee +32:9 CheckContext.error -> @CheckContext.error
+  callee +32:38 functionTypeHereMessage -> @functionTypeHereMessage
+  callee +36:9 CheckContext.error -> @CheckContext.error
+  local +49:11 untypedDefault: boolean (const)
+  local +54:9 annotation: Node (let)
+  local +55:9 counted: string (let)
+  local +57:13 args: Node (const)
+  local +58:13 pair: boolean (const)
+  callee +60:9 CheckContext.error -> @CheckContext.error
+  callee +67:9 CheckContext.error -> @CheckContext.error
+  local +71:15 count: string (const)
+  callee +76:11 CheckContext.error -> @CheckContext.error
+  local +81:11 lent: Node | null (const)
+  callee +81:61 byValueArguments -> @byValueArguments
+  local +82:11 format: Node | null (const)
+  callee +82:43 formatArguments -> @formatArguments
+  local +83:9 type: i32 (let)
+  callee +85:14 collectFormat -> @collectFormat
+  callee +87:14 resolveByValue -> @resolveByValue
+  callee +89:14 resolveType -> @resolveType
+  callee +91:48 isForeignBuffer -> @isForeignBuffer
+  callee +92:7 CheckContext.error -> @CheckContext.error
+  local +94:9 duplicate: boolean (let)
+  local +95:16 seen: string (const)
+  callee +101:7 CheckContext.error -> @CheckContext.error
+  callee +109:41 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +113:9 rejectForeignPointer -> @rejectForeignPointer
+  callee +115:7 rejectOpaque -> @rejectOpaque
+  local +119:13 where: string (const)
+  callee +120:7 rejectStoredMask -> @rejectStoredMask
+  callee +124:38 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +124:57 TypeTable.stripNull -> @TypeTable.stripNull
+  local +125:13 where: string (const)
+  callee +128:9 deferForeignLayout -> @deferForeignLayout
+  callee +130:9 deferExportedLayout -> @deferExportedLayout
+  callee +136:9 isCompatOptional -> @isCompatOptional
+  callee +137:7 collectOptional -> @collectOptional
+  local +147:13 before: i32 (const)
+  callee +148:7 collectParamForm -> @collectParamForm
+  callee +149:7 nameLiftedFeature -> @nameLiftedFeature
+  callee +152:3 settleVariadic -> @settleVariadic
+  callee +153:3 refuseMixedForms -> @refuseMixedForms
 function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type: i32, list: Node): void -> @collectParamForm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

@@ -368,15 +368,15 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @pushTypes$arrow0
-function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0 [exported instance]
+function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: byValueCall$arrow0 nish_array_grow
+  calls: calledParamType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (part) => ... -> @byValueCall$arrow0
+  callee +3:14 (part) => ... -> @calledParamType$arrow0
 function some<FunctionSig, isForeignVariadic>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.17.isForeignVariadic [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isForeignVariadic$
@@ -5265,8 +5265,8 @@ function refuseBindingForm(ctx: CheckContext, node: Node): void -> @refuseBindin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error CheckContext.errorFeature foreignRest isCompatOptional nish_panic_index nish_str_concat optionalParameterMessage parameterFormHereMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=foreignRest#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 isCompatOptional#0 CheckContext.errorFeature#0 optionalParameterMessage#0 CheckContext.error#0 optionalParameterMessage#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=foreignRest#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 isCompatOptional#1 CheckContext.errorFeature#1 optionalParameterMessage#1 CheckContext.error#1 optionalParameterMessage#1
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 isCompatOptional#0 CheckContext.errorFeature#0 optionalParameterMessage#0 CheckContext.error#0 optionalParameterMessage#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=foreignRest#0 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 isCompatOptional#1 CheckContext.errorFeature#1 optionalParameterMessage#1 CheckContext.error#1 optionalParameterMessage#1
   stackSites=0 stackLocals=0
   callee +0:25 foreignRest -> @foreignRest
   callee +3:5 CheckContext.error -> @CheckContext.error

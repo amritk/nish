@@ -432,15 +432,15 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @pushTypes$arrow0
-function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0 [exported instance]
+function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: byValueCall$arrow0 nish_array_grow
+  calls: calledParamType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (part) => ... -> @byValueCall$arrow0
+  callee +3:14 (part) => ... -> @calledParamType$arrow0
 function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: arrowRefused$arrow0
@@ -4933,6 +4933,7 @@ import splitByte from "../../support/strings" -> function @splitByte
 import resolveTarget from "../../codegen/target" -> function @resolveTarget
 import FORMAT_NONE from "../../capabilities/c-symbols" -> const FORMAT_NONE
 import FORMAT_SCANF from "../../capabilities/c-symbols" -> const FORMAT_SCANF
+import variadicFixed from "../../capabilities/c-symbols" -> function @variadicFixed
 import isCFunctionName from "../../features/module-storage/c-global-rules" -> function @isCFunctionName
 import AST_BAD from "./ast-stream" -> const AST_BAD
 import AST_BIG from "./ast-stream" -> const AST_BIG
@@ -5963,6 +5964,13 @@ function CEnum.constructor(this: CEnum): void -> @CEnum.constructor [exported co
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function variadicWhy(f: CFunc): string -> @variadicWhy
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq variadicFixed
+  pointer f: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fixed: i32 (const)
+  callee +0:17 variadicFixed -> @variadicFixed
 function restName(taken: string[]): string -> @restName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32
@@ -6555,13 +6563,12 @@ function Importer.textDump(this: Importer): string -> @Importer.textDump [export
   callee +13:23 clangText -> @clangText
 function Importer.needsFormats(this: Importer): boolean -> @Importer.needsFormats [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: Importer.isSelected Importer.whyUnbound
-  pointer this: size=456 writesThrough=false captured=false passedTo=Importer.isSelected#0 Importer.whyUnbound#0
+  calls: Importer.whyUnbound
+  pointer this: size=456 writesThrough=false captured=false passedTo=Importer.whyUnbound#0
   stackSites=0 stackLocals=0
   local +0:16 at: i32 (const)
   local +1:13 f: CFunc | null (const)
-  callee +2:39 Importer.isSelected -> @Importer.isSelected
-  callee +2:61 Importer.whyUnbound -> @Importer.whyUnbound
+  callee +2:39 Importer.whyUnbound -> @Importer.whyUnbound
 function Importer.readFormats(this: Importer): void -> @Importer.readFormats [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -8634,12 +8641,14 @@ function Importer.paramOverride(this: Importer, o: FnOverride | null, param: str
   local +0:14 i: i32 (let)
 function Importer.whyUnbound(this: Importer, f: CFunc): string -> @Importer.whyUnbound [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: Importer.isSelected isIdent
+  calls: Importer.isSelected isIdent variadicWhy
   pointer this: size=456 writesThrough=false captured=false passedTo=Importer.isSelected#0
-  pointer f: size=112 writesThrough=false captured=false passedTo=Importer.isSelected#1
+  pointer f: size=112 writesThrough=false captured=false passedTo=Importer.isSelected#1 variadicWhy#0
   stackSites=0 stackLocals=0
   callee +0:10 Importer.isSelected -> @Importer.isSelected
   callee +3:10 isIdent -> @isIdent
+  local +9:11 variadic: string (const)
+  callee +9:22 variadicWhy -> @variadicWhy
 function Importer.isSelected(this: Importer, f: CFunc): boolean -> @Importer.isSelected [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.selected
@@ -8665,11 +8674,13 @@ function Importer.allowed(this: Importer, name: string): boolean -> @Importer.al
 function Importer.functionDecl(this: Importer, f: CFunc, useOverride: boolean): string -> @Importer.functionDecl [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Importer.countOf Importer.functionReturn Importer.isNamedCount Importer.overrideOf Importer.paramOverride Importer.paramType Importer.resolve Importer.symbolOf Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor StringSet.has bufferElement isIdent nishName nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new restName
+  calls: Importer.countOf Importer.functionReturn Importer.isNamedCount Importer.overrideOf Importer.paramOverride Importer.paramType Importer.resolve Importer.symbolOf Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor StringSet.has bufferElement isIdent nishName nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new restName variadicWhy
   pointer this: size=456 writesThrough=true captured=false passedTo=Importer.overrideOf#0 Importer.countOf#0 Importer.resolve#0 Importer.paramOverride#0 Importer.countOf#0 Importer.resolve#0 Importer.word#0 Importer.paramType#0 Importer.resolve#0 Importer.isNamedCount#0 Importer.word#0 Importer.functionReturn#0 Importer.word#0 Importer.symbolOf#0 Importer.word#0
-  pointer f: size=112 writesThrough=false captured=false passedTo=Importer.overrideOf#1 Importer.countOf#1 Importer.countOf#1 Importer.isNamedCount#1 Importer.functionReturn#1
+  pointer f: size=112 writesThrough=false captured=false passedTo=variadicWhy#0 Importer.overrideOf#1 Importer.countOf#1 Importer.countOf#1 Importer.isNamedCount#1 Importer.functionReturn#1
   stackSites=3 stackLocals=3
-  callee -15:10 isIdent -> @isIdent
+  callee -16:10 isIdent -> @isIdent
+  local -10:11 variadic: string (const)
+  callee -10:22 variadicWhy -> @variadicWhy
   local +3:11 o: FnOverride | null (const)
   callee +3:48 Importer.overrideOf -> @Importer.overrideOf
   local +4:11 params: StringBuilder (const)

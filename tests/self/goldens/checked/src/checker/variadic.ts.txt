@@ -376,15 +376,15 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @pushTypes$arrow0
-function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0 [exported instance]
+function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: byValueCall$arrow0 nish_array_grow
+  calls: calledParamType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (part) => ... -> @byValueCall$arrow0
+  callee +3:14 (part) => ... -> @calledParamType$arrow0
 function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: arrowRefused$arrow0
@@ -4468,7 +4468,9 @@ import variadicFixed from "../capabilities/c-symbols" -> function @variadicFixed
 import variadicFormat from "../capabilities/c-symbols" -> function @variadicFormat
 import C_ABI_WASM32 from "../codegen/c-abi" -> const C_ABI_WASM32
 import C_ABI_WIN64 from "../codegen/c-abi" -> const C_ABI_WIN64
+import hasFraction from "../codegen/util" -> function @hasFraction
 import unwrapParens from "../codegen/util" -> function @unwrapParens
+import isDigit from "../syntax/lexer" -> function @isDigit
 import FLAG_FOREIGN from "../syntax/nodes" -> const FLAG_FOREIGN
 import FLAG_REST from "../syntax/nodes" -> const FLAG_REST
 import Node from "../syntax/nodes" -> struct Node
@@ -4482,7 +4484,6 @@ import FormatUse from "./program" -> struct FormatUse
 import FunctionSig from "./program" -> struct FunctionSig
 import T_BOOL from "./types" -> const T_BOOL
 import T_CPTR from "./types" -> const T_CPTR
-import T_ERROR from "./types" -> const T_ERROR
 import T_F32 from "./types" -> const T_F32
 import T_F64 from "./types" -> const T_F64
 import T_I16 from "./types" -> const T_I16
@@ -4502,14 +4503,18 @@ import Array.prototype.some from "nish/array" -> generic function some
 const PERCENT: i32 = 37
 const STAR: i32 = 42
 const DOT: i32 = 46
-function foreignRest(ctx: CheckContext, decl: Node): i32 -> @foreignRest [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
-  pointer decl: size=40 writesThrough=false captured=false
+function lastRest(list: Node): i32 -> @lastRest [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 params: Node[] (const)
   local +4:9 last: Node (const)
+function foreignRest(decl: Node): i32 -> @foreignRest [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: lastRest nish_panic_index
+  pointer decl: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:39 lastRest -> @lastRest
 function isVarArgArray(ctx: CheckContext, annotation: Node): boolean -> @isVarArgArray
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaresType nish_panic_index nish_str_eq
@@ -4589,37 +4594,35 @@ function refuseFixedVariadic(ctx: CheckContext, sig: FunctionSig, decl: Node, na
   callee +2:33 fixedVariadicMessage -> @fixedVariadicMessage
 function isWholeLiteral(expr: Node): boolean -> @isWholeLiteral
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isWholeLiteral nish_panic_index nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from
+  calls: hasFraction isWholeLiteral nish_panic_index nish_str_eq
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 isWholeLiteral -> @isWholeLiteral
-  local +3:11 hex: boolean (const)
-  callee +7:77 isWholeLiteral -> @isWholeLiteral
-  callee +10:12 isWholeLiteral -> @isWholeLiteral
-  callee +10:48 isWholeLiteral -> @isWholeLiteral
-  local +15:9 op: string (const)
-  local +16:9 whole: boolean (const)
-  callee +25:19 isWholeLiteral -> @isWholeLiteral
-  callee +25:55 isWholeLiteral -> @isWholeLiteral
+  callee +3:13 hasFraction -> @hasFraction
+  callee +6:56 isWholeLiteral -> @isWholeLiteral
+  callee +9:43 isWholeLiteral -> @isWholeLiteral
+  callee +9:79 isWholeLiteral -> @isWholeLiteral
+function conversionLetter(conversion: string): string -> @conversionLetter
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_new
+  stackSites=0 stackLocals=0
 function variadicWant(arg: Node, conversion: string): i32 -> @variadicWant
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: conversion
-  calls: isSignedLetter isUnsignedLetter isWholeLiteral lengthModifier nish_arena_mark nish_arena_release nish_str_eq nish_str_new
+  calls: conversionLetter isSignedLetter isUnsignedLetter isWholeLiteral lengthModifier nish_arena_mark nish_arena_release nish_str_eq
   pointer arg: size=40 writesThrough=false captured=false passedTo=isWholeLiteral#0
   stackSites=0 stackLocals=0
   callee +0:12 isWholeLiteral -> @isWholeLiteral
   local +2:9 letter: string (const)
+  callee +2:18 conversionLetter -> @conversionLetter
   local +9:9 wide: boolean (const)
   callee +9:16 lengthModifier -> @lengthModifier
   callee +10:7 isSignedLetter -> @isSignedLetter
   callee +13:7 isUnsignedLetter -> @isUnsignedLetter
-function promotedType(ctx: CheckContext, type: i32): i32 -> @promotedType
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+function promotedType(type: i32): i32 -> @promotedType
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.isRanged
-  pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:10 TypeTable.isRanged -> @TypeTable.isRanged
 function checkVariadicArguments(ctx: CheckContext, call: Node, sig: FunctionSig, scope: Scope): void -> @checkVariadicArguments [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via variadicConversions
@@ -4631,7 +4634,7 @@ function checkVariadicArguments(ctx: CheckContext, call: Node, sig: FunctionSig,
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)
   local +1:9 first: i32 (const)
-  local +2:9 conversions: string[] | null (const)
+  local +2:9 conversions: string[] (const)
   callee +2:23 variadicConversions -> @variadicConversions
   local +3:12 i: i32 (let)
   local +4:11 arg: Node (const)
@@ -4662,17 +4665,18 @@ function checkVariadicArgument(ctx: CheckContext, sig: FunctionSig, arg: Node, p
   sharedWrite: +0:7
   escaping: conversion position type
   calls: CheckContext.error FormatUse.constructor TypeTable.typeName badVariadicMessage conversionMismatchMessage floatVariadicMessage isTargetWidth lengthModifier nish_alloc_struct nish_array_grow nish_str_eq promotedType readsType readsWhat scanVariadicMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 readsType#0 CheckContext.error#0 readsWhat#0 promotedType#0 CheckContext.error#0
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 readsWhat#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 FormatUse.constructor#1 CheckContext.error#1
   stackSites=0 stackLocals=0
-  local -18:9 name: string (const)
-  callee -18:16 TypeTable.typeName -> @TypeTable.typeName
-  callee -15:7 CheckContext.error -> @CheckContext.error
-  callee -15:22 scanVariadicMessage -> @scanVariadicMessage
-  callee -10:5 CheckContext.error -> @CheckContext.error
-  callee -10:20 floatVariadicMessage -> @floatVariadicMessage
-  callee -6:10 readsType -> @readsType
+  callee -16:7 CheckContext.error -> @CheckContext.error
+  callee -16:22 scanVariadicMessage -> @scanVariadicMessage
+  callee -16:62 TypeTable.typeName -> @TypeTable.typeName
+  callee -11:5 CheckContext.error -> @CheckContext.error
+  callee -11:20 floatVariadicMessage -> @floatVariadicMessage
+  callee -7:10 readsType -> @readsType
+  local -6:13 name: string (const)
+  callee -6:20 TypeTable.typeName -> @TypeTable.typeName
   callee -5:7 CheckContext.error -> @CheckContext.error
   callee -3:9 conversionMismatchMessage -> @conversionMismatchMessage
   callee -3:73 readsWhat -> @readsWhat
@@ -4682,18 +4686,18 @@ function checkVariadicArgument(ctx: CheckContext, sig: FunctionSig, arg: Node, p
   callee +4:7 promotedType -> @promotedType
   callee +5:5 CheckContext.error -> @CheckContext.error
   callee +5:20 badVariadicMessage -> @badVariadicMessage
-function readsType(ctx: CheckContext, conversion: string, type: i32): boolean -> @readsType
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  callee +5:59 TypeTable.typeName -> @TypeTable.typeName
+function readsType(conversion: string, type: i32): boolean -> @readsType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: conversion type
-  calls: TypeTable.isRanged isSignedLetter isTargetWidth isUnsignedLetter lengthModifier nish_arena_mark nish_arena_release nish_str_eq nish_str_new promotedType
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=promotedType#0
+  calls: conversionLetter isSignedLetter isTargetWidth isUnsignedLetter lengthModifier nish_arena_mark nish_arena_release nish_str_eq promotedType
   stackSites=0 stackLocals=0
   local +0:9 letter: string (const)
+  callee +0:18 conversionLetter -> @conversionLetter
   local +7:9 length: string (const)
   callee +7:18 lengthModifier -> @lengthModifier
   callee +8:7 isSignedLetter -> @isSignedLetter
   callee +9:9 isTargetWidth -> @isTargetWidth
-  callee +10:50 TypeTable.isRanged -> @TypeTable.isRanged
   callee +12:28 promotedType -> @promotedType
   callee +14:7 isUnsignedLetter -> @isUnsignedLetter
   callee +15:9 isTargetWidth -> @isTargetWidth
@@ -4706,10 +4710,11 @@ function integerWords(length: string, narrow: string, wide: string): string -> @
 function readsWhat(ctx: CheckContext, conversion: string, type: i32): string -> @readsWhat
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: conversion type
-  calls: TypeTable.stripNull integerWords isSignedLetter isUnsignedLetter lengthModifier nish_str_eq nish_str_new
+  calls: TypeTable.stripNull conversionLetter integerWords isSignedLetter isUnsignedLetter lengthModifier nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 letter: string (const)
+  callee +0:18 conversionLetter -> @conversionLetter
   callee +2:12 TypeTable.stripNull -> @TypeTable.stripNull
   local +9:9 length: string (const)
   callee +9:18 lengthModifier -> @lengthModifier
@@ -4779,26 +4784,29 @@ function afterNumber(format: string, from: i32, found: string[]): i32 -> @afterN
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: format from
-  calls: formatByte nish_array_grow nish_panic_overflow
+  calls: formatByte isDigit nish_array_grow nish_panic_overflow
   pointer found: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:7 formatByte -> @formatByte
   local +3:7 i: i32 (let)
-  callee +4:10 formatByte -> @formatByte
-  callee +4:41 formatByte -> @formatByte
+  callee +4:10 isDigit -> @isDigit
+  callee +4:18 formatByte -> @formatByte
 function refusedConversion(conversion: string): string -> @refusedConversion
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: conversion
-  calls: isFloatLetter isSignedLetter isTargetWidth isUnsignedLetter nish_arena_mark nish_arena_release nish_str_eq nish_str_new writtenLength
+  calls: conversionLetter isFloatLetter isSignedLetter isTargetWidth isUnsignedLetter nish_arena_mark nish_arena_release nish_str_eq writtenLength
   stackSites=0 stackLocals=0
   local +0:9 letter: string (const)
+  callee +0:18 conversionLetter -> @conversionLetter
   local +1:9 length: string (const)
   callee +1:18 writtenLength -> @writtenLength
-  callee +5:26 isSignedLetter -> @isSignedLetter
-  callee +5:52 isUnsignedLetter -> @isUnsignedLetter
-  local +6:11 known: boolean (const)
-  callee +7:81 isTargetWidth -> @isTargetWidth
-  callee +10:7 isFloatLetter -> @isFloatLetter
+  local +8:9 integer: boolean (const)
+  callee +8:38 isSignedLetter -> @isSignedLetter
+  callee +8:64 isUnsignedLetter -> @isUnsignedLetter
+  callee +9:20 isFloatLetter -> @isFloatLetter
+  callee +12:25 isFloatLetter -> @isFloatLetter
+  local +15:9 sized: boolean (const)
+  callee +16:79 isTargetWidth -> @isTargetWidth
 function refusedConversionMessage(conversion: string, callee: string, why: string): string -> @refusedConversionMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -4814,30 +4822,30 @@ function literalFormat(arg: Node): Node | null -> @literalFormat
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
   callee +0:17 unwrapParens -> @unwrapParens
-function variadicConversions(ctx: CheckContext, call: Node, args: Node, sig: FunctionSig): string[] | null -> @variadicConversions
+function variadicConversions(ctx: CheckContext, call: Node, args: Node, sig: FunctionSig): string[] -> @variadicConversions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error formatConversions formatCountMessage literalFormat nish_array_grow nish_panic_index nish_str_concat nish_str_eq refusedConversion refusedConversionMessage
+  calls: CheckContext.error formatConversions formatCountMessage literalFormat nish_panic_index nish_str_concat nish_str_eq refusedConversion refusedConversionMessage
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 count: i32 (const)
-  local +2:11 none: string[] (const)
-  local +8:9 arg: Node (const)
-  local +9:9 literal: Node | null (const)
-  callee +9:19 literalFormat -> @literalFormat
-  callee +11:5 CheckContext.error -> @CheckContext.error
-  local +17:9 conversions: string[] (const)
-  callee +17:23 formatConversions -> @formatConversions
-  local +18:14 conversion: string (const)
-  local +19:11 why: string (const)
-  callee +19:17 refusedConversion -> @refusedConversion
-  callee +21:7 CheckContext.error -> @CheckContext.error
-  callee +21:22 refusedConversionMessage -> @refusedConversionMessage
-  callee +26:5 CheckContext.error -> @CheckContext.error
-  callee +26:21 formatCountMessage -> @formatCountMessage
+  local +0:9 none: string[] (const)
+  local +4:9 arg: Node (const)
+  local +5:9 literal: Node | null (const)
+  callee +5:19 literalFormat -> @literalFormat
+  callee +7:5 CheckContext.error -> @CheckContext.error
+  local +13:9 conversions: string[] (const)
+  callee +13:23 formatConversions -> @formatConversions
+  local +14:14 conversion: string (const)
+  local +15:11 why: string (const)
+  callee +15:17 refusedConversion -> @refusedConversion
+  callee +17:7 CheckContext.error -> @CheckContext.error
+  callee +17:22 refusedConversionMessage -> @refusedConversionMessage
+  local +21:9 count: i32 (const)
+  callee +23:5 CheckContext.error -> @CheckContext.error
+  callee +23:21 formatCountMessage -> @formatCountMessage
 function lengthModifierBits(length: string, cAbi: i32): i32 -> @lengthModifierBits
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -4882,7 +4890,7 @@ function refuseFixedTwins(ctx: CheckContext, owners: CheckContext[]): void -> @r
   stackSites=0 stackLocals=0
   local -6:14 sig: FunctionSig (const)
   callee -5:10 FunctionSig.foreign -> @FunctionSig.foreign
-  callee -5:63 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee -5:44 FunctionSig.definedIn -> @FunctionSig.definedIn
   local -2:11 twin: FunctionSig | null (const)
   callee -2:18 variadicNamed -> @variadicNamed
   callee +1:7 CheckContext.error -> @CheckContext.error

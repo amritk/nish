@@ -30,15 +30,15 @@ import splitByte from "../../support/strings" -> function @splitByte
 import FORMAT_NONE from "../../capabilities/c-symbols" -> const FORMAT_NONE
 import FORMAT_PRINTF from "../../capabilities/c-symbols" -> const FORMAT_PRINTF
 import FORMAT_SCANF from "../../capabilities/c-symbols" -> const FORMAT_SCANF
+import functionAttributeLines from "./ownership" -> function @functionAttributeLines
 import smallNumber from "./ownership" -> function @smallNumber
-struct FormatMark (class) size=12 align=4 exported
+struct FormatMark (class) size=8 align=4 exported
   field kind: i32 index=0 offset=0
   field at: i32 index=1 offset=4 initialized
-  field hasArguments: boolean index=2 offset=8 initialized
   constructor -> @FormatMark.constructor
 function FormatMark.constructor(this: FormatMark): void -> @FormatMark.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=12 writesThrough=true captured=false
+  pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function kindOf(kind: string): i32 -> @kindOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -58,18 +58,14 @@ function formatMarkOf(line: string): FormatMark | null -> @formatMarkOf
   callee +6:17 smallNumber -> @smallNumber
   local +10:9 mark: FormatMark (const)
   callee +10:16 new FormatMark -> @FormatMark.constructor
-  callee +11:15 kindOf -> @kindOf
+  callee +11:27 kindOf -> @kindOf
 function formatMarks(dump: string): FormatMark[] | null -> @formatMarks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: formatMarkOf nish_array_grow nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
+  escaping: dump
+  calls: formatMarkOf functionAttributeLines nish_array_grow
   stackSites=0 stackLocals=0
   local +0:9 marks: FormatMark[] (const)
-  local +3:7 inFunction: boolean (let)
-  local +4:7 start: i32 (let)
-  local +6:11 nl: i32 (const)
-  local +7:11 end: i32 (const)
-  local +8:11 kind: i32 (const)
-  local +12:11 initial: i32 (const)
-  local +13:11 line: string (const)
-  local +15:13 mark: FormatMark | null (const)
-  callee +15:20 formatMarkOf -> @formatMarkOf
+  local +1:14 line: string (const)
+  callee +1:22 functionAttributeLines -> @functionAttributeLines
+  local +2:11 mark: FormatMark | null (const)
+  callee +2:18 formatMarkOf -> @formatMarkOf

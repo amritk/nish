@@ -20,15 +20,15 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @pushTypes$arrow0
-function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0 [exported instance]
+function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): string[] -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: byValueCall$arrow0 nish_array_grow
+  calls: calledParamType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (part) => ... -> @byValueCall$arrow0
+  callee +3:14 (part) => ... -> @calledParamType$arrow0
 function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: EnumInfo.distinctValues$arrow0 nish_array_grow
@@ -4481,6 +4481,7 @@ import structTypeName from "./classes" -> function @structTypeName
 import castTo from "./c-fields" -> function @castTo
 import Emitter from "./emit" -> struct Emitter
 import foreignParamType from "./emit" -> function @foreignParamType
+import variadicCallType from "./emit" -> function @variadicCallType
 import Array.prototype.map from "nish/array" -> generic function map
 const COPY_ALIGN: i32 = 16
 struct ByValueCall (class) size=24 align=8 exported
@@ -4595,9 +4596,9 @@ function byValueCall(emitter: Emitter, sig: FunctionSig, operands: string[], val
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via resultPassing
   escaping: result
-  calls: ByValueCall.constructor Emitter.variadicCallType cAbiFor castTo foreignParamType memoryText nextPassing nish.map$$CPart$str$fn.18.byValueCall$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat passArgument registersAfter resultPassing resultText stackCopy structInfoOf structTypeName
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=cAbiFor#0 resultPassing#0 structInfoOf#0 stackCopy#0 castTo#0 nextPassing#0 structInfoOf#0 passArgument#0 Emitter.variadicCallType#0
-  pointer sig: size=360 writesThrough=false captured=false passedTo=resultPassing#1 nextPassing#1 Emitter.variadicCallType#1
+  calls: ByValueCall.constructor cAbiFor calledParamType castTo memoryText nextPassing nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat passArgument registersAfter resultPassing resultText stackCopy structInfoOf structTypeName variadicCallType
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=cAbiFor#0 resultPassing#0 structInfoOf#0 stackCopy#0 castTo#0 nextPassing#0 passArgument#0 structInfoOf#0 calledParamType#0
+  pointer sig: size=360 writesThrough=false captured=false passedTo=resultPassing#1 nextPassing#1
   pointer operands: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
@@ -4619,20 +4620,30 @@ function byValueCall(emitter: Emitter, sig: FunctionSig, operands: string[], val
   callee +13:20 structTypeName -> @structTypeName
   callee +14:22 memoryText -> @memoryText
   callee +14:50 castTo -> @castTo
-  local +18:12 i: i32 (let)
-  local +19:11 operand: string (const)
-  local +20:11 value: string (const)
-  local +21:11 passing: CPassing | null (const)
-  callee +21:21 nextPassing -> @nextPassing
-  callee +25:20 foreignParamType -> @foreignParamType
-  local +28:13 info: StructInfo (const)
-  callee +28:20 structInfoOf -> @structInfoOf
-  callee +29:7 passArgument -> @passArgument
-  callee +31:20 map<CPart, string, (part) => ...> -> @nish.map$$CPart$str$fn.18.byValueCall$arrow0
-  callee +33:23 structTypeName -> @structTypeName
-  local +37:9 text: string (const)
-  callee +37:35 Emitter.variadicCallType -> @Emitter.variadicCallType
-  callee +38:10 new ByValueCall -> @ByValueCall.constructor
+  local +20:12 i: i32 (let)
+  local +21:11 operand: string (const)
+  local +22:11 value: string (const)
+  local +23:11 passing: CPassing | null (const)
+  callee +23:21 nextPassing -> @nextPassing
+  callee +27:7 passArgument -> @passArgument
+  callee +27:29 structInfoOf -> @structInfoOf
+  callee +30:18 calledParamType -> @calledParamType
+  local +33:9 called: string (const)
+  callee +33:44 variadicCallType -> @variadicCallType
+  local +34:9 text: string (const)
+  callee +35:10 new ByValueCall -> @ByValueCall.constructor
+function calledParamType(emitter: Emitter, type: i32, passing: CPassing | null): string -> @calledParamType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via foreignParamType
+  escaping: type
+  calls: foreignParamType nish.map$$CPart$str$fn.22.calledParamType$arrow0 nish_alloc_struct nish_str_concat structInfoOf structTypeName
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=structInfoOf#0
+  pointer passing: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 foreignParamType -> @foreignParamType
+  callee +3:7 map<CPart, string, (part) => ...> -> @nish.map$$CPart$str$fn.22.calledParamType$arrow0
+  callee +4:10 structTypeName -> @structTypeName
+  callee +4:25 structInfoOf -> @structInfoOf
 function passArgument(emitter: Emitter, info: StructInfo, passing: CPassing, value: string, passed: string[]): void -> @passArgument
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4730,7 +4741,7 @@ function (part) => ...(part: CPart, attribute: string): string -> @pushTypes$arr
   calls: nish_str_concat
   pointer part: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function (part) => ...(part: CPart): string -> @byValueCall$arrow0
+function (part) => ...(part: CPart): string -> @calledParamType$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer part: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
