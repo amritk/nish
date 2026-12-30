@@ -32,6 +32,7 @@ SETTINGS of value 2^32: -1, nothing written
 PUSH_PROMISE: 21, written
 PUSH_PROMISE on stream 0: -1, nothing written
 PUSH_PROMISE of stream 0: -1, nothing written
+PUSH_PROMISE of stream -1: -1, nothing written
 PING: 17, written
 PING past its source: -1, nothing written
 PING from -1: -1, nothing written

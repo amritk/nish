@@ -27,6 +27,8 @@ export const main = (): i32 => {
   missed("a target range that ends before it starts", router.match(method, 0, m, target, 3, 2, params));
   missed("a method range one byte past its buffer", router.match(method, 0, m + 1, target, 0, t, params));
   missed("a method range that starts before it", router.match(method, -1, m, target, 0, t, params));
+  missed("the tree alone, a target range that starts before it", router.matchTree(method, 0, m, target, -1, t, params));
+  missed("the tree alone, a target range that ends past it", router.matchTree(method, 0, m, target, 0, t + 1, params));
   console.log(`and the next range inside answers route ${router.match(method, 0, m, target, 0, t, params)}`);
   return 0;
 };

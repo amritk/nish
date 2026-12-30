@@ -81,6 +81,7 @@ export const main = (): i32 => {
   show("PUSH_PROMISE", http2WritePushPromise(out, 0, 1, 2, src, 0, 8, 4, -1), out);
   show("PUSH_PROMISE on stream 0", http2WritePushPromise(out, 0, 0, 2, src, 0, 8, 4, -1), out);
   show("PUSH_PROMISE of stream 0", http2WritePushPromise(out, 0, 1, 0, src, 0, 8, 4, -1), out);
+  show("PUSH_PROMISE of stream -1", http2WritePushPromise(out, 0, 1, -1, src, 0, 8, 4, -1), out);
 
   show("PING", http2WritePing(out, 0, src, 0, false), out);
   show("PING past its source", http2WritePing(out, 0, src, 1, false), out);

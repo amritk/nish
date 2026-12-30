@@ -15,7 +15,10 @@
  *     for (;;) {
  *       server.waitSigned(1000, key)
  *       while (server.ready()) {
- *         const r: HttpServerRequest = server.take()
+ *         const r = server.take()
+ *         if (r === null) {
+ *           break
+ *         }
  *         if (r.route === HELLO) {
  *           server.send(r, 200, TEXT_PLAIN, HELLO_BODY, 0, HELLO_BODY.length)
  *         } else {
@@ -1509,7 +1512,7 @@ export class HttpServer {
    * `listenH2c` does: on its `config` and `slots`, and when an h2c listener
    * is already configured.
    * @param fd the listening socket's descriptor, still the program's to close
-   * @param config the carrier's caps and timeouts, kept by the carrier
+   * @param config the carrier's caps and timeouts, copied by the carrier
    * @param slots the most connections held at once
    * @param h2c the h2c carrier's caps, to take h2c peers on this listener; null, the default, for none
    * @returns true when the server now listens on `fd`; false when it was refused
@@ -1557,7 +1560,7 @@ export class HttpServer {
    * `config.maxBody` is set to `limits.maxBody`. Serve it with `waitSigned`.
    * @param fd the listening socket's descriptor, still the program's to close
    * @param tls the certificate chain and TLS settings
-   * @param config the carrier's caps and timeouts, kept by the carrier
+   * @param config the carrier's caps and timeouts, copied by the carrier
    * @param slots the most connections held at once
    * @returns true when the server now listens on `fd`; false when it was refused
    */

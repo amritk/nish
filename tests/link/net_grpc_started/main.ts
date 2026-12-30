@@ -43,6 +43,10 @@ export const main = (): i32 => {
   const hasty = new GrpcLimits()
   hasty.maxTimeout = 1
   const late = new GrpcServer(rig.h, hasty)
+  // A deadline far enough off that `brief` reads the call before it passes.
+  const near = new GrpcLimits()
+  near.maxTimeout = 2000
+  const brief = new GrpcServer(rig.h, near)
   const names: u8[][] = [ascii("content-type")]
   const values: u8[][] = [ascii("text/plain")]
   console.log(`the program starts its own answer: ${rig.h.start(r, 200, names, values, 5) === HANDLER_SENT}`)
@@ -54,9 +58,15 @@ export const main = (): i32 => {
   console.log(`fail declined: ${rig.grpc.fail(r, GRPC_INTERNAL, "no") === HANDLER_REFUSED}`)
   console.log(`call declined: ${strict.call(r) === HANDLER_REFUSED}`)
   console.log(`open reads it: ${strict.open(r) === GRPC_CALL}, next declined: ${strict.next(r) === HANDLER_REFUSED}`)
+  console.log(`one with a deadline reads it too: ${brief.open(r) === GRPC_CALL}`)
   const none32: i32[] = new Array<i32>(2)
-  pollWait(pollCreate(), none32, 5)
+  const pause: i32 = pollCreate()
+  pollWait(pause, none32, 5)
   console.log(`past the deadline: call declined ${late.call(r) === HANDLER_REFUSED}, open declined ${late.open(r) === HANDLER_REFUSED}`)
+  while (!brief.expired(r)) {
+    pollWait(pause, none32, 20)
+  }
+  console.log(`past the deadline of a call already read: send declined ${brief.send(r, reply, 0, 2) === HANDLER_REFUSED}`)
   const text: u8[] = ascii("whole")
   console.log(`then its own body goes: write ${rig.h.write(r, text, 0, 5) >= 0}, end ${rig.h.end(r) === HANDLER_SENT}`)
   const got: string = c.awaitFrames(n32(2), key)

@@ -14,6 +14,9 @@ export const main = (): i32 => {
   console.log(`refused ${other.empty(t.req, 204) === HANDLER_REFUSED}: ${other.whyRefused()}`)
   console.log(`field ${other.field(t.req, [0x78], [0x31])}, consume ${other.consume(t.req, 0)}`)
   console.log(`hung up ${other.hungUp(t.req)} there, ${t.h.hungUp(t.req)} at its own server`)
+  // A server whose own live slot has the same index and generation: only the owner check tells them apart.
+  const twin = new Taken("/")
+  console.log(`hung up ${twin.h.hungUp(t.req)} at a twin: ${twin.h.whyRefused()}`)
   console.log(`pending ${other.pending(t.req) === HANDLER_REFUSED}, before ${other.before(t.req) === HANDLER_REFUSED}, after ${other.after(t.req) === HANDLER_REFUSED}: ${other.whyRefused()}`)
   console.log(`acceptWebSocket ${other.acceptWebSocket(t.req, "") === H1_INVALID}: ${other.whyRefused()}`)
   console.log(`sendFrame ${other.sendFrame(t.req, true, WS_OP_TEXT, bytes, 0, 1) === H1_INVALID}: ${other.whyRefused()}`)

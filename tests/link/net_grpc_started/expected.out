@@ -6,6 +6,8 @@ finish declined: true
 fail declined: true
 call declined: true
 open reads it: true, next declined: true
+one with a deadline reads it too: true
 past the deadline: call declined true, open declined true
+past the deadline of a call already read: send declined true
 then its own body goes: write true, end true
 the client reads its status true, no grpc-status true, DATA 1 5 "whole" end

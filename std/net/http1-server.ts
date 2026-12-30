@@ -3805,7 +3805,9 @@ export class Http1TlsServer {
    * @param size how many connections the pool serves at once
    */
   constructor(tlsConfig: TlsServerConfig, config: Http1Config, listener: i32, size: i32) {
-    this.config = config
+    // A copy, as `Http1Server` keeps: a cap the caller sets on `config` later
+    // reaches no connection built here.
+    this.config = http1ConfigCopy(config)
     this.tls = new TlsTcpServer(tlsConfig, listener, size)
     this.connections = []
     this.outputs = new Http1OutputPool(config.outputSize)
@@ -3949,7 +3951,8 @@ export class Http1TlsServer {
    * the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh
    * connection, building the slot's on its first accept. Answers the slot, or
    * what `TlsTcpServer.accept` answers. A pool `whyRefused` names a cap of
-   * closes the client and answers `TLS_TCP_POOL_FULL`.
+   * closes the client and answers `TLS_TCP_POOL_FULL`, with
+   * `ephemeralPrivate` wiped.
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello
    * @param ephemeralPrivate 64 fresh random bytes for this handshake alone: its key share's private key, then its ML-KEM-768 randomness

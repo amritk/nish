@@ -295,7 +295,8 @@ export class Http2TlsServer {
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello's random; copied, not kept.
    * @param ephemeralPrivate 64 fresh random bytes for this handshake (`TLS_SERVER_EPHEMERAL_SIZE`): its key share's private key, then
-   *   its ML-KEM-768 randomness; when a slot is answered it has been copied into the slot and this array wiped.
+   *   its ML-KEM-768 randomness; when a slot is answered it has been copied into the slot and this array wiped,
+   *   and a refused server wipes it too.
    * @returns The slot, 0 or more, that now holds the connection; or, taking none, -11 when no connection is
    *   waiting, `TLS_TCP_POOL_FULL` when every slot is busy or the server is refused (the connection is
    *   closed), `tcpAccept`'s own failure, or `TLS_RECORD_INVALID` (-22) for a random that is not 32 bytes or entropy that is not 64.

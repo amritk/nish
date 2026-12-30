@@ -10,4 +10,5 @@ field false: HttpServer.field: the request is not one taken and unanswered (stat
 GET 200 of 1 + 2: sent true, HTTP/1.1 200, body [bc]
 GET 200 of 99 + 0: sent true, HTTP/1.1 200, body []
 GET 204 of 99 + 2: sent true, HTTP/1.1 204, body []
+GET 304 of 99 + 2: sent true, HTTP/1.1 304, body []
 HEAD 200 of 99 + 2: sent true, HTTP/1.1 200, body []

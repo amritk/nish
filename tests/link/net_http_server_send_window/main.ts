@@ -45,6 +45,7 @@ export const main = (): i32 => {
   answers("GET", 200, 1, 2)
   answers("GET", 200, 99, 0)
   answers("GET", 204, 99, 2)
+  answers("GET", 304, 99, 2)
   answers("HEAD", 200, 99, 2)
   return 0
 }

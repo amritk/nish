@@ -6412,7 +6412,7 @@ export const main = (): i32 => {
           "zlib-each":
             "std/compress/deflate.ts:960:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
           "request-slot":
-            "std/net/http-server.ts:322:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
+            "std/net/http-server.ts:327:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
         }
         for (const [base, want] of Object.entries(holderWant)) {
           const file = `tests/layout/compact-bench/${base}.ts`

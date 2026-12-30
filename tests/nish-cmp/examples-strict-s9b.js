@@ -262,6 +262,7 @@ export const declared = [
         "std_postgres_batch_run_negative_panic",
         "std_postgres_batch_run_range_panic",
         "std_postgres_batch_scale",
+        "std_postgres_batch_sizing",
         "std_postgres_batch_unsorted",
         "std_postgres_binary_array_element_panic",
         "std_postgres_binary_array_int_none_panic",

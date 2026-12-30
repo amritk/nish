@@ -1139,8 +1139,8 @@ export class HttpHandler {
    * descriptors whatever `ring` says.
    * @param limits the caps and timeouts. `slots`, `jsonBytes`, `maxEvents`,
    *   `bodyTimeout`, `minEvents`, `maxWaitMs`, `lifoAfterMs` and
-   *   `shedAfterMs` are read once here, so changing them later has no effect;
-   *   `http` is kept by the carrier, which reads its timeouts and caps live
+   *   `shedAfterMs` are read once here and `http` is copied, so changing them
+   *   later has no effect
    * @param listener the listening socket's descriptor, still the program's to close
    * @param router the routes, which the handler keeps and consults at each request head
    * @param loop a readiness loop from `pollCreate` for the handler to own, or
