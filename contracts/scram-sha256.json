@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/scram — the SCRAM-SHA-256 client computation",
     "main": "scram-sha256",
-    "sha256": "a756f82a6e16c7ea95120b3a1e709e2cf4540bdefe4449208f8f9ead2007ac30"
+    "sha256": "1af4d35ac7c9a2a607b946af8f62668a849ef7b4b5f7f6dd0f4eade8e7d07b4b"
   },
   "sources": [
     {
@@ -193,7 +193,8 @@
           "ascii": "pencil"
         },
         {
-          "hex": "5b6d99689d12358eeca04b141236fa81"
+          "hex": "5b6d99689d12358eeca04b141236fa81",
+          "label": "salt"
         },
         {
           "int": 4096
@@ -262,7 +263,8 @@
           "ascii": "pencil"
         },
         {
-          "hex": "5b6d99689d12358eeca04b141236fa81"
+          "hex": "5b6d99689d12358eeca04b141236fa81",
+          "label": "salt"
         },
         {
           "int": 0
