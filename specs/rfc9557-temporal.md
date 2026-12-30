@@ -44,9 +44,10 @@ Each value is read back through its `toString()`, which prints the local
 date and time in the zone, the fraction without its trailing zeros, the
 zone's offset at that instant to the nearest minute, and the zone in
 brackets. A local year outside 0000 to 9999, which RFC 3339 cannot write,
-prints with a sign and six digits, and has no row. It prints neither the critical flag nor any suffix tag. A leap
-second, second 60, is read as second 59. A ZonedDateTime counts
-nanoseconds, so a fraction of more than nine digits is refused.
+prints with a sign and six digits, and has no row. It prints neither the
+critical flag nor any suffix tag. A leap second, second 60, is read as
+second 59. A ZonedDateTime counts nanoseconds, so a fraction of more than
+nine digits, which RFC 3339's grammar allows, is refused.
 
 An IANA time zone is looked up in the system's Time Zone Database, which
 nish/temporal reads from `$TZDIR` or else /usr/share/zoneinfo. The name is
@@ -188,7 +189,7 @@ Untested: the reader rejects such a string by answering null, which waits on amr
 > {{Section 3.2 of RFC9557}}
 {: gi="blockquote"}
 
-Untested: the reader does not meet this sentence. It ignores an elective tag whose key starts with an underscore, as it ignores any key it does not know; Out of Scope records it
+Untested: the reader does not meet this sentence; Out of Scope records what it does
 
 # Time Zones and Offsets
 
@@ -300,8 +301,8 @@ to the recipient, it restates this profile's.
 | END-05 | `zonedDateTimeFromOrNull("2022-05-31T00:14:07Z[UTC]")` | `"2022-05-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-05-31T00:14:07Z[UTC]'` | the last day of May |
 | END-07 | `zonedDateTimeFromOrNull("2022-07-31T00:14:07Z[UTC]")` | `"2022-07-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-31T00:14:07Z[UTC]'` | the last day of July |
 | END-10 | `zonedDateTimeFromOrNull("2022-10-31T00:14:07Z[UTC]")` | `"2022-10-31T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-10-31T00:14:07Z[UTC]'` | the last day of October |
-| LEAP-1980 | `zonedDateTimeFromOrNull("1980-02-29T00:14:07Z[UTC]")` | `"1980-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1980-02-29T00:14:07Z[UTC]'` | 29 February 1980 |
-| LEAP-2020 | `zonedDateTimeFromOrNull("2020-02-29T00:14:07Z[UTC]")` | `"2020-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2020-02-29T00:14:07Z[UTC]'` | 29 February 2020 |
+| LEAP-1980 | `zonedDateTimeFromOrNull("1980-02-29T00:14:07Z[UTC]")` | `"1980-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '1980-02-29T00:14:07Z[UTC]'` | 29 February in a leap year that 99 divides |
+| LEAP-2020 | `zonedDateTimeFromOrNull("2020-02-29T00:14:07Z[UTC]")` | `"2020-02-29T00:14:07+00:00[UTC]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2020-02-29T00:14:07Z[UTC]'` | 29 February in a leap year that 101 divides |
 | SPACE | `zonedDateTimeFromOrNull("2022-07-08 00:14:07Z[Europe/Paris]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-Z | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08 00:14:07Z[Europe/Paris]'` | a space for the T |
 | KEY-LIKE-CALENDAR | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]")` | `"2022-07-08T02:14:07+02:00[Europe/Paris]"` | R-IGNORE, R-SUFFIX-KEY | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[Europe/Paris][x-ca=hebrew]'` | an unknown elective key that differs from u-ca in its first letter only |
 | OFFSET-WEST-ONES | `zonedDateTimeFromOrNull("2022-07-08T00:14:07Z[-01:01]")` | `"2022-07-07T23:13:07-01:01[-01:01]"` | R-Z, R-TIME-ZONE | `python3 -I ../specs/rfc9557-temporal.ref.py '2022-07-08T00:14:07Z[-01:01]'` | Z with an offset time zone one hour and one minute west of UTC |
@@ -310,7 +311,8 @@ to the recipient, it restates this profile's.
 
 Three answers of zonedDateTimeFromOrNull differ from RFC 9557, and no row
 here hides them. Section 3.2 has an implementation outside the experiment
-reject a key that starts with an underscore; the reader ignores such a tag when it is elective, so
+reject a key that starts with an underscore; the reader ignores such a tag
+when it is elective, as it does any key it does not know, so
 "1996-12-19T16:39:57-08:00[America/Los_Angeles][_foo=bar]" is read as
 though the tag were absent. Sections 2 and 3.4 give an offset of -00:00
 the meaning of "Z"; the reader takes it for the numeric offset +00:00, so
@@ -322,8 +324,8 @@ whole-minute offset for the zone's own when the zone's rounds to it. So
 offset was -00:44:30 then, and its instant is 30 seconds before the one
 the timestamp alone names.
 
-The reader's refusals have no rows. It answers null for these strings of
-RFC 9557:
+The reader's refusals, among them a fraction of more than nine digits,
+have no rows. It answers null for these strings of RFC 9557:
 
 * "1996-12-19T16:39:57-08:00" (Figure 4) and
   "2022-07-08T00:14:07+01:00[knort=blargel]" (Section 3.3), which have no
@@ -338,9 +340,6 @@ RFC 9557:
   "2022-07-08T00:14:07Z[u-ca=chinese][!u-ca=japanese]" and
   "2022-07-08T00:14:07Z[!knort=blargel]". The last three have no time zone
   in brackets, so they are refused for that as well.
-
-It answers null for a fraction of more than nine digits too, which RFC
-3339's grammar allows.
 
 vector 0.8.1 reads a class result back through its `/* project */` method
 and refuses a null Expected for it, so none of these can be a row. The

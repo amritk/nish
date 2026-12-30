@@ -9,22 +9,13 @@ when this profile refuses it:
 It uses the standard library only (`re`, `datetime` and `zoneinfo`, which
 reads the system's Time Zone Database) and shares no code with
 nish/temporal, but it is not an independent reading of RFC 9557: where
-RFC 9557 leaves a choice to the recipient, it restates the choice of this
-profile. Those choices are that a string with no time zone is refused, that
-a time zone name is looked up ignoring case and printed as the Time Zone
-Database spells it, that an offset the time zone does not have is refused
-whether or not the zone is marked critical, that an elective zone has an
-offset when its own rounds to it, that a calendar other than iso8601, in any
-case, is refused, that a fraction of more than nine digits is refused, that a
-leap second reads as second 59, and that an offset prints to the nearest
-minute.
+RFC 9557 leaves a choice to the recipient, it restates the choice this
+profile makes in the specification's introduction.
 
-It departs from the module in three places, where RFC 9557 decides and the
-module does otherwise: a key that starts with an underscore is refused
-(Section 3.2), an offset of -00:00 means what "Z" does (Section 2), and an
-offset that only rounds to that of a critical zone is inconsistent with it
-(Section 3.4). It also prints null for an answer whose local year is outside
-0000 to 9999, which RFC 3339 cannot write and the module prints with a sign.
+Where RFC 9557 decides and the module does otherwise, in the three places the
+specification's Out of Scope lists, it follows RFC 9557. It also prints null
+for an answer whose local year is outside 0000 to 9999, which RFC 3339 cannot
+write and the module prints with a sign.
 """
 
 import re
@@ -113,7 +104,7 @@ def read(text):
             return None  # a local time the zone skips
     if not 0 <= here.year - shift <= 9999:  # a local year RFC 3339 cannot write
         return None
-    out = f"{here.year - shift:04d}" + here.replace(tzinfo=None, fold=0).isoformat()[4:]
+    out = f"{here.year - shift:04d}" + here.replace(tzinfo=None).isoformat()[4:]
     fraction = (m["f"] or "").rstrip("0")
     minutes = minutes_of(here.utcoffset())
     offset = f"{'-' if minutes < 0 else '+'}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}"

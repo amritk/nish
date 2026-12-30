@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 905d24ed477a73dcdb6be1104efadf60ac56409c778b52cb0ab4ca2a6dbddfb8
+// vector-contract-sha256: d8c988a2ce9cc40efeaaf72e34f40127ddbec05dfad1b4b3be3d7f5c0ff0b378
 
 import { Suite } from "nish/testing";
 import { ZonedDateTime, zonedDateTimeFromOrNull } from "nish/temporal";
@@ -1053,7 +1053,7 @@ const clause_END_10 = (t: Suite): boolean => {
 };
 
 /**
- * 29 February 1980
+ * 29 February in a leap year that 99 divides
  *
  * R-Z — RFC 9557 §3.4, DEFINITION:
  *   Instead, applications that receive these strings can calculate the local
@@ -1062,13 +1062,13 @@ const clause_END_10 = (t: Suite): boolean => {
 const clause_LEAP_1980 = (t: Suite): boolean => {
   const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("1980-02-29T00:14:07Z[UTC]");
   if (proj_r === null) {
-    return t.fail("[LEAP-1980] 29 February 1980 (R-Z)", "zonedDateTimeFromOrNull returned null");
+    return t.fail("[LEAP-1980] 29 February in a leap year that 99 divides (R-Z)", "zonedDateTimeFromOrNull returned null");
   }
-  return t.eqStr("[LEAP-1980] 29 February 1980 (R-Z)", proj_r.toString(), "1980-02-29T00:14:07+00:00[UTC]");
+  return t.eqStr("[LEAP-1980] 29 February in a leap year that 99 divides (R-Z)", proj_r.toString(), "1980-02-29T00:14:07+00:00[UTC]");
 };
 
 /**
- * 29 February 2020
+ * 29 February in a leap year that 101 divides
  *
  * R-Z — RFC 9557 §3.4, DEFINITION:
  *   Instead, applications that receive these strings can calculate the local
@@ -1077,9 +1077,9 @@ const clause_LEAP_1980 = (t: Suite): boolean => {
 const clause_LEAP_2020 = (t: Suite): boolean => {
   const proj_r: ZonedDateTime | null = zonedDateTimeFromOrNull("2020-02-29T00:14:07Z[UTC]");
   if (proj_r === null) {
-    return t.fail("[LEAP-2020] 29 February 2020 (R-Z)", "zonedDateTimeFromOrNull returned null");
+    return t.fail("[LEAP-2020] 29 February in a leap year that 101 divides (R-Z)", "zonedDateTimeFromOrNull returned null");
   }
-  return t.eqStr("[LEAP-2020] 29 February 2020 (R-Z)", proj_r.toString(), "2020-02-29T00:14:07+00:00[UTC]");
+  return t.eqStr("[LEAP-2020] 29 February in a leap year that 101 divides (R-Z)", proj_r.toString(), "2020-02-29T00:14:07+00:00[UTC]");
 };
 
 /**

@@ -10,7 +10,7 @@
     {
       "id": "rfc9557-temporal",
       "path": "../specs/rfc9557-temporal.xml",
-      "sha256": "d44e92973b41a45fb8dfbf356b54ec3d4dacff0619b6b608ee68d596d0a6f064"
+      "sha256": "0ac251fb1c5457f9356f37d1788f5f9b1040ad2191dad8a78c9834ce5ee70d04"
     },
     {
       "id": "rfc9557",
@@ -150,7 +150,7 @@
     {
       "section": "3.2",
       "quote": "Key names that start with an underscore are intended for experiments in controlled environments and cannot be registered; such keys MUST NOT be used for interchange and MUST be rejected by implementations not specifically configured to take part in such an experiment.",
-      "reason": "the reader does not meet this sentence. It ignores an elective tag whose key starts with an underscore, as it ignores any key it does not know; Out of Scope records it"
+      "reason": "the reader does not meet this sentence; Out of Scope records what it does"
     },
     {
       "section": "3.4",
@@ -1447,7 +1447,7 @@
     {
       "kind": "vector",
       "id": "LEAP-1980",
-      "title": "29 February 1980",
+      "title": "29 February in a leap year that 99 divides",
       "covers": ["R-Z"],
       "source": {
         "command": "python3 -I ../specs/rfc9557-temporal.ref.py '1980-02-29T00:14:07Z[UTC]'"
@@ -1467,7 +1467,7 @@
     {
       "kind": "vector",
       "id": "LEAP-2020",
-      "title": "29 February 2020",
+      "title": "29 February in a leap year that 101 divides",
       "covers": ["R-Z"],
       "source": {
         "command": "python3 -I ../specs/rfc9557-temporal.ref.py '2020-02-29T00:14:07Z[UTC]'"
