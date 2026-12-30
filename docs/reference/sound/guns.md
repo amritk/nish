@@ -151,7 +151,9 @@ path. The blast follows from the muzzle. `shotInWorld` works out both.
 The methods come from published work, written here in our own way: the parts
 of a gunshot and the geometry of its crack from R. C. Maher's papers on the
 acoustics of gunshots (2006 on), the blast from F. G. Friedlander's wave
-(1946), and the crack from G. B. Whitham's N-shaped wave (1952).
+(1946), the crack from G. B. Whitham's N-shaped wave (1952), the metal of a
+gun being handled from the modal synthesis of K. van den Doel and D. K. Pai
+(1998), and the bomb from A. Farnell's "Designing Sound" (2010).
 
 Every sound starts and ends on a sample of exactly 0, stays within 0.95 of
 full scale either way, and is the same for the same arguments every time.
@@ -395,9 +397,10 @@ the samples
 
 One gunshot. The ready-made guns reach their peak within a millisecond of the
 start when they are near. Two seeds of one gun differ in their fine detail,
-and, near, by less than 1 dB in loudness. Far away they differ by more.
+and a little in loudness: more far away, and at a low rate.
 
-It lasts as long as its tail, and 0.15 s at the least.
+It lasts as long as its tail, and at least until 0.1 s after
+`actionSeconds`, and 0.15 s. `distance` adds up to 0.15 s to that.
 
 ```ts
 const gunShot: (
@@ -486,12 +489,13 @@ Fire a gun in the world. It plays the blast at the muzzle. It also plays:
   the listener, at the point of the path the shock leaves for the listener;
 - the whiz, when the bullet passes within 5 metres and within 10 seconds, at
   the nearest point. It swells for 0.08 s first, so the loudest part can
-  come late when the bullet passes very soon after the shot.
+  come late when the bullet passes very soon after this call.
 
 The time from the crack to the blast is what the distances make it, to within
 a millisecond. The bullet is taken to fly straight and not slow down. When the
-crack is nearer than the world's lead covers, all of the shot waits for the
-rest of the lead, 25 ms at most with the usual one. It allocates nothing.
+crack is nearer than the world's lead covers and is due very soon after this
+call, all of the shot waits for the rest of the lead, 25 ms at most with the
+usual one. It allocates nothing.
 
 ```ts
 const shotInWorld: (

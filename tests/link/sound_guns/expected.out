@@ -39,43 +39,85 @@ PASS  shotgun: suppressed loses the highs most
 PASS  shotgun: the highs fall with the distance
 PASS  shotgun: the onset spreads with the distance
 PASS  shotgun: a room is another sound, and a clean one
-PASS  shotgun: a room rings for less time than the open does
+PASS  shotgun: a room rings for less than half of the time the open does
+PASS  shotgun: the action is heard
+PASS  shotgun: the action is heard when suppressed
 PASS  shotgun: suppressed and far are clean
 PASS  sniper: suppressed is 15 dB quieter
 PASS  sniper: suppressed loses the highs most
 PASS  sniper: the highs fall with the distance
 PASS  sniper: the onset spreads with the distance
 PASS  sniper: a room is another sound, and a clean one
-PASS  sniper: a room rings for less time than the open does
+PASS  sniper: a room rings for less than half of the time the open does
+PASS  sniper: the action is heard
+PASS  sniper: the action is heard when suppressed
 PASS  sniper: suppressed and far are clean
 PASS  machine gun: suppressed is 15 dB quieter
 PASS  machine gun: suppressed loses the highs most
 PASS  machine gun: the highs fall with the distance
 PASS  machine gun: the onset spreads with the distance
 PASS  machine gun: a room is another sound, and a clean one
-PASS  machine gun: a room rings for less time than the open does
+PASS  machine gun: a room rings for less than half of the time the open does
+PASS  machine gun: the action is heard
+PASS  machine gun: the action is heard when suppressed
 PASS  machine gun: suppressed and far are clean
 PASS  rifle: suppressed is 15 dB quieter
 PASS  rifle: suppressed loses the highs most
 PASS  rifle: the highs fall with the distance
 PASS  rifle: the onset spreads with the distance
 PASS  rifle: a room is another sound, and a clean one
-PASS  rifle: a room rings for less time than the open does
+PASS  rifle: a room rings for less than half of the time the open does
+PASS  rifle: the action is heard
+PASS  rifle: the action is heard when suppressed
 PASS  rifle: suppressed and far are clean
 PASS  smg: suppressed is 15 dB quieter
 PASS  smg: suppressed loses the highs most
 PASS  smg: the highs fall with the distance
 PASS  smg: the onset spreads with the distance
 PASS  smg: a room is another sound, and a clean one
-PASS  smg: a room rings for less time than the open does
+PASS  smg: a room rings for less than half of the time the open does
+PASS  smg: the action is heard
+PASS  smg: the action is heard when suppressed
 PASS  smg: suppressed and far are clean
 PASS  pistol: suppressed is 15 dB quieter
 PASS  pistol: suppressed loses the highs most
 PASS  pistol: the highs fall with the distance
 PASS  pistol: the onset spreads with the distance
 PASS  pistol: a room is another sound, and a clean one
-PASS  pistol: a room rings for less time than the open does
+PASS  pistol: a room rings for less than half of the time the open does
+PASS  pistol: the action is heard
+PASS  pistol: the action is heard when suppressed
 PASS  pistol: suppressed and far are clean
+PASS  the action: its level
+PASS  the action: its level when suppressed
+PASS  the open rings for its tail
+PASS  a room rings for less than half of it
+PASS  a shot waits for its action
+PASS  a shot is pressed down, so it is dense
+PASS  a casing rings high
+PASS  a shell knocks low
+PASS  a casing bounces
+PASS  a shell bounces
+PASS  smoke: still hisses at 3 s
+PASS  smoke: and most of that is high
+PASS  explosive: things land after it
+PASS  bomb blast: things land after it
+PASS  plant: key 0
+PASS  plant: key 1
+PASS  plant: key 2
+PASS  plant: key 3
+PASS  plant: key 4
+PASS  plant: key 5
+PASS  plant: and then the long tone
+PASS  defuse: a tone
+PASS  defuse: that falls
+PASS  crack: hisses after its shock
+PASS  crack: and for a while
+PASS  whiz: high as it comes
+PASS  whiz: low as it goes
+PASS  ricochet: two whines beat
+PASS  a sound fades out at its end
+PASS  a sound comes in at its start
 PASS  the shortest shot is 0.15 s
 PASS  handling 0: its documented length
 PASS  handling 0: every take is that long
@@ -183,43 +225,65 @@ PASS  a crack starts with its shock at 96000 samples a second
 PASS  every seed gives a sound
 PASS  lead 0, 100 m down and 3 m aside: the crack comes first
 PASS  lead 0, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 0, 100 m down and 3 m aside: the blast waits no longer than it may
+PASS  lead 0, 100 m down and 3 m aside: the blast waits no longer than it must
 PASS  lead 0, 300 m down and 40 m aside: the crack comes first
 PASS  lead 0, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 0, 300 m down and 40 m aside: the blast waits no longer than it may
+PASS  lead 0, 300 m down and 40 m aside: the blast waits no longer than it must
 PASS  lead 0, 8 m down and fired now: the crack comes first
 PASS  lead 0, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 0, 8 m down and fired now: the blast waits no longer than it may
+PASS  lead 0, 8 m down and fired now: the blast waits no longer than it must
+PASS  lead 0, 8 m down and fired in a second: the crack comes first
+PASS  lead 0, 8 m down and fired in a second: the gap is the geometry's, ±1 ms
+PASS  lead 0, 8 m down and fired in a second: the blast waits no longer than it must
 PASS  lead 1200, 100 m down and 3 m aside: the crack comes first
 PASS  lead 1200, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 100 m down and 3 m aside: the blast waits no longer than it may
+PASS  lead 1200, 100 m down and 3 m aside: the blast waits no longer than it must
 PASS  lead 1200, 300 m down and 40 m aside: the crack comes first
 PASS  lead 1200, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 300 m down and 40 m aside: the blast waits no longer than it may
+PASS  lead 1200, 300 m down and 40 m aside: the blast waits no longer than it must
 PASS  lead 1200, 8 m down and fired now: the crack comes first
 PASS  lead 1200, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 1200, 8 m down and fired now: the blast waits no longer than it may
+PASS  lead 1200, 8 m down and fired now: the blast waits no longer than it must
+PASS  lead 1200, 8 m down and fired in a second: the crack comes first
+PASS  lead 1200, 8 m down and fired in a second: the gap is the geometry's, ±1 ms
+PASS  lead 1200, 8 m down and fired in a second: the blast waits no longer than it must
 PASS  lead 4800, 100 m down and 3 m aside: the crack comes first
 PASS  lead 4800, 100 m down and 3 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 100 m down and 3 m aside: the blast waits no longer than it may
+PASS  lead 4800, 100 m down and 3 m aside: the blast waits no longer than it must
 PASS  lead 4800, 300 m down and 40 m aside: the crack comes first
 PASS  lead 4800, 300 m down and 40 m aside: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 300 m down and 40 m aside: the blast waits no longer than it may
+PASS  lead 4800, 300 m down and 40 m aside: the blast waits no longer than it must
 PASS  lead 4800, 8 m down and fired now: the crack comes first
 PASS  lead 4800, 8 m down and fired now: the gap is the geometry's, ±1 ms
-PASS  lead 4800, 8 m down and fired now: the blast waits no longer than it may
+PASS  lead 4800, 8 m down and fired now: the blast waits no longer than it must
+PASS  lead 4800, 8 m down and fired in a second: the crack comes first
+PASS  lead 4800, 8 m down and fired in a second: the gap is the geometry's, ±1 ms
+PASS  lead 4800, 8 m down and fired in a second: the blast waits no longer than it must
 PASS  a direction of any length: the crack comes first
 PASS  a direction of any length: the gap is the geometry's, ±1 ms
-PASS  a direction of any length: the blast waits no longer than it may
+PASS  a direction of any length: the blast waits no longer than it must
 PASS  a bullet hardly faster than sound: the crack comes first
 PASS  a bullet hardly faster than sound: the gap is the geometry's, ±1 ms
-PASS  a bullet hardly faster than sound: the blast waits no longer than it may
-PASS  whiz: loudest as the bullet passes
+PASS  a bullet hardly faster than sound: the blast waits no longer than it must
+PASS  whiz: loudest as the bullet passes 200 m down
+PASS  whiz: loudest as the bullet passes 80 m down
+PASS  whiz: loudest as the bullet passes 40 m down
+PASS  a second into a world, 200 m down, a start of 0 is now
+PASS  a second into a world, 200 m down, a start of 4800 is now
+PASS  a second into a world, 8 m down, a start of 0 is now
+PASS  a second into a world, 8 m down, a start of 4800 is now
+PASS  the blast: from the muzzle, side -1
+PASS  the crack: from where it left the path, side -1
+PASS  the whiz: from where the bullet is nearest, side -1
+PASS  the blast: from the muzzle, side 1
+PASS  the crack: from where it left the path, side 1
+PASS  the whiz: from where the bullet is nearest, side 1
 PASS  a near miss is a blast, a crack and a whiz
 PASS  past 5 m there is no whiz
 PASS  within 5 m there is
 PASS  a bullet slower than sound does not crack
 PASS  a bullet that stops short is a blast alone
+PASS  a bullet that stops between the two cracks and does not whiz
 PASS  a reach that is not a number is a blast alone
 PASS  a bullet that never stops
 PASS  behind the gun there is only the blast
@@ -241,8 +305,11 @@ PASS  a start of -48000 is now
 PASS  a gun told of no lead cracks later
 PASS  a lead that is not a number is the usual one
 PASS  a lead under 0 is 0
-PASS  a burst is four takes
+PASS  a listener that is nowhere hears it no sooner than its start
+PASS  a burst is four sounds
 PASS  and then the first again
 PASS  the crack and the whiz are two more
+PASS  no two of the four takes are one sound
+PASS  the fifth shot is the first take
 PASS  a world with no room
-sound_guns: 247 passed, 0 failed, 0 skipped
+sound_guns: 314 passed, 0 failed, 0 skipped

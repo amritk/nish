@@ -10313,6 +10313,9 @@ section, on top of `main` at `b7bcd356`. Two earlier runs, of 7 and of 21 rounds
 are not in the table. Both timed an earlier form of the module on a noisier
 machine, and their A-vs-A reached 23 % and 20 %.
 
+The run came before the last changes to `WorldGun`'s constructor and to
+`shotInWorld`. The bench times neither.
+
 | part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
 | `gunShot`, every gun | 20.58 | 20.20 to 21.02 | 20.53 | 20.16 to 21.01 | -0.3 % |

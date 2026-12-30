@@ -804,6 +804,63 @@ export const gfxMat4AllocSections = () => {
         uncounted.length === 0,
         uncounted.join("; ")
       )
+      // The tool matches each name to an enum member by its place in two lists, so
+      // a swap in one gives a sound the wrong name. The lengths, in seconds, tell.
+      const lengths = {
+        "gun-dry-fire": 0.12,
+        "gun-magazine-out": 0.35,
+        "gun-magazine-in": 0.4,
+        "gun-bolt": 0.8,
+        "gun-slide": 0.4,
+        "gun-pump": 0.5,
+        "gun-draw": 0.5,
+        "gun-casing": 0.7,
+        "gun-shell": 0.5,
+        "grenade-explosive": 2.5,
+        "grenade-flash": 1.5,
+        "grenade-ringing": 5,
+        "grenade-smoke": 6,
+        "bomb-beep": 0.12,
+        "bomb-plant": 1.5,
+        "bomb-defuse": 1.5,
+        "bomb-blast": 4,
+        "bullet-crack": 0.15,
+        "bullet-whiz": 0.3,
+        "bullet-ricochet": 0.8,
+      }
+      /** The samples `wav` writes for a name and a seed, or none when it writes no file. */
+      const samplesOf = (...args) => {
+        fs.rmSync(file, { force: true })
+        wav(args[0], file, ...args.slice(1))
+        return fs.existsSync(file) ? fs.readFileSync(file).subarray(44) : Buffer.alloc(0)
+      }
+      const misnamed = Object.entries(lengths).flatMap(([name, seconds]) => {
+        const got = samplesOf(name).length / 2 / 48000
+        return Math.abs(got - seconds) < 0.001 ? [] : [`${name}: ${got} s, not ${seconds}`]
+      })
+      check(
+        "examples/sound/wav.ts: a gun's, a grenade's and a bomb's sounds are as long as the ones they are named after",
+        misnamed.length === 0,
+        misnamed.join("; ")
+      )
+      const seeded = [
+        "rifle",
+        "gun-bolt",
+        "grenade-flash",
+        "bomb-blast",
+        "bullet-whiz",
+        "walk-gravel",
+        "impact-glass",
+      ]
+      const deaf = seeded.filter((name) => {
+        const first = samplesOf(name)
+        return first.length === 0 || !first.equals(samplesOf(name, "1")) || first.equals(samplesOf(name, "7"))
+      })
+      check(
+        "examples/sound/wav.ts: the seed picks the take, and is 1 when there is none",
+        deaf.length === 0,
+        `the seed does nothing for ${deaf.join(", ")}`
+      )
       // A triangle wave at 440 Hz moves a little with each sample. Bytes in the
       // wrong order, or samples that wrapped, jump across the whole range.
       wav("synth-triangle", file)

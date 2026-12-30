@@ -29,7 +29,9 @@
  * The methods come from published work, written here in our own way: the parts
  * of a gunshot and the geometry of its crack from R. C. Maher's papers on the
  * acoustics of gunshots (2006 on), the blast from F. G. Friedlander's wave
- * (1946), and the crack from G. B. Whitham's N-shaped wave (1952).
+ * (1946), the crack from G. B. Whitham's N-shaped wave (1952), the metal of a
+ * gun being handled from the modal synthesis of K. van den Doel and D. K. Pai
+ * (1998), and the bomb from A. Farnell's "Designing Sound" (2010).
  *
  * Every sound starts and ends on a sample of exactly 0, stays within 0.95 of
  * full scale either way, and is the same for the same arguments every time.
@@ -154,9 +156,12 @@ const silence = (frames: i32): f32[] => {
 /**
  * How much of the world's lead `playAt` cannot take off a sound that travels
  * `metres` to the listener, in frames. Such a sound is given that much early.
+ * It is 0 for a distance that is not a number.
  */
-const uncovered = (lead: f64, metres: f64): f64 =>
-  Math.max(lead - (metres / SOUND_SPEED) * toF64(SOUND_RATE), 0.0)
+const uncovered = (lead: f64, metres: f64): f64 => {
+  const missing = lead - (metres / SOUND_SPEED) * toF64(SOUND_RATE)
+  return missing > 0.0 ? missing : 0.0
+}
 
 /**
  * One sound being put together: the samples so far, and the chance that makes
@@ -526,9 +531,10 @@ const roomTail = (s: Layers, level: f64, seconds: f64): void => {
 /**
  * One gunshot. The ready-made guns reach their peak within a millisecond of the
  * start when they are near. Two seeds of one gun differ in their fine detail,
- * and, near, by less than 1 dB in loudness. Far away they differ by more.
+ * and a little in loudness: more far away, and at a low rate.
  *
- * It lasts as long as its tail, and 0.15 s at the least.
+ * It lasts as long as its tail, and at least until 0.1 s after
+ * `actionSeconds`, and 0.15 s. `distance` adds up to 0.15 s to that.
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param sound how the gun sounds
@@ -957,12 +963,13 @@ export class WorldGun {
  *   the listener, at the point of the path the shock leaves for the listener;
  * - the whiz, when the bullet passes within 5 metres and within 10 seconds, at
  *   the nearest point. It swells for 0.08 s first, so the loudest part can
- *   come late when the bullet passes very soon after the shot.
+ *   come late when the bullet passes very soon after this call.
  *
  * The time from the crack to the blast is what the distances make it, to within
  * a millisecond. The bullet is taken to fly straight and not slow down. When the
- * crack is nearer than the world's lead covers, all of the shot waits for the
- * rest of the lead, 25 ms at most with the usual one. It allocates nothing.
+ * crack is nearer than the world's lead covers and is due very soon after this
+ * call, all of the shot waits for the rest of the lead, 25 ms at most with the
+ * usual one. It allocates nothing.
  *
  * @param world the world `gun` was made for
  * @param gun the gun
@@ -1022,9 +1029,9 @@ export const shotInWorld = (
   // Each test is false when a number in it is not one, and then only the blast is played.
   if (mach > 1.0 && from > 0.0 && from <= reach) {
     const flight = (from / speed) * rate
-    // The crack leaves early by what is missing, and the shot waits when it cannot.
+    // The crack leaves early by what is missing, and the shot waits when that is in the past.
     const missing = uncovered(lead, (aside * mach) / slant)
-    start += Math.max(missing - flight, 0.0)
+    start = Math.max(start, now + missing - flight)
     world.playAt(
       gun.crackSound(),
       x + ux * from,
@@ -1043,7 +1050,7 @@ export const shotInWorld = (
       y + uy * along,
       z + uz * along,
       gun.whizVolume,
-      start + Math.max(passes - missing, 0.0)
+      Math.max(start + passes - missing, now)
     )
   }
   const missing = uncovered(lead, Math.sqrt(lx * lx + ly * ly + lz * lz))

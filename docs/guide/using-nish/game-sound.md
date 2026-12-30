@@ -742,8 +742,8 @@ All of them start and end in silence, and none goes above 0.95.
 
 A fast bullet makes two bangs. It flies faster than sound and drags a crack
 along with it, so someone far down its path hears the crack first. The blast of
-the gun comes after, from where the gun is. The further away the gun is, the
-longer the time between the two.
+the gun comes after, from where the gun is. The time between the two depends on
+how far away the gun is and how near to them the bullet passes.
 
 `shotInWorld` plays both in a [`SoundWorld`](#sounds-in-a-place), at the right
 times and places. Tell it where the gun is, which way it points, how far the

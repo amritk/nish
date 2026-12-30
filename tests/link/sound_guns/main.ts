@@ -288,9 +288,143 @@ const testForms = (t: Suite): void => {
     inside.indoors = true
     const room = gunShot(RATE, inside, 1)
     t.ok(`${name}: a room is another sound, and a clean one`, isSound(room) && alike(near, room) < 0.98)
-    t.ok(`${name}: a room rings for less time than the open does`, room.length < near.length)
+    t.ok(`${name}: a room rings for less than half of the time the open does`, lasts(room, inside.tailSeconds * 0.45))
+    within(t, `${name}: the action is heard`, actionRise(gun, false), 0.05, 6.0)
+    within(t, `${name}: the action is heard when suppressed`, actionRise(gun, true), 0.05, 6.0)
     t.ok(`${name}: suppressed and far are clean`, isSound(quiet) && isSound(far))
   }
+}
+
+/** How much louder the action makes the time it is heard in, in dB, on the average of the takes. */
+const actionRise = (gun: Gun, suppressed: boolean): f64 => {
+  const sound = new GunSound(gun)
+  sound.suppressed = suppressed
+  const from = toI32(sound.actionSeconds * toF64(RATE))
+  const to = toI32((sound.actionSeconds + 0.03) * toF64(RATE))
+  let sum: f64 = 0.0
+  for (let seed: i32 = 0; seed < TAKES; seed++) {
+    const usual = new GunSound(gun)
+    usual.suppressed = suppressed
+    const without = new GunSound(gun)
+    without.suppressed = suppressed
+    without.action = 0.0
+    sum += loudnessDb(gunShot(RATE, usual, seed), from, to) - loudnessDb(gunShot(RATE, without, seed), from, to)
+  }
+  return sum / toF64(TAKES)
+}
+
+/**
+ * How far under the peak an action at full strength is, in dB, when it is late
+ * enough and the shot dry enough to be alone.
+ */
+const actionLevel = (suppressed: boolean): f64 => {
+  const sound = new GunSound(Gun.Rifle)
+  sound.suppressed = suppressed
+  sound.tail = 0.0
+  sound.action = 1.0
+  sound.actionSeconds = 0.5
+  const xs = gunShot(RATE, sound, 1)
+  return peakDb(xs) - loudnessDb(xs, RATE / 10 * 4, RATE / 10 * 6)
+}
+
+/** The peak of a sound, in dB of full scale. */
+const peakDb = (xs: readonly f32[]): f64 => (20.0 * Math.log(peakOf(xs))) / Math.log(10.0)
+
+/** What the settings of a shot do, on a rifle. */
+const testLayers = (t: Suite): void => {
+  within(t, "the action: its level", actionLevel(false), 23.0, 25.0)
+  within(t, "the action: its level when suppressed", actionLevel(true), 24.5, 26.5)
+  const open = new GunSound(Gun.Rifle)
+  open.tail = 1.0
+  open.tailSeconds = 2.0
+  const outside = gunShot(RATE, open, 1)
+  open.indoors = true
+  const room = gunShot(RATE, open, 1)
+  within(t, "the open rings for its tail", decaySeconds(outside, RATE, RATE / 2, RATE / 2 * 3, RATE / 20), 1.8, 2.2)
+  within(t, "a room rings for less than half of it", decaySeconds(room, RATE, RATE / 5, RATE / 10 * 7, RATE / 20), 0.7, 0.9)
+  const late = new GunSound(Gun.Rifle)
+  late.tailSeconds = 0.1
+  late.actionSeconds = 0.5
+  t.ok("a shot waits for its action", lasts(gunShot(RATE, late, 1), 0.6))
+  const rifle = take(Gun.Rifle, false, 0.0, 1)
+  within(t, "a shot is pressed down, so it is dense", peakDb(rifle) - loudness(rifle), 21.8, 23.8)
+}
+
+/** The loudest of `xs` in a stretch, as a part of its peak. */
+const strength = (xs: readonly f32[], from: f64, to: f64): f64 => {
+  let most: f64 = 0.0
+  for (let i = toI32(from * toF64(RATE)); i < toI32(to * toF64(RATE)) && i < toI32(xs.length); i++) {
+    most = Math.max(most, Math.abs(sampleAt(xs, i)))
+  }
+  return most / peakOf(xs)
+}
+
+/** The strongest pitch of `xs` in the sixth of a second from `at` seconds, in Hz. */
+const pitchAt = (xs: readonly f32[], at: f64): f64 =>
+  pitchOf(spectrum(cut(xs, toI32(at * toF64(RATE))), 0), RATE, 300.0, 20000.0)
+
+/** How much of `xs` is between two pitches in the sixth of a second from `at` seconds, in dB below all of it. */
+const shareAt = (xs: readonly f32[], at: f64, low: f64, high: f64): f64 => share(cut(xs, toI32(at * toF64(RATE))), low, high)
+
+/** How many times a sound gets louder again, by 6 dB or more, in steps of 5 ms. */
+const strikes = (xs: readonly f32[]): i32 => {
+  let n: i32 = 0
+  let least: f64 = INFINITE
+  let most: f64 = -INFINITE
+  let rising = false
+  for (let i: i32 = 0; i < toI32(xs.length) - 240; i += 240) {
+    const now = loudnessDb(xs, i, i + 240)
+    if (rising) {
+      most = Math.max(most, now)
+      if (now < most - 6.0) {
+        rising = false
+        least = now
+      }
+    } else {
+      least = Math.min(least, now)
+      if (now > least + 6.0) {
+        rising = true
+        most = now
+        n = n < 99 ? n + 1 : n
+      }
+    }
+  }
+  return n
+}
+
+/** The parts of the other sounds, each heard where it should be. */
+const testParts = (t: Suite): void => {
+  const casing = gunHandling(RATE, Handling.Casing, 1)
+  const shell = gunHandling(RATE, Handling.Shell, 1)
+  within(t, "a casing rings high", pitchAt(casing, 0.0), 3500.0, 5000.0)
+  within(t, "a shell knocks low", pitchAt(shell, 0.0), 750.0, 1050.0)
+  within(t, "a casing bounces", toF64(strikes(casing)), 3.0, 7.0)
+  within(t, "a shell bounces", toF64(strikes(shell)), 3.0, 7.0)
+  const smoke = grenade(RATE, Grenade.Smoke, 1)
+  within(t, "smoke: still hisses at 3 s", strength(smoke, 3.0, 3.2), 0.1, 0.5)
+  within(t, "smoke: and most of that is high", shareAt(smoke, 3.0, 1200.0, 7000.0), -3.0, 0.0)
+  within(t, "explosive: things land after it", shareAt(grenade(RATE, Grenade.Explosive, 1), 0.5, 1200.0, 6000.0), -7.0, 0.0)
+  within(t, "bomb blast: things land after it", shareAt(bomb(RATE, Bomb.Blast, 1), 0.8, 1200.0, 6000.0), -15.0, 0.0)
+  const plant = bomb(RATE, Bomb.Plant, 1)
+  for (let i: i32 = 0; i < 6; i++) {
+    const from = 0.03 + 0.16 * toF64(i)
+    within(t, `plant: key ${i}`, strength(plant, from, from + 0.12), 0.4, 1.0)
+  }
+  within(t, "plant: and then the long tone", pitchAt(plant, 1.25), 1990.0, 2010.0)
+  const defuse = bomb(RATE, Bomb.Defuse, 1)
+  within(t, "defuse: a tone", pitchAt(defuse, 1.0), 1300.0, 1600.0)
+  within(t, "defuse: that falls", pitchAt(defuse, 1.2), 800.0, 1100.0)
+  const crack = bulletCrack(RATE, 1)
+  within(t, "crack: hisses after its shock", strength(crack, 0.001, 0.01), 0.1, 0.4)
+  within(t, "crack: and for a while", strength(crack, 0.06, 0.08), 0.001, 0.01)
+  const whiz = bulletWhiz(RATE, 1)
+  within(t, "whiz: high as it comes", shareAt(whiz, -0.11, 300.0, 1400.0), -40.0, -11.0)
+  within(t, "whiz: low as it goes", shareAt(whiz, 0.12, 300.0, 1400.0), -9.0, -3.0)
+  within(t, "ricochet: two whines beat", toF64(strikes(ricochet(RATE, 1))), 10.0, 25.0)
+  // The ends of a sound that is loud right up to them.
+  const beep = bomb(RATE, Bomb.Beep, 1)
+  within(t, "a sound fades out at its end", strength(beep, 0.115, 0.12) / strength(beep, 0.09, 0.1), 0.0, 0.25)
+  within(t, "a sound comes in at its start", strength(grenade(RATE, Grenade.Ringing, 1), 0.0, 0.005), 0.0, 0.2)
 }
 
 /** The samples it takes for half of the energy of the first 0.1 s to arrive. */
@@ -477,13 +611,35 @@ const testLimits = (t: Suite): void => {
   t.ok("every seed gives a sound", clean)
 }
 
-/** One shot in a world of its own. */
+/** What each ear heard. */
+class Ears {
+  readonly left: f32[] = []
+  readonly right: f32[] = []
+
+  /** The louder ear of each frame. */
+  both(): f32[] {
+    const out: f32[] = []
+    for (let i: i32 = 0; i < toI32(this.left.length); i++) {
+      out.push(toF32(Math.max(Math.abs(sampleAt(this.left, i)), Math.abs(sampleAt(this.right, i)))))
+    }
+    return out
+  }
+}
+
+/**
+ * One shot in a world of its own. The muzzle is far from the middle of the
+ * world on all three axes, so a place worked out without it is a wrong one.
+ */
 class Range {
   gun: Gun = Gun.Rifle
+  readonly x: f64 = 700.0
+  readonly y: f64 = -90.0
+  readonly z: f64 = 400.0
   dx: f64 = 0.0
   dy: f64 = 0.0
   dz: f64 = -1.0
   reach: f64 = 2000.0
+  /** Where the listener is from the muzzle: right, up and back. */
   ex: f64 = 0.0
   ey: f64 = 0.0
   ez: f64 = 0.0
@@ -493,18 +649,28 @@ class Range {
   /** How fast the bullet flies, when it is not what the gun is made with. */
   bulletSpeed: f64 = -1.0
   start: f64 = 4800.0
+  /** How long the world has played for when the gun is fired, in seconds. */
+  before: f64 = 0.0
+  headphones: boolean = false
   /** Which of the three sounds has its volume: the others are turned down. */
   blast: boolean = true
   crack: boolean = true
   whiz: boolean = true
   voices: i32 = 0
 
-  /** Fire it, and mix `seconds` of what is heard, the louder ear of each frame. */
-  fire(seconds: f64): f32[] {
+  /** The world the shot is fired in, with the listener in their place. */
+  world(): SoundWorld {
     const world = new SoundWorld()
-    world.headphones(false)
+    world.headphones(this.headphones)
     world.setLead(this.lead)
-    world.listen(this.ex, this.ey, this.ez, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+    world.listen(this.x + this.ex, this.y + this.ey, this.z + this.ez, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+    return world
+  }
+
+  /** Fire it, and mix `seconds` of what is heard from then on. */
+  fire(seconds: f64): Ears {
+    const world = this.world()
+    heard(world, this.before)
     const sound = new GunSound(this.gun)
     sound.bulletSpeed = this.bulletSpeed === -1.0 ? sound.bulletSpeed : this.bulletSpeed
     const gun = new WorldGun(world, sound, 7)
@@ -515,33 +681,44 @@ class Range {
     const voice = shotInWorld(
       world,
       gun,
-      0.0,
-      0.0,
-      0.0,
+      this.x,
+      this.y,
+      this.z,
       this.dx,
       this.dy,
       this.dz,
       this.reach,
-      this.ex,
-      this.ey,
-      this.ez,
+      this.x + this.ex,
+      this.y + this.ey,
+      this.z + this.ez,
       this.start
     )
     this.voices = voice === SOUND_NO_VOICE ? -1 : world.voiceCount()
     return heard(world, seconds)
   }
 
-  /** The frame one of the three sounds starts to be heard on. */
-  arrival(which: i32): f64 {
+  /** Fire it with one of the three sounds heard: 0 is the blast, 1 the crack and 2 the whiz. */
+  alone(which: i32): Ears {
     this.blast = which === 0
     this.crack = which === 1
     this.whiz = which === 2
-    return toF64(reaches(this.fire(2.0), which === 2 ? 1.0 : 0.1))
+    return this.fire(2.0)
   }
 
-  /** How far the listener is from the muzzle, in metres. */
-  away(): f64 {
-    return Math.sqrt(this.ex * this.ex + this.ey * this.ey + this.ez * this.ez)
+  /** The frame one of the three sounds starts to be heard on, or the whiz is loudest on. */
+  arrival(which: i32): f64 {
+    return toF64(reaches(this.alone(which).both(), which === 2 ? 1.0 : 0.1))
+  }
+
+  /** What one of the three sounds is heard as when it is put `metres` down the path by hand, `volume` loud. */
+  placed(which: i32, metres: f64, volume: f64): Ears {
+    const world = this.world()
+    const gun = new WorldGun(world, new GunSound(this.gun), 7)
+    const sound = which === 0 ? gun.nextShot() : which === 1 ? gun.crackSound() : gun.whizSound()
+    const size = Math.sqrt(this.dx * this.dx + this.dy * this.dy + this.dz * this.dz)
+    const part = metres / size
+    world.playAt(sound, this.x + this.dx * part, this.y + this.dy * part, this.z + this.dz * part, volume, SOUND_NOW)
+    return heard(world, 2.0)
   }
 
   /** When something that flies `metres` down the path and then calls out is heard, in frames after the shot. */
@@ -554,9 +731,9 @@ class Range {
   }
 
   /**
-   * When the crack is heard, in frames after the shot: the soonest a call from
-   * anywhere on the path arrives. It is found by looking, so it shares no
-   * formula with the module.
+   * How far down the path the crack comes from, in metres: where a call is
+   * heard the soonest from. It is found by looking, so it shares no formula
+   * with the module.
    */
   soonest(): f64 {
     let low: f64 = 0.0
@@ -570,39 +747,46 @@ class Range {
         low = a
       }
     }
-    return this.callFrom(low)
+    return low
   }
 }
 
-/** What a world plays for some seconds, the louder ear of each frame. */
-const heard = (world: SoundWorld, seconds: f64): f32[] => {
-  const out: f32[] = []
+/** What a world plays for some seconds. */
+const heard = (world: SoundWorld, seconds: f64): Ears => {
+  const out = new Ears()
   const block = new Float32Array(1024)
   for (let i: i32 = 0; toF64(i) * 512.0 < seconds * toF64(RATE) && i < 100000; i++) {
     world.mix(block, 512)
-    let left: f64 = 0.0
-    let even = true
+    let left = true
     for (const x of block) {
-      if (even) {
-        left = toF64(x)
+      if (left) {
+        out.left.push(x)
       } else {
-        out.push(toF32(Math.max(Math.abs(left), Math.abs(toF64(x)))))
+        out.right.push(x)
       }
-      even = !even
+      left = !left
     }
   }
   return out
 }
 
-/** Check the times of one shot against the geometry; `waits` is the longest the shot itself is held back. */
-const timed = (t: Suite, name: string, range: Range, waits: f64): void => {
+/** Check the times of one shot against the geometry. */
+const timed = (t: Suite, name: string, range: Range): void => {
   const crack = range.arrival(1)
   const blast = range.arrival(0)
-  const gap = range.callFrom(0.0) - range.soonest()
+  const from = range.soonest()
+  const soonest = range.callFrom(from)
+  const gap = range.callFrom(0.0) - soonest
   t.ok(`${name}: the crack comes first`, crack < blast && gap > 0.0)
   within(t, `${name}: the gap is the geometry's, ±1 ms`, blast - crack - gap, -MILLISECOND, MILLISECOND)
-  const due = range.start + Math.max(range.callFrom(0.0) - range.lead, 0.0)
-  within(t, `${name}: the blast waits no longer than it may`, blast - due, -MILLISECOND, waits + MILLISECOND)
+  // The crack is given as much early as the world cannot take off it. The shot
+  // is held back only by the part of that which is before the call.
+  const start = Math.max(range.start, 0.0)
+  const flight = (from / new GunSound(range.gun).bulletSpeed) * toF64(RATE)
+  const early = Math.max(range.lead - (soonest - flight), 0.0)
+  const waits = Math.max(early - flight - start, 0.0)
+  const due = Math.max(start + waits + range.callFrom(0.0) - range.lead, 0.0)
+  within(t, `${name}: the blast waits no longer than it must`, blast - due, -MILLISECOND, MILLISECOND)
 }
 
 const testWorld = (t: Suite): void => {
@@ -612,17 +796,20 @@ const testWorld = (t: Suite): void => {
     a.lead = lead
     a.ex = 3.0
     a.ez = -100.0
-    timed(t, `lead ${lead}, 100 m down and 3 m aside`, a, 0.0)
+    timed(t, `lead ${lead}, 100 m down and 3 m aside`, a)
     a.ex = -40.0
     a.ey = 5.0
     a.ez = -300.0
-    timed(t, `lead ${lead}, 300 m down and 40 m aside`, a, 0.0)
+    timed(t, `lead ${lead}, 300 m down and 40 m aside`, a)
     // The crack is so near and so soon that the shot itself has to wait.
     a.ex = 1.0
     a.ey = 0.0
     a.ez = -8.0
     a.start = SOUND_NOW
-    timed(t, `lead ${lead}, 8 m down and fired now`, a, lead)
+    timed(t, `lead ${lead}, 8 m down and fired now`, a)
+    // Fired later, there is time for the crack to start early.
+    a.start = 48000.0
+    timed(t, `lead ${lead}, 8 m down and fired in a second`, a)
   }
   const b = new Range()
   b.gun = Gun.Sniper
@@ -632,21 +819,81 @@ const testWorld = (t: Suite): void => {
   b.ex = 130.0
   b.ey = 40.0
   b.ez = -150.0
-  timed(t, "a direction of any length", b, 0.0)
+  timed(t, "a direction of any length", b)
   b.gun = Gun.Smg
   b.ex = 95.0
   b.ey = 30.0
   b.ez = -120.0
-  timed(t, "a bullet hardly faster than sound", b, 0.0)
+  timed(t, "a bullet hardly faster than sound", b)
 }
 
+/** Whiz times: it is loudest when the bullet is nearest, and that is heard 2 m of sound later. */
 const testWhiz = (t: Suite): void => {
-  const a = new Range()
-  a.ex = 2.0
-  a.ez = -200.0
-  // It is loudest when the bullet is nearest, and that is heard 2 m of sound later.
-  const due = a.start + Math.max(a.callFrom(200.0) - a.lead, 0.0)
-  within(t, "whiz: loudest as the bullet passes", a.arrival(2) - due, -5.0 * MILLISECOND, 5.0 * MILLISECOND)
+  const lengths: f64[] = [200.0, 80.0, 40.0]
+  for (const metres of lengths) {
+    const a = new Range()
+    a.ex = 2.0
+    a.ez = -metres
+    const due = a.start + a.callFrom(metres) - a.lead
+    within(t, `whiz: loudest as the bullet passes ${metres} m down`, a.arrival(2) - due, -5.0 * MILLISECOND, 5.0 * MILLISECOND)
+  }
+}
+
+/** A world that has played for a while: a shot fired now is heard as one fired at the start of a new world is. */
+const testClock = (t: Suite): void => {
+  const downs: f64[] = [200.0, 8.0]
+  for (const metres of downs) {
+    const a = new Range()
+    a.ex = 1.0
+    a.ez = -metres
+    a.start = SOUND_NOW
+    const times: f64[] = [a.arrival(0), a.arrival(1), a.arrival(2)]
+    a.before = 1.0
+    const starts: f64[] = [SOUND_NOW, 4800.0]
+    for (const start of starts) {
+      a.start = start
+      let which: i32 = 0
+      let right = true
+      for (const time of times) {
+        right = right && Math.abs(a.arrival(which) - time) <= 1.0
+        which = which < 2 ? which + 1 : which
+      }
+      t.ok(`a second into a world, ${metres} m down, a start of ${start} is now`, right)
+    }
+  }
+}
+
+/** How much louder `a` is than `b` in the ear that differs the most, in dB. */
+const apart = (a: Ears, b: Ears): f64 => {
+  const n = toI32(a.left.length)
+  return Math.max(
+    Math.abs(loudnessDb(a.left, 0, n) - loudnessDb(b.left, 0, n)),
+    Math.abs(loudnessDb(a.right, 0, n) - loudnessDb(b.right, 0, n))
+  )
+}
+
+/**
+ * Where each sound comes from, and how loud it is: the same in each ear as one
+ * put there by hand. The path crosses all three axes and passes the listener on
+ * one side, and above or below them.
+ */
+const testPlaces = (t: Suite): void => {
+  const sides: f64[] = [-1.0, 1.0]
+  for (const side of sides) {
+    const a = new Range()
+    a.headphones = true
+    a.dx = 3.0
+    a.dy = 1.0
+    a.dz = -4.0
+    // 78 m down the path, and then 3.9 m from it, at a right angle.
+    a.ex = 45.9 + 2.4 * side
+    a.ey = 15.3 + 2.4 * side
+    a.ez = -61.2 + 2.4 * side
+    const near = `side ${side}`
+    within(t, `the blast: from the muzzle, ${near}`, apart(a.alone(0), a.placed(0, 0.0, 12.0)), 0.0, 0.1)
+    within(t, `the crack: from where it left the path, ${near}`, apart(a.alone(1), a.placed(1, a.soonest(), 6.0)), 0.0, 0.1)
+    within(t, `the whiz: from where the bullet is nearest, ${near}`, apart(a.alone(2), a.placed(2, 78.0, 1.0)), 0.0, 0.1)
+  }
 }
 
 /** How many voices a shot plays. */
@@ -669,6 +916,9 @@ const testCounts = (t: Suite): void => {
   a.gun = Gun.Rifle
   a.reach = 150.0
   t.eqI32("a bullet that stops short is a blast alone", voices(a), 1)
+  // The shock leaves the path 2 m before the bullet is nearest.
+  a.reach = 199.0
+  t.eqI32("a bullet that stops between the two cracks and does not whiz", voices(a), 2)
   a.reach = NAN
   t.eqI32("a reach that is not a number is a blast alone", voices(a), 1)
   a.reach = INFINITE
@@ -734,6 +984,12 @@ const testBadTimes = (t: Suite): void => {
   t.eqF64("a lead that is not a number is the usual one", a.arrival(1), usual)
   a.told = -1200.0
   t.eqF64("a lead under 0 is 0", a.arrival(1), none)
+  // Without a place for the listener nothing is given early, and the shot still keeps its start.
+  const world = a.world()
+  const gun = new WorldGun(world, new GunSound(Gun.Rifle), 7)
+  shotInWorld(world, gun, a.x, a.y, a.z, 0.0, 0.0, -1.0, 500.0, NAN, 0.0, 0.0, 48000.0)
+  const lost = toF64(reaches(heard(world, 2.0).both(), 0.1))
+  t.ok("a listener that is nowhere hears it no sooner than its start", lost >= 48000.0 && lost < 96000.0)
 }
 
 const testTakes = (t: Suite): void => {
@@ -743,9 +999,26 @@ const testTakes = (t: Suite): void => {
   const second = gun.nextShot()
   const third = gun.nextShot()
   const fourth = gun.nextShot()
-  t.ok("a burst is four takes", first !== second && second !== third && third !== fourth && fourth !== first)
+  t.ok("a burst is four sounds", first !== second && second !== third && third !== fourth && fourth !== first)
   t.eqI32("and then the first again", gun.nextShot(), first)
   t.ok("the crack and the whiz are two more", gun.crackSound() > fourth && gun.whizSound() > gun.crackSound())
+  // What is heard of five shots in a row, each when the one before is over.
+  const range = new Range()
+  const burst: f32[][] = []
+  const loud = new WorldGun(world, new GunSound(Gun.Rifle), 7)
+  world.listen(range.x, range.y, range.z, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  for (let i: i32 = 0; i < 5; i++) {
+    shotInWorld(world, loud, range.x, range.y, range.z, 0.0, 0.0, 0.0, 0.0, range.x, range.y, range.z, SOUND_NOW)
+    burst.push(heard(world, 1.5).left)
+  }
+  let closest: f64 = 0.0
+  for (let i: i32 = 0; i < 4 && i < toI32(burst.length); i++) {
+    for (let j: i32 = 0; j < i && j < toI32(burst.length); j++) {
+      closest = Math.max(closest, alike(burst[i], burst[j]))
+    }
+  }
+  within(t, "no two of the four takes are one sound", closest, 0.0, 0.98)
+  t.ok("the fifth shot is the first take", burst.length === 5 && alike(burst[4], burst[0]) > 0.999)
   // A world with no room keeps nothing, and a shot in it is not heard.
   const full = new SoundWorld(1)
   const silent = new WorldGun(full, new GunSound(Gun.Rifle), 7)
@@ -757,12 +1030,16 @@ export const main = (): i32 => {
   const t = new Suite("sound_guns")
   testShots(t)
   testForms(t)
+  testLayers(t)
+  testParts(t)
   testLengths(t)
   testExplosions(t)
   testBullets(t)
   testLimits(t)
   testWorld(t)
   testWhiz(t)
+  testClock(t)
+  testPlaces(t)
   testCounts(t)
   testBadTimes(t)
   testTakes(t)
