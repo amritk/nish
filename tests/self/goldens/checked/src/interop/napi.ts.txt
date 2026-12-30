@@ -4392,6 +4392,7 @@ import T_U64 from "../checker/types" -> const T_U64
 import T_U8 from "../checker/types" -> const T_U8
 import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
+const CHAR_UNDERSCORE: i32 = 95
 const READ_SCALAR: i32 = 0
 const READ_STRING: i32 = 1
 const READ_RESULT: i32 = 2
@@ -4751,7 +4752,7 @@ function Plan.constructor(this: Plan, fn: ExternalFunction, readers: Reader[], b
 function napiParamNames(names: string[], name: string, callee: string): string[] -> @napiParamNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: callee
-  calls: cNamesBeside nish_arena_release nish_array_grow nish_str_at nish_str_concat pushAll
+  calls: cNamesBeside nish_arena_release nish_array_grow nish_str_at nish_str_concat nish_str_new pushAll
   pointer names: size=0 writesThrough=true captured=false passedTo=cNamesBeside#0
   stackSites=2 stackLocals=2
   local +0:9 own: string[] (const)
@@ -4761,8 +4762,8 @@ function napiParamNames(names: string[], name: string, callee: string): string[]
   local +13:9 clashes: boolean (let)
   local +14:16 other: string (const)
   local +20:16 needed: string (const)
-  local +21:11 spelled: string (let)
-  callee +28:10 cNamesBeside -> @cNamesBeside
+  local +25:15 end: i32 (let)
+  callee +34:10 cNamesBeside -> @cNamesBeside
 function napiBridges(table: TypeTable, fn: ExternalFunction): boolean -> @napiBridges [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
