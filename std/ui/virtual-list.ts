@@ -267,7 +267,7 @@ export class VirtualList {
   }
 
   private items(n: i32): i32 {
-    return Math.max(ZERO, Math.min(n, this.heights === null ? MOST_ITEMS : MOST_HEIGHTS))
+    return Math.min(n, this.heights === null ? MOST_ITEMS : MOST_HEIGHTS)
   }
 
   private startOf(i: i32): f64 {

@@ -312,6 +312,18 @@ const glides = (t: Suite): void => {
     isRight = isRight && isFilled(p) && routing.gliding !== null
   }
   t.ok('a glide goes on while the heights come in', isRight && list.scroll.y.peek() > from + 200)
+  p.to(60000)
+  input.touch(1, 50, 30, ACTION_PRESS, 2000)
+  input.touch(1, 50, 60, ACTION_MOVE, 2010)
+  input.touch(1, 50, 90, ACTION_MOVE, 2020)
+  input.touch(1, 50, 90, ACTION_RELEASE, 2020)
+  isRight = true
+  for (let ms = 2030; ms < 2500; ms += 10) {
+    input.tick(toF64(ms))
+    ui.dirty.frame()
+    isRight = isRight && isFilled(p) && routing.gliding !== null
+  }
+  t.ok('and one the other way, with those above', isRight && list.first() < 1990)
   list.scrollToIndex(5000)
   for (let ms = 1500; ms < 1600; ms += 10) {
     input.tick(toF64(ms))

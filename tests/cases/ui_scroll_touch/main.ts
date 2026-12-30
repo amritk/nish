@@ -3,13 +3,14 @@
 // the events a native window sends and a clock the case sets.
 import { GFX_APP, GFX_APP_STEP_AT, gfxTakeRedraw } from 'nish/gfx/clock'
 import { GFX_EVENT_WHEEL, GFX_WHEEL_FIXED, GFX_WINDOW_EVENT_WORDS, gfxPushInput, gfxPushWindowEvent } from 'nish/gfx/input'
-import { Rt, Store } from 'nish/signals'
+import { Rt, signal, Store } from 'nish/signals'
 import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_END, KEY_TAB, MOUSE_LEFT } from 'nish/term'
 import { Suite } from 'nish/testing'
 import { UiApp } from 'nish/ui/app'
 import { Input } from 'nish/ui/events'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 import { Scroll, scrollView } from 'nish/ui/scroll'
+import { Row, virtualList } from 'nish/ui/virtual-list'
 
 class Tally {
   clicks: f64 = 0
@@ -91,6 +92,14 @@ const drags = (t: Suite): void => {
   ui.dirty.frame()
   const y = s.y.peek()
   t.ok('one that is nowhere leaves the view in range', y >= 0 && y <= s.endY())
+  s.y.set(1000)
+  swipe(input, 100, 90, 700, 10)
+  settle(input, 800, 16)
+  input.touch(1, 50, 100, ACTION_PRESS, 2000)
+  input.touch(1, 50, 80, ACTION_MOVE, 2010)
+  const from = s.y.peek()
+  input.touch(1, 50, NAN, ACTION_RELEASE, 2020)
+  t.ok('and one that lifts nowhere leaves no glide', !input.tick(2030) && s.y.peek() === from)
 }
 
 // How long a glide takes and how far it goes, in milliseconds and pixels, for the speed the
@@ -182,8 +191,8 @@ const glides = (t: Suite): void => {
 }
 
 // Flicks up, then again `after` ms into the glide, 100 pixels in `ms` for each of ten moves,
-// with a wait of `pause` before it lets go. Answers how far the second glide goes.
-const twice = (s: Scroll, input: Input, start: f64, to: f64, ms: f64, pause: f64): f64 => {
+// and then `wait` for the next 4 pixels before 10 more. Answers how far the second glide goes.
+const twice = (s: Scroll, input: Input, start: f64, to: f64, ms: f64, wait: f64): f64 => {
   s.y.set(5000)
   const up = swipe(input, 150, 50, start, 10)
   input.tick(up + 100)
@@ -193,13 +202,13 @@ const twice = (s: Scroll, input: Input, start: f64, to: f64, ms: f64, pause: f64
     now += ms
     input.touch(1, 50, 100 + ((to - 100) * toF64(i)) / 10, ACTION_MOVE, now)
   }
-  if (pause > 0) {
-    now += pause
-    input.touch(1, 50, to - 10, ACTION_MOVE, now)
+  if (wait > 0) {
+    now += wait
+    input.touch(1, 50, to - 4, ACTION_MOVE, now)
     now += 10
-    input.touch(1, 50, to - 20, ACTION_MOVE, now)
+    input.touch(1, 50, to - 14, ACTION_MOVE, now)
   }
-  input.touch(1, 50, pause > 0 ? to - 20 : to, ACTION_RELEASE, now)
+  input.touch(1, 50, wait > 0 ? to - 14 : to, ACTION_RELEASE, now)
   const from = s.y.peek()
   settle(input, now, 16)
   return s.y.peek() - from
@@ -217,6 +226,30 @@ const adds = (t: Suite): void => {
   t.ok('one the other way at its own', isNear(-twice(s, input, 10000, 200, 10, 0), 194))
   t.ok('and so does one that is slow', isNear(twice(s, input, 20000, 70, 10, 0), 24))
   t.ok('or that waited on the way', isNear(twice(s, input, 30000, 0, 10, 60), 194))
+  t.ok('or nearly did', isNear(twice(s, input, 40000, 0, 10, 40), 70))
+}
+
+// A glide of the view around another one is not the speed of the one inside.
+const others = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 200, 1)
+  const inner = view(ui, ui.column().height(100000), 5000)
+  const outer = view(ui, ui.column().child(ui.row().height(100)).child(inner.view), 200)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  input.touch(1, 50, 60, ACTION_PRESS, 0)
+  input.touch(1, 50, 40, ACTION_MOVE, 20)
+  input.touch(1, 50, 20, ACTION_MOVE, 40)
+  input.touch(1, 50, 0, ACTION_MOVE, 60)
+  input.touch(1, 50, 0, ACTION_RELEASE, 60)
+  input.tick(100)
+  ui.dirty.frame()
+  t.ok('a finger leaves the view around on its way', outer.y.peek() > 60 && inner.y.peek() === 0)
+  const up = swipe(input, 190, 90, 120, 10)
+  const from = inner.y.peek()
+  settle(input, up, 16)
+  t.ok('and a flick of the one inside has its own speed', from === 100 && isNear(inner.y.peek() - from, 194))
 }
 
 const nested = (t: Suite): void => {
@@ -410,6 +443,27 @@ const sleeps = (t: Suite): void => {
   t.ok('where the finger sent it', isNear(s.y.peek() - 100, 194) && s.body.y() === -Math.round(s.y.peek()))
 }
 
+const buildView = (row: Row): UiNode => scrollView(row.ui, row.ui.column().height(1000)).view
+
+// A view in a row does not go on once the row is of another item.
+const inners = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 600, 1)
+  const list = virtualList(ui, signal(rt, toI32(1000)), 100, buildView)
+  list.view.height(100)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  input.touch(1, 50, 90, ACTION_PRESS, 1000)
+  input.touch(1, 50, 60, ACTION_MOVE, 1010)
+  input.touch(1, 50, 30, ACTION_MOVE, 1020)
+  input.touch(1, 50, 30, ACTION_RELEASE, 1020)
+  t.ok('a view in a row glides', input.tick(1030) && list.scroll.y.peek() === 0)
+  list.scrollToIndex(500)
+  ui.dirty.frame()
+  t.ok('until the row has another item', ui.routing.gliding === null)
+}
+
 // Everything a finger does is sent twice, as a mouse's event and as its own.
 const taps = (t: Suite): void => {
   const rt = new Rt()
@@ -438,6 +492,13 @@ const taps = (t: Suite): void => {
   send(6, MOUSE_LEFT, 60, 0, 1210)
   frame(app, 1210)
   t.eqStr('and a click of the mouse after them', `${tally.downs} ${tally.clicks}`, '3 3')
+  finger(LANDED, 60, 1300)
+  frame(app, 1300)
+  send(LIFTED, 7, 60, 0, 1310)
+  frame(app, 1310)
+  send(6, MOUSE_LEFT, 60, 1, 1310)
+  frame(app, 1320)
+  t.ok('no pointer is left where a finger was', !list.states().hovered.peek())
   const up = flick(app, 2000)
   const at = s.y.peek()
   tally.clicks = 0
@@ -558,6 +619,16 @@ const ends = (t: Suite): void => {
   frame(app, three)
   rest(app, three, 10)
   t.ok('a press of the mouse', s.y.peek() === place)
+  const by = flick(app, 7500)
+  const old = s.y.peek()
+  s.by(0, 0)
+  rest(app, by, 10)
+  t.ok('Scroll.by, however little', s.y.peek() === old)
+  const shown = flick(app, 8000)
+  const seen = s.y.peek()
+  s.show(0, seen + 10, 10, 10)
+  rest(app, shown, 10)
+  t.ok('Scroll.show of what is in view', s.y.peek() === seen)
   s.y.set(0)
   const four = flick(app, 9000)
   // The thumb is at the right, 24 long and near the top.
@@ -578,6 +649,8 @@ export const main = (): i32 => {
   curve(t)
   glides(t)
   adds(t)
+  others(t)
+  inners(t)
   nested(t)
   holdsOn(t)
   sleeps(t)
