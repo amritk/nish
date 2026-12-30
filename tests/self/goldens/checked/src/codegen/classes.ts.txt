@@ -4507,7 +4507,7 @@ function structFieldPointer(emitter: Emitter, info: StructInfo, receiver: string
   calls: IRFunction.emitValue byteFieldPointer nish_str_concat nish_str_from_i32 structTypeName
   pointer emitter: size=488 writesThrough=false captured=false passedTo=byteFieldPointer#0
   pointer info: size=232 writesThrough=false captured=false passedTo=byteFieldPointer#1 structTypeName#0
-  pointer field: size=168 writesThrough=false captured=false passedTo=byteFieldPointer#3
+  pointer field: size=160 writesThrough=false captured=false passedTo=byteFieldPointer#3
   stackSites=0 stackLocals=0
   callee +0:12 byteFieldPointer -> @byteFieldPointer
   local +2:9 ty: string (const)
@@ -4520,7 +4520,7 @@ function loadField(emitter: Emitter, info: StructInfo, receiver: string, field: 
   calls: Emitter.llvm FieldInfo.inline IRFunction.emitValue accessSuffix arrayLoadFacts decodeLink fieldTbaa loadBits nish_str_concat structFieldPointer
   pointer emitter: size=488 writesThrough=true captured=false passedTo=loadBits#0 Emitter.llvm#0 structFieldPointer#0 fieldTbaa#0 decodeLink#0 arrayLoadFacts#0 accessSuffix#0
   pointer info: size=232 writesThrough=true captured=true passedTo=loadBits#1 structFieldPointer#1 fieldTbaa#1 accessSuffix#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=loadBits#3 structFieldPointer#3 fieldTbaa#2 FieldInfo.inline#0 accessSuffix#2
+  pointer field: size=160 writesThrough=false captured=false passedTo=loadBits#3 structFieldPointer#3 fieldTbaa#2 FieldInfo.inline#0 accessSuffix#2
   stackSites=0 stackLocals=0
   callee +0:12 loadBits -> @loadBits
   local +2:9 ty: string (const)
@@ -4545,7 +4545,7 @@ function storeField(emitter: Emitter, info: StructInfo, receiver: string, field:
   calls: Emitter.llvm IRFunction.emit accessSuffix encodeLink fieldTbaa nish_str_concat storeBits structFieldPointer
   pointer emitter: size=488 writesThrough=true captured=false passedTo=storeBits#0 Emitter.llvm#0 structFieldPointer#0 encodeLink#0 fieldTbaa#0 fieldTbaa#0 accessSuffix#0
   pointer info: size=232 writesThrough=true captured=true passedTo=storeBits#1 structFieldPointer#1 fieldTbaa#1 fieldTbaa#1 accessSuffix#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=storeBits#3 structFieldPointer#3 fieldTbaa#2 fieldTbaa#2 accessSuffix#2
+  pointer field: size=160 writesThrough=false captured=false passedTo=storeBits#3 structFieldPointer#3 fieldTbaa#2 fieldTbaa#2 accessSuffix#2
   stackSites=0 stackLocals=0
   callee +0:5 storeBits -> @storeBits
   local +3:9 ty: string (const)
@@ -4675,7 +4675,7 @@ function initializerConstant(emitter: Emitter, field: FieldInfo): string -> @ini
   sharedWrite: via nish_exit
   calls: Emitter.stringConstant TypeTable.fnRefWidth TypeTable.isFnRef TypeTable.stripNull errorTagConstant errorTagName floatText internalErrorFor isFloat nish_exit nish_panic_index nish_str_from_i32 nish_str_from_i64 numericLiteralValue parseIntegerLiteral
   pointer emitter: size=488 writesThrough=false captured=false passedTo=errorTagConstant#0 Emitter.stringConstant#0 Emitter.stringConstant#0
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 init: Node | null (const)
   callee +2:18 internalErrorFor -> @internalErrorFor
@@ -4713,7 +4713,7 @@ function initializerValue(emitter: Emitter, field: FieldInfo): string -> @initia
   sharedWrite: via emitEmptyArray
   calls: arenaObject emitCall emitEmptyArray emitFieldInitializers initInlineArrays initializerConstant
   pointer emitter: size=488 writesThrough=true captured=true passedTo=emitEmptyArray#0 initializerConstant#0 arenaObject#0 initInlineArrays#0 emitCall#0 emitFieldInitializers#0
-  pointer field: size=168 writesThrough=false captured=false passedTo=initializerConstant#1
+  pointer field: size=160 writesThrough=false captured=false passedTo=initializerConstant#1
   stackSites=1 stackLocals=1
   local +0:9 init: Node | null (const)
   callee +2:12 emitEmptyArray -> @emitEmptyArray
@@ -5121,7 +5121,7 @@ function fieldLLVMType(emitter: Emitter, field: FieldInfo): string -> @fieldLLVM
   sharedWrite: via Emitter.llvm
   calls: Emitter.llvm FieldInfo.inline TypeTable.refOf nish_str_concat nish_str_from_i32 structTypeName
   pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.llvm#0 Emitter.llvm#0
-  pointer field: size=168 writesThrough=false captured=false passedTo=FieldInfo.inline#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
   callee +2:12 structTypeName -> @structTypeName

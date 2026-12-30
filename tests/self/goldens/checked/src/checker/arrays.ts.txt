@@ -6620,7 +6620,7 @@ function (field) => ...(field: FieldInfo, ctx: CheckContext, elem: string, seen:
   sharedWrite: via leadsToInline
   escaping: elem
   calls: leadsToInline
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   pointer ctx: size=464 writesThrough=false captured=false passedTo=leadsToInline#0
   pointer seen: size=0 writesThrough=true captured=false passedTo=leadsToInline#3
   stackSites=0 stackLocals=0

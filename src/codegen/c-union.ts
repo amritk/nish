@@ -70,16 +70,10 @@ export const loadCUnion = (
   const variants = emitter.table.variantsOf(field.type)
   let i = 0
   while (i < arms.length && i < variants.length && i < field.tagged.length) {
+    const variant = variants[i]
+    const payload = field.tagged[i]
     fn.placeBlock(arms[i])
-    const read = readMember(
-      emitter,
-      info,
-      receiver,
-      field.tagged[i],
-      variants[i],
-      tagValueAt(field, i),
-      place
-    )
+    const read = readMember(emitter, info, receiver, payload, variant, tagValueAt(field, i), place)
     incoming.push(`[ ${read}, %${fn.currentBlock().label} ]`)
     fn.emit(`br label %${done.label}`)
     i = i + 1
@@ -163,8 +157,10 @@ export const storeCUnion = (
   const variants = emitter.table.variantsOf(field.type)
   let i = 0
   while (i < arms.length && i < variants.length && i < field.tagged.length) {
+    const variant = variants[i]
+    const payload = field.tagged[i]
     fn.placeBlock(arms[i])
-    writeMember(emitter, info, receiver, field.tagged[i], variants[i], value, place)
+    writeMember(emitter, info, receiver, payload, variant, value, place)
     storeField(emitter, info, receiver, tag, `${tagValueAt(field, i)}`, place)
     fn.emit(`br label %${done.label}`)
     i = i + 1

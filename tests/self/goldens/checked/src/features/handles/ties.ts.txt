@@ -5049,7 +5049,7 @@ function (field) => ...(field: FieldInfo, walk: TieWalk, seen: i32[]): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via mayPoint
   calls: mayPoint
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   pointer walk: size=88 writesThrough=false captured=false passedTo=mayPoint#0
   pointer seen: size=0 writesThrough=true captured=false passedTo=mayPoint#2
   stackSites=0 stackLocals=0
@@ -5058,7 +5058,7 @@ function (field) => ...(field: FieldInfo, walk: TieWalk): boolean -> @holdsPoint
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsPointers
   calls: holdsPointers
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   pointer walk: size=88 writesThrough=false captured=false passedTo=holdsPointers#0
   stackSites=0 stackLocals=0
   callee +0:42 holdsPointers -> @holdsPointers

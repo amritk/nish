@@ -65,10 +65,10 @@ export class BuildMode {
    * keeps the declared layout in such a build, for every class.
    */
   layoutsShared: boolean
-  /** `charSignOf` the build's target, or empty on a host with no triple. */
-  charSign: string
   /** `cAbiOfBuild` of the build. */
   cAbi: i32
+  /** `charSignOf` the build's target, or empty on a host with no triple. */
+  charSign: string
 
   constructor(
     closedWorld: boolean,

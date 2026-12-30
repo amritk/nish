@@ -4671,7 +4671,7 @@ function cLayoutFieldType(table: TypeTable, field: FieldInfo): string -> @cLayou
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cFieldType cStructName nish_str_concat
   pointer table: size=256 writesThrough=false captured=false passedTo=cFieldType#0
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
   callee +1:38 cStructName -> @cStructName
@@ -4797,24 +4797,24 @@ function (m) => ...(m: string, name: string): string -> @enumDefinition$arrow0
 function (f) => ...(f: FieldInfo, table: TypeTable): string -> @layoutDefinition$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cLayoutFieldType
-  pointer f: size=168 writesThrough=false captured=false passedTo=cLayoutFieldType#1
+  pointer f: size=160 writesThrough=false captured=false passedTo=cLayoutFieldType#1
   pointer table: size=256 writesThrough=false captured=false passedTo=cLayoutFieldType#0
   stackSites=0 stackLocals=0
   callee +0:35 cLayoutFieldType -> @cLayoutFieldType
 function (f) => ...(f: FieldInfo): string -> @layoutDefinition$arrow1
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=168 writesThrough=false captured=false
+  pointer f: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function (f) => ...(f: FieldInfo, table: TypeTable): string -> @structDefinitions$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cFieldType
-  pointer f: size=168 writesThrough=false captured=false
+  pointer f: size=160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=cFieldType#0
   stackSites=0 stackLocals=0
   callee +0:42 cFieldType -> @cFieldType
 function (f) => ...(f: FieldInfo): string -> @structDefinitions$arrow1
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=168 writesThrough=false captured=false
+  pointer f: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function (h) => ...(h: HeaderRecord): string -> @headerSymbols$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false

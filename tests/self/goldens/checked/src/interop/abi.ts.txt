@@ -5752,7 +5752,7 @@ function (fn) => ...(fn: ExternalFunction): boolean -> @withoutHandles$arrow0
   stackSites=0 stackLocals=0
 function (f) => ...(f: FieldInfo): boolean -> @holdsLink$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=168 writesThrough=false captured=false
+  pointer f: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function (name) => ...(name: string, types: string[], taken: StringSet): string -> @cNamesBeside$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

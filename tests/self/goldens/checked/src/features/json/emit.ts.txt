@@ -4613,7 +4613,7 @@ function JsonInner.constructor(this: JsonInner, field: FieldInfo, info: StructIn
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: field info
   pointer this: size=16 writesThrough=true captured=false
-  pointer field: size=168 writesThrough=true captured=true
+  pointer field: size=160 writesThrough=true captured=true
   pointer info: size=232 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonInnerDecoder(emitter: Emitter, receiver: StructInfo): JsonInner | null -> @jsonInnerDecoder
@@ -4782,7 +4782,7 @@ function JsonPlace.constructor(this: JsonPlace, info: StructInfo | null, object:
   escaping: field info object slot type
   pointer this: size=40 writesThrough=true captured=false
   pointer info: size=232 writesThrough=true captured=true
-  pointer field: size=168 writesThrough=true captured=true
+  pointer field: size=160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonLoad(emitter: Emitter, place: JsonPlace): string -> @jsonLoad
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4901,7 +4901,7 @@ function emitJsonReset(emitter: Emitter, part: JsonPart, info: StructInfo, obj: 
   pointer emitter: size=488 writesThrough=true captured=true passedTo=storeField#0 initializerValue#0 loadField#0 storeHeaderField#0 structInfoOf#0 jsonCallMethod#0 jsonCallMethod#0 emitJsonReset#0
   pointer part: size=56 writesThrough=false captured=false passedTo=emitJsonReset#1
   pointer info: size=232 writesThrough=true captured=true passedTo=storeField#1 loadField#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=storeField#3 initializerValue#1 loadField#3
+  pointer field: size=160 writesThrough=false captured=false passedTo=storeField#3 initializerValue#1 loadField#3
   stackSites=2 stackLocals=0
   local +0:9 init: Node | null (const)
   callee +2:5 storeField -> @storeField
@@ -4924,7 +4924,7 @@ function emitJsonDefault(emitter: Emitter, part: JsonPart, info: StructInfo, fie
   pointer emitter: size=488 writesThrough=true captured=true passedTo=storeField#0 emitJsonReset#0
   pointer part: size=56 writesThrough=false captured=false passedTo=emitJsonReset#1
   pointer info: size=232 writesThrough=true captured=true passedTo=storeField#1 emitJsonReset#2
-  pointer field: size=168 writesThrough=false captured=false passedTo=storeField#3 emitJsonReset#4
+  pointer field: size=160 writesThrough=false captured=false passedTo=storeField#3 emitJsonReset#4
   stackSites=0 stackLocals=0
   local +0:9 init: Node | null (const)
   local +1:9 literal: boolean (const)
@@ -5505,7 +5505,7 @@ function jsonCountBound(field: FieldInfo, keyword: i32): i32 -> @jsonCountBound
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: keyword
   calls: jsonConstraintOf
-  pointer field: size=168 writesThrough=false captured=false passedTo=jsonConstraintOf#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=jsonConstraintOf#0
   stackSites=0 stackLocals=0
   local +0:9 c: JsonConstraint | null (const)
   callee +0:13 jsonConstraintOf -> @jsonConstraintOf
@@ -5588,7 +5588,7 @@ function emitJsonCheckCount(emitter: Emitter, part: JsonPart, c: JsonConstraint,
   pointer emitter: size=488 writesThrough=true captured=false passedTo=jsonCallCheck#0
   pointer part: size=56 writesThrough=false captured=false passedTo=jsonCallCheck#1
   pointer c: size=32 writesThrough=false captured=false passedTo=jsonCallCheck#2
-  pointer field: size=168 writesThrough=false captured=false passedTo=jsonCountBound#0 jsonCountBound#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=jsonCountBound#0 jsonCountBound#0
   stackSites=1 stackLocals=0
   callee +0:3 jsonCallCheck -> @jsonCallCheck
   callee +2:12 jsonCountBound -> @jsonCountBound

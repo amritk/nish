@@ -4527,7 +4527,7 @@ function JsonField.constructor(this: JsonField, field: FieldInfo | null, type: i
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: field kind nullable type
   pointer this: size=64 writesThrough=true captured=false
-  pointer field: size=168 writesThrough=true captured=true
+  pointer field: size=160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function noteJsonOptions(ctx: CheckContext, owner: StructInfo, decl: Node): void -> @noteJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4684,7 +4684,7 @@ function jsonBadDefault(ctx: CheckContext, info: StructInfo, field: FieldInfo, n
   calls: CheckContext.error nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -4770,8 +4770,8 @@ function jsonPresenceFlagIs(ctx: CheckContext, info: StructInfo, to: Node, field
   pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonPresenceMisuse#0
   pointer info: size=232 writesThrough=false captured=false passedTo=jsonPresenceMisuse#1
   pointer to: size=40 writesThrough=false captured=false passedTo=jsonPresenceMisuse#2
-  pointer field: size=168 writesThrough=false captured=false
-  pointer flag: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
+  pointer flag: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 what: string (const)
   callee +0:44 TypeTable.typeName -> @TypeTable.typeName
@@ -4961,7 +4961,7 @@ function jsonCoerceDefaultProblem(ctx: CheckContext, info: StructInfo, field: Fi
   calls: TypeTable.typeName jsonFieldOf jsonResetProblem nish_str_concat nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=jsonResetProblem#0
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=true captured=true passedTo=jsonFieldOf#2
+  pointer field: size=160 writesThrough=true captured=true passedTo=jsonFieldOf#2
   stackSites=1 stackLocals=1
   local +0:9 f: JsonField | null (const)
   callee +0:13 jsonFieldOf -> @jsonFieldOf
@@ -5027,7 +5027,7 @@ function jsonHoldsOf(ctx: CheckContext, field: FieldInfo): i32 -> @jsonHoldsOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: jsonFieldOf
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=true captured=true passedTo=jsonFieldOf#2
+  pointer field: size=160 writesThrough=true captured=true passedTo=jsonFieldOf#2
   stackSites=0 stackLocals=0
   local +0:9 f: JsonField | null (const)
   callee +0:13 jsonFieldOf -> @jsonFieldOf
@@ -5159,7 +5159,7 @@ function jsonEnumValue(ctx: CheckContext, info: StructInfo, node: Node, field: F
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer info: size=232 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
   callee +2:108 TypeTable.typeName -> @TypeTable.typeName
@@ -5172,7 +5172,7 @@ function jsonEnumText(ctx: CheckContext, info: StructInfo, node: Node, field: Fi
   pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonEnumValue#0
   pointer info: size=232 writesThrough=false captured=false passedTo=jsonEnumValue#1
   pointer node: size=40 writesThrough=false captured=false passedTo=jsonIsStringLiteral#0 jsonStringLiteral#0 jsonNumberLiteralText#0 jsonEnumValue#2
-  pointer field: size=168 writesThrough=false captured=false passedTo=jsonEnumValue#3
+  pointer field: size=160 writesThrough=false captured=false passedTo=jsonEnumValue#3
   stackSites=0 stackLocals=0
   callee +0:9 jsonIsStringLiteral -> @jsonIsStringLiteral
   callee +1:14 jsonStringLiteral -> @jsonStringLiteral
@@ -5189,7 +5189,7 @@ function jsonReadConstraint(ctx: CheckContext, info: StructInfo, field: FieldInf
   calls: CheckContext.error JsonConstraint.constructor JsonDecimal.constructor JsonDecimal.exactF64 TypeTable.stripNull TypeTable.typeName jsonConstraintValue jsonCountOf jsonEnumText jsonFieldOf jsonIntegerBound jsonIsNumberText jsonIsStringLiteral jsonKeywordFits jsonKeywordOf jsonNumberLiteralText jsonQuote jsonSpread jsonStringLiteral nish.jsonFormatId nish.regexCompile nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 jsonConstraintValue#0 jsonConstraintValue#0 jsonConstraintValue#0 jsonConstraintValue#0 jsonConstraintValue#0 CheckContext.error#0 CheckContext.error#0 jsonEnumText#0 jsonConstraintValue#0 jsonSpread#0 jsonEnumText#0 jsonConstraintValue#0 jsonConstraintValue#0
   pointer info: size=232 writesThrough=false captured=false passedTo=jsonConstraintValue#1 jsonConstraintValue#1 jsonConstraintValue#1 jsonConstraintValue#1 jsonConstraintValue#1 jsonEnumText#1 jsonConstraintValue#1 jsonSpread#1 jsonEnumText#1 jsonConstraintValue#1 jsonConstraintValue#1
-  pointer field: size=168 writesThrough=true captured=true passedTo=jsonFieldOf#2 jsonEnumText#3 jsonEnumText#3
+  pointer field: size=160 writesThrough=true captured=true passedTo=jsonFieldOf#2 jsonEnumText#3 jsonEnumText#3
   pointer prop: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1
   stackSites=1 stackLocals=1
   local -67:9 name: string (const)
@@ -5249,7 +5249,7 @@ function jsonReadConstraint(ctx: CheckContext, info: StructInfo, field: FieldInf
   callee +85:30 new JsonConstraint -> @JsonConstraint.constructor
 function jsonConstraintOf(field: FieldInfo, keyword: i32): JsonConstraint | null -> @jsonConstraintOf [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 c: JsonConstraint (const)
 function jsonCheckRange(ctx: CheckContext, info: StructInfo, node: Node, field: FieldInfo, low: i32, high: i32, lowName: string, highName: string): void -> @jsonCheckRange
@@ -5260,7 +5260,7 @@ function jsonCheckRange(ctx: CheckContext, info: StructInfo, node: Node, field: 
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer info: size=232 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=jsonConstraintOf#0 jsonConstraintOf#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=jsonConstraintOf#0 jsonConstraintOf#0
   stackSites=2 stackLocals=0
   local +0:9 lo: JsonConstraint | null (const)
   callee +0:14 jsonConstraintOf -> @jsonConstraintOf
@@ -5280,7 +5280,7 @@ function jsonBindChecks(ctx: CheckContext, field: FieldInfo, holds: i32): void -
   escaping: holds
   calls: jsonCheckName jsonFieldOf nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=true captured=true passedTo=jsonFieldOf#2
+  pointer field: size=160 writesThrough=true captured=true passedTo=jsonFieldOf#2
   stackSites=0 stackLocals=0
   local -9:9 f: JsonField | null (const)
   callee -9:13 jsonFieldOf -> @jsonFieldOf
@@ -5465,7 +5465,7 @@ function jsonTagsVariant(table: TypeTable, info: StructInfo, field: FieldInfo): 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer table: size=256 writesThrough=false captured=false
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 u: i32 (let)
   local +2:11 variants: i32[] (const)
@@ -5476,7 +5476,7 @@ function jsonWireTag(table: TypeTable, info: StructInfo, field: FieldInfo): stri
   calls: TypeTable.enumStrings TypeTable.memberValue TypeTable.nameOf jsonTagsVariant nish_panic_index
   pointer table: size=256 writesThrough=false captured=false passedTo=jsonTagsVariant#0 TypeTable.enumStrings#0 TypeTable.memberValue#0 TypeTable.nameOf#0
   pointer info: size=232 writesThrough=false captured=false passedTo=jsonTagsVariant#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=jsonTagsVariant#2
+  pointer field: size=160 writesThrough=false captured=false passedTo=jsonTagsVariant#2
   stackSites=0 stackLocals=0
   callee +0:34 jsonTagsVariant -> @jsonTagsVariant
   local +3:9 texts: string[] | null (const)
@@ -5490,7 +5490,7 @@ function jsonValueOf(program: CheckedProgram, table: TypeTable, field: FieldInfo
   calls: JsonField.constructor TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isNullable TypeTable.isReadonlyArray TypeTable.isUnion TypeTable.refOf TypeTable.stripNull jsonClassOf jsonIsUnionTag jsonMapOf jsonScalar jsonValueOf jsonVariantsOf nish_alloc_struct nish_panic_index
   pointer program: size=1160 writesThrough=false captured=false passedTo=jsonVariantsOf#0 jsonVariantsOf#0 jsonClassOf#0 jsonMapOf#0 jsonValueOf#0 jsonClassOf#0
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isEnumMemberType#0 jsonIsUnionTag#0 TypeTable.isUnion#0 jsonVariantsOf#1 TypeTable.isEnum#0 TypeTable.isArray#0 TypeTable.isReadonlyArray#0 TypeTable.refOf#0 TypeTable.isEnum#0 TypeTable.isUnion#0 jsonVariantsOf#1 jsonClassOf#1 jsonMapOf#1 jsonValueOf#1 jsonClassOf#1
-  pointer field: size=168 writesThrough=true captured=true passedTo=JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1
+  pointer field: size=160 writesThrough=true captured=true passedTo=JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1
   stackSites=0 stackLocals=0
   local +0:9 nullable: boolean (const)
   callee +0:20 TypeTable.isNullable -> @TypeTable.isNullable
@@ -5548,14 +5548,14 @@ function jsonFieldOf(program: CheckedProgram, table: TypeTable, field: FieldInfo
   calls: jsonValueOf
   pointer program: size=1160 writesThrough=false captured=false passedTo=jsonValueOf#0
   pointer table: size=256 writesThrough=false captured=false passedTo=jsonValueOf#1
-  pointer field: size=168 writesThrough=true captured=true passedTo=jsonValueOf#2
+  pointer field: size=160 writesThrough=true captured=true passedTo=jsonValueOf#2
   stackSites=0 stackLocals=0
   callee +0:3 jsonValueOf -> @jsonValueOf
 function jsonOnWire(info: StructInfo, field: FieldInfo): boolean -> @jsonOnWire [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function jsonValuesOf(f: JsonField, out: JsonField[]): void -> @jsonValuesOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true

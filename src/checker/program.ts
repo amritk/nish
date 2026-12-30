@@ -1331,6 +1331,11 @@ export class FieldInfo {
    */
   jsonRef: boolean
   /**
+   * Whether the field's type is spelled with `number`, whose width
+   * `--number-mode` chooses, so that it is no member of a C union.
+   */
+  viaNumber: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1364,11 +1369,6 @@ export class FieldInfo {
   tagValues: i32[]
   /** The field of the same class whose value says which of `tagged` is there, or `null`. */
   tagBy: FieldInfo | null
-  /**
-   * Whether the field's type is spelled with `number`, whose width
-   * `--number-mode` chooses, so that it is no member of a C union.
-   */
-  viaNumber: boolean
   /**
    * The class a `new` initializer constructs (`child: Leaf = new Leaf(0)`),
    * set once every constructor's signature is known

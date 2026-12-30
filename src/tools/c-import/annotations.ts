@@ -28,15 +28,20 @@ const startsNode = (dump: string, at: i32): boolean => {
   return true
 }
 
-/** Where the text of the annotation on `line` starts, or -1 when the line shows none. */
-const textStart = (line: string): i32 => {
+/** Where the text of the annotation on the line from `at` to `end` starts, or -1 when the line shows none. */
+const textStart = (dump: string, at: i32, end: i32): i32 => {
+  const line = dump.slice(at, end)
   const plain = line.indexOf('> "')
   const inherited = line.indexOf('> Inherited "')
   if (inherited >= 0 && (plain < 0 || inherited < plain)) {
-    return inherited + 13
+    return at + inherited + 13
   }
-  return plain < 0 ? -1 : plain + 3
+  return plain < 0 ? -1 : at + plain + 3
 }
+
+/** Whether the character before `end` is a quote. */
+const quoteBefore = (dump: string, end: i32): boolean =>
+  end > 0 && end <= dump.length && dump.charCodeAt(end - 1) === 34
 
 /** Where the line that holds `from` ends. */
 const lineEnd = (dump: string, from: i32): i32 => {
@@ -61,21 +66,19 @@ export const annotationTexts = (dump: string): string[] | null => {
       continue
     }
     let end = lineEnd(dump, at)
-    let line = dump.slice(at, end)
-    const open = textStart(line)
+    const open = textStart(dump, at, end)
     if (open < 0) {
       return null
     }
     // clang writes a newline in the text as it is. A text line that itself ends
     // in a quote cuts the text short there, which no `nish:` form accepts.
-    while (!line.endsWith('"') || line.length - 1 < open) {
+    while (!quoteBefore(dump, end) || end - 1 < open) {
       if (end >= dump.length) {
         return null
       }
       end = lineEnd(dump, end + 1)
-      line = dump.slice(at, end)
     }
-    texts.push(line.slice(open, line.length - 1))
+    texts.push(dump.slice(open, end - 1))
     from = end
   }
 }

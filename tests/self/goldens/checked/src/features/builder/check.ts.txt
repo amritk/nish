@@ -4700,7 +4700,7 @@ function (field) => ...(field: FieldInfo, programs: CheckedProgram[], table: Typ
   sharedWrite: via holdsBuilderIn
   escaping: closures
   calls: holdsBuilderIn
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0
   pointer table: size=256 writesThrough=false captured=false passedTo=holdsBuilderIn#1
   pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4

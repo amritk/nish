@@ -81,7 +81,7 @@ import {
 import { cppPrefix, shimHead } from "./cpp"
 import { CppImporter } from "./cpp-import"
 import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
-import { LaidField, LayoutForm, LayoutNode, layoutForm, layoutProbeName, readRecordLayouts } from "./layout"
+import { LAYOUT_PROBE, LaidField, LayoutForm, LayoutNode, layoutForm, readRecordLayouts } from "./layout"
 import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
@@ -1099,11 +1099,12 @@ class CInteger {
 class CVariant {
   /** The member, at the offset of the union. */
   member: CMember
-  /** The enumerator the tag has while the member is there, and its value. */
+  /** The enumerator the tag has while the member is there. */
   value: string
-  code: i32
   /** The member's Nish type. */
   type: string
+  /** The value of the enumerator. */
+  code: i32
   /** Whether the class holds a `CPtr` in the member. */
   pointer: boolean
 
@@ -1144,25 +1145,13 @@ class CRecord {
   /** Per field, the nameless struct or union it holds by value, as an index into `Importer.records`, or -1. */
   fieldRecords: i32[]
   fieldBitfields: boolean[]
-  /** A field of it carries its own `aligned` attribute. */
-  fieldAligned: boolean = false
   /** The C expression `readLayouts` measures it by, or empty when it has none. */
   lvalue: string = ""
   /** What the header reaches it as, `outer.field` for a nameless one. */
   scope: string = ""
-  /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
-  nameless: boolean = false
-  /** The members and the size and alignment below are clang's own layout of it. */
-  laid: boolean = false
-  size: i32 = 0
-  align: i32 = 0
   members: CMember[]
   /** How its class spells the layout, once `fit` is `FIT_YES`. */
   form: LayoutForm | null = null
-  /** Its class holds a pointer, its own or one of a struct inside it. */
-  holdsPointer: boolean = false
-  /** A union none of whose members a class can hold: a struct leaves its field of one out. */
-  hollow: boolean = false
   /** Why it does not cross by value though it has a class, or empty. */
   byValueWhy: string = ""
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
@@ -1179,7 +1168,26 @@ class CRecord {
   opaqueWhy: string = ""
   /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
   doc: string = ""
+  /** For a union, the field its header says holds the tag, or empty. */
+  tagField: string = ""
+  /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
+  tagMembers: i32[]
+  tagValues: string[]
+  /** The value of each of `tagValues`. */
+  tagCodes: i32[]
+  size: i32 = 0
+  align: i32 = 0
   fit: i32
+  /** `members`, `size` and `align` are clang's own layout of it. */
+  laid: boolean = false
+  /** A field of it carries its own `aligned` attribute. */
+  fieldAligned: boolean = false
+  /** Its name comes from a field it is the type of, so a name the header wrote goes first. */
+  nameless: boolean = false
+  /** Its class holds a pointer, its own or one of a struct inside it. */
+  holdsPointer: boolean = false
+  /** A union none of whose members a class can hold: a struct leaves its field of one out. */
+  hollow: boolean = false
   isUnion: boolean = false
   complete: boolean = false
   /** Whether a field of its own is `volatile` or, once `volatileKnown`, one of a struct inside it. */
@@ -1197,13 +1205,6 @@ class CRecord {
   opaque: boolean = false
   /** The handle class that owns a pointer to it, as an index into `Importer.handles`, or -1. */
   handle: i32 = -1
-  /** For a union, the field its header says holds the tag, or empty. */
-  tagField: string = ""
-  /** Per `nish:tag` on a member of it, the member's index and the enumerator that means it. */
-  tagMembers: i32[]
-  tagValues: string[]
-  /** The value of each of `tagValues`. */
-  tagCodes: i32[]
 
   constructor() {
     this.tagMembers = []
@@ -1218,6 +1219,20 @@ class CRecord {
     this.fit = FIT_UNKNOWN
   }
 }
+
+/** How many members of `r` are called `name`. */
+const membersNamed = (r: CRecord, name: string): i32 => {
+  let count: i32 = 0
+  for (const member of r.members) {
+    if (member.name === name) {
+      count++
+    }
+  }
+  return count
+}
+
+/** The class of the nameless struct at `scope`: `outer_field` for `outer.field`. */
+const scopeClass = (scope: string): string => splitByte(scope, 46).join("_")
 
 /** An enum: its underlying type's spelling and its enumerators. */
 export class CEnum {
@@ -1638,8 +1653,6 @@ export class Importer {
   recordIds: StringMap
   enumIds: StringMap
   enumTags: StringMap
-  /** clang listed the layouts of the header's structs, as `readLayouts` asked. */
-  measured: boolean = false
   records: CRecord[]
   enums: CEnum[]
   funcs: CFunc[]
@@ -1666,6 +1679,8 @@ export class Importer {
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
+  /** Where the annotations of the declaration being read start in `noteRecords` and `noteFields`. */
+  noteBase: i32 = 0
   /** The header is C++ (`--lang c++`), and so is every file clang reads. */
   cxx: boolean = false
   /**
@@ -1673,6 +1688,8 @@ export class Importer {
    * layout stays in this module (NL2756), so the function is not exported.
    */
   pendingLayout: boolean
+  /** clang listed the layouts of the header's structs, as `readLayouts` asked. */
+  measured: boolean = false
   lp64: boolean
   charUnsigned: boolean
   /** Whether `valueType` read a plain `char` since this was last cleared. */
@@ -1689,8 +1706,6 @@ export class Importer {
   ownMarks: i32[]
   /** The `AnnotateAttr` nodes of the declaration being read, in order. */
   itemNotes: i32[]
-  /** Where that declaration's annotations start in `noteRecords` and `noteFields`. */
-  noteBase: i32 = 0
   /**
    * Per `AnnotateAttr` of the JSON dump, in order, the record and the field it
    * is on: `NOTE_LOOSE` for one on anything else, `NOTE_COPY` for one clang
@@ -2262,15 +2277,20 @@ export class Importer {
       this.fail(`cannot read the annotations clang lists for ${this.headerAbs}`, 1)
       return
     }
+    let refused = ""
+    let why = ""
     for (let i = 0; i < texts.length && i < this.noteRecords.length && i < this.noteFields.length; i++) {
       const record = this.noteRecords[i]
       if (record !== NOTE_COPY && texts[i].startsWith("nish:")) {
-        const why = this.applyNote(texts[i], record, this.noteFields[i])
+        why = this.applyNote(texts[i], record, this.noteFields[i])
         if (why.length > 0) {
-          this.fail(`${shownNote(texts[i])} in ${this.headerAbs} ${why}`, 1)
-          return
+          refused = texts[i]
+          break
         }
       }
+    }
+    if (why.length > 0) {
+      this.fail(`${shownNote(refused)} in ${this.headerAbs} ${why}`, 1)
     }
   }
 
@@ -3721,10 +3741,7 @@ export class Importer {
     }
     const u = this.records[m.union]
     // The name made up for an anonymous union gives way to a member that has it.
-    while (
-      m.type.length === 0 &&
-      r.members.filter((other: CMember): boolean => other.name === m.name).length > 1
-    ) {
+    while (m.type.length === 0 && membersNamed(r, m.name) > 1) {
       m.name = `${m.name}_`
     }
     const field = `!field \`${m.name}\` is `
@@ -3905,7 +3922,7 @@ export class Importer {
         inner.lvalue = name.length > 0 ? `${r.lvalue}.${name}` : r.lvalue
         if (name.length > 0) {
           inner.key = `${inner.isUnion ? "union" : "struct"} ${inner.scope}`
-          inner.className = splitByte(inner.scope, 46).join("_")
+          inner.className = scopeClass(inner.scope)
           this.tags.set(inner.key, index)
           r.fieldTypes[i] = inner.key
         }
@@ -3961,9 +3978,8 @@ export class Importer {
           probe.add(`#undef ${name}\n`)
         }
       }
-      const wrapper = layoutProbeName(i)
-      structs.add(`struct ${wrapper} { __typeof__(${r.lvalue}) m; };\n`)
-      structs.add(`_Static_assert(sizeof(struct ${wrapper}) >= 0, "");\n`)
+      structs.add(`${LAYOUT_PROBE}${i} { __typeof__(${r.lvalue}) m; };\n`)
+      structs.add(`_Static_assert(sizeof(${LAYOUT_PROBE}${i}) >= 0, "");\n`)
     }
     probe.add(structs.toText())
     const argv = this.clangArgs()
@@ -5810,9 +5826,9 @@ export class Importer {
    * long, so one made from a struct called that starts with `_` instead.
    */
   unusedClassName(base: string): string {
-    let name = base.startsWith("nish_") ? `_${base}` : base
-    while (isIdent(name) && (this.takenNames.has(name) || this.nameWhy(name).length > 0)) {
-      name = `${name}_`
+    const name = base.startsWith("nish_") ? `_${base}` : base
+    if (isIdent(name) && (this.takenNames.has(name) || this.nameWhy(name).length > 0)) {
+      return this.unusedClassName(`${name}_`)
     }
     this.classNames.add(name)
     return name

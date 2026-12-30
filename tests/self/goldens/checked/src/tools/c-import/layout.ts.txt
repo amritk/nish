@@ -635,16 +635,6 @@ function some<CVariant, (v) => ...>(xs: readonly CVariant[], pred: void): boolea
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (v) => ... -> @Importer.carriesPointer$arrow0
-function filter<CMember, (other) => ...>(xs: readonly CMember[], pred: void): CMember[] -> @nish.filter$$CMember$fn.26.Importer.taggedType$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Importer.taggedType$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: CMember[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  local +3:11 x: CMember (const)
-  callee +4:9 (other) => ... -> @Importer.taggedType$arrow0
 function some<boolean, (bitfield) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.27.Importer.needsLayout$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.needsLayout$arrow0
@@ -4877,6 +4867,7 @@ function failureCodeType<string>(_code: string): string -> @nish.failureCodeType
 import roundUpTo from "../../checker/structs" -> function @roundUpTo
 import splitByte from "../../support/strings" -> function @splitByte
 import trimSpaces from "./c-import" -> function @trimSpaces
+const LAYOUT_PROBE: string = "struct nish_layout_" [exported]
 struct LayoutNode (class) size=32 align=8 exported
   field text: string index=0 offset=0
   field offset: i32 index=1 offset=8
@@ -4927,10 +4918,6 @@ function LayoutForm.constructor(this: LayoutForm): void -> @LayoutForm.construct
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function layoutProbeName(id: i32): string -> @layoutProbeName [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32
-  stackSites=0 stackLocals=0
 function layoutNumber(text: string, from: i32): i32 -> @layoutNumber
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
@@ -4964,8 +4951,7 @@ function probedRecord(text: string): i32 -> @probedRecord
   escaping: text
   calls: layoutNumber nish_str_at
   stackSites=0 stackLocals=0
-  local +0:9 prefix: string (const)
-  callee +1:36 layoutNumber -> @layoutNumber
+  callee +0:35 layoutNumber -> @layoutNumber
 function readLayoutBlock(lines: string[], from: i32): RecordLayout | null -> @readLayoutBlock
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

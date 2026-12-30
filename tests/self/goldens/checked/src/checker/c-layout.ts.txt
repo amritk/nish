@@ -4553,7 +4553,7 @@ function readCBits(ctx: CheckContext, field: FieldInfo, args: Node): boolean -> 
   sharedWrite: +0:3
   calls: CheckContext.error TypeTable.typeName intBits markerNumber nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 markerNumber#0 markerNumber#0
-  pointer field: size=168 writesThrough=true captured=false
+  pointer field: size=160 writesThrough=true captured=false
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -8:9 bits: i32 (const)
@@ -4569,7 +4569,7 @@ function collectTaggedField(ctx: CheckContext, owner: StructInfo, field: FieldIn
   calls: CheckContext.error CheckedProgram.structByType FieldInfo.constructor TypeTable.tagsOf TypeTable.variantsOf collectStructMembers isLayoutScalar layoutClass nish.map$i32$i32$fn.25.collectTaggedField$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat numberFieldMessage
   pointer ctx: size=464 writesThrough=true captured=true passedTo=collectStructMembers#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 collectStructMembers#0 collectTaggedField$arrow0#1
   pointer owner: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=true captured=false
+  pointer field: size=160 writesThrough=true captured=false
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   local -35:9 what: string (const)
@@ -4624,7 +4624,7 @@ function carriesCPtr(table: TypeTable, field: FieldInfo): boolean -> @carriesCPt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.stripNull nish.some$$FieldInfo$fn.18.carriesCPtr$arrow0 nish.some$$FieldInfo$fn.18.carriesCPtr$arrow1
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 carriesCPtr$arrow0#1 carriesCPtr$arrow1#1
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
   callee +3:7 TypeTable.stripNull -> @TypeTable.stripNull
@@ -4650,7 +4650,7 @@ function tagsPointer(table: TypeTable, info: StructInfo, field: FieldInfo): bool
   calls: nish.some$$FieldInfo$fn.18.tagsPointer$arrow0
   pointer table: size=256 writesThrough=false captured=false passedTo=tagsPointer$arrow0#2
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false passedTo=tagsPointer$arrow0#1
+  pointer field: size=160 writesThrough=false captured=false passedTo=tagsPointer$arrow0#1
   stackSites=0 stackLocals=0
   callee +0:3 some<FieldInfo, (other) => ...> -> @nish.some$$FieldInfo$fn.18.tagsPointer$arrow0
   local +1:11 tag: FieldInfo | null (const)
@@ -4658,14 +4658,14 @@ function tagsPointer(table: TypeTable, info: StructInfo, field: FieldInfo): bool
 function bitfieldBytes(field: FieldInfo): i32 -> @bitfieldBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function fieldSpan(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @fieldSpan
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pointer
   calls: bitfieldBytes fieldWidth
   pointer table: size=256 writesThrough=false captured=false passedTo=fieldWidth#0
-  pointer field: size=168 writesThrough=false captured=false passedTo=bitfieldBytes#0 fieldWidth#1
+  pointer field: size=160 writesThrough=false captured=false passedTo=bitfieldBytes#0 fieldWidth#1
   stackSites=0 stackLocals=0
   callee +0:25 bitfieldBytes -> @bitfieldBytes
   callee +0:48 fieldWidth -> @fieldWidth
@@ -4801,22 +4801,22 @@ function (value) => ...(value: i32, type: i32): boolean -> @holdsValues$arrow0
 function (payload) => ...(payload: FieldInfo, table: TypeTable): boolean -> @carriesCPtr$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: carriesCPtr
-  pointer payload: size=168 writesThrough=false captured=false passedTo=carriesCPtr#1
+  pointer payload: size=160 writesThrough=false captured=false passedTo=carriesCPtr#1
   pointer table: size=256 writesThrough=false captured=false passedTo=carriesCPtr#0
   stackSites=0 stackLocals=0
   callee +0:80 carriesCPtr -> @carriesCPtr
 function (inner) => ...(inner: FieldInfo, table: TypeTable): boolean -> @carriesCPtr$arrow1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: carriesCPtr
-  pointer inner: size=168 writesThrough=false captured=false passedTo=carriesCPtr#1
+  pointer inner: size=160 writesThrough=false captured=false passedTo=carriesCPtr#1
   pointer table: size=256 writesThrough=false captured=false passedTo=carriesCPtr#0
   stackSites=0 stackLocals=0
   callee +0:40 carriesCPtr -> @carriesCPtr
 function (other) => ...(other: FieldInfo, field: FieldInfo, table: TypeTable): boolean -> @tagsPointer$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: carriesCPtr nish_str_eq
-  pointer other: size=168 writesThrough=false captured=false passedTo=carriesCPtr#1
-  pointer field: size=168 writesThrough=false captured=false
+  pointer other: size=160 writesThrough=false captured=false passedTo=carriesCPtr#1
+  pointer field: size=160 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=carriesCPtr#0
   stackSites=0 stackLocals=0
   local +0:11 tag: FieldInfo | null (const)

@@ -4730,7 +4730,7 @@ function addFieldLeaves(leaves: CLeaf[], table: TypeTable, field: FieldInfo, bas
   calls: CLeaf.constructor TypeTable.llvmType TypeTable.widthWithPointer addFieldLeaves addLeaves bitfieldBytes nish_alloc_struct nish_array_grow nish_panic_div nish_panic_overflow
   pointer leaves: size=0 writesThrough=true captured=false passedTo=addFieldLeaves#0 addLeaves#0
   pointer table: size=256 writesThrough=false captured=false passedTo=addFieldLeaves#1 addLeaves#1 TypeTable.llvmType#0 TypeTable.widthWithPointer#0
-  pointer field: size=168 writesThrough=false captured=false passedTo=bitfieldBytes#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=bitfieldBytes#0
   stackSites=0 stackLocals=0
   local -15:14 payload: FieldInfo (const)
   callee -14:5 addFieldLeaves -> @addFieldLeaves

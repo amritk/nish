@@ -4672,7 +4672,7 @@ struct JsonConstraint (class) size=32 align=8 exported
   field value: i32 index=3 offset=20
   field check: FunctionSig | null index=4 offset=24
   constructor -> @JsonConstraint.constructor
-struct FieldInfo (class) size=168 align=8 exported
+struct FieldInfo (class) size=160 align=8 exported
   field name: string index=0 offset=0
   field type: i32 index=1 offset=8
   field index: i32 index=2 offset=12
@@ -4693,17 +4693,17 @@ struct FieldInfo (class) size=168 align=8 exported
   field link: boolean index=17 offset=88
   field optional: boolean index=18 offset=89
   field jsonRef: boolean index=19 offset=90
-  field cLength: i32 index=20 offset=92
-  field cOffset: i32 index=21 offset=96
-  field bitWidth: i32 index=22 offset=100
-  field bitOffset: i32 index=23 offset=104
-  field tagged: FieldInfo[] index=24 offset=112
-  field tagValues: i32[] index=25 offset=120
-  field tagBy: FieldInfo | null index=26 offset=128
-  field viaNumber: boolean index=27 offset=136
-  field initNew: StructInfo | null index=28 offset=144
-  field initArgs: FieldInfo[] index=29 offset=152
-  field errorClass: StructInfo | null index=30 offset=160
+  field viaNumber: boolean index=20 offset=91
+  field cLength: i32 index=21 offset=92
+  field cOffset: i32 index=22 offset=96
+  field bitWidth: i32 index=23 offset=100
+  field bitOffset: i32 index=24 offset=104
+  field tagged: FieldInfo[] index=25 offset=112
+  field tagValues: i32[] index=26 offset=120
+  field tagBy: FieldInfo | null index=27 offset=128
+  field initNew: StructInfo | null index=28 offset=136
+  field initArgs: FieldInfo[] index=29 offset=144
+  field errorClass: StructInfo | null index=30 offset=152
   constructor -> @FieldInfo.constructor
   method inline -> @FieldInfo.inline
 struct OwnedField (class) size=40 align=8 exported
@@ -5372,12 +5372,12 @@ function JsonConstraint.constructor(this: JsonConstraint, keyword: i32, text: st
 function FieldInfo.constructor(this: FieldInfo, name: string, type: i32, decl: Node): void -> @FieldInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: decl name type
-  pointer this: size=168 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FieldInfo.inline(this: FieldInfo): boolean -> @FieldInfo.inline [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=168 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function OwnedField.constructor(this: OwnedField, name: string): void -> @OwnedField.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false

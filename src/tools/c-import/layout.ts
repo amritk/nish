@@ -85,8 +85,8 @@ export class LayoutForm {
   }
 }
 
-/** The name of the struct the probe wraps record `id` in. */
-export const layoutProbeName = (id: i32): string => `nish_layout_${id}`
+/** What the probe calls the struct it wraps a record in, up to the record's index. */
+export const LAYOUT_PROBE: string = "struct nish_layout_"
 
 /** The decimal digits of `text` from `from`, or -1 when there are none or too many for a layout. */
 const layoutNumber = (text: string, from: i32): i32 => {
@@ -130,11 +130,9 @@ const layoutNode = (place: string, text: string): LayoutNode | null => {
   return node
 }
 
-/** The number in `struct nish_layout_N`, or -1 for a record of the header's own. */
-const probedRecord = (text: string): i32 => {
-  const prefix = "struct nish_layout_"
-  return text.startsWith(prefix) ? layoutNumber(text, prefix.length) : -1
-}
+/** The number after `LAYOUT_PROBE`, or -1 for a record of the header's own. */
+const probedRecord = (text: string): i32 =>
+  text.startsWith(LAYOUT_PROBE) ? layoutNumber(text, LAYOUT_PROBE.length) : -1
 
 /** Reads one block, from the line of its record to the one with its size. */
 const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
@@ -144,11 +142,11 @@ const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
   for (let at = from; at >= 0 && at < lines.length; at++) {
     const line = lines[at]
     const bar = line.indexOf("|")
-    if (bar < 0) {
+    if (bar < 0 || bar + 2 > line.length) {
       return null
     }
-    const text = line.substring(bar + 2)
-    const place = trimSpaces(line.substring(0, bar))
+    const text = line.slice(bar + 2)
+    const place = trimSpaces(line.slice(0, bar))
     if (place.length === 0) {
       const size = layoutNumberAfter(text, "[sizeof=")
       const align = layoutNumberAfter(text, " align=")

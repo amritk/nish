@@ -9,8 +9,36 @@ const changelog = "unions, bitfields, packed and aligned structs"
 const why =
   "it lays a `declare class` out with `CPacked`, `CAt`, `CBits` or a tagged union: the reference has none of them and refuses it, and the candidate compiles it"
 
-export const declared = [
+const layouts = [
   "tests/cases/ffi_c_layout.ts",
   "tests/cases/ffi_c_layout_mixed.ts",
   "docs/cookbook/decl-ffi-layout.ts",
-].map((program) => ({ program, file: "exit", changelog, why }))
+]
+
+// The modules new in this change import `src/analysis/parallel.ts`, and export
+// functions that take a string, so they move where their siblings do.
+const newModules = [
+  "src/checker/c-layout",
+  "src/codegen/c-fields",
+  "src/codegen/c-union",
+  "src/tools/c-import/annotations",
+  "src/tools/c-import/layout",
+]
+
+export const declared = [
+  ...layouts.map((program) => ({ program, file: "exit", changelog, why })),
+  ...newModules.flatMap((module) => [
+    {
+      program: `${module}.ts`,
+      file: "parallel.ll",
+      changelog: "Keep an array grown through a helper's answer",
+      why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
+    },
+    ...["d.ts", "mjs"].map((sidecar) => ({
+      program: `${module}.ts`,
+      file: `${module.slice(module.lastIndexOf("/") + 1)}.${sidecar}`,
+      changelog: "page passes a string to a wasm export",
+      why: "an export that takes a string is declared in the `.d.ts` and wrapped in the `.mjs`, where the reference lists it as a comment",
+    })),
+  ]),
+]

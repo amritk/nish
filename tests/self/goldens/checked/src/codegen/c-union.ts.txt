@@ -4440,11 +4440,11 @@ import IRBlock from "./ir" -> struct IRBlock
 import internalErrorFor from "../support/ice" -> function @internalErrorFor
 import Array.prototype.map from "nish/array" -> generic function map
 function tagFieldOf(emitter: Emitter, field: FieldInfo): FieldInfo -> @tagFieldOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=168
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=160
   sharedWrite: via nish_exit
   calls: internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
   pointer emitter: size=488 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 tag: FieldInfo | null (const)
   callee +4:16 internalErrorFor -> @internalErrorFor
@@ -4461,10 +4461,10 @@ function loadCUnion(emitter: Emitter, info: StructInfo, receiver: string, field:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagFieldOf
   escaping: emitter place receiver
-  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitPanicTail emitTagSwitch intBits isUnsigned loadField nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat readMember resized tagFieldOf tagValueAt
+  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitPanicTail emitTagSwitch intBits isUnsigned loadField nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 nish_alloc_struct nish_array_grow nish_str_concat readMember resized tagFieldOf tagValueAt
   pointer emitter: size=488 writesThrough=true captured=true passedTo=tagFieldOf#0 loadField#0 resized#0 emitTagSwitch#0 emitPanicTail#0 Emitter.stringConstant#0 readMember#0
   pointer info: size=232 writesThrough=true captured=true passedTo=loadField#1 readMember#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=tagFieldOf#1 loadField#3 emitTagSwitch#1 tagValueAt#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=tagFieldOf#1 loadField#3 emitTagSwitch#1 tagValueAt#0
   stackSites=1 stackLocals=1
   local +0:9 fn: IRFunction (const)
   local +1:9 tag: FieldInfo (const)
@@ -4490,20 +4490,22 @@ function loadCUnion(emitter: Emitter, info: StructInfo, receiver: string, field:
   local +16:9 variants: i32[] (const)
   callee +16:20 TypeTable.variantsOf -> @TypeTable.variantsOf
   local +17:7 i: i32 (let)
-  callee +19:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +20:11 read: string (const)
-  callee +20:18 readMember -> @readMember
-  callee +26:7 tagValueAt -> @tagValueAt
-  callee +29:34 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +30:5 IRFunction.emit -> @IRFunction.emit
-  callee +33:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +34:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +19:11 variant: i32 (const)
+  local +20:11 payload: FieldInfo (const)
+  callee +21:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +22:11 read: string (const)
+  callee +22:18 readMember -> @readMember
+  callee +22:72 tagValueAt -> @tagValueAt
+  callee +23:34 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +24:5 IRFunction.emit -> @IRFunction.emit
+  callee +27:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +28:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitTagSwitch(emitter: Emitter, field: FieldInfo, value: string, other: IRBlock, arms: IRBlock[]): void -> @emitTagSwitch
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emit
   calls: IRFunction.emit nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 tagValueAt
   pointer emitter: size=488 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false passedTo=tagValueAt#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=tagValueAt#0
   pointer other: size=16 writesThrough=false captured=false
   pointer arms: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -4514,7 +4516,7 @@ function emitTagSwitch(emitter: Emitter, field: FieldInfo, value: string, other:
 function tagValueAt(field: FieldInfo, i: i32): i32 -> @tagValueAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function readMember(emitter: Emitter, info: StructInfo, receiver: string, payload: FieldInfo, variant: i32, tagValue: i32, place: i32): string -> @readMember
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4523,7 +4525,7 @@ function readMember(emitter: Emitter, info: StructInfo, receiver: string, payloa
   calls: IRFunction.emitValue alignAt arenaObject byteFieldPointer freshCopy loadField nish_panic_overflow nish_str_concat nish_str_from_i32 recordBytes storeField structInfoOf structTypeName
   pointer emitter: size=488 writesThrough=true captured=false passedTo=structInfoOf#0 recordBytes#0 byteFieldPointer#0 freshCopy#0 loadField#0 arenaObject#0 storeField#0
   pointer info: size=232 writesThrough=true captured=true passedTo=byteFieldPointer#1 loadField#1
-  pointer payload: size=168 writesThrough=false captured=false passedTo=byteFieldPointer#3 loadField#3
+  pointer payload: size=160 writesThrough=false captured=false passedTo=byteFieldPointer#3 loadField#3
   stackSites=0 stackLocals=0
   local +0:9 holder: StructInfo (const)
   callee +0:18 structInfoOf -> @structInfoOf
@@ -4546,10 +4548,10 @@ function storeCUnion(emitter: Emitter, info: StructInfo, receiver: string, field
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagFieldOf
   escaping: emitter place receiver value
-  calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitTagSwitch nish.map$$FieldInfo$$IRBlock$fn.18.storeCUnion$arrow0 nish_panic_index nish_str_concat nish_str_from_i32 storeField tagFieldOf tagValueAt writeMember
+  calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.variantsOf emitTagSwitch nish.map$$FieldInfo$$IRBlock$fn.18.storeCUnion$arrow0 nish_str_concat nish_str_from_i32 storeField tagFieldOf tagValueAt writeMember
   pointer emitter: size=488 writesThrough=true captured=true passedTo=tagFieldOf#0 emitTagSwitch#0 writeMember#0 storeField#0
   pointer info: size=232 writesThrough=true captured=true passedTo=writeMember#1 storeField#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=tagFieldOf#1 storeField#3 emitTagSwitch#1 tagValueAt#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=tagFieldOf#1 storeField#3 emitTagSwitch#1 tagValueAt#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 tag: FieldInfo (const)
@@ -4571,12 +4573,14 @@ function storeCUnion(emitter: Emitter, info: StructInfo, receiver: string, field
   local +11:9 variants: i32[] (const)
   callee +11:20 TypeTable.variantsOf -> @TypeTable.variantsOf
   local +12:7 i: i32 (let)
-  callee +14:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +15:5 writeMember -> @writeMember
-  callee +16:5 storeField -> @storeField
-  callee +16:49 tagValueAt -> @tagValueAt
-  callee +17:5 IRFunction.emit -> @IRFunction.emit
-  callee +20:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +14:11 variant: i32 (const)
+  local +15:11 payload: FieldInfo (const)
+  callee +16:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +17:5 writeMember -> @writeMember
+  callee +18:5 storeField -> @storeField
+  callee +18:49 tagValueAt -> @tagValueAt
+  callee +19:5 IRFunction.emit -> @IRFunction.emit
+  callee +22:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function writeMember(emitter: Emitter, info: StructInfo, receiver: string, payload: FieldInfo, variant: i32, value: string, place: i32): void -> @writeMember
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
@@ -4584,7 +4588,7 @@ function writeMember(emitter: Emitter, info: StructInfo, receiver: string, paylo
   calls: IRFunction.emitValue StructInfo.field alignAt byteFieldPointer copyStruct internalErrorFor loadField nish_exit nish_str_concat recordBytes storeField structInfoOf structTypeName
   pointer emitter: size=488 writesThrough=true captured=false passedTo=structInfoOf#0 loadField#0 storeField#0 recordBytes#0 byteFieldPointer#0 copyStruct#0 recordBytes#0
   pointer info: size=232 writesThrough=true captured=true passedTo=storeField#1 byteFieldPointer#1
-  pointer payload: size=168 writesThrough=false captured=false passedTo=storeField#3 byteFieldPointer#3
+  pointer payload: size=160 writesThrough=false captured=false passedTo=storeField#3 byteFieldPointer#3
   stackSites=0 stackLocals=0
   local +0:9 holder: StructInfo (const)
   callee +0:18 structInfoOf -> @structInfoOf
@@ -4608,7 +4612,7 @@ function (_payload) => ...(_payload: FieldInfo, fn: IRFunction): IRBlock -> @loa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via IRFunction.newBlock
   calls: IRFunction.newBlock
-  pointer _payload: size=168 writesThrough=false captured=false
+  pointer _payload: size=160 writesThrough=false captured=false
   pointer fn: size=184 writesThrough=false captured=false passedTo=IRFunction.newBlock#0
   stackSites=0 stackLocals=0
   callee +0:47 IRFunction.newBlock -> @IRFunction.newBlock
@@ -4616,7 +4620,7 @@ function (_payload) => ...(_payload: FieldInfo, fn: IRFunction): IRBlock -> @sto
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via IRFunction.newBlock
   calls: IRFunction.newBlock
-  pointer _payload: size=168 writesThrough=false captured=false
+  pointer _payload: size=160 writesThrough=false captured=false
   pointer fn: size=184 writesThrough=false captured=false passedTo=IRFunction.newBlock#0
   stackSites=0 stackLocals=0
   callee +0:47 IRFunction.newBlock -> @IRFunction.newBlock

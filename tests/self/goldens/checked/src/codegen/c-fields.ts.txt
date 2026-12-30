@@ -4438,7 +4438,7 @@ function accessSuffix(emitter: Emitter, info: StructInfo, field: FieldInfo, plac
   calls: Emitter.alignSuffix Emitter.pointerBytes TypeTable.alignWithPointer accessAlign alignAt nish_str_concat nish_str_from_i32
   pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.alignSuffix#0 Emitter.pointerBytes#0
   pointer info: size=232 writesThrough=false captured=false
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Emitter.alignSuffix -> @Emitter.alignSuffix
   local +2:9 natural: i32 (const)
@@ -4472,7 +4472,7 @@ function byteFieldPointer(emitter: Emitter, info: StructInfo, receiver: string, 
   calls: Emitter.llvm castTo structBytePointer structTypeName
   pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0 Emitter.llvm#0 castTo#0
   pointer info: size=232 writesThrough=false captured=false passedTo=structBytePointer#1
-  pointer field: size=168 writesThrough=false captured=false
+  pointer field: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
   callee +0:15 structBytePointer -> @structBytePointer
@@ -4484,7 +4484,7 @@ function byteFieldPointer(emitter: Emitter, info: StructInfo, receiver: string, 
 function unitBits(field: FieldInfo): i32 -> @unitBits
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: bitfieldBytes
-  pointer field: size=168 writesThrough=false captured=false passedTo=bitfieldBytes#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=bitfieldBytes#0
   stackSites=0 stackLocals=0
   callee +0:45 bitfieldBytes -> @bitfieldBytes
 function bitsPointer(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string -> @bitsPointer
@@ -4494,7 +4494,7 @@ function bitsPointer(emitter: Emitter, info: StructInfo, receiver: string, field
   calls: castTo nish_str_concat nish_str_from_i32 structBytePointer unitBits
   pointer emitter: size=488 writesThrough=false captured=false passedTo=structBytePointer#0 castTo#0
   pointer info: size=232 writesThrough=false captured=false passedTo=structBytePointer#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=unitBits#0
+  pointer field: size=160 writesThrough=false captured=false passedTo=unitBits#0
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
   callee +0:15 structBytePointer -> @structBytePointer
@@ -4517,7 +4517,7 @@ function loadBits(emitter: Emitter, info: StructInfo, receiver: string, field: F
   calls: IRFunction.emitValue bitsPointer intBits isUnsigned nish_panic_overflow nish_str_concat nish_str_from_i32 resized unitBits
   pointer emitter: size=488 writesThrough=false captured=false passedTo=bitsPointer#0 resized#0
   pointer info: size=232 writesThrough=false captured=false passedTo=bitsPointer#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=unitBits#0 bitsPointer#3
+  pointer field: size=160 writesThrough=false captured=false passedTo=unitBits#0 bitsPointer#3
   stackSites=0 stackLocals=0
   local +0:9 bits: i32 (const)
   callee +0:16 unitBits -> @unitBits
@@ -4539,7 +4539,7 @@ function storeBits(emitter: Emitter, info: StructInfo, receiver: string, field: 
   calls: IRFunction.emit IRFunction.emitValue bitsPointer intBits nish_panic_overflow nish_str_concat nish_str_from_i32 resized unitBits
   pointer emitter: size=488 writesThrough=false captured=false passedTo=resized#0 bitsPointer#0
   pointer info: size=232 writesThrough=false captured=false passedTo=bitsPointer#1
-  pointer field: size=168 writesThrough=false captured=false passedTo=unitBits#0 bitsPointer#3
+  pointer field: size=160 writesThrough=false captured=false passedTo=unitBits#0 bitsPointer#3
   stackSites=0 stackLocals=0
   local +0:9 bits: i32 (const)
   callee +0:16 unitBits -> @unitBits
