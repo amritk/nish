@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: bf2a65c321ed89873c17685854e3839c7fd7e1fd036917a350b57b374de429b3
+// vector-contract-sha256: 3fd03fbe2d5a22ea9add897a3250f542d52710055487d1f39f5ba38c11360618
 
 import { Suite } from "nish/testing";
 import { QuicHeader, QuicKeys, quicKeyUpdateSecret, quicParseHeader, quicRetryIntegrityTag, quicRetryPacket, quicRetryVerify, quicSealPacket } from "nish/net/quic-packet";
@@ -599,6 +599,25 @@ const clause_VERIFY_NO_TAG = (t: Suite): boolean => {
     return t.fail("[VERIFY-NO-TAG] fewer bytes than a tag after the connection IDs (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
   }
   return t.eqBool("[VERIFY-NO-TAG] fewer bytes than a tag after the connection IDs (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("8394c8f03e515708"), unhex("ff000000010008f067a5502a4262b504a265ba2eff4d829058fb3f0f2496"), obj_header), false);
+};
+
+/**
+ * a Handshake header that ends where its Length should start
+ *
+ * R-VALIDATE — RFC 9000 §17.2.5.2, MUST:
+ *   Clients MUST discard Retry packets that have a Retry Integrity Tag that
+ *   cannot be validated; see Section 5.8 of [QUIC-TLS].
+ *
+ * R-NOT-RETRY — rfc9001-quic-initial §7, MUST:
+ *   quicRetryVerify MUST return false for a datagram that does not parse as
+ *   a Retry packet, and for an odcid over 20 bytes.
+ */
+const clause_VERIFY_NO_LENGTH = (t: Suite): boolean => {
+  const obj_header: QuicHeader | null = quicParseHeader(unhex("e0000000010000"), 0, 0);
+  if (obj_header === null) {
+    return t.fail("[VERIFY-NO-LENGTH] a Handshake header that ends where its Length should start (R-VALIDATE, R-NOT-RETRY)", "quicParseHeader returned null for header");
+  }
+  return t.eqBool("[VERIFY-NO-LENGTH] a Handshake header that ends where its Length should start (R-VALIDATE, R-NOT-RETRY)", quicRetryVerify(unhex("01"), unhex("e0000000010000"), obj_header), false);
 };
 
 /**
@@ -1558,6 +1577,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_VERIFY_FIRST_BYTE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_NO_TAG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VERIFY_NO_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_INITIAL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VERIFY_ZERO_RTT(t) ? "1" : "0"}`;
