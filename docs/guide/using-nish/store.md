@@ -30,8 +30,8 @@ export const increment = (): void => {
 };
 ```
 
-Name it in `entries`, as for any module `nish/vite` builds
-([one Nish file each](interop.md#building-with-vite)), and again under `store`:
+Name it in `entries`, as for any module `nish/vite`
+[builds](interop.md#building-with-vite), and again under `store`:
 
 ```js vite.config.js
 import nish from "nish/vite";
@@ -215,9 +215,10 @@ Pass `counter` to `useNish` or `createNish` as above.
 
 Under `vite serve`, a store entry runs as its own TypeScript with the same
 store around it, so it tells its subscribers and refuses the same calls as in
-a build. The members the wasm loader adds (`memory`, `layout` and `views()`)
-exist only in a build, where `views()` counts as a write unless `readOnly`
-names it.
+a build. One that reads a `nish/` package module, directly or through another
+file, runs as the wasm build there too. The members the wasm loader adds
+(`memory`, `layout` and `views()`) exist only where the wasm runs, and
+`views()` counts as a write unless `readOnly` names it.
 
 ## What the errors mean
 
