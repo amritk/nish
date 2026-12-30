@@ -17,6 +17,7 @@ export const declared = [
   ...refusals(
     [
       "tests/link/std_json_schema/main.ts",
+      "tests/link/std_json_schema_ajv/main.ts",
       "tests/link/std_json_schema_caps/main.ts",
       "tests/link/std_json_schema_f64/main.ts",
     ],

@@ -4763,6 +4763,42 @@ export const main = (): number => {
       )
       .join("")
   const JSON_SUITE_DUPLICATE_KEYS = ["y_object_duplicated_key.json", "y_object_duplicated_key_and_value.json"]
+  // `link/std_json_schema_ajv` reads what ajv answered once, by hand, over
+  // packed schemas and documents. The answers name the packs they are of, so a
+  // changed pack fails here until ajv has been asked again.
+  if (!only || "std_json_schema_ajv".includes(only)) {
+    const checkAnswers = (dir) =>
+      spawnSync(process.execPath, [path.join(dir, "pack.js"), "--check"], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const committed = path.join(root, "tests", "json-schema-ajv")
+    const current = checkAnswers(committed)
+    check(
+      "link/std_json_schema_ajv: ajv's committed answers are of the packs beside them",
+      current.status === 0,
+      shown(current)
+    )
+    const copy = path.join(buildDir, "json-schema-ajv")
+    for (const [name, from, to] of [
+      ["documents-openapi.txt", '"title":"', '"title":"A '],
+      ["metaschemas-asyncapi.txt", '"minLength":1', '"minLength":2'],
+      ["cases.txt", "\tinvalid", "\tvalid"],
+    ]) {
+      fs.rmSync(copy, { recursive: true, force: true })
+      fs.cpSync(committed, copy, { recursive: true })
+      const file = path.join(copy, name)
+      const text = fs.readFileSync(file, "utf8")
+      fs.writeFileSync(file, text.replace(from, to))
+      const changed = checkAnswers(copy)
+      check(
+        `link/std_json_schema_ajv: a change to ${name} fails the check of the answers, by name`,
+        text.includes(from) && changed.status === 1 && changed.stderr.includes(name),
+        shown(changed)
+      )
+    }
+  }
   if (!only || "std_json_conformance".includes(only)) {
     // The stack the extractor asks for, so that it does not start a second Node to get it.
     const verify = spawnSync(

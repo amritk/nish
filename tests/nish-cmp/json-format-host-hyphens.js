@@ -148,6 +148,7 @@ const programs = [
   "tests/link/schema_refs/main.ts",
   "tests/link/std_json_format/main.ts",
   "tests/link/std_json_schema/main.ts",
+  "tests/link/std_json_schema_ajv/main.ts",
   "tests/link/std_json_schema_caps/main.ts",
   "tests/link/std_json_schema_f64/main.ts",
   "tests/link/std_json_schema_file/main.ts",
