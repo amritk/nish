@@ -230,9 +230,10 @@ const checkRange = async (dir, clang) => {
       [
         `--target=${ARM64}29`,
         "-static",
-        // The NDK's clang does not know the second flag, which a newer one needs.
-        ...["-Wno-unknown-warning-option", "-Wno-unterminated-string-initialization"],
         ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2"],
+        // After -Wextra, which turns the second one's warning on in a newer clang.
+        // The NDK's clang does not know that flag.
+        ...["-Wno-unknown-warning-option", "-Wno-unterminated-string-initialization"],
         ...["-DNISH_ARENA_RANGE=1", ...threads, ...units, "tests/runtime/range-test.c", "-lm", "-o", exe],
       ],
       { cwd: root, encoding: "utf8" }

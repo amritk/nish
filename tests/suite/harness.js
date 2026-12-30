@@ -1944,7 +1944,7 @@ export const runLinkProgram = async (name) => {
   // the compile's refusal rather than the missing sysroot.
   const crossRefusal =
     targetAt >= 0 &&
-    ["x86_64-w64-windows-gnu", "aarch64-linux-android"].includes(args[targetAt + 1]) &&
+    /-(windows-gnu|linux-android)$/.test(args[targetAt + 1]) &&
     fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
