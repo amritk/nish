@@ -62,9 +62,17 @@ A view that `scrollView` made.
 <scalar-detail title="What moves it">
 
 the wheel, a finger, the thumb of the scrollbar, the arrow keys, Page
-Up, Page Down, Home and End, and whatever writes the signals. A finger that lets go while
-it moves leaves the view gliding, until friction or an end stops it. A key works while the
+Up, Page Down, Home and End, and whatever writes the signals. A key works while the
 view or a node in it has the focus, and that node has no use for the key.
+
+</scalar-detail>
+
+<scalar-detail title="A finger that lets go while it moves leaves the view gliding">
+
+**A finger that lets go while it moves leaves the view gliding**, as a page on the web
+does on a phone, until friction or an end stops it. A finger that lands on the view stops
+it and clicks nothing. When that finger flicks on the same way, the two speeds add up. A
+press, the wheel, a key or a write of another value to the signal also ends a glide.
 
 </scalar-detail>
 
@@ -130,7 +138,7 @@ class Scroll
 | `readonly view: UiNode` | The node to put in the tree and to give a size. |
 | `readonly x: Signal<f64>` | How far the child is moved to the left, in the pixels of `UiNode.x`. Write it to scroll: the next frame changes one out of range to the nearest there is, and NaN to 0. |
 | `readonly y: Signal<f64>` | How far the child is moved up. |
-| `by(dx: f64, dy: f64): boolean` | Scrolls by a number of pixels, as far as there is more. |
+| `by(dx: f64, dy: f64): boolean` | Scrolls by a number of pixels, as far as there is more. It ends a glide. |
 | `endX(): f64` | How far there is to scroll to the right. |
 | `endY(): f64` | How far there is to scroll down. |
-| `show(left: f64, top: f64, w: f64, h: f64): void` | Scrolls no further than it takes to bring a part of the child into view. One that is larger than the view gets its start there, unless it fills the view already. |
+| `show(left: f64, top: f64, w: f64, h: f64): void` | Scrolls no further than it takes to bring a part of the child into view. One that is larger than the view gets its start there, unless it fills the view already. It ends a glide. |

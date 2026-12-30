@@ -120,7 +120,7 @@ The view scrolls as in `nish/ui/scroll`, which also says what size it needs.
 
 Makes a list whose rows are as high as what is in them. The first item in view stays where
 it is while rows are measured, and a list at its end stays at its end. It shows the first
-16,777,216 items and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
+16,777,216 items in at most 4,096 rows, and counts a row lower than 1 as 1. It keeps 8 bytes for each item up to
 the furthest one that was in view, rounded up to a power of two.
 
 ```ts
@@ -165,7 +165,8 @@ the list. Its `view` goes in the tree.
 
 ### virtualList
 
-Makes a list whose rows are all as high as each other.
+Makes a list whose rows are all as high as each other. It has at most 4,096 of them, so a
+view that is higher than those stays empty below the last one.
 
 ```ts
 const virtualList: (

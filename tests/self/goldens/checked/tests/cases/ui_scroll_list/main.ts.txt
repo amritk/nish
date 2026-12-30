@@ -3478,7 +3478,7 @@ function Cells<VirtualList, i32>.make(this: Cells<VirtualList, i32>, rt: Rt, sto
   calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$i32 nish.setAt$$VirtualList nish.setAt$bool nish.setAt$fr1.$VirtualList.i32 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3508,7 +3508,7 @@ function Cells<VirtualList, f64>.make(this: Cells<VirtualList, f64>, rt: Rt, sto
   calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$f64 nish.setAt$$VirtualList nish.setAt$bool nish.setAt$fr1.$VirtualList.f64 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3538,7 +3538,7 @@ function Cells<VirtualList, boolean>.make(this: Cells<VirtualList, boolean>, rt:
   calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$bool nish.setAt$$VirtualList nish.setAt$bool nish.setAt$fr1.$VirtualList.bool nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3584,7 +3584,7 @@ function Store<VirtualList>.computedI32(this: Store<VirtualList>, c: VirtualList
   escaping: f
   calls: nish.Cells$$VirtualList$i32.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$i32.make#4
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$i32.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<VirtualList, i32>.make -> @nish.Cells$$VirtualList$i32.make
 function Store<VirtualList>.computedF64(this: Store<VirtualList>, c: VirtualList, f: (VirtualList) => f64): Ref<f64> -> @nish.Store$$VirtualList.computedF64 [exported method instance]
@@ -3593,7 +3593,7 @@ function Store<VirtualList>.computedF64(this: Store<VirtualList>, c: VirtualList
   escaping: f
   calls: nish.Cells$$VirtualList$f64.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$f64.make#4
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$f64.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<VirtualList, f64>.make -> @nish.Cells$$VirtualList$f64.make
 function Store<VirtualList>.computedBool(this: Store<VirtualList>, c: VirtualList, f: (VirtualList) => boolean): Ref<boolean> -> @nish.Store$$VirtualList.computedBool [exported method instance]
@@ -3602,7 +3602,7 @@ function Store<VirtualList>.computedBool(this: Store<VirtualList>, c: VirtualLis
   escaping: f
   calls: nish.Cells$$VirtualList$bool.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$bool.make#4
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Cells$$VirtualList$bool.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<VirtualList, boolean>.make -> @nish.Cells$$VirtualList$bool.make
 function Store<VirtualList>.computedStr(this: Store<VirtualList>, c: VirtualList, f: (VirtualList, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$VirtualList.computedStr [exported method instance]
@@ -3611,7 +3611,7 @@ function Store<VirtualList>.computedStr(this: Store<VirtualList>, c: VirtualList
   escaping: f
   calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$VirtualList.node nish.Store$$VirtualList.spareText nish.setAt$$Ref$$TextBuf nish.setAt$$VirtualList nish.setAt$fr2.$VirtualList.$TextBuf.void nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.node#0 nish.Store$$VirtualList.spareText#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<VirtualList>.node -> @nish.Store$$VirtualList.node
@@ -3638,7 +3638,7 @@ function Store<VirtualList>.act(this: Store<VirtualList>, kind: i32, c: VirtualL
   escaping: f kind
   calls: nish.Rt.slotOf nish.Store$$VirtualList.node nish.setAt$$VirtualList nish.setAt$fr1.$VirtualList.void
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.node#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.setAt$$VirtualList#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<VirtualList>.node -> @nish.Store$$VirtualList.node
@@ -3652,7 +3652,7 @@ function Store<VirtualList>.effect(this: Store<VirtualList>, c: VirtualList, f: 
   escaping: f
   calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$VirtualList.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.act#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.act#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.act#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<VirtualList>.act -> @nish.Store$$VirtualList.act
@@ -3665,7 +3665,7 @@ function Store<VirtualList>.handler(this: Store<VirtualList>, c: VirtualList, f:
   escaping: f
   calls: nish.Handler.constructor nish.Store$$VirtualList.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.act#0
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.act#2
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.act#2
   stackSites=0 stackLocals=0
   callee +0:12 new Handler -> @nish.Handler.constructor
   callee +0:33 Store<VirtualList>.act -> @nish.Store$$VirtualList.act
@@ -3686,7 +3686,7 @@ function Store<VirtualList>.repoint(this: Store<VirtualList>, ctx: VirtualList[]
   calls: nish.Rt.invalidate nish.Rt.slotOf
   pointer this: size=96 writesThrough=false captured=false
   pointer ctx: size=0 writesThrough=true captured=false
-  pointer c: size=80 writesThrough=true captured=true
+  pointer c: size=88 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:11 i: i32 (const)
   callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
@@ -3697,7 +3697,7 @@ function Store<VirtualList>.setCtxI32(this: Store<VirtualList>, r: Ref<i32>, c: 
   calls: nish.Store$$VirtualList.mine nish.Store$$VirtualList.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.mine#0 nish.Store$$VirtualList.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<VirtualList>.mine -> @nish.Store$$VirtualList.mine
   callee +0:60 Store<VirtualList>.repoint -> @nish.Store$$VirtualList.repoint
@@ -3707,7 +3707,7 @@ function Store<VirtualList>.setCtxF64(this: Store<VirtualList>, r: Ref<f64>, c: 
   calls: nish.Store$$VirtualList.mine nish.Store$$VirtualList.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.mine#0 nish.Store$$VirtualList.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<VirtualList>.mine -> @nish.Store$$VirtualList.mine
   callee +0:60 Store<VirtualList>.repoint -> @nish.Store$$VirtualList.repoint
@@ -3717,7 +3717,7 @@ function Store<VirtualList>.setCtxBool(this: Store<VirtualList>, r: Ref<boolean>
   calls: nish.Store$$VirtualList.mine nish.Store$$VirtualList.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.mine#0 nish.Store$$VirtualList.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<VirtualList>.mine -> @nish.Store$$VirtualList.mine
   callee +0:61 Store<VirtualList>.repoint -> @nish.Store$$VirtualList.repoint
@@ -3727,7 +3727,7 @@ function Store<VirtualList>.setCtxStr(this: Store<VirtualList>, r: Ref<TextBuf>,
   calls: nish.Store$$VirtualList.mine nish.Store$$VirtualList.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$VirtualList.mine#0 nish.Store$$VirtualList.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
+  pointer c: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<VirtualList>.mine -> @nish.Store$$VirtualList.mine
   callee +0:61 Store<VirtualList>.repoint -> @nish.Store$$VirtualList.repoint
@@ -3806,7 +3806,7 @@ function Cells<Scroll, i32>.make(this: Cells<Scroll, i32>, rt: Rt, store: i32, k
   calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$i32 nish.setAt$$Scroll nish.setAt$bool nish.setAt$fr1.$Scroll.i32 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3836,7 +3836,7 @@ function Cells<Scroll, f64>.make(this: Cells<Scroll, f64>, rt: Rt, store: i32, k
   calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$f64 nish.setAt$$Scroll nish.setAt$bool nish.setAt$fr1.$Scroll.f64 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3866,7 +3866,7 @@ function Cells<Scroll, boolean>.make(this: Cells<Scroll, boolean>, rt: Rt, store
   calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Ref$bool nish.setAt$$Scroll nish.setAt$bool nish.setAt$fr1.$Scroll.bool nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -3912,7 +3912,7 @@ function Store<Scroll>.computedI32(this: Store<Scroll>, c: Scroll, f: (Scroll) =
   escaping: f
   calls: nish.Cells$$Scroll$i32.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$i32.make#4
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$i32.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Scroll, i32>.make -> @nish.Cells$$Scroll$i32.make
 function Store<Scroll>.computedF64(this: Store<Scroll>, c: Scroll, f: (Scroll) => f64): Ref<f64> -> @nish.Store$$Scroll.computedF64 [exported method instance]
@@ -3921,7 +3921,7 @@ function Store<Scroll>.computedF64(this: Store<Scroll>, c: Scroll, f: (Scroll) =
   escaping: f
   calls: nish.Cells$$Scroll$f64.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$f64.make#4
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$f64.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Scroll, f64>.make -> @nish.Cells$$Scroll$f64.make
 function Store<Scroll>.computedBool(this: Store<Scroll>, c: Scroll, f: (Scroll) => boolean): Ref<boolean> -> @nish.Store$$Scroll.computedBool [exported method instance]
@@ -3930,7 +3930,7 @@ function Store<Scroll>.computedBool(this: Store<Scroll>, c: Scroll, f: (Scroll) 
   escaping: f
   calls: nish.Cells$$Scroll$bool.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$bool.make#4
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Cells$$Scroll$bool.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Scroll, boolean>.make -> @nish.Cells$$Scroll$bool.make
 function Store<Scroll>.computedStr(this: Store<Scroll>, c: Scroll, f: (Scroll, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Scroll.computedStr [exported method instance]
@@ -3939,7 +3939,7 @@ function Store<Scroll>.computedStr(this: Store<Scroll>, c: Scroll, f: (Scroll, T
   escaping: f
   calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Scroll.node nish.Store$$Scroll.spareText nish.setAt$$Ref$$TextBuf nish.setAt$$Scroll nish.setAt$fr2.$Scroll.$TextBuf.void nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.node#0 nish.Store$$Scroll.spareText#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Scroll>.node -> @nish.Store$$Scroll.node
@@ -3966,7 +3966,7 @@ function Store<Scroll>.act(this: Store<Scroll>, kind: i32, c: Scroll, f: (Scroll
   escaping: f kind
   calls: nish.Rt.slotOf nish.Store$$Scroll.node nish.setAt$$Scroll nish.setAt$fr1.$Scroll.void
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.node#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.setAt$$Scroll#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Scroll>.node -> @nish.Store$$Scroll.node
@@ -3980,7 +3980,7 @@ function Store<Scroll>.effect(this: Store<Scroll>, c: Scroll, f: (Scroll) => voi
   escaping: f
   calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Scroll.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.act#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.act#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Scroll>.act -> @nish.Store$$Scroll.act
@@ -3993,7 +3993,7 @@ function Store<Scroll>.handler(this: Store<Scroll>, c: Scroll, f: (Scroll) => vo
   escaping: f
   calls: nish.Handler.constructor nish.Store$$Scroll.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.act#2
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.act#2
   stackSites=0 stackLocals=0
   callee +0:12 new Handler -> @nish.Handler.constructor
   callee +0:33 Store<Scroll>.act -> @nish.Store$$Scroll.act
@@ -4014,7 +4014,7 @@ function Store<Scroll>.repoint(this: Store<Scroll>, ctx: Scroll[], n: i32, c: Sc
   calls: nish.Rt.invalidate nish.Rt.slotOf
   pointer this: size=96 writesThrough=false captured=false
   pointer ctx: size=0 writesThrough=true captured=false
-  pointer c: size=64 writesThrough=true captured=true
+  pointer c: size=80 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:11 i: i32 (const)
   callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
@@ -4025,7 +4025,7 @@ function Store<Scroll>.setCtxI32(this: Store<Scroll>, r: Ref<i32>, c: Scroll): b
   calls: nish.Store$$Scroll.mine nish.Store$$Scroll.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.mine#0 nish.Store$$Scroll.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Scroll>.mine -> @nish.Store$$Scroll.mine
   callee +0:60 Store<Scroll>.repoint -> @nish.Store$$Scroll.repoint
@@ -4035,7 +4035,7 @@ function Store<Scroll>.setCtxF64(this: Store<Scroll>, r: Ref<f64>, c: Scroll): b
   calls: nish.Store$$Scroll.mine nish.Store$$Scroll.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.mine#0 nish.Store$$Scroll.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Scroll>.mine -> @nish.Store$$Scroll.mine
   callee +0:60 Store<Scroll>.repoint -> @nish.Store$$Scroll.repoint
@@ -4045,7 +4045,7 @@ function Store<Scroll>.setCtxBool(this: Store<Scroll>, r: Ref<boolean>, c: Scrol
   calls: nish.Store$$Scroll.mine nish.Store$$Scroll.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.mine#0 nish.Store$$Scroll.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Scroll>.mine -> @nish.Store$$Scroll.mine
   callee +0:61 Store<Scroll>.repoint -> @nish.Store$$Scroll.repoint
@@ -4055,7 +4055,7 @@ function Store<Scroll>.setCtxStr(this: Store<Scroll>, r: Ref<TextBuf>, c: Scroll
   calls: nish.Store$$Scroll.mine nish.Store$$Scroll.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Scroll.mine#0 nish.Store$$Scroll.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
+  pointer c: size=80 writesThrough=true captured=true passedTo=nish.Store$$Scroll.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Scroll>.mine -> @nish.Store$$Scroll.mine
   callee +0:61 Store<Scroll>.repoint -> @nish.Store$$Scroll.repoint
@@ -4452,7 +4452,7 @@ function setAt<VirtualList>(a: VirtualList[], i: i32, v: VirtualList): void -> @
   escaping: i v
   calls: nish_array_grow
   pointer a: size=0 writesThrough=true captured=false
-  pointer v: size=80 writesThrough=true captured=true
+  pointer v: size=88 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(VirtualList) => i32>(a: ((VirtualList) => i32)[], i: i32, v: (VirtualList) => i32): void -> @nish.setAt$fr1.$VirtualList.i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4495,7 +4495,7 @@ function setAt<Scroll>(a: Scroll[], i: i32, v: Scroll): void -> @nish.setAt$$Scr
   escaping: i v
   calls: nish_array_grow
   pointer a: size=0 writesThrough=true captured=false
-  pointer v: size=64 writesThrough=true captured=true
+  pointer v: size=80 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(Scroll) => i32>(a: ((Scroll) => i32)[], i: i32, v: (Scroll) => i32): void -> @nish.setAt$fr1.$Scroll.i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4675,19 +4675,19 @@ function $ref.1.fr1.$Binding$$TextBuf.void.25($t: i32, $a0: Binding<TextBuf>): v
   callee +0:1 putText -> @nish.putText
 function $ref.1.fr1.$VirtualList.i32.26($t: i32, $a0: VirtualList): i32 -> @$ref.1.fr1.$VirtualList.i32.26
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=80 writesThrough=false captured=false
+  pointer $a0: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$VirtualList.f64.27($t: i32, $a0: VirtualList): f64 -> @$ref.1.fr1.$VirtualList.f64.27
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=80 writesThrough=false captured=false
+  pointer $a0: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$VirtualList.bool.28($t: i32, $a0: VirtualList): boolean -> @$ref.1.fr1.$VirtualList.bool.28
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=80 writesThrough=false captured=false
+  pointer $a0: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr2.$VirtualList.$TextBuf.void.29($t: i32, $a0: VirtualList, $a1: TextBuf): void -> @$ref.1.fr2.$VirtualList.$TextBuf.void.29
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=80 writesThrough=false captured=false
+  pointer $a0: size=88 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$VirtualList.void.30($t: i32, $a0: VirtualList): void -> @$ref.1.fr1.$VirtualList.void.30
@@ -4695,25 +4695,25 @@ function $ref.1.fr1.$VirtualList.void.30($t: i32, $a0: VirtualList): void -> @$r
   sharedWrite: via nish.follow
   escaping: $t
   calls: nish._________std_ui_virtual_list$.measure nish.follow
-  pointer $a0: size=80 writesThrough=true captured=false passedTo=nish.follow#0 nish._________std_ui_virtual_list$.measure#0
+  pointer $a0: size=88 writesThrough=true captured=false passedTo=nish.follow#0 nish._________std_ui_virtual_list$.measure#0
   stackSites=0 stackLocals=0
   callee +0:1 follow -> @nish.follow
   callee +0:1 measure -> @nish._________std_ui_virtual_list$.measure
 function $ref.1.fr1.$Scroll.i32.31($t: i32, $a0: Scroll): i32 -> @$ref.1.fr1.$Scroll.i32.31
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$Scroll.f64.32($t: i32, $a0: Scroll): f64 -> @$ref.1.fr1.$Scroll.f64.32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$Scroll.bool.33($t: i32, $a0: Scroll): boolean -> @$ref.1.fr1.$Scroll.bool.33
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr2.$Scroll.$TextBuf.void.34($t: i32, $a0: Scroll, $a1: TextBuf): void -> @$ref.1.fr2.$Scroll.$TextBuf.void.34
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=80 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.1.fr1.$Scroll.void.35($t: i32, $a0: Scroll): void -> @$ref.1.fr1.$Scroll.void.35
@@ -4721,7 +4721,7 @@ function $ref.1.fr1.$Scroll.void.35($t: i32, $a0: Scroll): void -> @$ref.1.fr1.$
   sharedWrite: via nish.move
   escaping: $t
   calls: nish._________std_ui_scroll$.measure nish.drag nish.glide nish.hold nish.move nish.reveal nish.steer nish.turn
-  pointer $a0: size=64 writesThrough=true captured=false passedTo=nish.move#0 nish._________std_ui_scroll$.measure#0 nish.turn#0 nish.steer#0 nish.drag#0 nish.glide#0 nish.reveal#0 nish.hold#0
+  pointer $a0: size=80 writesThrough=true captured=false passedTo=nish.move#0 nish._________std_ui_scroll$.measure#0 nish.turn#0 nish.steer#0 nish.drag#0 nish.glide#0 nish.reveal#0 nish.hold#0
   stackSites=0 stackLocals=0
   callee +0:1 move -> @nish.move
   callee +0:1 measure -> @nish._________std_ui_scroll$.measure
@@ -6299,6 +6299,12 @@ import Focus from "./focus" -> struct Focus
 import Ui from "./node" -> struct Ui
 import UiNode from "./node" -> struct UiNode
 const TOUCH_SLOP: f64 = 8 [exported]
+const SMOOTH: f64 = 40
+const HELD: f64 = 50
+const SCAN: f64 = 8
+const FASTEST: f64 = 8
+const BOOST: f64 = 0.35
+const STEADY: f64 = 0.15
 struct UiEvent (class) size=72 align=8 exported
   field x: f64 index=0 offset=0 initialized
   field y: f64 index=1 offset=8 initialized
@@ -6340,17 +6346,36 @@ struct Sides (class) size=32 align=8 exported
   method box -> @nish.Sides.box
   method of -> @nish.Sides.of
   method has -> @nish.Sides.has
-struct Routing (class) size=72 align=8 exported
+struct Pace (class) size=64 align=8 exported
+  field speedX: f64 index=0 offset=0 initialized
+  field speedY: f64 index=1 offset=8 initialized
+  field x: f64 index=2 offset=16 initialized
+  field y: f64 index=3 offset=24 initialized
+  field at: f64 index=4 offset=32 initialized
+  field isTimed: boolean index=5 offset=40 initialized
+  field caughtX: f64 index=6 offset=48 initialized
+  field caughtY: f64 index=7 offset=56 initialized
+  method land -> @nish.Pace.land
+  method forget -> @nish.Pace.forget
+  method isAway -> @nish.Pace.isAway
+  method move -> @nish.Pace.move
+  method lift -> @nish.Pace.lift
+  method isAlong -> @nish.Pace.isAlong
+  method keep -> @nish.Pace.keep
+struct Routing (class) size=88 align=8 exported
   field isUsed: boolean index=0 offset=0 initialized
   field over: UiNode | null index=1 offset=8 initialized
   field held: UiNode | null index=2 offset=16 initialized
   field focused: UiNode | null index=3 offset=24 initialized
   field dragged: UiNode | null index=4 offset=32 initialized
   field glide: Handler | null index=5 offset=40 initialized
-  field now: f64 index=6 offset=48 initialized
-  field shown: Sides index=7 offset=56 readonly initialized
-  field input: Input | null index=8 offset=64 initialized
-struct Input (class) size=96 align=8 exported
+  field gliding: UiNode | null index=6 offset=48 initialized
+  field pace: Pace index=7 offset=56 readonly initialized
+  field now: f64 index=8 offset=64 initialized
+  field shown: Sides index=9 offset=72 readonly initialized
+  field input: Input | null index=10 offset=80 initialized
+  method rest -> @nish.Routing.rest
+struct Input (class) size=104 align=8 exported
   field ui: Ui index=0 offset=0 readonly
   field event: UiEvent index=1 offset=8 readonly
   field focus: Focus index=2 offset=16 readonly
@@ -6364,7 +6389,7 @@ struct Input (class) size=96 align=8 exported
   field touched: UiNode | null index=10 offset=80 initialized
   field finger: i32 index=11 offset=88 initialized
   field isIn: boolean index=12 offset=92 initialized
-  field isCatch: boolean index=13 offset=93 initialized
+  field caught: UiNode | null index=13 offset=96 initialized
   constructor -> @nish.Input.constructor
   method hit -> @nish.Input.hit
   method take -> @nish.Input.take
@@ -6378,7 +6403,6 @@ struct Input (class) size=96 align=8 exported
   method key -> @nish.Input.key
   method leave -> @nish.Input.leave
   method drop -> @nish.Input.drop
-  method rest -> @nish.Input.rest
   method pull -> @nish.Input.pull
   method drag -> @nish.Input.drag
   method dragTo -> @nish.Input.dragTo
@@ -6448,6 +6472,99 @@ function Sides.has(this: Sides, x: f64, y: f64): boolean -> @nish.Sides.has [exp
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function lengthOf(x: f64, y: f64): f64 -> @nish.lengthOf
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.sqrt.f64
+  stackSites=0 stackLocals=0
+function capped(v: f64): f64 -> @nish.capped
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.minimum.f64
+  stackSites=0 stackLocals=0
+function sampled(before: f64, v: f64, weight: f64): f64 -> @nish.sampled
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 now: f64 (const)
+function lifted(before: f64, by: f64, ms: f64): f64 -> @nish.lifted
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64
+  stackSites=0 stackLocals=0
+  local +0:9 least: f64 (const)
+  local +1:9 size: f64 (const)
+  local +2:9 most: f64 (const)
+function Pace.land(this: Pace, px: f64, py: f64, now: f64, isCatch: boolean): void -> @nish.Pace.land [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: now px py
+  calls: nish.Pace.keep
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Pace.keep#0
+  stackSites=0 stackLocals=0
+  callee +5:5 Pace.keep -> @nish.Pace.keep
+function Pace.forget(this: Pace): void -> @nish.Pace.forget [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Pace.isAway(this: Pace, px: f64, py: f64): boolean -> @nish.Pace.isAway [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Pace.move(this: Pace, px: f64, py: f64, now: f64, scale: f64): void -> @nish.Pace.move [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: now px py
+  calls: llvm.exp.f64 nish.Pace.forget nish.Pace.isAlong nish.Pace.isAway nish.Pace.keep nish.lengthOf nish.sampled
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Pace.isAway#0 nish.Pace.isAlong#0 nish.Pace.forget#0 nish.Pace.keep#0
+  stackSites=0 stackLocals=0
+  local -11:11 ms: f64 (const)
+  callee -10:10 Pace.isAway -> @nish.Pace.isAway
+  local -7:11 byX: f64 (const)
+  local -6:11 byY: f64 (const)
+  local -5:11 isQuick: boolean (const)
+  callee -4:23 lengthOf -> @nish.lengthOf
+  callee -4:62 Pace.isAlong -> @nish.Pace.isAlong
+  callee -3:7 Pace.forget -> @nish.Pace.forget
+  local -1:11 weight: f64 (const)
+  callee +0:19 sampled -> @nish.sampled
+  callee +1:19 sampled -> @nish.sampled
+  callee +3:5 Pace.keep -> @nish.Pace.keep
+function Pace.lift(this: Pace, px: f64, py: f64, now: f64, scale: f64): void -> @nish.Pace.lift [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: px py
+  calls: nish.Pace.forget nish.Pace.isAlong nish.Pace.isAway nish.capped nish.lengthOf nish.lifted
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Pace.isAway#0 nish.Pace.isAlong#0 nish.Pace.forget#0
+  stackSites=0 stackLocals=0
+  local -3:11 ms: f64 (const)
+  callee -2:10 Pace.isAway -> @nish.Pace.isAway
+  local +4:13 isKnown: boolean (const)
+  callee +5:21 lifted -> @nish.lifted
+  callee +6:21 lifted -> @nish.lifted
+  callee +8:19 capped -> @nish.capped
+  callee +9:19 capped -> @nish.capped
+  local +10:11 caughtX: f64 (const)
+  local +10:22 caughtY: f64 (const)
+  local +10:31 speedX: f64 (const)
+  local +10:39 speedY: f64 (const)
+  local +11:11 isFast: boolean (const)
+  callee +11:20 lengthOf -> @nish.lengthOf
+  callee +11:59 lengthOf -> @nish.lengthOf
+  callee +12:32 Pace.isAlong -> @nish.Pace.isAlong
+  callee +16:5 Pace.forget -> @nish.Pace.forget
+function Pace.isAlong(this: Pace, x: f64, y: f64): boolean -> @nish.Pace.isAlong [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Pace.keep(this: Pace, px: f64, py: f64, now: f64): void -> @nish.Pace.keep [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: now px py
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Routing.rest(this: Routing): void -> @nish.Routing.rest [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=88 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function isChord(modifiers: i32): boolean -> @nish.isChord [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -6511,7 +6628,7 @@ function keeps(event: UiEvent, h: Handler): boolean -> @nish.keeps
   pointer event: size=72 writesThrough=true captured=false
   pointer h: size=16 writesThrough=false captured=false passedTo=nish.Handler.fire#0
   stackSites=0 stackLocals=0
-  callee +1:3 Handler.fire -> @nish.Handler.fire
+  callee +1:10 Handler.fire -> @nish.Handler.fire
 function fire(n: UiNode | null, on: On): void -> @nish.fire
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.keeps
@@ -6543,7 +6660,7 @@ function Input.constructor(this: Input, ui: Ui): void -> @nish.Input.constructor
   sharedWrite: +0:5
   escaping: this ui
   calls: nish.Focus.constructor nish_alloc_struct
-  pointer this: size=96 writesThrough=true captured=true
+  pointer this: size=104 writesThrough=true captured=true
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.Focus.constructor#1
   stackSites=0 stackLocals=0
   callee -1:18 new Focus -> @nish.Focus.constructor
@@ -6551,7 +6668,7 @@ function Input.hit(this: Input, px: f64, py: f64): UiNode | null -> @nish.Input.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.drawnOrder
   calls: nish.Sides.has nish.Sides.of nish.UiNode.h nish.UiNode.w nish.UiNode.x nish.UiNode.y nish.drawnOrder nish.isThrough
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ui: Ui (const)
   local +0:17 order: UiNode[] (const)
@@ -6579,7 +6696,7 @@ function Input.take(this: Input, e: TermEvent): void -> @nish.Input.take [export
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.key
   calls: nish.Input.key nish.Input.leave nish.Input.pointer
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.key#0 nish.Input.pointer#0 nish.Input.leave#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.key#0 nish.Input.pointer#0 nish.Input.leave#0
   pointer e: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 Input.key -> @nish.Input.key
@@ -6590,7 +6707,7 @@ function Input.move(this: Input, px: f64, py: f64): void -> @nish.Input.move [ex
   sharedWrite: via nish.Input.pointer
   escaping: px py
   calls: nish.Input.pointer
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.pointer#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.pointer#0
   stackSites=0 stackLocals=0
   callee +0:5 Input.pointer -> @nish.Input.pointer
 function Input.press(this: Input, px: f64, py: f64): void -> @nish.Input.press [exported method]
@@ -6598,7 +6715,7 @@ function Input.press(this: Input, px: f64, py: f64): void -> @nish.Input.press [
   sharedWrite: via nish.Input.pointer
   escaping: px py
   calls: nish.Input.pointer
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.pointer#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.pointer#0
   stackSites=0 stackLocals=0
   callee +0:5 Input.pointer -> @nish.Input.pointer
 function Input.release(this: Input, px: f64, py: f64): void -> @nish.Input.release [exported method]
@@ -6606,20 +6723,20 @@ function Input.release(this: Input, px: f64, py: f64): void -> @nish.Input.relea
   sharedWrite: via nish.Input.pointer
   escaping: px py
   calls: nish.Input.pointer
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.pointer#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.pointer#0
   stackSites=0 stackLocals=0
   callee +0:5 Input.pointer -> @nish.Input.pointer
 function Input.pointer(this: Input, px: f64, py: f64, button: i32, modifiers: i32, action: i32): void -> @nish.Input.pointer [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action button modifiers px py
-  calls: nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.Input.rest nish.UiEvent.start nish.fire nish.holds
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.rest#0 nish.Input.hit#0 nish.Input.hover#0 nish.Input.capture#0 nish.Input.hold#0
+  calls: nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.Routing.rest nish.UiEvent.start nish.fire nish.holds
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.hit#0 nish.Input.hover#0 nish.Input.capture#0 nish.Input.hold#0
   stackSites=0 stackLocals=0
   local -5:11 event: UiEvent (const)
   local -5:20 ui: Ui (const)
   local -4:11 routing: Routing (const)
-  callee -2:7 Input.rest -> @nish.Input.rest
+  callee -2:7 Routing.rest -> @nish.Routing.rest
   callee +2:5 UiEvent.start -> @nish.UiEvent.start
   local +4:11 over: UiNode | null (const)
   callee +4:18 Input.hit -> @nish.Input.hit
@@ -6638,39 +6755,51 @@ function Input.touch(this: Input, id: i32, px: f64, py: f64, action: i32, now: f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: id now px py
-  calls: nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Input.rest
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.rest#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.dragTo#0 nish.Input.pointer#0 nish.Input.hover#0
+  calls: nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Pace.isAway nish.Pace.land nish.Pace.lift nish.Pace.move nish.Routing.rest nish.holds
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.pull#0 nish.Input.dragTo#0 nish.Input.pointer#0 nish.Input.hover#0
   stackSites=0 stackLocals=0
-  local -6:11 routing: Routing (const)
+  local -7:11 routing: Routing (const)
+  local -7:22 scale: f64 (const)
+  local -6:11 pace: Pace (const)
   callee -3:9 Input.leave -> @nish.Input.leave
-  callee +4:24 Input.hit -> @nish.Input.hit
-  callee +5:24 Input.rest -> @nish.Input.rest
-  callee +7:11 Input.pointer -> @nish.Input.pointer
-  callee +17:7 Input.pull -> @nish.Input.pull
-  local +21:11 dragged: UiNode | null (const)
-  callee +24:7 Input.dragTo -> @nish.Input.dragTo
-  callee +26:7 Input.pointer -> @nish.Input.pointer
-  callee +29:5 Input.hover -> @nish.Input.hover
+  local +4:15 over: UiNode | null (const)
+  callee +4:22 Input.hit -> @nish.Input.hit
+  local +5:15 gliding: UiNode | null (const)
+  local +6:15 caught: UiNode | null (const)
+  callee +6:59 holds -> @nish.holds
+  callee +9:9 Pace.land -> @nish.Pace.land
+  callee +11:11 Input.pointer -> @nish.Input.pointer
+  callee +13:11 Routing.rest -> @nish.Routing.rest
+  callee +23:7 Pace.move -> @nish.Pace.move
+  callee +24:7 Input.pull -> @nish.Input.pull
+  callee +28:37 Pace.isAway -> @nish.Pace.isAway
+  callee +29:7 Input.pull -> @nish.Input.pull
+  callee +31:5 Pace.lift -> @nish.Pace.lift
+  local +33:11 dragged: UiNode | null (const)
+  callee +36:7 Input.dragTo -> @nish.Input.dragTo
+  callee +38:7 Input.pointer -> @nish.Input.pointer
+  callee +42:5 Input.hover -> @nish.Input.hover
 function Input.tick(this: Input, now: f64): boolean -> @nish.Input.tick [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.Handler.fire
-  pointer this: size=96 writesThrough=false captured=false
+  calls: nish.Handler.fire nish.Routing.rest
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 routing: Routing (const)
   local -4:11 glide: Handler | null (const)
   callee +1:10 Handler.fire -> @nish.Handler.fire
+  callee +2:7 Routing.rest -> @nish.Routing.rest
 function Input.wheel(this: Input, dx: f64, dy: f64): void -> @nish.Input.wheel [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Input.hit nish.Input.hover nish.Input.rest nish.UiEvent.start nish.fire
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.rest#0 nish.Input.hover#0 nish.Input.hit#0
+  calls: nish.Input.hit nish.Input.hover nish.Routing.rest nish.UiEvent.start nish.fire
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.hover#0 nish.Input.hit#0
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
   local -2:20 ui: Ui (const)
   callee -1:5 UiEvent.start -> @nish.UiEvent.start
-  callee +2:5 Input.rest -> @nish.Input.rest
+  callee +2:5 Routing.rest -> @nish.Routing.rest
   callee +4:7 Input.hover -> @nish.Input.hover
   callee +4:18 Input.hit -> @nish.Input.hit
   callee +5:7 fire -> @nish.fire
@@ -6678,14 +6807,14 @@ function Input.key(this: Input, key: i32, code: i32, modifiers: i32, action: i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action code key modifiers
-  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.Input.rest nish.UiEvent.start nish.fire nish.isChord nish.isDrawn nish.isNode
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.rest#0
+  calls: nish.Focus.blur nish.Focus.next nish.Focus.previous nish.Routing.rest nish.UiEvent.start nish.fire nish.isChord nish.isDrawn nish.isNode
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
   local -2:20 ui: Ui (const)
   local -2:24 focus: Focus (const)
   callee -1:5 UiEvent.start -> @nish.UiEvent.start
-  callee +3:5 Input.rest -> @nish.Input.rest
+  callee +3:5 Routing.rest -> @nish.Routing.rest
   local +4:11 focused: UiNode | null (const)
   callee +5:29 isDrawn -> @nish.isDrawn
   callee +6:7 fire -> @nish.fire
@@ -6700,39 +6829,34 @@ function Input.leave(this: Input): void -> @nish.Input.leave [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Input.hold nish.Input.hover
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.hold#0 nish.Input.hover#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.hold#0 nish.Input.hover#0
   stackSites=0 stackLocals=0
-  callee +4:5 Input.hold -> @nish.Input.hold
-  callee +5:5 Input.hover -> @nish.Input.hover
+  callee +5:5 Input.hold -> @nish.Input.hold
+  callee +6:5 Input.hover -> @nish.Input.hover
 function Input.drop(this: Input, row: UiNode, view: UiNode): void -> @nish.Input.drop [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Focus.take nish.Input.hold nish.Input.hover nish.holds
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.hold#0 nish.Input.hover#0
-  pointer row: size=184 writesThrough=false captured=false passedTo=nish.holds#0 nish.holds#0 nish.holds#0 nish.holds#0
+  calls: nish.Focus.take nish.Input.hold nish.Input.hover nish.Routing.rest nish.holds
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.hold#0 nish.Input.hover#0
+  pointer row: size=184 writesThrough=false captured=false passedTo=nish.holds#0 nish.holds#0 nish.holds#0 nish.holds#0 nish.holds#0
   pointer view: size=184 writesThrough=true captured=true passedTo=nish.Focus.take#1
   stackSites=0 stackLocals=0
   local -2:11 routing: Routing (const)
   callee -1:9 holds -> @nish.holds
   callee +3:9 holds -> @nish.holds
-  callee +4:7 Input.hold -> @nish.Input.hold
+  callee +4:7 Routing.rest -> @nish.Routing.rest
   callee +6:9 holds -> @nish.holds
-  callee +7:7 Input.hover -> @nish.Input.hover
+  callee +7:7 Input.hold -> @nish.Input.hold
   callee +9:9 holds -> @nish.holds
-  callee +10:7 Focus.take -> @nish.Focus.take
-function Input.rest(this: Input): boolean -> @nish.Input.rest [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  pointer this: size=96 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local -2:11 routing: Routing (const)
-  local -1:11 was: boolean (const)
+  callee +10:7 Input.hover -> @nish.Input.hover
+  callee +12:9 holds -> @nish.holds
+  callee +13:7 Focus.take -> @nish.Focus.take
 function Input.pull(this: Input, px: f64, py: f64): void -> @nish.Input.pull [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: px py
-  calls: llvm.fabs.f64 nish.Input.drag nish.Input.dragTo nish.Input.hold nish.Input.hover nish.Input.pointer nish.keeps
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.dragTo#0 nish.Input.drag#0 nish.Input.hold#0 nish.Input.hover#0 nish.Input.pointer#0
+  calls: llvm.fabs.f64 nish.Input.drag nish.Input.dragTo nish.Input.hold nish.Input.hover nish.Input.pointer nish.Pace.forget nish.isNode nish.keeps
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.dragTo#0 nish.Input.drag#0 nish.Input.hold#0 nish.Input.hover#0 nish.Input.pointer#0 nish.Input.pointer#0
   stackSites=0 stackLocals=0
   local -17:11 event: UiEvent (const)
   local -17:20 ui: Ui (const)
@@ -6747,13 +6871,16 @@ function Input.pull(this: Input, px: f64, py: f64): void -> @nish.Input.pull [ex
   callee -3:31 keeps -> @nish.keeps
   callee -2:11 Input.hold -> @nish.Input.hold
   callee -1:11 Input.hover -> @nish.Input.hover
-  callee +12:7 Input.pointer -> @nish.Input.pointer
+  callee +1:16 isNode -> @nish.isNode
+  callee +2:13 Pace.forget -> @nish.Pace.forget
+  callee +12:13 Input.pointer -> @nish.Input.pointer
+  callee +20:7 Input.pointer -> @nish.Input.pointer
 function Input.drag(this: Input, px: f64, py: f64, action: i32): void -> @nish.Input.drag [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action
   calls: nish.UiEvent.start
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 event: UiEvent (const)
   local -2:20 ui: Ui (const)
@@ -6763,7 +6890,7 @@ function Input.dragTo(this: Input, n: UiNode, px: f64, py: f64, action: i32): vo
   sharedWrite: +0:5
   escaping: action px py
   calls: nish.Handler.fire nish.Input.drag nish.handlerOf
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Input.drag#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.drag#0
   pointer n: size=184 writesThrough=false captured=false passedTo=nish.handlerOf#0
   stackSites=0 stackLocals=0
   callee -1:5 Input.drag -> @nish.Input.drag
@@ -6774,7 +6901,7 @@ function Input.capture(this: Input, over: UiNode | null): void -> @nish.Input.ca
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.hold
   calls: nish.Focus.take nish.Input.hold nish.fire nish.pressedAt
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.hold#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.hold#0
   pointer over: size=184 writesThrough=true captured=true passedTo=nish.pressedAt#0 nish.Input.hold#1 nish.fire#0 nish.Focus.take#1
   stackSites=0 stackLocals=0
   local +0:11 at: UiNode | null (const)
@@ -6787,7 +6914,7 @@ function Input.hover(this: Input, n: UiNode | null): void -> @nish.Input.hover [
   sharedWrite: +0:5
   escaping: n
   calls: nish.Input.mark nish.isNode
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.mark#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.mark#0
   pointer n: size=184 writesThrough=true captured=true passedTo=nish.isNode#1 nish.Input.mark#2
   stackSites=0 stackLocals=0
   local -5:11 routing: Routing (const)
@@ -6799,7 +6926,7 @@ function Input.hold(this: Input, n: UiNode | null): void -> @nish.Input.hold [ex
   sharedWrite: +0:5
   escaping: n
   calls: nish.Input.mark nish.isNode
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Input.mark#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.mark#0
   pointer n: size=184 writesThrough=true captured=true passedTo=nish.isNode#1 nish.Input.mark#2
   stackSites=0 stackLocals=0
   local -5:11 routing: Routing (const)
@@ -6811,7 +6938,7 @@ function Input.mark(this: Input, before: UiNode | null, n: UiNode | null, isPres
   sharedWrite: via nish.Rt.begin
   escaping: before n
   calls: nish.Rt.begin nish.Rt.end nish.Signal$bool.set nish.holds nish.statesOf
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer before: size=184 writesThrough=true captured=true
   pointer n: size=184 writesThrough=true captured=true passedTo=nish.holds#1
   stackSites=0 stackLocals=0
@@ -6851,6 +6978,7 @@ struct Dirty (class) size=104 align=8 exported
   field waiting: boolean index=13 offset=100 initialized
   field busy: boolean index=14 offset=101 initialized
   field isSettling: boolean index=15 offset=102 initialized
+  field isCut: boolean index=16 offset=103 initialized
   constructor -> @nish.Dirty.constructor
   method content -> @nish.Dirty.content
   method size -> @nish.Dirty.size
@@ -6948,22 +7076,23 @@ function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Dirty.content nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0
+  calls: nish.Dirty.ask nish.Dirty.content nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.Dirty.settle nish.Layout.begin nish.empty nish.takeLast
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.settle#0 nish.Dirty.repaint#0 nish.Dirty.ask#0 nish.Dirty.content#0 nish.Dirty.paint#0
   stackSites=0 stackLocals=0
   callee +2:5 empty -> @nish.empty
   callee +3:5 Layout.begin -> @nish.Layout.begin
   callee +4:5 Dirty.layout -> @nish.Dirty.layout
-  callee +6:7 Dirty.settle -> @nish.Dirty.settle
-  callee +8:5 Dirty.repaint -> @nish.Dirty.repaint
-  local +12:14 n: UiNode | null (let)
-  callee +12:18 takeLast -> @nish.takeLast
-  callee +12:61 takeLast -> @nish.takeLast
-  callee +13:7 Dirty.content -> @nish.Dirty.content
-  local +15:14 n: UiNode | null (let)
-  callee +15:18 takeLast -> @nish.takeLast
-  callee +15:60 takeLast -> @nish.takeLast
-  callee +16:7 Dirty.paint -> @nish.Dirty.paint
+  callee +5:91 Dirty.settle -> @nish.Dirty.settle
+  callee +6:5 Dirty.repaint -> @nish.Dirty.repaint
+  callee +10:7 Dirty.ask -> @nish.Dirty.ask
+  local +13:14 n: UiNode | null (let)
+  callee +13:18 takeLast -> @nish.takeLast
+  callee +13:61 takeLast -> @nish.takeLast
+  callee +14:7 Dirty.content -> @nish.Dirty.content
+  local +16:14 n: UiNode | null (let)
+  callee +16:18 takeLast -> @nish.takeLast
+  callee +16:60 takeLast -> @nish.takeLast
+  callee +17:7 Dirty.paint -> @nish.Dirty.paint
 function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Layout.tall
@@ -6971,7 +7100,7 @@ function Dirty.tall(this: Dirty, n: UiNode): f64 -> @nish.Dirty.tall [exported m
   pointer n: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Layout.tall -> @nish.Layout.tall
-function Dirty.settle(this: Dirty): void -> @nish.Dirty.settle [exported method]
+function Dirty.settle(this: Dirty): boolean -> @nish.Dirty.settle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Dirty.layout nish.Handler.fire
@@ -14351,6 +14480,7 @@ import Ui from "./node" -> struct Ui
 import UiNode from "./node" -> struct UiNode
 import Scroll from "./scroll" -> struct Scroll
 import scrollView from "./scroll" -> function @nish.scrollView
+import Array.prototype.sort from "nish/sort" -> generic function sortWith
 const NONE: f64 = 0
 const ZERO: i32 = 0
 const NO_ITEM: i32 = -1
@@ -14375,7 +14505,7 @@ struct Heights (class) size=24 align=8
   method at -> @nish.Heights.at
   method find -> @nish.Heights.find
   method put -> @nish.Heights.put
-struct VirtualList (class) size=80 align=8 exported
+struct VirtualList (class) size=88 align=8 exported
   field view: UiNode index=0 offset=0 readonly
   field scroll: Scroll index=1 offset=8 readonly
   field count: Signal<i32> index=2 offset=16 readonly
@@ -14388,6 +14518,8 @@ struct VirtualList (class) size=80 align=8 exported
   field firstSeen: i32 index=9 offset=68 initialized
   field lastSeen: i32 index=10 offset=72 initialized
   field wanted: i32 index=11 offset=76 initialized
+  field from: i32 index=12 offset=80 initialized
+  field size: i32 index=13 offset=84 initialized
   constructor -> @nish.VirtualList.constructor
   method first -> @nish.VirtualList.first
   method last -> @nish.VirtualList.last
@@ -14399,6 +14531,7 @@ struct VirtualList (class) size=80 align=8 exported
   method place -> @nish.VirtualList.place
   method need -> @nish.VirtualList.need
   method grow -> @nish.VirtualList.grow
+  method sort -> @nish.VirtualList.sort
   method point -> @nish.VirtualList.point
   method measure -> @nish.VirtualList.measure
 struct Lists (class) size=24 align=8
@@ -14471,7 +14604,7 @@ function VirtualList.constructor(this: VirtualList, ui: Ui, count: Signal<i32>, 
   sharedWrite: via nish.Scope.constructor
   escaping: build count
   calls: llvm.maximum.f64 nish.Heights.constructor nish.Scope.constructor nish.Ui.column nish.UiNode.absolute nish.UiNode.left nish.UiNode.right nish.UiNode.top nish.scrollView nish_alloc_struct
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.scrollView#0 nish.Ui.column#0
   pointer count: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -14485,27 +14618,28 @@ function VirtualList.constructor(this: VirtualList, ui: Ui, count: Signal<i32>, 
   callee +2:34 Ui.column -> @nish.Ui.column
 function VirtualList.first(this: VirtualList): i32 -> @nish.VirtualList.first [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function VirtualList.last(this: VirtualList): i32 -> @nish.VirtualList.last [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function VirtualList.scrollToIndex(this: VirtualList, i: i32): void -> @nish.VirtualList.scrollToIndex [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: llvm.smax.i32 llvm.smin.i32 nish.Signal$i32.peek nish.VirtualList.aim nish.VirtualList.items
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.aim#0
+  calls: llvm.smax.i32 llvm.smin.i32 nish.Scroll.halt nish.Signal$i32.peek nish.VirtualList.aim nish.VirtualList.items
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.aim#0
   stackSites=0 stackLocals=0
-  local -2:11 n: i32 (const)
-  callee -2:15 VirtualList.items -> @nish.VirtualList.items
-  callee -2:26 Signal<i32>.peek -> @nish.Signal$i32.peek
+  local -3:11 n: i32 (const)
+  callee -3:15 VirtualList.items -> @nish.VirtualList.items
+  callee -3:26 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee -1:7 Scroll.halt -> @nish.Scroll.halt
   callee +1:7 VirtualList.aim -> @nish.VirtualList.aim
 function VirtualList.aim(this: VirtualList): void -> @nish.VirtualList.aim [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Axis.near nish.Signal$f64.set nish.VirtualList.startOf
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.startOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.startOf#0
   stackSites=0 stackLocals=0
   local -3:11 down: Axis (const)
   local -2:11 to: f64 (const)
@@ -14514,21 +14648,21 @@ function VirtualList.aim(this: VirtualList): void -> @nish.VirtualList.aim [expo
   callee +1:5 Signal<f64>.set -> @nish.Signal$f64.set
 function VirtualList.items(this: VirtualList, n: i32): i32 -> @nish.VirtualList.items [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.smax.i32 llvm.smin.i32
-  pointer this: size=80 writesThrough=false captured=false
+  calls: llvm.smin.i32
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function VirtualList.startOf(this: VirtualList, i: i32): f64 -> @nish.VirtualList.startOf [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.Heights.at
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Heights.at -> @nish.Heights.at
 function VirtualList.rowAt(this: VirtualList, place: f64, n: i32): i32 -> @nish.VirtualList.rowAt [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n place
   calls: llvm.fptosi.sat.i32.f64 nish.Heights.find
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 each: f64 (const)
   local +0:19 heights: Heights | null (const)
@@ -14538,7 +14672,7 @@ function VirtualList.place(this: VirtualList): void -> @nish.VirtualList.place [
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.smin.i32 nish.Axis.now nish.Scroll.tall nish.Signal$i32.peek nish.VirtualList.grow nish.VirtualList.items nish.VirtualList.need nish.VirtualList.point nish.VirtualList.rowAt nish.VirtualList.startOf
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.startOf#0 nish.VirtualList.rowAt#0 nish.VirtualList.rowAt#0 nish.VirtualList.startOf#0 nish.VirtualList.grow#0 nish.VirtualList.need#0 nish.VirtualList.point#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.startOf#0 nish.VirtualList.rowAt#0 nish.VirtualList.rowAt#0 nish.VirtualList.startOf#0 nish.VirtualList.grow#0 nish.VirtualList.need#0 nish.VirtualList.point#0
   stackSites=0 stackLocals=0
   local -3:11 down: Axis (const)
   local -2:11 n: i32 (const)
@@ -14559,16 +14693,24 @@ function VirtualList.place(this: VirtualList): void -> @nish.VirtualList.place [
   callee +14:17 VirtualList.need -> @nish.VirtualList.need
   callee +20:5 VirtualList.point -> @nish.VirtualList.point
 function VirtualList.need(this: VirtualList, first: i32, last: i32): i32 -> @nish.VirtualList.need [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64
-  pointer this: size=80 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64 llvm.minimum.f64 llvm.smax.i32 nish.Heights.at nish_panic_overflow
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 between: i32 (let)
+  local +1:11 from: i32 (const)
+  local +1:19 heights: Heights | null (const)
+  local +1:28 size: i32 (const)
+  local +4:13 isKnown: boolean (const)
+  local +5:13 height: f64 (const)
+  callee +5:32 Heights.at -> @nish.Heights.at
+  callee +5:58 Heights.at -> @nish.Heights.at
+  local +8:15 others: f64 (const)
 function VirtualList.grow(this: VirtualList, need: i32, n: i32): void -> @nish.VirtualList.grow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: $ref.16.fr1.$Row.$UiNode.38 llvm.fptosi.sat.i32.f64 llvm.smin.i32 nish.Row.constructor nish.Scope.enter nish.Scope.leave nish.UiNode.child nish.UiNode.grow nish.UiNode.height nish_alloc_struct nish_array_grow
-  pointer this: size=80 writesThrough=false captured=false
+  calls: $ref.16.fr1.$Row.$UiNode.38 llvm.fptosi.sat.i32.f64 llvm.smin.i32 nish.Row.constructor nish.Scope.enter nish.Scope.leave nish.UiNode.child nish.UiNode.grow nish.UiNode.height nish.VirtualList.sort nish_alloc_struct nish_array_grow
+  pointer this: size=88 writesThrough=false captured=false passedTo=nish.VirtualList.sort#0
   stackSites=0 stackLocals=0
   local -14:11 rows: Row[] (const)
   local -14:19 scope: Scope (const)
@@ -14585,36 +14727,52 @@ function VirtualList.grow(this: VirtualList, need: i32, n: i32): void -> @nish.V
   callee -2:22 $ref.16.fr1.$Row.$UiNode.38 -> @$ref.16.fr1.$Row.$UiNode.38
   callee -1:7 UiNode.child -> @nish.UiNode.child
   callee +2:5 Scope.leave -> @nish.Scope.leave
+  callee +3:5 VirtualList.sort -> @nish.VirtualList.sort
+function VirtualList.sort(this: VirtualList): void -> @nish.VirtualList.sort [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: nish.Signal$i32.peek nish_panic_div nish_panic_index
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 rows: Row[] (const)
+  local -7:11 all: i32 (const)
+  local -6:9 k: i32 (let)
+  local -5:14 turn: i32 (let)
+  local -4:13 row: Row (const)
+  local -3:13 i: i32 (const)
+  callee -3:17 Signal<i32>.peek -> @nish.Signal$i32.peek
+  local -2:13 at: i32 (const)
 function VirtualList.point(this: VirtualList, from: i32, size: i32): void -> @nish.VirtualList.point [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
+  sharedWrite: +0:5
+  escaping: from size
   calls: nish.Dirty.content nish.Input.drop nish.Signal$i32.peek nish.Signal$i32.set nish.UiNode.opacity nish.UiNode.shift nish.VirtualList.startOf
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.VirtualList.startOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.startOf#0
   stackSites=0 stackLocals=0
-  local -16:11 rows: Row[] (const)
-  local -16:19 view: UiNode (const)
-  local -15:11 ui: Ui (const)
-  local -14:11 all: i32 (const)
-  local -13:11 order: UiNode[] (const)
-  local -12:11 input: Input | null (const)
-  local -11:14 k: i32 (let)
-  local -10:13 i: i32 (const)
-  local -9:13 at: i32 (const)
-  local -7:15 row: Row (const)
-  local -6:15 slot: UiNode (const)
-  local -5:15 item: i32 (const)
-  callee -4:13 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee -2:13 Input.drop -> @nish.Input.drop
-  callee +3:13 Dirty.content -> @nish.Dirty.content
-  callee +5:11 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +6:11 UiNode.opacity -> @nish.UiNode.opacity
-  callee +9:11 UiNode.shift -> @nish.UiNode.shift
-  callee +9:28 VirtualList.startOf -> @nish.VirtualList.startOf
+  local +2:11 rows: Row[] (const)
+  local +2:19 view: UiNode (const)
+  local +3:11 ui: Ui (const)
+  local +4:11 all: i32 (const)
+  local +5:11 order: UiNode[] (const)
+  local +6:11 input: Input | null (const)
+  local +7:14 k: i32 (let)
+  local +8:13 i: i32 (const)
+  local +9:13 at: i32 (const)
+  local +11:15 row: Row (const)
+  local +12:15 slot: UiNode (const)
+  local +13:15 item: i32 (const)
+  callee +14:13 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +16:13 Input.drop -> @nish.Input.drop
+  callee +21:13 Dirty.content -> @nish.Dirty.content
+  callee +23:11 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +24:11 UiNode.opacity -> @nish.UiNode.opacity
+  callee +27:11 UiNode.shift -> @nish.UiNode.shift
+  callee +27:28 VirtualList.startOf -> @nish.VirtualList.startOf
 function VirtualList.measure(this: VirtualList): void -> @nish.VirtualList.measure [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: llvm.maximum.f64 llvm.smax.i32 nish.Axis.near nish.Axis.now nish.Dirty.tall nish.Heights.at nish.Heights.put nish.Scroll.tall nish.Signal$f64.peek nish.Signal$f64.set nish.Signal$i32.peek nish.VirtualList.aim nish.VirtualList.items nish.VirtualList.place
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.aim#0 nish.VirtualList.place#0
+  calls: llvm.maximum.f64 llvm.smax.i32 nish.Axis.carry nish.Axis.near nish.Axis.now nish.Dirty.tall nish.Heights.at nish.Heights.put nish.Scroll.tall nish.Signal$f64.peek nish.Signal$i32.peek nish.VirtualList.aim nish.VirtualList.items nish.VirtualList.place
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.items#0 nish.VirtualList.aim#0 nish.VirtualList.place#0
   stackSites=0 stackLocals=0
   local -6:11 heights: Heights | null (const)
   local -6:22 rows: Row[] (const)
@@ -14640,9 +14798,9 @@ function VirtualList.measure(this: VirtualList): void -> @nish.VirtualList.measu
   callee +15:37 VirtualList.items -> @nish.VirtualList.items
   callee +15:48 Signal<i32>.peek -> @nish.Signal$i32.peek
   callee +17:11 VirtualList.aim -> @nish.VirtualList.aim
-  callee +19:11 Signal<f64>.set -> @nish.Signal$f64.set
-  callee +19:44 Axis.near -> @nish.Axis.near
-  callee +19:54 Heights.at -> @nish.Heights.at
+  callee +19:11 Axis.carry -> @nish.Axis.carry
+  callee +19:43 Axis.near -> @nish.Axis.near
+  callee +19:53 Heights.at -> @nish.Heights.at
   callee +23:5 VirtualList.place -> @nish.VirtualList.place
 function Lists.constructor(this: Lists, rt: Rt): void -> @nish.Lists.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -14685,7 +14843,7 @@ function follow(l: VirtualList): void -> @nish.follow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$i32.get
   calls: nish.Signal$f64.get nish.Signal$i32.get nish.VirtualList.place
-  pointer l: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.place#0
+  pointer l: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.place#0
   stackSites=0 stackLocals=0
   callee +0:3 Signal<i32>.get -> @nish.Signal$i32.get
   callee +1:3 Signal<f64>.get -> @nish.Signal$f64.get
@@ -14694,15 +14852,15 @@ function measure(l: VirtualList): void -> @nish._________std_ui_virtual_list$.me
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.VirtualList.measure
   calls: nish.VirtualList.measure
-  pointer l: size=80 writesThrough=true captured=false passedTo=nish.VirtualList.measure#0
+  pointer l: size=88 writesThrough=true captured=false passedTo=nish.VirtualList.measure#0
   stackSites=0 stackLocals=0
   callee +0:3 VirtualList.measure -> @nish.VirtualList.measure
 function start(l: VirtualList): VirtualList -> @nish.start
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via nish.makeLists
   escaping: l
   calls: nish.Dirty.afterLayout nish.Store$$VirtualList.effect nish.Store$$VirtualList.handler nish.makeLists
-  pointer l: size=80 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.effect#1 nish.Store$$VirtualList.handler#1
+  pointer l: size=88 writesThrough=true captured=true passedTo=nish.Store$$VirtualList.effect#1 nish.Store$$VirtualList.handler#1
   stackSites=0 stackLocals=0
   local +0:9 { made }: Lists (const)
   callee +0:20 makeLists -> @nish.makeLists
@@ -14711,7 +14869,7 @@ function start(l: VirtualList): VirtualList -> @nish.start
   callee +2:3 Dirty.afterLayout -> @nish.Dirty.afterLayout
   callee +2:31 Store<VirtualList>.handler -> @nish.Store$$VirtualList.handler
 function virtualList(ui: Ui, count: Signal<i32>, rowHeight: i32, build: (Row) => UiNode): VirtualList -> @nish.virtualList [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via nish.start
   escaping: build rowHeight
   calls: nish.VirtualList.constructor nish.start nish_alloc_struct
@@ -14721,7 +14879,7 @@ function virtualList(ui: Ui, count: Signal<i32>, rowHeight: i32, build: (Row) =>
   callee +0:3 start -> @nish.start
   callee +0:9 new VirtualList -> @nish.VirtualList.constructor
 function measuredList(ui: Ui, count: Signal<i32>, estimate: i32, build: (Row) => UiNode): VirtualList -> @nish.measuredList [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via nish.start
   escaping: build estimate
   calls: nish.VirtualList.constructor nish.start nish_alloc_struct
@@ -14765,13 +14923,12 @@ const THUMB_GAP: i32 = 2
 const THUMB_ROUND: i32 = 3
 const THUMB_LEAST: f64 = 24
 const THUMB_MOST: i32 = 1000000
-const SMOOTH: f64 = 40
-const HELD: f64 = 100
-const GLIDE: f64 = 325
-const FASTEST: f64 = 10
-const REST: f64 = 0.02
+const DRAG: f64 = 0.35
+const FRICTION: f64 = 778.3530259679997
+const STRETCH: f64 = 0.7362676066563721
+const SLOWEST: f64 = 0.05
 const VIEWS: Views | null[] = new Array<Views | null>(1)
-struct Axis (class) size=96 align=8
+struct Axis (class) size=104 align=8
   field at: Signal<f64> index=0 offset=0 readonly
   field thumb: UiNode index=1 offset=8 readonly
   field end: f64 index=2 offset=16 initialized
@@ -14781,10 +14938,10 @@ struct Axis (class) size=96 align=8
   field length: f64 index=6 offset=48 initialized
   field grabbed: f64 index=7 offset=56 initialized
   field from: f64 index=8 offset=64 initialized
-  field speed: f64 index=9 offset=72 initialized
-  field moved: f64 index=10 offset=80 initialized
-  field isTimed: boolean index=11 offset=88 initialized
-  field isDown: boolean index=12 offset=89 readonly
+  field start: f64 index=9 offset=72 initialized
+  field run: f64 index=10 offset=80 initialized
+  field put: f64 index=11 offset=88 initialized
+  field isDown: boolean index=12 offset=96 readonly
   constructor -> @nish.Axis.constructor
   method near -> @nish.Axis.near
   method now -> @nish.Axis.now
@@ -14793,11 +14950,10 @@ struct Axis (class) size=96 align=8
   method mark -> @nish.Axis.mark
   method grab -> @nish.Axis.grab
   method follow -> @nish.Axis.follow
-  method still -> @nish.Axis.still
-  method sample -> @nish.Axis.sample
-  method fling -> @nish.Axis.fling
-  method glide -> @nish.Axis.glide
-struct Scroll (class) size=64 align=8 exported
+  method launch -> @nish.Axis.launch
+  method carry -> @nish.Axis.carry
+  method coast -> @nish.Axis.coast
+struct Scroll (class) size=80 align=8 exported
   field view: UiNode index=0 offset=0 readonly
   field x: Signal<f64> index=1 offset=8 readonly
   field y: Signal<f64> index=2 offset=16 readonly
@@ -14805,12 +14961,15 @@ struct Scroll (class) size=64 align=8 exported
   field across: Axis index=4 offset=32 readonly
   field down: Axis index=5 offset=40 readonly
   field glider: Handler | null index=6 offset=48 initialized
-  field last: f64 index=7 offset=56 initialized
+  field duration: f64 index=7 offset=56 initialized
+  field elapsed: f64 index=8 offset=64 initialized
+  field last: f64 index=9 offset=72 initialized
   constructor -> @nish.Scroll.constructor
   method endX -> @nish.Scroll.endX
   method endY -> @nish.Scroll.endY
   method by -> @nish.Scroll.by
   method show -> @nish.Scroll.show
+  method halt -> @nish.Scroll.halt
   method tall -> @nish.Scroll.tall
   method fit -> @nish.Scroll.fit
   method place -> @nish.Scroll.place
@@ -14824,7 +14983,7 @@ function Axis.constructor(this: Axis, ui: Ui, isDown: boolean): void -> @nish.Ax
   sharedWrite: via nish.signal$f64
   escaping: isDown
   calls: nish.Ui.column nish.UiNode.absolute nish.UiNode.bottom nish.UiNode.height nish.UiNode.left nish.UiNode.opacity nish.UiNode.right nish.UiNode.rounded nish.UiNode.top nish.UiNode.width nish.signal$f64
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.Ui.column#0
   stackSites=0 stackLocals=0
   callee +0:15 signal<f64> -> @nish.signal$f64
@@ -14842,19 +15001,19 @@ function Axis.constructor(this: Axis, ui: Ui, isDown: boolean): void -> @nish.Ax
 function Axis.near(this: Axis, v: f64): f64 -> @nish.Axis.near [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.minimum.f64
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Axis.now(this: Axis): f64 -> @nish.Axis.now [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Axis.near nish.Signal$f64.peek
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Axis.near#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Axis.near#0
   stackSites=0 stackLocals=0
   callee +0:12 Axis.near -> @nish.Axis.near
   callee +0:22 Signal<f64>.peek -> @nish.Signal$f64.peek
 function Axis.canGo(this: Axis, by: f64): boolean -> @nish.Axis.canGo [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Axis.now
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Axis.now#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Axis.now#0
   stackSites=0 stackLocals=0
   local +0:11 now: f64 (const)
   callee +0:17 Axis.now -> @nish.Axis.now
@@ -14863,7 +15022,7 @@ function Axis.go(this: Axis, by: f64): boolean -> @nish.Axis.go [method]
   sharedWrite: via nish.Signal$f64.set
   escaping: by
   calls: nish.Axis.canGo nish.Axis.near nish.Axis.now nish.Signal$f64.set
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Axis.canGo#0 nish.Axis.near#0 nish.Axis.now#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Axis.canGo#0 nish.Axis.near#0 nish.Axis.now#0
   stackSites=0 stackLocals=0
   callee +0:10 Axis.canGo -> @nish.Axis.canGo
   callee +3:5 Signal<f64>.set -> @nish.Signal$f64.set
@@ -14873,7 +15032,7 @@ function Axis.mark(this: Axis): void -> @nish.Axis.mark [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish.Axis.now nish.UiNode.height nish.UiNode.opacity nish.UiNode.shift nish.UiNode.width nish_floor
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Axis.now#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Axis.now#0
   stackSites=0 stackLocals=0
   local -6:11 end: f64 (const)
   local -6:18 room: f64 (const)
@@ -14893,53 +15052,54 @@ function Axis.grab(this: Axis, p: f64): void -> @nish.Axis.grab [method]
   sharedWrite: +0:5
   escaping: p
   calls: nish.Axis.now
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Axis.now#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Axis.now#0
   stackSites=0 stackLocals=0
   callee +1:17 Axis.now -> @nish.Axis.now
 function Axis.follow(this: Axis, p: f64): void -> @nish.Axis.follow [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$f64.set
   calls: nish.Axis.near nish.Signal$f64.set
-  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Axis.near#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Axis.near#0
   stackSites=0 stackLocals=0
   local +0:11 track: f64 (const)
   callee +2:7 Signal<f64>.set -> @nish.Signal$f64.set
   callee +2:19 Axis.near -> @nish.Axis.near
-function Axis.still(this: Axis): void -> @nish.Axis.still [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function Axis.sample(this: Axis, by: f64, ms: f64): void -> @nish.Axis.sample [method]
+function Axis.launch(this: Axis, run: f64): void -> @nish.Axis.launch [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: by
-  calls: llvm.exp.f64
-  pointer this: size=96 writesThrough=true captured=false
+  escaping: run
+  calls: nish.Axis.now nish.Signal$f64.peek
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Axis.now#0
   stackSites=0 stackLocals=0
-  local +4:11 v: f64 (const)
-function Axis.fling(this: Axis): boolean -> @nish.Axis.fling [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 nish.Axis.canGo
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Axis.canGo#0
-  stackSites=0 stackLocals=0
-  callee +1:45 Axis.canGo -> @nish.Axis.canGo
-function Axis.glide(this: Axis, ms: f64): boolean -> @nish.Axis.glide [method]
+  callee +0:18 Axis.now -> @nish.Axis.now
+  callee +2:16 Signal<f64>.peek -> @nish.Signal$f64.peek
+function Axis.carry(this: Axis, to: f64): void -> @nish.Axis.carry [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: llvm.exp.f64 nish.Axis.fling nish.Axis.go
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Axis.go#0 nish.Axis.fling#0
+  escaping: to
+  calls: nish.Signal$f64.peek nish.Signal$f64.set
+  pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -2:11 left: f64 (const)
-  callee -1:5 Axis.go -> @nish.Axis.go
-  callee +1:12 Axis.fling -> @nish.Axis.fling
+  local -1:11 isOwn: boolean (const)
+  callee -1:19 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +1:5 Signal<f64>.set -> @nish.Signal$f64.set
+function Axis.coast(this: Axis, part: f64): boolean -> @nish.Axis.coast [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Axis.canGo nish.Axis.near nish.Signal$f64.peek nish.Signal$f64.set
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Axis.near#0 nish.Axis.canGo#0
+  stackSites=0 stackLocals=0
+  callee -1:27 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +3:5 Signal<f64>.set -> @nish.Signal$f64.set
+  callee +3:17 Axis.near -> @nish.Axis.near
+  callee +4:16 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +5:10 Axis.canGo -> @nish.Axis.canGo
 function Scroll.constructor(this: Scroll, ui: Ui, body: UiNode): void -> @nish.Scroll.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Axis.constructor
   escaping: body
   calls: nish.Axis.constructor nish.Ui.column nish.UiNode.child nish.UiNode.clip nish.UiNode.minHeight nish.UiNode.minWidth nish.UiNode.shrink nish.UiNode.tabIndex nish_alloc_struct
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=80 writesThrough=true captured=false
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.Axis.constructor#1 nish.Axis.constructor#1 nish.Ui.column#0
   pointer body: size=184 writesThrough=true captured=true passedTo=nish.UiNode.shrink#0 nish.UiNode.child#1 nish.UiNode.child#0 nish.UiNode.child#0
   stackSites=0 stackLocals=0
@@ -14956,37 +15116,48 @@ function Scroll.constructor(this: Scroll, ui: Ui, body: UiNode): void -> @nish.S
   callee +7:5 UiNode.child -> @nish.UiNode.child
 function Scroll.endX(this: Scroll): f64 -> @nish.Scroll.endX [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Scroll.endY(this: Scroll): f64 -> @nish.Scroll.endY [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Scroll.by(this: Scroll, dx: f64, dy: f64): boolean -> @nish.Scroll.by [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Axis.go
+  sharedWrite: via nish.Scroll.halt
   escaping: dx dy
-  calls: nish.Axis.go
-  pointer this: size=64 writesThrough=false captured=false
+  calls: nish.Axis.go nish.Scroll.halt
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Scroll.halt#0
   stackSites=0 stackLocals=0
-  local +0:11 across: boolean (const)
-  callee +0:20 Axis.go -> @nish.Axis.go
-  callee +1:12 Axis.go -> @nish.Axis.go
+  callee +0:5 Scroll.halt -> @nish.Scroll.halt
+  local +1:11 across: boolean (const)
+  callee +1:20 Axis.go -> @nish.Axis.go
+  callee +2:12 Axis.go -> @nish.Axis.go
 function Scroll.show(this: Scroll, left: f64, top: f64, w: f64, h: f64): void -> @nish.Scroll.show [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.reach
+  sharedWrite: via nish.Scroll.halt
   escaping: h left top w
-  calls: nish.reach
-  pointer this: size=64 writesThrough=false captured=false
+  calls: nish.Scroll.halt nish.reach
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Scroll.halt#0
   stackSites=0 stackLocals=0
-  callee +0:5 reach -> @nish.reach
+  callee +0:5 Scroll.halt -> @nish.Scroll.halt
   callee +1:5 reach -> @nish.reach
+  callee +2:5 reach -> @nish.reach
+function Scroll.halt(this: Scroll): void -> @nish.Scroll.halt [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Routing.rest
+  calls: nish.Routing.rest nish.isNode
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 routing: Routing (const)
+  callee +1:9 isNode -> @nish.isNode
+  callee +2:7 Routing.rest -> @nish.Routing.rest
 function Scroll.tall(this: Scroll, h: f64): void -> @nish.Scroll.tall [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: h
   calls: nish.Dirty.content nish.beyond
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 down: Axis (const)
   local -2:19 view: UiNode (const)
@@ -14996,7 +15167,7 @@ function Scroll.fit(this: Scroll): void -> @nish.Scroll.fit [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Scroll.place nish.UiNode.edge nish.UiNode.h nish.UiNode.inset nish.UiNode.w nish.UiNode.x nish.UiNode.y nish.beyond nish.settle
-  pointer this: size=64 writesThrough=false captured=false passedTo=nish.Scroll.place#0
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Scroll.place#0
   stackSites=0 stackLocals=0
   local -1:11 across: Axis (const)
   local -1:21 body: UiNode (const)
@@ -15029,7 +15200,7 @@ function Scroll.place(this: Scroll): void -> @nish.Scroll.place [exported method
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.UiNode.shift
   calls: nish.Axis.mark nish.Axis.now nish.UiNode.shift
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 across: Axis (const)
   local +0:21 body: UiNode (const)
@@ -15041,14 +15212,14 @@ function Scroll.place(this: Scroll): void -> @nish.Scroll.place [exported method
   callee +3:5 Axis.mark -> @nish.Axis.mark
 function beyond(a: Axis, size: f64, pad: f64): f64 -> @nish.beyond
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer a: size=96 writesThrough=false captured=false
+  pointer a: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 over: f64 (const)
 function settle(a: Axis): void -> @nish.settle
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$f64.set
   calls: nish.Axis.near nish.Signal$f64.peek nish.Signal$f64.set
-  pointer a: size=96 writesThrough=false captured=false passedTo=nish.Axis.near#0
+  pointer a: size=104 writesThrough=false captured=false passedTo=nish.Axis.near#0
   stackSites=0 stackLocals=0
   local +0:9 v: f64 (const)
   callee +0:13 Signal<f64>.peek -> @nish.Signal$f64.peek
@@ -15059,7 +15230,7 @@ function reach(a: Axis, start: f64, size: f64): void -> @nish.reach
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$f64.set
   calls: nish.Axis.near nish.Axis.now nish.Signal$f64.set
-  pointer a: size=96 writesThrough=false captured=false passedTo=nish.Axis.now#0 nish.Axis.near#0
+  pointer a: size=104 writesThrough=false captured=false passedTo=nish.Axis.now#0 nish.Axis.near#0
   stackSites=0 stackLocals=0
   local +0:9 first: f64 (const)
   local +1:9 last: f64 (const)
@@ -15109,7 +15280,7 @@ function move(s: Scroll): void -> @nish.move
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$$Theme.get
   calls: nish.Axis.near nish.Dirty.content nish.Scroll.place nish.Signal$$Theme.get nish.Signal$f64.get nish.Ui.theme nish.UiNode.background
-  pointer s: size=64 writesThrough=false captured=false passedTo=nish.Scroll.place#0
+  pointer s: size=80 writesThrough=false captured=false passedTo=nish.Scroll.place#0
   stackSites=0 stackLocals=0
   local +0:9 { border }: Theme (const)
   callee +0:22 Signal<Theme>.get -> @nish.Signal$$Theme.get
@@ -15129,14 +15300,14 @@ function measure(s: Scroll): void -> @nish._________std_ui_scroll$.measure
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Scroll.fit
   calls: nish.Scroll.fit
-  pointer s: size=64 writesThrough=false captured=false passedTo=nish.Scroll.fit#0
+  pointer s: size=80 writesThrough=false captured=false passedTo=nish.Scroll.fit#0
   stackSites=0 stackLocals=0
   callee +0:3 Scroll.fit -> @nish.Scroll.fit
 function turn(s: Scroll): void -> @nish.turn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Axis.go nish.UiEvent.pass
-  pointer s: size=64 writesThrough=false captured=false
+  pointer s: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 event: UiEvent (const)
   callee -1:7 Axis.go -> @nish.Axis.go
@@ -15146,7 +15317,7 @@ function steer(s: Scroll): void -> @nish.steer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Axis.go
   calls: nish.Axis.go nish.UiEvent.pass nish.isChord
-  pointer s: size=64 writesThrough=false captured=false
+  pointer s: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 across: Axis (const)
   local +0:19 down: Axis (const)
@@ -15165,47 +15336,63 @@ function steer(s: Scroll): void -> @nish.steer
   callee +35:5 UiEvent.pass -> @nish.UiEvent.pass
 function drag(s: Scroll): void -> @nish.drag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: llvm.fabs.f64 nish.Axis.canGo nish.Axis.fling nish.Axis.sample nish.Axis.still nish.Scroll.by nish.UiEvent.pass
-  pointer s: size=64 writesThrough=true captured=false passedTo=nish.Scroll.by#0
+  sharedWrite: via nish.UiEvent.pass
+  calls: llvm.fabs.f64 nish.Axis.canGo nish.Scroll.by nish.UiEvent.pass nish.fling
+  pointer s: size=80 writesThrough=true captured=false passedTo=nish.Scroll.by#0 nish.fling#0
   stackSites=0 stackLocals=0
-  local -14:9 across: Axis (const)
-  local -14:19 down: Axis (const)
-  local -13:9 event: UiEvent (const)
-  local -13:18 routing: Routing (const)
-  local -11:9 dx: f64 (const)
-  local -10:9 dy: f64 (const)
-  local -9:9 ms: f64 (const)
-  local -7:11 isAcross: boolean (const)
-  callee -6:22 Axis.canGo -> @nish.Axis.canGo
-  callee -6:41 Axis.canGo -> @nish.Axis.canGo
-  callee -5:7 UiEvent.pass -> @nish.UiEvent.pass
-  callee -2:5 Axis.still -> @nish.Axis.still
-  callee -1:5 Axis.still -> @nish.Axis.still
-  callee +2:3 Scroll.by -> @nish.Scroll.by
-  callee +5:7 Axis.still -> @nish.Axis.still
-  callee +6:7 Axis.still -> @nish.Axis.still
-  local +8:11 isAcross: boolean (const)
-  callee +8:22 Axis.fling -> @nish.Axis.fling
-  callee +9:9 Axis.fling -> @nish.Axis.fling
-  callee +14:5 Axis.sample -> @nish.Axis.sample
-  callee +15:5 Axis.sample -> @nish.Axis.sample
+  local +0:9 across: Axis (const)
+  local +0:19 down: Axis (const)
+  local +1:9 event: UiEvent (const)
+  local +3:9 dx: f64 (const)
+  local +4:9 dy: f64 (const)
+  local +6:11 isAcross: boolean (const)
+  callee +7:22 Axis.canGo -> @nish.Axis.canGo
+  callee +7:41 Axis.canGo -> @nish.Axis.canGo
+  callee +8:7 UiEvent.pass -> @nish.UiEvent.pass
+  callee +12:3 Scroll.by -> @nish.Scroll.by
+  callee +14:5 fling -> @nish.fling
+function fling(s: Scroll): void -> @nish.fling
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: llvm.fabs.f64 llvm.pow.f64 llvm.sqrt.f64 nish.Axis.canGo nish.Axis.launch
+  pointer s: size=80 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -9:9 across: Axis (const)
+  local -9:19 down: Axis (const)
+  local -9:25 view: UiNode (const)
+  local -8:9 routing: Routing (const)
+  local -7:9 pace: Pace (const)
+  local -6:9 vx: f64 (const)
+  callee -6:14 Axis.canGo -> @nish.Axis.canGo
+  local -5:9 vy: f64 (const)
+  callee -5:14 Axis.canGo -> @nish.Axis.canGo
+  local -4:9 speed: f64 (const)
+  callee +3:3 Axis.launch -> @nish.Axis.launch
+  callee +4:3 Axis.launch -> @nish.Axis.launch
 function glide(s: Scroll): void -> @nish.glide
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: llvm.maximum.f64 nish.Axis.glide
-  pointer s: size=64 writesThrough=true captured=false
+  calls: llvm.fabs.f64 llvm.maximum.f64 llvm.pow.f64 nish.Axis.coast nish.Routing.rest
+  pointer s: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -3:9 across: Axis (const)
+  local -3:19 down: Axis (const)
+  local -3:25 duration: f64 (const)
   local -2:9 routing: Routing (const)
   local -1:9 ms: f64 (const)
-  local +1:9 isAcross: boolean (const)
-  callee +1:20 Axis.glide -> @nish.Axis.glide
-  callee +2:8 Axis.glide -> @nish.Axis.glide
+  local +3:9 rest: f64 (const)
+  local +4:9 part: f64 (const)
+  local +5:9 isAcross: boolean (const)
+  callee +5:20 Axis.coast -> @nish.Axis.coast
+  local +6:9 isDown: boolean (const)
+  callee +6:18 Axis.coast -> @nish.Axis.coast
+  callee +8:5 Routing.rest -> @nish.Routing.rest
+  local +12:9 left: f64 (const)
 function reveal(s: Scroll): void -> @nish.reveal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.Axis.now nish.Scroll.show nish.UiNode.edge nish.UiNode.x nish.UiNode.y
-  pointer s: size=64 writesThrough=false captured=false passedTo=nish.Scroll.show#0
+  pointer s: size=80 writesThrough=false captured=false passedTo=nish.Scroll.show#0
   stackSites=0 stackLocals=0
   local -7:9 across: Axis (const)
   local -7:19 body: UiNode (const)
@@ -15233,7 +15420,7 @@ function hold(s: Scroll): void -> @nish.hold
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Axis.grab
   calls: nish.Axis.follow nish.Axis.grab nish.isNode
-  pointer s: size=64 writesThrough=false captured=false
+  pointer s: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 event: UiEvent (const)
   local +0:18 routing: Routing (const)
@@ -15245,7 +15432,7 @@ function hold(s: Scroll): void -> @nish.hold
   callee +8:5 Axis.grab -> @nish.Axis.grab
   callee +10:5 Axis.follow -> @nish.Axis.follow
 function scrollView(ui: Ui, child: UiNode): Scroll -> @nish.scrollView [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=80
   sharedWrite: via nish.Scroll.constructor
   calls: nish.Dirty.afterLayout nish.Scroll.constructor nish.Store$$Scroll.effect nish.Store$$Scroll.handler nish.UiNode.onDrag nish.UiNode.onKey nish.UiNode.onPointerDown nish.UiNode.onPointerMove nish.UiNode.onReveal nish.UiNode.onWheel nish.makeViews nish_alloc_struct
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.Scroll.constructor#1
@@ -15274,6 +15461,18 @@ function scrollView(ui: Ui, child: UiNode): Scroll -> @nish.scrollView [exported
   callee +8:3 Store<Scroll>.effect -> @nish.Store$$Scroll.effect
   callee +9:3 Dirty.afterLayout -> @nish.Dirty.afterLayout
   callee +9:24 Store<Scroll>.handler -> @nish.Store$$Scroll.handler
+module std/sort.ts [package nish]
+import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
+import wrappingSub from "nish:unsafe" -> builtin wrappingSub
+unsafe import 47:10 wrappingAdd from "nish:unsafe"
+unsafe import 47:23 wrappingSub from "nish:unsafe"
+unsafe call 56:54 wrappingSub (node 34)
+unsafe call 56:82 wrappingAdd (node 43)
+const RUN: i32 = 32
+function stepTo(lo: i32, step: i32, n: i32): i32 -> @nish.stepTo
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  stackSites=0 stackLocals=0
 import Rt from "nish/signals" -> struct Rt
 import Signal from "nish/signals" -> generic class Signal
 import signal from "nish/signals" -> generic function signal
@@ -15412,7 +15611,7 @@ function Page.press(this: Page, key: i32, mods: i32): void -> @Page.press [metho
 function items(list: VirtualList): string -> @items
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Signal$i32.peek nish_alloc_struct nish_array_grow nish_str_from_i32
-  pointer list: size=80 writesThrough=false captured=false
+  pointer list: size=88 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: string[] (const)
   local +1:14 row: Row (const)
@@ -15430,7 +15629,7 @@ function laid(p: Page): string -> @laid
 function rowOf(list: VirtualList, item: i32): Row | null -> @rowOf
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Signal$i32.peek
-  pointer list: size=80 writesThrough=false captured=false
+  pointer list: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 row: Row (const)
   callee +1:9 Signal<i32>.peek -> @nish.Signal$i32.peek
@@ -15438,7 +15637,7 @@ function isAt(list: VirtualList, item: i32, y: f64): boolean -> @isAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: item
   calls: nish.UiNode.h nish.UiNode.y rowOf
-  pointer list: size=80 writesThrough=false captured=false passedTo=rowOf#0
+  pointer list: size=88 writesThrough=false captured=false passedTo=rowOf#0
   stackSites=0 stackLocals=0
   local +0:9 row: Row | null (const)
   callee +0:15 rowOf -> @rowOf
@@ -15756,6 +15955,97 @@ function tabs(t: Suite): void -> @tabs
   callee +21:3 Suite.ok -> @nish.Suite.ok
   callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
   callee +22:34 Page.range -> @Page.range
+function flick(p: Page): void -> @flick
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Input.touch
+  calls: nish.Dirty.frame nish.Input.tick nish.Input.touch
+  pointer p: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 input: Input (const)
+  local +0:18 ui: Ui (const)
+  callee +1:3 Input.touch -> @nish.Input.touch
+  callee +2:3 Input.touch -> @nish.Input.touch
+  callee +3:3 Input.touch -> @nish.Input.touch
+  callee +4:3 Input.touch -> @nish.Input.touch
+  callee +5:3 Input.touch -> @nish.Input.touch
+  callee +6:3 Input.tick -> @nish.Input.tick
+  callee +7:3 Dirty.frame -> @nish.Dirty.frame
+function glides(t: Suite): void -> @glides
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Page.constructor
+  calls: Page.constructor Page.range Page.to flick isAt nish.Dirty.frame nish.Input.tick nish.Signal$f64.peek nish.Suite.eqStr nish.Suite.ok nish.VirtualList.first nish.VirtualList.scrollToIndex nish.isNode
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqStr#0
+  stackSites=1 stackLocals=1
+  local +0:9 p: Page (const)
+  callee +0:13 new Page -> @Page.constructor
+  local +1:9 input: Input (const)
+  local +1:18 list: VirtualList (const)
+  local +1:24 ui: Ui (const)
+  local +2:9 routing: Routing (const)
+  callee +3:3 flick -> @flick
+  local +4:9 at: Signal<f64> (const)
+  callee +5:3 Suite.ok -> @nish.Suite.ok
+  callee +5:47 isNode -> @nish.isNode
+  callee +5:85 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +6:3 VirtualList.scrollToIndex -> @nish.VirtualList.scrollToIndex
+  callee +7:3 Suite.ok -> @nish.Suite.ok
+  callee +8:3 Input.tick -> @nish.Input.tick
+  callee +9:3 Dirty.frame -> @nish.Dirty.frame
+  callee +10:3 Input.tick -> @nish.Input.tick
+  callee +11:3 Dirty.frame -> @nish.Dirty.frame
+  callee +12:3 Suite.ok -> @nish.Suite.ok
+  callee +12:38 VirtualList.first -> @nish.VirtualList.first
+  callee +12:62 isAt -> @isAt
+  callee +13:3 flick -> @flick
+  callee +14:3 Input.tick -> @nish.Input.tick
+  callee +15:3 Dirty.frame -> @nish.Dirty.frame
+  callee +16:3 Page.to -> @Page.to
+  callee +17:3 Input.tick -> @nish.Input.tick
+  callee +18:3 Dirty.frame -> @nish.Dirty.frame
+  callee +19:3 Input.tick -> @nish.Input.tick
+  callee +20:3 Dirty.frame -> @nish.Dirty.frame
+  callee +21:3 Suite.ok -> @nish.Suite.ok
+  callee +21:41 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +22:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +22:41 Page.range -> @Page.range
+function grows(t: Suite): void -> @grows
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Page.constructor Page.to clicked isAt nish.Dirty.frame nish.Focus.node nish.Input.press nish.Input.release nish.Signal$i32.peek nish.Suite.eqI32 nish.Suite.ok nish.UiNode.height nish.holds nish.isNode nish_alloc_struct nish_panic_index rowOf
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0
+  stackSites=2 stackLocals=2
+  local -3:9 p: Page (const)
+  callee -3:13 new Page -> @Page.constructor
+  local -2:9 input: Input (const)
+  local -2:18 list: VirtualList (const)
+  local -2:24 ui: Ui (const)
+  callee -1:3 Page.to -> @Page.to
+  local +1:9 before: Row | null[] (const)
+  local +2:12 i: i32 (let)
+  callee +3:17 rowOf -> @rowOf
+  callee +5:3 Input.press -> @nish.Input.press
+  callee +6:3 Suite.ok -> @nish.Suite.ok
+  callee +6:33 holds -> @nish.holds
+  callee +6:39 rowOf -> @rowOf
+  callee +6:75 Focus.node -> @nish.Focus.node
+  local +7:9 focused: UiNode | null (const)
+  callee +7:19 Focus.node -> @nish.Focus.node
+  local +8:9 size: i32 (const)
+  callee +9:3 UiNode.height -> @nish.UiNode.height
+  callee +10:3 Dirty.frame -> @nish.Dirty.frame
+  callee +11:3 Suite.ok -> @nish.Suite.ok
+  local +12:7 isKept: boolean (let)
+  local +13:12 i: i32 (let)
+  local +14:11 row: Row | null (const)
+  callee +15:40 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +15:71 isAt -> @isAt
+  callee +17:3 Suite.ok -> @nish.Suite.ok
+  callee +18:3 Suite.ok -> @nish.Suite.ok
+  callee +18:46 isNode -> @nish.isNode
+  callee +18:53 Focus.node -> @nish.Focus.node
+  callee +19:3 Input.release -> @nish.Input.release
+  callee +20:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +20:28 clicked -> @clicked
 function graphs(t: Suite): void -> @graphs
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -15778,7 +16068,7 @@ function graphs(t: Suite): void -> @graphs
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via steps
-  calls: counts graphs holding jumps million nish.Suite.constructor nish.Suite.done sizes steps tabs
+  calls: counts glides graphs grows holding jumps million nish.Suite.constructor nish.Suite.done sizes steps tabs
   stackSites=1 stackLocals=1
   local +0:9 t: Suite (const)
   callee +0:13 new Suite -> @nish.Suite.constructor
@@ -15789,5 +16079,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +5:3 sizes -> @sizes
   callee +6:3 holding -> @holding
   callee +7:3 tabs -> @tabs
-  callee +8:3 graphs -> @graphs
-  callee +9:10 Suite.done -> @nish.Suite.done
+  callee +8:3 glides -> @glides
+  callee +9:3 grows -> @grows
+  callee +10:3 graphs -> @graphs
+  callee +11:10 Suite.done -> @nish.Suite.done

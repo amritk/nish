@@ -2,23 +2,28 @@
   "allowSurvivors": [
     {
       "file": "std/json-format.ts",
-      "line": 132,
+      "line": 134,
       "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
     },
     {
       "file": "std/json-format.ts",
-      "line": 486,
+      "line": 488,
       "reason": "Equivalent: every range starts at 0 or later, and one that is empty or ends before 1 is refused by the last comparison."
     },
     {
       "file": "std/json-format.ts",
-      "line": 494,
+      "line": 496,
       "reason": "Equivalent: a label of four characters with its last a hyphen is refused above, and one of three has the delimiter after it, or -1 at the end of the text, where its fourth character would be."
     },
     {
       "file": "std/json-format.ts",
-      "line": 505,
+      "line": 511,
       "reason": "Equivalent: an empty range has no unit to read and its one label is refused as empty, and `isHostname` passes a range that starts at 0, where the sum and the difference are one number."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 554,
+      "reason": "Equivalent: with the guard at `i >= 0` or `i > -1` the loop reads one unit more, at -1, where `jfUnitAt` answers -1, which is no digit, so it stops at the same `i`. The guard is what lets the compiler prove `i - 1` and `i -= 1` in range."
     }
   ]
 }

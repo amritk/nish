@@ -229,7 +229,7 @@ jobs:
       # scripts/ci-scope.mjs the change selects, or `[]`. No shard runs
       # one, in its own share or for a FOCUS filter.
       quick: ${{ steps.scope.outputs.quick }}
-      # Whether the `moved` job runs: `true` when the change can move what a
+      # Whether the `link-keys` and `moved` jobs run: `true` when the change can move what a
       # link program compiles to and the link programs were chosen by it.
       compare: ${{ steps.scope.outputs.compare }}
       # Whether it adds the one program in ten that a change to the loop over
@@ -358,34 +358,23 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
 
-  # The link programs whose compiled output or link inputs the change moved.
-  # Both compilers, the base commit's and this one's, compile every program of
-  # tests/link, and the ones whose key differs are run, with those that have no
-  # key if the change is to `src/`, `std/` or `runtime/` or selects them: the
-  # shards below are dealt from that list (docs/wp10-ci.md, "Only the link
-  # programs that moved"). Beside `quick` rather than in it, which has no
-  # minutes left.
-  #
-  # The steps from the base commit's tree on may fail without failing the job,
-  # and the outputs are empty unless the list was uploaded: with none, the
-  # shards run every program `scope` selected.
-  moved:
-    name: moved
+  # What every link program compiles to, in the base commit's tree and in this
+  # one, each side by its own compiler: the keys `moved` compares. A side is two
+  # machines, each with every other program, because one machine took 11 to 16
+  # minutes over both sides and the shards wait for the answer (issue #4470).
+  link-keys:
+    name: link-keys (${{ matrix.side }}, ${{ matrix.slice }}/2)
     needs: scope
     if: needs.scope.outputs.compare != 'false'
     runs-on: ubuntu-latest
-    # More than its steps' own limits add up to: a job cancelled here is a red
-    # one, where a step that runs out of time only leaves no list.
-    timeout-minutes: 80
-    outputs:
-      # `shards` and `plan` as `scope` gives them, over the programs that
-      # moved: the plan names the files of the `moved-programs` artifact.
-      shards: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.shards || '' }}
-      plan: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.plan || '' }}
-      # The difference from `scope`'s shards, as the `test` matrix takes it:
-      # the ones to leave out, and the ones to add.
-      drop: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.drop || '' }}
-      more: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.more || '' }}
+    # More than its steps' own limits add up to, so that the step that ran out
+    # of time is the one the log names.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, head]
+        slice: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -422,6 +411,7 @@ jobs:
 
       # `quick` or the first shard saves a miss.
       - name: The compiler under test
+        if: matrix.side == 'head'
         timeout-minutes: 10
         uses: ./.github/actions/compiler-cache
         with:
@@ -431,7 +421,7 @@ jobs:
       # tree at the path it uses: the cache entry below is that job's.
       - name: Put the pull request's base commit in its own tree
         id: base
-        continue-on-error: true
+        if: matrix.side == 'base'
         timeout-minutes: 3
         env:
           SEED: ${{ github.workspace }}/build/seed/bin/nish
@@ -449,7 +439,6 @@ jobs:
 
       - name: Restore the base commit's compiler
         if: steps.base.outputs.key != ''
-        continue-on-error: true
         timeout-minutes: 3
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -457,9 +446,7 @@ jobs:
           key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
 
       - name: Link the base commit's compiler, or copy it from the cache
-        id: base-link
-        if: steps.base.outcome == 'success'
-        continue-on-error: true
+        if: matrix.side == 'base'
         timeout-minutes: 10
         env:
           SEED: ${{ github.workspace }}/build/seed/bin/nish
@@ -469,19 +456,85 @@ jobs:
           mkdir -p build
           node tests/self/compiler-cache.js --link "$BASE/build/nish" --seed "$SEED"
 
-      - name: Compare what every link program compiles to
-        id: compare
-        if: steps.base-link.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 25
+      # This checkout's script keys both sides, so the two are asked one question.
+      - name: Key what every link program of the slice compiles to
+        timeout-minutes: 12
         env:
+          SIDE: ${{ matrix.side }}
+          SLICE: ${{ matrix.slice }}
           BASE: ${{ steps.base.outputs.tree }}
-        run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out build/moved/compared.json
+        run: |
+          tree=.
+          compiler=build/nish-test
+          if [ "$SIDE" = base ]; then
+            tree="$BASE"
+            compiler="$BASE/build/nish"
+          fi
+          node tests/output-key.js --side "$SIDE" --tree "$tree" --compiler "$compiler" --slice "$SLICE/2" --out "build/link-keys/$SIDE-$SLICE.json"
+
+      # `overwrite` for a second attempt of this job.
+      - name: Upload the keys
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: link-keys-${{ matrix.side }}-${{ matrix.slice }}
+          path: build/link-keys/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # The link programs whose compiled output or link inputs the change moved.
+  # One runs when its key differs between the two sides `link-keys` made. One
+  # with no key runs when the change is to `src/`, `std/` or `runtime/`, or when
+  # a changed path selects it. The shards below are dealt from that list
+  # (docs/wp10-ci.md, "Only the link programs that moved"). Beside `quick`
+  # rather than in it, which has no minutes left.
+  #
+  # Any step that fails fails the job, and so does a program either side has no
+  # answer for. The shards then do not start and `ci-gate` is red: what `scope`
+  # selected leaves out programs nothing has compared.
+  moved:
+    name: moved
+    needs: [scope, link-keys]
+    if: needs.scope.outputs.compare != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      # `shards` and `plan` as `scope` gives them, over the programs that
+      # moved: the plan names the files of the `moved-programs` artifact.
+      shards: ${{ steps.deal.outputs.shards }}
+      plan: ${{ steps.deal.outputs.plan }}
+      # The difference from `scope`'s shards, as the `test` matrix takes it:
+      # the ones to leave out, and the ones to add.
+      drop: ${{ steps.deal.outputs.drop }}
+      more: ${{ steps.deal.outputs.more }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # The deal parses each program with the typescript package.
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: The keys of both sides
+        timeout-minutes: 5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: link-keys-*
+          merge-multiple: true
+          path: build/link-keys
+
+      - name: Compare what every link program compiles to
+        timeout-minutes: 2
+        run: node tests/output-key.js --merge build/link-keys --out build/moved/compared.json
 
       - name: Deal the shards from the programs that moved
         id: deal
-        if: steps.compare.outcome == 'success'
-        continue-on-error: true
         timeout-minutes: 2
         env:
           SCOPE: ${{ toJSON(needs.scope.outputs) }}
@@ -490,8 +543,6 @@ jobs:
       # `overwrite` for a second attempt of this job.
       - name: Upload the list for the shards
         id: upload
-        if: steps.deal.outcome == 'success'
-        continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -501,15 +552,6 @@ jobs:
           overwrite: true
           retention-days: 7
 
-      # The job is green without a list, so this is what says there is none.
-      - name: Say so when there is no list
-        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}
-        continue-on-error: true
-        run: |
-          said="No list of the link programs that moved: the comparison with the base commit failed or ran out of time, so the test shards run the programs the scope job selected."
-          echo "::warning title=No list of moved link programs::$said"
-          echo "$said" >> "$GITHUB_STEP_SUMMARY"
-
   test:
     name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/9)
     # Not created for a pull request the suite reads no changed path of, which
@@ -518,10 +560,12 @@ jobs:
     # It waits for `quick`. A job that needs a skipped one is skipped too
     # unless its `if:` has a status function, hence `!cancelled()` and the
     # results spelled out: a red `quick` starts no shard, a skipped one does.
-    # It waits for `moved` too, whatever that one's result: without its list
-    # the shards are `scope`'s, and with an empty one there are none.
+    # It waits for `moved` too, and starts only on its list: where `scope` asked
+    # for a comparison that did not finish, no shard starts and `ci-gate` says
+    # why. The shards are `scope`'s where it asked for none, and an empty list
+    # starts none.
     needs: [scope, quick, moved]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && needs.moved.outputs.shards != '[]' }}
+    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && needs.moved.outputs.shards != '[]' }}
     runs-on: ${{ matrix.os }}
     # 40 minutes, up from 25: shard 1 was cancelled at 25 on slow runners with
     # no check failed (issue #4003), which fails ci-gate. The higher limit lets
@@ -3398,6 +3442,7 @@ jobs:
     needs:
       - scope
       - quick
+      - link-keys
       - moved
       - test
       - examples
@@ -3430,10 +3475,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The script and the two modules it imports.
+          # The script and the modules it imports, which a check in tests/run.js holds.
           sparse-checkout: |
             scripts/ci-scope.mjs
             scripts/section-reads.mjs
+            tests/suite-budget.js
             tests/suite/sections.js
           sparse-checkout-cone-mode: false
           persist-credentials: false

@@ -22,6 +22,9 @@
  *   more than one file, every one of which was read, at any depth, and
  *   `dir/*.ext` for the files right in `dir` whose names go on from their
  *   first dot as `.ext`, on the same terms. Either covers a file added later.
+ * - `resolves`: the files the run only asked for the real path of, by name. It
+ *   opened none of them and looked at none, so no change to their text can
+ *   reach the section. `readsFile` does not count them.
  * - `lists`: the directories whose entries were read and which no `files` glob
  *   covers, so a file added there can change the section. `**` is git's index,
  *   which names every file.
@@ -214,6 +217,10 @@ const CWD_CALLS = "chdir fchdir clone clone3 fork vfork"
 /** The calls that look at a file without opening it. */
 const LOOKS = /^(?:l?stat|newfstatat|statx)$/
 
+/** The calls that resolve a path, and the answer of one on a file that is no link: nothing of the file is in it. */
+const RESOLVES = /^readlink(?:at)?$/
+const NO_LINK = /\) += -1 EINVAL\b/
+
 /** A C string literal as strace prints one, without its quotes. */
 const unquote = (text) =>
   text.replace(/\\(?:([0-7]{1,3})|(.))/g, (_, octal, c) =>
@@ -225,8 +232,10 @@ const unquote = (text) =>
 /**
  * A reader of `strace -f -y -Y` lines, one at a time. `reads` is what was touched
  * before `START_MARK` (`startup`) and after it (`section`): absolute paths, in
- * `files` for a path a call named or an open answered with, and in `lists` for
- * a directory whose entries were read.
+ * `files` for a path a call named or an open answered with, in `resolves` for
+ * one a `readlink` found to be no link, and in `lists` for a directory whose
+ * entries were read. A `readlink` with any other answer, or with none in the
+ * trace, is a read: a link's text is what it holds.
  *
  * What git only looks at is left out. `git status` looks at every tracked file,
  * and `go build` runs it for the version it stamps, so a section that builds
@@ -234,19 +243,21 @@ const unquote = (text) =>
  * any clean checkout; git's index and each file git opens still count.
  */
 export const traceReader = () => {
-  const phase = () => ({ files: new Set(), lists: new Set() })
+  const phase = () => ({ files: new Set(), resolves: new Set(), lists: new Set() })
   const reads = { startup: phase(), section: phase(), started: false }
   /** Each live process's directory, and the relative paths of one whose directory is not known yet. */
   const cwds = new Map()
   const waiting = new Map()
   /** The directory each process's unfinished `chdir` names. */
   const leaving = new Map()
+  /** The path each process's unfinished `readlink` names. */
+  const resolving = new Map()
   const now = () => (reads.started ? reads.section : reads.startup)
-  const touch = (pid, name, into = now()) => {
+  const touch = (pid, name, into = now().files) => {
     if (path.isAbsolute(name)) {
-      into.files.add(path.normalize(name))
+      into.add(path.normalize(name))
     } else if (cwds.has(pid)) {
-      into.files.add(path.join(cwds.get(pid), name))
+      into.add(path.join(cwds.get(pid), name))
     } else {
       waiting.set(pid, [...(waiting.get(pid) ?? []), [name, into]])
     }
@@ -263,9 +274,18 @@ export const traceReader = () => {
       enter(pid, path.resolve(cwds.get(pid) ?? "/", name))
     }
   }
+  const resolve = (pid, name, args) => touch(pid, name, NO_LINK.test(args) ? now().resolves : now().files)
+  /** A process that ends in the middle of a `readlink` is not known to have found no link. */
+  const settle = (pid) => {
+    if (resolving.has(pid)) {
+      touch(pid, resolving.get(pid))
+      resolving.delete(pid)
+    }
+  }
   const line = (text) => {
     const [, pid, program, rest = ""] = text.match(/^(\d+)(?:<(.*?)>)? +(.*)$/s) ?? []
     if (rest.startsWith("+++")) {
+      settle(pid)
       cwds.delete(pid)
       return
     }
@@ -289,6 +309,10 @@ export const traceReader = () => {
       if (call === "chdir" && leaving.has(pid)) {
         chdir(pid, leaving.get(pid), args)
         leaving.delete(pid)
+      }
+      if (RESOLVES.test(call) && resolving.has(pid)) {
+        resolve(pid, resolving.get(pid), args)
+        resolving.delete(pid)
       }
       return
     }
@@ -315,10 +339,19 @@ export const traceReader = () => {
     } else if (call === "chdir") {
       args.endsWith("<unfinished ...>") ? leaving.set(pid, name) : chdir(pid, name, args)
     } else {
-      touch(pid, dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name)
+      const at = dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name
+      if (!RESOLVES.test(call)) {
+        touch(pid, at)
+      } else if (args.endsWith("<unfinished ...>")) {
+        resolving.set(pid, at)
+      } else {
+        resolve(pid, at, args)
+      }
     }
   }
-  return { reads, line }
+  /** The end of the trace: a `readlink` it holds no answer of is a read. */
+  const end = () => [...resolving.keys()].forEach(settle)
+  return { reads, line, end }
 }
 
 /** Each directory of `files`, with every file under it. */
@@ -411,7 +444,13 @@ export const rowOf = (reads, root, tracked, index = path.join(root, ".git", "ind
     (dir) => dir === "." || (under.has(dir) && covering(dir) === undefined)
   )
   const lists = reads.files.has(index) ? ["**"] : listed
-  return { files: [...files].sort(), ...(lists.length > 0 ? { lists: lists.sort() } : {}) }
+  const asked = inRepo(reads.resolves ?? [])
+  const resolves = tracked.filter((file) => asked.has(file) && !touched.has(file)).sort()
+  return {
+    files: [...files].sort(),
+    ...(lists.length > 0 ? { lists: lists.sort() } : {}),
+    ...(resolves.length > 0 ? { resolves } : {}),
+  }
 }
 
 /** The table as its file holds it: one row to a line of keys, sorted. */
@@ -449,6 +488,7 @@ export const tableProblems = (text, keys, tracked, byHands = BY_HAND) => {
     }
     for (const name of [
       ...(row.files ?? []).filter((file) => !exists(file)),
+      ...(row.resolves ?? []).filter((file) => !files.has(file)),
       ...(row.lists ?? []).filter((dir) => !listable(dir)),
     ]) {
       problems.push(`${key} reads ${name}, which is gone: ${again} ${key}`)
@@ -555,10 +595,11 @@ const record = async (key, keys, tracked, index) => {
         : `${key} fails here (${log}), so its reads would be a failing run's: fix it, or give it a row in BY_HAND`
     )
   }
-  const { reads, line } = traceReader()
+  const { reads, line, end } = traceReader()
   for await (const text of readline.createInterface({ input: fs.createReadStream(trace) })) {
     line(text)
   }
+  end()
   fs.rmSync(trace)
   if (!reads.started) {
     fail(`the run of ${key} never opened ${START_MARK}, which tests/run.js does before its first section`)
