@@ -5,11 +5,11 @@
  * or does without one. They take the module and the text of ci.yml as
  * arguments, so a copy with one rule removed can be held against them.
  */
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { readGroups, SHARE_MIN } from "../link-groups.js"
+import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { small } from "./related.js"
 
 /** The files a key cannot answer for: one path per pattern of the list. */
@@ -244,6 +244,39 @@ export const dealFailures = (ciScope, tree) => {
 }
 
 /**
+ * The lines `ci-scope.mjs` writes to GITHUB_OUTPUT for a pull request, run in a
+ * directory of its own under `top`, so several can run at once.
+ */
+const outputLines = async (script, args, top, env = {}) => {
+  const output = path.join(fs.mkdtempSync(path.join(top, "scope-")), "output")
+  await spawnAsync(process.execPath, [script, ...args], {
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      GITHUB_HEAD_REF: "",
+      NISH_CI_SCOPE: "",
+      PR_LABELS: "[]",
+      GITHUB_STEP_SUMMARY: "",
+      GITHUB_OUTPUT: output,
+      ...env,
+    },
+    timeout: 60_000,
+  })
+  return fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n").filter(Boolean) : []
+}
+
+/** {@link outputLines} for a pull request that changes one file. */
+const scopeLines = (script, file, top) => {
+  const changed = path.join(fs.mkdtempSync(path.join(top, "files-")), "files.txt")
+  fs.writeFileSync(changed, file)
+  return outputLines(script, ["--files", changed], top)
+}
+
+/** Those lines by the name each gives. */
+const named = (lines) =>
+  Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
+
+/**
  * What is wrong with `ci-scope.mjs --moved`, the command the `moved` job runs.
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
@@ -251,9 +284,9 @@ export const dealFailures = (ciScope, tree) => {
  * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the repository
  * @returns {string[]} one line per failure
  */
-export const commandFailures = (ciScope, script, tree) => {
+export const commandFailures = async (ciScope, script, tree) => {
   const wrong = []
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-moved-"))
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), "nish-moved-"))
   const [first, second, third] = tree.links
   const scope = {
     shards: "[1,2]",
@@ -261,31 +294,44 @@ export const commandFailures = (ciScope, script, tree) => {
     unkeyed: "false",
     plan: JSON.stringify({ s1: shard(`--links ${first},${second}`), s2: shard("--sections licences") }),
   }
-  const run = (text, env = { SCOPE: JSON.stringify(scope) }) => {
+  const run = async ([text, env = { SCOPE: JSON.stringify(scope) }]) => {
+    const dir = fs.mkdtempSync(path.join(top, "run-"))
     const file = path.join(dir, "compared.json")
     fs.writeFileSync(file, text)
     const summary = path.join(dir, "summary")
     const output = path.join(dir, "output")
-    fs.rmSync(summary, { force: true })
-    fs.rmSync(output, { force: true })
     const { SCOPE: _, ...inherited } = process.env
-    const { status } = spawnSync(process.execPath, [script, "--moved", file], {
+    const { status } = await spawnAsync(process.execPath, [script, "--moved", file], {
       encoding: "utf8",
       env: { ...inherited, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, ...env },
       timeout: 60_000,
     })
     const read = (name) => (fs.existsSync(name) ? fs.readFileSync(name, "utf8") : "")
-    return { status, summary: read(summary), output: read(output) }
+    return { status, summary: read(summary), output: read(output), list: read(path.join(dir, "links-1.txt")) }
   }
   try {
     const moved = [...because("output", first), ...because("no key", second, third)]
-    const got = run(JSON.stringify({ programs: 9, moved, keys: {} }))
-    const outputs = Object.fromEntries(
-      got.output
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
+    // The first name in order is one of the sample's, whatever moved.
+    const least = [...tree.links].sort()[0]
+    const withSample = { SCOPE: JSON.stringify({ ...scope, sample: "true" }) }
+    // No plan at all, so the job is red and no shard starts.
+    const unreadable = [
+      ["a list that is no JSON", "{"],
+      ["a list that names no program", JSON.stringify({ programs: 1, moved: because("output", "pear") })],
+      ["no outputs of scope", JSON.stringify({ programs: 1, moved: [] }), {}],
+    ]
+    const [got, sampled, both, ...refused] = await pool(
+      [
+        [JSON.stringify({ programs: 9, moved, keys: {} })],
+        [JSON.stringify({ programs: tree.links.size, moved: [], keys: {} }), withSample],
+        // One of the sample that moved is counted with what moved, not again.
+        [JSON.stringify({ programs: 9, moved: because("output", least), keys: {} }), withSample],
+        ...unreadable.map((row) => row.slice(1)),
+      ],
+      defaultJobs(),
+      run
     )
+    const outputs = named(got.output.split("\n").filter(Boolean))
     const args = "--sections licences --links @build/moved/links-1.txt"
     const want = { shards: "[1]", drop: '[{"shard":2}]', more: "[]" }
     for (const [name, value] of Object.entries(want)) {
@@ -296,21 +342,14 @@ export const commandFailures = (ciScope, script, tree) => {
     if (got.status !== 0 || JSON.parse(outputs.plan ?? "{}").s1?.args !== args) {
       wrong.push(`it exits ${got.status} with the plan ${outputs.plan}`)
     }
-    const list = path.join(dir, "links-1.txt")
-    const listed = fs.existsSync(list) ? fs.readFileSync(list, "utf8") : ""
-    if (listed !== `${[first, second].sort().join("\n")}\n`) {
-      wrong.push(`the list beside the comparison holds ${JSON.stringify(listed)}`)
+    if (got.list !== `${[first, second].sort().join("\n")}\n`) {
+      wrong.push(`the list beside the comparison holds ${JSON.stringify(got.list)}`)
     }
     const counts =
       "9 compared with the base commit's: 2 for the test shards to run, 6 skipped because their key is the base's, 1 skipped with no key"
     if (!got.summary.includes(counts)) {
       wrong.push(`the summary says ${got.summary}`)
     }
-    // The first name in order is one of the sample's, whatever moved.
-    const least = [...tree.links].sort()[0]
-    const sampled = run(JSON.stringify({ programs: tree.links.size, moved: [], keys: {} }), {
-      SCOPE: JSON.stringify({ ...scope, sample: "true" }),
-    })
     const extra = Math.ceil(tree.links.size / 10)
     if (!sampled.summary.includes(`${extra} more run as the sample a change to tests/suite/link.js takes`)) {
       wrong.push(`with a sample the summary says ${sampled.summary}`)
@@ -319,65 +358,37 @@ export const commandFailures = (ciScope, script, tree) => {
     if (!sampled.summary.includes(left)) {
       wrong.push(`with a sample the summary says ${sampled.summary}, not ${left}`)
     }
-    if (!fs.readFileSync(path.join(dir, "links-1.txt"), "utf8").split("\n").includes(least)) {
+    if (!sampled.list.split("\n").includes(least)) {
       wrong.push(`${least} is not dealt as part of the sample`)
     }
-    // One of the sample that moved is counted with what moved, not again.
-    const both = run(JSON.stringify({ programs: 9, moved: because("output", least), keys: {} }), {
-      SCOPE: JSON.stringify({ ...scope, sample: "true" }),
-    })
     for (const said of ["1 for the test shards to run", `${extra - 1} more run as the sample`]) {
       if (!both.summary.includes(said)) {
         wrong.push(`with a program of the sample moved the summary says ${both.summary}, not ${said}`)
       }
     }
     // What `scope` writes for the job to read: whether there is a sample, and its plan.
-    for (const [file, sample] of [
+    const writes = [
       ["tests/suite/link.js", true],
       ["std/json.ts", false],
-    ]) {
-      const changed = path.join(dir, "files.txt")
-      const output = path.join(dir, "scope")
-      fs.writeFileSync(changed, file)
-      fs.rmSync(output, { force: true })
-      spawnSync(process.execPath, [script, "--files", changed], {
-        env: {
-          ...process.env,
-          GITHUB_EVENT_NAME: "pull_request",
-          GITHUB_HEAD_REF: "",
-          NISH_CI_SCOPE: "",
-          PR_LABELS: "[]",
-          GITHUB_STEP_SUMMARY: "",
-          GITHUB_OUTPUT: output,
-        },
-        timeout: 60_000,
-      })
-      const written = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n") : []
+    ]
+    const wrote = await pool(writes, defaultJobs(), ([file]) => scopeLines(script, file, top))
+    for (const [i, [file, sample]] of writes.entries()) {
       const { suite, lanes } = ciScope.decide({ event: "pull_request", files: [{ path: file }], tree })
       const { plan } = ciScope.planTests(suite, lanes, tree)
       for (const line of ["compare=true", `sample=${sample}`, `plan=${JSON.stringify(plan)}`]) {
-        if (!written.includes(line)) {
+        if (!wrote[i].includes(line)) {
           wrong.push(`a change to ${file} does not write ${line.slice(0, 300)}`)
         }
       }
     }
-    // No plan at all, so the job is red and no shard starts.
-    for (const [name, text, env] of [
-      ["a list that is no JSON", "{", undefined],
-      [
-        "a list that names no program",
-        JSON.stringify({ programs: 1, moved: because("output", "pear") }),
-        undefined,
-      ],
-      ["no outputs of scope", JSON.stringify({ programs: 1, moved: [] }), {}],
-    ]) {
-      const bad = run(text, env)
-      if (bad.status === 0 || bad.output !== "") {
-        wrong.push(`${name}: it exits ${bad.status} and outputs ${JSON.stringify(bad.output)}`)
+    for (const [i, [name]] of unreadable.entries()) {
+      const { status, output } = refused[i]
+      if (status === 0 || output !== "") {
+        wrong.push(`${name}: it exits ${status} and outputs ${JSON.stringify(output)}`)
       }
     }
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(top, { recursive: true, force: true })
   }
   return wrong
 }
@@ -405,72 +416,58 @@ const UNKEYED = [
  * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the repository
  * @returns {string[]} one line per failure
  */
-export const unkeyedFailures = (ciScope, script, tree) => {
+export const unkeyedFailures = async (ciScope, script, tree) => {
   const wrong = []
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-unkeyed-"))
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), "nish-unkeyed-"))
   const names = [...tree.links]
-  const command = (args, env = {}) => {
-    const output = path.join(dir, "output")
-    fs.rmSync(output, { force: true })
-    spawnSync(process.execPath, [script, ...args], {
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: "pull_request",
-        GITHUB_HEAD_REF: "",
-        NISH_CI_SCOPE: "",
-        PR_LABELS: "[]",
-        GITHUB_STEP_SUMMARY: "",
-        GITHUB_OUTPUT: output,
-        ...env,
-      },
-      timeout: 60_000,
-    })
-    const lines = fs.existsSync(output) ? fs.readFileSync(output, "utf8").split("\n").filter(Boolean) : []
-    return Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
-  }
   /** The programs dealt when every one is without a key, under what `scope` wrote. */
-  const dealt = (scope) => {
+  const dealt = async (scope) => {
+    const dir = fs.mkdtempSync(path.join(top, "moved-"))
     const compared = path.join(dir, "compared.json")
     fs.writeFileSync(compared, JSON.stringify({ programs: names.length, moved: because("no key", ...names) }))
-    const plan = JSON.parse(command(["--moved", compared], { SCOPE: JSON.stringify(scope) }).plan ?? "{}")
-    return Object.keys(plan)
+    const outputs = named(
+      await outputLines(script, ["--moved", compared], top, { SCOPE: JSON.stringify(scope) })
+    )
+    return Object.keys(JSON.parse(outputs.plan ?? "{}"))
       .map((key) => path.join(dir, `links-${key.slice(1)}.txt`))
       .filter((file) => fs.existsSync(file))
       .flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter(Boolean))
       .sort()
   }
+  const checkUnkeyed = async ([file, every]) => {
+    const { suite } = ciScope.decide({ event: "pull_request", files: asFiles([file]), tree })
+    if (suite.everything !== null || suite.links.length === names.length) {
+      wrong.push(`${file} selects every program by itself, so it shows nothing`)
+    }
+    const scope = named(await scopeLines(script, file, top))
+    if (scope.compare !== "true" || scope.shards === "[]") {
+      wrong.push(`${file}: compare is ${scope.compare}, shards ${scope.shards}`)
+      return
+    }
+    const got = await dealt(scope)
+    const want = [...(every ? names : suite.links)].sort()
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      wrong.push(`${file}: ${got.length} programs with no key run, not ${want.length}`)
+    }
+    // An output ci.yml did not hand on is no answer, so they all run.
+    const { unkeyed: _, ...without } = scope
+    if (!every && (await dealt(without)).length !== names.length) {
+      wrong.push(`${file}, with no output unkeyed: not every program with no key runs`)
+    }
+  }
+  const checkCopied = async (file) => {
+    const { compare, unkeyed, shards } = named(await scopeLines(script, file, top))
+    const machines = ciScope.COPIED[file].readers.some((key) => !ciScope.QUICK.includes(key)) ? 1 : 0
+    if (compare !== "false" || unkeyed !== "false" || JSON.parse(shards).length !== machines) {
+      wrong.push(`${file} alone: compare is ${compare}, unkeyed ${unkeyed}, shards ${shards}`)
+    }
+  }
   try {
-    for (const [file, every] of UNKEYED) {
-      const { suite } = ciScope.decide({ event: "pull_request", files: asFiles([file]), tree })
-      if (suite.everything !== null || suite.links.length === names.length) {
-        wrong.push(`${file} selects every program by itself, so it shows nothing`)
-      }
-      const changed = path.join(dir, "files.txt")
-      fs.writeFileSync(changed, file)
-      const scope = command(["--files", changed])
-      if (scope.compare !== "true" || scope.shards === "[]") {
-        wrong.push(`${file}: compare is ${scope.compare}, shards ${scope.shards}`)
-        continue
-      }
-      const got = dealt(scope)
-      const want = [...(every ? names : suite.links)].sort()
-      if (JSON.stringify(got) !== JSON.stringify(want)) {
-        wrong.push(`${file}: ${got.length} programs with no key run, not ${want.length}`)
-      }
-      // An output ci.yml did not hand on is no answer, so they all run.
-      const { unkeyed: _, ...without } = scope
-      if (!every && dealt(without).length !== names.length) {
-        wrong.push(`${file}, with no output unkeyed: not every program with no key runs`)
-      }
-    }
-    for (const file of Object.keys(ciScope.COPIED)) {
-      const changed = path.join(dir, "files.txt")
-      fs.writeFileSync(changed, file)
-      const { compare, unkeyed, shards } = command(["--files", changed])
-      if (compare !== "false" || unkeyed !== "false" || shards !== "[]") {
-        wrong.push(`${file} alone: compare is ${compare}, unkeyed ${unkeyed}, shards ${shards}`)
-      }
-    }
+    const cases = [
+      ...UNKEYED.map((row) => () => checkUnkeyed(row)),
+      ...Object.keys(ciScope.COPIED).map((file) => () => checkCopied(file)),
+    ]
+    await pool(cases, defaultJobs(), (test) => test())
     for (const [name, change, want] of [
       [
         "a copied document beside a source",
@@ -491,7 +488,7 @@ export const unkeyedFailures = (ciScope, script, tree) => {
       }
     }
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(top, { recursive: true, force: true })
   }
   return wrong
 }

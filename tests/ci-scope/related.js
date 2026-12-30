@@ -546,25 +546,40 @@ export const tableFailures = ({ decide, planTests }) =>
   })
 
 /**
- * What is wrong with the documents the script calls copied and unread: each
- * has to be in the tree, with the sections whose row has its directory's glob
- * and no other, and no row may reach it by anything closer.
+ * What is wrong with the documents the script calls copied: each has to be in
+ * the tree, with every section whose row reaches it, by its directory's glob or
+ * by anything closer, in one of its two lists. One listed as a copier reaches
+ * it by the glob alone, and an edit runs the readers and nothing else.
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {ReturnType<typeof import("../../scripts/ci-scope.mjs").readTree>} tree the checkout
  * @returns {string[]} one line per failure
  */
-export const copiedFailures = ({ COPIED, matches }, tree) =>
-  Object.entries(COPIED).flatMap(([file, { glob, sections }]) => {
+export const copiedFailures = ({ COPIED, decide, matches }, tree) =>
+  Object.entries(COPIED).flatMap(([file, { glob, sections, readers }]) => {
     const rows = Object.entries({ startup: tree.startup, ...tree.rows })
     const through = rows.flatMap(([key, row]) =>
-      (row.files ?? []).filter((g) => matches(file, [g])).map((g) => `${key} by ${g}`)
+      (row.files ?? []).filter((g) => matches(file, [g])).map((g) => [key, `${key} by ${g}`])
     )
+    const ways = through.map(([, way]) => way)
     const want = sections.map((key) => `${key} by ${glob}`)
+    const reaching = through.map(([key]) => key)
+    const { suite } = decide({ event: "pull_request", files: asFiles([file]), jobs: [], tree })
+    const ran = [...suite.sections, ...suite.links, ...suite.cases].sort().join()
     return [
       ...(tree.files.has(file) ? [] : [`${file} is not in the tree`]),
-      ...through.filter((t) => !want.includes(t)).map((t) => `${file} is read: ${t}`),
-      ...want.filter((t) => !through.includes(t)).map((t) => `${file} has no such reader now: ${t}`),
+      ...through
+        .filter(([key, way]) => !want.includes(way) && !readers.includes(key))
+        .map(([, way]) => `${file} is read: ${way}`),
+      ...want.filter((way) => !ways.includes(way)).map((way) => `${file} has no such copier now: ${way}`),
+      ...readers
+        .filter((key) => !reaching.includes(key) || sections.includes(key))
+        .map((key) => `${file} has no such reader now: ${key}`),
+      ...(suite.everything === null && ran === [...readers].sort().join()
+        ? []
+        : [
+            `${file} alone runs ${suite.everything ?? (ran || "nothing")}, want ${readers.join() || "nothing"}`,
+          ]),
     ]
   })
 
