@@ -25,6 +25,9 @@ export const useOther = (i: i32): i32 => {
 /** Reads only a length, which is in the header. */
 export const sizeOf = (): i32 => alone.length
 
+/** Only reads, at an index that needs no check, so its touch is its one effect. */
+export const first = (): i32 => alone[0]
+
 /** Named in a branch alone. */
 export const branch = (yes: boolean, i: i32): i32 => {
   if (yes) {

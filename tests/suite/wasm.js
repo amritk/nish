@@ -1602,16 +1602,22 @@ export const wasiLinksSections = async () => {
           const ll = fs.readFileSync(at("2", path.join("lazy", "lazy.ll")), "utf8")
           const plain = fs.readFileSync(at("1", path.join("lazy", "lazy.ll")), "utf8")
           const body = (name) => new RegExp(`^define [^\\n]*@${name}\\([^]*?^}`, "m").exec(ll)?.[0] ?? ""
+          // The attributes stand behind a `#N`, not on the `define` line.
+          const attributesOf = (name) => {
+            const group = / (#\d+) \{$/.exec(body(name).split("\n")[0])?.[1]
+            return ll.split("\n").find((l) => l.startsWith(`attributes ${group} =`)) ?? ""
+          }
           check(
             "wasm-memories crossings: a storage over 4 KiB has a hull and a smaller one has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
             ll.includes("; nish.mirror nish_storage_0_alone.data 12000 nish_storage_0_alone.hull\n") &&
               ll.includes("; nish.mirror nish_storage_0_small.data 32\n") &&
               body("loop").split("call void @nish.touch.nish_storage_0_alone()").length === 2 &&
-              !/readonly|readnone/.test(body("branch").split("\n")[0]) &&
+              attributesOf("first").includes("nounwind willreturn") &&
+              !/readonly|readnone/.test(attributesOf("first")) &&
               body("sizeOf") !== "" &&
               !body("sizeOf").includes("nish.touch") &&
               !/nish[._]touch|\.hull/.test(plain),
-            [body("loop"), body("branch"), body("sizeOf")].join("\n")
+            [body("loop"), body("first"), attributesOf("first"), body("sizeOf")].join("\n")
           )
           // Only gfx's own pass arrays are touched by element. The same name in a
           // user's program is any other storage, touched whole.
