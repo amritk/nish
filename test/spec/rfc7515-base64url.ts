@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 6e56e76d5059abd24cbe7ab2eafa59fd141a925a9901e0b77ec0b270e5580c65
+// vector-contract-sha256: 9be7fa7061c68316fc94c7a55275a308a0b4153203aaf84bc6ccadf320b10a86
 
 import { Suite } from "nish/testing";
 import { base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
@@ -1230,7 +1230,7 @@ const clause_P_LENGTH_1 = (t: Suite): boolean => {
 };
 
 /**
- * a printable character outside the alphabet is refused in each place of a group and of a two-character ending
+ * a printable character outside the alphabet is refused in each place of a group and of a short ending
  *
  * R-RESTRICTION — RFC 7515 §5.2, DEFINITION:
  *   Base64url-decode the encoded representation of the JWS Protected Header,
@@ -2026,16 +2026,16 @@ const clause_P_OTHER = (t: Suite): boolean => {
     const v_a: string = charAtStr(v_t, 0);
     const v_b: string = charAtStr(v_t, 1);
     const v_c: string = charAtStr(v_t, 2);
-    const holds: boolean = (isNullBytes(base64urlDecode(`${v_g}${`${v_x}${v_t}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_x}${`${v_b}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_b}${`${v_x}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_t}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"A"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${v_x}`}`)));
+    const holds: boolean = (isNullBytes(base64urlDecode(`${v_g}${`${v_x}${v_t}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_x}${`${v_b}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_b}${`${v_x}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_t}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"A"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"AA"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${`${v_x}${"A"}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"AA"}${v_x}`}`)));
     if (!holds) {
-      return t.fail("[P-OTHER] a printable character outside the alphabet is refused in each place of a group and of a two-character ending (R-RESTRICTION, R-REFUSE-CHAR)", `sample ${i + 1} of 256 (len(x) = ${toI32(v_x.length)}, len(g) = ${toI32(v_g.length)}, len(t) = ${toI32(v_t.length)}): the assertion is false`);
+      return t.fail("[P-OTHER] a printable character outside the alphabet is refused in each place of a group and of a short ending (R-RESTRICTION, R-REFUSE-CHAR)", `sample ${i + 1} of 256 (len(x) = ${toI32(v_x.length)}, len(g) = ${toI32(v_g.length)}, len(t) = ${toI32(v_t.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-OTHER] a printable character outside the alphabet is refused in each place of a group and of a two-character ending (R-RESTRICTION, R-REFUSE-CHAR) — 256 samples");
+  return t.pass("[P-OTHER] a printable character outside the alphabet is refused in each place of a group and of a short ending (R-RESTRICTION, R-REFUSE-CHAR) — 256 samples");
 };
 
 /**
- * a control character is refused in each place of a group and of a two-character ending
+ * a control character is refused in each place of a group and of a short ending
  *
  * R-RESTRICTION — RFC 7515 §5.2, DEFINITION:
  *   Base64url-decode the encoded representation of the JWS Protected Header,
@@ -2576,16 +2576,16 @@ const clause_P_CONTROL = (t: Suite): boolean => {
     const v_a: string = charAtStr(v_t, 0);
     const v_b: string = charAtStr(v_t, 1);
     const v_c: string = charAtStr(v_t, 2);
-    const holds: boolean = (isNullBytes(base64urlDecode(`${v_g}${`${v_x}${v_t}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_x}${`${v_b}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_b}${`${v_x}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_t}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"A"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${v_x}`}`)));
+    const holds: boolean = (isNullBytes(base64urlDecode(`${v_g}${`${v_x}${v_t}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_x}${`${v_b}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_a}${`${v_b}${`${v_x}${v_c}`}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_t}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"A"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${v_x}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${v_x}${"AA"}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"A"}${`${v_x}${"A"}`}`}`)) && isNullBytes(base64urlDecode(`${v_g}${`${"AA"}${v_x}`}`)));
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-CONTROL] a control character is refused in each place of a group and of a two-character ending (R-RESTRICTION, R-REFUSE-CHAR)", `sample ${i + 1} of 256 (i = ${v_i}, len(g) = ${toI32(v_g.length)}, len(t) = ${toI32(v_t.length)}): ${why}`);
+      return t.fail("[P-CONTROL] a control character is refused in each place of a group and of a short ending (R-RESTRICTION, R-REFUSE-CHAR)", `sample ${i + 1} of 256 (i = ${v_i}, len(g) = ${toI32(v_g.length)}, len(t) = ${toI32(v_t.length)}): ${why}`);
     }
   }
-  return t.pass("[P-CONTROL] a control character is refused in each place of a group and of a two-character ending (R-RESTRICTION, R-REFUSE-CHAR) — 256 samples");
+  return t.pass("[P-CONTROL] a control character is refused in each place of a group and of a short ending (R-RESTRICTION, R-REFUSE-CHAR) — 256 samples");
 };
 
 /**

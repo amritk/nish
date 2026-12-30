@@ -135,12 +135,12 @@ where t.length % 4 === 1
 ~~~
 
 P-OTHER and P-CONTROL put one character in each place of a full group and in
-each place of a two-character ending. No other character of their texts sets a
-pad bit, and no text has a length of 1 mod 4, so the one character is what is
-refused. P-CONTROL draws U+007F as i = 0 and U+0000 to U+001F as 1 to 32.
+each place of an ending of two and of three characters. No other character of
+their texts sets a pad bit, and no text has a length of 1 mod 4, so the one
+character is what is refused. P-CONTROL draws U+007F as i = 0 and U+0000 to U+001F as 1 to 32.
 
 ~~~ ts-property
-// P-OTHER covers R-RESTRICTION, R-REFUSE-CHAR — a printable character outside the alphabet is refused in each place of a group and of a two-character ending
+// P-OTHER covers R-RESTRICTION, R-REFUSE-CHAR — a printable character outside the alphabet is refused in each place of a group and of a short ending
 // samples: 256
 forall (
   x: string /* 1..1 " !\"#$%&'()*+,./:;<=>?@[\\]^`{|}~" */,
@@ -150,12 +150,12 @@ forall (
   const a = t.charAt(0);
   const b = t.charAt(1);
   const c = t.charAt(2);
-  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null;
+  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null && base64urlDecode(g + (x + "AA")) === null && base64urlDecode(g + ("A" + (x + "A"))) === null && base64urlDecode(g + ("AA" + x)) === null;
 }
 ~~~
 
 ~~~ ts-property
-// P-CONTROL covers R-RESTRICTION, R-REFUSE-CHAR — a control character is refused in each place of a group and of a two-character ending
+// P-CONTROL covers R-RESTRICTION, R-REFUSE-CHAR — a control character is refused in each place of a group and of a short ending
 // samples: 256
 forall (
   i: i32 /* 0..32 */,
@@ -166,7 +166,7 @@ forall (
   const a = t.charAt(0);
   const b = t.charAt(1);
   const c = t.charAt(2);
-  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null;
+  return base64urlDecode(g + (x + t)) === null && base64urlDecode(g + (a + (x + (b + c)))) === null && base64urlDecode(g + (a + (b + (x + c)))) === null && base64urlDecode(g + (t + x)) === null && base64urlDecode(g + (x + "A")) === null && base64urlDecode(g + ("A" + x)) === null && base64urlDecode(g + (x + "AA")) === null && base64urlDecode(g + ("A" + (x + "A"))) === null && base64urlDecode(g + ("AA" + x)) === null;
 }
 ~~~
 
