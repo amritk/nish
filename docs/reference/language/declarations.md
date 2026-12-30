@@ -6130,14 +6130,14 @@ passed to, the field or variable it is assigned to, or the field of an
 enclosing literal; otherwise
 `Object literal needs a contextual class or interface type`
 (`tests/cases/reject_cls_literal_no_context`, `cls_interface_literal`,
-`cls_nested`). That context reaches a *nested* object literal and a `null`,
-and stops there: a numeric literal written for a field keeps the mode's
-default type (see "Numeric literals"), and `[]` has no element type at all
-in this position — `{ xs: [] }` is `Empty array literal needs a type
-annotation` and wants a named array instead
-(`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
+`cls_nested`). That context reaches every property value: a nested object
+literal, a `null`, a numeric literal, which takes the field's type (see
+"Numeric literals"), and an array literal, so `{ xs: [] }` fills an `i32[]`
+field (`tests/cases/object_field_literal`). `[]` for a field that is not an
+array is `Empty array literal needs a type annotation`
+(`reject_struct_field_empty_array`). A value of the wrong type
 is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-(`reject_struct_field_f64`).
+(`reject_struct_field_type`).
 
 An **optional class field with a default**, `unit?: string = "day"`,
 may be left out of an object literal, which then stores the default; a

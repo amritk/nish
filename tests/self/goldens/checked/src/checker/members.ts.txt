@@ -5078,15 +5078,6 @@ function checkNew(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkNew
   local -3:9 ctor: FunctionSig | null (const)
   callee -1:5 checkMethodArguments -> @checkMethodArguments
   callee +2:5 CheckContext.error -> @CheckContext.error
-function takesDeclaredContext(value: Node): boolean -> @takesDeclaredContext
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index takesDeclaredContext
-  pointer value: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:12 takesDeclaredContext -> @takesDeclaredContext
-  callee +3:12 takesDeclaredContext -> @takesDeclaredContext
-  callee +3:55 takesDeclaredContext -> @takesDeclaredContext
-  callee +6:12 takesDeclaredContext -> @takesDeclaredContext
 function hasMethods(info: StructInfo): boolean -> @hasMethods
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=224 writesThrough=false captured=false
@@ -5244,7 +5235,7 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: want
-  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.plainTypeName TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct localTypeName namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
+  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isStruct TypeTable.plainTypeName TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct localTypeName namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 localTypeName#0 CheckContext.errorType#0 interfaceLiteralMessage#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=hasSpread#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkSpreadSource#3 CheckContext.error#1 recordSpreadCopies#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSpreadSource#4 checkExpression#2
@@ -5296,23 +5287,20 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   local +88:16 name: string (const)
   callee +94:7 CheckContext.error -> @CheckContext.error
   local +99:11 value: Node (const)
-  local +103:11 context: i32 (const)
-  callee +103:21 takesDeclaredContext -> @takesDeclaredContext
-  callee +103:52 TypeTable.isEntered -> @TypeTable.isEntered
-  local +104:11 got: i32 (const)
-  callee +104:17 checkExpression -> @checkExpression
-  callee +105:29 TypeTable.assignable -> @TypeTable.assignable
-  local +106:13 spelled: string (const)
-  callee +106:23 TypeTable.typeName -> @TypeTable.typeName
-  callee +107:7 CheckContext.error -> @CheckContext.error
-  callee +109:40 TypeTable.typeName -> @TypeTable.typeName
-  callee +109:115 TypeTable.typeName -> @TypeTable.typeName
-  local +116:14 field: FieldInfo (const)
-  callee +120:29 namedIn -> @namedIn
-  callee +120:59 namedIn -> @namedIn
-  callee +121:7 CheckContext.error -> @CheckContext.error
-  callee +123:33 TypeTable.typeName -> @TypeTable.typeName
-  callee +128:3 recordSpreadCopies -> @recordSpreadCopies
+  local +103:11 got: i32 (const)
+  callee +103:17 checkExpression -> @checkExpression
+  callee +104:29 TypeTable.assignable -> @TypeTable.assignable
+  local +105:13 spelled: string (const)
+  callee +105:23 TypeTable.typeName -> @TypeTable.typeName
+  callee +106:7 CheckContext.error -> @CheckContext.error
+  callee +108:40 TypeTable.typeName -> @TypeTable.typeName
+  callee +108:115 TypeTable.typeName -> @TypeTable.typeName
+  local +115:14 field: FieldInfo (const)
+  callee +119:29 namedIn -> @namedIn
+  callee +119:59 namedIn -> @namedIn
+  callee +120:7 CheckContext.error -> @CheckContext.error
+  callee +122:33 TypeTable.typeName -> @TypeTable.typeName
+  callee +127:3 recordSpreadCopies -> @recordSpreadCopies
 function checkMemberAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkMemberAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

@@ -516,12 +516,14 @@ takes that type (`src/checker/expressions.ts`, `checkNumericLiteral`;
 | other operand of a binary operator with a known type | `x * 2`, `2 * x`, `x < 5`, `x = 5` | the other operand's type |
 | other operand of a binary operator whose type is `f64` or `f32`, whatever its shape | `6.28 * this.rng.f64()`, `500 + 9000 * u` with `u: f64` | `f64` / `f32` |
 | operand of `+ - * / %` whose other operand gives none, inside a context in this table that wants `f64` or `f32` | `const f: f64 = 0.1 + 0.2` | `f64` / `f32` (`tests/cases/f64_literal_float_sibling`) |
-| `Math.min` / `Math.max` | `Math.max(x, 0)` | the other operand's type |
+| `Math.min` / `Math.max`, on either side | `Math.max(x, 0)`, `Math.max(0, x)` | the other operand's type (`tests/cases/math_minmax_literal_first`) |
 | f64-only `Math.*`, `toF64` | `Math.sqrt(2)`, `toF64(3)` | `f64` |
 | `toF32` | `toF32(2.75)` | `f32` |
 | `process.exit` | `process.exit(1)` in f64 mode | `i32` |
 | `Number` | `Number(2.5)` in i32 mode | `f64` |
-| element of an array literal whose own context is a `T[]` | `const bytes: u8[] = [0, 255]` | `u8` |
+| element of an array literal whose own context is a `T[]` or a `T[] \| null` | `const bytes: u8[] = [0, 255]` | `u8` (`tests/cases/array_literal_nullable`) |
+| an object literal's property value | `const p: Pixel = { b: 255 }` | the field's type (`tests/cases/object_field_literal`) |
+| argument to `push`, `indexOf`, `includes` or `fill`, through any receiver | `this.marks.push(1)` | the element type (`tests/cases/array_method_literal_field`) |
 | a class field's literal initializer | `b: u8 = 255` | `u8` |
 | argument to a constructor | `new Pixel(255, 0, 0)` | the parameter's type |
 | argument to a method, a `Map`'s `get` or a walk | `p.set(0.25)` with `v: f64`, `m.get(5)` on a `Map<i64, V>` | the parameter's type (`tests/cases/method_arg_literal`) |
@@ -536,11 +538,7 @@ one of the shapes "known type" names below, or have a float type, so `-1 * (cp >
 refused for the same reason `0xc0 | (cp >> 6)` is
 (`tests/cases/reject_neg_literal_unpeekable`). **The table is the whole list**, so a
 position that is not on it leaves the literal at the mode's default however
-obvious the intended type looks: an object literal's property value is not on
-it, so `const p: Pixel = { b: 255 }` is `` Field `b` of `Pixel` expects a value
-of type u8, got i32 `` and has to be written `toU8(255)`
-(`tests/cases/reject_struct_field_u8`, and `reject_struct_field_f64` for the
-same position in f64 mode); nor is a `Result` payload, so `Ok(3)` for a
+obvious the intended type looks: a `Result` payload is not on it, so `Ok(3)` for a
 `Result<i32, string>` is refused in f64 mode
 (`tests/cases/reject_res_ok_f64`), as `unwrapOr`'s fallback is
 (`reject_res_unwrap_or_f64`). A method's argument *is* on it, as a function's
@@ -550,8 +548,18 @@ literal that does not fit the parameter is refused with the words a function's
 call gives, `` Non-integer literal `1.5` where i32 is expected ``
 (`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
 (`reject_method_arg_u8_range`).
-`xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` are on the list only through
-a receiver that is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
+So is a literal that does not fit the field it fills: `{ b: 256 }` for a `u8`
+field is `` Literal `256` does not fit in u8 ``
+(`tests/cases/reject_struct_field_u8`), and `{ code: 2.5 }` for an `i32` one is
+`` Non-integer literal `2.5` where i32 is expected ``
+(`reject_struct_field_fraction`, and `reject_struct_field_f64` in f64 mode); the
+same words refuse `b.xs.push(0.5)` on an `i32[]` (`reject_push_field_literal`),
+`Math.max(0.5, n)` with `n: i32` (`reject_math_max_literal_first`) and `[1, 0.5]`
+where an `i32[] | null` is expected (`reject_array_literal_nullable`).
+`Math.min` and `Math.max` read arithmetic on literals alone, as `1 + 0.5`, as a
+literal, so it takes an `f64` or `f32` operand's type from either side. A ternary
+of literals takes the type only as the second operand: `Math.max(c ? 0 : 1, x)`
+with `x: f64` is refused, and `Math.max(x, c ? 0 : 1)` compiles. "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
 `toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
@@ -7795,14 +7803,14 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   enclosing literal; otherwise
   `Object literal needs a contextual class or interface type`
   (`tests/cases/reject_cls_literal_no_context`, `cls_interface_literal`,
-  `cls_nested`). That context reaches a *nested* object literal and a `null`,
-  and stops there: a numeric literal written for a field keeps the mode's
-  default type (see "Numeric literals"), and `[]` has no element type at all
-  in this position — `{ xs: [] }` is `Empty array literal needs a type
-  annotation` and wants a named array instead
-  (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
+  `cls_nested`). That context reaches every property value: a nested object
+  literal, a `null`, a numeric literal, which takes the field's type (see
+  "Numeric literals"), and an array literal, so `{ xs: [] }` fills an `i32[]`
+  field (`tests/cases/object_field_literal`). `[]` for a field that is not an
+  array is `Empty array literal needs a type annotation`
+  (`reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-  (`reject_struct_field_f64`).
+  (`reject_struct_field_type`).
 - An **optional class field with a default**, `unit?: string = "day"`,
   may be left out of an object literal, which then stores the default; a
   field set by name or copied by a spread keeps the value it was given
@@ -11942,7 +11950,7 @@ floats they give JavaScript's answer for a NaN and for `-0`.
   wasm build keeps `llvm.minimum/maximum.<f32|f64>`, which are wasm's
   `f64.min`/`f64.max`, so no libm is linked for them.
 - *Tests:* `math_i32`, `math_intrinsics`, `math_minmax_float`,
-  `math_minmax_nan`; `reject_math_min_arity`
+  `math_minmax_nan`, `math_minmax_literal_first`; `reject_math_min_arity`
   (`` `Math.min` expects exactly 2 arguments, got 1 ``).
 
 **`Math.clz32`, `Math.ctz32`, `Math.popcount32`** answer an `integer<0, 32>`
@@ -23033,7 +23041,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_cf_compound_widths`)
 - **object literal field of the wrong type**:
   `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-  (`reject_struct_field_f64`, `reject_struct_field_u8`)
+  (`reject_struct_field_type`)
 - **a dotted call that is not a builtin**:
   `` Unknown builtin `foo.bar` (supported: console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, ...) ``
   — the callee is named, not its receiver, whether the receiver is a namespace

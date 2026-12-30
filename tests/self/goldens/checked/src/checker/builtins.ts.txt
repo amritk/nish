@@ -4384,6 +4384,7 @@ import DATE_UTC_LOCAL from "../features/compat/date" -> const DATE_UTC_LOCAL
 import CheckContext from "./context" -> struct CheckContext
 import fitArguments from "./declarations" -> function @fitArguments
 import checkExpression from "./expressions" -> function @checkExpression
+import literalArithmetic from "./expressions" -> function @literalArithmetic
 import literalOperand from "./expressions" -> function @literalOperand
 import internalErrorFor from "../support/ice" -> function @internalErrorFor
 import bitCountTop from "./members" -> function @bitCountTop
@@ -4874,7 +4875,7 @@ function checkMath(ctx: CheckContext, call: Node, args: Node, name: string, memb
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: member name
-  calls: CheckContext.error CheckContext.errorType CheckContext.numberType StringMap.get TypeTable.baseOf TypeTable.rangedOf TypeTable.typeName bitCountTop checkBuiltinArity checkExpression checkImulOperand internalErrorFor isF64Binary isF64Unary isNumeric nish_exit nish_panic_index nish_str_concat nish_str_eq requireF64 unknownBuiltin
+  calls: CheckContext.error CheckContext.errorType CheckContext.numberType StringMap.get TypeTable.baseOf TypeTable.rangedOf TypeTable.typeName bitCountTop checkBuiltinArity checkExpression checkImulOperand internalErrorFor isF64Binary isF64Unary isNumeric literalArithmetic nish_exit nish_panic_index nish_str_concat nish_str_eq requireF64 unknownBuiltin
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 requireF64#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkImulOperand#0 checkImulOperand#0 checkBuiltinArity#0 unknownBuiltin#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 CheckContext.errorType#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3
@@ -4906,35 +4907,42 @@ function checkMath(ctx: CheckContext, call: Node, args: Node, name: string, memb
   callee +28:85 TypeTable.typeName -> @TypeTable.typeName
   callee +31:40 TypeTable.baseOf -> @TypeTable.baseOf
   callee +34:10 checkBuiltinArity -> @checkBuiltinArity
-  local +37:11 a: i32 (const)
-  callee +37:15 checkExpression -> @checkExpression
-  local +38:11 b: i32 (const)
-  callee +38:15 checkExpression -> @checkExpression
-  callee +42:10 isNumeric -> @isNumeric
-  local +43:13 x: string (const)
-  callee +43:17 TypeTable.typeName -> @TypeTable.typeName
-  callee +44:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +46:85 TypeTable.typeName -> @TypeTable.typeName
-  local +61:9 top: i32 (const)
-  callee +61:15 bitCountTop -> @bitCountTop
-  local +63:11 answer: i32 (const)
-  callee +63:20 TypeTable.rangedOf -> @TypeTable.rangedOf
-  callee +64:10 checkBuiltinArity -> @checkBuiltinArity
-  local +67:11 wide: boolean (const)
-  local +68:11 got: i32 (const)
-  callee +68:17 checkExpression -> @checkExpression
-  local +69:11 base: i32 (const)
-  callee +69:46 TypeTable.baseOf -> @TypeTable.baseOf
-  local +70:11 fits: boolean (const)
-  local +72:13 want: string (const)
-  local +73:13 convert: string (const)
-  callee +74:7 CheckContext.error -> @CheckContext.error
-  callee +76:45 TypeTable.typeName -> @TypeTable.typeName
-  callee +85:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +86:7 checkImulOperand -> @checkImulOperand
-  callee +87:7 checkImulOperand -> @checkImulOperand
-  callee +92:5 checkBuiltinArity -> @checkBuiltinArity
-  callee +95:10 unknownBuiltin -> @unknownBuiltin
+  local +40:11 first: Node (const)
+  local +40:19 second: Node (const)
+  local +41:11 swap: boolean (const)
+  callee +41:18 literalArithmetic -> @literalArithmetic
+  callee +41:47 literalArithmetic -> @literalArithmetic
+  local +42:11 known: i32 (const)
+  callee +42:19 checkExpression -> @checkExpression
+  local +43:11 other: i32 (const)
+  callee +43:19 checkExpression -> @checkExpression
+  local +44:11 a: i32 (const)
+  local +45:11 b: i32 (const)
+  callee +49:10 isNumeric -> @isNumeric
+  local +50:13 x: string (const)
+  callee +50:17 TypeTable.typeName -> @TypeTable.typeName
+  callee +51:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +53:85 TypeTable.typeName -> @TypeTable.typeName
+  local +68:9 top: i32 (const)
+  callee +68:15 bitCountTop -> @bitCountTop
+  local +70:11 answer: i32 (const)
+  callee +70:20 TypeTable.rangedOf -> @TypeTable.rangedOf
+  callee +71:10 checkBuiltinArity -> @checkBuiltinArity
+  local +74:11 wide: boolean (const)
+  local +75:11 got: i32 (const)
+  callee +75:17 checkExpression -> @checkExpression
+  local +76:11 base: i32 (const)
+  callee +76:46 TypeTable.baseOf -> @TypeTable.baseOf
+  local +77:11 fits: boolean (const)
+  local +79:13 want: string (const)
+  local +80:13 convert: string (const)
+  callee +81:7 CheckContext.error -> @CheckContext.error
+  callee +83:45 TypeTable.typeName -> @TypeTable.typeName
+  callee +92:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +93:7 checkImulOperand -> @checkImulOperand
+  callee +94:7 checkImulOperand -> @checkImulOperand
+  callee +99:5 checkBuiltinArity -> @checkBuiltinArity
+  callee +102:10 unknownBuiltin -> @unknownBuiltin
 function requireF64(ctx: CheckContext, name: string, arg: Node, scope: Scope): void -> @requireF64
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
