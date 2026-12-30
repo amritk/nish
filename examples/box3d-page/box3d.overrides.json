@@ -1,0 +1,14 @@
+{
+  "header": "box3d.h",
+  "allow": [
+    "b3DefaultWorldDef",
+    "b3DefaultBodyDef",
+    "b3DefaultShapeDef",
+    "b3CreateWorld",
+    "b3DestroyWorld",
+    "b3World_Step",
+    "b3World_GetContactEvents",
+    "b3CreateBody",
+    "b3Body_GetPosition"
+  ]
+}

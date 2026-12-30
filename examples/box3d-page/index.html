@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- examples/box3d-page: served from build/site, which `build.mjs --page` writes. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Box3D in a page</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; background: #05060a; color: #ccd; font: 16px system-ui; }
+      canvas { width: min(100vw, 100vh, 720px); aspect-ratio: 1; }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene" width="720" height="720"></canvas>
+    <p id="problem" role="alert"></p>
+    <script type="module">
+      import { startGfx } from "./nish/page-gfx.mjs"
+      const show = (error) => {
+        document.getElementById("problem").textContent = error.advice || error.message
+      }
+      startGfx(document.getElementById("scene"), "./draw.wasm", { onError: show }).catch(show)
+    </script>
+  </body>
+</html>
