@@ -38,7 +38,8 @@ a change to `src/` adds `node tests/run.js selfhost` (the performance ratchet
 is in it, not in `performance`) and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
 fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The gate is CI**: `ci-gate`
-is green on the current head, with the summary of `quick` and of each
+is green on the current head of a pull request that is ready (a draft runs only the cheap
+jobs, and its `ci-gate` is always red), with the summary of `quick` and of each
 `test (…, shard N/9)` row read for its skip count like a local run (`AGENTS.md` →
 "Trusting a test run"). CI runs a `quick` job, then the sections and cases a changed
 file needs and the link programs whose output or link inputs moved (one with no output
@@ -231,7 +232,13 @@ attributions in commits, code or PR text.
 
 - Before starting on an issue, search open PRs for it; put `Fixes #N` in the
   first push.
-- **A PR goes up finished and you squash-merge it yourself** once CI is green
+- **A PR goes up finished, as a draft**: CI runs only `scope`, `lint` and `quick`
+  on one, and its `ci-gate` is red whatever they did. When those two are green and
+  the review has converged, make it ready with
+  `gh api -X POST repos/amritk/nish/pulls/<n>/ccr/ready_for_review`, which starts
+  the full run. If that is refused, use `ci:full`
+  ([`AGENTS.md`](AGENTS.md#open-it-as-a-draft-then-make-it-ready)).
+- **You squash-merge it yourself** once the ready run's CI is green
   on the current head, nothing conflicts, and no human requests changes or
   holds an open thread. Until then, watch it and fix what is red. A PR that
   conflicts with `main` gets no CI at all — check mergeability first.
