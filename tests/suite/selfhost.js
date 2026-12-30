@@ -10,7 +10,7 @@ import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { resolveSeed, spawnSeed } from "../self/seed.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
-import { programs as corpusPrograms, extraArgs as corpusArgs } from "../self/corpus.js"
+import { programs as corpusPrograms, extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
@@ -66,7 +66,6 @@ import {
   srcModules,
   stdModuleFiles,
   stripHeader,
-  tsUnder,
   picks,
 } from "./harness.js"
 

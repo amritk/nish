@@ -9,6 +9,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import zlib from "node:zlib"
 import { createRequire } from "node:module"
+import { tsUnder } from "../self/corpus.js"
 import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
@@ -40,7 +41,6 @@ import {
   spawnNish,
   stdModuleFiles,
   stripHeader,
-  tsUnder,
   wasmHostCompile,
   wasmHostLink,
   wasmHostTools,
