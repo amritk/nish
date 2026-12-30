@@ -545,7 +545,7 @@ gave no list, no shard starts and `ci-gate` is red:
 | the harness (`SUITE_WIDE`) and what it imports, or a file read before the first section that only a text scan reads | everything |
 | `tests/run.js` with a file of sections beside it | that file's sections and `ciScope`, which fails on a section nothing calls; alone, everything |
 | `examples/`, `bench/` | the sections whose row names it, and the `examples` job for a file that job reads |
-| `std/`, a module the compiler does not import | every case, link program and example that imports it, directly or not, and the sections whose row names it |
+| `std/`, a module the compiler does not import | every case, link program and example that imports it, directly or not, and the sections whose row names it or a module of `std/` that imports it ([why](#which-modules-of-std)) |
 | `std/`, a module the compiler imports | the same, and `selfHosting` |
 | `std/`, a module the compiler adds to programs that do not import it | the same, and what `src/` selects |
 | `tests/self/`, `tests/lexer/`, `tests/parser/`, `nish-cmp`'s scripts | `selfHosting`, and the sections whose row names it |
@@ -560,6 +560,26 @@ script does the matching, so the recorder and the reader cannot disagree. The
 imports are read from the checkout on each run (`importGraph`): an import the
 script cannot parse or find makes it an importer of nothing known, and the
 whole suite runs.
+
+<a id="which-modules-of-std"></a>
+**Which modules of `std/`.** A row names the modules its section compiles, not
+`std/**`, unless the section really reads the whole directory. A change to a module
+starts each section whose row names it or a module that imports it, through others
+too, so a new import inside `std/` needs no change to a row, and a row by hand may
+name only the modules its programs import.
+
+Every run holds those rows to what it does. When a section starts, the suite sets
+the access time of each file under `std/` to 1980, and when it ends, a file with a
+later one was read (`tests/suite/std-reads.js`). A file read and not covered by the
+row fails the run, with the section, the file and what to add. A section starts to
+reach another module only when a file it already reads changes, and that change
+starts the section, so the gap is red in the pull request that makes it. On a CI
+machine whose disk keeps no access times the run fails too, rather than check
+nothing.
+
+The check sees one direction: a row that names too much is not reported. It also
+misses what a section compiles from a copy of `std/`, so a section that makes one
+keeps `std/**`.
 
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent

@@ -589,6 +589,13 @@ under the trace, or that cannot run on the recording machine, gets a row by
 hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
 marked `"traced": false`. The script's header is the table's format.
 
+A section that reads a file of `std/` its row does not cover fails the run, as
+`section reads: <key> read std/…` ([how](../docs/wp10-ci.md#which-modules-of-std)). A row
+covers a module it names and whatever that module imports from `std/`, so a row by
+hand names the modules the section's programs import. An editor or a second build that
+reads `std/` while the suite runs can cause that failure as well: run the section again
+without it.
+
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally

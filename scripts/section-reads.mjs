@@ -56,6 +56,10 @@ const EVERYTHING = 0.5
  * The rows no trace can give, each with the reason: the trace changes what a
  * check of the section answers, or the recording machine cannot run it. Such a
  * section is not run for its row. Every other key of an entry goes in the row.
+ *
+ * Of `std/`, an entry names the modules the section's programs import. What
+ * those import in turn is covered by them, and each run fails for a section
+ * that read a module its row does not cover (tests/suite/std-reads.js).
  */
 export const BY_HAND = {
   fnref: {
@@ -65,7 +69,8 @@ export const BY_HAND = {
       "package.json",
       "runtime/**",
       "scripts/build.sh",
-      "std/**",
+      "std/array.ts",
+      "std/collections.ts",
       "tests/cases/**",
       "tests/link/fnref_sidecar_emit_header/**",
       "tests/link/fnref_sidecar_emit_header_nullable/**",
@@ -119,7 +124,27 @@ export const BY_HAND = {
       "scripts/build.sh",
       "scripts/gen-pow10-table.py",
       "src/**",
-      "std/**",
+      "std/array.ts",
+      "std/async.ts",
+      "std/cli.ts",
+      "std/collections.ts",
+      "std/crypto/pki-roots-host.darwin.ts",
+      "std/date.ts",
+      "std/failure.ts",
+      "std/input.ts",
+      "std/json-constraints.ts",
+      "std/json-pointer.ts",
+      "std/map.ts",
+      "std/math.ts",
+      "std/net/http1-server.ts",
+      "std/random.ts",
+      "std/raster.ts",
+      "std/region.ts",
+      "std/sort.ts",
+      "std/synth.ts",
+      "std/term-io.ts",
+      "std/testing.ts",
+      "std/threads.ts",
       "tests/cases/**",
       "tests/differential/asan.js",
       "tests/differential/lib.js",
@@ -144,7 +169,22 @@ export const BY_HAND = {
       "scripts/build.sh",
       "scripts/fuzz.sh",
       "scripts/nish-compiler.sh",
-      "std/**",
+      "std/array.ts",
+      "std/collate.ts",
+      "std/collections.ts",
+      "std/crypto/jwt.ts",
+      "std/font/raster.ts",
+      "std/glob.ts",
+      "std/json-recover.ts",
+      "std/json-typed.ts",
+      "std/net/hpack.ts",
+      "std/net/quic-frame.ts",
+      "std/net/tls/client.ts",
+      "std/net/websocket.ts",
+      "std/png.ts",
+      "std/regex.ts",
+      "std/sort.ts",
+      "std/temporal-tzif.ts",
       "tests/fuzz/**",
       "tests/runtime-test.c",
       "tests/runtime/**",
@@ -191,7 +231,8 @@ export const BY_HAND = {
       "package.json",
       "runtime/**",
       "scripts/build.sh",
-      "std/**",
+      "std/net/tls-tcp.ts",
+      "std/testing.ts",
       "tests/link/crypto_p256/plain.ts",
       "tests/link/crypto_x25519/plain.ts",
       "tests/link/crypto_x509/hex.ts",
@@ -571,6 +612,8 @@ const runSection = (key, trace) => {
       TMPDIR: tmp,
       XDG_CACHE_HOME: path.join(scratch, "cache"),
       NISH_SKIP_REPORT: skips,
+      // The suite's own check of the rows reads std/, which would be taken for the section's reads.
+      SECTION_READS_RECORDING: "1",
     },
     maxBuffer: 2 ** 30,
   })
@@ -673,5 +716,9 @@ const main = async (named) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main(process.argv.slice(2))
+  // No top-level await, so that the suite can `require` what imports this file (tests/suite/harness.js).
+  main(process.argv.slice(2)).catch((err) => {
+    console.error(err)
+    process.exitCode = 1
+  })
 }

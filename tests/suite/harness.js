@@ -14,6 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
+import { keepsAccessTimes, perSection, readsUnder, uncovered } from "./std-reads.js"
 import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
@@ -278,6 +279,11 @@ export const linkNative = (exe, ll, options = {}) => {
  */
 let watch = null
 
+/** Which files of `std/` each section reads (tests/suite/std-reads.js), or null where nothing can tell. */
+let stdReads = null
+/** Ends the watched time of the section before: what follows is no section's work. */
+export const leaveSection = () => stdReads?.leave()
+
 let failures = 0
 let passes = 0
 /**
@@ -430,6 +436,34 @@ const checkBudget = () => {
 }
 
 /**
+ * Fails for a section that read a file of `std/` no change to which would start
+ * it: its row in `tests/section-reads.json` neither names the file nor names a
+ * module that imports it. Like the time budget, it is no section.
+ */
+const checkStdReads = () => {
+  if (stdReads === null) {
+    return
+  }
+  const reads = stdReads.reads()
+  if (process.env.STD_READS_OUT !== undefined) {
+    const lines = Object.fromEntries([...reads].map(([key, files]) => [key, [...files].sort()]))
+    fs.writeFileSync(process.env.STD_READS_OUT, `${JSON.stringify(lines, null, 2)}\n`)
+  }
+  const { sections } = JSON.parse(fs.readFileSync(path.join(root, "tests", "section-reads.json"), "utf8"))
+  // Loaded here and not imported: scripts/ci-scope.mjs runs the whole suite for a file this one imports.
+  const { stdCover } = createRequire(import.meta.url)("../../scripts/ci-scope.mjs")
+  for (const { key, missing } of uncovered(reads, sections, stdCover(root))) {
+    fail(
+      `section reads: ${key} read ${missing.join(", ")}, which its row in tests/section-reads.json does not cover`,
+      "A change to such a file would not start the section. Add it to the row: in BY_HAND of " +
+        "scripts/section-reads.mjs when the row says `traced: false`, and then, as for any other, " +
+        `\`node scripts/section-reads.mjs ${key}\`. If something else on this machine reads std/ ` +
+        "meanwhile, such as an editor, run the section again without it."
+    )
+  }
+}
+
+/**
  * The WASI sysroot the `wasi` profile links against, or undefined: wasi-sdk's,
  * or the wasi-libc package's (`WASI_SYSROOT=/usr` on Debian and Ubuntu, which
  * install it under /usr/lib/wasm32-wasi). The same places scripts/build.sh
@@ -479,6 +513,7 @@ export const IS_MACHO = process.platform === "darwin"
  */
 export const summarise = () => {
   checkBudget()
+  checkStdReads()
   const summary = [`${passes} passed`, `${failures} failed`]
   if (skipped.length > 0) {
     summary.push(`${skipped.length} skipped`)
@@ -769,6 +804,7 @@ export const picks = (key) => {
   const yes = !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
   if (yes) {
     watch?.section(key)
+    stdReads?.enter(key)
   }
   return yes
 }
@@ -1560,6 +1596,7 @@ export const dealtHere = (key) => {
   const yes = DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
   if (yes) {
     watch?.section(key)
+    stdReads?.enter(key)
   }
   return yes
 }
@@ -1912,6 +1949,7 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
+  leaveSection()
   const { steps, expect } = openSteps(watch.building(name))
   const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
@@ -2537,3 +2575,11 @@ export const runFixtureUnderNode = (entry, encoding) =>
   )
 
 watch = stopwatch(() => performance.now() / 1000)
+// A run scripts/section-reads.mjs records gives a row, and is not held to the one it replaces.
+if (process.env.SECTION_READS_RECORDING !== undefined && process.env.GITHUB_ACTIONS !== "true") {
+  stdReads = null
+} else if (keepsAccessTimes(buildDir)) {
+  stdReads = perSection(readsUnder(root, "std"))
+} else if (process.platform === "linux" && process.env.GITHUB_ACTIONS === "true") {
+  fail("section reads: this machine keeps no access times, so no row of tests/section-reads.json was checked")
+}
