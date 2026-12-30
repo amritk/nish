@@ -128,6 +128,7 @@ import {
   everyCapabilityName,
   optInCapabilities,
   targetRefusal,
+  targetRefusesBuiltins,
   targetRefusedModule,
 } from "../capabilities/capabilities"
 import {
@@ -3487,8 +3488,9 @@ export class Compilation {
   /**
    * Refuse each import, written outside the library, of what a `std/` module
    * offers that the target has nothing under: a freestanding wasm32 build when
-   * `wasm`, and otherwise one for `opts.target`, Windows or Android. The import and not a
-   * call, because nothing the import names could be used there.
+   * `wasm`, and otherwise one for `opts.target`, Windows or Android. The
+   * import and not a call, because nothing the import names could be used
+   * there.
    */
   refuseTargetlessModules(wasm: boolean): void {
     for (const unit of this.modules) {
@@ -3527,13 +3529,13 @@ export class Compilation {
    * the shortest chain that reaches it.
    */
   refuseTargetBuiltins(): void {
-    const windows = this.opts.target === WINDOWS_TRIPLE
-    if ((!windows && !isAndroidTriple(this.opts.target)) || this.modules.length === 0) {
+    const target = this.opts.target
+    if ((target !== WINDOWS_TRIPLE && !isAndroidTriple(target)) || this.modules.length === 0) {
       return
     }
     this.refuseTargetlessModules(false)
-    // Android has every builtin, so no call of one needs a chain.
-    if (!windows) {
+    // A target with every builtin needs no chain to a call of one.
+    if (!targetRefusesBuiltins(target)) {
       return
     }
     const facts = this.analyze()

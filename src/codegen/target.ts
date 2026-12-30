@@ -160,8 +160,9 @@ const hostTriple = (): string => {
  * docs/wp48-ref32-classes.md §4): `inttoptr(zext(o) << 2)`, which needs the
  * range at stage 1's fixed Linux address. Every other target the range runs
  * on decodes against `@nish_ref_base`: macOS, Windows, and Android, where an
- * app's Java runtime already has mappings in the fixed range. `target` is `--target`'s
- * argument, or the empty string for the machine the compiler runs on.
+ * app's Java runtime already has mappings in the fixed range. `target` is
+ * `--target`'s argument, or the empty string for the machine the compiler runs
+ * on.
  */
 export const zeroBasedLinks = (target: string): boolean => {
   let triple = hostTriple()
@@ -177,10 +178,11 @@ export const zeroBasedLinks = (target: string): boolean => {
  * it to 32 bits: a caller its arguments, a callee its result. clang then
  * writes `signext` or `zeroext` on both sides, and LLVM drops the reader's own
  * extension on the strength of it. AAPCS64 leaves the high bits undefined and
- * has the reader extend, for `_Bool` too, on Android as on Linux; Win64 does the same for `char` and
- * `short`. Its `_Bool` arrives extended, and `false` for the whole target only
- * costs one the extension it did not need. `target` as `zeroBasedLinks` takes
- * it; a machine with no triple gets `false`, which is right everywhere.
+ * has the reader extend, for `_Bool` too, on Android as on Linux; Win64 does
+ * the same for `char` and `short`. Its `_Bool` arrives extended, and `false`
+ * for the whole target only costs one the extension it did not need. `target`
+ * as `zeroBasedLinks` takes it; a machine with no triple gets `false`, which is
+ * right everywhere.
  */
 export const cExtendsNarrow = (target: string): boolean => {
   const resolved = resolveTarget(target.length === 0 ? "host" : target)

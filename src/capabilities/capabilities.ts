@@ -445,6 +445,13 @@ export const builtinCapability = (name: string): i32 => {
 }
 
 /**
+ * Whether `target` lacks any builtin at all. `targetRefusal` and the walk that
+ * asks it (`Compilation.refuseTargetBuiltins`) both start here, so a target
+ * given a refusal there is one the walk reaches.
+ */
+export const targetRefusesBuiltins = (target: string): boolean => target === WINDOWS_TRIPLE
+
+/**
  * What the builtin `name` reaches that `target` does not have, or `""` when
  * the target has it. Windows is the one target with an answer
  * (`docs/wp79-windows-target.md` §3.2); Android has every builtin, and refuses
@@ -454,7 +461,7 @@ export const builtinCapability = (name: string): i32 => {
  * never defines.
  */
 export const targetRefusal = (target: string, name: string): string => {
-  if (target !== WINDOWS_TRIPLE) {
+  if (!targetRefusesBuiltins(target)) {
     return ""
   }
   if (name === "signalFd" || name === "readSignal") {

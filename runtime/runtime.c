@@ -279,10 +279,10 @@ char *nish_ref_base;
    32 bits once it is counted in 4-byte units from the range's base. On Linux
    the range sits at the fixed address [1 GiB, 16 GiB) and the base is a
    constant; elsewhere (macOS, Windows, Android) the system places it and the
-   base is `nish_ref_base`. It is reserved once, before main, read-write and without
-   committing its pages; an address something else already holds is a panic
-   that names it and the limit, never a fallback to another address, because
-   compiled code may already treat the base as a constant.
+   base is `nish_ref_base`. It is reserved once, before main, read-write and
+   without committing its pages; an address something else already holds is a
+   panic that names it and the limit, never a fallback to another address,
+   because compiled code may already treat the base as a constant.
    A chunk's `cap` is a power of two from 4 KiB to 2 MiB, its class, with its
    16-byte header in front; a chunk a release frees goes on its class's free
    list instead of back to malloc, and the next request of that class takes
@@ -307,9 +307,9 @@ char *nish_ref_base;
 #endif
 /* The fixed shape is Linux's. Android is Linux to the preprocessor and takes
    the based shape: an app's Java runtime has mappings near 0x70000000, inside
-   the fixed range, before any code of ours runs. tests/runtime/range-test.c's sanitizer builds
-   take the based one (`NISH_RANGE_TEST_BASED`): their shadow is where the
-   fixed range would be. */
+   the fixed range, before any code of ours runs. tests/runtime/range-test.c's
+   sanitizer builds take the based one (`NISH_RANGE_TEST_BASED`): their shadow
+   is where the fixed range would be. */
 #if defined __linux__ && !defined __ANDROID__ && !defined NISH_RANGE_TEST_BASED
 #define NISH_RANGE_FIXED ((uintptr_t)1 << 30)
 #ifndef MAP_FIXED_NOREPLACE

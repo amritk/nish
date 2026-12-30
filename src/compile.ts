@@ -1857,8 +1857,8 @@ const commandMain = (): i32 => {
 
   // WP78: a `--link` for another machine is a cross link: Linux to the other
   // Linux architecture or to Windows, with lld and a sysroot, or to Android,
-  // with its NDK (WP120 S1), and macOS to the other macOS architecture, against the SDK
-  // (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // with its NDK (WP120 S1), and macOS to the other macOS architecture, against
+  // the SDK (docs/guide/using-nish/cross-compiling.md). The rest are refused
   // here, before anything compiles, naming what is missing; `--target` alone
   // still writes the IR for any triple.
   const cross = crossLinkFor(link, profile, opts.target)

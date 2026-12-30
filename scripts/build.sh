@@ -775,7 +775,8 @@ fi
 # --sandbox and nish/sync/shm there, so no module calls into either.
 # One rule with `runtimeEntryUnits` in src/driver/run-cache.ts; change both.
 if [ "$android" = 1 ]; then
-  halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-uring.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-term.c runtime-bytes.c runtime-region.c"
+  halves="${halves/ runtime-sandbox.c/}"
+  halves="${halves/ runtime-shm.c/}"
 fi
 for i in ${inputs[@]+"${inputs[@]}"}; do
   case "$i" in

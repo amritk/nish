@@ -8207,9 +8207,9 @@ declare i32 @widen_i8(i8 signext)
 declare signext i16 @halve_i16(i16 signext)
 ```
 
-A callee clang built for AArch64 Linux, ARM64 Android or 64-bit Windows leaves the high bits of
-a narrow result undefined, and a C caller there those of a narrow argument. So
-on `aarch64-unknown-linux-gnu`, `aarch64-linux-android` and
+A callee clang built for AArch64 Linux, ARM64 Android or 64-bit Windows leaves
+the high bits of a narrow result undefined, and a C caller there those of a
+narrow argument. So on `aarch64-unknown-linux-gnu`, `aarch64-linux-android` and
 `x86_64-w64-windows-gnu` a narrow or `boolean` **result**, and a narrow or `boolean` **parameter of a Nish function C calls
 back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
 widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_android`,

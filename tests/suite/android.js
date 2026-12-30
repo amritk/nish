@@ -7,12 +7,30 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run } from "../pool.js"
-import { NISH, RUNTIME_C, buildDir, check, dealtHere, has, linkDir, root, shown, skip } from "./harness.js"
+import {
+  NISH,
+  RUNTIME_C,
+  buildDir,
+  check,
+  dealtHere,
+  has,
+  linkDir,
+  root,
+  runNative,
+  shown,
+  skip,
+  spawnNish,
+} from "./harness.js"
 
 const ARM64 = "aarch64-linux-android"
 const X64 = "x86_64-linux-android"
+
+/** Where an NDK keeps its clang on a Linux machine. */
+const ndkBin = (ndk) => path.join(ndk, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin")
+
+/** What a failed run says: how it was killed when it was, else its status and streams. */
+const told = (r) => r.death ?? shown(r)
 
 /** The units an Android build leaves out, as `scripts/build.sh` does: they call what Android has no answer to. */
 const LEFT_OUT = ["runtime/runtime-sandbox.c", "runtime/runtime-shm.c"]
@@ -37,7 +55,7 @@ const irOf = (dir, source, flags) => {
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, "main.ts")
   fs.writeFileSync(file, source)
-  const r = spawnSync(NISH, withAllowPanics(NISH, [file, "-o", `${dir}/ir/`, ...flags]), {
+  const r = spawnNish([file, "-o", `${dir}/ir/`, ...flags], {
     cwd: root,
     encoding: "utf8",
   })
@@ -119,14 +137,14 @@ const checkRefusals = (dir, env) => {
   // A run path comes from the program's package, and the refusal is made before
   // any tool of the NDK runs, so an NDK with an empty compiler shows it.
   const place = path.join(dir, "rpath")
-  const bin = path.join(place, "ndk", "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin")
+  const bin = ndkBin(path.join(place, "ndk"))
   fs.mkdirSync(bin, { recursive: true })
   fs.writeFileSync(path.join(bin, "clang"), "", { mode: 0o755 })
   fs.writeFileSync(
     path.join(place, "package.json"),
     JSON.stringify({ name: "phone", nish: { link: { rpath: ["$ORIGIN/lib"] } } })
   )
-  fs.copyFileSync(path.join(linkDir, "android_programs", "platform", "main.ts"), path.join(place, "main.ts"))
+  fs.copyFileSync(probe, path.join(place, "main.ts"))
   const rpath = spawnSync(NISH, ["main.ts", "--link", exe, "--target", ARM64], {
     cwd: place,
     encoding: "utf8",
@@ -205,11 +223,14 @@ const checkRange = async (dir, clang) => {
       { cwd: root, encoding: "utf8" }
     )
     for (const mode of [[], ["misaligned"]]) {
-      const r = cc.status === 0 ? await run("qemu-aarch64", [exe, ...mode], { encoding: "utf8" }) : cc
+      const r =
+        cc.status === 0
+          ? await runNative("android range test", "qemu-aarch64", [exe, ...mode], { encoding: "utf8" })
+          : cc
       check(
         `android: the compact range${threads.length > 0 ? ", with threads," : ""} is reserved with 0x70000000 taken${mode.length > 0 ? " and a misaligned base" : ""}`,
         r.status === 0 && r.stdout.includes("ok"),
-        shown(r)
+        told(r)
       )
     }
   })
@@ -237,20 +258,38 @@ const buildAndRun = async (dir, env, program, triple, flags = []) => {
   const argv = triple === ARM64 ? ["qemu-aarch64", exe, work] : [exe, work]
   return {
     exe,
-    r: await run(argv[0], argv.slice(1), {
+    r: await runNative(`android ${name}`, argv[0], argv.slice(1), {
       cwd: work,
       encoding: "utf8",
       env: { ...env, XDG_CONFIG_HOME: work },
-      timeout: 60_000,
     }),
   }
 }
 
-/** Each program, native and for a phone, compared by status and both streams. */
+/**
+ * Each program, native and for a phone, compared by status and both streams,
+ * and `platform` in each profile and for the emulator, which holds the answers
+ * that have to differ from the desktop's. The emulator's binary is an x86-64
+ * one that makes Linux system calls, so it runs here directly.
+ */
 const checkPrograms = async (dir, env) => {
-  await pool(Object.keys(PROGRAMS), defaultJobs(), async (program) => {
-    const native = (await buildAndRun(dir, env, program)).r
-    const phone = (await buildAndRun(dir, env, program, ARM64)).r
+  // Every build is a job of its own, the slowest program's two first.
+  const programs = Object.keys(PROGRAMS).sort((a, b) => (b === "sqlite") - (a === "sqlite"))
+  const variants = [
+    ...["debug", "speed", "size"].map((profile) => [ARM64, ["--profile", profile]]),
+    [X64, []],
+  ]
+  const jobs = [
+    ...programs.flatMap((program) => [[program], [program, ARM64]]),
+    ...variants.map(([triple, flags]) => ["platform", triple, flags]),
+  ]
+  const ran = new Map()
+  await pool(jobs, defaultJobs(), async (job) => {
+    ran.set(job, (await buildAndRun(dir, env, ...job)).r)
+  })
+  const results = jobs.map((job) => ran.get(job))
+  for (const [i, program] of programs.entries()) {
+    const [native, phone] = results.slice(2 * i, 2 * i + 2)
     check(
       `android: ${program} prints on ${ARM64} what it prints here (${PROGRAMS[program]})`,
       typeof native.status === "number" &&
@@ -258,12 +297,9 @@ const checkPrograms = async (dir, env) => {
         phone.status === native.status &&
         phone.stdout === native.stdout &&
         phone.stderr === native.stderr,
-      `native: ${shown(native)}\nandroid: ${shown(phone)}`
+      `native: ${told(native)}\nandroid: ${told(phone)}`
     )
-  })
-  // The link of each profile differs, and `platform` holds the answers that
-  // have to differ from the desktop's. The emulator's binary is an
-  // x86-64 one that makes Linux system calls, so an x86-64 host runs it.
+  }
   const says = [
     "android",
     "/home/ada|/home/ada/.local|/home/ada/.local/share|/home/ada/.local/share/nish|/home/ada/.local/share/nish/g",
@@ -272,29 +308,22 @@ const checkPrograms = async (dir, env) => {
     "true true",
     "",
   ].join("\n")
-  const builds = [
-    ...["debug", "speed", "size"].map((profile) => [ARM64, ["--profile", profile]]),
-    ...(os.arch() === "x64" ? [[X64, []]] : []),
-  ]
-  await pool(builds, defaultJobs(), async ([triple, flags]) => {
-    const { r } = await buildAndRun(dir, env, "platform", triple, flags)
+  for (const [i, [triple, flags]] of variants.entries()) {
+    const r = results[2 * programs.length + i]
     check(
       `android: the system's name, save folder and secret store are Android's on ${[triple, ...flags].join(" ")}`,
       r.status === 0 && r.stdout === says,
-      shown(r)
+      told(r)
     )
-  })
+  }
 }
 
-/** The `android` section: what needs no NDK first, then what links and runs. */
-export const androidSections = async () => {
-  if (!dealtHere("android")) {
-    return
-  }
+/** What needs no NDK first, then what links and runs. */
+const checkAndroid = async () => {
   const dir = path.join(buildDir, "android")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const env = { ...process.env, XDG_CACHE_HOME: path.join(dir, "cache") }
+  const { env } = process
   checkIr(dir)
   if (process.platform !== "linux" || os.arch() !== "x64") {
     skip(`android: ${process.platform} ${os.arch()} is not a host an Android binary is linked on`)
@@ -302,7 +331,7 @@ export const androidSections = async () => {
   }
   checkRefusals(dir, env)
   const ndk = process.env.ANDROID_NDK_HOME ?? path.join(root, "build", "android", "ndk")
-  const clang = path.join(ndk, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin", "clang")
+  const clang = path.join(ndkBin(ndk), "clang")
   const missing = [
     ...["clang", "llvm-as", "qemu-aarch64"].filter((tool) => !has(tool)),
     ...(fs.existsSync(clang) ? [] : ["the NDK"]),
@@ -315,4 +344,11 @@ export const androidSections = async () => {
   }
   await checkRange(dir, clang)
   await checkPrograms(dir, env)
+}
+
+/** The `android` section. */
+export const androidSections = async () => {
+  if (dealtHere("android")) {
+    await checkAndroid()
+  }
 }

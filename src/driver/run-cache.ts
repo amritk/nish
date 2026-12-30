@@ -113,15 +113,15 @@ const runtimeUnits = (): string[] => [
  * as stubs the network unit falls back from.
  */
 export const runtimeEntryUnits = (triple: string): string[] => {
-  const left: string[] = []
-  if (triple === WINDOWS_TRIPLE) {
-    left.push("runtime-uring.c")
-    left.push("runtime-term.c")
-  } else if (!isAndroidTriple(triple)) {
+  const windows = triple === WINDOWS_TRIPLE
+  if (!windows && !isAndroidTriple(triple)) {
     return runtimeUnits()
   }
-  left.push("runtime-sandbox.c")
-  left.push("runtime-shm.c")
+  const left: string[] = ["runtime-sandbox.c", "runtime-shm.c"]
+  if (windows) {
+    left.push("runtime-uring.c")
+    left.push("runtime-term.c")
+  }
   const units: string[] = []
   for (const unit of runtimeUnits()) {
     if (left.indexOf(unit) < 0) {

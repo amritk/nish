@@ -582,8 +582,8 @@ shard. The whole suite keeps `--shard <i>/9`, unless `moved` deals it again as
 exact lists ([below](#only-the-link-programs-that-moved)). A plan too long for a
 job output runs the whole suite.
 
-**The steps beside a shard** (Wine, the AVX2 kernels' lines, the browser, the
-`landlock` probe and the rest) ask `plan` whether the shard has the need
+**The steps beside a shard** (Wine, the Android NDK, the AVX2 kernels' lines, the
+browser, the `landlock` probe and the rest) ask `plan` whether the shard has the need
 (`NEEDS` in the script), and no longer for a shard number. A need follows its
 section to whichever machine that landed on.
 
