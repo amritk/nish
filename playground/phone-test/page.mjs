@@ -11,10 +11,18 @@ import { watchBackspace, watchFrames } from "./timing.mjs"
 // Sizes in CSS pixels, as in main.ts.
 const ROW = 22
 const SLOP = 10
+// The browser moves a gliding text at least this often. A finger that lands any
+// later finds it at rest.
+const GLIDE_MS = 100
+// The frames a glide takes to end once the text may not scroll: in two Chromium
+// has stopped it, and the first may be half over when we ask.
+const STOP_FRAMES = 3
 const FONT_URL = "./mono-subset.ttf"
 
 const byId = (id) => document.getElementById(id)
 const stage = byId("stage")
+const scroller = byId("scroller")
+const spacer = byId("spacer")
 const canvas = byId("text")
 const box = byId("box")
 const status = byId("status")
@@ -126,11 +134,93 @@ const openKeyboard = () => {
   box.focus({ preventScroll: true })
 }
 
-/** Opens the keyboard for a tap. An iPhone allows that inside `touchend` and nowhere later. */
-const openOnTap = (module) => {
+/**
+ * Keeps the text where the browser has scrolled it, and the browser where the
+ * program has: a key, a handle at an edge and a turned phone scroll it too. Each
+ * is told only of what the other did, and with both moved the program's stands,
+ * because it moves for what was done last.
+ */
+const startScroll = (module) => {
+  // Where each was when they last agreed: the program in canvas pixels, the browser in CSS pixels.
+  let ours = 0
+  let theirs = 0
+  let room = -1
+  let movedAt = Number.NEGATIVE_INFINITY
+  let moved = false
+  let followed = true
+  // The frames for which the browser may not scroll yet.
+  let stopping = 0
+  // Canvas pixels in a CSS pixel.
+  let scale = 1
+  const meet = (now) => {
+    // Rounded up, so that the browser can reach the text's last pixel.
+    const needed = Math.ceil(module.furthest() / scale)
+    const resized = needed !== room
+    if (resized) {
+      room = needed
+      spacer.style.height = `${room}px`
+    }
+    const at = scroller.scrollTop
+    // A new place for the cursor counts even in sight: a glide would take it out again.
+    const placed = module.scrolled() !== ours || (module.follows() === 1 && !followed)
+    if (stopping === 0 && !placed && at !== theirs) {
+      module.scrollText(at * scale)
+      theirs = at
+      movedAt = now
+      moved = true
+    } else if (placed || at !== theirs || resized) {
+      if (placed && now - movedAt < GLIDE_MS) {
+        scroller.style.overflowY = "hidden"
+        stopping = STOP_FRAMES
+      }
+      scroller.scrollTop = module.scrolled() / scale
+      // Not what was asked for: the browser rounds it and stops it at an end.
+      theirs = scroller.scrollTop
+    }
+    ours = module.scrolled()
+    followed = module.follows() === 1
+  }
+  return {
+    meet,
+    setScale: (to) => {
+      scale = to
+    },
+    /** For each frame, before anything else asks. */
+    frame: (now) => {
+      if (stopping > 0) {
+        stopping--
+        if (stopping === 0) {
+          scroller.style.overflowY = ""
+        }
+      }
+      meet(now)
+    },
+    /** Whether the browser scrolled the text up to the event that came at `time`. */
+    isGliding: (time) => time - movedAt < GLIDE_MS,
+    /** Whether the browser has scrolled the text since this was last asked. */
+    hasMoved: () => {
+      const answer = moved
+      moved = false
+      return answer
+    },
+  }
+}
+
+/**
+ * Shares the fingers with the browser, which scrolls with one that goes up or down
+ * unless it is told not to inside the event. Opens the keyboard for a tap, which
+ * an iPhone allows inside `touchend` and nowhere later.
+ */
+const shareTouches = (module, scroll) => {
   let startX = 0
   let startY = 0
   let still = false
+  const keepOurs = (event) => {
+    if (module.holdsTouch() === 1 && event.cancelable) {
+      event.preventDefault()
+    }
+  }
+  // The canvas's own listeners have the finger's pointer event by now.
   canvas.addEventListener(
     "touchstart",
     (event) => {
@@ -138,8 +228,23 @@ const openOnTap = (module) => {
       startX = touch.clientX
       startY = touch.clientY
       still = event.touches.length === 1
+      if (scroll.isGliding(event.timeStamp)) {
+        // It stops the text, and means no more than that.
+        module.leaveTouch()
+      } else {
+        module.catchUp()
+      }
+      keepOurs(event)
     },
-    { passive: true }
+    { passive: false }
+  )
+  canvas.addEventListener(
+    "touchmove",
+    (event) => {
+      module.catchUp()
+      keepOurs(event)
+    },
+    { passive: false }
   )
   canvas.addEventListener("touchend", (event) => {
     // The mouse events that follow a tap would take the focus from the box.
@@ -154,6 +259,11 @@ const openOnTap = (module) => {
     still = false
   })
   canvas.addEventListener("click", openKeyboard)
+  // The browser has begun to scroll with the finger. Told before the canvas is,
+  // whose listener takes the end of a pointer for a finger that lifts.
+  scroller.addEventListener("pointercancel", () => module.leaveTouch(), { capture: true })
+  // The canvas's listener would keep a wheel from scrolling.
+  scroller.addEventListener("wheel", (event) => event.stopPropagation(), { capture: true, passive: true })
 }
 
 const keepAboveKeyboard = () => {
@@ -221,7 +331,14 @@ const run = async () => {
   }
 
   const mirror = startMirror(box, documentOf(module), deletions.pointed)
-  openOnTap(module)
+  const scroll = startScroll(module)
+  shareTouches(module, scroll)
+  // Comes before the callbacks of the frame that scrolls, in whichever order
+  // they are, so that frame draws the text there.
+  scroller.addEventListener("scroll", (event) => {
+    scroll.meet(event.timeStamp)
+    runner.request()
+  })
   keepAboveKeyboard()
   makeRoom()
 
@@ -230,7 +347,6 @@ const run = async () => {
   let height = 0
   let across = canvas.clientWidth
   const frame = (now) => {
-    frames.see(now, module.scrolled(), module.scrolling())
     // The runner sizes the canvas after the frame that first finds the page wider
     // or narrower. A scale from the new width and the old canvas would lay the
     // text out at a third width, and the line at the top would be lost.
@@ -239,8 +355,11 @@ const run = async () => {
     if (settled && across > 0) {
       const scale = canvas.width / across
       module.setScale(scale)
+      scroll.setScale(scale)
       module.setSight(Math.round(stage.clientHeight * scale))
     }
+    scroll.frame(now)
+    frames.see(now, scroll.hasMoved())
     if (canvas.width !== width || canvas.height !== height) {
       // Each one empties the canvas for a frame. The first is only its start.
       if (width > 0) {
@@ -253,6 +372,8 @@ const run = async () => {
     if (module.version() !== version) {
       version = module.version()
       const top = module.cursorY() * (canvas.clientWidth / Math.max(1, canvas.width))
+      // A scrollbar that takes room makes the canvas narrower than the stage.
+      box.style.width = `${canvas.clientWidth}px`
       box.style.top = `${Math.max(0, Math.min(top, stage.clientHeight - ROW))}px`
       mirror.follow()
       runner.request()

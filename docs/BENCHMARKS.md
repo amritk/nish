@@ -10365,3 +10365,241 @@ build exports the function and has no `main`. The sound comes from:
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `b7bcd356` builds, before the
 module existed.
+
+<!-- mul-high-poly:begin -->
+
+## Poly1305 on 64-bit limbs (WP41 S3)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+
+`std/crypto/chacha20poly1305.ts` runs Poly1305 on 64-bit limbs where the wide
+multiply is one instruction (x86-64 and AArch64), and on the five 26-bit limbs
+it had before everywhere else. [The design note](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s3-poly1305-on-64-bit-limbs)
+says how. The base is `b7bcd356`, S3 is that commit with this change, and the
+copy is a byte-identical copy of the base's binary.
+
+Microseconds per operation, median (min–max), over 12 interleaved rounds in
+rotated order, on an Intel(R) Xeon(R) Processor @ 2.10GHz with 4 CPUs, clang
+18.1.3, `--profile speed`, pinned to CPU 2. A run makes 300,000 operations at
+64 B, 40,000 at 1,350 B, 5,000 at 16 KiB and 75 at 1 MiB. The two runs are
+separate. A ratio above 1 is faster than the base:
+
+| Run | Workload | Base | Copy | S3 | Copy, ratio | Copy, ratio of minimums | S3, ratio | S3, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | seal, 64 B | 0.568 (0.535–0.725) | 0.567 (0.535–0.749) | 0.540 (0.495–0.664) | 1.002x | 1.000x | 1.051x | 1.080x |
+| 1 | seal, 1,350 B | 4.154 (3.856–5.220) | 4.024 (3.786–4.677) | 3.692 (3.417–3.852) | 1.032x | 1.019x | 1.125x | 1.129x |
+| 1 | seal, 16 KiB | 40.89 (39.33–48.52) | 40.35 (39.34–45.84) | 35.56 (33.91–40.15) | 1.013x | 1.000x | 1.150x | 1.160x |
+| 1 | seal, 1 MiB | 2,547 (2,480–3,079) | 2,549 (2,505–2,641) | 2,231 (2,162–2,607) | 0.999x | 0.990x | 1.141x | 1.147x |
+| 1 | open, 64 B | 0.504 (0.480–0.697) | 0.510 (0.473–0.655) | 0.456 (0.442–0.580) | 0.988x | 1.015x | 1.105x | 1.086x |
+| 1 | open, 1,350 B | 3.828 (3.695–3.963) | 3.859 (3.809–4.034) | 3.383 (3.335–3.760) | 0.992x | 0.970x | 1.131x | 1.108x |
+| 1 | open, 16 KiB | 40.28 (38.49–46.93) | 39.62 (38.69–43.47) | 35.11 (34.44–38.43) | 1.017x | 0.995x | 1.147x | 1.118x |
+| 1 | open, 1 MiB | 2,598 (2,559–3,179) | 2,577 (2,541–2,619) | 2,290 (2,243–2,565) | 1.008x | 1.007x | 1.135x | 1.141x |
+| 2 | seal, 64 B | 0.549 (0.532–0.718) | 0.544 (0.531–0.573) | 0.502 (0.489–0.673) | 1.010x | 1.002x | 1.094x | 1.088x |
+| 2 | seal, 1,350 B | 3.904 (3.803–4.451) | 3.856 (3.756–5.096) | 3.379 (3.301–3.506) | 1.013x | 1.012x | 1.155x | 1.152x |
+| 2 | seal, 16 KiB | 39.82 (38.64–42.67) | 40.47 (39.37–47.65) | 34.87 (34.44–39.51) | 0.984x | 0.981x | 1.142x | 1.122x |
+| 2 | seal, 1 MiB | 2,543 (2,485–3,089) | 2,559 (2,488–3,096) | 2,218 (2,175–2,428) | 0.994x | 0.999x | 1.147x | 1.142x |
+| 2 | open, 64 B | 0.486 (0.472–0.544) | 0.492 (0.472–0.570) | 0.448 (0.431–0.613) | 0.988x | 1.000x | 1.085x | 1.094x |
+| 2 | open, 1,350 B | 4.021 (3.834–4.758) | 3.942 (3.785–4.646) | 3.458 (3.340–3.794) | 1.020x | 1.013x | 1.163x | 1.148x |
+| 2 | open, 16 KiB | 40.13 (39.57–51.22) | 39.64 (39.01–48.04) | 35.13 (33.63–36.45) | 1.012x | 1.014x | 1.142x | 1.177x |
+| 2 | open, 1 MiB | 2,588 (2,507–3,273) | 2,581 (2,470–2,654) | 2,279 (2,212–2,419) | 1.003x | 1.015x | 1.136x | 1.133x |
+
+On wasm32 (`--profile wasi`, Node 22.24.0's WASI; 60,000, 9,000, 900 and 14
+operations a run) the 26-bit limbs still run:
+
+| Run | Workload | Base | Copy | S3 | Copy, ratio | Copy, ratio of minimums | S3, ratio | S3, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | seal, 64 B | 0.796 (0.756–0.861) | 0.792 (0.739–0.883) | 0.763 (0.734–0.815) | 1.005x | 1.023x | 1.043x | 1.030x |
+| 1 | seal, 1,350 B | 7.547 (7.186–11.69) | 7.479 (7.218–7.766) | 7.485 (7.183–7.697) | 1.009x | 0.996x | 1.008x | 1.000x |
+| 1 | seal, 16 KiB | 83.57 (81.59–87.10) | 82.69 (79.22–85.62) | 83.39 (78.39–96.29) | 1.011x | 1.030x | 1.002x | 1.041x |
+| 1 | seal, 1 MiB | 5,989 (5,813–6,411) | 5,973 (5,900–6,462) | 6,076 (5,880–6,445) | 1.003x | 0.985x | 0.986x | 0.989x |
+| 1 | open, 64 B | 0.756 (0.725–1.016) | 0.758 (0.724–0.772) | 0.757 (0.741–0.819) | 0.997x | 1.001x | 0.999x | 0.977x |
+| 1 | open, 1,350 B | 7.509 (7.161–7.796) | 7.534 (7.140–8.763) | 7.495 (7.314–8.463) | 0.997x | 1.003x | 1.002x | 0.979x |
+| 1 | open, 16 KiB | 78.58 (76.44–83.81) | 78.24 (76.57–126.68) | 78.45 (76.13–82.19) | 1.004x | 0.998x | 1.002x | 1.004x |
+| 1 | open, 1 MiB | 5,020 (4,759–6,255) | 5,019 (4,847–5,275) | 5,055 (4,834–5,218) | 1.000x | 0.982x | 0.993x | 0.984x |
+| 2 | seal, 64 B | 0.770 (0.740–0.791) | 0.784 (0.709–0.814) | 0.778 (0.750–0.839) | 0.983x | 1.043x | 0.990x | 0.986x |
+| 2 | seal, 1,350 B | 7.560 (7.234–8.493) | 7.483 (7.238–8.046) | 7.486 (7.261–7.808) | 1.010x | 0.999x | 1.010x | 0.996x |
+| 2 | seal, 16 KiB | 81.30 (79.66–86.13) | 80.54 (77.98–83.17) | 81.06 (77.64–86.71) | 1.009x | 1.022x | 1.003x | 1.026x |
+| 2 | seal, 1 MiB | 5,981 (5,778–6,171) | 5,900 (5,725–6,133) | 5,929 (5,652–6,087) | 1.014x | 1.009x | 1.009x | 1.022x |
+| 2 | open, 64 B | 0.753 (0.734–0.787) | 0.746 (0.702–0.803) | 0.762 (0.708–0.801) | 1.009x | 1.045x | 0.988x | 1.037x |
+| 2 | open, 1,350 B | 7.290 (6.963–7.792) | 7.351 (7.121–7.620) | 7.345 (6.795–7.588) | 0.992x | 0.978x | 0.992x | 1.025x |
+| 2 | open, 16 KiB | 75.74 (73.54–81.44) | 74.97 (73.33–80.91) | 76.56 (73.57–81.98) | 1.010x | 1.003x | 0.989x | 1.000x |
+| 2 | open, 1 MiB | 4,845 (4,693–5,572) | 4,911 (4,690–5,155) | 4,946 (4,652–5,173) | 0.987x | 1.001x | 0.980x | 1.009x |
+
+S3's medians are 0.980x to 1.043x the base and its minimums 0.977x to 1.041x.
+The copy, which is the same bytes as the base, reads 0.983x to 1.014x and 0.978x
+to 1.045x. The lowest pair of medians is `open` at 1 MiB, 0.993x and 0.980x, where
+the copy read 1.000x and 0.987x; S3's minimums there are 0.984x and 1.009x. The
+0.980x is 0.003 outside the copy's range, so that size was run again on the same
+CPU, for longer: 90 interleaved rounds a run in rotated order, 40 operations a
+round. S3 is then level with the base:
+
+| Run | Binary | open, 1 MiB | Ratio | Ratio of minimums |
+| --- | --- | ---: | ---: | ---: |
+| 3 | base | 4,948 (4,726–7,580) | | |
+| 3 | copy | 4,958 (4,751–6,604) | 0.998x | 0.995x |
+| 3 | S3 | 4,949 (4,739–7,665) | 1.000x | 0.997x |
+| 4 | base | 5,073 (4,869–8,036) | | |
+| 4 | copy | 5,054 (4,838–8,348) | 1.004x | 1.006x |
+| 4 | S3 | 5,062 (4,768–8,434) | 1.002x | 1.021x |
+
+An earlier version of S3 sent every one-block message part through the
+many-block loop, and `open` at 64 B looked slower for it on wasm32. So a
+one-block part now calls the block function directly, which the run below does
+not show to be faster and which is kept because it needs no loop. A longer run
+of that size, in rotated order on the same CPU, with times in microseconds and
+ratios to the base:
+
+| Workload, 64 B | Rounds | Binary | Median (spread) | Minimum | 25th percentile | Median |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| open, 60,000 operations | 120 | base | 0.770 (0.700–1.363) | | | |
+| | | copy | 0.786 (0.703–1.341) | 0.995x | 0.985x | 0.980x |
+| | | one-block parts through the loop | 0.782 (0.712–1.426) | 0.983x | 0.994x | 0.984x |
+| | | S3 | 0.774 (0.714–1.405) | 0.980x | 0.991x | 0.994x |
+| open, 400,000 operations | 40 | base | 0.645 (0.610–1.159) | | | |
+| | | copy | 0.638 (0.610–1.113) | 0.999x | 0.995x | 1.010x |
+| | | one-block parts through the loop | 0.648 (0.625–1.140) | 0.975x | 0.977x | 0.994x |
+| | | S3 | 0.650 (0.613–1.102) | 0.995x | 0.985x | 0.991x |
+| seal, 400,000 operations | 30 | base | 0.651 (0.634–0.829) | | | |
+| | | copy | 0.651 (0.632–1.132) | 1.004x | 1.004x | 0.999x |
+| | | one-block parts through the loop | 0.655 (0.628–1.156) | 1.009x | 0.998x | 0.994x |
+| | | S3 | 0.651 (0.633–0.752) | 1.001x | 1.004x | 1.001x |
+
+S3's medians are 0.991x to 1.001x, inside the copy's 0.980x to 1.010x. The two
+versions are too close for this run to separate at the median.
+
+Code size, of a program that makes one seal call:
+
+| A seal caller | Base | S3 | 44-bit limbs, not kept |
+| --- | ---: | ---: | ---: |
+| native `.text`, `--profile speed` | 15,216 B | 14,608 B | 14,912 B |
+| native `.text`, `--profile size` | 9,942 B | 9,236 B | 9,679 B |
+| wasm32 module, `--profile wasi` | 19,656 B | 19,649 B | 19,639 B |
+
+Limbs of 44 bits were written too, and measured in the same native runs. They
+are 1.02x to 1.03x the base at the minimum for seal at 16 KiB and 1 MiB, under
+the bar of 1.10x, and were deleted:
+
+| Run | Workload | 44-bit limbs | Ratio | Ratio of minimums |
+| --- | --- | ---: | ---: | ---: |
+| 1 | seal, 64 B | 0.561 (0.528–0.728) | 1.012x | 1.014x |
+| 1 | seal, 1,350 B | 4.031 (3.715–4.532) | 1.031x | 1.038x |
+| 1 | seal, 16 KiB | 39.89 (38.34–46.80) | 1.025x | 1.026x |
+| 1 | seal, 1 MiB | 2,520 (2,411–2,839) | 1.011x | 1.029x |
+| 1 | open, 64 B | 0.492 (0.468–0.660) | 1.024x | 1.026x |
+| 1 | open, 1,350 B | 3.784 (3.684–4.343) | 1.012x | 1.003x |
+| 1 | open, 16 KiB | 39.16 (38.26–42.75) | 1.028x | 1.006x |
+| 1 | open, 1 MiB | 2,543 (2,480–2,700) | 1.022x | 1.032x |
+| 2 | seal, 64 B | 0.534 (0.518–0.679) | 1.028x | 1.027x |
+| 2 | seal, 1,350 B | 3.799 (3.667–3.952) | 1.028x | 1.037x |
+| 2 | seal, 16 KiB | 39.32 (38.01–45.21) | 1.013x | 1.017x |
+| 2 | seal, 1 MiB | 2,508 (2,433–2,863) | 1.014x | 1.021x |
+| 2 | open, 64 B | 0.477 (0.464–0.671) | 1.019x | 1.017x |
+| 2 | open, 1,350 B | 3.801 (3.680–4.458) | 1.058x | 1.042x |
+| 2 | open, 16 KiB | 38.82 (37.72–43.48) | 1.034x | 1.049x |
+| 2 | open, 1 MiB | 2,512 (2,470–2,892) | 1.030x | 1.015x |
+
+Each side builds the bench from its own tree with its own `build/nish`:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/crypto/aead/main.ts -o aead/ --link aead.app --profile speed --allow-panics
+build/nish bench/crypto/aead/main.ts -o aeadw/ --link aead.wasm --profile wasi --allow-panics
+taskset -c 2 ./aead.app chacha20poly1305-seal 16384 5000               # then chacha20poly1305-open, and the other sizes
+taskset -c 2 node examples/wasi-host.mjs aead.wasm chacha20poly1305-seal 16384 900
+```
+
+Against other languages, with S3 built: `node bench/crypto/run.mjs --only
+chacha20poly1305-seal,chacha20poly1305-open` on the same machine, 11 rounds asked
+and each case rounded up to a multiple of twice its columns. Cells are medians in
+MB/s (the script prints no spread, so none is given), the band is a byte-identical copy of the Nish binary, and the last two
+columns divide times. [The recorded table](#crypto-against-other-languages) is
+older, from another CPU and other toolchains, so the two are not a before and an
+after. This run used OpenSSL 3.0.13, Go 1.27.5, rustc 1.100.1 and Node 22.24.0.
+
+| Kernel | Size | Unit | Nish | Nish portable | OpenSSL | OpenSSL portable | Go | Go purego | Rust | Rust soft | Node | Band | Nish / best portable | Nish / best assembly |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| chacha20poly1305-seal | 64 B | MB/s | 134 | 131 | 81.9 | 142 | 233 | 145 | 38.3 | 154 | 13.7 | ±1.5% | 1.177x slower (rust-soft) | 1.747x slower (go) |
+| chacha20poly1305-seal | 1350 B | MB/s | 418 | 249 | 442 | 466 | 536 | 283 | 299 | 270 | 158 | ±0.8% | 1.868x slower (openssl-portable) | 1.283x slower (go) |
+| chacha20poly1305-seal | 16 KiB | MB/s | 505 | 275 | 657 | 554 | 587 | 311 | 469 | 295 | 482 | ±0.0% | 2.017x slower (openssl-portable) | 1.302x slower (openssl) |
+| chacha20poly1305-seal | 1 MiB | MB/s | 497 | 271 | 660 | 556 | 588 | 310 | 479 | 290 | 562 | ±0.2% | 2.053x slower (openssl-portable) | 1.327x slower (openssl) |
+| chacha20poly1305-open | 64 B | MB/s | 148 | 145 | 99.9 | 141 | 245 | 136 | 39.2 | 160 | 16.8 | ±0.7% | 1.103x slower (rust-soft) | 1.661x slower (go) |
+| chacha20poly1305-open | 1350 B | MB/s | 405 | 243 | 463 | 447 | 522 | 272 | 293 | 263 | 182 | ±1.2% | 1.839x slower (openssl-portable) | 1.291x slower (go) |
+| chacha20poly1305-open | 16 KiB | MB/s | 468 | 251 | 605 | 515 | 549 | 291 | 434 | 272 | 460 | ±0.2% | 2.051x slower (openssl-portable) | 1.294x slower (openssl) |
+| chacha20poly1305-open | 1 MiB | MB/s | 458 | 237 | 580 | 508 | 547 | 288 | 432 | 266 | 527 | ±0.5% | 2.141x slower (openssl-portable) | 1.268x slower (openssl) |
+
+Nish portable has the ChaCha20 vector kernel off, and keeps the 64-bit limbs. It
+is still 1.84x to 2.14x slower than OpenSSL's scalar assembly from 1,350 bytes.
+
+<!-- mul-high-poly:end -->
+
+## WP112 S8: what a whole song costs beside 64 voices
+
+`bench/sound-music.ts` with any argument prints what
+[`nish/sound/music` and `nish/sound/instruments`](guide/using-nish/game-sound.md#music-that-follows-the-game)
+cost: the nanoseconds a stereo frame takes to mix in four scenes, and the time to
+make each instrument and to write the song. The song has seven tracks, one for
+each instrument, in four layers. The 64 other voices are placed in the world and
+move all the time, so each is heard through the ears of `nish/sound/ears`, which
+is the dearest way to mix one:
+
+```sh
+nish bench/sound-music.ts --profile speed --allow-panics --link /tmp/sound-music
+cp /tmp/sound-music /tmp/sound-music-copy
+taskset -c 2 /tmp/sound-music time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `e1981641b`.
+
+| scene, ns a frame | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| nothing playing | 4.20 | 3.33 to 4.39 | 4.20 | 3.31 to 4.84 | 0.0 % |
+| the song, 12 voices heard on average | 64.3 | 50.7 to 66.0 | 63.9 | 50.6 to 74.1 | -0.6 % |
+| 64 moving voices | 370 | 292 to 377 | 370 | 290 to 385 | +0.2 % |
+| 64 moving voices and the song | 368 | 291 to 373 | 369 | 289 to 381 | +0.1 % |
+
+| made once, as a game loads | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| the bass, ms | 4.68 | 3.65 to 4.85 | 4.67 | 3.66 to 5.06 | -0.2 % |
+| the plucked string, ms | 3.75 | 2.98 to 3.83 | 3.76 | 2.97 to 4.07 | +0.3 % |
+| the pad, ms | 12.26 | 9.65 to 15.93 | 12.19 | 9.65 to 12.48 | -0.5 % |
+| the lead, ms | 5.11 | 3.99 to 5.84 | 5.06 | 4.01 to 5.20 | -1.0 % |
+| the electric piano, ms | 8.89 | 6.98 to 9.92 | 8.86 | 7.00 to 8.97 | -0.3 % |
+| the bells, ms | 2.02 | 1.61 to 2.07 | 2.03 | 1.63 to 2.10 | +0.1 % |
+| the drum kit, ms | 3.84 | 3.06 to 4.00 | 3.82 | 3.01 to 3.92 | -0.7 % |
+| the song's text, us | 25.9 | 21.6 to 43.2 | 25.0 | 19.8 to 41.2 | -3.6 % |
+
+The machine is shared, so the spreads are wide and a gap between two rows that
+lies inside them says nothing. The third and fourth scenes are such a pair: the
+mixer hears 64 voices at the most, so a song beside 64 others takes some of
+their places instead of adding to them.
+
+The budget is 3 % of one core for 64 voices, a room and a full song, which is
+625 ns a frame at 48,000 frames a second. The fourth scene takes 368 ns, or
+1.8 %, and its slowest round of 42 takes 381 ns. `nish/sound` has no room yet, so
+this does not count one. What is left for it is about 257 ns a frame.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one note: `new SoundWorld()`, `add` of 128 samples, `playNote` and one `mix`.
+- one song: a bass, a `Song` of one track, one section and one pattern, then
+  `play`, `update` and one `mix`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one note | 50,616 | 45,256 | 27,525 |
+| one song | 120,576 | 115,504 | 66,011 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files, and the second row's two native ones, are byte for byte what the compiler
+at `e1981641b` builds, before the modules existed. The second row's wasm file is
+the same size there.

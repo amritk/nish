@@ -2484,7 +2484,6 @@
   "sections": {
     "abiConformance": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -2509,6 +2508,9 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "android": {
@@ -2567,9 +2569,11 @@
     },
     "arenaRemoved": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "arenaUsingExitPaths": {
@@ -2728,7 +2732,6 @@
     "arrayChecks": {
       "files": [
         "bench/awfy/*.ts",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -4374,6 +4377,9 @@
         ".",
         "tests/cases",
         "tests/nish-cmp"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "arrowCorpus": {
@@ -7129,7 +7135,6 @@
       "files": [
         ".gitignore",
         "bench/**",
-        "docs/AI.md",
         "docs/perf-gaps.md",
         "docs/wp95-adoption.md",
         "examples/**",
@@ -7189,6 +7194,9 @@
       ],
       "lists": [
         "**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "breakWeb": {
@@ -7237,7 +7245,6 @@
     },
     "buildId": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -7262,11 +7269,13 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "tests/link/build_id/program.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "builderRuntime": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -7298,11 +7307,13 @@
         "std/region.ts",
         "tests/cases/mem_builder_region.ts",
         "tests/link/builder_export_header/greeting.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cImport": {
       "files": [
-        "docs/AI.md",
         "docs/guide/using-nish/c-import.md",
         "docs/guide/using-nish/schema-classes.md",
         "package.json",
@@ -7377,11 +7388,13 @@
         "runtime/sqlite",
         "tests/schema-corpus",
         "tests/schema-corpus/documents"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cImport2": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -7405,11 +7418,13 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cSymbols": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/*.c",
         "runtime/nish.h",
@@ -7417,12 +7432,17 @@
         "src/capabilities/c-symbols.ts",
         "tests/c-symbols/**",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "capabilities": {
       "files": [
-        "docs/AI.md",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "caseLlByHand": {
@@ -11236,7 +11256,6 @@
     },
     "classPrivate": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -11259,6 +11278,9 @@
         "tests/link/iface_import_rename/*.ts",
         "tests/link/iface_import_rename/expected.code",
         "tests/link/iface_import_rename/expected.out"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cliChecks": {
@@ -11452,18 +11474,19 @@
     },
     "closureNoAlloc": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/collections.ts",
         "tests/cases/closure_escape.ts",
         "tests/cases/closure_no_alloc.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "closureSignalsWasi": {
       "files": [
         "bench/par-reading.mjs",
-        "docs/AI.md",
         "docs/wp92-signals/*.ts",
         "docs/wp92-signals/lib/*.ts",
         "docs/wp92-signals/read-cost/**",
@@ -11501,6 +11524,9 @@
       ],
       "lists": [
         "docs/wp92-signals"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "codeReservations": {
@@ -11517,16 +11543,17 @@
     },
     "computedSkip": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/reject_computed_skip.err",
         "tests/cases/reject_computed_skip.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "constRefused": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/reject_arrow_as_value.err",
@@ -11535,11 +11562,13 @@
         "tests/cases/reject_const_refused_initializer.ts",
         "tests/cases/reject_rng_array_zero_fill.err",
         "tests/cases/reject_rng_array_zero_fill.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cpuLevel": {
       "files": [
-        "docs/AI.md",
         "examples/hello.ts",
         "package.json",
         "runtime/nish.h",
@@ -11570,11 +11599,13 @@
       ],
       "lists": [
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "crossLink": {
       "files": [
-        "docs/AI.md",
         "docs/guide/using-nish/releasing-binaries.md",
         "examples/release-binaries/main.ts",
         "package.json",
@@ -11612,6 +11643,9 @@
       "lists": [
         "examples/release-binaries",
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cryptoBench": {
@@ -11669,7 +11703,6 @@
         "bench/par-reading.mjs",
         "bench/rss.c",
         "bench/run.mjs",
-        "docs/AI.md",
         "docs/BENCHMARKS.md",
         "package.json",
         "playground/.gitignore",
@@ -11752,11 +11785,13 @@
       ],
       "lists": [
         "**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cryptoChecks": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/browser.d.ts",
@@ -11792,9 +11827,13 @@
         "runtime/shim.mjs",
         "scripts/build.sh",
         "std/array.ts",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
-        "std/compress/**",
+        "std/compress/checksum.ts",
+        "std/compress/deflate.ts",
+        "std/compress/gzip.ts",
+        "std/compress/zlib.ts",
         "std/crypto/*.ts",
         "std/crypto/pki-roots-host.darwin.ts",
         "std/crypto/pki-roots-host.windows.ts",
@@ -11833,7 +11872,17 @@
         "std/net/router.ts",
         "std/net/tls-tcp.ts",
         "std/net/tls.ts",
-        "std/net/tls/**",
+        "std/net/tls/client.ts",
+        "std/net/tls/client12.ts",
+        "std/net/tls/codec.ts",
+        "std/net/tls/prf12.ts",
+        "std/net/tls/record-client.ts",
+        "std/net/tls/record-server.ts",
+        "std/net/tls/record.ts",
+        "std/net/tls/record12.ts",
+        "std/net/tls/schedule.ts",
+        "std/net/tls/ticket.ts",
+        "std/net/tls/verify.ts",
         "std/net/url.ts",
         "std/net/websocket.ts",
         "std/secret.ts",
@@ -11851,6 +11900,8 @@
         "tests/cases/ct_asm_primitives.ts",
         "tests/cases/ct_asm_refused.ts",
         "tests/cases/ct_asm_rsa.ts",
+        "tests/cases/ct_asm_tls_record.ts",
+        "tests/cases/ct_asm_x25519.out",
         "tests/cases/ct_asm_x25519.ts",
         "tests/cases/ct_u64.out",
         "tests/cases/gen_box_i32.ts",
@@ -11922,9 +11973,8 @@
         "tests/link/crypto_bcrypt_batch/main.ts",
         "tests/link/crypto_bcrypt_width/expected.out",
         "tests/link/crypto_bcrypt_width/main.ts",
-        "tests/link/crypto_chacha20poly1305/hex.ts",
-        "tests/link/crypto_chacha20poly1305/suite.ts",
-        "tests/link/crypto_chacha20poly1305/vectors.ts",
+        "tests/link/crypto_chacha20poly1305/*.ts",
+        "tests/link/crypto_chacha20poly1305/expected.out",
         "tests/link/crypto_chacha20poly1305_f64/main.ts",
         "tests/link/crypto_ed25519/*.ts",
         "tests/link/crypto_ed25519_f64/main.ts",
@@ -11945,10 +11995,11 @@
         "tests/link/crypto_wycheproof/ed25519_verify.ts",
         "tests/link/crypto_wycheproof/hkdf.ts",
         "tests/link/crypto_wycheproof/pbkdf2.ts",
+        "tests/link/crypto_wycheproof/x25519.ts",
         "tests/link/crypto_wycheproof_aead/chacha20_poly1305.ts",
         "tests/link/crypto_wycheproof_rsa/hex.ts",
-        "tests/link/crypto_x25519/hex.ts",
-        "tests/link/crypto_x25519/plain.ts",
+        "tests/link/crypto_x25519/*.ts",
+        "tests/link/crypto_x25519/expected.out",
         "tests/link/crypto_x509/hex.ts",
         "tests/link/json_enum_string/*.ts",
         "tests/link/net_http1_server/checks.ts",
@@ -11979,17 +12030,21 @@
         "tests/link/std_scram/main.ts",
         "tests/link/thread_bcrypt_batcher/main.ts",
         "tests/runtime/shim-exports.txt",
-        "tests/runtime/web-context.mjs"
+        "tests/runtime/web-context.mjs",
+        "tests/speed-link.txt"
       ],
       "lists": [
+        ".",
         "runtime",
         "std/crypto",
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cryptoDit": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -12041,11 +12096,13 @@
       "lists": [
         "runtime",
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cryptoPki": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/array.ts",
@@ -12067,6 +12124,9 @@
         "std/math.ts",
         "std/secret.ts",
         "tests/link/crypto_pki/wasm-only.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "cryptoPkiPublicSuffix": {
@@ -12077,7 +12137,6 @@
     },
     "cryptoX509RandomWasm": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/crypto/base64url.ts",
@@ -12091,6 +12150,9 @@
         "std/math.ts",
         "std/secret.ts",
         "tests/link/crypto_x509_random_wasm/x509-only.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "ctAsmConstantTime": {
@@ -12118,7 +12180,6 @@
     "diagnostics": {
       "files": [
         ".claude/plans/*.plan.md",
-        "docs/AI.md",
         "docs/reference/diagnostics/**",
         "docs/security/**",
         "package.json",
@@ -21782,11 +21843,13 @@
         "tests/cases",
         "tests/link",
         "tests/wordings"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "differential": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/async.mjs",
         "runtime/core.mjs",
@@ -23287,6 +23350,9 @@
         ".",
         "tests/cases",
         "tests/differential/corpus"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "downstreamReport": {
@@ -23338,7 +23404,6 @@
     },
     "emitTs": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/async.d.mts",
         "runtime/async.mjs",
@@ -24955,6 +25020,9 @@
         ".",
         "tests/cases",
         "tests/differential/corpus"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "faultEval": {
@@ -24962,7 +25030,6 @@
         "bench/techempower/async-db-server.ts",
         "bench/techempower/async-server.ts",
         "bench/techempower/db-server.ts",
-        "docs/AI.md",
         "examples/http-app/app.ts",
         "examples/http-app/notes.ts",
         "examples/relay/frame.ts",
@@ -30427,11 +30494,13 @@
         "tests/link/windows_unix_fd_refused",
         "tests/link/wp68_be_load",
         "tests/link/wp68_decimal_heads"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fbS4CountedPanics": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -30465,6 +30534,9 @@
         "tests/cases/fb_s4_counted_panics.ts",
         "tests/cases/fb_s4_counted_resize.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fileFixtures": {
@@ -30543,7 +30615,6 @@
     },
     "fileWasi": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -30581,19 +30652,23 @@
         "tests/cases/file_size_large.ts",
         "tests/cases/mem_file_stream_flat.out",
         "tests/cases/mem_file_stream_flat.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fileWasmStubs": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/runtime-wasm.c",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fix": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -30628,13 +30703,15 @@
         "tests/link/hygiene_fix_only_read/main.ts",
         "tests/link/hygiene_fix_shared_read/main.ts",
         "tests/link/hygiene_unread_review/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fnref": {
       "traced": false,
       "files": [
         "bench/rss.c",
-        "docs/AI.md",
         "package.json",
         "runtime/**",
         "scripts/build.sh",
@@ -30646,20 +30723,24 @@
       ],
       "lists": [
         "."
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fnrefEscapeJoinHeap": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/fnref_escape_join_heap.ts",
         "tests/cases/reject_fnref_set_member_panics.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fnrefWasi": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -30684,11 +30765,13 @@
         "scripts/build.sh",
         "tests/cases/fnref_generic_alias.out",
         "tests/cases/fnref_generic_alias.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "fsExistsSyncThreadsLl": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -30715,6 +30798,9 @@
         "tests/cases/mem_threads_arena.args",
         "tests/cases/mem_threads_arena.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "gameInstall": {
@@ -30947,6 +31033,7 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "std/array.ts",
+        "std/failure.ts",
         "std/gfx/cull.ts",
         "std/gfx/ease.ts",
         "std/gfx/mat4.ts",
@@ -30962,6 +31049,7 @@
         "tests/link/sound_guns/main.ts",
         "tests/link/sound_measure.ts",
         "tests/link/sound_mixer/main.ts",
+        "tests/link/sound_music/*.ts",
         "tests/link/sound_parts/main.ts",
         "tests/speed-link.txt"
       ]
@@ -30973,8 +31061,8 @@
     },
     "guideJsonLines": {
       "files": [
-        "docs/AI.md",
         "docs/guide/using-nish/json-lines.md",
+        "docs/guide/using-nish/json-schema.md",
         "docs/guide/using-nish/typed-json.md",
         "package.json",
         "runtime/nish.h",
@@ -30999,19 +31087,35 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
+        "std/json-equal.ts",
+        "std/json-format.ts",
         "std/json-lines.ts",
         "std/json-number.ts",
+        "std/json-pointer.ts",
+        "std/json-schema-file.ts",
+        "std/json-schema.ts",
         "std/json-tokenizer.ts",
         "std/json-typed.ts",
+        "std/json-value.ts",
         "std/json.ts",
-        "std/threads.ts"
+        "std/net/url.ts",
+        "std/regex.ts",
+        "std/text.ts",
+        "std/threads.ts",
+        "std/yaml-json.ts",
+        "std/yaml-lines.ts",
+        "std/yaml.ts",
+        "tests/speed-link.txt"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "h1Between": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -31076,11 +31180,13 @@
         "std/net/url.ts",
         "std/net/websocket.ts",
         "std/secret.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "handleRefusals": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/reject_ffi_handle_arrow_using.err",
@@ -31093,6 +31199,9 @@
         "tests/cases/reject_ffi_handle_walk_forms.ts",
         "tests/cases/reject_ffi_handle_walk_function_type.err",
         "tests/cases/reject_ffi_handle_walk_function_type.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "hardening": {
@@ -31161,7 +31270,6 @@
     },
     "hostDatagramE2e": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "playground/package.json",
         "runtime/nish.h",
@@ -31260,11 +31368,13 @@
       ],
       "lists": [
         "runtime"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "hostSocket": {
       "files": [
-        "docs/AI.md",
         "examples/game-net-chat/*.mjs",
         "examples/game-net-chat/*.ts",
         "examples/game-net-chat/index.html",
@@ -31377,11 +31487,13 @@
         "tests/link/std_host_save_wasm32/page-game.ts",
         "tests/link/std_host_socket_wasm32/page-game.ts",
         "tests/page-frame/fakes.mjs"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "hpp": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -31404,11 +31516,13 @@
         "runtime/runtime.c",
         "scripts/build.sh",
         "tests/hpp/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "http2": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -31486,20 +31600,24 @@
         "tests/link/net_tls_record_common/bytes.ts",
         "tests/link/net_tls_record_tcp/harness.ts",
         "tests/link/net_tls_rfc8448/trace.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "hygieneHeld": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/reject_hygiene_held.err",
         "tests/cases/reject_hygiene_held.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "interopLib": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -31530,6 +31648,9 @@
       ],
       "lists": [
         "tests/interop"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "jsonCoerceCorpus": {
@@ -31671,7 +31792,6 @@
     },
     "jsonTokLanes": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -31698,6 +31818,9 @@
         "std/bytes.ts",
         "std/json-tokenizer.ts",
         "tests/link/std_json_tokenizer/common.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "jsonViews": {
@@ -31917,7 +32040,6 @@
         "demos/*.mjs",
         "demos/coi-sw.js",
         "demos/nish/**",
-        "docs/AI.md",
         "docs/check-links.mjs",
         "docs/cookbook/*.ts",
         "docs/cookbook/host/scale.ts",
@@ -34786,6 +34908,9 @@
       ],
       "lists": [
         "**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "linkGroups": {
@@ -34794,7 +34919,6 @@
         "bench/json-compare/rounds.mjs",
         "bench/par-reading.mjs",
         "bench/techempower/db-server.ts",
-        "docs/AI.md",
         "examples/http-app/app.ts",
         "examples/http-app/notes.ts",
         "examples/jolt-page/fetch.mjs",
@@ -37004,6 +37128,9 @@
         "tests/link/std_json_schema_file/main.ts",
         "tests/link/std_json_schema_file_caps/main.ts",
         "tests/link/std_json_schema_file_f64/main.ts",
+        "tests/link/std_json_schema_http/**",
+        "tests/link/std_json_schema_http_caps/main.ts",
+        "tests/link/std_json_schema_http_f64/main.ts",
         "tests/link/std_json_tokenizer/main.ts",
         "tests/link/std_json_typed/main.ts",
         "tests/link/std_json_typed_long/main.ts",
@@ -37432,11 +37559,13 @@
       "lists": [
         "tests/cases",
         "tests/link"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "linkSpecimensSize0": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37473,11 +37602,13 @@
       ],
       "lists": [
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "mapSeed": {
       "files": [
-        "docs/AI.md",
         "docs/LANGUAGE.md",
         "package.json",
         "runtime/nish.h",
@@ -37504,13 +37635,15 @@
         "scripts/build.sh",
         "std/collections.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "memAwfy": {
       "files": [
         "bench/awfy/*.ts",
         "bench/rss.c",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37534,17 +37667,22 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "misuse": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
         "runtime/node.mjs",
         "scripts/build.sh",
         "tests/cases/misuse_panic.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "nativeRunLimit": {
@@ -37552,7 +37690,6 @@
     },
     "netDualStack": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37578,11 +37715,13 @@
         "scripts/build.sh",
         "tests/cases/net_dual_stack.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netHttp2TlsClock": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37689,6 +37828,9 @@
         "tests/link/net_tls_common/server.ts",
         "tests/link/net_tls_record_common/**",
         "tests/link/net_tls_resume/client.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netHttpServerFlush": {
@@ -37708,7 +37850,6 @@
         "bench/httparena/placement/scores.mjs",
         "bench/httparena/placement/section.mjs",
         "bench/par-reading.mjs",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37805,6 +37946,9 @@
         "tests/link/net_http_server_ws/rig.ts",
         "tests/link/net_interop_server/ws.ts",
         "tests/link/net_tls_record_common/bytes.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netLimits": {
@@ -37815,7 +37959,6 @@
         "bench/handler-ring/segs.c",
         "bench/handler-ring/sends.awk",
         "bench/handler-ring/server.ts",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -37932,11 +38075,13 @@
         "tests/link/net_tls_record_common/bytes.ts",
         "tests/link/thread_stack_deep/main.ts",
         "tests/link/thread_stack_fixtures/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netLoop": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -37968,11 +38113,13 @@
         "tests/cases/net_loop_calls.ts",
         "tests/cases/net_loop_two.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netMss": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/core.mjs",
@@ -38000,11 +38147,13 @@
         "runtime/runtime.c",
         "runtime/shim.mjs",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netMultipart": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/bytes.ts",
@@ -38017,11 +38166,13 @@
         "tests/link/net_multipart/expected.out",
         "tests/link/net_multipart/wasm.ts",
         "tests/link/net_multipart_random/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netReadSplit": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -38087,11 +38238,13 @@
         "std/net/websocket.ts",
         "std/secret.ts",
         "tests/link/net_read_split/split.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netRelayF64": {
       "files": [
-        "docs/AI.md",
         "examples/relay/frame.ts",
         "examples/relay/grant.ts",
         "examples/relay/identity.ts",
@@ -38204,6 +38357,9 @@
         "tests/link/net_tls_common/secrets.ts",
         "tests/link/net_tls_common/server.ts",
         "tests/link/net_webtransport/peer.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netSetOption": {
@@ -38218,7 +38374,6 @@
     },
     "netSseAlloc": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/bytes.ts",
@@ -38226,11 +38381,13 @@
         "std/net/sse.ts",
         "std/testing.ts",
         "tests/link/net_sse/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netStartup": {
       "files": [
-        "docs/AI.md",
         "examples/relay/identity.ts",
         "package.json",
         "runtime/nish.h",
@@ -38369,6 +38526,9 @@
         "tests/link/std_dns_caps/starved.ts",
         "tests/link/std_postgres_async/starved.ts",
         "tests/link/std_postgres_tls/starved.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netStatic": {
@@ -38466,7 +38626,6 @@
     },
     "netTcp": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -38498,11 +38657,13 @@
         "tests/cases/net_tcp_calls.ts",
         "tests/cases/net_tcp_echo.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netTcpConnect": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -38533,11 +38694,13 @@
         "scripts/build.sh",
         "tests/cases/net_tcp_connect.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netTlsResumeBench": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -38594,11 +38757,13 @@
         "tests/link/net_tls_record_common/**",
         "tests/link/net_tls_resume/client.ts",
         "tests/link/net_tls_resume_bench/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netTlsTcp": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -38666,11 +38831,13 @@
         "tests/link/net_tls_record_tcp/main.ts",
         "tests/link/net_tls_rfc8448/checks.ts",
         "tests/link/net_tls_rfc8448/trace.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netUdp": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -38704,11 +38871,13 @@
         "tests/cases/net_udp_echo.ts",
         "tests/cases/net_udp_offload.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netUnix": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -38738,11 +38907,13 @@
         "runtime/shim.mjs",
         "scripts/build.sh",
         "tests/link/net_unix_proc_fds/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netUrlEncode": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -38833,6 +39004,9 @@
         "tests/link/net_url_encode/*.ts",
         "tests/link/net_url_encode/expected.out",
         "tests/link/net_url_encode/generate.mjs"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "netWindowBounds": {
@@ -38843,7 +39017,6 @@
     },
     "netWindowS4": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/array.ts",
@@ -38921,20 +39094,24 @@
         "std/net/url.ts",
         "std/net/websocket.ts",
         "std/secret.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "nishImport": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/io_nish_import.ts",
         "tests/cases/io_nish_import_global.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "nishRunner": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -46550,12 +46727,14 @@
         "tests/link/windows_unix_fd_refused",
         "tests/link/wp68_be_load",
         "tests/link/wp68_decimal_heads"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "nishSimd": {
       "files": [
         "bench/reduce-recipe.ts",
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/core.mjs",
@@ -46681,11 +46860,13 @@
       ],
       "lists": [
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "osHost": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -46732,6 +46913,9 @@
         "tests/cases/os_signal_import.ts",
         "tests/cases/os_spawn.ts",
         "tests/driver.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "outputKey": {
@@ -46759,7 +46943,6 @@
     },
     "p256Seams": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -46795,6 +46978,9 @@
         "tests/link/crypto_p256_agree/**",
         "tests/link/crypto_p256_inverse/**",
         "tests/link/crypto_wycheproof/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "pageBox3d": {
@@ -46913,7 +47099,6 @@
     },
     "parDstShort": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -46939,17 +47124,22 @@
         "scripts/build.sh",
         "std/threads.ts",
         "tests/link/par_dst_short/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "parMapVector": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "std/threads.ts",
         "tests/link/par_map_vector/main.ts",
         "tests/link/thread_mutex_exit_paths/main.ll",
         "tests/link/thread_mutex_or_return/main.ll"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "performance": {
@@ -46993,7 +47183,6 @@
         "bench/wp28-s6/main.ts",
         "bench/yaml-compare/main.ts",
         "bench/yaml-json/main.ts",
-        "docs/AI.md",
         "examples/*.ts",
         "examples/api-cli/main.ts",
         "examples/game-net-chat/main.ts",
@@ -47189,11 +47378,13 @@
         "tests/cases",
         "tests/differential/corpus",
         "tests/parser"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "persist": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/page.mjs",
         "runtime/runtime-text.c",
@@ -47219,11 +47410,13 @@
         "std/term.ts",
         "tests/module-storage/persist/**",
         "tests/persist/drive.mjs"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "pgo": {
       "files": [
-        "docs/AI.md",
         "examples/hello.ts",
         "package.json",
         "runtime/nish.h",
@@ -47254,13 +47447,15 @@
       ],
       "lists": [
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "playground": {
       "files": [
         "LICENSE",
         "THIRD_PARTY_NOTICES.md",
-        "docs/AI.md",
         "examples/gfx/demos/headers.mjs",
         "examples/wasi-host.mjs",
         "package.json",
@@ -47328,6 +47523,9 @@
         "playground/fonts",
         "playground/phone-test",
         "web"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "playgroundLlvm": {
@@ -47338,15 +47536,16 @@
     },
     "portability": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "scripts/build.sh",
         "tests/cases/port_array_zero_fill.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "rangeExport": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -47379,6 +47578,9 @@
         "tests/link/range_export_napi/**",
         "tests/link/range_export_napi_async/**",
         "tests/link/range_export_unproven/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "realtimeBench": {
@@ -47494,7 +47696,6 @@
         "bench/record-json.args",
         "bench/record-json.ts",
         "bench/record-json/records.mjs",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -47518,6 +47719,9 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "releaseChecks": {
@@ -52939,7 +53143,6 @@
     },
     "rt4Nofollow": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -52970,21 +53173,25 @@
         "scripts/build.sh",
         "std/threads.ts",
         "tests/link/par_alloc/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "runCache": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/**",
         "scripts/build.sh",
         "src/compile.ts",
         "std/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "runFfiStringChecks": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/*.c",
@@ -53001,6 +53208,9 @@
         "tests/cases/ffi_narrow_zeroext.c",
         "tests/cases/ffi_narrow_zeroext.out",
         "tests/cases/ffi_narrow_zeroext.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "runtimeCache": {
@@ -53019,7 +53229,6 @@
     "runtimeChecks": {
       "traced": false,
       "files": [
-        "docs/AI.md",
         "examples/add.ts",
         "examples/hello.ts",
         "examples/main.c",
@@ -53046,11 +53255,13 @@
         "tests/self/seed.js",
         "tools/**",
         "web/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "rust": {
       "files": [
-        "docs/AI.md",
         "docs/guide/using-nish/rust.md",
         "package.json",
         "runtime/nish.h",
@@ -53092,11 +53303,13 @@
       ],
       "lists": [
         "**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sandbox": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -53126,11 +53339,13 @@
         "tests/driver.c",
         "tests/link/net_unix_sandbox/**",
         "tests/link/sandbox_fixtures/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sandboxGrants": {
       "files": [
-        "docs/AI.md",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
         "runtime/runtime-async.c",
@@ -53177,12 +53392,14 @@
         "tests/link/sandbox_dep_fs_write_scoped/main.ts",
         "tests/link/sandbox_dep_fs_write_scoped/node_modules/**",
         "tests/link/sandbox_dep_fs_write_scoped/package.json"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sanitizers": {
       "traced": false,
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/**",
         "scripts/build.sh",
@@ -53192,6 +53409,9 @@
         "tests/fuzz/**",
         "tests/runtime-test.c",
         "tests/runtime/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sectionReads": {
@@ -53299,7 +53519,6 @@
     },
     "signals": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -53339,12 +53558,14 @@
       ],
       "lists": [
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "simd": {
       "files": [
         "LICENSE",
-        "docs/AI.md",
         "docs/LANGUAGE.md",
         "examples/add.ts",
         "examples/hello.ts",
@@ -53403,11 +53624,13 @@
       "lists": [
         ".",
         "runtime"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sizeBudgets": {
       "files": [
-        "docs/AI.md",
         "examples/add.ts",
         "examples/arrays.ts",
         "examples/label.ts",
@@ -53429,11 +53652,13 @@
         "tests/host-import/wasm-memories/encoded.ts",
         "tests/runtime-budgets.js",
         "tests/runtime-test.c"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "spawnFds": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -53441,11 +53666,13 @@
         "runtime/node.mjs",
         "runtime/shim.mjs",
         "scripts/build.sh"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "speedFlags": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -53471,6 +53698,9 @@
         "scripts/build.sh",
         "tests/cases/res_basic.out",
         "tests/cases/res_basic.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sqliteLink": {
@@ -53487,7 +53717,6 @@
         "SECURITY.md",
         "THIRD_PARTY_NOTICES.md",
         "biome.json",
-        "docs/AI.md",
         "docs/cookbook/json-tokenizer.ts",
         "install.sh",
         "knip.json",
@@ -56136,13 +56365,15 @@
         "runtime/sqlite",
         "tests/cases",
         "tests/link/std_json_typed"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sqliteObjects": {
       "traced": false,
       "files": [
         ".github/workflows/release.yml",
-        "docs/AI.md",
         "examples/hello.ts",
         "package.json",
         "runtime/**",
@@ -56160,11 +56391,13 @@
         "tests/link/std_sqlite_cursor_stale/**",
         "tests/link/std_sqlite_functions/**",
         "tests/runtime/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "sqliteWalFull": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -56195,11 +56428,13 @@
       ],
       "lists": [
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdFsm": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -56225,11 +56460,13 @@
         "std/fsm.ts",
         "tests/link/std_fsm/*.ts",
         "tests/link/std_fsm_diag/*.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdJsonRecover": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -56277,11 +56514,13 @@
         "tests/link/std_credential_secret_service/main.ts",
         "tests/link/std_credential_secret_service/move.c",
         "tests/link/std_json_recover/reference.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdJsonTokenizer": {
       "files": [
-        "docs/AI.md",
         "docs/cookbook/json-tokenizer.ts",
         "package.json",
         "runtime/core.mjs",
@@ -56327,11 +56566,13 @@
         "tests/link/std_url_pairs/**",
         "tests/link/std_url_space/**",
         "tests/link/std_url_window/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdJsonValueRanges": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -56367,11 +56608,13 @@
         "tests/json-ranges/**",
         "tests/json-suite/test-parsing.txt",
         "tests/link/std_json_value_ranges/reference.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdPanics": {
       "files": [
-        "docs/AI.md",
         "examples/**",
         "package.json",
         "runtime/nish.h",
@@ -56406,11 +56649,13 @@
       ],
       "lists": [
         "**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdProperty": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -56447,11 +56692,13 @@
         "tests/link/std_property/expected.out",
         "tests/link/std_property_fail/*.ts",
         "tests/link/std_property_fail/expected.out"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdRandomReversed": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -56483,6 +56730,9 @@
         "std/random.ts",
         "std/testing.ts",
         "tests/link/std_random/reversed.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdRelativeImport": {
@@ -56495,7 +56745,6 @@
     },
     "stdTerm": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -56533,11 +56782,13 @@
         "tests/link/std_term_rate/main.ts",
         "tests/link/std_term_rate_f64/expected.out",
         "tests/link/std_term_rate_f64/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "stdTextIndexOf": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/core.mjs",
@@ -56702,6 +56953,9 @@
       ],
       "lists": [
         "tests/cases"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "suiteBudget": {
@@ -56710,7 +56964,6 @@
         "bench/json-compare/coerce.mjs",
         "bench/json-compare/rounds.mjs",
         "bench/par-reading.mjs",
-        "docs/AI.md",
         "docs/security/async.md",
         "docs/security/bytes.md",
         "docs/security/c-import.md",
@@ -59408,6 +59661,9 @@
         "tests/fuzz/targets",
         "tests/link",
         "tests/nish-cmp"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "syncMain": {
@@ -59437,7 +59693,6 @@
     },
     "temporalTzdata": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -59471,11 +59726,13 @@
         "std/temporal.ts",
         "tests/link/std_temporal_tzdata_embedded/expected.out",
         "tests/link/std_temporal_tzdata_embedded/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "term": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -59513,11 +59770,13 @@
       ],
       "lists": [
         "."
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "termIo": {
       "files": [
-        "docs/AI.md",
         "docs/guide/using-nish/terminal.md",
         "examples/term-probe.ts",
         "package.json",
@@ -59553,11 +59812,13 @@
         "std/text.ts",
         "tests/link/std_term_io_relay/loop.ts",
         "tests/term-io/relay.mjs"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "termWasi": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -59583,6 +59844,9 @@
         "tests/cases/term_calls.ts",
         "tests/cases/term_import.ts",
         "tests/cases/term_restore.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "tfbLockStress": {
@@ -59594,7 +59858,6 @@
     "threadChannelStringMany": {
       "files": [
         "bench/rss.c",
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -59630,11 +59893,13 @@
         "tests/link/thread_channel_string_many/**",
         "tests/link/thread_scope_reclaim/**",
         "tests/link/thread_task_release/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "threadWasi": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -59660,6 +59925,9 @@
         "std/threads.ts",
         "tests/link/thread_mutex_counter/expected.out",
         "tests/link/thread_mutex_counter/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "tiers": {
@@ -59674,7 +59942,6 @@
     },
     "tlsClient": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -59783,12 +60050,14 @@
         "tests/link/net_tls_common/server.ts",
         "tests/link/net_tls_record_common/bytes.ts",
         "tests/link/net_tls_rsa_server/fixtures.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "tlsRecordSizeLimit": {
       "traced": false,
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/**",
         "scripts/build.sh",
@@ -59806,11 +60075,13 @@
         "tests/link/net_tls_record_tcp/**",
         "tests/link/net_tls_rfc8448/checks.ts",
         "tests/link/net_tls_rfc8448/trace.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "tlsRsa": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -59917,11 +60188,13 @@
         "tests/link/net_tls_record_tcp/harness.ts",
         "tests/link/net_tls_rfc8448/trace.ts",
         "tests/link/net_tls_rsa_server/*.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "uiPrograms": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -60013,11 +60286,13 @@
       "lists": [
         "tests/cases",
         "tests/ui-pixels"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "unboundedPass": {
       "files": [
-        "docs/AI.md",
         "examples/file-server.ts",
         "package.json",
         "runtime/nish.h",
@@ -60086,6 +60361,9 @@
         "tests/cases/perf_arena_unbounded_pass.ts",
         "tests/link/nl9018_callees/callees.ts",
         "tests/link/nl9018_server/**"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "unsafeGetSet": {
@@ -60121,7 +60399,6 @@
     },
     "wasiLinks": {
       "files": [
-        "docs/AI.md",
         "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
@@ -60146,6 +60423,7 @@
         "runtime/sqlite/*.c",
         "scripts/build.sh",
         "std/array.ts",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
         "std/failure.ts",
@@ -60156,7 +60434,10 @@
         "std/json.ts",
         "std/math.ts",
         "std/sound/ears.ts",
+        "std/sound/instruments.ts",
         "std/sound/mixer.ts",
+        "std/sound/music.ts",
+        "std/sound/parts.ts",
         "std/sqlite.ts",
         "std/testing.ts",
         "std/threads.ts",
@@ -60177,6 +60458,8 @@
         "tests/link/sound_measure.ts",
         "tests/link/sound_mixer/expected.out",
         "tests/link/sound_mixer/main.ts",
+        "tests/link/sound_music/*.ts",
+        "tests/link/sound_music/expected.out",
         "tests/link/sqlite_memory/*.ts",
         "tests/link/sqlite_memory/expected.out",
         "tests/link/std_sqlite_vfs_wasi/expected.wasi.out",
@@ -60212,16 +60495,19 @@
         "tests/link/thread_scope_reclaim_escapes/expected.out",
         "tests/link/thread_scope_reclaim_escapes/main.ts",
         "tests/link/thread_task_string/expected.out",
-        "tests/link/thread_task_string/main.ts"
+        "tests/link/thread_task_string/main.ts",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "wasmHost": {
       "files": [
         "bench/wasm-host-json/main.ts",
-        "docs/AI.md",
         "examples/add.ts",
         "examples/arrays.ts",
         "examples/wasi-host.mjs",
@@ -60288,16 +60574,21 @@
       "lists": [
         "tests/host-import",
         "tests/module-storage"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "wasmHostExports": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/runtime-wasm.c",
         "scripts/build.sh",
         "std/host/ring.ts",
         "std/math.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     },
     "wasmPages": {
@@ -63357,7 +63648,6 @@
     },
     "yamlJsonOptionsNode": {
       "files": [
-        "docs/AI.md",
         "package.json",
         "runtime/core.mjs",
         "runtime/core/*.mjs",
@@ -63377,6 +63667,9 @@
         "std/yaml.ts",
         "tests/link/std_yaml_json_options/expected.out",
         "tests/link/std_yaml_json_options/main.ts"
+      ],
+      "resolves": [
+        "docs/AI.md"
       ]
     }
   }

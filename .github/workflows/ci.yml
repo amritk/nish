@@ -93,6 +93,7 @@
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
+#       On a draft only scope, lint and quick run, and ci-gate is red.
 #
 # Also reusable via `workflow_call`: release.yml runs it before packing a tag.
 # Nothing runs here after a merge to main (see `on:` below).
@@ -111,8 +112,15 @@ name: CI
 # `merge_group` is a merge queue's run. No queue is turned on for main: it is a
 # ruleset setting, and this trigger is what would let the required check report
 # on its temporary `gh-readonly-queue/main/*` branches.
+#
+# `ready_for_review` is not one of the types a bare `pull_request:` stands for. A
+# draft's run is `scope`, `lint` and `quick`, and its `ci-gate` is red whatever
+# they did; making the pull request ready starts the run that can merge it
+# (docs/wp10-ci.md, "A draft runs the cheap jobs"). There is no
+# `converted_to_draft`: the head is the same, and its verdict stands.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_call:
   # release-lock.yml starts the Release PR's run this way (`release/next`) when
@@ -254,6 +262,9 @@ jobs:
       examples: ${{ steps.scope.outputs.examples }}
       # The `runner` job: `false` on a pull request without ci:full.
       runner: ${{ steps.scope.outputs.runner }}
+      # `true` when the pull request is a draft, whose gate is always red; the
+      # gate does not pass without this output either.
+      draft: ${{ steps.scope.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -669,8 +680,8 @@ jobs:
         # `focus`), or none, which the job's `if:` answers for, since GitHub
         # refuses an empty matrix.
         shard: ${{ fromJSON(needs.scope.outputs.shards) }}
-        # The shards the programs that moved leave with nothing to run, and
-        # the ones they need beside the rest.
+        # `moved` deals the sections again with the programs that moved: the
+        # numbers its plan has no use for, and the ones it adds.
         exclude: ${{ fromJSON(needs.moved.outputs.drop || '[]') }}
         include: ${{ fromJSON(needs.moved.outputs.more || '[]') }}
     steps:
@@ -741,7 +752,7 @@ jobs:
       # only in the shard the windows section runs in (`wine` of NEEDS in
       # scripts/ci-scope.mjs), under a cache key of its own.
       - name: Install mingw-w64 + Wine (the windows section's shard)
-        if: runner.os == 'Linux' && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine')
+        if: runner.os == 'Linux' && contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine')
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
@@ -808,7 +819,7 @@ jobs:
       # in the shard it runs in; without it that section is a counted skip.
       # `host-datagram-e2e` and `realtime-bench` drive the browser it brings.
       - name: Install the playground's dependencies
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -818,7 +829,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
@@ -1034,7 +1045,7 @@ jobs:
       # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
       # not.
       - name: Upload the Windows executables
-        if: ${{ !cancelled() && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine') }}
+        if: ${{ !cancelled() && contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-exe
@@ -1079,7 +1090,7 @@ jobs:
       # runners have AVX2, so here the drivers the suite built must name it, as
       # the `simd-arm64` job's line must name the NEON path.
       - name: The AVX2 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/index-of-any | grep -E '^index-of-any: [0-9]+ cases agree across scalar base avx2;'
@@ -1089,7 +1100,7 @@ jobs:
       # with the reference alone on a CPU without AES-NI. These runners have it
       # (the section also requires the path wherever /proc/cpuinfo names it).
       - name: The AES-NI path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/aes-gcm | grep -E '^aes-gcm: [0-9]+ cases agree across aesni-pclmul;'
@@ -1100,7 +1111,7 @@ jobs:
       # them would take the section's other arm and stay green, so the line that
       # says the kernels ran is required here, where they are known to exist.
       - name: The lowered AES program ran the kernels
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           grep -E '^PASS  aes kernel: crypto_aes_agree with NISH_AES unset calls all four kernels' "$RUNNER_TEMP/test.log"
 
@@ -1109,7 +1120,7 @@ jobs:
       # section stays green. These runners' kernels have Landlock ABI 3 or
       # later, so the lines that say a scope held are required here.
       - name: The Landlock directory scopes ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'landlock')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'landlock')
         run: |
           uname -r
           printf '#include <stdio.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { printf("Landlock ABI %%ld\\n", syscall(444, NULL, 0, 1)); return 0; }\n' \
@@ -1124,7 +1135,7 @@ jobs:
       # name both the SHA-NI and the AVX2 path and the lowered programs must
       # have called the kernel.
       - name: The SHA-NI path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/sha256 | grep -E '^sha256: [0-9]+ cases agree across sha-ni and avx2;'
@@ -1134,7 +1145,7 @@ jobs:
       # The ChaCha20 kernel, likewise: these runners have AVX2, so the driver
       # must name that path and the lowered program must have called it.
       - name: The AVX2 ChaCha20 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/chacha20 | grep -E '^chacha20: [0-9]+ cases agree across avx2;'
@@ -1146,7 +1157,7 @@ jobs:
       # These runners have both, so the lines that say the kernel ran are
       # required here.
       - name: The PCLMULQDQ CRC-32 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/crc32 | grep -E '^crc32: [0-9]+ cases agree across pclmul;'
@@ -1158,7 +1169,7 @@ jobs:
       # reference alone without SSSE3 and the `adler32 kernel` section on its
       # soft arm, and these runners have SSSE3, so the kernel lines are required.
       - name: The SSSE3 Adler-32 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/adler32 | grep -E '^adler32: [0-9]+ cases agree across ssse3;'
@@ -1170,7 +1181,7 @@ jobs:
       # -O3`, and skips without either tool. The line that says the map's loop
       # vectorised is required here, where both are installed.
       - name: parallelMapInto's element loop vectorises
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'par-map-vector')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'par-map-vector')
         run: |
           grep -E "^PASS  par_map_vector: opt -O3 vectorises parallelMapInto's element loop" "$RUNNER_TEMP/test.log"
 
@@ -1179,7 +1190,7 @@ jobs:
       # it would take the skip and stay green, so the line that says the binary
       # ran and printed what the baseline prints is required here.
       - name: A --cpu x86-64-v3 binary runs and prints what the baseline prints
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'cpu-level')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'cpu-level')
         run: |
           grep -E '^PASS  cpu level: a --cpu x86-64-v3 link of hello prints what the baseline link prints' "$RUNNER_TEMP/test.log"
 
@@ -1189,7 +1200,7 @@ jobs:
       # each profile's link, and the reader's own negative case, were read are
       # required here (docs/security/runtime.md, RT-HARDEN).
       - name: Every profile's link is hardened, read from its headers
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'hardening')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'hardening')
         run: |
           for what in "a --profile debug link" "a --profile speed link" "a --profile size link" "a nish run binary"; do
             grep -F "PASS  hardening: $what of hello is PIE, full RELRO, a non-executable stack and control-flow protected" "$RUNNER_TEMP/test.log"
@@ -1212,7 +1223,7 @@ jobs:
       # here can hand it a stale one, and when the suite fails this step and
       # every step after it are skipped.
       - name: Keep the compiler the suite tested
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: cp build/nish-test build/nish
 
       # bench/crc32.mjs builds bench/crc32.ts with the compiler just kept and
@@ -1220,14 +1231,14 @@ jobs:
       # against the one it pins: the benchmark the PR tables come from still
       # measures the same answers.
       - name: The CRC-32 benchmark answers the same on both paths
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/crc32.mjs --check
 
       # bench/adler32.mjs the same way: the bench's own kernel, the Nish loop
       # and the shipped adler32Update with NISH_ADLER32 unset, each checksum
       # against the one it pins.
       - name: The Adler-32 benchmark answers the same on every path
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/adler32.mjs --check
 
       # The diagnostic-code registry's `gen-diagnostic-codes.mjs --check` and

@@ -62,7 +62,6 @@ export const BY_HAND = {
     reason: "gdb cannot run a program under strace",
     files: [
       "bench/rss.c",
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
@@ -73,6 +72,7 @@ export const BY_HAND = {
       "tests/link/fnref_sidecar_wasm32/**",
     ],
     lists: ["."],
+    resolves: ["docs/AI.md"],
   },
   gfx: {
     reason: "its native programs need SDL3 and wgpu-native, which only CI's gfx jobs install",
@@ -107,7 +107,6 @@ export const BY_HAND = {
   runtimeChecks: {
     reason: "gdb, lldb and LeakSanitizer cannot run a program under strace",
     files: [
-      "docs/AI.md",
       "examples/add.ts",
       "examples/hello.ts",
       "examples/main.c",
@@ -135,11 +134,11 @@ export const BY_HAND = {
       "tools/**",
       "web/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   sanitizers: {
     reason: "LeakSanitizer cannot run under strace",
     files: [
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
@@ -150,6 +149,7 @@ export const BY_HAND = {
       "tests/runtime-test.c",
       "tests/runtime/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   sectionReads: {
     reason: "it fails until the table has a row for every section, its own included",
@@ -165,7 +165,6 @@ export const BY_HAND = {
     reason: "LeakSanitizer cannot run under strace",
     files: [
       ".github/workflows/release.yml",
-      "docs/AI.md",
       "examples/hello.ts",
       "package.json",
       "runtime/**",
@@ -184,11 +183,11 @@ export const BY_HAND = {
       "tests/link/std_sqlite_functions/**",
       "tests/runtime/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   tlsRecordSizeLimit: {
     reason: "its interop run needs an openssl whose s_client has -record_size_limit",
     files: [
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
@@ -207,6 +206,7 @@ export const BY_HAND = {
       "tests/link/net_tls_rfc8448/checks.ts",
       "tests/link/net_tls_rfc8448/trace.ts",
     ],
+    resolves: ["docs/AI.md"],
   },
 }
 
@@ -377,16 +377,33 @@ const patternOf = (file) => {
   return dir === "" || dot === -1 ? undefined : `${dir}/*${base.slice(dot)}`
 }
 
-/** Whether `name`, an entry of a row's `files`, stands for `file`. */
-const standsFor = (name, file) =>
-  name === file ||
-  (name.endsWith("/**")
-    ? file.startsWith(name.slice(0, -2))
-    : name.includes("/*.") && name === patternOf(file))
+/**
+ * What a row's `files` stand for, kept for each list: a change asks every row
+ * about every file it names, and the backtest does that for hundreds of them.
+ * A name is a file, a directory's `dir/**` or a `dir/*.ext` as {@link patternOf} writes it.
+ */
+const namesOf = new WeakMap()
 
 /** Whether the section with this `row` reads `file`, as `rowOf` writes a row. */
-export const readsFile = (row, file) =>
-  row.everything === true || (row.files ?? []).some((name) => standsFor(name, file))
+export const readsFile = (row, file) => {
+  if (row.everything === true) {
+    return true
+  }
+  if (row.files === undefined) {
+    return false
+  }
+  let names = namesOf.get(row.files)
+  if (names === undefined) {
+    const dirs = row.files.filter((name) => name.endsWith("/**")).map((name) => name.slice(0, -2))
+    names = { listed: new Set(row.files), dirs }
+    namesOf.set(row.files, names)
+  }
+  return (
+    names.listed.has(file) ||
+    names.listed.has(patternOf(file)) ||
+    names.dirs.some((dir) => file.startsWith(dir))
+  )
+}
 
 /** Whether the section with this `row` lists the directory `dir`, so that a new name in it changes what it sees. */
 export const listsDirectory = (row, dir) => (row.lists ?? []).some((name) => name === "**" || name === dir)
