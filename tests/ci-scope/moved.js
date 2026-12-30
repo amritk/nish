@@ -418,6 +418,20 @@ export const wiringFailures = (workflow, ciJob) => {
     const whole = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1] ?? 0)
     wants(`the limit of ${name} is above its steps'`, limits.reduce((sum, n) => sum + n, 0) < whole)
   }
+  // The gate checks out the files its script loads and no others.
+  const gated =
+    /sparse-checkout: \|\n((?: {12}\S+\n)+)/.exec(ciJob(workflow, "ci-gate"))?.[1].trim().split(/\s+/) ?? []
+  const loads = new Set(["scripts/ci-scope.mjs"])
+  for (const file of loads) {
+    const text = fs.readFileSync(path.join(import.meta.dirname, "../..", file), "utf8")
+    for (const [, name] of text.matchAll(/^(?:import |[^"]* from )"(\.[^"]+)"/gm)) {
+      loads.add(path.posix.join(path.posix.dirname(file), name))
+    }
+  }
+  wants(
+    "the gate checks out what its script imports",
+    JSON.stringify(gated.toSorted()) === JSON.stringify([...loads].sort())
+  )
   wants("moved waits for the keys", moved.includes("\n    needs: [scope, link-keys]\n"))
   for (const name of ["shards", "plan", "drop", "more"]) {
     wants(`${name} is the deal's`, moved.includes(`\n      ${name}: \${{ steps.deal.outputs.${name} }}\n`))

@@ -1196,6 +1196,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         related.orderFailures(ciScope),
       ],
       [
+        "a section costs more, by what tests/suite-budget.js says, while the job that takes a check over from it is off",
+        related.takenBackFailures(ciScope),
+      ],
+      [
+        "a document called copied and unread is reached by the rows that copy its directory, and by no other row or name",
+        related.copiedFailures(ciScope, tree),
+      ],
+      [
         "only a change to the compiler or the runtime turns the compiler's jobs on",
         related.laneFailures(ciScope),
       ],
@@ -1573,6 +1581,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         '"docs/LANGUAGE.md", "docs/RUN_UNDER_NODE.md", "std/README.md"',
         "lint's link check, which runs on every pull request",
       ],
+      [
+        "docs/check-links.mjs",
+        '"std/README.md", "src/README.md", ...instructionFiles',
+        "lint's link check, which runs on every pull request",
+      ],
       ["runtime/core/host.mjs", "never returns to (docs/wp33-round-trip.md)", "a message"],
       ["runtime/core/host.mjs", "never returns to (docs/RUN_UNDER_NODE.md)", "a message"],
       ["runtime/core/host.mjs", "which Node does not run (docs/RUN_UNDER_NODE.md)", "a message"],
@@ -1623,6 +1636,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/rfc-specs.mjs", "lands spec-first (contracts/README.md)", "a message"],
       ["tests/check-links.test.mjs", '"contracts/README.md": ""', "a fixture's file"],
       ["tests/check-links.test.mjs", '"docs/INSTALL.md", "docs/RUN_UNDER_NODE.md"', "a fixture's file"],
+      ["tests/ci-scope/related.js", /"src\/README\.md"/g, "a fixture's file"],
       ["tests/differential/run.js", "# in docs/wp13-differential.md.", "a line of the file it writes"],
       [
         "tests/interop/chrome-arena.py",
@@ -3364,6 +3378,12 @@ export const sectionReadsSections = () => {
         said((t) => t.sections.some.lists.push("old")),
         `some reads old, which is gone: ${again} some`,
       ],
+      ["a file only resolved", said((t) => (t.sections.some.resolves = ["lib/a.txt"])), ""],
+      [
+        "a file only resolved that is gone",
+        said((t) => (t.sections.some.resolves = ["lib/gone.txt"])),
+        `some reads lib/gone.txt, which is gone: ${again} some`,
+      ],
       [
         "a file start-up read that is gone",
         said((t) => t.startup.files.push("gone.txt")),
@@ -3403,10 +3423,13 @@ export const sectionReadsSections = () => {
 
     // What a trace says was read. Process 7 runs in /r.
     const readBy = (...lines) => {
-      const { reads, line } = sectionReads.traceReader()
+      const { reads, line, end } = sectionReads.traceReader()
       lines.forEach(line)
-      const shown = ({ files, lists }) =>
-        [...files, ...[...lists].map((listed) => `${listed}/`)].sort().join(" ")
+      end()
+      const shown = ({ files, resolves, lists }) =>
+        [...files, ...[...resolves].map((asked) => `${asked}?`), ...[...lists].map((listed) => `${listed}/`)]
+          .sort()
+          .join(" ")
       return `${shown(reads.startup)} | ${shown(reads.section)}`
     }
     const marked = `7 access("${START_MARK}", F_OK) = -1 ENOENT (No such file or directory)`
@@ -3429,6 +3452,42 @@ export const sectionReadsSections = () => {
         "/r/tool | ",
       ],
       ["a path through a link", ['7 open("/r/link", O_RDONLY) = 3</r/real>'], "/r/link /r/real | "],
+      [
+        "a path that is only resolved",
+        [at, marked, '7 readlink("/r/b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/a | /r/b?",
+      ],
+      [
+        "a path resolved from a directory",
+        [at, '7 readlinkat(AT_FDCWD</r>, "b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/a /r/b? | ",
+      ],
+      [
+        "a path resolved in an open directory",
+        ['7 readlinkat(4</r/d>, "b", 0x7ffd, 1023) = -1 EINVAL (Invalid argument)'],
+        "/r/d/b? | ",
+      ],
+      ["a link that is read", ['7 readlink("/r/b", "EINVAL", 1023) = 6'], "/r/b | "],
+      ["a link that is missing", ['7 readlink("/r/b", 0x7ffd, 1023) = -1 ENOENT (…)'], "/r/b | "],
+      [
+        "a path another call interrupts the resolving of",
+        [
+          '7 readlink("/r/b", <unfinished ...>',
+          '8 readlink("/r/c", <unfinished ...>',
+          "7 <... readlink resumed>0x7ffd, 1023) = -1 EINVAL (Invalid argument)",
+          '8 <... readlink resumed>"d", 1023) = 1',
+        ],
+        "/r/b? /r/c | ",
+      ],
+      [
+        "a path whose resolving has no answer",
+        [
+          '7 readlink("/r/b", <unfinished ...>',
+          '8 readlink("/r/c", <unfinished ...>',
+          "8 +++ killed by SIGKILL +++",
+        ],
+        "/r/b /r/c | ",
+      ],
       ["an open in a directory", ['7 openat(4</r/d>, "x", O_RDONLY) = 5</r/d/x>'], "/r/d/x | "],
       ["a stat of an open file", ['7 newfstatat(4</r/d>, "", {st_mode=S_IFREG}, AT_EMPTY_PATH) = 0'], " | "],
       ["a listing", ["7 getdents64(4</r/d>, 0x5 /* 3 entries */, 32768) = 80"], "/r/d/ | "],
@@ -3516,11 +3575,12 @@ export const sectionReadsSections = () => {
 
     // The row those reads make, for a tree of twelve files.
     const twelve = [...tree, "one/only.txt", ...Array.from({ length: 7 }, (_, i) => `rest/${i}.txt`)]
-    const row = (files, lists = []) =>
+    const row = (files, lists = [], resolves = []) =>
       JSON.stringify(
         sectionReads.rowOf(
           {
             files: new Set(files.map((f) => `/r/${f}`)),
+            resolves: new Set(resolves.map((f) => `/r/${f}`)),
             lists: new Set(lists.map((d) => path.join("/r", d))),
           },
           "/r",
@@ -3534,6 +3594,16 @@ export const sectionReadsSections = () => {
       ["part of one", row(lib.slice(1)), { files: lib.slice(1) }],
       ["a directory of one file", row(["one/only.txt"]), { files: ["one/only.txt"] }],
       ["what git does not track", row(["build/out", "../x", "top.txt"]), { files: ["top.txt"] }],
+      [
+        "files only resolved, less the opened one",
+        row(["top.txt"], [], ["top.txt", "lib/b.txt", "lib/a.txt", "build/out", "lib"]),
+        { files: ["top.txt"], resolves: ["lib/a.txt", "lib/b.txt"] },
+      ],
+      [
+        "a resolved file completes no directory",
+        row(lib.slice(1), [], lib),
+        { files: lib.slice(1), resolves: [lib[0]] },
+      ],
       [
         "listings",
         row(["top.txt"], ["one", "lib", "", "build", "../x"]),

@@ -68,6 +68,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { TAKEN_BACK } from "../tests/suite-budget.js"
 import { EXACT_FLAGS, linkCost, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
 import { listsDirectory, readsFile } from "./section-reads.mjs"
 
@@ -596,6 +597,30 @@ export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/
  * document alone can skip.
  */
 export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
+
+/**
+ * The documents a section opens without reading them: it copies or lists the
+ * whole directory the document is in, and looks at the code there alone. Each
+ * is given with every section whose row has that directory's glob:
+ *
+ * - `bench`, `cliChecks` and `stdPanics` copy `src/`, for a script that reads
+ *   the `.ts` files of the copy;
+ * - `classPrivate` lists `src/` at every depth, which looks at each entry, and
+ *   opens the `.ts` files;
+ * - `runtimeChecks` compiles `src/` and reads some of its modules; its row is by
+ *   hand, and names the directory whole.
+ *
+ * It holds for these sections and for that glob alone ({@link documentReaders}).
+ * A row that names the document, or one more row with the glob, makes it a
+ * document that is read, and a change to it then runs the whole suite;
+ * `node tests/run.js ci-scope` fails on either, and on code that names it.
+ */
+export const COPIED = {
+  "src/README.md": {
+    glob: "src/**",
+    sections: ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"],
+  },
+}
 
 /**
  * Files kept to be compared with: other implementations' sources, the text of
@@ -1171,9 +1196,18 @@ const SCANNERS = ["arrowCorpus", "ciScope", "licences", "workflowPermissions"]
 const COMPILER_SOURCE = "src/**/*.ts"
 const RUNTIME_SOURCE = ["runtime/**/*.c", "runtime/**/*.h"]
 
+/** `row` less the glob by which the section `key` only copies or lists the document `file` ({@link COPIED}). */
+const lessCopy = (key, row, file) => {
+  const copied = COPIED[file]
+  return copied?.sections.includes(key)
+    ? { ...row, files: row.files?.filter((glob) => glob !== copied.glob) }
+    : row
+}
+
 /**
  * The sections whose row says they open a document. A row nobody traced, and
- * the one that names everything, are too wide to say so.
+ * the one that names everything, are too wide to say so; one that has it in a
+ * copy of its directory ({@link COPIED}) does not read it.
  *
  * @param {string} file the document
  * @param {ReturnType<typeof readTree>} tree the checkout
@@ -1184,7 +1218,7 @@ export const documentReaders = (file, tree) =>
     ? ["startup"]
     : tree.sections.filter((key) => {
         const row = tree.rows[key]
-        return row.traced !== false && row.everything !== true && readsFile(row, file)
+        return row.traced !== false && row.everything !== true && readsFile(lessCopy(key, row, file), file)
       })
 
 /** Whether a file is a document no section opens; one inside a program is that program's. */
@@ -2232,9 +2266,8 @@ export const needsOf = (sections) =>
 const CASE_COST = 0.06
 const FOCUS_COST = 150
 
-/** Seconds a check takes back when the job it is handed to does not run (`delegateFlags`). */
-const TAKEN_BACK = { sanitizers: "fuzz", selfHosting: "bootstrap" }
-const TAKEN_BACK_COST = 150
+/** The lane whose job a section hands its dearest check to: with it off, a shard takes the check back (`delegateFlags`). */
+const HANDED_TO = { sanitizers: "fuzz", selfHosting: "bootstrap" }
 
 /**
  * What a shard's items cost, by `tests/shard-costs.json`, and what a shard of
@@ -2244,7 +2277,7 @@ const TAKEN_BACK_COST = 150
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  */
-const costsOf = (tree, lanes) => {
+export const costsOf = (tree, lanes) => {
   const { link, shardOne, ...sections } = tree.costs
   const sum = (values) => values.reduce((a, b) => a + b, 0)
   const unpriced = tree.sections.filter((key) => sections[key] === undefined)
@@ -2252,7 +2285,7 @@ const costsOf = (tree, lanes) => {
     ofLinks: (names) => sum(names.map((name) => linkCost(link[name], tree.refused.has(name)))),
     ofSection: (key) =>
       (sections[key] ?? shardOne / unpriced.length) +
-      (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0),
+      (lanes[HANDED_TO[key]] === false ? TAKEN_BACK[key].seconds : 0),
     ofCases: (names) => CASE_COST * names.length,
     capacity: (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS,
   }

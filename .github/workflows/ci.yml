@@ -3470,10 +3470,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The script and the two modules it imports.
+          # The script and the modules it imports, which a check in tests/run.js holds.
           sparse-checkout: |
             scripts/ci-scope.mjs
             scripts/section-reads.mjs
+            tests/suite-budget.js
             tests/suite/sections.js
           sparse-checkout-cone-mode: false
           persist-credentials: false

@@ -520,7 +520,8 @@ Two things in them are worth watching over the week:
   because their output and link inputs were the base's, and 941 because
   they have no key and no changed path selects them.
 - **`moved` is not free.** It took 15 minutes in the first of those runs and 21
-  in the second, and the shards wait for it.
+  in the second, and the shards wait for it. Since then four machines share the
+  work ([how](wp10-ci.md#only-the-link-programs-that-moved)).
 
 Seven whole days from 30 December are the first fair comparison. Run this on or
 after 6 January 2027:
