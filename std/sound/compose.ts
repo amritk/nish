@@ -35,8 +35,10 @@
  * between two of them. A tune of two bars is stated, varied, answered by
  * another and brought back, and it stays for two passages. Its beats are notes
  * of the chord and the notes between them are steps, the oldest rule of
- * counterpoint. The bass, the chords, the pulse and the drums play rhythms
- * whose strokes are spread as evenly as they go. Toussaint showed that these
+ * counterpoint.
+ *
+ * The bass, the chords, the pulse and the drums play rhythms whose strokes are
+ * spread as evenly as they go. Toussaint showed that these
  * are the rhythms of much of the world's music ("The Euclidean Algorithm
  * Generates Traditional Musical Rhythms", 2005); here a stroke falls where the
  * line of a slope crosses a whole number, which gives the same rhythms from
@@ -67,7 +69,7 @@ export enum Mood {
   /** Quick and major, with a raised fourth. */
   Bright,
   /** A march in major with a lowered seventh, and the tune always there. */
-  Victory
+  Victory,
 }
 
 /** A beat is four slots, so a slot is a sixteenth note. */
@@ -281,7 +283,7 @@ const recipeOf = (mood: Mood): Recipe => {
         4,
         [0.0, 0.0, 0.5, 0.3, 0.75],
         [1.0, 2.0, 3.0, 1.0, 2.0],
-        [5.0, 4.0, 8.0, 8.0, 8.0]
+        [6.0, 4.0, 8.0, 8.0, 8.0]
       )
     case Mood.Bright:
       return new Recipe(
@@ -360,10 +362,11 @@ class Tune {
   }
 }
 
-/** One note of the scale down or up, from three under the chord's first to nine over it. */
+/** One note of the scale down or up. It turns back three under the chord's first and nine over it. */
 const walk = (step: i32, down: boolean): i32 => {
   const from = small(step)
-  return held(down ? from - 1 : from + 1, OCTAVE - 3, OCTAVE + 9)
+  const falls = down ? from > OCTAVE - 3 : from >= OCTAVE + 9
+  return falls ? from - 1 : from + 1
 }
 
 /** How likely a tune has a note on a slot. */
@@ -467,7 +470,7 @@ export class Band {
 
 /**
  * A band that suits every mood, with nothing rendered yet: a bass, pads, a
- * plucked string, a lead and a drum kit. It takes about 46 of the 60 seconds a
+ * plucked string, a lead and a drum kit. It takes about 45 of the 60 seconds a
  * `SoundWorld`'s bank has.
  *
  * @returns the band. Call `renderAll` before it plays
@@ -565,7 +568,7 @@ export class Composer {
       recipeOf(Mood.Action),
       recipeOf(Mood.Dark),
       recipeOf(Mood.Bright),
-      recipeOf(Mood.Victory)
+      recipeOf(Mood.Victory),
     ]
     this.recipe = recipeOf(mood)
     this.asked = mood
@@ -637,12 +640,7 @@ export class Composer {
   inKey(note: i32): boolean {
     const { key } = this
     const above = pitchClass(pitchClass(note) - key)
-    for (const step of this.recipe.scale) {
-      if (step === above) {
-        return true
-      }
-    }
-    return false
+    return this.recipe.scale.includes(above)
   }
 
   /**
@@ -693,7 +691,8 @@ export class Composer {
     for (let slot: i32 = 0; slot < size; slot++) {
       const way = dice.below(10)
       // The chord's first note, its fifth or its octave.
-      put(riff, slot, slot === 0 || way < 6 ? 0 : way < 8 ? 4 : 7)
+      const above: i32 = way < 8 ? 4 : OCTAVE
+      put(riff, slot, slot === 0 || way < 6 ? 0 : above)
     }
     this.falls = dice.below(2) === 1
     if (!again) {
@@ -754,7 +753,10 @@ export class Composer {
     return small(key + above + octaves * 12)
   }
 
-  /** The semitones that bring the scale's note `step` nearest to where a player is in its range. */
+  /**
+   * The semitones that bring the scale's note `step` nearest to where a player
+   * is in its range.
+   */
   private lift(step: i32, instrument: Instrument): Small {
     const lowest = small(instrument.lowest)
     const highest = small(instrument.highest)
@@ -767,7 +769,10 @@ export class Composer {
     return small(octaves * 12)
   }
 
-  /** Add `note` moved by what `lift` said, by octaves into the instrument's range. One that no octave brings there is left out. */
+  /**
+   * Add `note` moved by what `lift` said, by octaves into the instrument's
+   * range. One that no octave brings there is left out.
+   */
   private place(bar: Bar, slot: i32, note: i32, lift: i32, instrument: Instrument): void {
     const { lowest, highest } = instrument
     const low = small(note)
@@ -1036,8 +1041,7 @@ export class EndlessMusic {
       const made = framesOf(done)
       done = held(made + step, 0, end)
       const next = this.origin + (this.count + 1.0) * size
-      // One frame early, because the player rounds a bar's start to a frame.
-      if (this.playing() && !this.ready && now + toF64(done) + 1.0 >= next) {
+      if (this.playing() && !this.ready && now + toF64(done) >= next) {
         this.composer.write(this.at === 0 ? this.odd : this.even)
         this.ready = true
       }

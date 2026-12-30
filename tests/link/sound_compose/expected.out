@@ -1,0 +1,128 @@
+PASS  one seed gives the same music
+PASS  another seed gives other music
+PASS  a key is the same in every octave
+PASS  and below 0
+PASS  and is read back as the lowest
+PASS  another key gives other notes
+PASS  a thousand calm bars stay in key and in range
+PASS  a thousand tense bars stay in key and in range
+PASS  a thousand action bars stay in key and in range
+PASS  a thousand dark bars stay in key and in range
+PASS  a thousand bright bars stay in key and in range
+PASS  a thousand victory bars stay in key and in range
+PASS  and in other ranges, one of them under an octave
+PASS  a player with one note leaves out the others
+PASS  and plays it where it fits
+PASS  one with just an octave leaves out none
+PASS  a drum kit for a bass stops nothing
+PASS  in bars of one beat
+PASS  of three
+PASS  of seven
+PASS  and of sixteen
+PASS  a bar has 1 to 16 beats
+PASS  a key and a seed can be any number
+PASS  the lowest note there is can be asked about
+PASS  the bass is spread evenly
+PASS  so are the chords
+PASS  and the pulse
+PASS  the bass has the chord's first note and its fifth
+PASS  a bar starts with the kick
+PASS  the snare is on the second and the fourth beat
+PASS  there are no fills while it is quiet
+PASS  eight bars start with a crash when it is not
+PASS  and end with a fill
+PASS  eight chords start at home
+PASS  and end on the one that leads there
+PASS  and are played twice
+PASS  a chord is its three notes
+PASS  the bass has the first and the fifth of them
+PASS  the walk goes to six chords and never to the one with the bad fifth
+PASS  and more often to those the mood likes
+PASS  a bar takes the place of what was there
+PASS  the fullest bars fit the room a score was made with
+PASS  a tune is varied: the same rhythm with other notes
+PASS  it is answered by another
+PASS  and brought back note for note
+PASS  the answer is varied when it comes again
+PASS  the next sixteen bars keep the tune
+PASS  over other chords, in most seeds
+PASS  and the sixteen after them have a new one
+PASS  on a beat the tune has a note of the chord
+PASS  and between beats it moves by steps
+PASS  every other bar ends with a breath
+PASS  a tune wanders over twelve notes of the scale at most
+PASS  the pulse goes up the chord in some passages and down in others
+PASS  calm: a fifth more tension is more notes, and a tenth is never fewer
+PASS  calm: and never fewer layers, from two or three to all five
+PASS  calm: and higher
+PASS  calm: and louder
+PASS  tense: a fifth more tension is more notes, and a tenth is never fewer
+PASS  tense: and never fewer layers, from two or three to all five
+PASS  tense: and higher
+PASS  tense: and louder
+PASS  action: a fifth more tension is more notes, and a tenth is never fewer
+PASS  action: and never fewer layers, from two or three to all five
+PASS  action: and higher
+PASS  action: and louder
+PASS  dark: a fifth more tension is more notes, and a tenth is never fewer
+PASS  dark: and never fewer layers, from two or three to all five
+PASS  dark: and higher
+PASS  dark: and louder
+PASS  bright: a fifth more tension is more notes, and a tenth is never fewer
+PASS  bright: and never fewer layers, from two or three to all five
+PASS  bright: and higher
+PASS  bright: and louder
+PASS  victory: a fifth more tension is more notes, and a tenth is never fewer
+PASS  victory: and never fewer layers, from two or three to all five
+PASS  victory: and higher
+PASS  victory: and louder
+PASS  a tension is heard from the next bar
+PASS  and changes no later choice: without it the music is as it would have been
+PASS  a composer starts without tension
+PASS  a tension is kept
+PASS  one that is no number changes nothing
+PASS  one over 1 is 1
+PASS  one under 0 is 0
+PASS  so are the infinite ones
+PASS  on both sides
+PASS  each mood has its tempo
+PASS  and its own music from one seed
+PASS  the mood it has already changes nothing
+PASS  nor does one that is taken back before the bar
+PASS  another is the mood and the tempo at once
+PASS  the scale is still that of the last bar
+PASS  the next bar is in the new one
+PASS  and starts a passage at home
+PASS  with a tune of its own
+PASS  in frames of 128 each bar has the tension from before it
+PASS  in frames of 800 each bar has the tension from before it
+PASS  in frames of 1601 each bar has the tension from before it
+PASS  in frames of 8000 each bar has the tension from before it
+PASS  and there is something to hear
+PASS  two hundred bars later it is still on the beat
+PASS  in updates of one frame no bar is late
+PASS  one update can pass many bars
+PASS  the usual band fits in the usual world
+PASS  it is silent until it is played
+PASS  and on no beat
+PASS  it plays from then
+PASS  it says which beat it is on
+PASS  it stops
+PASS  and stays so
+PASS  it can be played again, at once
+PASS  each player is a layer
+PASS  that can be faded
+PASS  a short pause of the game changes nothing
+PASS  after a long one the next bar starts at once
+PASS  and is heard
+PASS  a stopped one stays stopped
+PASS  with a tempo of 0 it takes the mood's
+PASS  with a tempo of -5 it takes the mood's
+PASS  with a tempo of NaN it takes the mood's
+PASS  no tempo is under 20
+PASS  or over 400
+PASS  a first layer too high still has them all
+PASS  an update of any length is safe
+PASS  no bar is written before it is needed
+PASS  not even when it starts over in the middle of one
+nish/sound/compose: 127 passed, 0 failed, 0 skipped

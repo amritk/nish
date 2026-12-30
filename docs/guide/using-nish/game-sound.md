@@ -974,3 +974,128 @@ of the 60 seconds a `SoundWorld` has room for, so 24 notes of 1.5 seconds take 9
 Every call and its limits are in the references for
 [`nish/sound/music`](../../reference/sound/music.md) and
 [`nish/sound/instruments`](../../reference/sound/instruments.md).
+
+## Music that writes itself
+
+`nish/sound/compose` makes the music up while the game plays, so there is no
+song to write and no loop to grow tired of. You choose a mood, a key and a
+seed, and tell it how tense the game is:
+
+<!-- nish:ok -->
+```ts
+import { Composer, EndlessMusic, fullBand, Mood } from "nish/sound/compose"
+import { SoundWorld } from "nish/sound/mixer"
+
+const FRAMES: i32 = 800 // a sixtieth of a second
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const band = fullBand() // a bass, pads, a plucked string, a lead and drums
+  band.renderAll(world)
+
+  const composer = new Composer(band, Mood.Action, 57, 2024) // in A, seed 2024
+  const music = new EndlessMusic(world, composer, 120.0)
+  music.play()
+
+  const out = new Float32Array(1600) // left, right, left, right, ...
+  for (let frame: i32 = 0; frame < 480; frame++) {
+    const danger = toF64(frame) / 480.0 // from your game: enemies near, health lost
+    composer.setTension(danger)
+    music.update(FRAMES)
+    world.mix(out, FRAMES)
+    if (frame % 120 === 90) {
+      console.log(`tension ${danger}, beat ${music.beat()}`)
+    }
+  }
+  return 0
+}
+```
+
+```
+tension 0.1875, beat 3.033333333333333
+tension 0.4375, beat 3.0333333333333337
+tension 0.6875, beat 3.0333333333333337
+tension 0.9375, beat 3.0333333333333337
+```
+
+Call `update` just before every `mix`, with the same number of frames, as for a
+song. Each bar is written just before it starts, so a new tension or mood is
+heard from the next bar and never cuts a tune in the middle.
+
+### Moods and tension
+
+| Mood | What it is like | Beats a minute |
+| --- | --- | --- |
+| `Mood.Calm` | major, with little moving | 76 |
+| `Mood.Tense` | a scale that never settles | 100 |
+| `Mood.Action` | minor, with drums and bass always there | 138 |
+| `Mood.Dark` | the lowest, in the harmonic minor | 66 |
+| `Mood.Bright` | major with a raised fourth | 120 |
+| `Mood.Victory` | a march, with the tune always there | 126 |
+
+Tension goes from 0 to 1. More of it brings in more of the band, gives each
+player more notes, and moves them higher and louder. A small step can be too
+little for one more note. This counts the notes of 32 bars:
+
+<!-- nish:ok -->
+```ts
+import { Composer, fullBand, Mood, Score } from "nish/sound/compose"
+
+const notesAt = (tension: f64): f64 => {
+  const composer = new Composer(fullBand(), Mood.Calm, 60, 7)
+  const score = new Score()
+  composer.setTension(tension)
+  let notes: f64 = 0.0
+  for (let bar: i32 = 0; bar < 32; bar++) {
+    composer.write(score) // the next bar, for each of the five players
+    for (const part of [score.bass, score.pads, score.pulse, score.tune, score.drums]) {
+      notes += toF64(part.count())
+    }
+  }
+  return notes
+}
+
+export const main = (): i32 => {
+  const steps: f64[] = [0.0, 0.5, 1.0]
+  for (const tension of steps) {
+    console.log(`tension ${tension}: ${notesAt(tension)}`)
+  }
+  return 0
+}
+```
+
+```
+tension 0: 368
+tension 0.5: 836
+tension 1: 1392
+```
+
+`composer.setMood(Mood.Victory)` starts new chords and a new tune at the next
+bar. The key stays, and so does the tempo, which `EndlessMusic` takes once when
+you make it. Leave the tempo out and it is the one in the table.
+
+### One seed, one piece
+
+The same mood, key, seed and band, with the same tension at each bar, give the
+same music every time. The tension takes no part in the random choices, so two
+players with one seed and different tensions hear one piece, thinner or fuller.
+Give each level its own seed and it has its own theme.
+
+A tune is stated, varied, answered by another and brought back, and it stays for
+32 bars before a new one takes over. `composer.inKey(note)` says whether a note
+fits the bar that was written last, for a pickup or a menu sound that should
+match the music.
+
+### Layers and stingers
+
+The players are the layers `bass`, `pads`, `pulse`, `tune` and `drums`, so
+`music.fade("tune", 0.0, 4.0)` leaves room for someone who speaks. They take the
+world's first five layers. A `Song` of your own can play over them when you make
+its `Music` with 5 as the first layer.
+
+`new Band(...)` takes instruments of your own, and each player keeps to its
+instrument's range. `fullBand` takes about 45 of the 60 seconds of sound a
+`SoundWorld` has room for.
+
+Every call and its limits are in the reference for
+[`nish/sound/compose`](../../reference/sound/compose.md).

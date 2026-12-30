@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 72 modules.
+Drawing into a frame of pixels and making short sounds: 73 modules.
 
 </scalar-card>
 
@@ -230,6 +230,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/png`](png.md) | Reads a PNG picture into pixels: 4 bytes a pixel, red, green, blue and alpha, in rows from the top. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
+| [`nish/sound/compose`](sound/compose.md) | Music that writes itself, for as long as a game lasts. |
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |

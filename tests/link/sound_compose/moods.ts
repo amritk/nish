@@ -2,14 +2,12 @@
 import { Band, Composer, fullBand, Mood, Score } from "nish/sound/compose"
 import { Bar, REST } from "nish/sound/music"
 import { Suite } from "nish/testing"
-import { degreeOf, firstPitch, allMoods, notesOf, scaleOf, scoreText, textFrom, write } from "./reading"
-
-const names = (): string[] => ["calm", "tense", "action", "dark", "bright", "victory"]
+import { allMoods, degreeOf, firstPitch, inUse, nameOf, notesOf, scaleOf, scoreText, slotsOf, textFrom, writeBars } from "./reading"
 
 /** What 32 bars at one tension have. */
 class Measure {
-  notes: i32 = 0
-  layers: i32 = 0
+  notes: f64 = 0.0
+  layers: f64 = 0.0
   /** The mean pitch of the chords, which every mood always has or nearly so. */
   pitch: f64 = 0.0
   /** The mean level of all notes. */
@@ -20,50 +18,56 @@ const measure = (band: Band, mood: Mood, tension: f64): Measure => {
   const composer = new Composer(band, mood, 0, 21)
   composer.setTension(tension)
   const m = new Measure()
-  const each = new Array<i32>(5)
+  const each = new Array<f64>(5)
   let pitches: f64 = 0.0
   let levels: f64 = 0.0
-  let chords: i32 = 0
-  for (const s of write(composer, 32)) {
+  let chords: f64 = 0.0
+  for (const s of writeBars(composer, 32)) {
     const bars: Bar[] = [s.bass, s.pads, s.pulse, s.tune, s.drums]
-    for (let i: i32 = 0; i < toI32(bars.length) && i < toI32(each.length); i++) {
-      each[i] += notesOf(bars[i])
-      m.notes += notesOf(bars[i])
-      for (const note of bars[i].notes) {
+    for (let i: i32 = 0; i < toI32(bars.length); i++) {
+      const bar = bars[i]
+      const count = notesOf(bar)
+      if (i < toI32(each.length)) {
+        each[i] += count
+      }
+      m.notes += count
+      for (const note of inUse(bar)) {
         levels += note.level
       }
     }
-    for (const note of s.pads.notes) {
+    for (const note of inUse(s.pads)) {
       if (note.pitch !== REST) {
         pitches += toF64(note.pitch)
-        chords++
+        chords += 1.0
       }
     }
   }
   for (const count of each) {
-    m.layers += count > 0 ? 1 : 0
+    m.layers += count > 0.0 ? 1.0 : 0.0
   }
-  m.pitch = pitches / toF64(chords)
-  m.level = levels / toF64(m.notes)
+  m.pitch = pitches / chords
+  m.level = levels / m.notes
   return m
 }
 
 const tension = (t: Suite, band: Band): void => {
-  for (const mood of allMoods) {
-    const i = enumOrdinal(mood)
-    const name = i >= 0 && i < toI32(names().length) ? names()[i] : ""
+  for (const mood of allMoods()) {
+    const name = nameOf(mood)
     const none = measure(band, mood, 0.0)
     let last = none
+    let before = none
     let notes = true
     let layers = true
     for (let step: i32 = 1; step <= 10; step++) {
       const m = measure(band, mood, toF64(step) / 10.0)
-      notes = notes && m.notes > last.notes
+      // A player has a whole number of notes, so a tenth can be too little for one more.
+      notes = notes && m.notes >= last.notes && (step === 1 || m.notes > before.notes)
       layers = layers && m.layers >= last.layers
+      before = last
       last = m
     }
-    t.ok(`${name}: every tenth of tension is more notes`, notes && last.notes > 2 * none.notes)
-    t.ok(`${name}: and never fewer layers, from two or three to all five`, layers && (none.layers === 2 || none.layers === 3) && last.layers === 5)
+    t.ok(`${name}: a fifth more tension is more notes, and a tenth is never fewer`, notes && last.notes > 2.0 * none.notes)
+    t.ok(`${name}: and never fewer layers, from two or three to all five`, layers && (none.layers === 2.0 || none.layers === 3.0) && last.layers === 5.0)
     // Action has no chords without tension.
     const calm = mood === Mood.Action ? measure(band, mood, 0.2) : none
     t.ok(`${name}: and higher`, last.pitch > calm.pitch + 2.0)
@@ -102,15 +106,15 @@ const badTension = (t: Suite, band: Band): void => {
   t.eqF64("a composer starts without tension", composer.tension(), 0.0)
   composer.setTension(0.25)
   t.eqF64("a tension is kept", composer.tension(), 0.25)
-  composer.setTension(NaN)
+  composer.setTension(0.0 / 0.0)
   t.eqF64("one that is no number changes nothing", composer.tension(), 0.25)
   composer.setTension(7.0)
   t.eqF64("one over 1 is 1", composer.tension(), 1.0)
   composer.setTension(-0.1)
   t.eqF64("one under 0 is 0", composer.tension(), 0.0)
-  composer.setTension(Infinity)
+  composer.setTension(1.0 / 0.0)
   t.eqF64("so are the infinite ones", composer.tension(), 1.0)
-  composer.setTension(-Infinity)
+  composer.setTension(-1.0 / 0.0)
   t.eqF64("on both sides", composer.tension(), 0.0)
 }
 
@@ -118,10 +122,10 @@ const moodsDiffer = (t: Suite, band: Band): void => {
   const texts: string[] = []
   let tempos = ""
   let apart = true
-  for (const mood of allMoods) {
+  for (const mood of allMoods()) {
     const composer = new Composer(band, mood, 0, 3)
     composer.setTension(0.5)
-    tempos += `${composer.tempo()} `
+    tempos = `${tempos}${composer.tempo()} `
     const text = textFrom(composer, 16)
     for (const other of texts) {
       apart = apart && other !== text
@@ -130,6 +134,15 @@ const moodsDiffer = (t: Suite, band: Band): void => {
   }
   t.eqStr("each mood has its tempo", tempos, "76 100 138 66 120 126 ")
   t.ok("and its own music from one seed", apart && toI32(texts.length) === 6)
+}
+
+/** Where the tune's notes fall in the next `count` bars. */
+const tuneFrom = (composer: Composer, count: i32): string => {
+  let text = ""
+  for (const score of writeBars(composer, count)) {
+    text = `${text}${slotsOf(score.tune)}|`
+  }
+  return text
 }
 
 const changingMood = (t: Suite, band: Band): void => {
@@ -149,16 +162,26 @@ const changingMood = (t: Suite, band: Band): void => {
   t.ok("the scale is still that of the last bar", composer.inKey(64) && !composer.inKey(63))
   let inside = true
   let first: i32 = -1
-  for (const score of write(composer, 16)) {
+  for (const score of writeBars(composer, 16)) {
     first = first < 0 ? firstPitch(score.bass) : first
     for (const bar of [score.bass, score.pads, score.pulse, score.tune]) {
-      for (const note of bar.notes) {
+      for (const note of inUse(bar)) {
         inside = inside && (note.pitch === REST || degreeOf(scaleOf(Mood.Dark), 0, note.pitch) >= 0)
       }
     }
   }
   t.ok("the next bar is in the new one", inside && composer.inKey(63) && !composer.inKey(64))
   t.ok("and starts a passage at home", first % 12 === 0)
+  let fresh = true
+  for (let seed: i32 = 0; seed < 20; seed++) {
+    const other = new Composer(band, Mood.Calm, 0, seed)
+    other.setTension(1.0)
+    writeBars(other, 3)
+    other.setMood(Mood.Action)
+    // Two passages have one tune, so the first of them has to be its first.
+    fresh = fresh && tuneFrom(other, 16) === tuneFrom(other, 16)
+  }
+  t.ok("with a tune of its own", fresh)
 }
 
 export const moods = (t: Suite): void => {

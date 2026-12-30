@@ -13,14 +13,14 @@ const n: i32 = 4000 // bench:n
 /** The bars a row writes on its clock. */
 const TIMED: i32 = 200000
 
-const MOODS: Mood[] = [Mood.Calm, Mood.Tense, Mood.Action, Mood.Dark, Mood.Bright, Mood.Victory]
-
 /** A number from every note of the last bars, so that none of the work is unused. */
 const check = (score: Score): f64 => {
   let total: f64 = 0.0
   for (const bar of [score.bass, score.pads, score.pulse, score.tune, score.drums]) {
-    for (const note of bar.notes) {
-      total += toF64(note.start + note.pitch) + note.level
+    const { notes } = bar
+    for (let i: i32 = 0; i < bar.count() && i < toI32(notes.length); i++) {
+      const note = notes[i]
+      total += toF64(note.start) + toF64(note.pitch) + note.level
     }
   }
   return total
@@ -62,12 +62,12 @@ const time = (): f64 => {
 const count = (): f64 => {
   const composer = new Composer(fullBand(), Mood.Calm, 9, 2024)
   const score = new Score()
-  const moods = toI32(MOODS.length)
+  const moods: Mood[] = [Mood.Calm, Mood.Tense, Mood.Action, Mood.Dark, Mood.Bright, Mood.Victory]
   let total: f64 = 0.0
   for (let i: i32 = 0; i < n; i++) {
     const turn = (i / 40) % 6
-    if (i % 40 === 0 && turn >= 0 && turn < moods) {
-      composer.setMood(MOODS[turn])
+    if (i % 40 === 0 && turn >= 0 && turn < toI32(moods.length)) {
+      composer.setMood(moods[turn])
     }
     composer.setTension(1.0 - Math.abs(toF64(i % 40) / 20.0 - 1.0))
     composer.write(score)
