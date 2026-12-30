@@ -804,7 +804,9 @@ the program; FFI programs stay outside the differential oracle (§5);
 `--emit-header`, `--emit-dts` and `--emit-napi` never see a layout class
 (§9g); `--emit-ts` refuses a layout class as it
 refuses a `declare function`. Out of scope: structs by value (built since, by WP99 S5), unions,
-bit-fields, packing, fixed inline array fields, writing C-owned memory,
+bit-fields and packing (built since, by WP99 S6: the layouts are in
+[LANGUAGE.md](LANGUAGE.md#c-struct-layouts), and a tagged union whose tag
+names no member panics with kind `ffi-tag`), fixed inline array fields, writing C-owned memory,
 callbacks and variadics.
 
 ### 9f. Steps

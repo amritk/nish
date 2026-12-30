@@ -4,7 +4,7 @@
   "source": {
     "title": "Internet Message Addresses for nish/json-format",
     "main": "rfc5322-json-format-email",
-    "sha256": "d824fe8987fa73e324a40c0427a1aaf1e311cbce148392643840b9efbeea91f4"
+    "sha256": "0bd8f404ab7b0621880d3d65f7cc433eb9a5a5ccbe504011ab9676497732a9cb"
   },
   "sources": [
     {
@@ -3618,7 +3618,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4245,7 +4245,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4264,7 +4264,26 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MH-H-XM-SHORT",
+      "title": "a reserved label with the right first letter and one character after its hyphens",
+      "covers": ["R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc5322-json-format-email.ref.py email '\"joe@xm--c.example\"'"
+      },
+      "section": "6",
+      "call": "isEmail",
+      "args": [
+        {
+          "str": "joe@xm--c.example"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
@@ -4283,7 +4302,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {
@@ -4302,7 +4321,7 @@
         }
       ],
       "expect": {
-        "bool": false
+        "bool": true
       }
     },
     {

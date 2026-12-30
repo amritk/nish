@@ -87,8 +87,9 @@ import {
   StructInfo,
 } from "../checker/program"
 import { isFindCall } from "../checker/arrays"
+import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
-import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
+import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
 const STACK_ARRAY_BYTES: i32 = 4096
@@ -406,6 +407,10 @@ const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
   return pointer !== null ? pointer.outlives : g.escaping.has(name)
 }
 
+/** Whether `node` reads a C tagged union, which allocates a copy of the member its tag names. */
+const readsTagged = (unit: AnalysisUnit, table: TypeTable, node: Node): boolean =>
+  taggedMember(unit.program, table, node) !== null && !isAssignmentTarget(unit.parents.parentOf(node), node)
+
 class EscapeAnalysis {
   unit: AnalysisUnit
   table: TypeTable
@@ -623,6 +628,8 @@ class EscapeAnalysis {
       }
     } else if (node.kind === NodeKind.Call) {
       this.visitCall(node)
+    } else if (readsTagged(this.unit, this.table, node)) {
+      this.sites.push(new Site(node, false))
     }
     for (const child of node.children) {
       this.visit(child)
@@ -1793,6 +1800,46 @@ class EscapeAnalysis {
     return false
   }
 
+  /**
+   * `site` is the initializer of a local whose every use reads a scalar through
+   * it (`e.type`, `e.key.code`, `e.buf.value[0]`), so nothing keeps the address
+   * of the member a C tagged union's read copied. Any other use of the local or
+   * of the member answers false.
+   */
+  readsOnlyScalars(site: Node): boolean {
+    const holder = this.unit.parents.parentOf(site)
+    if (holder === null || holder.kind !== NodeKind.VarDecl) {
+      return false
+    }
+    const local = this.unit.program.nodeLocals[holder.id]
+    if (local === null || this.isCaptured(local)) {
+      return false
+    }
+    for (const ref of this.refsOf(local)) {
+      let node = ref
+      let parent = this.unit.parents.parentOf(node)
+      while (
+        parent !== null &&
+        (parent.kind === NodeKind.Member || parent.kind === NodeKind.Index) &&
+        parent.children[0] === node
+      ) {
+        node = parent
+        parent = this.unit.parents.parentOf(node)
+      }
+      // The target of an assignment to the local has no type of its own.
+      const read = this.unit.program.nodeTypes[node.id]
+      if (read < 0) {
+        return false
+      }
+      const type = this.table.stripNull(read)
+      const enumerated = this.table.isEnum(type) || this.table.isEnumMemberType(type)
+      if (!enumerated && !isNumeric(type) && type !== T_CPTR) {
+        return false
+      }
+    }
+    return true
+  }
+
   decide(): void {
     for (const site of this.sites) {
       const fresh: Local[] = []
@@ -1848,6 +1895,18 @@ class EscapeAnalysis {
           flow = FLOW_LEAKS
           escapes = true
         }
+      }
+      // A read of a C tagged union allocates the member as well as the object
+      // that points at it, and the walk follows only the object: a member read
+      // out of it (`return event.data.scalar`) is not seen to leave.
+      const union = taggedMember(this.unit.program, this.table, site.node)
+      if (
+        union !== null &&
+        union.tagged.some((member) => member.nested !== null) &&
+        !this.readsOnlyScalars(site.node)
+      ) {
+        flow = FLOW_LEAKS
+        escapes = true
       }
       if (escapes) {
         this.result.noteEscape(site.node)
@@ -2649,7 +2708,10 @@ class PassWalk {
       return false
     }
     if (e.kind === NodeKind.Member) {
-      return !this.isPassListing(e)
+      if (taggedMember(program, this.table, e) !== null) {
+        return false
+      }
+      return this.holdsLayout(e) ? this.isOld(e.children[0]) : !this.isPassListing(e)
     }
     if (e.kind === NodeKind.Index) {
       // An element of a listing's element (`rows[i][j]`) is as new as the listing.
@@ -2679,6 +2741,17 @@ class PassWalk {
       return callee !== null && g !== null && !g.allocates && !this.answersNewArgument(e, callee, g)
     }
     return false
+  }
+
+  /**
+   * `member` is a `declare class` an ordinary object holds. A read of a C
+   * tagged union makes both at once, so the held one is as old as its holder.
+   */
+  holdsLayout(member: Node): boolean {
+    const program = this.unit.program
+    const held = program.nodeTypes[member.id]
+    const info: StructInfo | null = held < 0 ? null : program.structByType(this.table.stripNull(held))
+    return info !== null && info.layout
   }
 
   /**
@@ -2865,6 +2938,8 @@ class PassWalk {
         this.allocates = true
         this.refuse(ScopeBar.LoopStored, node, "")
       }
+    } else if (readsTagged(this.unit, this.table, node)) {
+      this.allocates = true
     } else if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
       const target = unwrapParens(node.children[0])
       const local: Local | null = target.kind === NodeKind.Ident ? program.nodeLocals[target.id] : null

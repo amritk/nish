@@ -67,6 +67,35 @@ compare exactly, or that a handle or the schema's document is no longer good.
 So let a value through only when `state` is `SCHEMA_VALID`. A test for
 `SCHEMA_INVALID` alone would accept what was never checked.
 
+These are the reasons:
+
+| `reason` | What to do |
+| --- | --- |
+| `the work passes the limit of <n> steps` | Check a smaller value, or raise the limit with `setMaxWork` |
+| `the schema nests deeper than 4096 subschemas on this value` | Check a value that is less deep, or change the schema |
+| `a number is too large to compare with <limit>` | Refuse the value: a number in it has an exponent past 1,000,000,000,000,000 |
+| `a number is too large to compare` | The same, met by `const`, `enum` or `uniqueItems` |
+| `a number is too large to divide by <divisor>` | Refuse the value: `multipleOf` would take too many steps |
+| `a member's name is too long to check` | Refuse the value: see [Limits](#limits) |
+| `the handle names no value in this document` | Correct the program: this document does not hold the handle, such as one kept across a `parse` or a `clear` |
+| `the schema's document has changed since it was compiled` | Correct the program: compile the schema again, or keep its document as it was |
+
+## The options
+
+A new `SchemaCompiler` reads each schema under the draft its `$schema` names,
+stops at the first error and does not check `format`. Each of these changes the
+schemas you compile after the call:
+
+| Method | What it changes | Without it |
+| --- | --- | --- |
+| `setAllErrors(true)` | `validate` gives [every error](#reading-the-errors), not only the first | The first one |
+| `setAssertFormats(true)` | `format` [is checked](#what-a-schema-may-use) | It fails nothing |
+| `setDialect(draft)` | The [draft](#choosing-the-draft) of the schema you compile, whatever its `$schema` says | `$schema`, or draft-07 when there is none |
+| `setPatternSource(f)` | [Each pattern](#rewriting-the-patterns) is compiled as `f(pattern)` | As it is written |
+| `setMaxWork(steps)` | The most [steps](#limits) one `validate` takes | 16,777,216 |
+| `setBaseUri(uri)` | Where a schema's [relative references](#from-anywhere-else) start | `json-schema:///` |
+| `addResource(uri, doc, handle)` | Holds a document for [references](#from-anywhere-else) to lead to | Only the schema itself |
+
 ## Reading the errors
 
 Each `SchemaError` has the fields that [ajv](https://ajv.js.org/) gives its
@@ -147,9 +176,17 @@ The details in `params`, by keyword:
 
 ### Differences from ajv
 
-These are the differences found by running both on the same schemas, against ajv
-8.18: its builds for draft-07, 2019-09 and 2020-12, and `ajv-draft-04`. There may
-be others.
+This was compared with ajv 8.21 over the published schemas of OpenAPI 2.0, 3.0
+and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0, in 1,167 cases made from 77 documents.
+The verdicts are the ones ajv gives, except in 8 cases of OpenAPI 3.1, where ajv
+reads a `$dynamicRef` otherwise than the draft does. With all errors asked for,
+so are each error's `keyword` and `instancePath`, except in those 8 and in 96 more
+for the same reason, but not always the spelling of its `schemaPath`. `params`
+were not compared. Each difference is described below.
+
+The other differences were found by running both on the same small schemas,
+against ajv 8.18: its builds for draft-07, 2019-09 and 2020-12, and
+`ajv-draft-04`. There may be more.
 
 In `schemaPath`:
 
@@ -163,6 +200,10 @@ In `schemaPath`:
 
 In the errors given:
 
+- The errors for an object's members come in the order the document has them. In
+  ajv the names that are whole numbers come first, smallest first, because
+  JavaScript keeps them so: for the members `default`, `200` and `100` of an
+  OpenAPI `responses` object, `100`, `200` and `default`.
 - `uniqueItems` names a different pair of equal items when there are several. On
   `[1,2,1,2]` the pair here is `{"i":2,"j":0}`, and in ajv `{"i":3,"j":1}`.
 - When `items` names a type, ajv leaves items of another type out of
@@ -175,10 +216,17 @@ In the errors given:
 
 In whether the value is valid:
 
+- ajv can take a `$dynamicRef` for a reference to the schema it stands in, when
+  the subschema with the `$dynamicAnchor` has not been entered yet. Then it lets
+  through what the draft refuses, or the other way round. With
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/list","$defs":{"list":{"items":{"$dynamicRef":"#item"}},"text":{"$dynamicAnchor":"item","type":"string"}}}`,
+  ajv accepts `["a",1]`. Here it is invalid. The Media Type Object of OpenAPI 3.1
+  meets this.
 - With `contains` beside or inside a schema that has `unevaluatedItems`, ajv
   takes every item as evaluated. Here only the items that match `contains` are,
   as draft 2020-12 says, so
-  `{"contains":{"type":"string"},"unevaluatedItems":false}` refuses `["a",1]`.
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","contains":{"type":"string"},"unevaluatedItems":false}`
+  refuses `["a",1]`.
   Under 2019-09 `contains` evaluates nothing, so it refuses `["a"]` too.
 - When stopping at the first failure, ajv accepts `[]` for a `contains` that
   stands beside `prefixItems`. Here it is invalid.
@@ -189,7 +237,7 @@ In whether the value is valid:
 - ajv can count a member or an item that a failed branch of `anyOf` or `oneOf`
   looked at as evaluated, for `unevaluatedProperties` and `unevaluatedItems`.
   Here a failed branch evaluates nothing, as the draft says, so
-  `{"unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
   refuses `{"b":[]}`.
 
 ## What a schema may use
@@ -211,7 +259,7 @@ call `setAssertFormats(true)`. Then it checks the formats of
 [`nish/json-format`](standard-library.md#nishjson-format) and `json-pointer`
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
 and `idn-hostname` are two it does not know, so any string passes them.
-`hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
+`hostname`, and the domain of an `email`, do not decode an
 `xn--` label, so they pass some names that IDNA refuses. `hostname` refuses a
 name whose last label is all digits, such as `1.2.3.4`, which an `email` may have as its
 domain.

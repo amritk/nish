@@ -394,7 +394,7 @@ joe@[tag:a\b]
 | MH-H-QUAD | `isEmail("joe@1.2.3.4")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@1.2.3.4"'` | a domain in the dotted-decimal form, which `isHostname` refuses |
 | MH-H-LAST-DIGIT | `isEmail("joe@a.1")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a.1"'` | a last label that is all digits, which `isHostname` refuses |
 | MH-H-HYPHEN | `isEmail("joe@a-b.c-d-e.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a-b.c-d-e.example"'` | hyphens inside labels |
-| MH-H-HYPHENS | `isEmail("joe@a---b.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a---b.example"'` | hyphens third and fourth, with one before them |
+| MH-H-HYPHENS | `isEmail("joe@a---b.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@a---b.example"'` | hyphens third and fourth, with one before them |
 | MH-H-HYPHENS-LATER | `isEmail("joe@abc--d.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@abc--d.example"'` | hyphens fourth and fifth |
 | MH-H-HYPHEN-THIRD | `isEmail("joe@ab-c.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@ab-c.example"'` | a hyphen third alone |
 | MH-H-HYPHEN-FOURTH | `isEmail("joe@abc-d.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@abc-d.example"'` | a hyphen fourth alone |
@@ -427,10 +427,11 @@ joe@[tag:a\b]
 | MH-H-XN-ONE-ONLY | `isEmail("joe@xn--a.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xn--a.example"'` | the prefix and one character |
 | MH-H-XN-SHORT | `isEmail("joe@xn--ab.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xn--ab.example"'` | the prefix and two characters |
 | MH-H-XN-BARE | `isEmail("joe@xn--.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xn--.example"'` | the prefix alone, which ends in a hyphen |
-| MH-H-AB | `isEmail("joe@ab--cd.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@ab--cd.example"'` | another reserved label |
-| MH-H-XM | `isEmail("joe@xm--cd.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xm--cd.example"'` | a reserved label with the right first letter |
-| MH-H-YN | `isEmail("joe@yn--cd.example")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@yn--cd.example"'` | a reserved label with the right second letter |
-| MH-H-RESERVED-LAST | `isEmail("joe@example.ab--cd")` | `false` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@example.ab--cd"'` | a reserved last label |
+| MH-H-AB | `isEmail("joe@ab--cd.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@ab--cd.example"'` | another reserved label |
+| MH-H-XM | `isEmail("joe@xm--cd.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xm--cd.example"'` | a reserved label with the right first letter |
+| MH-H-XM-SHORT | `isEmail("joe@xm--c.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@xm--c.example"'` | a reserved label with the right first letter and one character after its hyphens |
+| MH-H-YN | `isEmail("joe@yn--cd.example")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@yn--cd.example"'` | a reserved label with the right second letter |
+| MH-H-RESERVED-LAST | `isEmail("joe@example.ab--cd")` | `true` | R-HOST | `python3 -I ../specs/rfc5322-json-format-email.ref.py email '"joe@example.ab--cd"'` | a reserved last label |
 
 # Out of Scope
 
