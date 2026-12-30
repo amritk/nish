@@ -42,6 +42,12 @@ from landing, so a pull request that changes `src/`, `std/`, `tests/cases/` or a
 golden does that before it merges when a `src/` or `std/` change has landed on
 `main` since its run was created.
 
+The second such pair is a section's row in `tests/section-reads.json`. Since
+#4536 a section fails in CI on Linux when it reads a `std/` module its row does
+not name, so a pull request that changes `std/`, or what a test section compiles,
+merges `main` in as well when that file has changed there since its run was
+created. #4494 and #4381 each read a module the rows on `main` did not name.
+
 Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
 the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
 changed neither and moved no golden, went through CI two more times for them.

@@ -156,16 +156,19 @@ conflict-resolved by hand.** Read the diff.
 
 A plan stage's `Owns` names the files that pin what it changes: `tests/cases/ui_app_events/**` for a `std/gfx` layout, `tests/wordings/unreachable.txt` and `tests/section-reads.json` for a retired diagnostic.
 
-**Merge `main` on a conflict, and otherwise only when both of these hold**, just
-before merging the PR:
+**Merge `main` on a conflict, and otherwise only when one of these rows holds**,
+just before merging the PR:
 
-- the PR changes `src/`, `std/`, `tests/cases/` or a golden
-  (`tests/self/goldens/`, `tests/differential/goldens/`), and
-- `main` has gained a `src/` or `std/` change since the PR's green CI run was
-  created: after a `git fetch`, `git log --since=<the run's created_at>
-  origin/main -- src std` prints a commit.
+| The PR changes | and since its green CI run was created, `main` has gained a change to |
+| --- | --- |
+| `src/`, `std/`, `tests/cases/` or a golden (`tests/self/goldens/`, `tests/differential/goldens/`) | `src/` or `std/` |
+| `std/`, or what a test section compiles | `tests/section-reads.json` |
 
-Two such changes can move one golden without a textual conflict. Every other PR
+To check, after a `git fetch`: `git log --since=<the run's created_at> origin/main
+-- src std` (or `-- tests/section-reads.json`) prints a commit. In the first row, two
+such changes can move one golden without a textual conflict. In the second, a
+section fails in CI on Linux when it reads a `std/` module its row does not name,
+so a PR that was green against the old rows can break `main`. Every other PR
 merges on green, however far `main` has moved
 ([why](docs/wp10-ci.md#what-runs-when)). Use `npm run sync-main`: it merges,
 regenerates the generated files that moved and stages them without committing. A
