@@ -1558,24 +1558,49 @@ export const wasiLinksSections = async () => {
         // tests/module-storage/lazy.ts is one export a rule of WP114 S7's hulls: a
         // call copies only the large storage it touches, and the page sees what it
         // saw when every call copied the whole of each.
+        const lazyAnswers = [
+          "raw 41",
+          "untouched 2 1 1 42 3000 42",
+          "branch -1 42 42",
+          "loop 0 50",
+          "bump 53 53 8",
+          "raw after a call that touched it 54",
+          "lent 62",
+          "between 3008 8",
+          "gap 1 0.5 2",
+          "small 6",
+          "edge 31 5 7 true",
+          "record 4 2 4 4 9",
+          "lend 19",
+          "record ends 1 6 3 7 2",
+          "trap true 77 12",
+        ]
         const lazyRuns = sides((m) => {
-          const compiled = compile(m, "lazy")
+          // Two modules, so the units go to a directory of their own.
+          const compiled = spawnNish(
+            [at(m, "lazy.ts"), "--allow-panics", "--target", "wasm32"].concat(
+              ["--emit-dts", at(m, "lazy.d.ts"), "-o", `${at(m, "lazy")}${path.sep}`]
+            ),
+            { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv(m) }
+          )
           if (compiled.status !== 0) {
             return compiled
           }
-          const linked = linkWith(m, "lazy.ll", "lazy.wasm", [])
+          const linked = linkWith(m, path.join("lazy", "lazy.ll"), "lazy.wasm", [
+            at(m, path.join("lazy", "pass.ll")),
+          ])
           return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
         })
         check(
           "wasm-memories crossings: a call copies only the large storage it touches, and lazy.ts answers alike over one memory and two for each rule of a hull",
           lazyRuns.every((r) => r.status === 0) &&
             lazyRuns[0].stdout === lazyRuns[1].stdout &&
-            lazyRuns[1].stdout === LAZY_ANSWERS,
+            lazyRuns[1].stdout === `${lazyAnswers.join("\n")}\n`,
           `${shown(lazyRuns[0])}\n${shown(lazyRuns[1])}`
         )
         if (lazyRuns.every((r) => r.status === 0)) {
-          const ll = fs.readFileSync(at("2", "lazy.ll"), "utf8")
-          const plain = fs.readFileSync(at("1", "lazy.ll"), "utf8")
+          const ll = fs.readFileSync(at("2", path.join("lazy", "lazy.ll")), "utf8")
+          const plain = fs.readFileSync(at("1", path.join("lazy", "lazy.ll")), "utf8")
           const body = (name) => new RegExp(`^define [^\\n]*@${name}\\([^]*?^}`, "m").exec(ll)?.[0] ?? ""
           check(
             "wasm-memories crossings: a storage over 4 KiB has a hull and a smaller one has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
@@ -2316,7 +2341,7 @@ export const wasiLinksSections = async () => {
           const plainIr = ir("1")
           check(
             "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through, and only over two memories",
-            ["say", "quiet", "measure", "doubleI32", "sumF64", "addInto"].every(
+            ["say", "quiet", "measure", "doubleI32", "sumF64", "addInto", "write", "fail"].every(
               (name) =>
                 crossIr.includes(`; nish.cross ${name}\n`) &&
                 crossIr.includes(`@__wrap_${name}(`) &&
@@ -2370,7 +2395,7 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories hosted: an array argument, strings, windows, a storage window and two windows over one array reach the page alike over one memory and two",
             sides.every((r) => r.status === 0) &&
-              lines[0].slice(0, 10).join("\n") === lines[1].slice(0, 10).join("\n") &&
+              lines[0].slice(0, 12).join("\n") === lines[1].slice(0, 12).join("\n") &&
               [
                 "sum 46 0",
                 'say "n=7 é"',
@@ -2389,16 +2414,34 @@ export const wasiLinksSections = async () => {
             shownBoth
           )
           check(
+            "wasm-memories hosted: a storage the host writes during an import is read back by the module, untouched, touched or lent, over one memory and two",
+            lines.every(
+              (l) =>
+                l[9] === "written 0,3,4,3,3,0 | 3,4,5,4,3004,0" && l[10] === "recorded 5.5,5,5.25"
+            ),
+            shownBoth
+          )
+          const throws = ["1", "2"].map((m, i) =>
+            sides[i].status === 0 ? drive(m, "main.wasm", ["throws"]) : sides[i]
+          )
+          check(
+            "wasm-memories hosted: a host function that writes and then throws keeps its write over two memories only in a storage the call never touched",
+            throws.every((t) => t.status === 0) &&
+              throws[0].stdout === "failed the page failed 8 9 9\n" &&
+              throws[1].stdout === "failed the page failed 8 0 9\n",
+            `${shown(throws[0])}\n${shown(throws[1])}`
+          )
+          check(
             "wasm-memories hosted: a panic's text crosses whole over one memory, and over two is cut at a character boundary to memory 1's 4 KiB reserve",
-            lines[0][9] === "panic true" &&
-              lines[0][10] === "text false 3001 true" &&
-              lines[1][9] === "panic true" &&
-              lines[1][10] === "text true 2048 true",
+            lines[0][11] === "panic true" &&
+              lines[0][12] === "text false 3001 true" &&
+              lines[1][11] === "panic true" &&
+              lines[1][12] === "text true 2048 true",
             shownBoth
           )
           check(
             "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
-            lines[0][11] === "after dead true" && lines[1][11] === "after dead true",
+            lines[0][13] === "after dead true" && lines[1][13] === "after dead true",
             shownBoth
           )
           // The same program compiled with --emit-dts and no --target. Its panics
@@ -2460,7 +2503,7 @@ export const wasiLinksSections = async () => {
               : hostLinked
           check(
             "wasm-memories hosted: compiled for two memories with --emit-dts and no target, the same values reach the page",
-            hostRun.stdout.split("\n").slice(0, 9).join("\n") === lines[1].slice(0, 9).join("\n") &&
+            hostRun.stdout.split("\n").slice(0, 11).join("\n") === lines[1].slice(0, 11).join("\n") &&
               lines[1][8] === "exchange stable true",
             shown(hostRun)
           )

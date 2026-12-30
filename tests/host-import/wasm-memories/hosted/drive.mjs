@@ -35,6 +35,23 @@ if (process.argv[4] === "full") {
   console.log(`full ${panicked === null ? null : panicked.message}`);
   process.exit(0);
 }
+// `throws`: a host function that writes two storages and then throws. Over one
+// memory both writes are the module's storage. Over two, UNTOUCHED's stays, as
+// the call never touched it, and TOUCHED's is overwritten when the call ends.
+if (process.argv[4] === "throws") {
+  const { storage } = m.views();
+  host.page.storage = storage;
+  let thrown = null;
+  try {
+    m.failed(8);
+  } catch (e) {
+    thrown = e.message;
+  }
+  console.log(
+    `failed ${thrown} ${storage.TOUCHED[0]} ${storage.TOUCHED[1000]} ${storage.UNTOUCHED[1000]}`,
+  );
+  process.exit(0);
+}
 console.log(
   `sum ${m.sum(new Int32Array([1, 2, 3, 40]))} ${m.sum(new Int32Array(0))}`,
 );
@@ -47,6 +64,9 @@ const mark = two ? raw.nish_exchange(0n) : 0;
 console.log(`chatter ${m.chatter(100000)}`);
 const after = two ? raw.nish_exchange(0n) : 0;
 console.log(`exchange stable ${mark === after}`);
+host.page.storage = m.views().storage;
+console.log(`written ${m.written(3).join(",")} | ${m.written(4).join(",")}`);
+console.log(`recorded ${m.recorded(5).join(",")}`);
 try {
   m.loud(3000);
 } catch {}

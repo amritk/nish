@@ -29,3 +29,22 @@ export function sumF64(xs: readonly f64[], at: u32, n: u32): f64 {
 export function addInto(dst: i32[], dAt: u32, dN: u32, src: readonly i32[], sAt: u32, sN: u32): void {
   for (let i = 0; i < dN && i < sN; i++) dst[dAt + i] += src[sAt + i]
 }
+
+/** The module's storage, which the driver fills in once it has loaded it. */
+export const page: { storage: Record<string, Int32Array | Float64Array> } = { storage: {} }
+
+export function write(v: i32): i32 {
+  const { UNTOUCHED, TOUCHED, LENT, GFX_PASS_COMMANDS } = page.storage
+  UNTOUCHED[1000] = v
+  TOUCHED[1000] = v
+  LENT[1999] = v
+  GFX_PASS_COMMANDS[6] = v + 0.5
+  GFX_PASS_COMMANDS[3071] = v + 0.25
+  return v
+}
+
+export function fail(v: i32): void {
+  page.storage.TOUCHED[1000] = v
+  page.storage.UNTOUCHED[1000] = v
+  throw new Error("the page failed")
+}

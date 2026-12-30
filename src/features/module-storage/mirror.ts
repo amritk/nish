@@ -60,7 +60,7 @@ export const hasHull = (
  * declares them, so an array of that name in another program is not one. Only
  * an indexed read or write is by element: any other use still touches the whole.
  */
-export const touchesByElement = (info: ConstInfo): boolean => {
+const touchesByElement = (info: ConstInfo): boolean => {
   if (info.name !== "GFX_PASS_COMMANDS" && info.name !== "GFX_PASS_UNIFORMS") {
     return false
   }
@@ -121,10 +121,9 @@ done:
 }
 
 /**
- * Touches element `idx`, an in-range `i64`, of the storage `receiver` names,
- * when that storage is touched by element. It stands after the bounds check
- * and, for a store, after the right-hand side: an import that runs there may
- * write the element. Its one test holds for the whole element because both
+ * Touches element `idx`, an in-range `i64`, of storage `info`, or does nothing
+ * for `null`: `elementTouched` says which it is. It stands after the bounds
+ * check, which is what keeps a hull inside its storage. Its one test holds for the whole element because both
  * edges of a hull are multiples of its size.
  */
 export const touchElement = (emitter: Emitter, info: ConstInfo | null, idx: string): void => {

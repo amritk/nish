@@ -1,7 +1,7 @@
 // Drives tests/module-storage/lazy.ts through the loader --emit-dts wrote: one
 // line for each rule by which a page call copies only the storage it touches
-// (docs/wp59-wasm-arena-memory.md, §5.3). Each line but `raw` and `past` is the
-// same over one memory and two; those two are what only a mirror can get wrong.
+// (docs/wp59-wasm-arena-memory.md, §5.3). Each line is the
+// same over one memory and two; `raw` is what only a mirror can get wrong.
 //
 //   node drive-lazy.mjs <lazy.mjs> <lazy.wasm>
 import { readFileSync } from "node:fs"
@@ -22,13 +22,18 @@ const line = (name, ...answers) => console.log(name, ...answers)
 
 // A call that is still running has touched nothing, so ending it copies nothing
 // out: a write the page makes in the middle of it stays.
-if (raw.nish_exchange_reset) {
-  raw.nish_mirror_in()
-  raw.nothing(1)
-  s.alone[9] = 41
-  raw.nish_exchange_reset()
+const during = (value) => {
+  if (raw.nish_exchange_reset) {
+    raw.nish_mirror_in()
+    raw.nothing(1)
+  }
+  s.alone[9] = value
+  if (raw.nish_exchange_reset) {
+    raw.nish_exchange_reset()
+  }
+  return s.alone[9]
 }
-line("raw", raw.nish_exchange_reset ? s.alone[9] : 41)
+line("raw", during(41))
 
 s.alone[9] = 42
 line("untouched", m.nothing(1), m.useOther(3), s.other[3], s.alone[9], m.sizeOf(), s.alone[9])
@@ -36,6 +41,7 @@ line("branch", m.branch(false, 9), m.branch(true, 9), s.alone[9])
 s.alone[2999] = 8
 line("loop", m.loop(0), m.loop(3000))
 line("bump", m.bump(9), s.alone[9], s.alone[2999])
+line("raw after a call that touched it", during(54))
 line("lent", m.lent())
 s.alone[5] = 3
 line("between", m.between(5), s.alone[5])
@@ -48,15 +54,14 @@ s.small[7] = 6
 m.nothing(1)
 line("small", s.small[7])
 
-// Every page write to a storage is still there once a call has written its last
-// byte, and the bytes past its end are not the page's: nothing copies them out.
+// A hull is rounded outward to 4 KiB and stops at its storage's end. `neighbour`
+// says another storage starts where an unclamped one would reach, without which
+// `edge` could not tell.
 s.odd[0] = 5
-m.edge()
 const end = s.odd.byteOffset + s.odd.byteLength
-const past = new Uint8Array(m.memory.buffer, end, 4096 - (s.odd.byteLength % 4096))
-const mine = Object.values(s).every((v) => v.byteOffset < end || v.byteOffset >= end + past.length)
-line("edge", s.odd[0], s.odd[1250])
-line("past", raw.nish_exchange_reset ? mine && past.every((b) => b === 0) : true)
+const reach = s.odd.byteOffset + 8192
+const neighbour = Object.values(s).some((v) => v.byteOffset >= end && v.byteOffset < reach)
+line("edge", m.edge(), s.odd[0], s.odd[1250], neighbour)
 
 const commands = s.GFX_PASS_COMMANDS
 if (commands) {
@@ -64,8 +69,10 @@ if (commands) {
   commands[1500] = 4
   line("record", m.record(2), commands[0], commands[12], commands[1500], commands[3071])
   line("lend", m.lendCommands())
+  commands[1000] = 6
+  commands[2500] = 7
   m.recordEnds()
-  line("record ends", commands[0], commands[1500], commands[3071])
+  line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
 }
 
 s.other[2] = 12

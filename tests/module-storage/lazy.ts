@@ -9,7 +9,7 @@ export const alone = new Int32Array(3000)
 export const other = new Int32Array(3000)
 export const wide = new Float64Array(10000)
 export const small = new Int32Array(8)
-/** 5,004 bytes: its end is not on a 4 KiB edge, and its neighbour is not the page's to read. */
+/** 5,004 bytes: its end is not on a 4 KiB edge, so its hull stops short of one. */
 export const odd = new Int32Array(1251)
 const secret = new Int32Array(2048)
 
@@ -46,7 +46,7 @@ export const loop = (n: i32): i32 => {
 
 /** Read and written in one place. */
 export const bump = (i: i32): i32 => {
-  alone[i]++
+  alone[i] += 1
   alone[i] += 10
   return alone[i]
 }
@@ -77,13 +77,19 @@ export const ends = (): void => {
   wide[9999] = 2
 }
 
-/** Fills storage no page may read, then writes `odd` to its last byte. */
-export const edge = (): i32 => {
-  for (let i = 0; i < secret.length; i++) {
-    secret[i] = 0x5ec2e7
-  }
+/**
+ * Writes the first element of every other storage, then `odd` to its last byte.
+ * A hull that ran past the end of `odd` would copy the page's bytes over the
+ * storage that follows it, and the sum would lose that element.
+ */
+export const edge = (): f64 => {
+  alone[0] = 1
+  other[0] = 2
+  wide[0] = 4
+  small[0] = 8
+  secret[0] = 16
   odd[1250] = 7
-  return secret[0]
+  return toF64(alone[0]) + toF64(other[0]) + wide[0] + toF64(small[0]) + toF64(secret[0])
 }
 
 /** Two commands recorded by element, as a frame that draws twice does. */
@@ -94,10 +100,11 @@ export const record = (v: f64): f64 => {
   return GFX_PASS_COMMANDS[12]
 }
 
-/** The ends of the command array, whose middle must come in with them. */
+/** Its middle, its end and its start: the hull widens upwards, then downwards. */
 export const recordEnds = (): void => {
-  GFX_PASS_COMMANDS[0] = 1
+  GFX_PASS_COMMANDS[1536] = 3
   GFX_PASS_COMMANDS[3071] = 2
+  GFX_PASS_COMMANDS[0] = 1
 }
 
 const total = (xs: Float64Array): f64 => {
