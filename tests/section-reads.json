@@ -32277,6 +32277,7 @@
         "tests/link/sound_mixer/main.ts",
         "tests/link/sound_music/*.ts",
         "tests/link/sound_parts/main.ts",
+        "tests/sound/ear-table.mjs",
         "tests/speed-link.txt"
       ]
     },
@@ -63257,6 +63258,7 @@
         "std/json-typed.ts",
         "std/json.ts",
         "std/math.ts",
+        "std/sound/ears-measured.ts",
         "std/sound/ears.ts",
         "std/sound/instruments.ts",
         "std/sound/mixer.ts",

@@ -10,6 +10,53 @@ PASS  ahead and below do
 PASS  above and below do
 PASS  behind and above do
 PASS  behind and below do
+PASS  computed ears: the near ear is 0.6 to 0.75 ms sooner
+PASS  computed ears: and at least 8 dB louder above 4 kHz
+PASS  computed ears: ahead and behind differ by 3 dB somewhere
+PASS  computed ears: a sound behind is duller
+PASS  computed ears: ahead and above do
+PASS  computed ears: ahead and below do
+PASS  computed ears: above and below do
+PASS  computed ears: behind and above do
+PASS  computed ears: behind and below do
+PASS  computed ears: below is duller than above
+PASS  computed ears: a row is latest first, and its first four taps are zero
+PASS  computed ears: a row adds up to one
+PASS  measured ears: the near ear is 0.6 to 0.75 ms sooner
+PASS  measured ears: and at least 8 dB louder above 4 kHz
+PASS  measured ears: ahead and behind differ by 3 dB somewhere
+PASS  measured ears: a sound behind is duller
+PASS  measured ears: ahead and above do
+PASS  measured ears: ahead and below do
+PASS  measured ears: above and below do
+PASS  measured ears: behind and above do
+PASS  measured ears: behind and below do
+PASS  measured ears: below is duller than above
+PASS  measured ears: a row is latest first, and its first four taps are zero
+PASS  measured ears: a row adds up to one
+PASS  ears that are given a table answer with it
+PASS  and keep a copy of it
+PASS  a world with no ears given has the computed ones
+PASS  a world hears with the ears it is given
+PASS  no table is refused, and the ears are computed
+PASS  a table with no delays is refused, and the ears are computed
+PASS  one with no filters is refused, and the ears are computed
+PASS  one a tap short is refused, and the ears are computed
+PASS  one a tap long is refused, and the ears are computed
+PASS  one a delay short is refused, and the ears are computed
+PASS  one a delay long is refused, and the ears are computed
+PASS  an empty one is refused, and the ears are computed
+PASS  the first four taps of a row are taken as zero
+PASS  a tap of NaN is zero
+PASS  a tap of Infinity is zero
+PASS  a tap of -Infinity is zero
+PASS  a tap of 1e+30 is zero
+PASS  a tap of -1e+30 is zero
+PASS  a tap of 9 is zero
+PASS  a delay that is not a number is none
+PASS  and so is one below zero
+PASS  one that is too long is 31.5
+PASS  a world with such ears makes no bad sample
 PASS  a turned listener's right is turned with them
 PASS  one who lies on their left side hears the sky on the right
 PASS  how long a listener's forward and up are does not matter
@@ -154,4 +201,4 @@ PASS  the last of a sound is heard in both ears
 PASS  speakers chosen before the first mix need no dip
 PASS  through speakers a sound that is very near is near the middle
 PASS  the last layer is one
-nish/sound/mixer: 156 passed, 0 failed, 0 skipped
+nish/sound/mixer: 203 passed, 0 failed, 0 skipped

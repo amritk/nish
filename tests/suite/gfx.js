@@ -575,6 +575,14 @@ export const gfxMat4AllocSections = () => {
         : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
     )
   }
+  // --- nish/sound/ears-measured: the table without its download ---
+  // Its size, its symmetry and its delays.
+  if (!only || "sound_mixer_ears".includes(only)) {
+    const run = spawnSync(process.execPath, [path.join(root, "tests", "sound", "ear-table.mjs"), "--check"], {
+      encoding: "utf8",
+    })
+    check("nish/sound/ears-measured: the table is whole", run.status === 0, shown(run))
+  }
   // --- nish/sound/mixer: only set-up allocates ---
   // The same reading of the mixer and its ears, whose bodies are taken together
   // because one calls the other. `add` and `addLoop` are set-up and still only copy
