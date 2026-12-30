@@ -731,7 +731,7 @@ The functions now read this way, on x86-64, aarch64 and x86-64 at
 
 | module | read with `loops` (or `branches`) | written to fail |
 | --- | --- | --- |
-| `std/crypto/chacha20poly1305.ts` | `chacha20Core` (the twenty rounds), `chacha20XorInto`, and `poly1305Absorb`'s whole-block loop (`ctPoly1305AbsorbWhole`) | `ctChacha20XorIntoToZero` (stops at a zero byte: `branch`), `ctChacha20SboxStream` (a table lookup: `load`) |
+| `std/crypto/chacha20poly1305.ts` | `chacha20Core` (the twenty rounds), `chacha20XorInto`, `poly1305Absorb`'s whole-block loop (`ctPoly1305AbsorbWhole`), and the block loop of each representation, `poly1305Blocks64` and `poly1305Blocks26`; as `branches`, since only the length guards are left once clang unrolls them, `poly1305Clamp64` and `poly1305Finish64` | `ctChacha20XorIntoToZero` (stops at a zero byte: `branch`), `ctChacha20SboxStream` (a table lookup: `load`) |
 | `std/crypto/aes.ts` | `aesEncryptBatch` (the bitsliced block loop, every round); as `branches`, since clang unrolls them whole and leaves only the length guard, `aesPack`, `aesUnpack` and `aesSubWord` | `aesPackToZeroByte` (`branch`), `aesSubWordsByTable` (`load`) |
 | `std/crypto/x25519.ts` | `x25519LadderLoop`, the 255-step ladder (`ladderLoopScratch`), `f25519SquareTimes`, `f25519Pow250`, `f25519Invert`, `f25519DecodeInto`, `f25519EncodeInto`; with no branch at all, since clang unrolls them whole, `x25519LadderStep` (`ladderStepScratch`), `f25519Mul` (its ten rows written out as `f25519MulRow` calls, which keeps `wide` at stack offsets the model places; a rolled row loop stores to it at a counted index, which the model cannot place, and so taints every spill slot) and `f25519Square`; and the five-limb field of x86-64 and AArch64: `f25519LadderLoop51`, `f25519Invert51` (each through a wrapper that holds its scratch) and `f25519SquareTimes51` with loops, and `f25519LadderStep51`, `f25519Mul51`, `f25519Square51`, `f25519MulSmall51`, `f25519Add51`, `f25519Sub51`, `f25519Swap51`, `f25519Decode51` and `f25519Encode51` with no branch at all | `ladderLoopToTopBit` (`branch`), `indexAfterMul`, `indexAfterMul51` and `decodeThroughTable` (`load`), `fieldAddUnrolled` (`noloop`) |
 
@@ -740,7 +740,9 @@ only in `export` and, for ChaCha20, a `ct` prefix on each name, and
 `tests/run.js` compares each with its function in the module ("ct_asm's
 loop copies match std/crypto/chacha20poly1305.ts", "… std/crypto/aes.ts"),
 so an edit to the module that the copy does not take fails the run. The
-Absorb copy is the module's function up to its padded tail. The X25519
+Absorb copy is the module's function up to its padded tail; it takes the
+64-bit limbs on both architectures the check reads, so the 26-bit loop, which
+wasm32 and Node run, is read on its own. The X25519
 copies are the module's text through a fixed set of rewrites, each named in
 the fixture's header (the module's names mapped to the fixture's, the
 short-array early returns, comments and blank lines dropped, and `a[i]`
