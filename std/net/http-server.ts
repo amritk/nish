@@ -3219,6 +3219,14 @@ export class HttpServer {
     if (toI32(r.body.length) < need && !this.growBody(r, need)) {
       return false
     }
+    return this.fill(r, buf, start, n, need)
+  }
+
+  /**
+   * Copies `buf[start .. start + n)` to the end of `r`'s body, which is `need` bytes after it. False, with the
+   * body as it was, when either side lies outside its array.
+   */
+  private fill(r: HttpServerRequest, buf: u8[], start: i32, n: i32, need: i32): boolean {
     if (!tryCopyBytes(r.body, r.bodyLength, buf, start, n)) {
       return false
     }
@@ -3815,7 +3823,7 @@ export class HttpServer {
    * then given is dropped, and `end` hands `r` back as ever.
    * On HTTP/1.1 the head may stay until the first `write` or `end`, through
    * any `wait` between. On HTTP/2 and HTTP/3 it may leave with the next
-   * `wait` or `waitSigned`: call it with 0 first when the program will be
+   * `wait` or `waitSigned`: call that with 0 first when the program will be
    * busy before then.
    * @param r a request taken and not yet answered
    * @param status the response status, from 200 to 599
@@ -4149,7 +4157,7 @@ export class HttpServer {
    * Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room
    * for is copied and sent as room comes, so `buf` is the caller's again on
    * return. A small write may leave with the next `wait` or `waitSigned`:
-   * call it with 0 first when the program will be busy before then. Body
+   * call that with 0 first when the program will be busy before then. Body
    * bytes of a HEAD, 204 or 304 response are dropped.
    * @param r a request whose response `start` began
    * @param buf the bytes to send from; the caller's again on return
@@ -4289,8 +4297,8 @@ export class HttpServer {
 
   /**
    * Ends `r`'s response. `r` is the server's again: it goes back once the
-   * carrier has taken every byte. A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * carrier has taken every byte. A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again unless this answers `HANDLER_REFUSED`
    * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream
    *   closed first, or `HANDLER_REFUSED`, with the response as it was, on
@@ -4353,8 +4361,8 @@ export class HttpServer {
    * is not field text, a connection-specific field, or names and values of
    * different lengths) are not sent: a stream whose body has not ended is
    * reset, and `r` is the server's again.
-   * Small trailers may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * Small trailers may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again once the response is sent
    * @param names the trailer field names, lowercase, as bytes beside `values`; read until the trailers are sent
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
@@ -4530,15 +4538,15 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status`, a `Content-Type` of `contentType` and the body `body[off .. off + len)`, in one call.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
    * @param contentType the `Content-Type` value, as bytes
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   send(r: HttpServerRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
     const type: u8[][] = this.typeValue
@@ -4550,8 +4558,8 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status`, the fields `names[k]`: `values[k]` and the body `body[off .. off + len)`, in one call.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`
@@ -4559,7 +4567,7 @@ export class HttpServer {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   sendFields(
     r: HttpServerRequest,
@@ -4570,7 +4578,7 @@ export class HttpServer {
     off: i32,
     len: i32
   ): i32 {
-    const bodied: boolean = len > 0 && status !== 204 && status !== 304
+    const bodied: boolean = len > 0 && status !== 204 && status !== 304 && !r.quiet
     // The window is read only when a body goes: `len` alone may describe one that does not.
     if (len < 0 || (bodied && (off < 0 || off > toI32(body.length) - len))) {
       return this.misused(
@@ -4598,11 +4606,11 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status` and no body.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   empty(r: HttpServerRequest, status: i32): i32 {
     return this.sendFields(
@@ -4632,11 +4640,11 @@ export class HttpServer {
    * Answers `r` with `status` and the value `json`'s writer holds, as
    * `application/json`. A value the writer refused or did not finish is
    * answered as a 500 problem instead. The value is used up, whatever this answers.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status for a value that fit, from 200 to 599
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   sendJson(r: HttpServerRequest, status: i32): i32 {
     if (!this.jsonBegun) {
@@ -4653,13 +4661,13 @@ export class HttpServer {
    * Answers `r` with an RFC 9457 problem: `application/problem+json` with
    * `type` `about:blank`, `title`, `status` and, when not empty, `detail`.
    * Nothing of the request is echoed.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
    * @param detail a sentence for a person about this occurrence, or empty to leave it out
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   problem(r: HttpServerRequest, status: i32, title: string, detail: string): i32 {
     const length: i32 = this.writeProblem(status, title, detail)
@@ -4852,10 +4860,10 @@ export class HttpServer {
   /**
    * Answers a request the router refused, by its `route`: 405 with an `Allow`
    * field naming the methods the path has, and 404 for anything else.
-   * A small answer may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * A small answer may leave with the next `wait` or `waitSigned`: call
+   * that with 0 first when the program will be busy before then.
    * @param r a request whose `route` is negative, taken and not yet answered; the server's again after this call
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`, the client answered a bare 500, when the carrier refused the fields
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent, or `HANDLER_REFUSED`: the client answered a bare 500 when the carrier refused the fields, and nothing sent, the request left as it was, on a call `whyRefused` names
    */
   refuse(r: HttpServerRequest): i32 {
     if (r.route === ROUTER_METHOD_NOT_ALLOWED) {
@@ -5546,11 +5554,7 @@ export class HttpServer {
         return false
       }
     }
-    if (!tryCopyBytes(r.body, r.bodyLength, conn.data, conn.dataStart, n)) {
-      return false
-    }
-    r.bodyLength = need
-    return true
+    return this.fill(r, conn.data, conn.dataStart, n, need)
   }
 
   /**

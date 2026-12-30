@@ -88,7 +88,14 @@
 import { monotonicNanos } from "nish:process"
 import { Secret } from "nish:secret"
 import { HttpDate } from "nish/net/http1-server"
-import { H2_ERROR, H2_NEED_MORE, Http2Config, Http2Connection, Http2Pools } from "nish/net/http2"
+import {
+  H2_ERROR,
+  H2_NEED_MORE,
+  Http2Config,
+  http2ConfigFault,
+  Http2Connection,
+  Http2Pools,
+} from "nish/net/http2"
 import { TlsServerConfig } from "nish/net/tls"
 import { TLS_RECORD_DONE, TLS_RECORD_STATE_OPEN, TLS_RECORD_WANT_WRITE } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp"
@@ -133,6 +140,8 @@ export class Http2TlsServer {
   private expireAfter: i64 = 0
   /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
   private ticked: i64 = 0
+  /** Why `config` serves nobody, or "": `whyRefused`. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving HTTP/2 under `config` over
@@ -151,6 +160,7 @@ export class Http2TlsServer {
   constructor(tlsConfig: TlsServerConfig, config: Http2Config, listener: i32, size: i32) {
     this.tls = new TlsTcpServer(tlsConfig, listener, size)
     this.config = config
+    this.fault = http2ConfigFault(config)
     this.connections = []
     this.date = new HttpDate()
     // Formatted once now, so no slot ever sends the bytes before a first format.
@@ -167,7 +177,7 @@ export class Http2TlsServer {
    * @returns What `http2ConfigFault` found when the server was made; "" for a server that serves.
    */
   whyRefused(): string {
-    return toI32(this.connections.length) > 0 ? this.connections[0].whyRefused() : ""
+    return this.fault
   }
 
   /** Makes the next slot's connection, on this pool's buffers and `date`, and answers it. */
@@ -295,7 +305,7 @@ export class Http2TlsServer {
     if (slot < 0 || slot >= this.tls.size()) {
       return slot
     }
-    if (this.whyRefused().length > 0) {
+    if (this.fault.length > 0) {
       this.tls.close(slot)
       return TLS_TCP_POOL_FULL
     }

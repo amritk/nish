@@ -31,8 +31,8 @@ export class Taken {
   req: HttpServerRequest
   client: i32 = -1
 
-  /** Serves one `GET path` from a loopback client and takes it. */
-  constructor(path: string) {
+  /** Serves one `method path` from a loopback client and takes it. */
+  constructor(path: string, method: string = "GET") {
     const h: HttpServer = bare(new HttpServerLimits())
     const listener: i32 = tcpListen("127.0.0.1", 0, 8)
     h.listenHttp1(listener, new Http1Config(), toI32(4))
@@ -45,7 +45,7 @@ export class Taken {
     if (pollWait(loop, ready, 5000) !== 1 || connectResult(client) !== 0) {
       panic("connect failed")
     }
-    const request: u8[] = ascii(`GET ${path} HTTP/1.1\r\nHost: t\r\n\r\n`)
+    const request: u8[] = ascii(`${method} ${path} HTTP/1.1\r\nHost: t\r\n\r\n`)
     netWrite(client, request, ZERO, toI32(request.length))
     let turns: i32 = 0
     while (!h.ready() && turns < 5000) {

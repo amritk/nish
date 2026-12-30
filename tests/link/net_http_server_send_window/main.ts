@@ -1,7 +1,7 @@
 // The bytes a program names in `sendFields` and `consume` are checked before
 // anything is sent, and a refusal leaves the request the program's to answer.
-// The window of `sendFields` counts only when a body goes: a 204, and an
-// empty body, take any offset. Once answered, a request is no longer the
+// The window of `sendFields` counts only when a body goes: a 204, a HEAD
+// and an empty body take any offset. Once answered, a request is no longer the
 // program's to `consume` or add a `field` to.
 import { netRead, pollAdd, pollCreate, pollWait } from "nish:net"
 import { HANDLER_REFUSED, HANDLER_SENT } from "nish/net/handler"
@@ -18,8 +18,8 @@ const refuses = (t: Taken, off: i32, len: i32): void => {
 }
 
 /** Answers a request with `status` and the window, and prints what its client reads. */
-const answers = (status: i32, off: i32, len: i32): void => {
-  const t = new Taken("/")
+const answers = (method: string, status: i32, off: i32, len: i32): void => {
+  const t = new Taken("/", method)
   const got: i32 = t.h.sendFields(t.req, status, names(), values(), ascii("abc"), off, len)
   t.h.wait(0)
   const loop: i32 = pollCreate()
@@ -28,7 +28,7 @@ const answers = (status: i32, off: i32, len: i32): void => {
   pollWait(loop, ready, 5000)
   const buf: u8[] = new Array<u8>(2048)
   const text: string = String.fromBytes(buf, 0, netRead(t.client, buf, 0, 2048))
-  console.log(`${status} of ${off} + ${len}: sent ${got === HANDLER_SENT}, ${text.slice(0, 12)}, body [${text.slice(text.indexOf("\r\n\r\n") + 4)}]`)
+  console.log(`${method} ${status} of ${off} + ${len}: sent ${got === HANDLER_SENT}, ${text.slice(0, 12)}, body [${text.slice(text.indexOf("\r\n\r\n") + 4)}]`)
 }
 
 export const main = (): i32 => {
@@ -42,8 +42,9 @@ export const main = (): i32 => {
   console.log(`then answered ${t.h.sendFields(t.req, 200, names(), values(), ascii("abc"), 1, 2) === HANDLER_SENT}`)
   console.log(`consume ${t.h.consume(t.req, 0)}: ${t.h.whyRefused()}`)
   console.log(`field ${t.h.field(t.req, ascii("x-b"), ascii("2"))}: ${t.h.whyRefused()}`)
-  answers(200, 1, 2)
-  answers(200, 99, 0)
-  answers(204, 99, 2)
+  answers("GET", 200, 1, 2)
+  answers("GET", 200, 99, 0)
+  answers("GET", 204, 99, 2)
+  answers("HEAD", 200, 99, 2)
   return 0
 }

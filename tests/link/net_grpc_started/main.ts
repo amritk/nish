@@ -2,8 +2,9 @@
 // answer of `GrpcServer` is declined with `HANDLER_REFUSED`, sends nothing and
 // leaves the request the program's, so its own answer goes out whole.
 import { Secret, secret, wipe } from "nish:secret"
+import { pollCreate, pollWait } from "nish:net"
 import { HANDLER_REFUSED, HANDLER_SENT } from "nish/net/handler"
-import { GRPC_INTERNAL, GRPC_OK } from "nish/net/grpc"
+import { GRPC_CALL, GRPC_INTERNAL, GRPC_OK, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { H2_FLAG_END_STREAM, http2WriteData } from "nish/net/http2-frame"
 import { H2cClient } from "../net_grpc/client"
 import { GrpcRig } from "../net_grpc/rig"
@@ -35,6 +36,13 @@ export const main = (): i32 => {
     return 2
   }
   const r = rig.held[0]
+  // A second layer that takes no message of 4 bytes, so each reader has an error to answer.
+  const small = new GrpcLimits()
+  small.maxMessage = 1
+  const strict = new GrpcServer(rig.h, small)
+  const hasty = new GrpcLimits()
+  hasty.maxTimeout = 1
+  const late = new GrpcServer(rig.h, hasty)
   const names: u8[][] = [ascii("content-type")]
   const values: u8[][] = [ascii("text/plain")]
   console.log(`the program starts its own answer: ${rig.h.start(r, 200, names, values, 5) === HANDLER_SENT}`)
@@ -44,6 +52,11 @@ export const main = (): i32 => {
   console.log(`reply declined: ${rig.grpc.reply(r, reply, 0, 2) === HANDLER_REFUSED}`)
   console.log(`finish declined: ${rig.grpc.finish(r, GRPC_OK, "") === HANDLER_REFUSED}`)
   console.log(`fail declined: ${rig.grpc.fail(r, GRPC_INTERNAL, "no") === HANDLER_REFUSED}`)
+  console.log(`call declined: ${strict.call(r) === HANDLER_REFUSED}`)
+  console.log(`open reads it: ${strict.open(r) === GRPC_CALL}, next declined: ${strict.next(r) === HANDLER_REFUSED}`)
+  const none32: i32[] = new Array<i32>(2)
+  pollWait(pollCreate(), none32, 5)
+  console.log(`past the deadline: call declined ${late.call(r) === HANDLER_REFUSED}, open declined ${late.open(r) === HANDLER_REFUSED}`)
   const text: u8[] = ascii("whole")
   console.log(`then its own body goes: write ${rig.h.write(r, text, 0, 5) >= 0}, end ${rig.h.end(r) === HANDLER_SENT}`)
   const got: string = c.awaitFrames(n32(2), key)

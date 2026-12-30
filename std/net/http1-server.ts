@@ -452,8 +452,10 @@ const http1ServerCapFault = (name: string, value: i32, low: i32, high: i32): str
  * The first cap of `config` outside what a connection can work with, as the
  * message `Http1Connection.whyRefused` answers with, or "" when every cap is
  * inside.
+ * @param config the caps to check
+ * @returns the message, or ""
  */
-const http1ServerConfigFault = (config: Http1Config): string => {
+export const http1ServerConfigFault = (config: Http1Config): string => {
   const big: i32 = 1073741824
   const one: i32 = 1
   const smallest: i32 = 64
@@ -3787,6 +3789,8 @@ export class Http1TlsServer {
   private expireAfter: i64 = 0
   /** How many calls of `expire` walked every slot. */
   expireScans: i32 = 0
+  /** Why `config` serves nobody, or "": `whyRefused`. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving `config` over TLS under
@@ -3808,8 +3812,9 @@ export class Http1TlsServer {
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
     this.date = new HttpDate()
+    this.fault = http1ServerConfigFault(config)
     // A refused pool reads nothing, and its `chunkSize` can be any number.
-    this.scratch = http1ServerBytes(http1ServerConfigFault(config).length > 0 ? 0 : config.chunkSize)
+    this.scratch = http1ServerBytes(this.fault.length > 0 ? 0 : config.chunkSize)
   }
 
   /**
@@ -3819,7 +3824,7 @@ export class Http1TlsServer {
    * @returns the cap, its value and its range, or "" for a pool that serves
    */
   whyRefused(): string {
-    return http1ServerConfigFault(this.config)
+    return this.fault
   }
 
   /**
@@ -3953,6 +3958,10 @@ export class Http1TlsServer {
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {
     const slot: i32 = this.tls.accept(serverRandom, ephemeralPrivate)
     if (slot >= 0) {
+      if (this.fault.length > 0) {
+        this.tls.close(slot)
+        return TLS_TCP_POOL_FULL
+      }
       // `tls` builds a slot past its high-water mark one at a time, so this
       // builds at most the one connection, keeping slot `k`'s at `k`.
       while (toI32(this.connections.length) <= slot) {
@@ -3962,10 +3971,6 @@ export class Http1TlsServer {
       if (slot < toI32(connections.length)) {
         const conn: Http1Connection = connections[slot]
         conn.restart()
-        if (conn.whyRefused().length > 0) {
-          this.tls.close(slot)
-          return TLS_TCP_POOL_FULL
-        }
         conn.lastActive = monotonicNanos()
       }
     }

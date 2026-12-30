@@ -31,6 +31,7 @@ import {
   http1ConfigChecked,
   http1ConnectionChecked,
   http1ServerChecked,
+  http1ServerConfigFault,
 } from "nish/net/http1-server";
 ```
 
@@ -77,6 +78,12 @@ A connection under a copy of `config`, checked once, the twin of `Http1Connectio
 <scalar-card title="http1​Server​Checked" icon="phosphor/regular/function" href="#http1serverchecked">
 
 A server pool under a copy of `config`, checked once, the twin of `Http1Server`'s constructor: a cap outside what a connection can work with is an `Err` here, where the constructor makes a pool that serves nobody.
+
+</scalar-card>
+
+<scalar-card title="http1​Server​Config​Fault" icon="phosphor/regular/function" href="#http1serverconfigfault">
+
+The first cap of `config` outside what a connection can work with, as the message `Http1Connection.whyRefused` answers with, or "" when every cap is inside.
 
 </scalar-card>
 
@@ -354,6 +361,30 @@ how many connections the pool serves at once; less than 1 counts as 1
 <scalar-field name="returns" type="Result&lt;Http1Server, string&gt;">
 
 the pool, or the first cap outside its range, named with the range it must lie in
+
+</scalar-field>
+
+### http1ServerConfigFault
+
+The first cap of `config` outside what a connection can work with, as the
+message `Http1Connection.whyRefused` answers with, or "" when every cap is
+inside.
+
+```ts
+const http1ServerConfigFault: (
+  config: Http1Config,
+) => string
+```
+
+<scalar-field name="config" type="Http1Config" required>
+
+the caps to check
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the message, or ""
 
 </scalar-field>
 

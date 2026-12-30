@@ -181,6 +181,7 @@ import {
   H2_SETTINGS_TIMEOUT,
   H2_STREAM_CLOSED,
   Http2Frame,
+  http2FrameHolds,
   http2ParseFrame,
   http2ReadHeader,
   http2SettingCount,
@@ -451,10 +452,6 @@ const http2Ring = (count: i32): i32[] => {
   return ring
 }
 
-/** Whether `[off, off + len)` lies inside `buf`. */
-const http2Inside = (buf: u8[], off: i32, len: i32): boolean =>
-  off >= 0 && len >= 0 && toI64(off) + toI64(len) <= toI64(toI32(buf.length))
-
 /**
  * How long before `now` the instant `since` was, both `monotonicNanos` readings. Two readings of one
  * monotonic clock are under 2^63 apart, so `http2Minus` gives the exact difference.
@@ -564,8 +561,7 @@ const http2CapFault = (earlier: string, what: string, value: i32, low: i32, high
  *   `Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215`; "" when every cap is allowed
  */
 export const http2ConfigFault = (config: Http2Config): string => {
-  let fault: string = ""
-  fault = http2CapFault(fault, "maxStreams", config.maxStreams, 1, 65536)
+  let fault: string = http2CapFault("", "maxStreams", config.maxStreams, 1, 65536)
   fault = http2CapFault(fault, "initialWindowSize", config.initialWindowSize, 1, H2_MAX_WINDOW)
   fault = http2CapFault(
     fault,
@@ -1144,7 +1140,7 @@ export class Http2Connection {
    *   `H2_INVALID`, taking none, when the window does not lie inside `buf`
    */
   feed(buf: u8[], off: i32, len: i32): i32 {
-    if (!http2Inside(buf, off, len)) {
+    if (!http2FrameHolds(buf, off, toI64(len))) {
       return H2_INVALID
     }
     if (this.state === H2_STATE_FAILED) {
@@ -2331,7 +2327,7 @@ export class Http2Connection {
    *   inside `buf`
    */
   writeData(id: i32, buf: u8[], off: i32, len: i32, endStream: boolean): i32 {
-    if (!http2Inside(buf, off, len)) {
+    if (!http2FrameHolds(buf, off, toI64(len))) {
       return H2_INVALID
     }
     const s: Http2Stream | null = this.writable(id)

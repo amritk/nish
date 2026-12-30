@@ -246,8 +246,15 @@ export class Http2Frame {
   }
 }
 
-/** Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing. */
-const http2FrameHolds = (buf: u8[], off: i32, len: i64): boolean =>
+/**
+ * Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+ *
+ * @param buf the bytes the window is over
+ * @param off where the window starts; any number, a negative one answers false
+ * @param len how many bytes it covers; any number, a negative one answers false
+ * @returns true when every byte of the window is inside `buf`
+ */
+export const http2FrameHolds = (buf: u8[], off: i32, len: i64): boolean =>
   off >= 0 && len >= toI64(0) && len <= toI64(toI32(buf.length)) - toI64(off)
 
 /**

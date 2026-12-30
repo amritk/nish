@@ -49,6 +49,7 @@ import {
   H2_SETTING_SIZE,
   H2_STREAM_CLOSED,
   Http2Frame,
+  http2FrameHolds,
   http2ParseFrame,
   http2ReadHeader,
   http2SettingCount,
@@ -100,6 +101,12 @@ const send = (out: u8[], at: i32, streamId: i32, body: u8[], n: i32): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="http2​Frame​Holds" icon="phosphor/regular/function" href="#http2frameholds">
+
+Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+
+</scalar-card>
 
 <scalar-card title="http2​Parse​Frame" icon="phosphor/regular/function" href="#http2parseframe">
 
@@ -298,6 +305,42 @@ Private helpers share the importing program's flat symbol namespace
 Written from RFC 9113, not ported from another implementation.
 
 ## Functions
+
+### http2FrameHolds
+
+Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+
+```ts
+const http2FrameHolds: (
+  buf: u8[],
+  off: i32,
+  len: i64,
+) => boolean
+```
+
+<scalar-field name="buf" type="u8[]" required>
+
+the bytes the window is over
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+where the window starts; any number, a negative one answers false
+
+</scalar-field>
+
+<scalar-field name="len" type="i64" required>
+
+how many bytes it covers; any number, a negative one answers false
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+true when every byte of the window is inside `buf`
+
+</scalar-field>
 
 ### http2ParseFrame
 

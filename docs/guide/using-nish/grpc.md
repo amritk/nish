@@ -126,7 +126,9 @@ the program is the same.
 
 `grpc.call(r)` reads the request and answers `GRPC_CALL` when it is a call
 your program should answer. Otherwise it has already answered it and returns
-`GRPC_ANSWERED`, and you move on to the next request:
+`GRPC_ANSWERED`, and you move on to the next request. When your program had
+already started its own answer to `r` with the server, `call` cannot send one
+of these: it returns `HANDLER_REFUSED` and `r` is still yours to end.
 
 | The request | The answer |
 | --- | --- |
@@ -150,7 +152,8 @@ one of the `GRPC_*` statuses 1 to 16 with `message` as its `grpc-message`,
 percent-encoded so that any text is safe to send. With an empty message the
 answer is one HEADERS frame that carries the status and ends the call
 (gRPC's Trailers-Only form). Both return `HANDLER_SENT`, or
-`HANDLER_DROPPED` when the client has gone.
+`HANDLER_DROPPED` when the client has gone, or `HANDLER_REFUSED` when your
+program had already started its own answer to `r` with the server.
 
 A status outside 1 to 16, or a window outside `buf`, panics as a bug in your
 program.
@@ -209,7 +212,7 @@ your program reads and answers it.
   once with `grpc.open(r)`, which refuses what `call` refuses, then read
   each message with `grpc.next(r)`.
 
-`next` answers one of four codes:
+`next` answers one of five codes:
 
 | `next` returns | It means |
 | --- | --- |
@@ -217,6 +220,7 @@ your program reads and answers it.
 | `GRPC_MORE` | Nothing more yet: go back to your loop until `take` hands `r` over again |
 | `GRPC_END` | The client's stream ended: answer with `reply`, or with `send` and then `finish` |
 | `GRPC_ANSWERED` | `next` answered the call itself and `r` is the server's again |
+| `HANDLER_REFUSED` | `next` had an error to answer, but your program had already started its own answer with the server: `r` is still yours to end |
 
 `next` answers the call itself on a message longer than `maxMessage`
 (`RESOURCE_EXHAUSTED`), a compressed one (`UNIMPLEMENTED`), a body that ends

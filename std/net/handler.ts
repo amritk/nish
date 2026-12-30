@@ -125,6 +125,7 @@ import {
   Http1Config,
   Http1Connection,
   Http1Server,
+  http1ServerConfigFault,
 } from "nish/net/http1-server"
 import {
   ROUTER_BAD_ESCAPE,
@@ -1147,8 +1148,9 @@ export class HttpHandler {
    *   `pollCreate` passed through. A failed loop, passed in or made here,
    *   leaves the handler dead: it watches nothing and each `wait` answers
    *   `HANDLER_NO_LOOP` at once. Panics on limits below their least, a
-   *   contract of this constructor: use `openHttpHandler` for a `Result`,
-   *   which also answers a failed `pollCreate` as an `Err`.
+   *   contract of this constructor; a cap of `limits.http` out of range makes
+   *   a handler that closes every client. Use `openHttpHandler` for a `Result`,
+   *   which answers each of these, and a failed `pollCreate`, as an `Err`.
    */
   constructor(limits: HandlerLimits, listener: i32, router: Router, loop: i32 = -1) {
     handlerCheckLimits(limits)
@@ -3134,19 +3136,27 @@ const handlerRing = (start: i32, k: i32, size: i32): i32 => {
 
 /**
  * A handler as `new HttpHandler(limits, listener, router)` makes one, with
- * limits below their least, which that constructor panics on, answered as an
- * `Err`, and a readiness loop `pollCreate` could not make, which would leave
- * that constructor's handler dead, answered as an `Err` too.
+ * three failures answered as an `Err`: limits below their least, which that
+ * constructor panics on; a cap of `limits.http` out of range, which would
+ * leave its handler closing every client; and a readiness loop `pollCreate`
+ * could not make, which would leave its handler dead.
  * @param limits the caps and timeouts, as the constructor reads them
  * @param listener the listening socket's descriptor, still the program's to close
  * @param router the routes, which the handler keeps and consults at each request head
- * @returns `Ok` with the handler, or `Err` saying which limit is below its least or how `pollCreate` failed
+ * @returns `Ok` with the handler, or `Err` saying which limit is out of range or how `pollCreate` failed
  */
 export const openHttpHandler = (
   limits: HandlerLimits,
   listener: i32,
   router: Router
 ): Result<HttpHandler, string> => {
+  // Apart from `handlerLimitsFault`, which reads this module alone so that the
+  // compiler can run it on a literal, and before it: a call that is given part
+  // of `limits` after it would undo the proof of the constructor's own guard.
+  const http: string = http1ServerConfigFault(limits.http)
+  if (http.length > 0) {
+    return Err(http)
+  }
   const fault: string = handlerLimitsFault(limits)
   if (fault.length > 0) {
     return Err(fault)

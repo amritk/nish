@@ -7,6 +7,7 @@ consume of nothing true, field true
 then answered true
 consume false: HttpServer.consume: the request is not the program's
 field false: HttpServer.field: the request is not one taken and unanswered (state 0)
-200 of 1 + 2: sent true, HTTP/1.1 200, body [bc]
-200 of 99 + 0: sent true, HTTP/1.1 200, body []
-204 of 99 + 2: sent true, HTTP/1.1 204, body []
+GET 200 of 1 + 2: sent true, HTTP/1.1 200, body [bc]
+GET 200 of 99 + 0: sent true, HTTP/1.1 200, body []
+GET 204 of 99 + 2: sent true, HTTP/1.1 204, body []
+HEAD 200 of 99 + 2: sent true, HTTP/1.1 200, body []

@@ -349,24 +349,25 @@ export class GrpcServer {
    * comment). Never panics on what the peer sent; panics on a request whose
    * body comes in pieces (`streaming`), which `open` and `next` read.
    * @param r a request `take` handed over and not yet answered
-   * @returns `GRPC_CALL` when the program owes `r` an answer through `reply`, `fail`, or `send` and `finish`, or `GRPC_ANSWERED` when `r` is the server's again
+   * @returns `GRPC_CALL` when the program owes `r` an answer through `reply`, `fail`, or `send` and `finish`, or `GRPC_ANSWERED` when `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when there was an error to answer and the program had started an answer to `r` with `HttpServer` itself
    */
   call(r: HttpServerRequest): i32 {
     if (r.streaming) {
       panic("GrpcServer.call: the request's body comes in pieces; read it with open and next")
     }
+    const before: i32 = r.state
     if (!this.admit(r)) {
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     const status: i32 = this.framing(r)
     if (status !== GRPC_OK) {
       this.only(r, status)
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     const c: GrpcCall | null = this.slot(r)
     if (c === null) {
       this.only(r, GRPC_INTERNAL)
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     c.start = GRPC_PREFIX
     c.end = r.bodyLength
@@ -381,15 +382,16 @@ export class GrpcServer {
    * (`INTERNAL`) or a deadline already past. Its messages are read with
    * `next`. Never panics on what the peer sent.
    * @param r a request `take` handed over and not yet answered
-   * @returns `GRPC_CALL` when the program owes `r` an answer, or `GRPC_ANSWERED` when `r` is the server's again
+   * @returns `GRPC_CALL` when the program owes `r` an answer, or `GRPC_ANSWERED` when `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when there was an error to answer and the program had started an answer to `r` with `HttpServer` itself
    */
   open(r: HttpServerRequest): i32 {
+    const before: i32 = r.state
     if (!this.admit(r)) {
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     if (this.slot(r) === null) {
       this.only(r, GRPC_INTERNAL)
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     return GRPC_CALL
   }
@@ -410,20 +412,21 @@ export class GrpcServer {
    * until it answers `GRPC_MORE`, `GRPC_END` or `GRPC_ANSWERED` before it
    * waits for `take`.
    * @param r a call `open` read
-   * @returns `GRPC_MESSAGE` for a message, valid until the next call of `next`; `GRPC_MORE` to wait until `take` hands `r` over again; `GRPC_END` when the client's stream ended; `GRPC_ANSWERED` when `r` is the server's again
+   * @returns `GRPC_MESSAGE` for a message, valid until the next call of `next`; `GRPC_MORE` to wait until `take` hands `r` over again; `GRPC_END` when the client's stream ended; `GRPC_ANSWERED` when `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when there was an error to answer and the program had started an answer to `r` with `HttpServer` itself
    */
   next(r: HttpServerRequest): i32 {
     const c: GrpcCall = this.held(r, "next")
     if (c.state === GrpcState.Over) {
       return GRPC_ANSWERED
     }
+    const before: i32 = r.state
     if (this.server.hungUp(r)) {
       this.close(r, GRPC_CANCELLED, "")
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     if (this.expired(r)) {
       this.close(r, GRPC_DEADLINE_EXCEEDED, "")
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     const body: u8[] = r.body
     const total: i32 = r.bodyLength
@@ -431,7 +434,7 @@ export class GrpcServer {
     if (at < 0 || total < 0 || total < at || total > toI32(body.length)) {
       // A body length the request's own bytes do not hold: nothing here reads as a message.
       this.close(r, GRPC_INTERNAL, "")
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     if (c.want < 0) {
       const left: i32 = total - at
@@ -441,7 +444,7 @@ export class GrpcServer {
             return GRPC_END
           }
           this.close(r, GRPC_INTERNAL, "")
-          return GRPC_ANSWERED
+          return this.settled(r, before)
         }
         // A prefix not yet whole waits where it is: fewer than 5 bytes never fill the window.
         this.server.consume(r, at)
@@ -451,15 +454,15 @@ export class GrpcServer {
       const length: i64 = grpcPrefixLength(body, at)
       if (length === GRPC_COMPRESSED) {
         this.close(r, GRPC_UNIMPLEMENTED, "")
-        return GRPC_ANSWERED
+        return this.settled(r, before)
       }
       if (length < 0) {
         this.close(r, GRPC_INTERNAL, "")
-        return GRPC_ANSWERED
+        return this.settled(r, before)
       }
       if (length > toI64(this.maxMessage)) {
         this.close(r, GRPC_RESOURCE_EXHAUSTED, "")
-        return GRPC_ANSWERED
+        return this.settled(r, before)
       }
       const n: i32 = toI32(length)
       at = grpcAdd(at, GRPC_PREFIX)
@@ -473,7 +476,7 @@ export class GrpcServer {
       if (r.bodyEnded) {
         // The rest can never come: answered before anything is allocated for it.
         this.close(r, GRPC_INTERNAL, "")
-        return GRPC_ANSWERED
+        return this.settled(r, before)
       }
       c.want = n
       c.have = 0
@@ -484,7 +487,7 @@ export class GrpcServer {
     if (!this.grow(c, grpcAdd(c.have, piece)) || !tryCopyBytes(c.buf, c.have, body, at, piece)) {
       // A piece the index's buffer cannot take: its counts no longer describe the message.
       this.close(r, GRPC_INTERNAL, "")
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     c.have = grpcAdd(c.have, piece)
     at = grpcAdd(at, piece)
@@ -500,7 +503,7 @@ export class GrpcServer {
     c.readAt = 0
     if (r.bodyEnded) {
       this.close(r, GRPC_INTERNAL, "")
-      return GRPC_ANSWERED
+      return this.settled(r, before)
     }
     return GRPC_MORE
   }
@@ -563,7 +566,7 @@ export class GrpcServer {
    * begins it too. Once begun the call ends with `finish` (or `fail`).
    * Panics on a request `open` or `call` did not answer `GRPC_CALL` for.
    * @param r a call `call` or `open` read
-   * @returns `HANDLER_SENT`; `HANDLER_DROPPED` when the stream closed first and `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when the program started an answer to `r` with `HttpServer` itself
+   * @returns `HANDLER_SENT`; `HANDLER_DROPPED` when the stream closed first and `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when the program started an answer to `r` with `HttpServer` itself. A field the program added with `HttpServer.field` that cannot be sent answers `HANDLER_REFUSED` too, but there the client got a bare 500 and `r` is the server's again
    */
   begin(r: HttpServerRequest): i32 {
     const c: GrpcCall = this.held(r, "begin")
@@ -826,6 +829,15 @@ export class GrpcServer {
       panic(`GrpcServer.${who}: the request is not a call that open or call read`)
     }
     return c
+  }
+
+  /**
+   * What `call`, `open` and `next` answer once they tried to answer `r`
+   * themselves: `GRPC_ANSWERED`, or `HANDLER_REFUSED` when `r` is still in
+   * the state `before`, because the server declined to start a second answer.
+   */
+  private settled(r: HttpServerRequest, before: i32): i32 {
+    return r.state === before ? HANDLER_REFUSED : GRPC_ANSWERED
   }
 
   /** Marks `r`'s call over, if it has one. Its message buffer stays for the index's next call. */

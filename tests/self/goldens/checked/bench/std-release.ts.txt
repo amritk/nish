@@ -13114,7 +13114,7 @@ function Http2Frame.has(this: Http2Frame, bit: i32): boolean -> @nish.Http2Frame
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function http2FrameHolds(buf: u8[], off: i32, len: i64): boolean -> @nish.http2FrameHolds
+function http2FrameHolds(buf: u8[], off: i32, len: i64): boolean -> @nish.http2FrameHolds [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0

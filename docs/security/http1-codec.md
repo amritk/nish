@@ -948,8 +948,11 @@ reads nothing and sends nothing: `next` answers `H1_ERROR`, `respond`
 `H1_CLOSED` and `feed` 0. A refused `Http1Server` makes no connection:
 `accept` closes each socket it takes and answers `H1_POOL_FULL`, so no client
 is left waiting on a pool that cannot serve it, and `tryConnection` answers
-null. `serve` and `serveOn` answer -22 before they serve. The caps are the
-program's, so no peer can reach any of this. Before, the constructor panicked,
+null. `serve` and `serveOn` answer -22 before they serve, and `openHttpHandler`
+answers the sentence as its `Err` before it makes a handler
+(`link/net_handler_open`).
+
+The caps are the program's, so no peer can reach any of this. Before, the constructor panicked,
 and every program that serves HTTP/1.1 held the site.
 `link/net_http1_server_bad_pool` and `link/net_serve_bad_limit` pin it, and
 each fails when its guard is taken out.
@@ -961,6 +964,7 @@ the window checks of `WsDecoder.feed` and `websocketIsUtf8` answer instead of
 panicking since WP88 S3, so `tests/std-panics.json` lists no site of the
 module, and a new one fails
 `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`.
+
 The frame writers answer instead of panicking: `websocketWriteFrame` answers
 `WS_REFUSED` for a payload window outside its buffer, leaving `out` untouched
 (`link/net_websocket_write_window: exits with 0 and stdout matches expected.out`),
@@ -969,9 +973,10 @@ negative or too-long length
 (`link/net_websocket_frame_window: exits with 0 and stdout matches expected.out`),
 and a program calling them builds under the no-panic default
 (`link/net_websocket_malformed_strict: exits with 0 and stdout matches expected.out`).
-The handshake's base64 still reaches the kept sites of
-`std/crypto/base64url.ts`, so a program that accepts or opens a WebSocket
-builds with `--allow-panics`.
+The handshake's key check reaches no kept site of
+`std/crypto/base64url.ts` either: `base64StdPadDecodedLength` answers -1 for a
+window outside its text, so `examples/game-net-chat`, which accepts
+WebSockets, builds under the same default.
 
 ## What is and is not wiped
 
