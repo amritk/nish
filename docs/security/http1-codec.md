@@ -15,7 +15,8 @@ the protocol stack starts from evidence.
 **Result.** Every request-smuggling shape RFC 9112 names is refused, never
 repaired, and the refusal is answered with its status and a close; none is a
 panic. A panic is only ever the program's own mistake (a window outside its
-buffer, a cap out of range). Every cap is a number the program fixes at
+buffer); a cap out of range makes a connection that is refused, and
+`whyRefused` names the cap. Every cap is a number the program fixes at
 start-up. A warmed slot serves request after request — heads, bodies either
 way, responses with a length or chunked — with `Arena.used()` flat, over plain
 TCP and over TLS.
