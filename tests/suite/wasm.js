@@ -1186,10 +1186,11 @@ export const wasiLinksSections = async () => {
           for (const [name, as] of [
             ["drive.mjs", "drive.mjs"],
             ["arrays.mjs", "drive-arrays.mjs"],
+            ["lazy.mjs", "drive-lazy.mjs"],
           ]) {
             fs.copyFileSync(path.join(root, "tests", "wasm-memories", name), at(m, as))
           }
-          for (const name of ["main.ts", "page.ts"]) {
+          for (const name of ["main.ts", "page.ts", "lazy.ts"]) {
             fs.copyFileSync(path.join(root, "tests", "module-storage", name), at(m, name))
           }
         }
@@ -1551,6 +1552,41 @@ export const wasiLinksSections = async () => {
             "wasm-memories crossings: over two memories with --memory, memory 1 is fixed and the mirror still carries the storage",
             pinned.status === 0 && pinned.stdout.trim() === "2,2 3 -4 6 -4 0.5 fixed true true",
             shown(pinned)
+          )
+        }
+
+        // tests/module-storage/lazy.ts is one export a rule of WP114 S7's hulls: a
+        // call copies only the large storage it touches, and the page sees what it
+        // saw when every call copied the whole of each.
+        const lazyRuns = sides((m) => {
+          const compiled = compile(m, "lazy")
+          if (compiled.status !== 0) {
+            return compiled
+          }
+          const linked = linkWith(m, "lazy.ll", "lazy.wasm", [])
+          return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
+        })
+        check(
+          "wasm-memories crossings: a call copies only the large storage it touches, and lazy.ts answers alike over one memory and two for each rule of a hull",
+          lazyRuns.every((r) => r.status === 0) &&
+            lazyRuns[0].stdout === lazyRuns[1].stdout &&
+            lazyRuns[1].stdout === LAZY_ANSWERS,
+          `${shown(lazyRuns[0])}\n${shown(lazyRuns[1])}`
+        )
+        if (lazyRuns.every((r) => r.status === 0)) {
+          const ll = fs.readFileSync(at("2", "lazy.ll"), "utf8")
+          const plain = fs.readFileSync(at("1", "lazy.ll"), "utf8")
+          const body = (name) => new RegExp(`^define [^\\n]*@${name}\\([^]*?^}`, "m").exec(ll)?.[0] ?? ""
+          check(
+            "wasm-memories crossings: a storage over 4 KiB has a hull and a smaller one has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
+            ll.includes("; nish.mirror nish_storage_0_alone.data 12000 nish_storage_0_alone.hull\n") &&
+              ll.includes("; nish.mirror nish_storage_0_small.data 32\n") &&
+              body("loop").split("call void @nish.touch.nish_storage_0_alone()").length === 2 &&
+              !/readonly|readnone/.test(body("branch").split("\n")[0]) &&
+              body("sizeOf") !== "" &&
+              !body("sizeOf").includes("nish.touch") &&
+              !/nish[._]touch|\.hull/.test(plain),
+            [body("loop"), body("branch"), body("sizeOf")].join("\n")
           )
         }
       }

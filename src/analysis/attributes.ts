@@ -64,6 +64,7 @@ import {
   readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
+import { hasHull } from "../features/module-storage/mirror"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
 import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
@@ -4847,6 +4848,7 @@ class FactCollector {
     if (program.cGlobalList.length > 0) {
       this.collectCGlobalFacts(node)
     }
+    this.collectStorageTouch(node)
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -5426,6 +5428,23 @@ class FactCollector {
       return
     }
     if (isStore(node) && program.cGlobalAt(node.children[0].id) !== null) {
+      this.facts.effect = EFFECT_WRITE
+    }
+  }
+
+  /**
+   * A name of module storage a page call copies on use (WP114 S7). The touch
+   * stores into the storage's bytes, so it is a write even where the program only
+   * reads (`src/features/module-storage/mirror.ts`).
+   */
+  collectStorageTouch(node: Node): void {
+    if (node.kind !== NodeKind.Ident) {
+      return
+    }
+    const program = this.unit.program
+    const info = program.nodeConstants[node.id]
+    if (info !== null && hasHull(this.opts, program, this.table, info)) {
+      this.facts.readsMemory = true
       this.facts.effect = EFFECT_WRITE
     }
   }

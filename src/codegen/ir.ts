@@ -221,6 +221,13 @@ export class IRFunction {
   nextTemp: i32
   /** Instructions hoisted into the entry block before everything else (allocas). */
   entryPrelude: string[]
+  /**
+   * Calls that run at the function's entry, after its allocas: the touches of
+   * the module storage it names (`src/features/module-storage/mirror.ts`). A
+   * list of its own because `transformAsync` turns every `entryPrelude` line into a
+   * frame slot; these stay, so each resumption makes them again.
+   */
+  entryTouches: string[]
   /** How many times each block base name has been handed out (`if.then`, `if.then.1`, ...). */
   labelCounts: StringMap
   /** The same for alloca names (`x.addr`, `x.addr.1`, ...). */
@@ -272,6 +279,7 @@ export class IRFunction {
     this.blocks = [this.current]
     this.nextTemp = 0
     this.entryPrelude = []
+    this.entryTouches = []
     this.labelCounts = new StringMap()
     this.allocaCounts = new StringMap()
     this.attrGroup = ""
@@ -434,6 +442,13 @@ export class IRFunction {
     return slot
   }
 
+  /** Adds `text`, a call with no result, to the function's entry, once. */
+  addEntryTouch(text: string): void {
+    if (this.entryTouches.indexOf(text) < 0) {
+      this.entryTouches.push(text)
+    }
+  }
+
   currentBlock(): IRBlock {
     return this.current
   }
@@ -489,9 +504,12 @@ export class IRFunction {
         out.add("\n\n")
       }
       const block = this.blocks[i]
-      if (i === 0 && this.entryPrelude.length > 0) {
+      if (i === 0 && this.entryPrelude.length + this.entryTouches.length > 0) {
         const withPrelude = new IRBlock(block.label)
         for (const instr of this.entryPrelude) {
+          withPrelude.instructions.push(instr)
+        }
+        for (const instr of this.entryTouches) {
           withPrelude.instructions.push(instr)
         }
         for (const instr of block.instructions) {

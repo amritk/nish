@@ -52,6 +52,14 @@ import {
 } from "./ops"
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
 import { emitWalk } from "../features/collections/emit"
+import {
+  elementTouched,
+  hasHull,
+  hullGlobal,
+  storageBytes,
+  storageNamed,
+  touchElement,
+} from "../features/module-storage/mirror"
 import { RootTraces, rootTable } from "../features/module-storage/root"
 import { emitChannelWalk } from "../features/parallel/emit"
 import { isAtomicArrayConstructor, isChannelReader, isGuardedAccess } from "../features/parallel/parallel"
@@ -426,6 +434,14 @@ const emitArrayBase = (emitter: Emitter, expr: Node): ArrayBase => {
   }
   return new ArrayBase(emitter.emitExpression(expr), null)
 }
+
+/**
+ * `emitArrayBase` for a use that does not touch the whole of `storage`, the
+ * module storage `expr` names, or `null` for any other array: its `.length`,
+ * which is in the header, and an element the caller touches itself.
+ */
+const emitTouchedBase = (emitter: Emitter, expr: Node, storage: ConstInfo | null): ArrayBase =>
+  storage === null ? emitArrayBase(emitter, expr) : new ArrayBase(storageHeader(emitter, storage), null)
 
 // ---- Inline array fields ----------------------------------------------------------
 
@@ -1811,9 +1827,11 @@ export const emitElementAccess = (emitter: Emitter, expr: Node): string => {
     return emitter.fn.emitValue(`load ${ty}, ${ty}* ${field}${emitter.alignSuffix(elem)}`)
   }
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, expr.children[0])
+  const touched = elementTouched(emitter, expr.children[0])
+  const base = emitTouchedBase(emitter, expr.children[0], touched)
   const idx = emitIndex(emitter, expr.children[1])
   emitBoundsCheck(emitter, base, idx, expr)
+  touchElement(emitter, touched, idx)
   return loadElement(emitter, base, elem, idx)
 }
 
@@ -1921,11 +1939,13 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
     return emitCArrayAssignment(emitter, expr, elem, field)
   }
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, target.children[0])
+  const touched = elementTouched(emitter, target.children[0])
+  const base = emitTouchedBase(emitter, target.children[0], touched)
   const idx = emitIndex(emitter, target.children[1])
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     emitBoundsCheck(emitter, base, idx, target)
+    touchElement(emitter, touched, idx)
     const at = elementPointer(emitter, base, elem, idx)
     if (
       emitter.table.stripNull(elem) === T_STRING &&
@@ -1942,6 +1962,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
   // happen once here, and the load and the store share the address. That is
   // what keeps `xs[next()] |= 1` to one call and one bounds check.
   emitBoundsCheck(emitter, base, idx, target)
+  touchElement(emitter, touched, idx)
   const slot = elementPointer(emitter, base, elem, idx)
   const old = loadSlot(emitter, slot, elem, valueSlotAccess(emitter, elem))
   let value = ""
@@ -2116,7 +2137,7 @@ export const finishReceiver = (emitter: Emitter, receiver: StoreReceiver): void 
 /** `a.length`, in the `number` width the checker recorded. */
 export const emitArrayLength = (emitter: Emitter, expr: Node): string => {
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, expr.children[0])
+  const base = emitTouchedBase(emitter, expr.children[0], storageNamed(emitter, expr.children[0]))
   return emitNumberFromI64(emitter, baseLength(emitter, base), expr)
 }
 
@@ -3394,10 +3415,16 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   // WP59 S2: a two-memory build mirrors each block a page reads at the same
   // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
   // size in bytes, which the `[N x %struct.P]` spelling does not say to
-  // `scripts/build.sh`. A comment: code generation drops it.
+  // `scripts/build.sh`, and its hull when it has one (WP114 S7). A comment: code
+  // generation drops it.
   if (!info.root && crossesPage(emitter.opts)) {
-    const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
-    emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
+    const bytes = storageBytes(emitter.program, emitter.table, info)
+    let hull = ""
+    if (hasHull(emitter.opts, emitter.program, emitter.table, info)) {
+      emitter.declareGlobal(hullGlobal(info))
+      hull = ` ${info.storageSymbol}.hull`
+    }
+    emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}${hull}`)
   }
   emitter.declareGlobal(
     `@${info.storageSymbol} = ${info.exported ? "" : "internal "}global ${ARRAY_STRUCT} { i64 ${info.intValue}, i64 ${info.intValue}, i8* bitcast (${data}* @${info.storageSymbol}.data to i8*) }, align 8`
@@ -3458,8 +3485,11 @@ export const tableDeclaration = (emitter: Emitter, info: ConstInfo): void => {
   emitter.declareGlobal(`@${info.storageSymbol} = external constant ${ARRAY_STRUCT}, align 8`)
 }
 
-/** The storage another module declares, as this module reaches it: by its header. */
-export const storageDeclaration = (emitter: Emitter, info: ConstInfo): void => {
-  emitter.declareType(ARRAY_TYPE)
-  emitter.declareGlobal(`@${info.storageSymbol} = external global ${ARRAY_STRUCT}, align 8`)
+/** Module storage as a function reaches it: its header, declared where another module's. */
+export const storageHeader = (emitter: Emitter, info: ConstInfo): string => {
+  if (info.origin !== emitter.program.source) {
+    emitter.declareType(ARRAY_TYPE)
+    emitter.declareGlobal(`@${info.storageSymbol} = external global ${ARRAY_STRUCT}, align 8`)
+  }
+  return `@${info.storageSymbol}`
 }

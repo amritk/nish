@@ -588,3 +588,10 @@ export const isArrayModule = (packageName: string, name: string): boolean =>
 /** Whether a module is `std/secret.ts`: the package is part of the test, as for `isCollectionsModule`. */
 export const isSecretModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(SECRET_STD_SPECIFIER)
+
+/** The specifier of the gfx pass recorder, whose two arrays a page build touches by element. */
+const GFX_PASS_SPECIFIER: string = "nish/gfx/pass"
+
+/** Whether a module is `std/gfx/pass.ts`: the package is part of the test, as for `isCollectionsModule`. */
+export const isGfxPassModule = (packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(GFX_PASS_SPECIFIER)

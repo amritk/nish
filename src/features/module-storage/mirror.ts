@@ -1,0 +1,179 @@
+/**
+ * WP114 S7: what a page call copies of a large storage
+ * (`docs/wp59-wasm-arena-memory.md` §5.3).
+ *
+ * A two-memory build keeps module storage in memory 0 and shows the page a
+ * mirror of it in memory 1, synced at the edges of a call. A storage over
+ * `HULL_OVER_BYTES` has a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of it
+ * this call has brought into memory 0, which are the only ones synced. So the
+ * program touches a storage before it uses it: `@nish_touch`
+ * (`runtime/runtime-wasm.c`) copies in what the hull lacks and widens it.
+ *
+ * **A function touches a storage at its entry**, whole, wherever it names one
+ * except for its `.length`. The runtime refuses a page's call into a module that
+ * is inside one, so the first touch of a call is the only one that copies and
+ * the rest are one load and one compare. Nothing else has to touch: a reference
+ * to a storage lives in the function that names it and in the calls that function
+ * makes (`storage.ts`), and a hull never shrinks before the call ends.
+ *
+ * **A touch is a write.** It stores into the storage's bytes and its hull, so
+ * a function that touches is not `readonly`, nor is any caller of one: LLVM could
+ * otherwise carry an element across the host import that changes it
+ * (`Collector.collectStorageTouch`, `src/analysis/attributes.ts`).
+ *
+ * **Two arrays are touched by element**, `touchesByElement`: gfx sizes its pass
+ * recorder for the largest frame, and most frames fill a little of it.
+ */
+import { CheckedProgram, ConstInfo, elementStride } from "../../checker/program"
+import { isGfxPassModule } from "../../checker/std-modules"
+import { TypeTable } from "../../checker/types"
+import { crossesPage, Emitter } from "../../codegen/emit"
+import { unwrapParens } from "../../codegen/util"
+import { Options } from "../../driver/options"
+import { Node, NodeKind } from "../../syntax/nodes"
+
+/** The largest storage copied whole at every call: under it, a copy costs about what a touch does. */
+const HULL_OVER_BYTES: i64 = 4096
+
+/** The storage's size in bytes, read in the module that declares it: only there is its element's class sure to be known. */
+export const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 => {
+  const home = info.scope
+  const stride = elementStride(home === null ? program : home, table, info.storageElem)
+  return info.intValue * toI64(stride)
+}
+
+/**
+ * Whether storage `info` has a hull, so a use of it needs a touch. Root
+ * storage has none: no page reads it, so nothing mirrors it.
+ */
+export const hasHull = (
+  opts: Options,
+  program: CheckedProgram,
+  table: TypeTable,
+  info: ConstInfo
+): boolean =>
+  info.storage && !info.root && crossesPage(opts) && storageBytes(program, table, info) > HULL_OVER_BYTES
+
+/**
+ * Whether an element of `info` is touched where it is used, not the whole
+ * storage at the function's entry. Both names are matched with the module that
+ * declares them, so an array of that name in another program is not one. Only
+ * an indexed read or write is by element: any other use still touches the whole.
+ */
+export const touchesByElement = (info: ConstInfo): boolean => {
+  if (info.name !== "GFX_PASS_COMMANDS" && info.name !== "GFX_PASS_UNIFORMS") {
+    return false
+  }
+  const home = info.scope
+  return home !== null && isGfxPassModule(home.packageName, home.source.path)
+}
+
+/** The hull of storage `info`, empty until a call touches it. */
+export const hullGlobal = (info: ConstInfo): string =>
+  `@${info.storageSymbol}.hull = global [2 x i32] zeroinitializer, align 8`
+
+/** Declares what a touch of `info` calls and names, and answers its operands for `@nish_touch`: the hull, the data and the size. */
+const touchOperands = (emitter: Emitter, info: ConstInfo): string => {
+  const symbol = info.storageSymbol
+  emitter.declare("declare void @nish_touch(i32*, i8*, i32, i32, i32)")
+  if (info.origin !== emitter.program.source) {
+    emitter.declareGlobal(`@${symbol}.hull = external global [2 x i32], align 8`)
+  }
+  const bytes = storageBytes(emitter.program, emitter.table, info)
+  const hull = `i32* getelementptr inbounds ([2 x i32], [2 x i32]* @${symbol}.hull, i32 0, i32 0)`
+  return `${hull}, i8* %data, i32 ${bytes}`
+}
+
+/**
+ * The storage's data, `%data`, as its header gives it. The header is what an
+ * importing module already declares, and LLVM folds the load where it can see it.
+ */
+const dataLoad = (info: ConstInfo): string =>
+  `  %data = load i8*, i8** getelementptr inbounds (%struct.nish_array, %struct.nish_array* @${info.storageSymbol}, i32 0, i32 2), align 8`
+
+/**
+ * Touches the whole of storage `info` at the entry of the function being
+ * emitted, once however often it is named. The hull is read as one `i64`, `lo`
+ * in its low half, so a storage already in costs one load and one compare.
+ */
+export const touchStorage = (emitter: Emitter, info: ConstInfo): void => {
+  if (!hasHull(emitter.opts, emitter.program, emitter.table, info)) {
+    return
+  }
+  const name = `nish.touch.${info.storageSymbol}`
+  const operands = touchOperands(emitter, info)
+  const bytes = storageBytes(emitter.program, emitter.table, info)
+  emitter.module.addRawDefinition(`define internal void @${name}() alwaysinline nounwind willreturn {
+entry:
+  %held = load i64, i64* bitcast ([2 x i32]* @${info.storageSymbol}.hull to i64*), align 8
+  %in = icmp eq i64 %held, ${bytes * 4294967296}
+  br i1 %in, label %done, label %copy
+
+copy:
+${dataLoad(info)}
+  call void @nish_touch(${operands}, i32 0, i32 ${bytes})
+  br label %done
+
+done:
+  ret void
+}`)
+  emitter.fn.addEntryTouch(`call void @${name}()`)
+}
+
+/**
+ * Touches element `idx`, an in-range `i64`, of the storage `receiver` names,
+ * when that storage is touched by element. It stands after the bounds check
+ * and, for a store, after the right-hand side: an import that runs there may
+ * write the element. Its one test holds for the whole element because both
+ * edges of a hull are multiples of its size.
+ */
+export const touchElement = (emitter: Emitter, info: ConstInfo | null, idx: string): void => {
+  if (info === null) {
+    return
+  }
+  const name = `nish.touch.at.${info.storageSymbol}`
+  const operands = touchOperands(emitter, info)
+  const stride = elementStride(emitter.program, emitter.table, info.storageElem)
+  const hull = `@${info.storageSymbol}.hull, i32 0`
+  emitter.module.addRawDefinition(`define internal void @${name}(i64 %i) alwaysinline nounwind willreturn {
+entry:
+  %n = trunc i64 %i to i32
+  %at = mul i32 %n, ${stride}
+  %lo = load i32, i32* getelementptr inbounds ([2 x i32], [2 x i32]* ${hull}, i32 0), align 8
+  %hi = load i32, i32* getelementptr inbounds ([2 x i32], [2 x i32]* ${hull}, i32 1), align 4
+  %from = sub i32 %at, %lo
+  %held = sub i32 %hi, %lo
+  %in = icmp ult i32 %from, %held
+  br i1 %in, label %done, label %copy
+
+copy:
+${dataLoad(info)}
+  %end = add i32 %at, ${stride}
+  call void @nish_touch(${operands}, i32 %at, i32 %end)
+  br label %done
+
+done:
+  ret void
+}`)
+  emitter.fn.emit(`call void @${name}(i64 ${idx})`)
+}
+
+/** The storage `receiver` names when an index into it is touched by element, or `null`. */
+export const elementTouched = (emitter: Emitter, receiver: Node): ConstInfo | null => {
+  const info = storageNamed(emitter, receiver)
+  return info !== null &&
+    touchesByElement(info) &&
+    hasHull(emitter.opts, emitter.program, emitter.table, info)
+    ? info
+    : null
+}
+
+/** The module storage `expr` names, or `null`. */
+export const storageNamed = (emitter: Emitter, expr: Node): ConstInfo | null => {
+  const e = unwrapParens(expr)
+  if (e.kind !== NodeKind.Ident) {
+    return null
+  }
+  const constant = emitter.program.nodeConstants[e.id]
+  return constant !== null && constant.storage ? constant : null
+}

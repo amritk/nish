@@ -2317,30 +2317,38 @@ case "$profile${lib:+ library}" in
         # each block the compiler marks `; nish.mirror <symbol> <bytes>` is
         # copied to the same offset of memory 1 at a crossing's edge, and the
         # runtime walks this table of them. It always has a last, empty row,
-        # so a program with no storage compiles an array of one.
+        # so a program with no storage compiles an array of one. A third field
+        # names the storage's hull, the bytes a call has touched, which is all
+        # the runtime then copies; a row without one is copied whole.
         make_work
         mirror_c="$work/mirror.c"
         mirror_rows=""
         mirror_count=0
         {
-          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes; };\n'
+          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes; unsigned int *hull; };\n'
           for i in "${host_inputs[@]}"; do
             case "$i" in
               *.ll)
-                while read -r symbol bytes; do
+                while read -r symbol bytes hull; do
                   case "$symbol" in *[!A-Za-z0-9_.]*|'') echo "error: storage symbol '$symbol' cannot be mirrored" >&2; exit 2 ;; esac
                   case "$bytes" in *[!0-9]*|'') echo "error: storage '$symbol' has no size to mirror" >&2; exit 2 ;; esac
+                  case "$hull" in *[!A-Za-z0-9_.]*) echo "error: hull symbol '$hull' cannot be mirrored" >&2; exit 2 ;; esac
                   if [ "${#bytes}" -gt 10 ] || [ "$bytes" -gt 4294967295 ]; then
                     echo "error: storage '$symbol' is larger than memory 1 can mirror" >&2
                     exit 2
                   fi
                   printf 'extern unsigned char nish_m%d[] __asm__("%s");\n' "$mirror_count" "$symbol"
-                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u}, "
+                  hull_ref=0
+                  if [ -n "$hull" ]; then
+                    printf 'extern unsigned int nish_h%d[] __asm__("%s");\n' "$mirror_count" "$hull"
+                    hull_ref="nish_h$mirror_count"
+                  fi
+                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u, $hull_ref}, "
                   mirror_count=$((mirror_count + 1))
-                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)$/\1 \2/p' "$i") ;;
+                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)( [^ ]+)?$/\1 \2\3/p' "$i") ;;
             esac
           done
-          printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u} };\n' "$mirror_rows"
+          printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u, 0} };\n' "$mirror_rows"
           printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
         } > "$mirror_c"
         host_inputs+=("$mirror_c")
