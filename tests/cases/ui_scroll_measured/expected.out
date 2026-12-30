@@ -1,0 +1,45 @@
+PASS  the first frame has the heights that were measured
+PASS  and no gap
+PASS  further down
+PASS  the items that were measured say where it is
+PASS  and how high all are
+PASS  the next frame has nothing to lay out
+PASS  a jump finds rows to fill the view
+PASS  what is in view moves by the wheel, and by no height that came in
+PASS  all the way
+PASS  a row that grows in view leaves the first where it was
+PASS  and moves what is below
+PASS  End is at the last item
+PASS  and fewer items at their last
+PASS  none show none
+PASS  and two both
+PASS  which is all there is
+PASS  the most items there can be
+PASS  NaN is the start
+PASS  scrollToIndex puts the item at the top
+PASS  and one above it
+PASS  where it stays
+PASS  the last one is at the end
+PASS  from which the wheel goes on
+PASS  a step takes nothing from the arena
+PASS  and makes no row and no node
+PASS  an item near the end is at the top once the last one is measured
+PASS  a list whose items were all seen is as high as they are
+PASS  and stays so while the view changes and rows go to other items
+PASS  a row that got its item after the layout has no height for it yet
+PASS  rows of 10 fill a view of 1000 in one frame
+PASS  and rows of 40 one of 2000
+PASS  and rows of 77 one of 1000
+PASS  a glide goes on while the heights come in
+PASS  and one the other way, with those above
+PASS  scrollToIndex ends it on the item
+PASS  and a write to the signal where it says
+PASS  lower rows take more of them
+PASS  and one in view stays on its item
+PASS  with the focus
+PASS  an estimate below 1 is 1
+PASS  and the rows are right
+PASS  rows with no height count as 1 high
+PASS  until they have one
+PASS  Tab brings every item into view, whole
+ui_scroll_measured: 44 passed, 0 failed, 0 skipped

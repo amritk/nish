@@ -499,6 +499,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
+`std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
 `std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,

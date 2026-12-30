@@ -1337,6 +1337,10 @@ const STD_COUNTED = [
     what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
   },
   {
+    name: "std-ui-scroll",
+    what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
+  },
+  {
     name: "std-ui-tokens",
     what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
   },
