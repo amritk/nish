@@ -43,6 +43,22 @@ const RECENT = Date.UTC(2000, 0)
  */
 const age = (files) => spawnSync("touch", ["-a", "-t", LONG_AGO, ...files])
 
+/**
+ * Keep git from reading `std/` because of the watch itself. Setting an access
+ * time moves the time a file's entry was changed, and git reads a file again
+ * when that has moved, so a section that asks `git status` would seem to read
+ * every module. From here on the git of `env` goes by the time a file was
+ * written and its size. The index of `root` is refreshed first: git also reads,
+ * whatever it goes by, a file as young as its index, as after a checkout.
+ */
+export const steadyGit = (root, env = process.env) => {
+  const at = Number(env.GIT_CONFIG_COUNT ?? 0)
+  env[`GIT_CONFIG_KEY_${at}`] = "core.trustctime"
+  env[`GIT_CONFIG_VALUE_${at}`] = "false"
+  env.GIT_CONFIG_COUNT = String(at + 1)
+  spawnSync("git", ["update-index", "-q", "--refresh"], { cwd: root, env })
+}
+
 /** Whether a read and a copy of a file beside `root`'s own each move its access time. */
 export const keepsAccessTimes = (dir) => {
   const at = fs.mkdtempSync(path.join(dir, "std-reads-"))

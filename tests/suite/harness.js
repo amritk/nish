@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { isRecording, keepsAccessTimes, perSection, readsUnder, uncovered } from "./std-reads.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit, uncovered } from "./std-reads.js"
 import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
@@ -2584,6 +2584,7 @@ watch = stopwatch(() => performance.now() / 1000)
 if (isRecording()) {
   stdReads = null
 } else if (keepsAccessTimes(buildDir)) {
+  steadyGit(root)
   stdReads = perSection(readsUnder(root, "std"))
 } else if (process.platform === "linux" && process.env.GITHUB_ACTIONS === "true") {
   fail("section reads: this machine keeps no access times, so no row of tests/section-reads.json was checked")

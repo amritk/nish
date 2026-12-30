@@ -578,6 +578,12 @@ starts the section, so the gap is red in the pull request that makes it. On a CI
 machine whose disk keeps no access times the run fails too, rather than check
 nothing.
 
+Setting an access time also moves the time a file's entry last changed, and by default
+git reads a file again when that has moved. Two benches ask `git status` whether the
+tree has local changes, and would seem to read all of `std/`. So the suite sets
+`core.trustctime=false` for the git it starts (`steadyGit`): that git goes by the time
+a file was written and its size.
+
 The check sees one direction: a row that names too much is not reported. It also
 misses what a section compiles from a copy of `std/`, so a section that makes one
 keeps `std/**`; so does one that reads or compiles every module. It is off while

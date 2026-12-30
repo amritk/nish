@@ -53,7 +53,7 @@ import {
 import { readGroups, SHARE_MIN } from "../link-groups.js"
 import { leftToShare } from "./link.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
-import { isRecording, keepsAccessTimes, perSection, readsUnder } from "./std-reads.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit } from "./std-reads.js"
 
 /** The needs a run of the whole suite has on one of its shards. */
 const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
@@ -4127,6 +4127,35 @@ console.log(said.join("; "))`,
         ])
       )
       wants("watching std/ leaves the time a file was written as it was", written(), before)
+
+      // Git's default configuration, whatever this machine's own says, and an
+      // index as young as its files, as a checkout leaves it.
+      const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1" }
+      delete gitEnv.GIT_CONFIG_COUNT
+      const git = (...args) => spawnSync("git", args, { cwd: libDir, env: gitEnv, encoding: "utf8" }).stdout
+      git("init", "-q")
+      git("add", "std")
+      spawnSync("sleep", ["1.1"])
+      const readByStatus = () => {
+        const watched = perSection(readsUnder(libDir, "std"))
+        watched.enter("status")
+        const status = git("status", "--porcelain", "--untracked-files=no")
+        watched.leave()
+        return { read: [...watched.reads()].flatMap(([, files]) => [...files]).sort(), status }
+      }
+      const unsteady = readByStatus().read
+      steadyGit(libDir, gitEnv)
+      wants(
+        "git status reads every file of std/ that the watch touched, and none once the run has steadied git",
+        JSON.stringify([unsteady.length, readByStatus().read]),
+        JSON.stringify([5, []])
+      )
+      fs.writeFileSync(path.join(libDir, "std/a.ts"), "changed text")
+      wants(
+        "a steadied git still reports a file that changed",
+        readByStatus().status.includes("AM std/a.ts"),
+        true
+      )
     } else {
       skip("section-reads: the watch over std/: this machine keeps no access times")
     }
