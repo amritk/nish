@@ -3531,6 +3531,7 @@
     "reject_storage_too_many_bytes": 0,
     "reject_str_case_arity": 0,
     "reject_str_case_locale": 0,
+    "reject_str_case_locale_upper": 0,
     "reject_str_char_code_arity": 0,
     "reject_str_compare_mixed": 0,
     "reject_str_compare_nullable": 0,

@@ -21,9 +21,9 @@
  * belong to `toLocaleUpperCase` and `toLocaleLowerCase`, which Nish refuses.
  *
  * **A string that does not change is answered as it is**, with no allocation.
- * Any other is built in one buffer of the text's own length, which grows once
- * if the answer is longer. The characters of ASCII never reach the mapping
- * tables.
+ * Any other is built in one buffer of the text's own length, or, when the
+ * answer is longer, built again in one of three times that. The characters of
+ * ASCII never reach the mapping tables.
  *
  * **Bytes that are not UTF-8 stay as they are.** Natively a string can hold
  * them (`substring` can cut a character), and each one is copied unchanged.
@@ -40,6 +40,8 @@ const CASE_DISTANCE_BIAS: i32 = 131072
 const CASE_ASCII_DISTANCE: i32 = 32
 /** The most bytes a string can hold, and the most elements an array can. */
 const CASE_LONGEST: i32 = 2147483647
+/** A text shorter than this has room for three times its length in a string. */
+const CASE_TRIPLES_BELOW: i32 = 715827882
 /** `Σ`, the only character whose lower case depends on its neighbours. */
 const CASE_CAPITAL_SIGMA: i32 = 0x3a3
 /** `ς`, what `Σ` becomes at the end of a word. */
@@ -402,61 +404,60 @@ const putMapped = (out: u8[], at: i32, mapped: i32, toUpper: boolean): i32 => {
 }
 
 /**
- * A buffer that holds the first `written` bytes of `out` and has room for
- * whatever `left` more bytes of text become. No character more than triples:
- * two bytes become six at the most (`ΐ`).
+ * Write `text` in the other case into `out`, for a string of UTF-8 bytes whose
+ * first change is at `first`.
+ *
+ * @returns How many bytes the answer has, or -1 when `out` has no room for them.
  */
-const grownFor = (out: u8[], written: i32, left: i32): u8[] => {
-  let room: i32 = CASE_LONGEST
-  // Both below a quarter of the most a string can hold, so the sum is below it.
-  // The masks change nothing: they are what proves it.
-  if (written >= 0 && written < 0x1fffffff && left >= 0 && left < 0x1fffffff) {
-    room = (written & 0x1fffffff) + (left & 0x1fffffff) * 3
-  }
-  if (room < 0) {
-    return out
-  }
-  const grown: u8[] = new Array<u8>(room)
-  for (let i: i32 = 0; i < written && i < toI32(out.length) && i < toI32(grown.length); i += 1) {
-    grown[i] = out[i]
-  }
-  return grown
-}
-
-/** `text` in the other case, for a string of UTF-8 bytes whose first change is at `first`. */
-const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
+const convertInto = (out: u8[], text: string, first: i32, toUpper: boolean): i32 => {
   const length: i32 = toI32(text.length)
-  let out: u8[] = new Array<u8>(length)
   for (let i: i32 = 0; i < first && i < length && i < toI32(out.length); i += 1) {
     out[i] = toU8(toI32(text.charCodeAt(i)))
   }
   let at: i32 = first
   let written: i32 = first
-  let grown: boolean = false
-  while (at >= 0 && at < length) {
+  while (at >= 0 && at < length && written >= 0) {
     const unit: i32 = toI32(text.charCodeAt(at))
     const decoded: i32 = unit < CASE_ASCII_END ? -1 : letterAt(text, at)
-    let next: i32 = 0
     if (decoded >= 0) {
-      next = putMapped(out, written, mappedAt(text, at, decoded, toUpper), toUpper)
+      written = putMapped(out, written, mappedAt(text, at, decoded, toUpper), toUpper)
     } else {
-      next = putByte(out, written, unit < CASE_ASCII_END ? asciiMapped(unit, toUpper) : unit)
+      written = putByte(out, written, unit < CASE_ASCII_END ? asciiMapped(unit, toUpper) : unit)
     }
-    if (next >= 0) {
-      written = next
-      at = stepAhead(text, at, unitsOf(decoded))
-    } else if (grown) {
-      // The answer is longer than any string. So is this join, which stops the
-      // program as every join too long for a string does.
-      return String.fromBytes(out, 0, toI32(out.length)) + text
-    } else {
-      // The answer is longer than the text. This is the one time it grows, and
-      // the character that did not fit is read again.
-      out = grownFor(out, written, length - at)
-      grown = true
-    }
+    at = stepAhead(text, at, unitsOf(decoded))
   }
-  return written >= 0 && written <= toI32(out.length) ? String.fromBytes(out, 0, written) : text
+  return written
+}
+
+/**
+ * `text` in the other case, for a string of UTF-8 bytes whose first change is
+ * at `first`. Each buffer is a `const`, so that a parallel body may call this:
+ * a write through a `let` array counts as one the caller can see.
+ */
+const convertBytes = (text: string, first: i32, toUpper: boolean): string => {
+  const length: i32 = toI32(text.length)
+  const near: u8[] = new Array<u8>(length)
+  const written: i32 = convertInto(near, text, first, toUpper)
+  if (written >= 0 && written <= toI32(near.length)) {
+    return String.fromBytes(near, 0, written)
+  }
+  // The answer is longer than the text. No character more than triples: two
+  // bytes become six at the most (`ΐ`).
+  let room: i32 = CASE_LONGEST
+  if (length >= 0 && length < CASE_TRIPLES_BELOW) {
+    room = length * 3
+  }
+  if (room < 0) {
+    return text
+  }
+  const wide: u8[] = new Array<u8>(room)
+  const widened: i32 = convertInto(wide, text, first, toUpper)
+  if (widened >= 0 && widened <= toI32(wide.length)) {
+    return String.fromBytes(wide, 0, widened)
+  }
+  // The answer is longer than any string. So is this join, which stops the
+  // program as every join too long for a string does.
+  return String.fromBytes(wide, 0, toI32(wide.length)) + text
 }
 
 /** `cp` as a string under Node, whose units are UTF-16. */

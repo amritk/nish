@@ -113,9 +113,10 @@ rest of the program may be under any terms.
 The fourteenth is `std/case.ts`, whose tables (the region
 `scripts/gen-case-tables.mjs` writes) are derived from the Unicode Character
 Database 17.0.0. The licence text is in the file itself, above the tables. A
-program that calls `toUpperCase` or `toLowerCase` on a string holds the tables,
-so when distributed it carries the Unicode notice too. A program that calls
-neither holds none of them and owes no notice.
+program that calls `toUpperCase` or `toLowerCase`, as a method of a string or
+imported from `nish/case`, holds the tables, so when distributed it carries the
+Unicode notice too. A program that uses neither holds none of them and owes no
+notice.
 
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.

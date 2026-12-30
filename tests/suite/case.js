@@ -2,8 +2,9 @@
  * `toUpperCase` and `toLowerCase`, which `std/case.ts` gives, held to the Node
  * that runs the suite: every scalar value, a capital sigma with each of them
  * beside it, and a capital sigma between up to two on either side of the
- * characters `NEIGHBOURS` lists. The section also measures what the tables add to a program that calls either method, and that
- * a program that calls neither links none of them.
+ * characters `NEIGHBOURS` lists. The section also measures what the tables add
+ * to a program that calls either method, and that a program that calls neither
+ * links none of them.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -257,6 +258,64 @@ ${MALFORMED.map(([text]) => `  show([${text.replace(/../g, "0x$&, ").slice(0, -2
 }
 `
 
+/**
+ * Both methods in the body of each thread form, on text whose answer is longer
+ * than the text (`\u00df` is not, `\u0390` and `\u0130` are) and on text it is not.
+ */
+const IN_PARALLEL = `import { parallelFrom, parallelMap } from "nish/threads"
+export const main = (): i32 => {
+  const xs: string[] = ["a\u00df", "\u0390", "plain", "\u039f\u0394\u039f\u03a3", "\u0130"]
+  console.log(parallelMap(xs, (x: string): string => x.toUpperCase()).join(" "))
+  console.log(parallelMap(xs, (x: string): string => x.toLowerCase()).join(" "))
+  console.log(parallelFrom(3, (i: i32): string => \`\u0390\${i}\`.toUpperCase()).join(" "))
+  console.log(parallelFrom(3, (i: i32): string => \`Q\${i}\u0130\`.toLowerCase()).join(" "))
+  return 0
+}
+`
+/** What Node answers for `IN_PARALLEL`. */
+const inParallel = () => {
+  const xs = ["a\u00df", "\u0390", "plain", "\u039f\u0394\u039f\u03a3", "\u0130"]
+  return [
+    xs.map((x) => x.toUpperCase()),
+    xs.map((x) => x.toLowerCase()),
+    [0, 1, 2].map((i) => `\u0390${i}`.toUpperCase()),
+    [0, 1, 2].map((i) => `Q${i}\u0130`.toLowerCase()),
+  ]
+    .map((line) => `${line.join(" ")}\n`)
+    .join("")
+}
+
+/** A module whose class has a method of the name, so that `std/case.ts` is loaded for it and dropped again. */
+const OWN_WORD = `export class Word {
+  toUpperCase(): string {
+    return "own"
+  }
+}
+export const own = (): string => new Word().toUpperCase()
+`
+
+/** Imports `OWN_WORD`'s module, and after it one of `std/` that Windows refuses. */
+const LOADED_AFTER = `import { own } from "./w"
+import { RELAXED } from "nish/sync/shm"
+export const main = (): i32 => {
+  console.log(own())
+  return RELAXED
+}
+`
+
+/** Calls no string method of the name, and the module's own function: the module stays though an import of it goes. */
+const IMPORTS_ONLY = `import { toLowerCase } from "nish/case"
+class W {
+  toUpperCase(): string {
+    return "own"
+  }
+}
+export const main = (): i32 => {
+  console.log(new W().toUpperCase() + toLowerCase("ABC"))
+  return 0
+}
+`
+
 const CALLS_BOTH = `export const main = (): i32 => {
   console.log(process.argv[0].toUpperCase() + process.argv[0].toLowerCase())
   return 0
@@ -361,6 +420,18 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
       shown(quiet)
     )
 
+    // Dropping the module moves every module loaded after it one place down, and
+    // an import that still named the old place would be held to another module.
+    write("w.ts", OWN_WORD)
+    const after = write("after.ts", LOADED_AFTER)
+    const windows = ["--target", "x86_64-w64-windows-gnu", "-o", path.join(dir, "after/")]
+    const refused = spawnNish([after, ALLOW_PANICS, ...windows], { cwd: root, encoding: "utf8" })
+    check(
+      "case mapping: a module loaded after the dropped one is still the one its import names",
+      refused.status === 1 && refused.stderr.includes("POSIX shared memory"),
+      shown(refused)
+    )
+
     // `--no-strict-exports` gives all of `std/` one namespace, and a program
     // that only calls a method never chose to load `std/case.ts` into it.
     const ownNames = declaredIn(source)
@@ -415,6 +486,26 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
       check(
         "case mapping: bytes that are not UTF-8 stay as they are, and the letters beside them are mapped",
         run.stdout === MALFORMED.map(([, upper, lower]) => `${upper} ${lower}\n`).join(""),
+        shown(run)
+      )
+    }
+
+    const importsOnly = build("imports-only", write("imports-only.ts", IMPORTS_ONLY))
+    if (importsOnly !== null) {
+      const run = spawnSync(importsOnly, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT })
+      check(
+        "case mapping: a program that imports the module keeps it when the method it calls is its own",
+        run.stdout === "ownabc\n",
+        shown(run)
+      )
+    }
+
+    const parallel = build("parallel", write("parallel.ts", IN_PARALLEL))
+    if (parallel !== null && sameUnicode) {
+      const run = spawnSync(parallel, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT })
+      check(
+        "case mapping: both methods answer as Node in the body of parallelMap and of parallelFrom",
+        run.stdout === inParallel(),
         shown(run)
       )
     }

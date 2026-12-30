@@ -18,8 +18,8 @@
  * `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase` and `===` by content,
  * and an array `join`.** It does **not** give `split`, `trim` or a regular
  * expression (that is `std/regex`), and that is a decision rather than a gap:
- * each allocates, and the runtime is kept under a measured byte budget
- * (`docs/wp7-runtime.md`), so what a program can write is a module it imports.
+ * the runtime is kept under a measured byte budget (`docs/wp7-runtime.md`), so
+ * what a program can write is a module it imports.
  *
  * **So a program that reads a file and wants its lines writes the loop.** This
  * module is that loop, written once. Every offset here is a **byte** offset,
