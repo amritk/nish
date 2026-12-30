@@ -1,0 +1,3616 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc8448-tls-schedule",
+  "source": {
+    "title": "nish/net/tls/schedule — TLS 1.3 key schedule",
+    "main": "rfc8448-tls-schedule",
+    "sha256": "81a942b8111d98e289f19c2aa86d5b4b4d53af54830208135bb457808b5596a1"
+  },
+  "sources": [
+    {
+      "id": "rfc8448-tls-schedule",
+      "path": "../specs/rfc8448-tls-schedule.xml"
+    },
+    {
+      "id": "rfc5869",
+      "rfc": 5869,
+      "path": "../rfcs/rfc5869.txt",
+      "file": "rfcs/rfc5869.txt",
+      "sha256": "7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c"
+    },
+    {
+      "id": "rfc8446",
+      "rfc": 8446,
+      "path": "../rfcs/rfc8446.txt",
+      "file": "rfcs/rfc8446.txt",
+      "sha256": "47871bc8820a2c3b6ea89f061055577058862cf543686b82d10131239702b3bd"
+    },
+    {
+      "id": "rfc8448",
+      "rfc": 8448,
+      "path": "../rfcs/rfc8448.txt",
+      "file": "rfcs/rfc8448.txt",
+      "sha256": "6564d1376d1ec744fc7a9993da15ebc1b9be361908b166091f47ef605c537fba"
+    }
+  ],
+  "target": {
+    "module": "nish/net/tls/schedule"
+  },
+  "requirements": [
+    {
+      "id": "R-HASH",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "The Hash function used by Transcript-Hash and HKDF is the cipher suite hash algorithm."
+    },
+    {
+      "id": "R-SUITE",
+      "source": "rfc8446",
+      "section": "B.4",
+      "level": "DEFINITION",
+      "quote": "A symmetric cipher suite defines the pair of the AEAD algorithm and hash algorithm to be used with HKDF."
+    },
+    {
+      "id": "R-EXTRACT",
+      "source": "rfc5869",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "PRK = HMAC-Hash(salt, IKM)"
+    },
+    {
+      "id": "R-LABEL",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "HKDF-Expand-Label(Secret, Label, Context, Length) = HKDF-Expand(Secret, HkdfLabel, Length)"
+    },
+    {
+      "id": "R-LABEL-INFO",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "struct { uint16 length = Length; opaque label<7..255> = \"tls13 \" + Label; opaque context<0..255> = Context; } HkdfLabel;"
+    },
+    {
+      "id": "R-DERIVE",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)"
+    },
+    {
+      "id": "R-EARLY",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "Note that this does not mean skipping rounds, so if PSK is not in use, Early Secret will still be HKDF-Extract(0, 0)."
+    },
+    {
+      "id": "R-ZEROS",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "\"0\" indicates a string of Hash.length bytes set to zero."
+    },
+    {
+      "id": "R-PSK",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "PSK -> HKDF-Extract = Early Secret"
+    },
+    {
+      "id": "R-DERIVED",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "Derive-Secret(., \"derived\", \"\")"
+    },
+    {
+      "id": "R-HANDSHAKE",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "(EC)DHE -> HKDF-Extract = Handshake Secret"
+    },
+    {
+      "id": "R-MASTER",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "0 -> HKDF-Extract = Master Secret"
+    },
+    {
+      "id": "R-RESUME",
+      "source": "rfc8446",
+      "section": "4.6.1",
+      "level": "DEFINITION",
+      "quote": "HKDF-Expand-Label(resumption_master_secret, \"resumption\", ticket_nonce, Hash.length)"
+    },
+    {
+      "id": "R-NONCE",
+      "source": "rfc8446",
+      "section": "4.6.1",
+      "level": "DEFINITION",
+      "quote": "opaque ticket_nonce<0..255>;"
+    },
+    {
+      "id": "R-RES-BINDER",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "For the computation of the binder_key, the label is \"ext binder\" for external PSKs (those provisioned outside of TLS) and \"res binder\" for resumption PSKs (those provisioned as the resumption master secret of a previous handshake)."
+    },
+    {
+      "id": "R-BINDER",
+      "source": "rfc8446",
+      "section": "7.1",
+      "level": "DEFINITION",
+      "quote": "Derive-Secret(., \"ext binder\" | \"res binder\", \"\")"
+    },
+    {
+      "id": "R-PSK-BINDER",
+      "source": "rfc8446",
+      "section": "4.2.11.2",
+      "level": "DEFINITION",
+      "quote": "The PskBinderEntry is computed in the same way as the Finished message (Section 4.4.4) but with the BaseKey being the binder_key derived via the key schedule from the corresponding PSK which is being offered (see Section 7.1)."
+    },
+    {
+      "id": "R-FINISHED-KEY",
+      "source": "rfc8446",
+      "section": "4.4.4",
+      "level": "DEFINITION",
+      "quote": "finished_key = HKDF-Expand-Label(BaseKey, \"finished\", \"\", Hash.length)"
+    },
+    {
+      "id": "R-VERIFY-DATA",
+      "source": "rfc8446",
+      "section": "4.4.4",
+      "level": "DEFINITION",
+      "quote": "verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context, Certificate*, CertificateVerify*))"
+    },
+    {
+      "id": "R-KEY",
+      "source": "rfc8446",
+      "section": "7.3",
+      "level": "DEFINITION",
+      "quote": "[sender]_write_key = HKDF-Expand-Label(Secret, \"key\", \"\", key_length)"
+    },
+    {
+      "id": "R-IV",
+      "source": "rfc8446",
+      "section": "7.3",
+      "level": "DEFINITION",
+      "quote": "[sender]_write_iv = HKDF-Expand-Label(Secret, \"iv\", \"\", iv_length)"
+    },
+    {
+      "id": "R-WRONG-LABEL",
+      "section": "9",
+      "level": "MUST",
+      "quote": "tlsExpandLabel MUST return null for a length below 0 or above 255, an empty label, a label longer than 249 bytes, a context longer than 255 bytes, or a label holding a character outside ASCII."
+    },
+    {
+      "id": "R-WRONG-NONCE",
+      "section": "9",
+      "level": "MUST",
+      "quote": "tlsResumptionPsk MUST return null for a ticketNonce longer than 255 bytes."
+    },
+    {
+      "id": "R-WRONG-SECRET",
+      "section": "9",
+      "level": "MUST",
+      "quote": "tlsExpandLabel, tlsDeriveSecret, tlsBinderKey, tlsHandshakeSalt, tlsHandshakeSecret, tlsMasterSecret, tlsResumptionPsk, tlsFinishedVerifyData, tlsTrafficKey and tlsTrafficIv MUST return null when the secret they expand is shorter than Hash.length."
+    },
+    {
+      "id": "R-WRONG-WINDOW",
+      "section": "9",
+      "level": "MUST",
+      "quote": "tlsFinishedVerifyDataHeld MUST return null for a hashLength other than 32 and 48, a baseKey that does not hold exactly hashLength bytes, or a hashOff from which transcriptHash does not hold hashLength bytes."
+    },
+    {
+      "id": "R-WRONG-SUITE",
+      "section": "9",
+      "level": "MUST",
+      "quote": "For a suite that is not 0x1301, 0x1302 or 0x1303, tlsSuiteHashLength and tlsSuiteKeyLength MUST return 0, and tlsTrafficKey and tlsTrafficIv MUST return no bytes."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "tlsSuiteHashLength",
+      "params": [
+        {
+          "name": "suite",
+          "type": "i32"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "tlsSuiteKeyLength",
+      "params": [
+        {
+          "name": "suite",
+          "type": "i32"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "tlsExpandLabel",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "prk",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "context",
+          "type": "bytes"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsExtract",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "salt",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "ikm",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes"
+    },
+    {
+      "name": "tlsEmptyHash",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes"
+    },
+    {
+      "name": "tlsDeriveSecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "prk",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "transcriptHash",
+          "type": "bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsEarlySecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        }
+      ],
+      "returns": "secret-bytes"
+    },
+    {
+      "name": "tlsPskEarlySecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "psk",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes"
+    },
+    {
+      "name": "tlsBinderKey",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "earlySecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsHandshakeSalt",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "earlySecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsResumptionPsk",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "resumptionMasterSecret",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "ticketNonce",
+          "type": "bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsHandshakeSecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "earlySecret",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "ecdhe",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsMasterSecret",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "handshakeSecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsFinishedVerifyData",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "baseKey",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "transcriptHash",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "tlsFinishedVerifyDataHeld",
+      "params": [
+        {
+          "name": "hashLength",
+          "type": "i32"
+        },
+        {
+          "name": "baseKey",
+          "type": "secret-bytes"
+        },
+        {
+          "name": "transcriptHash",
+          "type": "bytes"
+        },
+        {
+          "name": "hashOff",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "tlsTrafficKey",
+      "params": [
+        {
+          "name": "suite",
+          "type": "i32"
+        },
+        {
+          "name": "trafficSecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    },
+    {
+      "name": "tlsTrafficIv",
+      "params": [
+        {
+          "name": "suite",
+          "type": "i32"
+        },
+        {
+          "name": "trafficSecret",
+          "type": "secret-bytes"
+        }
+      ],
+      "returns": "secret-bytes?"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "EARLY-S3",
+      "title": "the Early Secret of the 1-RTT handshake, without a PSK",
+      "covers": ["R-EARLY", "R-ZEROS", "R-EXTRACT"],
+      "source": {
+        "cite": {
+          "source": "rfc8448",
+          "section": "3"
+        }
+      },
+      "call": "tlsEarlySecret",
+      "args": [
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a",
+        "label": "secret (32 octets)"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EARLY-384",
+      "title": "the SHA-384 Early Secret without a PSK",
+      "covers": ["R-EARLY", "R-ZEROS", "R-EXTRACT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py early 48"
+      },
+      "section": "11",
+      "call": "tlsEarlySecret",
+      "args": [
+        {
+          "int": 48
+        }
+      ],
+      "expect": {
+        "hex": "7ee8206f5570023e6dc7519eb1073bc4e791ad37b5c382aa10ba18e2357e716971f9362f2c2fe2a76bfd78dfec4ea9b5"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EMPTY-S3",
+      "title": "Section 3's hash for \"derived\": SHA-256 of no message",
+      "covers": ["R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py empty 32"
+      },
+      "section": "11",
+      "call": "tlsEmptyHash",
+      "args": [
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EMPTY-384",
+      "title": "SHA-384 of no message",
+      "covers": ["R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py empty 48"
+      },
+      "section": "11",
+      "call": "tlsEmptyHash",
+      "args": [
+        {
+          "int": 48
+        }
+      ],
+      "expect": {
+        "hex": "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXTRACT-S3",
+      "title": "Section 3's Handshake Secret as one HKDF-Extract",
+      "covers": ["R-EXTRACT", "R-HANDSHAKE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py extract 32 6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba 8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+      },
+      "section": "11",
+      "call": "tlsExtract",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"
+        },
+        {
+          "hex": "8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+        }
+      ],
+      "expect": {
+        "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXTRACT-384",
+      "title": "the same step with SHA-384",
+      "covers": ["R-EXTRACT", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py extract 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+      },
+      "section": "11",
+      "call": "tlsExtract",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        }
+      ],
+      "expect": {
+        "hex": "3ccb858b6428c4f0ed34e0f4243b660fc4850df44176e97a17aab9bab5f19a176245593b31b2aa80e0ae8f5072693fa6"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXTRACT-NONE",
+      "title": "an empty salt and empty keying material",
+      "covers": ["R-EXTRACT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py extract 32 \"\" \"\""
+      },
+      "section": "11",
+      "call": "tlsExtract",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": ""
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXTRACT-LONG",
+      "title": "a salt longer than a SHA-256 block",
+      "covers": ["R-EXTRACT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py extract 32 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+      },
+      "section": "11",
+      "call": "tlsExtract",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        }
+      ],
+      "expect": {
+        "hex": "1057ab7aa4f28e540e96e664b6978d93f7181ec87712a023bc40bb0776f0d681"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-S3",
+      "title": "Section 3's server handshake key as one HKDF-Expand-Label",
+      "covers": ["R-LABEL", "R-LABEL-INFO", "R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key \"\" 16"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 16
+        }
+      ],
+      "expect": {
+        "hex": "3fce516009c21727d0f2e4e86ee403bc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-384",
+      "title": "one SHA-384 block, with a context",
+      "covers": ["R-LABEL", "R-LABEL-INFO", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f \"c hs traffic\" 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf 48"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        },
+        {
+          "int": 48
+        }
+      ],
+      "expect": {
+        "hex": "043be9b69ed6cb4984000839cf3b6f1c95e01d84b2e2e3b33c50f6bd983957824137d4b54b5456f4245391308b42ccbf"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-384-32",
+      "title": "part of a SHA-384 block",
+      "covers": ["R-LABEL", "R-LABEL-INFO", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f key \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "6877d022f1c61d24ebb7487c16752d9a4798e40431c75b39320e537c90e23225"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-0",
+      "title": "no output at all",
+      "covers": ["R-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key \"\" 0"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-255",
+      "title": "the longest output, of eight SHA-256 blocks",
+      "covers": ["R-LABEL", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key \"\" 255"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 255
+        }
+      ],
+      "expect": {
+        "hex": "02492bb0963b8c1c7fc1651eccd00ff668fd18d8d1656311dd38c5cc3db97fdc9b1672a82da96ca947d8a35fdfc756595675a7b3dbb66446c8cc1ea0458b352428abf117a2ffb0b110b1500f5adabfe1744ba8a20e096877c11103a8e506be80e36f9a6321c9eb2a231de368fa5394db8d332e8f284ed3a92c9fc1626efb5a6d984d8115b4fbdc3833f240a004a90591e42d6f98997decb7af9e9c3cb8ec0731b3d74744133924ff142ca4b4ab46812f648f943021431c659d8de1e51d90e5a7826514996aa6675110a6e1626355bf4fc16fd193674f442feea18e79ad965afe883f2d603b99dd8ad948e45eadd8aec2614b10b3b368e3af54d41dc6fc6210"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-384-255",
+      "title": "the longest output, of six SHA-384 blocks",
+      "covers": ["R-LABEL", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f key \"\" 255"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 255
+        }
+      ],
+      "expect": {
+        "hex": "1a65b49ba9a60bd48bae897cca42a35a4f310ddfb01550435af5537336cfce804520eb3066f030e30521f2ce1dc2c5934ae1a9eed24f79d28c9831be89e2d703e35c11c67b97a2275de546a966b2e3cafdea86c0a540a8564ef13d36ef7f30a1994017daeaefbab33cc892a92f0d520e808e6938ad4e2243d4ae141118ed4505d181e52fc52d96cc37fd28e6b5a1d481db4c70a03ad2a09aeed2c78d5ba51b988d65dddcb903a1d06c9cf8f166a9b398f9136b079c78e5744f73e166512bb9c677cec6bcc590274d4510633654c8493a2c543ef27268c2f7ff4bfaacbde42ca846495316819cf24a44b5e026ef5dd6d4d18f9bc8164e4c961a952338f165ea"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-256",
+      "title": "a length one past the longest",
+      "covers": ["R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key \"\" 256"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 256
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-384-256",
+      "title": "a length one past the longest with SHA-384",
+      "covers": ["R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f key \"\" 256"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 256
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-NEG",
+      "title": "a length of -1",
+      "covers": ["R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key \"\" -1"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-249",
+      "title": "the longest label, 255 bytes with its prefix",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "c3f52471de3fa5009b97930902a2b00cbb867cec302025f289a29363dfb322d7"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-250",
+      "title": "a label one byte too long",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-1",
+      "title": "the shortest label",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 a \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "a"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "0c49ca0607add9280e41f19961b598920eec226adb4936af0ecb282b0de4932a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-EMPTY",
+      "title": "an empty label",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 \"\" \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": ""
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-UTF8",
+      "title": "a label outside ASCII",
+      "covers": ["R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 \"clé\" \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "clé"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CONTEXT-255",
+      "title": "the longest context",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe"
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "hex": "754338e5058433f7699190ff90ed5276b2e02267067c89cfa32dd29de930d099"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CONTEXT-256",
+      "title": "a context one byte too long",
+      "covers": ["R-LABEL-INFO", "R-WRONG-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38 key 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-SHORT",
+      "title": "a secret of 31 bytes for SHA-256",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 32 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad key \"\" 16"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 16
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LABEL-384-SHORT",
+      "title": "a secret of 47 bytes for SHA-384",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py label 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e key \"\" 32"
+      },
+      "section": "11",
+      "call": "tlsExpandLabel",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e"
+        },
+        {
+          "str": "key"
+        },
+        {
+          "hex": ""
+        },
+        {
+          "int": 32
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-DERIVED",
+      "title": "Section 3's \"derived\" secret, spelled with tlsDeriveSecret",
+      "covers": ["R-DERIVE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a derived e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a",
+          "label": "secret (32 octets)"
+        },
+        {
+          "str": "derived"
+        },
+        {
+          "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "expect": {
+        "hex": "6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-CHS",
+      "title": "Section 3's client handshake traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac \"c hs traffic\" 860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+        }
+      ],
+      "expect": {
+        "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-SHS",
+      "title": "Section 3's server handshake traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac \"s hs traffic\" 860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        },
+        {
+          "str": "s hs traffic"
+        },
+        {
+          "hex": "860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+        }
+      ],
+      "expect": {
+        "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-DM",
+      "title": "Section 3's salt for the Master Secret",
+      "covers": ["R-DERIVE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac derived e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        },
+        {
+          "str": "derived"
+        },
+        {
+          "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "expect": {
+        "hex": "43de77e0c77713859a944db9db2590b53190a65b3ee2e4f12dd7a0bb7ce254b4"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-CAP",
+      "title": "Section 3's client application traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919 \"c ap traffic\" 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"
+        },
+        {
+          "str": "c ap traffic"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        }
+      ],
+      "expect": {
+        "hex": "9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-SAP",
+      "title": "Section 3's server application traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919 \"s ap traffic\" 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"
+        },
+        {
+          "str": "s ap traffic"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        }
+      ],
+      "expect": {
+        "hex": "a11af9f05531f856ad47116b45a950328204b4f44bfb6b3a4b4f1f3fcb631643"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-EXP",
+      "title": "Section 3's exporter master secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919 \"exp master\" 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"
+        },
+        {
+          "str": "exp master"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        }
+      ],
+      "expect": {
+        "hex": "fe22f881176eda18eb8f44529e6792c50c9a3f89452f68d8ae311b4309d3cf50"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S3-RES",
+      "title": "Section 3's resumption master secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919 \"res master\" 209145a96ee8e2a122ff810047cc952684658d6049e86429426db87c54ad143d"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"
+        },
+        {
+          "str": "res master"
+        },
+        {
+          "hex": "209145a96ee8e2a122ff810047cc952684658d6049e86429426db87c54ad143d"
+        }
+      ],
+      "expect": {
+        "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-CETS",
+      "title": "Section 4's client early traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c \"c e traffic\" 08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+        },
+        {
+          "str": "c e traffic"
+        },
+        {
+          "hex": "08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"
+        }
+      ],
+      "expect": {
+        "hex": "3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-EEXP",
+      "title": "Section 4's early exporter master secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c \"e exp master\" 08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+        },
+        {
+          "str": "e exp master"
+        },
+        {
+          "hex": "08ad0fa05d7c7233b1775ba2ff9f4c5b8b59276b7f227f13a976245f5d960913"
+        }
+      ],
+      "expect": {
+        "hex": "b2026866610937d7423e5be90862ccf24c0e6091186d34f812089ff5be2ef7df"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-CHS",
+      "title": "Section 4's client handshake traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 \"c hs traffic\" f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"
+        }
+      ],
+      "expect": {
+        "hex": "2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-SHS",
+      "title": "Section 4's server handshake traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 \"s hs traffic\" f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+        },
+        {
+          "str": "s hs traffic"
+        },
+        {
+          "hex": "f736cb34fe25e701551bee6fd24c1cc7102a7daf9405cb15d97aafe16f757d03"
+        }
+      ],
+      "expect": {
+        "hex": "fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-DM",
+      "title": "Section 4's salt for the Master Secret",
+      "covers": ["R-DERIVE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6 derived e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+        },
+        {
+          "str": "derived"
+        },
+        {
+          "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "expect": {
+        "hex": "e2f16030251df0874ba19b9aba257610bc6d531c1dd206df0ca6e84ae2a26742"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-CAP",
+      "title": "Section 4's client application traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece \"c ap traffic\" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"
+        },
+        {
+          "str": "c ap traffic"
+        },
+        {
+          "hex": "b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+        }
+      ],
+      "expect": {
+        "hex": "2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-SAP",
+      "title": "Section 4's server application traffic secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece \"s ap traffic\" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"
+        },
+        {
+          "str": "s ap traffic"
+        },
+        {
+          "hex": "b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+        }
+      ],
+      "expect": {
+        "hex": "cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-EXP",
+      "title": "Section 4's exporter master secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece \"exp master\" b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"
+        },
+        {
+          "str": "exp master"
+        },
+        {
+          "hex": "b0aeffc46a2cfe33114e6fd7d51f9f04b1ca3c497dab08934a774a9d9ad7dbf3"
+        }
+      ],
+      "expect": {
+        "hex": "3fd93d4ffddc98e64b14dd107aedf8ee4add23f4510f58a4592d0b201bee56b4"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-S4-RES",
+      "title": "Section 4's resumption master secret",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece \"res master\" c3c122e0bd907a4a3ff6112d8fd53dbf89c773d9552e8b6b9d56d361b3a97bf6"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"
+        },
+        {
+          "str": "res master"
+        },
+        {
+          "hex": "c3c122e0bd907a4a3ff6112d8fd53dbf89c773d9552e8b6b9d56d361b3a97bf6"
+        }
+      ],
+      "expect": {
+        "hex": "5e95bdf1f89005ea2e9aa0ba85e728e3c19c5fe0c699e3f5bee59faebd0b5406"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-384",
+      "title": "a SHA-384 traffic secret",
+      "covers": ["R-DERIVE", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f \"c hs traffic\" 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        }
+      ],
+      "expect": {
+        "hex": "043be9b69ed6cb4984000839cf3b6f1c95e01d84b2e2e3b33c50f6bd983957824137d4b54b5456f4245391308b42ccbf"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-3",
+      "title": "a transcript hash of 3 bytes, which is not refused",
+      "covers": ["R-DERIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac \"c hs traffic\" 860c06"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "860c06"
+        }
+      ],
+      "expect": {
+        "hex": "44be821c9eabcc64fccce4ef3410f1ab81bd4508e9a10a4a444ff5baa892334b"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-SHORT",
+      "title": "a secret of 31 bytes for SHA-256",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe \"c hs traffic\" 860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DERIVE-384-SHORT",
+      "title": "a secret of 32 bytes for SHA-384",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py derive 48 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac \"c hs traffic\" 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "section": "11",
+      "call": "tlsDeriveSecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        },
+        {
+          "str": "c hs traffic"
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PSK-S4",
+      "title": "Section 4's Early Secret, from the PSK of Section 3's ticket",
+      "covers": ["R-PSK", "R-EXTRACT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py early 32 4ecd0eb6ec3b4d87f5d6028f922ca4c5851a277fd41311c9e62d2c9492e1c4f3"
+      },
+      "section": "11",
+      "call": "tlsPskEarlySecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "4ecd0eb6ec3b4d87f5d6028f922ca4c5851a277fd41311c9e62d2c9492e1c4f3"
+        }
+      ],
+      "expect": {
+        "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PSK-384",
+      "title": "a SHA-384 Early Secret from a PSK",
+      "covers": ["R-PSK", "R-EXTRACT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py early 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsPskEarlySecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "360732e7447a7e51164ebc696c02061ead7f37c94691c4c830c8bb5ccc75ad69aa72ba3bc5d8112486c6d0c5c6b9e0be"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BINDER-S4",
+      "title": "Section 4's binder key",
+      "covers": ["R-BINDER", "R-RES-BINDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py binder-key 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+      },
+      "section": "11",
+      "call": "tlsBinderKey",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+        }
+      ],
+      "expect": {
+        "hex": "69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BINDER-384",
+      "title": "a SHA-384 binder key",
+      "covers": ["R-BINDER", "R-RES-BINDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py binder-key 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsBinderKey",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "a6f9579be015a1758b2270fea383cb56038282c5e26fb2b76dda37dc7b02036de7610e5cf2fb556df8b817e590a6e3fa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BINDER-SHORT",
+      "title": "an Early Secret of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py binder-key 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d833"
+      },
+      "section": "11",
+      "call": "tlsBinderKey",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d833"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SALT-S3",
+      "title": "Section 3's \"derived\" secret, spelled with tlsHandshakeSalt",
+      "covers": ["R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py salt 32 33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSalt",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a",
+          "label": "secret (32 octets)"
+        }
+      ],
+      "expect": {
+        "hex": "6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SALT-S4",
+      "title": "Section 4's \"derived\" secret",
+      "covers": ["R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py salt 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSalt",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+        }
+      ],
+      "expect": {
+        "hex": "5f1790bbd82c5e7d376ed2e1e52f8e6038c9346db61b43be9a52f77ef3998e80"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SALT-384",
+      "title": "the SHA-384 \"derived\" secret",
+      "covers": ["R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py salt 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSalt",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "85672c80162b3076b4a14618cbbf66e53d55d61cdb683aba9f7c48d5b65a6a3b1c9d6c2638eed961d9f80878eca9fb56"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SALT-SHORT",
+      "title": "an Early Secret of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py salt 32 33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSalt",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HANDSHAKE-S3",
+      "title": "Section 3's Handshake Secret",
+      "covers": ["R-HANDSHAKE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py handshake 32 33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a 8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a",
+          "label": "secret (32 octets)"
+        },
+        {
+          "hex": "8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+        }
+      ],
+      "expect": {
+        "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HANDSHAKE-S4",
+      "title": "Section 4's Handshake Secret",
+      "covers": ["R-HANDSHAKE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py handshake 32 9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c f44194756ff9ec9d25180635d66ea6824c6ab3bf179977be37f723570e7ccb2e"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "9b2188e9b2fc6d64d71dc329900e20bb41915000f678aa839cbb797cb7d8332c"
+        },
+        {
+          "hex": "f44194756ff9ec9d25180635d66ea6824c6ab3bf179977be37f723570e7ccb2e"
+        }
+      ],
+      "expect": {
+        "hex": "005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HANDSHAKE-384",
+      "title": "a SHA-384 Handshake Secret",
+      "covers": ["R-HANDSHAKE", "R-DERIVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py handshake 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+        }
+      ],
+      "expect": {
+        "hex": "0d7a940bf85ee1b4512f64b77d22142198e8b64005319b47c8b6aea0e8d35ed2a38eeef3b8e166ab33ff9bfe3c5b601e"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HANDSHAKE-SHORT",
+      "title": "an Early Secret of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py handshake 32 33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9 8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+      },
+      "section": "11",
+      "call": "tlsHandshakeSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f9"
+        },
+        {
+          "hex": "8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-S3",
+      "title": "Section 3's Master Secret",
+      "covers": ["R-MASTER", "R-DERIVED", "R-ZEROS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py master 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+      },
+      "section": "11",
+      "call": "tlsMasterSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"
+        }
+      ],
+      "expect": {
+        "hex": "18df06843d13a08bf2a449844c5f8a478001bc4d4c627984d5a41da8d0402919"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-S4",
+      "title": "Section 4's Master Secret",
+      "covers": ["R-MASTER", "R-DERIVED", "R-ZEROS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py master 32 005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+      },
+      "section": "11",
+      "call": "tlsMasterSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "005cb112fd8eb4ccc623bb88a07c64b3ede1605363fc7d0df8c7ce4ff0fb4ae6"
+        }
+      ],
+      "expect": {
+        "hex": "e2d32d4ed66dd37897a0e80c84107503ce58bf8aad4cb55a5002d77ecb890ece"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-384",
+      "title": "a SHA-384 Master Secret",
+      "covers": ["R-MASTER", "R-DERIVED", "R-ZEROS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py master 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsMasterSecret",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "c6a3af77a92d208a3a092d220a0729f5365e1ef32b209b472e47c1108a424ca73241621c83a0203b95efed2b059a63a7"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "MASTER-SHORT",
+      "title": "a Handshake Secret of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py master 32 1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe"
+      },
+      "section": "11",
+      "call": "tlsMasterSecret",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbe"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-S3",
+      "title": "Section 3's resumption PSK, from its ticket nonce",
+      "covers": ["R-RESUME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 32 7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c 0000"
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c"
+        },
+        {
+          "hex": "0000"
+        }
+      ],
+      "expect": {
+        "hex": "4ecd0eb6ec3b4d87f5d6028f922ca4c5851a277fd41311c9e62d2c9492e1c4f3"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-384",
+      "title": "a SHA-384 resumption PSK",
+      "covers": ["R-RESUME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 01"
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "hex": "7d0946e6ae7bae56555dca7c6dd4b62409cc6922b0b88e0e27725975130e34790bfa8462d0836bed88965078168cf07e"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-NONE",
+      "title": "an empty nonce",
+      "covers": ["R-RESUME", "R-NONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 32 7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c \"\""
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c"
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "3e330542119f22122a718dbe7a4cdb8f78ac294d54963782db418ca83ee14f7e"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-255",
+      "title": "the longest nonce",
+      "covers": ["R-RESUME", "R-NONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 32 7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe"
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c"
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe"
+        }
+      ],
+      "expect": {
+        "hex": "b6894ce104917830226e77597d505d5f6e9f734119cadb7759190ab665c61477"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-256",
+      "title": "a nonce one byte too long",
+      "covers": ["R-NONCE", "R-WRONG-NONCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 32 7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec196c"
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RESUME-SHORT",
+      "title": "a resumption master secret of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py resumption 32 7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec19 0000"
+      },
+      "section": "11",
+      "call": "tlsResumptionPsk",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "7df235f2031d2a051287d02b0241b0bfdaf86cc856231f2d5aba46c434ec19"
+        },
+        {
+          "hex": "0000"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-S3",
+      "title": "Section 3's client Finished",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        }
+      ],
+      "expect": {
+        "hex": "a8ec436d677634ae525ac1fcebe11a039ec17694fac6e98527b642f2edd5ce61"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-S4",
+      "title": "Section 4's PSK binder: a Finished over the binder key",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA", "R-PSK-BINDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256 63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256"
+        },
+        {
+          "hex": "63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14"
+        }
+      ],
+      "expect": {
+        "hex": "3add4fb2d8fdf822a0ca3cf7678ef5e88dae990141c5924d57bb6fa31b9e5f9d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-384",
+      "title": "a SHA-384 Finished",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyData",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        }
+      ],
+      "expect": {
+        "hex": "d72bc9a44b4c8b6200ee19a1703f28f1676f100ce3f0527d648e8c31a7c38dea1ce41d81b56e3643876466630575f6bc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-3",
+      "title": "a transcript hash of 3 bytes, which is not refused",
+      "covers": ["R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 960810"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "960810"
+        }
+      ],
+      "expect": {
+        "hex": "7347358735d8df2e50a3f7c7081655371817b207374db8d227ec755a4b4a3ca1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FINISHED-SHORT",
+      "title": "a base key of 31 bytes",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyData",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-S3",
+      "title": "Section 3's client Finished, from the held key",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "a8ec436d677634ae525ac1fcebe11a039ec17694fac6e98527b642f2edd5ce61"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-S4",
+      "title": "Section 4's PSK binder, from the held key",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA", "R-PSK-BINDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256 63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "69fe131a3bbad5d63c64eebcc30e395b9d8107726a13d074e389dbc8a4e47256"
+        },
+        {
+          "hex": "63224b2e4573f2d3454ca84b9d009a04f6be9e05711a8396473aefa01e924a14"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "3add4fb2d8fdf822a0ca3cf7678ef5e88dae990141c5924d57bb6fa31b9e5f9d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-OFFSET",
+      "title": "a transcript hash at offset 1 of a longer array",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 ff9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff 1"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "ff9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff"
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "hex": "a8ec436d677634ae525ac1fcebe11a039ec17694fac6e98527b642f2edd5ce61"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-384",
+      "title": "a SHA-384 Finished, from the held key",
+      "covers": ["R-FINISHED-KEY", "R-VERIFY-DATA"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 48 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f 808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 48
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        },
+        {
+          "hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "d72bc9a44b4c8b6200ee19a1703f28f1676f100ce3f0527d648e8c31a7c38dea1ce41d81b56e3643876466630575f6bc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-NEG",
+      "title": "an offset of -1",
+      "covers": ["R-WRONG-WINDOW"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 -1"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        },
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-PAST",
+      "title": "a window one byte past the array",
+      "covers": ["R-WRONG-WINDOW"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 1"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-SHORT",
+      "title": "a base key of 31 bytes",
+      "covers": ["R-WRONG-WINDOW"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-LONG",
+      "title": "a base key of 33 bytes",
+      "covers": ["R-WRONG-WINDOW"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 32 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 32
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELD-HASH",
+      "title": "a hash length of 33, with a key and a window that long",
+      "covers": ["R-WRONG-WINDOW"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py finished-held 33 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100 9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff 0"
+      },
+      "section": "11",
+      "call": "tlsFinishedVerifyDataHeld",
+      "args": [
+        {
+          "int": 33
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a2100"
+        },
+        {
+          "hex": "9608102a0f1ccc6db6250b7b7e417b1a000eaada3daae4777a7686c9ff83df13ff"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S3-SHS",
+      "title": "Section 3's server handshake write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": "3fce516009c21727d0f2e4e86ee403bc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S3-SHS",
+      "title": "Section 3's server handshake write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": "5d313eb2671276ee13000b30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S3-CHS",
+      "title": "Section 3's client handshake write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        }
+      ],
+      "expect": {
+        "hex": "dbfaa693d1762c5b666af5d950258d01"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S3-CHS",
+      "title": "Section 3's client handshake write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21"
+        }
+      ],
+      "expect": {
+        "hex": "5bd3c71b836e0b76bb73265f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S3-SAP",
+      "title": "Section 3's server application write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 a11af9f05531f856ad47116b45a950328204b4f44bfb6b3a4b4f1f3fcb631643"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "a11af9f05531f856ad47116b45a950328204b4f44bfb6b3a4b4f1f3fcb631643"
+        }
+      ],
+      "expect": {
+        "hex": "9f02283b6c9c07efc26bb9f2ac92e356"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S3-SAP",
+      "title": "Section 3's server application write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 a11af9f05531f856ad47116b45a950328204b4f44bfb6b3a4b4f1f3fcb631643"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "a11af9f05531f856ad47116b45a950328204b4f44bfb6b3a4b4f1f3fcb631643"
+        }
+      ],
+      "expect": {
+        "hex": "cf782b88dd83549aadf1e984"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S3-CAP",
+      "title": "Section 3's client application write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"
+        }
+      ],
+      "expect": {
+        "hex": "17422dda596ed5d9acd890e3c63f5051"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S3-CAP",
+      "title": "Section 3's client application write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "9e40646ce79a7f9dc05af8889bce6552875afa0b06df0087f792ebb7c17504a5"
+        }
+      ],
+      "expect": {
+        "hex": "5b78923dee08579033e523d9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S4-CETS",
+      "title": "Section 4's client early data write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"
+        }
+      ],
+      "expect": {
+        "hex": "920205a5b7bf2115e6fc5c2942834f54"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S4-CETS",
+      "title": "Section 4's client early data write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "3fbbe6a60deb66c30a32795aba0eff7eaa10105586e7be5c09678d63b6caab62"
+        }
+      ],
+      "expect": {
+        "hex": "6d475f0993c8e564610db2b9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S4-SHS",
+      "title": "Section 4's server handshake write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"
+        }
+      ],
+      "expect": {
+        "hex": "27c6bdc0a3dcea39a47326d79bc9e4ee"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S4-SHS",
+      "title": "Section 4's server handshake write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "fe927ae271312e8bf0275b581c54eef020450dc4ecffaa05a1a35d27518e7803"
+        }
+      ],
+      "expect": {
+        "hex": "9569ecdd4d0536705e9ef725"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S4-CHS",
+      "title": "Section 4's client handshake write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"
+        }
+      ],
+      "expect": {
+        "hex": "b1530806f4adfeac83f1413032bbfa82"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S4-CHS",
+      "title": "Section 4's client handshake write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "2faac08f851d35fea3604fcb4de82dc62c9b164a70974d0462e27f1ab278700f"
+        }
+      ],
+      "expect": {
+        "hex": "eb50c16be7654abf99dd06d9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S4-SAP",
+      "title": "Section 4's server application write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"
+        }
+      ],
+      "expect": {
+        "hex": "e857c690a34c5a9129d833619684f95e"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S4-SAP",
+      "title": "Section 4's server application write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "cc21f1bf8feb7dd5fa505bd9c4b468a9984d554a993dc49e6d285598fb672691"
+        }
+      ],
+      "expect": {
+        "hex": "0685d6b561aab9ef1013faf9"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-S4-CAP",
+      "title": "Section 4's client application write key",
+      "covers": ["R-KEY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"
+        }
+      ],
+      "expect": {
+        "hex": "3cf122f301c6358ca7989553250efd72"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-S4-CAP",
+      "title": "Section 4's client application write IV",
+      "covers": ["R-IV"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "2abbf2b8e381d23dbebe1dd2a7d16a8bf484cb4950d23fb7fb7fa8547062d9a1"
+        }
+      ],
+      "expect": {
+        "hex": "ab1aec26aa78b8fc1176b9ac"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-1302",
+      "title": "an AES-256-GCM key, with SHA-384",
+      "covers": ["R-KEY", "R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1302 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4866
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "6877d022f1c61d24ebb7487c16752d9a4798e40431c75b39320e537c90e23225"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-1302",
+      "title": "an AES-256-GCM IV, with SHA-384",
+      "covers": ["R-IV", "R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1302 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4866
+        },
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+        }
+      ],
+      "expect": {
+        "hex": "42822531a0fe88648fc09e9f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-1303",
+      "title": "a ChaCha20-Poly1305 key, with SHA-256",
+      "covers": ["R-KEY", "R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1303 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4867
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": "ac70443f7fe3bdaf568b1dcdb0a7f3fea098bca189c3455ba41fcd9d488348a4"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-1303",
+      "title": "a ChaCha20-Poly1305 IV, with SHA-256",
+      "covers": ["R-IV", "R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1303 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4867
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": "5d313eb2671276ee13000b30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-SHORT",
+      "title": "a traffic secret of 31 bytes for SHA-256",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-1302-SHORT",
+      "title": "a traffic secret of 32 bytes for SHA-384",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1302 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4866
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-SHORT",
+      "title": "a traffic secret of 31 bytes for SHA-256",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1301 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4865
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-1302-SHORT",
+      "title": "a traffic secret of 32 bytes for SHA-384",
+      "covers": ["R-WRONG-SECRET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1302 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4866
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-1304",
+      "title": "no key for 0x1304, a suite the module does not offer",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4868
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-1304",
+      "title": "no IV for 0x1304, a suite the module does not offer",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4868
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad38"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEY-1304-SHORT",
+      "title": "no key for 0x1304, even from a secret of 31 bytes",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+      },
+      "section": "11",
+      "call": "tlsTrafficKey",
+      "args": [
+        {
+          "int": 4868
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "IV-1304-SHORT",
+      "title": "no IV for 0x1304, even from a secret of 31 bytes",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py iv 0x1304 b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+      },
+      "section": "11",
+      "call": "tlsTrafficIv",
+      "args": [
+        {
+          "int": 4868
+        },
+        {
+          "hex": "b67b7d690cc16c4e75e54213cb2d37b4e9c912bcded9105d42befd59d391ad"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HASHLEN-1301",
+      "title": "the hash length of 0x1301",
+      "covers": ["R-SUITE", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py hash-length 0x1301"
+      },
+      "section": "11",
+      "call": "tlsSuiteHashLength",
+      "args": [
+        {
+          "int": 4865
+        }
+      ],
+      "expect": {
+        "int": 32
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEYLEN-1301",
+      "title": "the key length of 0x1301",
+      "covers": ["R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key-length 0x1301"
+      },
+      "section": "11",
+      "call": "tlsSuiteKeyLength",
+      "args": [
+        {
+          "int": 4865
+        }
+      ],
+      "expect": {
+        "int": 16
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HASHLEN-1302",
+      "title": "the hash length of 0x1302",
+      "covers": ["R-SUITE", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py hash-length 0x1302"
+      },
+      "section": "11",
+      "call": "tlsSuiteHashLength",
+      "args": [
+        {
+          "int": 4866
+        }
+      ],
+      "expect": {
+        "int": 48
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEYLEN-1302",
+      "title": "the key length of 0x1302",
+      "covers": ["R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key-length 0x1302"
+      },
+      "section": "11",
+      "call": "tlsSuiteKeyLength",
+      "args": [
+        {
+          "int": 4866
+        }
+      ],
+      "expect": {
+        "int": 32
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HASHLEN-1303",
+      "title": "the hash length of 0x1303",
+      "covers": ["R-SUITE", "R-HASH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py hash-length 0x1303"
+      },
+      "section": "11",
+      "call": "tlsSuiteHashLength",
+      "args": [
+        {
+          "int": 4867
+        }
+      ],
+      "expect": {
+        "int": 32
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEYLEN-1303",
+      "title": "the key length of 0x1303",
+      "covers": ["R-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key-length 0x1303"
+      },
+      "section": "11",
+      "call": "tlsSuiteKeyLength",
+      "args": [
+        {
+          "int": 4867
+        }
+      ],
+      "expect": {
+        "int": 32
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HASHLEN-1304",
+      "title": "no hash length for 0x1304",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py hash-length 0x1304"
+      },
+      "section": "11",
+      "call": "tlsSuiteHashLength",
+      "args": [
+        {
+          "int": 4868
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "KEYLEN-1304",
+      "title": "no key length for 0x1304",
+      "covers": ["R-WRONG-SUITE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc8448-tls-schedule.ref.py key-length 0x1304"
+      },
+      "section": "11",
+      "call": "tlsSuiteKeyLength",
+      "args": [
+        {
+          "int": 4868
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "TlsTranscript",
+      "reason": "the running hash of a handshake, whose answers need a sequence of calls on one object, which a row cannot make (amritk/vector#282); held to RFC 8448 by tests/link/net_tls_rfc8448"
+    },
+    {
+      "name": "tlsDeriveSecretInto",
+      "reason": "tlsDeriveSecret through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsMasterSecretInto",
+      "reason": "tlsMasterSecret through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsFinishedVerifyDataInto",
+      "reason": "tlsFinishedVerifyData through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsPskEarlySecretInto",
+      "reason": "tlsPskEarlySecret through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire"
+    },
+    {
+      "name": "tlsBinderKeyInto",
+      "reason": "tlsBinderKey through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire"
+    },
+    {
+      "name": "tlsHandshakeSaltInto",
+      "reason": "tlsHandshakeSalt through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire"
+    },
+    {
+      "name": "tlsResumptionPskInto",
+      "reason": "tlsResumptionPsk through an HkdfScratch, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/net_tls_psk_wire"
+    },
+    {
+      "name": "tlsTrafficKeysInto",
+      "reason": "tlsTrafficKey and tlsTrafficIv through an HkdfScratch, which writes its answers to its arguments and returns a boolean (amritk/vector#290), held by tests/link/net_tls_memory"
+    },
+    {
+      "name": "tlsBinderVerify",
+      "reason": "a comparison whose first argument is an HkdfScratch; vector 0.8.1 refuses /* make new HkdfScratch() */ (\"nish/net/tls/schedule exports no class HkdfScratch with a constructor\"); held by tests/link/net_tls_psk_wire"
+    },
+    {
+      "name": "tlsDeriveSecretHeld",
+      "reason": "tlsDeriveSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsHandshakeSecretHeld",
+      "reason": "tlsHandshakeSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsMasterSecretHeld",
+      "reason": "tlsMasterSecret over held secrets, which writes its answer to an argument and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "tlsTrafficKeysFromHeld",
+      "reason": "tlsTrafficKeysInto over a held secret, which writes its answers to its arguments and returns a boolean (amritk/vector#290), held by tests/link/crypto_held_derive"
+    },
+    {
+      "name": "TLS_AES_128_GCM_SHA256",
+      "reason": "a constant a vector or property cannot call; the rows with suite 4865 use its value"
+    },
+    {
+      "name": "TLS_AES_256_GCM_SHA384",
+      "reason": "a constant a vector or property cannot call; the rows with suite 4866 use its value"
+    },
+    {
+      "name": "TLS_CHACHA20_POLY1305_SHA256",
+      "reason": "a constant a vector or property cannot call; the rows with suite 4867 use its value"
+    },
+    {
+      "name": "TLS_IV_SIZE",
+      "reason": "a constant a vector or property cannot call; a tlsTrafficIv row that derives an IV expects that many bytes"
+    }
+  ]
+}

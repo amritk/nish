@@ -38094,7 +38094,8 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
       --lines <n>             differing lines to print per file (default: 3)
   -j, --jobs <n>              programs compiled at once (default: one per two
                               cores, at most 8 and one per 3 GiB of half the
-                              memory; the largest peak at about 2.2 GB each)
+                              memory, or of all of both on a runner GitHub
+                              hosts; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
       --report <file>         also write what the run found as JSON: every
                               undeclared difference, where the text above
