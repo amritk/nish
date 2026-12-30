@@ -1,7 +1,7 @@
 // nish/ui/scroll: a view shows a part of its child, and the wheel, the keys, the thumb and
 // the signals say which. What is out of range has an answer, and what a view has no use for
 // goes to the view around it.
-import { Rt, signal } from 'nish/signals'
+import { Rt, Scope, signal } from 'nish/signals'
 import {
   ACTION_PRESS,
   ACTION_RELEASE,
@@ -245,6 +245,45 @@ const reveals = (t: Suite): void => {
   t.eqStr('a node above goes to the top of the outer view', `${inner.y.peek()} ${outer.y.peek()}`, '60 190')
 }
 
+// The focus and `Ui.reveal` scroll sideways as they do down.
+const sideways = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 100, 1)
+  const far = ui.row().width(50).height(20).tabIndex(0)
+  const page = ui.row().width(600).child(ui.row().width(400).height(20)).child(far)
+  const s = scrollView(ui, page)
+  s.view.height(100).tabIndex(-1)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  t.ok('a node can be given the focus', input.focus.focus(far))
+  t.eqStr('and the view goes sideways to it', at(s), '250,0')
+  s.x.set(0)
+  ui.dirty.frame()
+  ui.reveal(far)
+  t.eqStr('and so it does for reveal', at(s), '250,0')
+}
+
+// A view whose scope is gone while its nodes are not leaves the wheel to the one around it.
+const disposals = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 100, 1)
+  const scope = new Scope(rt)
+  scope.enter()
+  const inner = scrollView(ui, rows(ui, 20))
+  scope.leave()
+  scope.dispose()
+  inner.view.height(60)
+  const outer = scrollView(ui, ui.column().child(inner.view).child(ui.row().height(200)))
+  outer.view.height(100)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  input.move(10, 10)
+  input.wheel(0, 30)
+  t.eqStr('a view that is disposed of does not keep the wheel', `${inner.y.peek()} ${outer.y.peek()}`, '0 30')
+}
+
 const fractions = (t: Suite): void => {
   const ui = makeUi(new Rt())
   ui.viewport(200, 200, 1)
@@ -304,6 +343,8 @@ export const main = (): i32 => {
   thumbs(t)
   nested(t)
   reveals(t)
+  sideways(t)
+  disposals(t)
   fractions(t)
   controls(t)
   cuts(t)

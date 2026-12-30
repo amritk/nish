@@ -94,6 +94,67 @@ const paints = (t: Suite): void => {
   t.ok('the board is under all of it', board.w() === 100)
 }
 
+// What was drawn before it came into a node that clips is gone from where it was.
+const moves = (t: Suite): void => {
+  const ui = makeUi(new Rt())
+  const box = at(ui, 40, 30, 20, 20).clip(true)
+  const board = ui.row().width(WIDE).height(HIGH).background(0x000000).child(box)
+  const child = at(ui, 0, 0, 10, 10).background(0x00ff00)
+  const top = at(ui, 0, 0, 10, 10).child(child)
+  const paint = new Paint(ui)
+  const cpu = new CpuPainter()
+  t.ok('there is a second picture', cpu.resize(WIDE, HIGH) && board.id !== top.id)
+  frame(paint)
+  cpu.repaint(paint)
+  const green = cpu.pixel(5, 5)
+  const black = cpu.pixel(90, 50)
+  t.ok('a tree of its own shows its child', green !== black && cpu.pixel(45, 35) === black)
+  box.child(top)
+  frame(paint)
+  cpu.repaint(paint)
+  t.ok('in a node that clips it shows there', cpu.pixel(45, 35) === green)
+  t.ok('and no more where it was', cpu.pixel(5, 5) === black)
+}
+
+// The clip is inside the border, with straight corners whatever the node's own are.
+const edges = (t: Suite): void => {
+  const ui = makeUi(new Rt())
+  const child = at(ui, -10, -10, 80, 80).background(0x00ff00)
+  const box = at(ui, 10, 10, 40, 40).border(4).color(RED).clip(true).child(child)
+  const board = ui.row().width(WIDE).height(HIGH).background(0x000000).child(box)
+  const paint = new Paint(ui)
+  const cpu = new CpuPainter()
+  t.ok('there is a third picture', cpu.resize(WIDE, HIGH) && board.id !== box.id)
+  frame(paint)
+  cpu.repaint(paint)
+  const green = cpu.pixel(30, 30)
+  const red = cpu.pixel(12, 30)
+  t.ok('a border is not drawn over', green !== red && cpu.pixel(30, 12) === red && cpu.pixel(47, 30) === red)
+  t.ok('and the child begins inside it', cpu.pixel(14, 30) === green && cpu.pixel(45, 45) === green)
+  box.border(0).rounded(20)
+  frame(paint)
+  cpu.repaint(paint)
+  t.ok('round corners do not curve what is in the node', cpu.pixel(11, 11) === green && cpu.pixel(48, 48) === green)
+}
+
+// After a node that clips, `walk` is back to all of the damage, or to the clip around it.
+const resets = (t: Suite): void => {
+  const ui = makeUi(new Rt())
+  const inner = at(ui, 0, 0, 10, 10).clip(true).child(at(ui, 0, 0, 10, 10).background(RED))
+  const after = at(ui, 20, 0, 10, 10).background(0x00ff00)
+  const outer = at(ui, 0, 0, 40, 40).clip(true).child(inner).child(after)
+  const last = at(ui, 60, 40, 10, 10).background(0x0000ff)
+  const board = ui.row().width(WIDE).height(HIGH).background(0x000000).child(outer).child(last)
+  const paint = new Paint(ui)
+  const cpu = new CpuPainter()
+  t.ok('there is a fourth picture', cpu.resize(WIDE, HIGH) && board.id !== outer.id)
+  frame(paint)
+  cpu.repaint(paint)
+  const black = cpu.pixel(90, 5)
+  t.ok('what comes after a node that clips shows', cpu.pixel(25, 5) !== black)
+  t.ok('and so does what comes after both', cpu.pixel(65, 45) !== black)
+}
+
 const shifts = (t: Suite): void => {
   const ui = makeUi(new Rt())
   ui.viewport(200, 200, 1)
@@ -196,6 +257,9 @@ const sliders = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite('ui_scroll_clip')
   paints(t)
+  moves(t)
+  edges(t)
+  resets(t)
   shifts(t)
   rounds(t)
   rings(t)
