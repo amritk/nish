@@ -10,7 +10,7 @@
     {
       "id": "rfc6979-p256-ecdsa",
       "path": "../specs/rfc6979-p256-ecdsa.xml",
-      "sha256": "66d3a65a5b204fc0c91f0e1017d68c7e346b0f8856015d3f4a8c2188863cbf59"
+      "sha256": "5b2138035490f6301bb0c33e671449afcf3854f39c91c5974158285c8433070f"
     },
     {
       "id": "rfc6979",
@@ -1986,7 +1986,7 @@
     },
     {
       "name": "p256SignSha256Into",
-      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its first parameter is the class P256SignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"p256SignSha256Into: a class argument or result beside a Secret or a window is not emitted yet\")"
+      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its first parameter is the class P256SignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"p256SignSha256Into: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its boolean result beside the array it writes waits on amritk/vector#290"
     },
     {
       "name": "P256SignScratch",
@@ -1994,15 +1994,15 @@
     },
     {
       "name": "P256_SCALAR_SIZE",
-      "reason": "an i32 constant a vector or property cannot call; every property draws a 32-octet private key"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); every property draws a 32-octet private key"
     },
     {
       "name": "P256_POINT_SIZE",
-      "reason": "an i32 constant a vector or property cannot call; P-PUB-FORM holds the 65-octet public key"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-PUB-FORM holds the 65-octet public key"
     },
     {
       "name": "P256_SIGNATURE_SIZE",
-      "reason": "an i32 constant a vector or property cannot call; P-SIG-FORM holds the 64-octet signature"
+      "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-SIG-FORM holds the 64-octet signature"
     }
   ]
 }
