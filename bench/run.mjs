@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 120 programs, and the
+//     --instructions    count the instructions each of the 121 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1148,10 +1148,22 @@ const STD_COUNTED = [
     name: "sound-foley",
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
+  {
+    name: "sound-guns",
+    what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",
     what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
+  },
+  {
+    name: "sound-room",
+    what: "nish/sound/room: 62 moving sounds and 2 notes in rooms that change, echoes off five walls, 60 blocks",
+  },
+  {
+    name: "sound-music",
+    what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
   },
   {
     name: "std-temporal-arith",
@@ -1289,8 +1301,16 @@ const STD_COUNTED = [
     what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
   },
   {
+    name: "std-gfx-noise",
+    what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
+  },
+  {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
   },
   {
     name: "std-ui-node",
@@ -1311,6 +1331,10 @@ const STD_COUNTED = [
   {
     name: "std-ui-controls",
     what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
+  },
+  {
+    name: "std-ui-scroll",
+    what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
   },
   {
     name: "std-ui-tokens",

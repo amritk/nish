@@ -8,6 +8,7 @@ Brings a pointer, a wheel and a keyboard to the nodes of a tree. `nish/ui/app` m
 import {
   Input,
   NodeStates,
+  TOUCH_SLOP,
   UiEvent,
 } from "nish/ui/events";
 ```
@@ -79,14 +80,16 @@ The event a handler was called for.
 last frame laid it out. A child is found outside its parent's box too, because it
 is drawn there. A node with an opacity of 0, one with `pointerEvents(false)`, and
 all that is in one of those are passed over, and nothing is found outside the
-window that `Ui.viewport` gave.
+window that `Ui.viewport` gave. What a node with `clip(true)` cuts off is not
+drawn, so it is not found either.
 
 </scalar-callout>
 
 <scalar-detail title="One handler gets each event">
 
 that of the nearest node, from the one found
-upwards, that has a handler for it.
+upwards, that has a handler for it. A handler that has no use for the event
+calls `UiEvent.pass`, and the next one up gets it.
 
 </scalar-detail>
 
@@ -95,6 +98,16 @@ upwards, that has a handler for it.
 Until it comes up, moves and other buttons go to the
 node that took the press, wherever the pointer is. The click follows when the button
 comes up over that node or something in it.
+
+</scalar-detail>
+
+<scalar-detail title="A finger is a pointer that drags">
+
+`Input.touch` gives the first finger down to the
+nodes as the left button. When it has moved `TOUCH_SLOP` pixels, the nearest node with
+an `onDrag` handler that wants the drag takes it: the press ends without a click, and
+the node gets the moves wherever the finger is. A node with an `onPointerMove` handler
+keeps a finger that landed on it, as a slider does. A mouse never drags in this way.
 
 </scalar-detail>
 
@@ -124,12 +137,14 @@ class Input
 | `readonly ui: Ui` | The tree. |
 | `hit(px: f64, py: f64): UiNode \| null` | Finds what is under a point. |
 | `key(key: i32, code: i32, modifiers: i32, action: i32): void` | Gives a key to the node with the focus. Its handler, or that of the nearest node it is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab moves it back, Escape takes it away, and Enter or Space clicks the node. A handler that moves the focus has done all of that key. A node that is not drawn gets no key. |
-| `leave(): void` | Ends a press without a click, and takes the pointer off every node, as when the window loses the focus. |
+| `leave(): void` | Ends a press without a click, takes the pointer off every node and lets go of a finger, as when the window loses the focus. |
 | `move(px: f64, py: f64): void` | Moves the pointer. |
 | `pointer(px: f64, py: f64, button: i32, modifiers: i32, action: i32): void` | Gives the tree a pointer event. |
 | `press(px: f64, py: f64): void` | Presses the left button. |
 | `release(px: f64, py: f64): void` | Lets the left button go. |
 | `take(e: TermEvent): void` | Gives the tree an event that `gfxReadInput` answered. One that is not of a key, a mouse or the window's focus does nothing. |
+| `tick(now: f64): boolean` | Moves on what goes on by itself after a finger lifted. `UiApp` calls it for each frame. |
+| `touch(id: i32, px: f64, py: f64, action: i32, now: f64): void` | Follows a finger. Only one at a time is followed, the first that landed. |
 | `wheel(dx: f64, dy: f64): void` | Turns the wheel where the pointer was last, over what the last frame put there. |
 
 ### NodeStates
@@ -143,7 +158,7 @@ class NodeStates
 | Member | |
 | --- | --- |
 | `readonly focused: Signal<boolean>` | Whether the node has the focus. |
-| `readonly hovered: Signal<boolean>` | Whether the pointer is over the node or something in it, as of the last pointer event. |
+| `readonly hovered: Signal<boolean>` | Whether the pointer is over the node or something in it, as of the last pointer or wheel event. A node that moves under a still pointer changes nothing until the next. |
 | `readonly pressed: Signal<boolean>` | Whether the node or something in it took a press that has not ended. |
 
 ### UiEvent
@@ -160,9 +175,22 @@ class UiEvent
 | `action: i32` | An `ACTION_` constant of `nish/term`, or 0 for the wheel. |
 | `button: i32` | The `MOUSE_` button of `nish/term` that went down or came up. For a move it is `MOUSE_LEFT` while a node holds the pointer, and otherwise `MOUSE_NONE`. |
 | `code: i32` | The key's code: the code point for `KEY_CHAR`. |
+| `dragX: f64` | How far the finger moved to the right since the last event of a drag, in the pixels of `UiNode.x`. The first event of a drag has all of it since the press. 0 for other events. |
+| `dragY: f64` | How far the finger moved down since then. |
 | `key: i32` | The key's `KEY_` kind of `nish/term`, or 0 when the event is not a key. |
 | `modifiers: i32` | The `MOD_` bits of `nish/term` that were held. A native window gives none with a move. A wheel event leaves those of the event before it. |
 | `wheelX: f64` | How far the wheel moved to the right, in the pixels of `UiNode.x`. 0 for other events. |
 | `wheelY: f64` | How far the wheel moved down. |
 | `x: f64` | How far the pointer is from the left edge of the picture, in the pixels of `UiNode.x`. The picture is the window, unless `Ui.viewport` is smaller and `nish/ui/app` stretches it. A key or wheel event leaves where the last pointer event was. |
 | `y: f64` | How far the pointer is from the top edge of the picture. |
+| `pass(): void` | Gives the event to the next handler up as well, as if the node had none. Call it from the handler of an event the node has no use for. A key that is passed still does what the node's handler left undone: Tab moves the focus, and Enter clicks. |
+
+## Constants
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`TOUCH_SLOP: f64`
+
+How far a finger moves, in the pixels of `UiNode.x`, before the press becomes a drag.
+
+</scalar-card>

@@ -222,11 +222,13 @@ PR adding a construct is not finished without all of them:
    `tests/wordings/unreachable.txt` with a reason. A wording no case reaches is
    proved by nothing at all (`docs/wp19-stage0-retirement.md` §2B).
 8. A diagnostic code, if the construct can be refused: add the message's
-   fragment to `src/diagnostics/codes.ts` by hand with the next free number in its band.
-   A number is never moved or reused, and `node scripts/gen-diagnostic-codes.mjs
-   --check`, which `npm test` runs, fails on a duplicate or a malformed entry.
-   A message built entirely out of interpolations gets `NL0000`; giving it a
-   code means giving it words of its own.
+   fragment to `src/diagnostics/codes.ts` by hand with the number its plan
+   reserves, or else the next free number in its band that no plan reserves
+   (`node scripts/gen-diagnostic-codes.mjs` prints those). A number is never
+   moved or reused, and `node scripts/gen-diagnostic-codes.mjs --check`, which
+   `npm test` runs, fails on a duplicate, a malformed entry or a code two plans
+   reserve. A message built entirely out of interpolations gets `NL0000`; giving
+   it a code means giving it words of its own.
 
 A golden is only worth what a human can read in it: keep each case small and
 about one thing, and hand-check the IR before committing it rather than
@@ -581,55 +583,19 @@ npm run section-reads               # every row: hours, and it resumes after a s
 It runs each section alone under `strace` (Linux, `apt-get install -y strace`),
 so use a machine with the suite's whole toolchain, `git add` new fixtures first
 (a row names tracked files alone), and read its `skipped here` lines: a check
-that did not run left no reads. A section whose answer changes
+that did not run left no reads. A file a section only asked the real path of goes
+to the row's `resolves`, and an edit to it does not select the section. A section whose answer changes
 under the trace, or that cannot run on the recording machine, gets a row by
 hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
 marked `"traced": false`. The script's header is the table's format.
 
-### The time budget
-
-A pull request that makes the suite slower says so by raising a number. Two
-checks hold it to that, and neither needs an approval to change:
-
-- **A piece far past its row.** A section or link program has a row of
-  seconds: in `tests/shard-costs.json`, or in `OWN_ROWS` of
-  `tests/suite-budget.js` for a section over 10 s that is not dealt between
-  shards. One that takes more than 4 times its row *and* more than 90 s over it
-  fails. A piece with no row (a short section, or a program newer than the last
-  refit) is held to 90 s. A link program's time is its own, from the start of
-  its build to its last check, whatever ran beside it.
-- **The total.** `TOTAL` in `tests/suite/suite-budget.js` is what the rows added
-  up to when they were last measured, plus 5%. The `suiteBudget` section fails
-  when they add up to more.
-
-The first is enforced in CI alone, on the Linux x64 `test` shards and the
-`quick` job, because the rows are seconds of those runners. It never fails a
-run on your machine, a run with a one-word filter, a piece with a failed check
-of its own, or a piece that was skipped. Nor does it judge a link program that
-built nothing of its own: one that was replayed, or that ran only inside a
-program it shares with others. A slowdown in one of those shows when it next
-builds alone.
-
-When it fails:
-
-1. **Is it yours?** If your change does not touch the test, what it runs or the
-   compiler, compare the time with the same piece in a recent green run. A slow
-   runner moves every piece of its shard. Re-run the job, and say so if it
-   fails again.
-2. **Make the test cheaper.** Compile once and share the result, run fewer
-   sizes or iterations, use a smaller input that still reaches the branch, or
-   wait for an event instead of a time. Do not drop a check or a skip line to
-   get there.
-3. **Or raise the row in the same pull request**, to the number the failure
-   says to raise it to, and say in the body what the time buys. If that takes
-   the rows past `TOTAL`, raise `TOTAL` by the same amount. A new section or
-   program that takes over 90 s gets its first row this way.
-
-Lower a row when you make a test cheaper, so the next slowdown shows. A refit
-of the whole table is `scripts/shard-costs.mjs --write` over ten green runs
-([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)), with
-`--drop 'the bootstrap reaches a fixed point'` when one of them ran that check
-in a shard, which it refuses without. It sets `TOTAL` to the new sum plus 5%.
+A section that reads a file of `std/` its row does not cover fails the run in CI on Linux, as
+`section reads: <key> read std/…` ([how](../docs/wp10-ci.md#which-modules-of-std)). A row
+covers a module it names and whatever that module imports from `std/`, so a row by
+hand names the modules the section's programs import. Outside CI it is a `NOTE` and
+no failure: an editor, a second build or a `git status` that reads `std/` while the suite
+runs causes it as well. Run the section again without it before you add to the row.
+On any other system the rows are not checked, and the run ends with a `NOTE` that says so.
 
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
@@ -693,9 +659,11 @@ running `node tests/self/goldens.js --update`, never by hand, and run it after
 any merge of `main` that touched `src/` or `std/`: a module's dump can move
 when a module it imports changes, without a textual conflict.
 `npm run sync-main` (`scripts/sync-main.mjs`) is that whole sequence: it
-merges `origin/main`, drops the conflicted files under `tests/self/goldens/`,
-runs both `--update`s and stages the result for you to read, stopping on any
-conflict it cannot regenerate — the frozen store below among them.
+merges `origin/main`, drops the conflicted files a generator writes whole (the
+goldens here, `docs/reference/`, `docs/site/break/`, `demos/`), runs every
+generator of `CLAUDE.md`'s table whose inputs or outputs moved on either side,
+and stages the result for you to read, stopping on any conflict it cannot
+regenerate — the frozen store below among them.
 
 `tests/differential/goldens/` is the third: the JavaScript every whole program
 rewrites to, which the WP13 oracle compares against Node. It is the one golden
@@ -725,6 +693,51 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
+
+### The time budget
+
+A pull request that makes the suite slower says so by raising a number. Two
+checks hold it to that, and neither needs an approval to change:
+
+- **A piece far past its row.** A section or link program has a row of
+  seconds: in `tests/shard-costs.json`, or in `OWN_ROWS` of
+  `tests/suite-budget.js` for a section over 10 s that is not dealt between
+  shards. One that takes more than 4 times its row *and* more than 90 s over it
+  fails. A piece with no row (a short section, or a program newer than the last
+  refit) is held to 90 s. A link program's time is its own, from the start of
+  its build to its last check, whatever ran beside it.
+- **The total.** `TOTAL` in `tests/suite/suite-budget.js` is what the rows added
+  up to when they were last measured, plus 5%. The `suiteBudget` section fails
+  when they add up to more.
+
+The first is enforced in CI alone, on the Linux x64 `test` shards and the
+`quick` job, because the rows are seconds of those runners. It never fails a
+run on your machine, a run with a one-word filter, a piece with a failed check
+of its own, or a piece that was skipped. Nor does it judge a link program that
+built nothing of its own: one that was replayed, or that ran only inside a
+program it shares with others. A slowdown in one of those shows when it next
+builds alone.
+
+When it fails:
+
+1. **Is it yours?** If your change does not touch the test, what it runs or the
+   compiler, compare the time with the same piece in a recent green run. A slow
+   runner moves every piece of its shard. Re-run the job, and say so if it
+   fails again.
+2. **Make the test cheaper.** Compile once and share the result, run fewer
+   sizes or iterations, use a smaller input that still reaches the branch, or
+   wait for an event instead of a time. Do not drop a check or a skip line to
+   get there.
+3. **Or raise the row in the same pull request**, to the number the failure
+   says to raise it to, and say in the body what the time buys. If that takes
+   the rows past `TOTAL`, raise `TOTAL` by the same amount. A new section or
+   program that takes over 90 s gets its first row this way.
+
+Lower a row when you make a test cheaper, so the next slowdown shows. A refit
+of the whole table is `scripts/shard-costs.mjs --write` over ten green runs
+([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)), with
+`--drop 'the bootstrap reaches a fixed point'` when one of them ran that check
+in a shard, which it refuses without. It sets `TOTAL` to the new sum plus 5%.
 
 ## Fuzzing
 

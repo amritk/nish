@@ -9,6 +9,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { ALLOW_PANICS, listsAllowPanics, withAllowPanics } from "../allow-panics.js"
+import { defaultJobs, poolInOrder, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
 import * as releaseLock from "../../scripts/release-lock.mjs"
 import { hardeningProblems } from "../../scripts/check-hardening.mjs"
@@ -1728,6 +1729,44 @@ export const releaseChecksSections = async () => {
           "npm pack includes everything --link and `node --import` need (runtime.c, runtime-os.c, nish.h, nish.d.ts, nish.mjs, build.sh) plus std/, LICENSE, llms.txt, AI.md, INSTALL.md and the writing-nish skill with its linker",
           absent.length === 0,
           absent.join("\n")
+        )
+        // Three pages of the package, held to shipping here because this section packs:
+        // `wasmPages` and `gfx`, which run them, would read every module of std/ to ask.
+        check(
+          "gfx: npm pack ships runtime/page-gfx.mjs and runtime/page-gfx.d.ts",
+          files.includes("runtime/page-gfx.mjs") && files.includes("runtime/page-gfx.d.ts"),
+          files.join("\n")
+        )
+        check(
+          "page-frame: npm pack ships runtime/page-frame.mjs and runtime/page-frame.d.ts",
+          files.includes("runtime/page-frame.mjs") && files.includes("runtime/page-frame.d.ts"),
+          files.join("\n")
+        )
+        // nish/page/game, and what examples/game-starter/build.mjs reads from the installed package.
+        const gamePage = [
+          "runtime/page-game.mjs",
+          "runtime/page-game.d.ts",
+          "runtime/page-frame.mjs",
+          "runtime/page-parts.mjs",
+          "runtime/page-parts.d.ts",
+          "runtime/page-socket.mjs",
+          "runtime/page-socket.d.ts",
+          "runtime/page-datagram.mjs",
+          "runtime/page-datagram.d.ts",
+          "runtime/page-fetch.mjs",
+          "runtime/page-fetch.d.ts",
+          "runtime/page-device.mjs",
+          "runtime/page-device.d.ts",
+          "runtime/page-save.mjs",
+          "runtime/page-save.d.ts",
+          "runtime/page.mjs",
+          "runtime/runtime-wasm.c",
+          "scripts/build.sh",
+        ]
+        check(
+          "game-page: npm pack ships nish/page/game, its imports and what build.mjs links with",
+          gamePage.every((f) => files.includes(f)),
+          `missing: ${gamePage.filter((f) => !files.includes(f)).join(", ")}`
         )
         // A script that ships has to be able to load in the tarball it ships in: every
         // relative import it makes has to be a file the tarball also carries, and every bare
@@ -6791,7 +6830,7 @@ export const sandboxGrantsSections = () => {
   }
 }
 
-export const licencesSections = () => {
+export const licencesSections = async () => {
   // ---- Third-party code keeps its own licence -------------------------------------------
   // Some files are copied, ported or adapted from code written elsewhere: Zmij in
   // runtime/runtime-text.c, the Benchmarks Game's n-body and spectral-norm, and the Are We Fast
@@ -7183,7 +7222,8 @@ export const licencesSections = () => {
     // passes on exit 0, no FAIL line, at least one PASS line, and the `vector-done <nonce>`
     // line its main prints last, so a test that stopped early, or whose every clause was
     // skipped, cannot pass: as in vector's own run, nothing ran. Each `SKIP` line the test
-    // prints is a SKIP of its own. vector itself is not needed here.
+    // prints is a SKIP of its own. vector itself is not needed here. A test and its build
+    // write only under their own `build/spec/<name>/`, so several run at once.
     if (!only || "spec".includes(only)) {
       const specDir = path.join(root, "test", "spec")
       const tests = fs.existsSync(specDir)
@@ -7192,14 +7232,27 @@ export const licencesSections = () => {
             .filter((f) => f.endsWith(".ts"))
             .sort()
         : []
-      for (const file of tests) {
+      // What a test finds, kept and printed in file order: several run at once.
+      let running = 0
+      let most = 0
+      const runSpec = async (file) => {
+        const found = []
+        const expect = (...said) => found.push(() => check(...said))
+        const leave = (reason) => found.push(() => skip(reason))
+        running++
+        most = Math.max(most, running)
+        await specTest(file, expect, leave)
+        running--
+        return found
+      }
+      const specTest = async (file, expect, leave) => {
         const name = file.slice(0, -".ts".length)
         const rel = `test/spec/${file}`
         const contractRel = `contracts/${name}.json`
         const contractPath = path.join(root, contractRel)
         if (!fs.existsSync(contractPath)) {
-          check(`spec: ${rel} has its contract ${contractRel}`, false, "no such file")
-          continue
+          expect(`spec: ${rel} has its contract ${contractRel}`, false, "no such file")
+          return
         }
         const want = crypto.createHash("sha256").update(fs.readFileSync(contractPath)).digest("hex")
         const pins = fs
@@ -7208,63 +7261,63 @@ export const licencesSections = () => {
           .filter((l) => l.startsWith("// vector-contract-sha256:"))
           .map((l) => l.slice("// vector-contract-sha256:".length).trim())
         const fresh = pins.length === 1 && pins[0] === want
-        check(
+        expect(
           `spec: ${rel} was emitted from ${contractRel} as it is now`,
           fresh,
           `the test pins ${pins.length === 0 ? "no hash" : pins.join(", ")}; ${contractRel} hashes to ${want}`
         )
         if (!fresh) {
-          continue
+          return
         }
         let mod
         try {
           mod = JSON.parse(fs.readFileSync(contractPath, "utf8"))?.target?.module
         } catch (e) {
-          check(`spec: ${contractRel} parses`, false, String(e))
-          continue
+          expect(`spec: ${contractRel} parses`, false, String(e))
+          return
         }
         if (typeof mod !== "string" || !mod.startsWith("nish/")) {
-          check(
+          expect(
             `spec: ${contractRel} targets a nish/ module`,
             false,
             `target.module is ${JSON.stringify(mod)}`
           )
-          continue
+          return
         }
         const stdRel = `std/${mod.slice("nish/".length)}.ts`
         if (!fs.existsSync(path.join(root, stdRel))) {
-          skip(`spec: ${rel}: ${mod} has no ${stdRel} yet`)
-          continue
+          leave(`spec: ${rel}: ${mod} has no ${stdRel} yet`)
+          return
         }
         if (!HAS_CLANG) {
-          skip(`spec: ${rel}: ${stdRel} is there, but this environment has no clang to link the test`)
-          continue
+          leave(`spec: ${rel}: ${stdRel} is there, but this environment has no clang to link the test`)
+          return
         }
         const dir = path.join(buildDir, "spec", name)
         fs.rmSync(dir, { recursive: true, force: true })
         fs.mkdirSync(dir, { recursive: true })
         const exe = path.join(dir, name)
-        const b = spawnNish([path.join(specDir, file), "-o", dir + path.sep, "--link", exe], {
+        const args = [path.join(specDir, file), "-o", dir + path.sep, "--link", exe]
+        const b = await spawnAsync(NISH, withAllowPanics(NISH, args), {
           cwd: root,
           encoding: "utf8",
           timeout: 300_000,
           killSignal: "SIGKILL",
         })
         if (b.status !== 0) {
-          check(`spec: ${rel} builds`, false, shown(b))
-          continue
+          expect(`spec: ${rel} builds`, false, shown(b))
+          return
         }
         const nonce = crypto.randomBytes(8).toString("hex")
-        const r = spawnSync(exe, [nonce], {
+        const r = await spawnAsync(exe, [nonce], {
           cwd: root,
           encoding: "utf8",
           timeout: 300_000,
           killSignal: "SIGKILL",
-          maxBuffer: 64 * 1024 * 1024,
         })
         const lines = (r.stdout ?? "").split("\n")
         const ran = lines.some((l) => l.startsWith("PASS  "))
-        check(
+        expect(
           `spec: ${rel} passes against ${stdRel}`,
           r.status === 0 &&
             !lines.some((l) => l.startsWith("FAIL")) &&
@@ -7276,10 +7329,20 @@ export const licencesSections = () => {
         // `--slow`, does not fail the run; each is a SKIP here so the summary counts it.
         for (const l of lines) {
           if (l.startsWith("SKIP  ")) {
-            skip(`spec: ${rel}: ${l.slice("SKIP  ".length)}`)
+            leave(`spec: ${rel}: ${l.slice("SKIP  ".length)}`)
           }
         }
       }
+      await poolInOrder(tests, defaultJobs(), runSpec, (found) => {
+        for (const say of found) {
+          say()
+        }
+      })
+      check(
+        "spec: as many tests run at once as the machine has jobs for",
+        most === Math.min(defaultJobs(), tests.length),
+        `${most} at once, of ${defaultJobs()} jobs`
+      )
     }
 
     // ---- rfc-specs: every RFC std/ cites has a vector spec of its module, or a list line ----

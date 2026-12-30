@@ -1,10 +1,10 @@
 // `http1ServerChecked` and `http1ConnectionChecked` are the twins of the
 // `Http1Server` and `Http1Connection` constructors: a cap outside its range
-// is an `Err` with the message the constructor's connection would panic
-// with, and nothing panics. Each keeps a copy of the config it checked, so
+// is an `Err` with the message `whyRefused` answers on the constructor's
+// connection, and nothing panics. Each keeps a copy of the config it checked, so
 // a cap set bad afterwards reaches none of its connections. A pool made by
-// `new Http1Server` with a bad cap answers `tryConnection` with null where
-// `connection` would panic. No socket is opened: the pool never reads its
+// `new Http1Server` with a bad cap answers `tryConnection` with null, and
+// `connection` with one that names the cap. No socket is opened: the pool never reads its
 // listener until `accept`.
 import { Http1Config, Http1Server, http1ConnectionChecked, http1ServerChecked } from "nish/net/http1-server"
 import { Suite } from "nish/testing"
@@ -74,5 +74,10 @@ export const main = (): i32 => {
   t.ok("a cap set bad after the check reaches no connection", made.ok && made.value.tryConnection(1) !== null)
   const unchecked = new Http1Server(linger, -1, 4)
   t.ok("an unchecked pool with a bad cap gives no connection", unchecked.tryConnection(0) === null)
+  t.eqStr(
+    "its connection names the cap",
+    unchecked.connection(0).whyRefused(),
+    "Http1Config.lingerTimeout: 0 is outside 1 to 1073741824"
+  )
   return t.done()
 }

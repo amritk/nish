@@ -68,6 +68,7 @@ import {
   valueCaptureWriteMessage,
 } from "../features/parallel/parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
+import { checkNestedLoan } from "./c-layout"
 import {
   checkBuiltinCall,
   checkBuiltinFunction,
@@ -1890,9 +1891,10 @@ const isArithmeticOperator = (op: string): boolean =>
 /**
  * Whether this node is arithmetic on number literals alone (`0.1 + 0.2`,
  * `-(1 + 2) / 4`): no operand gives it a type, so a float binding's is the
- * only one it can take.
+ * only one it can take. It instantiates nothing, so an operand that is one can be
+ * checked after its sibling without moving what the program emits.
  */
-const literalArithmetic = (node: Node): boolean => {
+export const literalArithmetic = (node: Node): boolean => {
   if (node.kind === NodeKind.Paren) {
     return literalArithmetic(node.children[0])
   }
@@ -4953,6 +4955,8 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
         arg,
         `Argument ${i + 1} of \`${sig.name}\`: expected ${wantName}, got ${ctx.table.typeName(got)}`
       )
+    } else if (foreign && got !== T_ERROR) {
+      checkNestedLoan(ctx, arg, got)
     }
     i = i + 1
   }

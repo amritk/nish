@@ -1,7 +1,7 @@
-PASS  1025 requests of one hash, one run
-PASS  1024 keys of one hash are each found: none is bound twice
+PASS  33 requests of one hash, one run
+PASS  32 keys of one hash are each found: none is bound twice
 PASS  the last key's two requests share its rows
-PASS  1102 requests, one execution
+PASS  42 requests, one execution
 PASS  a key in the table is found, one past it is bound again
 PASS  the key bound again is the last element
 PASS  each copy routes by its own ordinal, to its own request
@@ -11,7 +11,7 @@ PASS  and the next take answers a run
 PASS  the 2048 colliding keys share one hash
 PASS  a key of another high half does not
 PASS  4096 requests of one hash, one execution
-PASS  each key once, then the 1024 past the probe bound again
+PASS  each key once, then the 2016 past the probe bound again
 PASS  no request gets another key's row, a miss or a failure
 PASS  each of the 4096 gets its own key's one row, then its end
 PASS  and the next take finds nothing waiting
@@ -29,4 +29,5 @@ PASS  and routes
 PASS  two dense ranges 131072 apart: each key bound once
 PASS  and nothing waits
 PASS  eight pairs at seeded offsets: each key bound once in every one
-postgres batch scale: 31 passed, 0 failed, 0 skipped
+PASS  60000 keys in one take, 5536 asked again: each bound once
+postgres batch scale: 32 passed, 0 failed, 0 skipped

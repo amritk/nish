@@ -46,6 +46,7 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkProfile,
   linkReported,
@@ -322,6 +323,7 @@ export const poolLinkSelectedSections = async () => {
     return replays.get(name)
   }
   const mayShare = linkSelected.filter((name) => SHARE.has(name))
+  leaveSection()
   await pool(mayShare, LINK_JOBS, replayOf)
   const groups = SHARE.size === 0 ? {} : readGroups()
   const rules = openLinkGroups()
@@ -2790,6 +2792,52 @@ export const stdJsonTokenizerSections = () => {
       )
     } else {
       skip("skipped: link/std_url: no clang, so fuzz.ts is not built natively")
+    }
+  }
+}
+
+/**
+ * A section of its own, so that its row in tests/section-reads.json names the
+ * files of tests/json-schema-ajv/ and a change to those alone runs it.
+ */
+export const ajvAnswersSections = () => {
+  if (!picks("ajvAnswers")) {
+    return
+  }
+  // `link/std_json_schema_ajv` reads what ajv answered once, by hand, over
+  // packed schemas and documents. The answers name the packs they are of, so a
+  // changed pack fails here until ajv has been asked again.
+  if (!only || "std_json_schema_ajv".includes(only)) {
+    const checkAnswers = (dir) =>
+      spawnSync(process.execPath, [path.join(dir, "pack.js"), "--check"], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const committed = path.join(root, "tests", "json-schema-ajv")
+    const current = checkAnswers(committed)
+    check(
+      "link/std_json_schema_ajv: ajv's committed answers are of the packs beside them",
+      current.status === 0,
+      shown(current)
+    )
+    const copy = path.join(buildDir, "json-schema-ajv")
+    for (const [name, from, to] of [
+      ["documents-openapi.txt", '"title":"', '"title":"A '],
+      ["metaschemas-asyncapi.txt", '"minLength":1', '"minLength":2'],
+      ["cases.txt", "\tinvalid", "\tvalid"],
+    ]) {
+      fs.rmSync(copy, { recursive: true, force: true })
+      fs.cpSync(committed, copy, { recursive: true })
+      const file = path.join(copy, name)
+      const text = fs.readFileSync(file, "utf8")
+      fs.writeFileSync(file, text.replace(from, to))
+      const changed = checkAnswers(copy)
+      check(
+        `link/std_json_schema_ajv: a change to ${name} fails the check of the answers, by name`,
+        text.includes(from) && changed.status === 1 && changed.stderr.includes(name),
+        shown(changed)
+      )
     }
   }
 }
@@ -5375,7 +5423,7 @@ export const main = (): i32 => {
       // hold a `CPtr`, and no function bound before it gained one.
       const INTEROP_PINS = {
         "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 32, typed: 24, untypedPositions: 10, atCost: 29 },
+        "tests/c-import/survey.h": { bound: 32, typed: 26, untypedPositions: 8, atCost: 29 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5566,6 +5614,189 @@ int main(void) { return run(); }
         "c-import: a struct a C function takes or returns by value crosses with its fields, through the header's functions and an inline one's companion",
         byValueRun.status === 0 && byValueRun.stdout === "7 2.5 7 19\n1.5 -0.25 8 5 9 200\n",
         shown(byValueRun)
+      )
+
+      // Links `source`, which the c-import run `first` wrote and a check
+      // extended, with the C file `cFile`, and runs it. Answers the last step that ran.
+      const runImported = (first, source, cFile) => {
+        const ll = source.replace(/\.ts$/, ".ll")
+        const exe = source.replace(/\.ts$/, "")
+        const runtime = path.join(root, "runtime", "runtime.c")
+        const build = [path.join(root, "scripts", "build.sh"), ll, runtime, cFile, "-o", exe]
+        let last = first
+        for (const step of [
+          () => spawnNish([source, "-o", ll], { encoding: "utf8" }),
+          () => spawnSync("bash", build, { encoding: "utf8" }),
+          () => spawnSync(exe, [], { encoding: "utf8" }),
+        ]) {
+          if (last.status !== 0) {
+            break
+          }
+          last = step()
+        }
+        return last
+      }
+
+      // WP99 S6: `tests/c-import/layouts.h` for this host, linked with C that
+      // writes and reads the same objects. Bitfields, a union, the members of an
+      // anonymous one and a nameless struct each cross both ways.
+      const layoutsModule = path.join(cImportDir, "layouts.ts")
+      const layouts = cImport(["layouts.h", "-o", layoutsModule])
+      const layoutsText = layouts.status === 0 ? fs.readFileSync(layoutsModule, "utf8") : ""
+      fs.writeFileSync(
+        layoutsModule,
+        `${layoutsText}
+declare function fill(b: bits, p: packed_bits, a: anonymous, n: nameless): void
+declare function agree(b: bits, p: packed_bits, a: anonymous, n: nameless): i32
+export const run = (): i32 => {
+  const b = new bits()
+  const p = new packed_bits()
+  const a = new anonymous()
+  const n = new nameless()
+  fill(b, p, a, n)
+  console.log(\`\${b.ready} \${b.level} \${b.wide} \${b.on} \${b.raw}\`)
+  console.log(\`\${p.tag} \${p.a} \${p.b} \${p.s}\`)
+  console.log(\`\${a.kind} \${a.whole} \${a.low} \${a.high} \${a.x} \${a.y} \${a.last}\`)
+  console.log(\`\${n.start.line} \${n.start.column} \${n.data.f}\`)
+  b.level = 5
+  p.b = 77
+  a.high = -2
+  n.data.i = 9
+  console.log(\`\${agree(b, p, a, n)}\`)
+  const flipped = bits_flip(b)
+  console.log(\`\${flipped.ready} \${flipped.level} \${flipped.wide} \${flipped.on} \${flipped.raw}\`)
+  const v = new value()
+  v.d = 1.25
+  console.log(\`\${value_twice(v).d}\`)
+  return 0
+}
+`
+      )
+      const layoutsC = path.join(cImportDir, "layouts-lib.c")
+      fs.writeFileSync(
+        layoutsC,
+        `#include ${JSON.stringify(path.join(fixtures, "layouts.h"))}
+void fill(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  b->ready = 1; b->level = -33; b->wide = 0xFEDCBA9876; b->on = 1; b->raw = 200;
+  p->tag = 9; p->a = 21; p->b = 8000; p->s = -300;
+  a->kind = 1; a->low = 513; a->high = 2; a->x = -7; a->y = 8; a->last = 99;
+  n->start.line = 12; n->start.column = 34; n->data.f = 0.5f;
+}
+int agree(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  return b->ready == 1 && b->level == 5 && b->wide == 0xFEDCBA9876 && b->on && b->raw == 200 &&
+         p->tag == 9 && p->a == 21 && p->b == 77 && p->s == -300 &&
+         a->kind == 1 && a->low == 513 && a->high == -2 && a->x == -7 && a->last == 99 &&
+         n->start.column == 34 && n->data.i == 9;
+}
+struct bits bits_flip(struct bits b) { b.ready = !b.ready; b.level = -b.level; b.wide++; b.on = !b.on; return b; }
+union value value_twice(union value v) { v.d *= 2; return v; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const layoutsRun = runImported(layouts, layoutsModule, layoutsC)
+      check(
+        "c-import: bitfields, a packed struct, a union and anonymous and nameless members cross to C and back with their values",
+        layoutsRun.status === 0 &&
+          layoutsRun.stdout ===
+            "1 -33 1094624909430 1 200\n9 21 8000 -300\n1 131585 513 2 -7 8 99\n12 34 0.5\n1\n0 -5 1094624909431 0 200\n2.5\n",
+        shown(layoutsRun)
+      )
+
+      // WP99 S6: `tests/c-import/tagged.h` for this host. C sets a tag and
+      // writes the member it means, and Nish reads that member; Nish writes a
+      // member, which sets the tag C reads.
+      const taggedModule = path.join(cImportDir, "tagged.ts")
+      const taggedImport = cImport(["tagged.h", "-o", taggedModule])
+      fs.appendFileSync(
+        taggedModule,
+        `
+const shownMember = (e: tagged_event): string => {
+  const d = e.data
+  switch (d.type) {
+    case tagged_event_data_tag.TAGGED_KEY:
+      return \`key \${d.key.code} \${d.key.at}\`
+    case tagged_event_data_tag.TAGGED_KEY_AGAIN:
+      return \`again \${d.key.code}\`
+    case tagged_event_data_tag.TAGGED_NEG:
+      return \`neg \${d.neg === 1.5}\`
+    case tagged_event_data_tag.TAGGED_TXT:
+      return \`txt \${d.txt}\`
+    case tagged_event_data_tag.TAGGED_PTR:
+      return \`ptr \${d.name.value === null}\`
+    case tagged_event_data_tag.TAGGED_BUF:
+      return \`buf \${d.buf.value[0]}\`
+  }
+}
+declare function fill(e: tagged_event, which: i32): void
+declare function fill_anonymous(a: tagged_anonymous): void
+const put = (h: tagged_holds_named, v: tagged_holds_named_TAGGED_KEY | tagged_holds_named_TAGGED_BUF): void => {
+  h.u = v
+}
+export const run = (): i32 => {
+  const e: tagged_event = new tagged_event()
+  const tags: i32[] = [3, 10, -2, 700, 8, 9]
+  for (const tag of tags) {
+    fill(e, tag)
+    console.log(\`\${shownMember(e)} \${e.after}\`)
+  }
+  const a: tagged_anonymous = new tagged_anonymous()
+  fill_anonymous(a)
+  const u: tagged_anonymous_TAGGED_KEY | tagged_anonymous_TAGGED_TXT | tagged_anonymous_TAGGED_SELF = a.by_kind_
+  if (u.kind === tagged_anonymous_by_kind__tag.TAGGED_TXT) {
+    console.log(\`\${u.real === 0.25} \${a.by_kind}\`)
+  }
+  const h: tagged_holds_named = new tagged_holds_named()
+  const half: f64 = 2.5
+  const v: tagged_holds_named_TAGGED_BUF = { which: tagged_holds_named_u_tag.TAGGED_BUF, d: half }
+  put(h, v)
+  console.log(\`\${h.which} \${tagged_take(h)}\`)
+  return 0
+}
+`
+      )
+      const taggedC = path.join(cImportDir, "tagged-lib.c")
+      fs.writeFileSync(
+        taggedC,
+        `#include ${JSON.stringify(path.join(fixtures, "tagged.h"))}
+void fill(struct tagged_event *e, int which) {
+  e->type = which;
+  e->after = which + 1;
+  switch (which) {
+  case TAGGED_KEY: case TAGGED_KEY_AGAIN: e->data.key.code = 41; e->data.key.at = 200; break;
+  case TAGGED_NEG: e->data.neg = 1.5; break;
+  case TAGGED_TXT: e->data.txt = 1LL << 40; break;
+  case TAGGED_PTR: e->data.name = "x"; break;
+  case TAGGED_BUF: e->data.buf[0] = 65; break;
+  }
+}
+void fill_anonymous(struct tagged_anonymous *a) { a->kind = TAGGED_TXT; a->real = 0.25f; a->by_kind = 6; }
+int tagged_take(struct tagged_holds_named v) { return v.which == TAGGED_BUF ? (int)(v.u.d * 10) : -1; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const taggedRun = runImported(taggedImport, taggedModule, taggedC)
+      check(
+        "c-import: each member of a tagged union C fills reads by its tag, and one Nish writes sets the tag C reads",
+        taggedRun.status === 0 &&
+          taggedRun.stdout ===
+            "key 41 200 4\nagain 41 11\nneg true -1\ntxt 1099511627776 701\nptr false 9\nbuf 65 10\ntrue 6\n9 25\n",
+        shown(taggedRun)
+      )
+      // c-import counts the annotations in clang's JSON dump and reads their
+      // words from its text dump, so the two must list the same ones.
+      const annotations = (form) => {
+        const args = ["-fsyntax-only", "-Xclang", form, path.join(fixtures, "tagged.h")]
+        const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26 })
+        return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|^[ |`-]*AnnotateAttr 0x/m).length - 1
+      }
+      const inJson = annotations("-ast-dump=json")
+      const inText = annotations("-ast-dump")
+      check(
+        "c-import: clang's JSON and text dumps of tagged.h list the same number of annotations",
+        inJson > 0 && inJson === inText,
+        `json ${inJson}, text ${inText}`
       )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")
@@ -6582,15 +6813,10 @@ export const main = (): i32 => {
         )
         fs.chmodSync(cc, 0o755)
         const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
-        const args = [
-          `${header}.h`,
-          "--overrides",
-          `${header}.overrides.json`,
-          "-D",
-          "WRAP_SCALE=3",
-          "-o",
-          spoiledTs,
-        ]
+        const overrides = fs.existsSync(path.join(fixtures, `${header}.overrides.json`))
+          ? ["--overrides", `${header}.overrides.json`]
+          : []
+        const args = [`${header}.h`, ...overrides, "-D", "WRAP_SCALE=3", "-o", spoiledTs]
         const run = cImport(args, { CC: cc })
         check(
           `c-import: a clang that spoils ${name} is refused with "${message}"`,
@@ -6600,7 +6826,7 @@ export const main = (): i32 => {
       }
       const textDump = '*" -ast-dump "*'
       // Each edits the first mark clang wrote, so no other line is at fault.
-      const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+      const badMark = (edit, attr = "OwnershipAttr") => `clang "$@" | sed -E '0,/${attr}/{/${attr}/${edit}}'`
       const unreadMarks = "cannot read the ownership attributes"
       spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
       spoiled(
@@ -6613,6 +6839,10 @@ export const main = (): i32 => {
       spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
       spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
       spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
+      const unreadNotes = "cannot read the annotations clang lists for"
+      spoiled("an annotation count", textDump, badMark("d", "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation line", textDump, badMark('s/"$/x/', "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation quote", textDump, badMark('s/> "/> /', "AnnotateAttr"), "tagged", unreadNotes)
       spoiled(
         "the wrappers",
         '*" -emit-llvm "*',
@@ -6628,6 +6858,28 @@ export const main = (): i32 => {
         "wrappers",
         'clang refuses the signatures in "macros"'
       )
+
+      // A clang that will not list layouts costs the classes that need them, not the import.
+      const unlisted = (name, spoil, kept) => {
+        const cc = path.join(cImportDir, `clang-${name}`)
+        fs.writeFileSync(
+          cc,
+          `#!/bin/bash\ncase " $* " in\n  *" -fdump-record-layouts "*) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`
+        )
+        fs.chmodSync(cc, 0o755)
+        const unlistedTs = path.join(cImportDir, `unlisted-${name}.ts`)
+        const run = cImport(["layouts.h", "-o", unlistedTs], { CC: cc })
+        const text = run.status === 0 ? fs.readFileSync(unlistedTs, "utf8") : ""
+        check(
+          `c-import: ${name} leaves out the classes whose layout it does not know`,
+          text.includes("struct bits: a layout clang did not list\n") &&
+            !text.includes("declare class bits ") &&
+            text.includes("declare class clash_tag {\n") === kept,
+          shown(run)
+        )
+      }
+      unlisted("a clang that fails to dump layouts", "exit 1", true)
+      unlisted("a clang that dumps no layout", "exit 0", false)
 
       // The zlib case's module and companion are what its Regenerate line
       // writes. zlib.h is read for x86_64, so only that host has its headers.

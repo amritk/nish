@@ -9,8 +9,10 @@
 // whose edge cases aim at Poly1305's limb arithmetic and final addition, and
 // at partial tag checks, and the ChaCha20-IETF cases of its
 // chacha20_counter_test.json, which run the counter to its last value and past
-// it. Last, tests/cases/ct_asm_chacha20poly1305's copies of the
-// Poly1305 cores are held to the module: they must compute the same tags.
+// it. Last, tests/cases/ct_asm_chacha20poly1305's copies of the Poly1305 cores
+// are held to the module: they must compute the same tags. The 64-bit limbs
+// and the 26-bit ones both run here, whichever the module took: natively it is
+// the first, and in the `--profile wasi` build the second.
 //
 // The suite is a function rather than `main` so that `crypto_chacha20poly1305_f64` can run
 // the same checks with `--number-mode f64`.
@@ -35,8 +37,12 @@ import {
 import {
   ctChacha20Poly1305TagMatch,
   ctPoly1305Block,
+  ctPoly1305Blocks26,
+  ctPoly1305Blocks64,
   ctPoly1305Clamp,
+  ctPoly1305Clamp64,
   ctPoly1305Finish,
+  ctPoly1305Finish64,
 } from "../../cases/ct_asm_chacha20poly1305";
 import { fromHex, toHex } from "./hex";
 import {
@@ -112,26 +118,29 @@ const counting = (n: i32, start: i32): u8[] => {
 };
 
 /**
- * Poly1305 on the fixture's copies of the module's cores, padding a short last
- * block as RFC 8439 §2.5.1 does (a 0x01 byte, then zeros, and no 2^128 bit).
+ * The short last block of `msg` from `at`, padded as RFC 8439 §2.5.1 does: a
+ * 0x01 byte, then zeros. Its caller adds no 2^128 bit.
  */
+const lastBlock = (msg: u8[], at: i32): u8[] => {
+  const last: u8[] = new Array<u8>(16);
+  const left: i32 = toI32(msg.length) - at;
+  for (let i: i32 = 0; i < left && i < 16; i++) {
+    last[i] = msg[at + i];
+  }
+  last[left] = toU8(1);
+  return last;
+};
+
+/** Poly1305 on the fixture's copies of the module's 26-bit cores. */
 const fixtureTag = (key: u8[], msg: u8[]): string => {
   const h: u64[] = new Array<u64>(5);
   const r: u64[] = new Array<u64>(5);
   ctPoly1305Clamp(key, r);
   const len: i32 = toI32(msg.length);
-  let at: i32 = 0;
-  while (len - at >= 16) {
-    ctPoly1305Block(h, r, msg, at, toU64(0x1000000));
-    at = at + 16;
-  }
-  if (at < len) {
-    const last: u8[] = new Array<u8>(16);
-    for (let i: i32 = 0; at + i < len && i < 16; i++) {
-      last[i] = msg[at + i];
-    }
-    last[len - at] = toU8(1);
-    ctPoly1305Block(h, r, last, 0, toU64(0));
+  const end: i32 = len - (len % 16);
+  ctPoly1305Blocks26(h, r, msg, end);
+  if (end < len) {
+    ctPoly1305Block(h, r, lastBlock(msg, end), 0, toU64(0));
   }
   const tag: u8[] = new Array<u8>(16);
   ctPoly1305Finish(h, key, tag);
@@ -139,14 +148,64 @@ const fixtureTag = (key: u8[], msg: u8[]): string => {
 };
 
 /**
- * One RFC 8439 A.3 vector, twice: through the module's `poly1305` and through
- * the ct_asm fixture's copies of its cores, which must agree with it.
+ * The same on the copies of the 64-bit-limb functions, which the module takes
+ * only where the wide multiply is native: here they run wherever the suite
+ * does, on the software `mulHigh` where there is no other.
+ */
+const fixtureTag64 = (key: u8[], msg: u8[]): string => {
+  const h: u64[] = new Array<u64>(5);
+  const r: u64[] = new Array<u64>(5);
+  ctPoly1305Clamp64(key, r);
+  const len: i32 = toI32(msg.length);
+  const end: i32 = len - (len % 16);
+  ctPoly1305Blocks64(h, r, msg, end, toU64(1));
+  if (end < len) {
+    ctPoly1305Blocks64(h, r, lastBlock(msg, end), 16, toU64(0));
+  }
+  const tag: u8[] = new Array<u8>(16);
+  ctPoly1305Finish64(h, key, tag);
+  return toHex(tag);
+};
+
+/**
+ * One Poly1305 vector, three times: through the module's `poly1305`, and
+ * through the ct_asm fixture's copies of the 26-bit and the 64-bit limbs, which
+ * must both agree with it.
  */
 const tagBoth = (t: Suite, name: string, keyHex: string, msgHex: string, want: string): void => {
   const key: u8[] = fromHex(keyHex);
   const msg: u8[] = fromHex(msgHex);
   t.eqStr(name, toHex(poly1305(key, msg)), want);
   t.eqStr(`${name}, on the ct_asm fixture's copies`, fixtureTag(key, msg), want);
+  t.eqStr(`${name}, on the fixture's 64-bit limbs`, fixtureTag64(key, msg), want);
+};
+
+/**
+ * How many messages of 0 to 80 bytes the two representations tag differently,
+ * under a key of all ones and a counting one, over all-ones bytes, which carry
+ * out of every word, and counting ones.
+ */
+const limbMismatches = (): i32 => {
+  const ones: u8[] = [];
+  for (let i: i32 = 0; i < 80; i++) {
+    ones.push(toU8(0xff));
+  }
+  const mixed: u8[] = counting(80, 7);
+  let bad: i32 = 0;
+  for (const key of [ones.slice(0, 32), counting(32, 1)]) {
+    for (const bytes of [ones, mixed]) {
+      const msg: u8[] = [];
+      for (let len: i32 = 0; len <= 80; len++) {
+        if (len > 0) {
+          msg.push(bytes[len - 1]);
+        }
+        if (fixtureTag(key, msg) !== fixtureTag64(key, msg)) {
+          bad = bad + 1;
+        }
+      }
+    }
+  }
+  return bad;
 };
 
 /** The fixture's tag compare as a word: all ones for a match, zero otherwise. */
@@ -296,10 +355,14 @@ export const runSuite = (): i32 => {
   );
 
   // --- RFC 8439 §2.5.2 and §2.6.2: Poly1305 and its key ----------------------
-  const polyKey252: u8[] = fromHex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b");
-  const forum: u8[] = fromHex("43727970746f6772617068696320466f72756d2052657365617263682047726f" +
-    "7570");
-  t.eqStr("§2.5.2 Poly1305", toHex(poly1305(polyKey252, forum)), "a8061dc1305136c6c22b8baf0c0127a9");
+  tagBoth(
+    t,
+    "§2.5.2 Poly1305",
+    "85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b",
+    "43727970746f6772617068696320466f72756d2052657365617263682047726f" +
+    "7570",
+    "a8061dc1305136c6c22b8baf0c0127a9"
+  );
   t.eqStr(
     "§2.6.2 Poly1305 key generation",
     toHex(poly1305KeyGen(fromHex(AEAD_KEY), fromHex("000000000001020304050607"))),
@@ -313,6 +376,15 @@ export const runSuite = (): i32 => {
   const aeadSealed: string = AEAD_SEALED;
   t.eqStr("§2.8.2 seal: the ciphertext and then the tag", toHex(chacha20Poly1305Seal(aeadKey, aeadNonce, aeadAad, sunscreen)), aeadSealed);
   t.eqStr("§2.8.2 open", toHex(chacha20Poly1305Open(aeadKey, aeadNonce, aeadAad, fromHex(aeadSealed))), toHex(sunscreen));
+  // What §2.8 authenticates: the AAD and the ciphertext, each zero-padded to a
+  // whole block (4 and 14 bytes), then the two lengths, 12 and 114.
+  tagBoth(
+    t,
+    "§2.8.2 the tag's own input",
+    toHex(poly1305KeyGen(aeadKey, aeadNonce)),
+    `${AEAD_AAD}00000000${aeadSealed.substring(0, 228)}00000000000000000000000000000c000000000000007200000000000000`,
+    aeadSealed.substring(228, 260)
+  );
 
   // --- RFC 8439 A.1: the block function --------------------------------------
   t.eqStr(
@@ -484,6 +556,61 @@ export const runSuite = (): i32 => {
     "13000000000000000000000000000000"
   );
 
+  // --- Poly1305 at the 64-bit words' carries ------------------------------------
+  // Each but the fourth fails for a wrong carry (lost, doubled, or counted when
+  // the two words are equal) that every RFC 8439 vector here lets through. The
+  // fourth, 2^130 - 1, is the largest value of 130 bits. The tags are those of
+  // the Python cryptography package 50.0.1 (OpenSSL).
+  tagBoth(
+    t,
+    "word carries: a carry out of a full middle word is one, not two",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000",
+    "feffffffffffffff0000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the fold's carry runs through a full middle word",
+    "0500000000000000000000000000000000000000000000000000000000000000",
+    "00000000000000000000000000000000faffffffffffffffffffffffffffffff" +
+    "00000000000000000000000000000000",
+    "4b000000000000000000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the low word is 0 and the high word all ones, below 2^130 - 5",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000ffffffffffffffff00000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "0000000000000000ffffffffffffffff"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 2^130 - 1",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff00000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "04000000000000000000000000000000"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 3 * 2^128 - 1",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff00000000000000000000000000000000",
+    "ffffffffffffffffffffffffffffffff"
+  );
+  tagBoth(
+    t,
+    "word carries: the polynomial part is exactly 3 * 2^128",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000" +
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000"
+  );
+
+  // --- The two representations against each other ------------------------------
+  t.eqI32("the 26-bit and the 64-bit limbs differ on none of 324 messages", limbMismatches(), toI32(0));
+
   // --- RFC 8439 A.4: Poly1305 key generation -----------------------------------
   t.eqStr("A.4 test vector #1", toHex(poly1305KeyGen(fromHex("0000000000000000000000000000000000000000000000000000000000000000"), fromHex("000000000000000000000000"))), "76b8e0ada0f13d90405d6ae55386bd28bdd219b8a08ded1aa836efcc8b770dc7");
   t.eqStr("A.4 test vector #2", toHex(poly1305KeyGen(fromHex("0000000000000000000000000000000000000000000000000000000000000001"), fromHex("000000000000000000000002"))), "ecfa254f845f647473d3cb140da9e87606cb33066c447b87bc2666dde3fbb739");
@@ -568,7 +695,7 @@ export const runSuite = (): i32 => {
   t.eqStr("chacha20 with an 8-byte nonce answers null", toHex(chacha20(zeros(32), 0, zeros(8), sunscreen)), "null");
   t.eqStr("chacha20Block with a 31-byte key answers null", toHex(chacha20Block(zeros(31), 0, zeros(12))), "null");
   t.eqStr("chacha20Block with a 13-byte nonce answers null", toHex(chacha20Block(zeros(32), 0, zeros(13))), "null");
-  t.eqStr("poly1305 with a 16-byte key answers null", toHex(poly1305(zeros(16), forum)), "null");
+  t.eqStr("poly1305 with a 16-byte key answers null", toHex(poly1305(zeros(16), aeadAad)), "null");
   t.eqStr("poly1305KeyGen with a 31-byte key answers null", toHex(poly1305KeyGen(zeros(31), zeros(12))), "null");
   t.eqStr("poly1305KeyGen with an 11-byte nonce answers null", toHex(poly1305KeyGen(zeros(32), zeros(11))), "null");
   t.eqStr("a header mask with a 31-byte key answers null", toHex(chacha20HeaderMask(zeros(31), quicSample)), "null");

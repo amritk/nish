@@ -116,7 +116,11 @@ export class FlushRig {
   /** Takes what is ready into `held`: a turn's, or what an answer let the server read next. */
   collect(): void {
     while (this.h.ready()) {
-      this.held.push(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.held.push(r)
     }
   }
 

@@ -102,6 +102,74 @@ export const guideJsonLinesSections = () => {
     }
   }
 
+  // --- WP69: the JSON Schema page's programs print what the page shows ---
+  // As above, the guide checker only compiles them. Every program of the page is
+  // built and run here but the one that fetches its schema over the network. What
+  // the page shows is read from the page: a comment is a line of output, `// true: why`
+  // being the output `true`, and so is the literal a `console.log("…")` prints. What a
+  // failing program would log, `compiled.error` or a line just before `return 1`, is not.
+  if (!only || "guide_json_schema".includes(only) || "guide-json-schema".includes(only)) {
+    const rel = "docs/guide/using-nish/json-schema.md"
+    const text = fs.readFileSync(path.join(root, rel), "utf8")
+    const programs = [...text.matchAll(/^<!-- nish:ok((?: --?[\w-]+)*) -->\n```ts\n([\s\S]*?)```/gm)]
+      .map((m) => ({
+        flags: m[1].trim().split(/\s+/).filter(Boolean),
+        source: m[2],
+        line: text.slice(0, m.index).split("\n").length + 1,
+      }))
+      .filter((p) => !p.source.includes('"nish/json-schema-http"'))
+    const shownBy = (source) =>
+      source.split("\n").flatMap((line, i, lines) => {
+        if (line.includes("console.log(compiled.error);") || lines[i + 1]?.trim() === "return 1;") {
+          return []
+        }
+        const said =
+          /(?:^\s*|; )\/\/ (.*)$/.exec(line)?.[1] ?? /^\s*console\.log\("([^"\\]*)"\);$/.exec(line)?.[1]
+        return said === undefined ? [] : [said.replace(/^(true|false): .*$/, "$1")]
+      })
+    // A fence the pattern above no longer matches would otherwise go unrun.
+    const PROGRAMS = 6
+    check(
+      `guide_json_schema: ${rel} has at least ${PROGRAMS} programs that need no network`,
+      programs.length >= PROGRAMS,
+      `${programs.length} found`
+    )
+    if (!HAS_CLANG) {
+      skip("guide_json_schema: needs clang to link the guide's programs")
+    } else {
+      const dir = path.join(buildDir, "guide_json_schema")
+      fs.rmSync(dir, { recursive: true, force: true })
+      // The files the page's file loader names: a schema, and one it refers to.
+      fs.mkdirSync(path.join(dir, "schemas"), { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, "schemas", "order.yaml"),
+        "type: object\nproperties:\n  address:\n    $ref: address.yaml\n"
+      )
+      fs.writeFileSync(path.join(dir, "schemas", "address.yaml"), "type: string\nminLength: 1\n")
+      for (const { flags, source, line } of programs) {
+        const src = path.join(dir, `line_${line}.ts`)
+        const exe = path.join(dir, `line_${line}`)
+        fs.writeFileSync(src, source)
+        const built = spawnNish([src, ...flags, "-o", `${exe}.out${path.sep}`, "--link", exe], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 300000,
+        })
+        const ran =
+          built.status === 0 ? spawnSync(exe, [], { cwd: dir, encoding: "utf8", ...NATIVE_RUN_LIMIT }) : built
+        const want = shownBy(source)
+        check(
+          `guide_json_schema: ${rel}:${line} builds and prints what the page shows`,
+          built.status === 0 &&
+            ran.status === 0 &&
+            want.length > 0 &&
+            ran.stdout === want.map((said) => `${said}\n`).join(""),
+          `the page shows:\n${want.join("\n")}\n${shown(ran)}`
+        )
+      }
+    }
+  }
+
   // --- WP61 S3: the guide's error-code table is std/json-typed.ts's exports ---
   // docs/guide/using-nish/typed-json.md has one numbered table of every
   // JSON_DECODE_* code. A code added, removed or renumbered in the module

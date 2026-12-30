@@ -10,10 +10,11 @@ import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { seedForOracle, withoutSeed } from "../self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
-import { extraArgs as corpusArgs } from "../self/corpus.js"
+import { extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit, uncovered } from "./std-reads.js"
 import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
@@ -43,10 +44,8 @@ export const SUITE = suiteSource(root)
  * flat `readdirSync` of it would find `compile.ts` alone.
  */
 export const srcModules = () =>
-  fs
-    .readdirSync(path.join(root, "src"), { recursive: true })
+  tsUnder(path.join(root, "src"))
     .map((f) => f.split(path.sep).join("/"))
-    .filter((f) => f.endsWith(".ts"))
     .sort()
 /**
  * The compiler under test: stage1, `src/` linked by the seed once per run,
@@ -278,6 +277,11 @@ export const linkNative = (exe, ll, options = {}) => {
  */
 let watch = null
 
+/** Which files of `std/` each section reads (tests/suite/std-reads.js), or null where nothing can tell. */
+let stdReads = null
+/** Ends the watched time of the section before: what follows is no section's work. */
+export const leaveSection = () => stdReads?.leave()
+
 let failures = 0
 let passes = 0
 /**
@@ -430,6 +434,50 @@ const checkBudget = () => {
 }
 
 /**
+ * Fails for a section that read a file of `std/` no change to which would start
+ * it: its row in `tests/section-reads.json` neither names the file nor names a
+ * module that imports it. Like the time budget, it is no section.
+ */
+const checkStdReads = () => {
+  if (stdReads === null) {
+    if (process.platform !== "linux") {
+      console.log(
+        "\nNOTE  section reads: not checked here, only on Linux: elsewhere the system itself may read std/, and the rows of tests/section-reads.json are recorded on Linux"
+      )
+    }
+    return
+  }
+  const reads = stdReads.reads()
+  if (process.env.STD_READS_OUT !== undefined) {
+    const lines = Object.fromEntries([...reads].map(([key, files]) => [key, [...files].sort()]))
+    fs.writeFileSync(process.env.STD_READS_OUT, `${JSON.stringify(lines, null, 2)}\n`)
+  }
+  const { sections } = JSON.parse(fs.readFileSync(path.join(root, "tests", "section-reads.json"), "utf8"))
+  // The sections whose row is taken for empty, for the case that shows the check is wired up
+  // (tests/suite/suite-budget.js): it can only make a run stricter.
+  for (const key of (process.env.STD_READS_UNLISTED ?? "").split(",").filter((k) => k in sections)) {
+    sections[key] = {}
+  }
+  // Loaded here and not imported: scripts/ci-scope.mjs runs the whole suite for a file this one imports.
+  const { stdCover } = createRequire(import.meta.url)("../../scripts/ci-scope.mjs")
+  // Outside CI something else may read std/ meanwhile: an editor, or `git status`, which reads every
+  // file whose access time was just set. So the gap is only said there, and it is CI that fails on it.
+  const report =
+    process.env.GITHUB_ACTIONS === "true"
+      ? fail
+      : (name, detail) => console.log(`NOTE  ${name}\n      ${detail}`)
+  for (const { key, missing } of uncovered(reads, sections, stdCover(root))) {
+    report(
+      `section reads: ${key} read ${missing.join(", ")}, which its row in tests/section-reads.json does not cover`,
+      "A change to such a file would not start the section. Add it to the row: in BY_HAND of " +
+        "scripts/section-reads.mjs when the row says `traced: false`, and then, as for any other, " +
+        `\`node scripts/section-reads.mjs ${key}\`. CI fails on this. On your own machine an editor ` +
+        "or a git command may have read the files instead: run the section again without it."
+    )
+  }
+}
+
+/**
  * The WASI sysroot the `wasi` profile links against, or undefined: wasi-sdk's,
  * or the wasi-libc package's (`WASI_SYSROOT=/usr` on Debian and Ubuntu, which
  * install it under /usr/lib/wasm32-wasi). The same places scripts/build.sh
@@ -479,6 +527,7 @@ export const IS_MACHO = process.platform === "darwin"
  */
 export const summarise = () => {
   checkBudget()
+  checkStdReads()
   const summary = [`${passes} passed`, `${failures} failed`]
   if (skipped.length > 0) {
     summary.push(`${skipped.length} skipped`)
@@ -575,12 +624,8 @@ export const diagnosticLine = (d) => `${d.file}:${d.line}:${d.column} ${d.code} 
  * read only the top level would pass over it without saying so.
  */
 export const stdModuleFiles = (dir = path.join(root, "std")) =>
-  fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
-    .map((entry) =>
-      ["std", ...path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep)].join("/")
-    )
+  tsUnder(dir)
+    .map((f) => ["std", ...f.split(path.sep)].join("/"))
     .sort()
 
 /** A dotted version as numbers, for ordering releases. */
@@ -715,9 +760,9 @@ export const linkTests = creditedList(
  * An exact run has no filter: `only` is undefined, so a section it picks makes
  * every check it has. Two sections check what the run itself did, and so check
  * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
- * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
- * limits the golden run alone (`goldenCases`); a section that walks
- * `tests/cases` still walks all of it.
+ * and the floor under what `panicOracle` read holds only where the run has every
+ * case. `--cases` limits the golden run alone (`goldenCases`); a section that
+ * walks `tests/cases` still walks all of it.
  */
 export const EXACT = (() => {
   const known = { sections: sectionKeys(root), links: linkTests, cases }
@@ -769,6 +814,7 @@ export const picks = (key) => {
   const yes = !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
   if (yes) {
     watch?.section(key)
+    stdReads?.enter(key)
   }
   return yes
 }
@@ -878,6 +924,14 @@ export const caseEnv = (file) => {
   }
   return env
 }
+
+/**
+ * Whether a run of the exact lists `exact` owes the checks on all of the
+ * corpus: it is no exact run (`null`), so its shards share the cases, or its
+ * `--cases` names every one of them.
+ */
+export const runsEveryCase = (exact) => exact === null || exact.cases.size === cases.length
+export const EVERY_CASE_RUNS = runsEveryCase(EXACT)
 
 export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
 /** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
@@ -1552,6 +1606,7 @@ export const dealtHere = (key) => {
   const yes = DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
   if (yes) {
     watch?.section(key)
+    stdReads?.enter(key)
   }
   return yes
 }
@@ -1904,6 +1959,7 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
+  leaveSection()
   const { steps, expect } = openSteps(watch.building(name))
   const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
@@ -2529,3 +2585,13 @@ export const runFixtureUnderNode = (entry, encoding) =>
   )
 
 watch = stopwatch(() => performance.now() / 1000)
+// A run scripts/section-reads.mjs records gives a row, and is not held to the one it replaces.
+// Off Linux no access time is touched, and `checkStdReads` says so.
+if (isRecording() || process.platform !== "linux") {
+  stdReads = null
+} else if (keepsAccessTimes(buildDir)) {
+  steadyGit(root)
+  stdReads = perSection(readsUnder(root, "std"))
+} else if (process.env.GITHUB_ACTIONS === "true") {
+  fail("section reads: this machine keeps no access times, so no row of tests/section-reads.json was checked")
+}

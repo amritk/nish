@@ -93,6 +93,7 @@
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
+#       On a draft only scope, lint and quick run, and ci-gate is red.
 #
 # Also reusable via `workflow_call`: release.yml runs it before packing a tag.
 # Nothing runs here after a merge to main (see `on:` below).
@@ -111,8 +112,15 @@ name: CI
 # `merge_group` is a merge queue's run. No queue is turned on for main: it is a
 # ruleset setting, and this trigger is what would let the required check report
 # on its temporary `gh-readonly-queue/main/*` branches.
+#
+# `ready_for_review` is not one of the types a bare `pull_request:` stands for. A
+# draft's run is `scope`, `lint` and `quick`, and its `ci-gate` is red whatever
+# they did; making the pull request ready starts the run that can merge it
+# (docs/wp10-ci.md, "A draft runs the cheap jobs"). There is no
+# `converted_to_draft`: the head is the same, and its verdict stands.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_call:
   # release-lock.yml starts the Release PR's run this way (`release/next`) when
@@ -229,12 +237,15 @@ jobs:
       # scripts/ci-scope.mjs the change selects, or `[]`. No shard runs
       # one, in its own share or for a FOCUS filter.
       quick: ${{ steps.scope.outputs.quick }}
-      # Whether the `moved` job runs: `true` when the change can move what a
+      # Whether the `link-keys` and `moved` jobs run: `true` when the change can move what a
       # link program compiles to and the link programs were chosen by it.
       compare: ${{ steps.scope.outputs.compare }}
       # Whether it adds the one program in ten that a change to the loop over
       # them runs, moved or not.
       sample: ${{ steps.scope.outputs.sample }}
+      # Whether it adds every link program with no output key, which it does
+      # for a change to `src/`, `std/` or `runtime/`, or only the chosen ones.
+      unkeyed: ${{ steps.scope.outputs.unkeyed }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
       shards: ${{ steps.scope.outputs.shards }}
@@ -251,6 +262,9 @@ jobs:
       examples: ${{ steps.scope.outputs.examples }}
       # The `runner` job: `false` on a pull request without ci:full.
       runner: ${{ steps.scope.outputs.runner }}
+      # `true` when the pull request is a draft, whose gate is always red; the
+      # gate does not pass without this output either.
+      draft: ${{ steps.scope.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -355,33 +369,23 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
 
-  # The link programs whose compiled output or link inputs the change moved.
-  # Both compilers, the base commit's and this one's, compile every program of
-  # tests/link, and only one whose key differs, or that has no key, is run: the
-  # shards below are dealt from that list (docs/wp10-ci.md, "Only the link
-  # programs that moved"). Beside `quick` rather than in it, which has no
-  # minutes left.
-  #
-  # The steps from the base commit's tree on may fail without failing the job,
-  # and the outputs are empty unless the list was uploaded: with none, the
-  # shards run every program `scope` selected.
-  moved:
-    name: moved
+  # What every link program compiles to, in the base commit's tree and in this
+  # one, each side by its own compiler: the keys `moved` compares. A side is two
+  # machines, each with every other program, because one machine took 11 to 16
+  # minutes over both sides and the shards wait for the answer (issue #4470).
+  link-keys:
+    name: link-keys (${{ matrix.side }}, ${{ matrix.slice }}/2)
     needs: scope
     if: needs.scope.outputs.compare != 'false'
     runs-on: ubuntu-latest
-    # More than its steps' own limits add up to: a job cancelled here is a red
-    # one, where a step that runs out of time only leaves no list.
-    timeout-minutes: 80
-    outputs:
-      # `shards` and `plan` as `scope` gives them, over the programs that
-      # moved: the plan names the files of the `moved-programs` artifact.
-      shards: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.shards || '' }}
-      plan: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.plan || '' }}
-      # The difference from `scope`'s shards, as the `test` matrix takes it:
-      # the ones to leave out, and the ones to add.
-      drop: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.drop || '' }}
-      more: ${{ steps.upload.outcome == 'success' && steps.deal.outputs.more || '' }}
+    # More than its steps' own limits add up to, so that the step that ran out
+    # of time is the one the log names.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, head]
+        slice: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -418,6 +422,7 @@ jobs:
 
       # `quick` or the first shard saves a miss.
       - name: The compiler under test
+        if: matrix.side == 'head'
         timeout-minutes: 10
         uses: ./.github/actions/compiler-cache
         with:
@@ -427,7 +432,7 @@ jobs:
       # tree at the path it uses: the cache entry below is that job's.
       - name: Put the pull request's base commit in its own tree
         id: base
-        continue-on-error: true
+        if: matrix.side == 'base'
         timeout-minutes: 3
         env:
           SEED: ${{ github.workspace }}/build/seed/bin/nish
@@ -445,7 +450,6 @@ jobs:
 
       - name: Restore the base commit's compiler
         if: steps.base.outputs.key != ''
-        continue-on-error: true
         timeout-minutes: 3
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -453,9 +457,7 @@ jobs:
           key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
 
       - name: Link the base commit's compiler, or copy it from the cache
-        id: base-link
-        if: steps.base.outcome == 'success'
-        continue-on-error: true
+        if: matrix.side == 'base'
         timeout-minutes: 10
         env:
           SEED: ${{ github.workspace }}/build/seed/bin/nish
@@ -465,19 +467,85 @@ jobs:
           mkdir -p build
           node tests/self/compiler-cache.js --link "$BASE/build/nish" --seed "$SEED"
 
-      - name: Compare what every link program compiles to
-        id: compare
-        if: steps.base-link.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 25
+      # This checkout's script keys both sides, so the two are asked one question.
+      - name: Key what every link program of the slice compiles to
+        timeout-minutes: 12
         env:
+          SIDE: ${{ matrix.side }}
+          SLICE: ${{ matrix.slice }}
           BASE: ${{ steps.base.outputs.tree }}
-        run: node tests/output-key.js --base "$BASE" --base-compiler "$BASE/build/nish" --compiler build/nish-test --out build/moved/compared.json
+        run: |
+          tree=.
+          compiler=build/nish-test
+          if [ "$SIDE" = base ]; then
+            tree="$BASE"
+            compiler="$BASE/build/nish"
+          fi
+          node tests/output-key.js --side "$SIDE" --tree "$tree" --compiler "$compiler" --slice "$SLICE/2" --out "build/link-keys/$SIDE-$SLICE.json"
+
+      # `overwrite` for a second attempt of this job.
+      - name: Upload the keys
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: link-keys-${{ matrix.side }}-${{ matrix.slice }}
+          path: build/link-keys/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # The link programs whose compiled output or link inputs the change moved.
+  # One runs when its key differs between the two sides `link-keys` made. One
+  # with no key runs when the change is to `src/`, `std/` or `runtime/`, or when
+  # a changed path selects it. The shards below are dealt from that list
+  # (docs/wp10-ci.md, "Only the link programs that moved"). Beside `quick`
+  # rather than in it, which has no minutes left.
+  #
+  # Any step that fails fails the job, and so does a program either side has no
+  # answer for. The shards then do not start and `ci-gate` is red: what `scope`
+  # selected leaves out programs nothing has compared.
+  moved:
+    name: moved
+    needs: [scope, link-keys]
+    if: needs.scope.outputs.compare != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      # `shards` and `plan` as `scope` gives them, over the programs that
+      # moved: the plan names the files of the `moved-programs` artifact.
+      shards: ${{ steps.deal.outputs.shards }}
+      plan: ${{ steps.deal.outputs.plan }}
+      # The difference from `scope`'s shards, as the `test` matrix takes it:
+      # the ones to leave out, and the ones to add.
+      drop: ${{ steps.deal.outputs.drop }}
+      more: ${{ steps.deal.outputs.more }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # The deal parses each program with the typescript package.
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: The keys of both sides
+        timeout-minutes: 5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: link-keys-*
+          merge-multiple: true
+          path: build/link-keys
+
+      - name: Compare what every link program compiles to
+        timeout-minutes: 2
+        run: node tests/output-key.js --merge build/link-keys --out build/moved/compared.json
 
       - name: Deal the shards from the programs that moved
         id: deal
-        if: steps.compare.outcome == 'success'
-        continue-on-error: true
         timeout-minutes: 2
         env:
           SCOPE: ${{ toJSON(needs.scope.outputs) }}
@@ -486,8 +554,6 @@ jobs:
       # `overwrite` for a second attempt of this job.
       - name: Upload the list for the shards
         id: upload
-        if: steps.deal.outcome == 'success'
-        continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -497,15 +563,6 @@ jobs:
           overwrite: true
           retention-days: 7
 
-      # The job is green without a list, so this is what says there is none.
-      - name: Say so when there is no list
-        if: ${{ !cancelled() && steps.upload.outcome != 'success' }}
-        continue-on-error: true
-        run: |
-          said="No list of the link programs that moved: the comparison with the base commit failed or ran out of time, so the test shards run the programs the scope job selected."
-          echo "::warning title=No list of moved link programs::$said"
-          echo "$said" >> "$GITHUB_STEP_SUMMARY"
-
   test:
     name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/9)
     # Not created for a pull request the suite reads no changed path of, which
@@ -514,10 +571,12 @@ jobs:
     # It waits for `quick`. A job that needs a skipped one is skipped too
     # unless its `if:` has a status function, hence `!cancelled()` and the
     # results spelled out: a red `quick` starts no shard, a skipped one does.
-    # It waits for `moved` too, whatever that one's result: without its list
-    # the shards are `scope`'s, and with an empty one there are none.
+    # It waits for `moved` too, and starts only on its list: where `scope` asked
+    # for a comparison that did not finish, no shard starts and `ci-gate` says
+    # why. The shards are `scope`'s where it asked for none, and an empty list
+    # starts none.
     needs: [scope, quick, moved]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && needs.moved.outputs.shards != '[]' }}
+    if: ${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && needs.moved.outputs.shards != '[]' }}
     runs-on: ${{ matrix.os }}
     # 40 minutes, up from 25: shard 1 was cancelled at 25 on slow runners with
     # no check failed (issue #4003), which fails ci-gate. The higher limit lets
@@ -621,8 +680,8 @@ jobs:
         # `focus`), or none, which the job's `if:` answers for, since GitHub
         # refuses an empty matrix.
         shard: ${{ fromJSON(needs.scope.outputs.shards) }}
-        # The shards the programs that moved leave with nothing to run, and
-        # the ones they need beside the rest.
+        # `moved` deals the sections again with the programs that moved: the
+        # numbers its plan has no use for, and the ones it adds.
         exclude: ${{ fromJSON(needs.moved.outputs.drop || '[]') }}
         include: ${{ fromJSON(needs.moved.outputs.more || '[]') }}
     steps:
@@ -693,7 +752,7 @@ jobs:
       # only in the shard the windows section runs in (`wine` of NEEDS in
       # scripts/ci-scope.mjs), under a cache key of its own.
       - name: Install mingw-w64 + Wine (the windows section's shard)
-        if: runner.os == 'Linux' && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine')
+        if: runner.os == 'Linux' && contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine')
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
@@ -749,7 +808,7 @@ jobs:
       # in the shard it runs in; without it that section is a counted skip.
       # `host-datagram-e2e` and `realtime-bench` drive the browser it brings.
       - name: Install the playground's dependencies
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -759,7 +818,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
@@ -975,7 +1034,7 @@ jobs:
       # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
       # not.
       - name: Upload the Windows executables
-        if: ${{ !cancelled() && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine') }}
+        if: ${{ !cancelled() && contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-exe
@@ -1020,7 +1079,7 @@ jobs:
       # runners have AVX2, so here the drivers the suite built must name it, as
       # the `simd-arm64` job's line must name the NEON path.
       - name: The AVX2 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/index-of-any | grep -E '^index-of-any: [0-9]+ cases agree across scalar base avx2;'
@@ -1030,7 +1089,7 @@ jobs:
       # with the reference alone on a CPU without AES-NI. These runners have it
       # (the section also requires the path wherever /proc/cpuinfo names it).
       - name: The AES-NI path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/aes-gcm | grep -E '^aes-gcm: [0-9]+ cases agree across aesni-pclmul;'
@@ -1041,7 +1100,7 @@ jobs:
       # them would take the section's other arm and stay green, so the line that
       # says the kernels ran is required here, where they are known to exist.
       - name: The lowered AES program ran the kernels
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           grep -E '^PASS  aes kernel: crypto_aes_agree with NISH_AES unset calls all four kernels' "$RUNNER_TEMP/test.log"
 
@@ -1050,7 +1109,7 @@ jobs:
       # section stays green. These runners' kernels have Landlock ABI 3 or
       # later, so the lines that say a scope held are required here.
       - name: The Landlock directory scopes ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'landlock')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'landlock')
         run: |
           uname -r
           printf '#include <stdio.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { printf("Landlock ABI %%ld\\n", syscall(444, NULL, 0, 1)); return 0; }\n' \
@@ -1065,7 +1124,7 @@ jobs:
       # name both the SHA-NI and the AVX2 path and the lowered programs must
       # have called the kernel.
       - name: The SHA-NI path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/sha256 | grep -E '^sha256: [0-9]+ cases agree across sha-ni and avx2;'
@@ -1075,7 +1134,7 @@ jobs:
       # The ChaCha20 kernel, likewise: these runners have AVX2, so the driver
       # must name that path and the lowered program must have called it.
       - name: The AVX2 ChaCha20 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/chacha20 | grep -E '^chacha20: [0-9]+ cases agree across avx2;'
@@ -1087,7 +1146,7 @@ jobs:
       # These runners have both, so the lines that say the kernel ran are
       # required here.
       - name: The PCLMULQDQ CRC-32 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/crc32 | grep -E '^crc32: [0-9]+ cases agree across pclmul;'
@@ -1099,7 +1158,7 @@ jobs:
       # reference alone without SSSE3 and the `adler32 kernel` section on its
       # soft arm, and these runners have SSSE3, so the kernel lines are required.
       - name: The SSSE3 Adler-32 path ran
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/adler32 | grep -E '^adler32: [0-9]+ cases agree across ssse3;'
@@ -1111,7 +1170,7 @@ jobs:
       # -O3`, and skips without either tool. The line that says the map's loop
       # vectorised is required here, where both are installed.
       - name: parallelMapInto's element loop vectorises
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'par-map-vector')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'par-map-vector')
         run: |
           grep -E "^PASS  par_map_vector: opt -O3 vectorises parallelMapInto's element loop" "$RUNNER_TEMP/test.log"
 
@@ -1120,7 +1179,7 @@ jobs:
       # it would take the skip and stay green, so the line that says the binary
       # ran and printed what the baseline prints is required here.
       - name: A --cpu x86-64-v3 binary runs and prints what the baseline prints
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'cpu-level')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'cpu-level')
         run: |
           grep -E '^PASS  cpu level: a --cpu x86-64-v3 link of hello prints what the baseline link prints' "$RUNNER_TEMP/test.log"
 
@@ -1130,7 +1189,7 @@ jobs:
       # each profile's link, and the reader's own negative case, were read are
       # required here (docs/security/runtime.md, RT-HARDEN).
       - name: Every profile's link is hardened, read from its headers
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'hardening')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'hardening')
         run: |
           for what in "a --profile debug link" "a --profile speed link" "a --profile size link" "a nish run binary"; do
             grep -F "PASS  hardening: $what of hello is PIE, full RELRO, a non-executable stack and control-flow protected" "$RUNNER_TEMP/test.log"
@@ -1153,7 +1212,7 @@ jobs:
       # here can hand it a stale one, and when the suite fails this step and
       # every step after it are skipped.
       - name: Keep the compiler the suite tested
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: cp build/nish-test build/nish
 
       # bench/crc32.mjs builds bench/crc32.ts with the compiler just kept and
@@ -1161,14 +1220,14 @@ jobs:
       # against the one it pins: the benchmark the PR tables come from still
       # measures the same answers.
       - name: The CRC-32 benchmark answers the same on both paths
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/crc32.mjs --check
 
       # bench/adler32.mjs the same way: the bench's own kernel, the Nish loop
       # and the shipped adler32Update with NISH_ADLER32 unset, each checksum
       # against the one it pins.
       - name: The Adler-32 benchmark answers the same on every path
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
+        if: contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/adler32.mjs --check
 
       # The diagnostic-code registry's `gen-diagnostic-codes.mjs --check` and
@@ -2956,7 +3015,8 @@ jobs:
   windows-native:
     name: windows (windows-latest, native)
     needs: [scope, test]
-    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' }}
+    # A red `quick` skips `test`, and then there is no artifact to run.
+    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' && needs.test.result != 'skipped' }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -3393,6 +3453,7 @@ jobs:
     needs:
       - scope
       - quick
+      - link-keys
       - moved
       - test
       - examples
@@ -3425,10 +3486,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The script and the two modules it imports.
+          # The script and the modules it imports, which a check in tests/run.js holds.
           sparse-checkout: |
             scripts/ci-scope.mjs
             scripts/section-reads.mjs
+            tests/suite-budget.js
             tests/suite/sections.js
           sparse-checkout-cone-mode: false
           persist-credentials: false

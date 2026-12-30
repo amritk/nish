@@ -1,10 +1,10 @@
-batch of 1: 1 requests, 0 waiting; 1 rows, 1 done, 0 missing, 0 failed, 0 wrong
-batch of 1024: 1024 requests, 0 waiting; 1024 rows, 683 done, 341 missing, 0 failed, 0 wrong
-batch of 1025: 1025 requests, 0 waiting; 1025 rows, 684 done, 341 missing, 0 failed, 0 wrong
-batch of 4096: 4096 requests, 0 waiting; 4096 rows, 2731 done, 1365 missing, 0 failed, 0 wrong
-batch of 65536: 65536 requests, 0 waiting; 65536 rows, 43691 done, 21845 missing, 0 failed, 0 wrong
-batch of 3: 3 requests, 0 waiting; 4 rows, 2 done, 1 missing, 0 failed, 0 wrong
-colliding batch of 4096: 4096 requests, 0 waiting; 4088 rows, 2727 done, 1369 missing, 0 failed, 0 wrong
-failed batch of 65536: 65536 requests, 0 waiting; 0 rows, 0 done, 0 missing, 65536 failed, 0 wrong
-empty batch of 65536: 65536 requests, 0 waiting; 0 rows, 0 done, 65536 missing, 0 failed, 0 wrong
+batch of 1: 1 requests, 1 execution, 0 waiting; 1 rows sent, 1 with each key bound once; 1 rows, 1 done, 0 missing, 0 failed, 0 wrong
+batch of 1024: 1024 requests, 1 execution, 0 waiting; 768 rows sent, 768 with each key bound once; 1024 rows, 683 done, 341 missing, 0 failed, 0 wrong
+batch of 1025: 1025 requests, 1 execution, 0 waiting; 769 rows sent, 769 with each key bound once; 1025 rows, 684 done, 341 missing, 0 failed, 0 wrong
+batch of 4096: 4096 requests, 1 execution, 0 waiting; 3072 rows sent, 3072 with each key bound once; 4096 rows, 2731 done, 1365 missing, 0 failed, 0 wrong
+batch of 65536: 65536 requests, 1 execution, 0 waiting; 49152 rows sent, 49152 with each key bound once; 65536 rows, 43691 done, 21845 missing, 0 failed, 0 wrong
+batch of 3: 3 requests, 1 execution, 0 waiting; 2 rows sent, 2 with each key bound once; 4 rows, 2 done, 1 missing, 0 failed, 0 wrong
+colliding batch of 4096: 4096 requests, 1 execution, 0 waiting; 4057 rows sent, 3068 with each key bound once; 4088 rows, 2727 done, 1369 missing, 0 failed, 0 wrong
+failed batch of 65536: 65536 requests, 1 execution, 0 waiting; 0 rows sent, 0 with each key bound once; 0 rows, 0 done, 0 missing, 65536 failed, 0 wrong
+empty batch of 65536: 65536 requests, 1 execution, 0 waiting; 0 rows sent, 0 with each key bound once; 0 rows, 0 done, 65536 missing, 0 failed, 0 wrong
 exit 0

@@ -10,7 +10,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { setTimeout as delay } from "node:timers/promises"
-import { loadDeclared, thisRow } from "./nish-cmp-declared.js"
+import { archProblem, loadDeclared, thisRow } from "./nish-cmp-declared.js"
 
 /** What `tests/nish-cmp.js` imports, which is what a copy of it needs beside it. */
 const RUNNER = [
@@ -67,8 +67,12 @@ const entry = (over = {}) => ({
   ...over,
 })
 
-/** The two values an entry's `arch` takes: the row this machine stands for, and the other one. */
-const HERE = { arch: thisRow }
+/**
+ * The two values an entry's `arch` takes: the row this machine stands for, and
+ * the other one. A machine that is no row of the job has no `arch` an entry may
+ * name, so there `HERE` is an entry without one, which is about every row.
+ */
+const HERE = archProblem({ arch: thisRow }) === null ? { arch: thisRow } : {}
 const ELSEWHERE = { arch: thisRow === "x86_64-linux" ? "aarch64-linux" : "x86_64-linux" }
 
 const moduleOf = (entries) => `export const declared = ${JSON.stringify(entries)}\n`

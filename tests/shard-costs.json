@@ -968,6 +968,8 @@
     "gfx_mat4_wasm": 0,
     "gfx_math": 0,
     "gfx_math_wasm": 0.5,
+    "gfx_noise": 2.2,
+    "gfx_noise_wasm": 2.2,
     "gfx_picture": 0.5,
     "gfx_shapes": 2.2,
     "gfx_shapes_wasm": 2.2,
@@ -1851,8 +1853,11 @@
     "simd_parallel_capture": 0.2,
     "sound_effects": 6.7,
     "sound_foley": 35.1,
+    "sound_guns": 5,
     "sound_mixer": 0.4,
+    "sound_music": 0.3,
     "sound_parts": 0.7,
+    "sound_room": 0.3,
     "spawn_destination_pop": 0,
     "spawn_slot_guard_then_mutate": 0,
     "spawn_slot_proven": 0,
@@ -2456,5 +2461,6 @@
   "wasmSymbols": 37,
   "pageC": 16,
   "pageJolt": 71,
+  "pageBox3d": 60,
   "outputKey": 55
 }

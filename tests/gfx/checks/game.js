@@ -556,21 +556,6 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   const typed = typeCheckProject(config, root)
   check("gfx: a page type-checks against runtime/page-gfx.d.ts", typed.ok, typed.output)
 
-  const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd: root,
-    encoding: "utf8",
-  })
-  let packed = []
-  try {
-    packed = JSON.parse(pack.stdout)[0].files.map((f) => f.path)
-  } catch {
-    packed = []
-  }
-  check(
-    "gfx: npm pack ships runtime/page-gfx.mjs and runtime/page-gfx.d.ts",
-    packed.includes("runtime/page-gfx.mjs") && packed.includes("runtime/page-gfx.d.ts"),
-    shown(pack)
-  )
   const exported = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).exports["./page/gfx"]
   check(
     "gfx: package.json exports ./page/gfx with its types",

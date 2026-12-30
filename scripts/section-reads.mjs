@@ -22,6 +22,9 @@
  *   more than one file, every one of which was read, at any depth, and
  *   `dir/*.ext` for the files right in `dir` whose names go on from their
  *   first dot as `.ext`, on the same terms. Either covers a file added later.
+ * - `resolves`: the files the run only asked for the real path of, by name. It
+ *   opened none of them and looked at none, so no change to their text can
+ *   reach the section. `readsFile` does not count them.
  * - `lists`: the directories whose entries were read and which no `files` glob
  *   covers, so a file added there can change the section. `**` is git's index,
  *   which names every file.
@@ -53,23 +56,28 @@ const EVERYTHING = 0.5
  * The rows no trace can give, each with the reason: the trace changes what a
  * check of the section answers, or the recording machine cannot run it. Such a
  * section is not run for its row. Every other key of an entry goes in the row.
+ *
+ * Of `std/`, an entry names the modules the section's programs import. What
+ * those import in turn is covered by them, and each run in CI on Linux fails for a section
+ * that read a module its row does not cover (tests/suite/std-reads.js).
  */
 export const BY_HAND = {
   fnref: {
     reason: "gdb cannot run a program under strace",
     files: [
       "bench/rss.c",
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
-      "std/**",
+      "std/array.ts",
+      "std/collections.ts",
       "tests/cases/**",
       "tests/link/fnref_sidecar_emit_header/**",
       "tests/link/fnref_sidecar_emit_header_nullable/**",
       "tests/link/fnref_sidecar_wasm32/**",
     ],
     lists: ["."],
+    resolves: ["docs/AI.md"],
   },
   gfx: {
     reason: "its native programs need SDL3 and wgpu-native, which only CI's gfx jobs install",
@@ -94,7 +102,27 @@ export const BY_HAND = {
       "scripts/**",
       "skills/writing-nish/**",
       "src/driver/run-cache.ts",
-      "std/**",
+      "std/array.ts",
+      "std/gfx.ts",
+      "std/gfx/actions.ts",
+      "std/gfx/bloom.ts",
+      "std/gfx/cull.ts",
+      "std/gfx/ease.ts",
+      "std/gfx/mat4.ts",
+      "std/gfx/noise.ts",
+      "std/gfx/picture.ts",
+      "std/gfx/ray.ts",
+      "std/gfx/shapes.ts",
+      "std/gfx/stream.ts",
+      "std/gfx/wgsl.ts",
+      "std/host/game.ts",
+      "std/host/save.ts",
+      "std/math.ts",
+      "std/synth.ts",
+      "std/text.ts",
+      "std/threads.ts",
+      "std/ui/app.ts",
+      "std/ui/controls.ts",
       "tests/gfx/**",
       "tests/typecheck.js",
       "tsconfig.json",
@@ -104,7 +132,6 @@ export const BY_HAND = {
   runtimeChecks: {
     reason: "gdb, lldb and LeakSanitizer cannot run a program under strace",
     files: [
-      "docs/AI.md",
       "examples/add.ts",
       "examples/hello.ts",
       "examples/main.c",
@@ -117,7 +144,27 @@ export const BY_HAND = {
       "scripts/build.sh",
       "scripts/gen-pow10-table.py",
       "src/**",
-      "std/**",
+      "std/array.ts",
+      "std/async.ts",
+      "std/cli.ts",
+      "std/collections.ts",
+      "std/crypto/pki-roots-host.darwin.ts",
+      "std/date.ts",
+      "std/failure.ts",
+      "std/input.ts",
+      "std/json-constraints.ts",
+      "std/json-pointer.ts",
+      "std/map.ts",
+      "std/math.ts",
+      "std/net/http1-server.ts",
+      "std/random.ts",
+      "std/raster.ts",
+      "std/region.ts",
+      "std/sort.ts",
+      "std/synth.ts",
+      "std/term-io.ts",
+      "std/testing.ts",
+      "std/threads.ts",
       "tests/cases/**",
       "tests/differential/asan.js",
       "tests/differential/lib.js",
@@ -132,21 +179,37 @@ export const BY_HAND = {
       "tools/**",
       "web/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   sanitizers: {
     reason: "LeakSanitizer cannot run under strace",
     files: [
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
       "scripts/fuzz.sh",
       "scripts/nish-compiler.sh",
-      "std/**",
+      "std/array.ts",
+      "std/collate.ts",
+      "std/collections.ts",
+      "std/crypto/jwt.ts",
+      "std/font/raster.ts",
+      "std/glob.ts",
+      "std/json-recover.ts",
+      "std/json-typed.ts",
+      "std/net/hpack.ts",
+      "std/net/quic-frame.ts",
+      "std/net/tls/client.ts",
+      "std/net/websocket.ts",
+      "std/png.ts",
+      "std/regex.ts",
+      "std/sort.ts",
+      "std/temporal-tzif.ts",
       "tests/fuzz/**",
       "tests/runtime-test.c",
       "tests/runtime/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   sectionReads: {
     reason: "it fails until the table has a row for every section, its own included",
@@ -162,7 +225,6 @@ export const BY_HAND = {
     reason: "LeakSanitizer cannot run under strace",
     files: [
       ".github/workflows/release.yml",
-      "docs/AI.md",
       "examples/hello.ts",
       "package.json",
       "runtime/**",
@@ -181,15 +243,16 @@ export const BY_HAND = {
       "tests/link/std_sqlite_functions/**",
       "tests/runtime/**",
     ],
+    resolves: ["docs/AI.md"],
   },
   tlsRecordSizeLimit: {
     reason: "its interop run needs an openssl whose s_client has -record_size_limit",
     files: [
-      "docs/AI.md",
       "package.json",
       "runtime/**",
       "scripts/build.sh",
-      "std/**",
+      "std/net/tls-tcp.ts",
+      "std/testing.ts",
       "tests/link/crypto_p256/plain.ts",
       "tests/link/crypto_x25519/plain.ts",
       "tests/link/crypto_x509/hex.ts",
@@ -204,6 +267,7 @@ export const BY_HAND = {
       "tests/link/net_tls_rfc8448/checks.ts",
       "tests/link/net_tls_rfc8448/trace.ts",
     ],
+    resolves: ["docs/AI.md"],
   },
 }
 
@@ -213,6 +277,10 @@ const FILE_CALLS =
 const CWD_CALLS = "chdir fchdir clone clone3 fork vfork"
 /** The calls that look at a file without opening it. */
 const LOOKS = /^(?:l?stat|newfstatat|statx)$/
+
+/** The calls that resolve a path, and the answer of one on a file that is no link: nothing of the file is in it. */
+const RESOLVES = /^readlink(?:at)?$/
+const NO_LINK = /\) += -1 EINVAL\b/
 
 /** A C string literal as strace prints one, without its quotes. */
 const unquote = (text) =>
@@ -225,8 +293,10 @@ const unquote = (text) =>
 /**
  * A reader of `strace -f -y -Y` lines, one at a time. `reads` is what was touched
  * before `START_MARK` (`startup`) and after it (`section`): absolute paths, in
- * `files` for a path a call named or an open answered with, and in `lists` for
- * a directory whose entries were read.
+ * `files` for a path a call named or an open answered with, in `resolves` for
+ * one a `readlink` found to be no link, and in `lists` for a directory whose
+ * entries were read. A `readlink` with any other answer, or with none in the
+ * trace, is a read: a link's text is what it holds.
  *
  * What git only looks at is left out. `git status` looks at every tracked file,
  * and `go build` runs it for the version it stamps, so a section that builds
@@ -234,19 +304,21 @@ const unquote = (text) =>
  * any clean checkout; git's index and each file git opens still count.
  */
 export const traceReader = () => {
-  const phase = () => ({ files: new Set(), lists: new Set() })
+  const phase = () => ({ files: new Set(), resolves: new Set(), lists: new Set() })
   const reads = { startup: phase(), section: phase(), started: false }
   /** Each live process's directory, and the relative paths of one whose directory is not known yet. */
   const cwds = new Map()
   const waiting = new Map()
   /** The directory each process's unfinished `chdir` names. */
   const leaving = new Map()
+  /** The path each process's unfinished `readlink` names. */
+  const resolving = new Map()
   const now = () => (reads.started ? reads.section : reads.startup)
-  const touch = (pid, name, into = now()) => {
+  const touch = (pid, name, into = now().files) => {
     if (path.isAbsolute(name)) {
-      into.files.add(path.normalize(name))
+      into.add(path.normalize(name))
     } else if (cwds.has(pid)) {
-      into.files.add(path.join(cwds.get(pid), name))
+      into.add(path.join(cwds.get(pid), name))
     } else {
       waiting.set(pid, [...(waiting.get(pid) ?? []), [name, into]])
     }
@@ -263,9 +335,18 @@ export const traceReader = () => {
       enter(pid, path.resolve(cwds.get(pid) ?? "/", name))
     }
   }
+  const resolve = (pid, name, args) => touch(pid, name, NO_LINK.test(args) ? now().resolves : now().files)
+  /** A process that ends in the middle of a `readlink` is not known to have found no link. */
+  const settle = (pid) => {
+    if (resolving.has(pid)) {
+      touch(pid, resolving.get(pid))
+      resolving.delete(pid)
+    }
+  }
   const line = (text) => {
     const [, pid, program, rest = ""] = text.match(/^(\d+)(?:<(.*?)>)? +(.*)$/s) ?? []
     if (rest.startsWith("+++")) {
+      settle(pid)
       cwds.delete(pid)
       return
     }
@@ -289,6 +370,10 @@ export const traceReader = () => {
       if (call === "chdir" && leaving.has(pid)) {
         chdir(pid, leaving.get(pid), args)
         leaving.delete(pid)
+      }
+      if (RESOLVES.test(call) && resolving.has(pid)) {
+        resolve(pid, resolving.get(pid), args)
+        resolving.delete(pid)
       }
       return
     }
@@ -315,10 +400,19 @@ export const traceReader = () => {
     } else if (call === "chdir") {
       args.endsWith("<unfinished ...>") ? leaving.set(pid, name) : chdir(pid, name, args)
     } else {
-      touch(pid, dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name)
+      const at = dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name
+      if (!RESOLVES.test(call)) {
+        touch(pid, at)
+      } else if (args.endsWith("<unfinished ...>")) {
+        resolving.set(pid, at)
+      } else {
+        resolve(pid, at, args)
+      }
     }
   }
-  return { reads, line }
+  /** The end of the trace: a `readlink` it holds no answer of is a read. */
+  const end = () => [...resolving.keys()].forEach(settle)
+  return { reads, line, end }
 }
 
 /** Each directory of `files`, with every file under it. */
@@ -344,16 +438,33 @@ const patternOf = (file) => {
   return dir === "" || dot === -1 ? undefined : `${dir}/*${base.slice(dot)}`
 }
 
-/** Whether `name`, an entry of a row's `files`, stands for `file`. */
-const standsFor = (name, file) =>
-  name === file ||
-  (name.endsWith("/**")
-    ? file.startsWith(name.slice(0, -2))
-    : name.includes("/*.") && name === patternOf(file))
+/**
+ * What a row's `files` stand for, kept for each list: a change asks every row
+ * about every file it names, and the backtest does that for hundreds of them.
+ * A name is a file, a directory's `dir/**` or a `dir/*.ext` as {@link patternOf} writes it.
+ */
+const namesOf = new WeakMap()
 
 /** Whether the section with this `row` reads `file`, as `rowOf` writes a row. */
-export const readsFile = (row, file) =>
-  row.everything === true || (row.files ?? []).some((name) => standsFor(name, file))
+export const readsFile = (row, file) => {
+  if (row.everything === true) {
+    return true
+  }
+  if (row.files === undefined) {
+    return false
+  }
+  let names = namesOf.get(row.files)
+  if (names === undefined) {
+    const dirs = row.files.filter((name) => name.endsWith("/**")).map((name) => name.slice(0, -2))
+    names = { listed: new Set(row.files), dirs }
+    namesOf.set(row.files, names)
+  }
+  return (
+    names.listed.has(file) ||
+    names.listed.has(patternOf(file)) ||
+    names.dirs.some((dir) => file.startsWith(dir))
+  )
+}
 
 /** Whether the section with this `row` lists the directory `dir`, so that a new name in it changes what it sees. */
 export const listsDirectory = (row, dir) => (row.lists ?? []).some((name) => name === "**" || name === dir)
@@ -411,7 +522,13 @@ export const rowOf = (reads, root, tracked, index = path.join(root, ".git", "ind
     (dir) => dir === "." || (under.has(dir) && covering(dir) === undefined)
   )
   const lists = reads.files.has(index) ? ["**"] : listed
-  return { files: [...files].sort(), ...(lists.length > 0 ? { lists: lists.sort() } : {}) }
+  const asked = inRepo(reads.resolves ?? [])
+  const resolves = tracked.filter((file) => asked.has(file) && !touched.has(file)).sort()
+  return {
+    files: [...files].sort(),
+    ...(lists.length > 0 ? { lists: lists.sort() } : {}),
+    ...(resolves.length > 0 ? { resolves } : {}),
+  }
 }
 
 /** The table as its file holds it: one row to a line of keys, sorted. */
@@ -449,6 +566,7 @@ export const tableProblems = (text, keys, tracked, byHands = BY_HAND) => {
     }
     for (const name of [
       ...(row.files ?? []).filter((file) => !exists(file)),
+      ...(row.resolves ?? []).filter((file) => !files.has(file)),
       ...(row.lists ?? []).filter((dir) => !listable(dir)),
     ]) {
       problems.push(`${key} reads ${name}, which is gone: ${again} ${key}`)
@@ -514,6 +632,8 @@ const runSection = (key, trace) => {
       TMPDIR: tmp,
       XDG_CACHE_HOME: path.join(scratch, "cache"),
       NISH_SKIP_REPORT: skips,
+      // The suite's own check of the rows reads std/, which would be taken for the section's reads.
+      SECTION_READS_RECORDING: "1",
     },
     maxBuffer: 2 ** 30,
   })
@@ -555,10 +675,11 @@ const record = async (key, keys, tracked, index) => {
         : `${key} fails here (${log}), so its reads would be a failing run's: fix it, or give it a row in BY_HAND`
     )
   }
-  const { reads, line } = traceReader()
+  const { reads, line, end } = traceReader()
   for await (const text of readline.createInterface({ input: fs.createReadStream(trace) })) {
     line(text)
   }
+  end()
   fs.rmSync(trace)
   if (!reads.started) {
     fail(`the run of ${key} never opened ${START_MARK}, which tests/run.js does before its first section`)
@@ -615,5 +736,9 @@ const main = async (named) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main(process.argv.slice(2))
+  // No top-level await, so that the suite can `require` what imports this file (tests/suite/harness.js).
+  main(process.argv.slice(2)).catch((err) => {
+    console.error(err)
+    process.exitCode = 1
+  })
 }

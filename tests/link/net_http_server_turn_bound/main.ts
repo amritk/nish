@@ -48,7 +48,10 @@ const serve = (p: Preface, want: i32, order: i32[]): Seen => {
       seen.turns += 1
     }
     while (p.h.ready()) {
-      const r: HttpServerRequest = p.h.take()
+      const r: HttpServerRequest | null = p.h.take()
+      if (r === null) {
+        break
+      }
       order.push(r.paramDecimal(0))
       if (answer(p, r)) {
         seen.answered += 1

@@ -68,7 +68,8 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { EXACT_FLAGS, linkCost, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
+import { OWN_ROWS, TAKEN_BACK } from "../tests/suite-budget.js"
+import { EXACT_FLAGS, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
 import { listsDirectory, readsFile } from "./section-reads.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -598,6 +599,88 @@ export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/
 export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
 
 /**
+ * The sections whose row has all of `src/`, and look at the code there alone:
+ *
+ * - `bench`, `cliChecks` and `stdPanics` copy it, for a script that reads the
+ *   `.ts` files of the copy;
+ * - `classPrivate` lists it at every depth, which looks at each entry, and
+ *   opens the `.ts` files;
+ * - `runtimeChecks` compiles it and reads some of its modules; its row is by
+ *   hand, and names the directory whole.
+ */
+const SRC_COPIES = ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"]
+
+/**
+ * The sections whose row has all of `runtime/`. `releaseChecks` packs it into a
+ * package and asks for its files by name; the others copy it beside a compiler
+ * they start, or build its C.
+ */
+const RUNTIME_COPIES = [
+  "fnref",
+  "gfx",
+  "outputKey",
+  "playground",
+  "releaseChecks",
+  "runCache",
+  "runtimeCache",
+  "runtimeChecks",
+  "sanitizers",
+  "sqliteObjects",
+  "stdRelativeImport",
+  "tlsRecordSizeLimit",
+]
+
+/** Those of {@link RUNTIME_COPIES} whose row names modules of `std/` one by one. */
+const LISTS_STD = ["fnref", "gfx", "runtimeChecks", "sanitizers", "tlsRecordSizeLimit"]
+
+/**
+ * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES}
+ * whose row does not list its modules, for the same reasons; the scripts that
+ * read the `.ts` files of a copy; and `licences`, which looks for copied
+ * notices in the `.ts` files.
+ */
+const STD_COPIES = [
+  ...RUNTIME_COPIES.filter((key) => !LISTS_STD.includes(key)),
+  "bench",
+  "cliChecks",
+  "licences",
+  "stdPanics",
+  "wasmSymbols",
+]
+
+/**
+ * The documents among the sources that a section opens without reading them: it
+ * copies, packs or lists the whole directory the document is in. Each is given
+ * with that directory's `glob`, every section whose row has it (`sections`),
+ * and the sections that do read the document (`readers`), which an edit to it
+ * still runs.
+ *
+ * It holds for these sections and for that glob alone ({@link documentReaders}).
+ * A row that names the document, or one more row with the glob, makes it a
+ * document that is read as any file of its directory is; `node tests/run.js
+ * ci-scope` fails on either, and on code that names it. It cannot see one of
+ * the `sections` start to open the document through its own copy or listing:
+ * whoever widens one that way moves it to `readers`.
+ *
+ * A document of `src/`, `std/` or `runtime/` that is not here runs what a
+ * source beside it runs, with every link program that has no key.
+ */
+export const COPIED = {
+  "src/README.md": { glob: "src/**", sections: SRC_COPIES, readers: [] },
+  "std/README.md": { glob: "std/**", sections: STD_COPIES, readers: [] },
+  "std/molecules/README.md": { glob: "std/**", sections: STD_COPIES, readers: [] },
+  "runtime/gfx/README.md": { glob: "runtime/**", sections: RUNTIME_COPIES, readers: [] },
+  // Its hashes of the two vendored files are held to the files.
+  "runtime/sqlite/README.md": {
+    glob: "runtime/**",
+    sections: RUNTIME_COPIES.filter((key) => key !== "sqliteObjects"),
+    readers: ["sqliteObjects"],
+  },
+  // The notice THIRD_PARTY_NOTICES.md says the package carries.
+  "runtime/sqlite/LICENSE.md": { glob: "runtime/**", sections: RUNTIME_COPIES, readers: ["licences"] },
+}
+
+/**
  * Files kept to be compared with: other implementations' sources, the text of
  * standards, their vectors. One no row names runs the sections that read its
  * directory, which is none for `.refcache/` and `rfcs/`.
@@ -1090,6 +1173,12 @@ const loads = (dir, starts, within = () => true) => {
   return seen
 }
 
+/** Every file git tracks in the checkout `dir`. */
+const trackedFiles = (dir) =>
+  execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
+    .split("\0")
+    .filter(Boolean)
+
 /**
  * What the selection reads of a checkout. It throws on whatever it cannot
  * read, and `decide` then runs everything.
@@ -1099,19 +1188,13 @@ const loads = (dir, starts, within = () => true) => {
  *   suite's keys, cases and link programs, and the import graph both ways
  */
 export const readTree = (dir = root) => {
-  const files = execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
-    .split("\0")
-    .filter(Boolean)
+  const files = trackedFiles(dir)
   const json = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))
   const reads = json("tests/section-reads.json")
   const costs = json("tests/shard-costs.json")
+  const ownSeconds = json("tests/runner-costs.json").link
   const { edges } = importGraph(dir, files)
-  const importers = new Map()
-  for (const [from, tos] of edges) {
-    for (const to of tos) {
-      importers.set(to, [...(importers.get(to) ?? []), from])
-    }
-  }
+  const importers = importersIn(edges)
   const sections = sectionKeys(dir)
   const areas = Object.fromEntries(
     files
@@ -1134,6 +1217,7 @@ export const readTree = (dir = root) => {
     startup: reads.startup,
     rows: reads.sections,
     costs,
+    ownSeconds,
     sections,
     areas,
     harness,
@@ -1171,9 +1255,19 @@ const SCANNERS = ["arrowCorpus", "ciScope", "licences", "workflowPermissions"]
 const COMPILER_SOURCE = "src/**/*.ts"
 const RUNTIME_SOURCE = ["runtime/**/*.c", "runtime/**/*.h"]
 
+/** `row` less the glob by which the section `key` only copies or lists the document `file` ({@link COPIED}). */
+const lessCopy = (key, row, file) => {
+  const copied = COPIED[file]
+  return copied?.sections.includes(key)
+    ? { ...row, files: row.files?.filter((glob) => glob !== copied.glob) }
+    : row
+}
+
 /**
  * The sections whose row says they open a document. A row nobody traced, and
- * the one that names everything, are too wide to say so.
+ * the one that names everything, are too wide to say so; one that has it in a
+ * copy of its directory ({@link COPIED}) does not read it, and one listed there
+ * as a reader does, whatever its row.
  *
  * @param {string} file the document
  * @param {ReturnType<typeof readTree>} tree the checkout
@@ -1184,12 +1278,24 @@ export const documentReaders = (file, tree) =>
     ? ["startup"]
     : tree.sections.filter((key) => {
         const row = tree.rows[key]
-        return row.traced !== false && row.everything !== true && readsFile(row, file)
+        return (
+          COPIED[file]?.readers.includes(key) ||
+          (row.traced !== false && row.everything !== true && readsFile(lessCopy(key, row, file), file))
+        )
       })
 
 /** Whether a file is a document no section opens; one inside a program is that program's. */
 const unreadDocument = (file, tree) =>
   matches(file, DOCUMENTS) && programOf(file, tree) === null && documentReaders(file, tree).length === 0
+
+/**
+ * The sections an edit to a document of {@link COPIED} runs, or null for a file
+ * that is none and for one some other section reads too.
+ */
+const copiedReaders = (file, tree) => {
+  const known = Object.hasOwn(COPIED, file) ? COPIED[file].readers : null
+  return known !== null && documentReaders(file, tree).every((key) => known.includes(key)) ? known : null
+}
 
 /**
  * What a change to the compiler runs: every golden case, and the sections that
@@ -1354,6 +1460,7 @@ export const RUNTIME_AREAS = [
   { files: ["runtime/runtime-wasm.c"], sections: ["wasiLinks", "wasmSymbols"], links: ["wasm"] },
   { files: ["runtime/page-libc.c", "runtime/page-libc/*"], sections: ["pageC"], links: [] },
   { files: ["examples/jolt-page/*"], sections: ["pageJolt"], links: [] },
+  { files: ["examples/box3d-page/*"], sections: ["pageBox3d"], links: [] },
   {
     files: ["runtime/sqlite/*"],
     sections: ["sqliteObjects", "sqliteWalFull"],
@@ -1411,10 +1518,14 @@ const KEY_JUDGES = [
   "tests/link-results.js",
   "tests/output-key.js",
   "tests/suite/harness.js",
+  "tests/suite/link-groups.js",
 ]
 
+/** What every link program is built with: a change here runs each one with no output key. */
+const BUILT_WITH = ["src/**", "std/**", "runtime/**"]
+
 /** What a link program is compiled from or linked with: a change here may move one no list names. */
-const LINK_SOURCES = ["src/**", "std/**", "runtime/**", "tests/link/**"]
+const LINK_SOURCES = [...BUILT_WITH, "tests/link/**"]
 
 /** The section that fails when a file's sections are not called from `tests/run.js`. */
 const CALLS_CHECKED = "ciScope"
@@ -1516,20 +1627,70 @@ const coreOf = (file, tree) => {
   return own
 }
 
+/** Who imports whom: `edges` the other way round. */
+const importersIn = (edges) => {
+  const importers = new Map()
+  for (const [from, tos] of edges) {
+    for (const to of tos) {
+      importers.set(to, [...(importers.get(to) ?? []), from])
+    }
+  }
+  return importers
+}
+
 /**
- * The sections whose row names a file, less `selfHosting`. A row that holds
- * all of `src/` or `runtime/`, or a directory of it, only says that the
- * section compiles or links something, so for a file of those a row counts
- * when it names the file closer than by `**`; and none does for a C unit of
- * {@link RUNTIME_CORE}'s.
+ * A module of `std/` with every one that imports it, and theirs; any other
+ * file alone. A section that reads one of them compiles this one with it, so
+ * a module's new import starts what reaches it with no row to rewrite.
+ */
+const takenInBy = (file, importers) =>
+  file.startsWith("std/") ? [...reached([file], importers)].filter((f) => f.startsWith("std/")) : [file]
+
+/**
+ * Whether a change to a file of `std/` starts the section with a row, for the
+ * check that each section reads nothing else of it (tests/suite/std-reads.js).
+ *
+ * @param {string} dir the repository's root
+ * @returns {(row: object, file: string) => boolean} the answer for one row and one file
+ */
+export const stdCover = (dir) => {
+  let importers
+  return (row, file) => {
+    if (readsFile(row, file)) {
+      return true
+    }
+    importers ??= importersIn(importGraph(dir, trackedFiles(dir)).edges)
+    return takenInBy(file, importers).some((f) => readsFile(row, f))
+  }
+}
+
+/** Each row less its entries that hold all of `src/` or `runtime/` or a directory of it, made once. */
+const nearRows = new WeakMap()
+const nearRow = (row) => {
+  let near = nearRows.get(row)
+  if (near === undefined) {
+    const wide = (glob) => /^(?:src|runtime)\/(?:.*\/)?\*\*$/.test(glob)
+    near = { ...row, files: row.files?.filter((glob) => !wide(glob)) }
+    nearRows.set(row, near)
+  }
+  return near
+}
+
+/**
+ * The sections whose row names a file, or a module of `std/` that takes it in
+ * ({@link takenInBy}), less `selfHosting`. A row that holds all of `src/` or
+ * `runtime/`, or a directory of it, only says that the section compiles or
+ * links something, so for a file of those a row counts when it names the file
+ * closer than by `**`; and none does for a C unit of {@link RUNTIME_CORE}'s.
  */
 const readersOf = (file, tree) => {
   if (RUNTIME_AREAS.some((a) => a.core && matches(file, a.files))) {
     return []
   }
-  const wide = (glob) => /^(?:src|runtime)\/(?:.*\/)?\*\*$/.test(glob)
-  const near = (row) => ({ ...row, files: row.files?.filter((glob) => !wide(glob)) })
-  return tree.sections.filter((key) => key !== SELF_HOSTING && readsFile(near(tree.rows[key]), file))
+  const names = takenInBy(file, tree.importers)
+  return tree.sections.filter(
+    (key) => key !== SELF_HOSTING && names.some((name) => readsFile(nearRow(tree.rows[key]), name))
+  )
 }
 
 /**
@@ -1666,6 +1827,12 @@ const relatedChecks = (files, tree) => {
       pick(p, { sections: added.has(p) ? listersOf(p, old, tree, true) : [] })
       continue
     }
+    const copied = moved || added.has(p) ? null : copiedReaders(p, tree)
+    if (copied !== null) {
+      examples ||= matches(p, EXAMPLES_READS)
+      pick(p, { sections: copied })
+      continue
+    }
     if (moved) {
       return wholeSuite(`${p} is ${file.status === "removed" ? "deleted" : "renamed"}`, true)
     }
@@ -1770,16 +1937,47 @@ const related = (lists) =>
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
  * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean}}
+ * @param {boolean} [change.draft] whether it is a draft (`isDraft`); anything but `true` is not
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean, compare: boolean, sample: boolean, unkeyed: boolean, draft: boolean}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
  *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does;
  *   `runner` is whether the `runner` job does, which only a run of everything selects;
  *   `compare` is whether the `moved` job lists the link programs that differ from the base's,
  *   for the shards to run in place of the ones `suite` names; `sample` is whether they run one
- *   in ten beside them, because the loop over the programs changed
+ *   in ten beside them, because the loop over the programs changed; `unkeyed` is whether they run
+ *   every program with no output key, and not only those `suite` names, which is true whenever
+ *   the change is to `BUILT_WITH` or cannot be told; `draft` is whether this run is a draft's,
+ *   which `ci-gate` never passes
  */
 export const decide = (change) => {
+  const ready = decideReady(change)
+  // What runs everything whatever the change is (`ci:full` for one) wins over a draft.
+  if (change.draft !== true || byReadSet(change).everything) {
+    return { ...ready, draft: false }
+  }
+  // The `quick` sections the ready run would have, and no job that costs more.
+  const { quick } = planTests(ready.suite, ready.lanes, change.tree ?? checkout)
+  const none = Object.fromEntries(LANES.map((l) => [l.name, false]))
+  return {
+    full: null,
+    lanes: none,
+    rows: "native",
+    deferred: [],
+    suite: { ...NOTHING, sections: quick, why: ready.suite.why },
+    runner: false,
+    compare: false,
+    sample: false,
+    unkeyed: false,
+    draft: true,
+  }
+}
+
+/** A selection that runs nothing. */
+const NOTHING = { everything: null, sections: [], links: [], cases: [], words: [], examples: false }
+
+/** `decide` for a pull request that is not a draft. */
+const decideReady = (change) => {
   const { full, lanes, everything } = byReadSet(change)
   // A file list it cannot read defers nothing: whether a pull request
   // changes a deferred lane's own paths is a fact about that list.
@@ -1793,6 +1991,7 @@ export const decide = (change) => {
       runner: everything,
       compare: false,
       sample: false,
+      unkeyed: true,
     }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
@@ -1808,6 +2007,7 @@ export const decide = (change) => {
       runner: false,
       compare: false,
       sample: false,
+      unkeyed: true,
     }
   }
   suite.examples ||= jobs.includes("examples")
@@ -1847,13 +2047,17 @@ export const decide = (change) => {
     runner: false,
     compare: comparesLinks(paths, suite),
     sample: paths.includes(LINK_AREA),
+    unkeyed: compiledFrom(paths, BUILT_WITH),
   }
 }
 
 /** Whether the `moved` job compares the link programs with the base's for a change to `paths`. */
 const comparesLinks = (paths, suite) =>
   !paths.some((p) => matches(p, KEY_JUDGES)) &&
-  (suite.everything !== null || suite.links.length > 0 || paths.some((p) => matches(p, LINK_SOURCES)))
+  (suite.everything !== null || suite.links.length > 0 || compiledFrom(paths, LINK_SOURCES))
+
+/** Whether one of `paths` is in `globs`, less the documents there that nothing compiles ({@link COPIED}). */
+const compiledFrom = (paths, globs) => paths.some((p) => matches(p, globs) && !Object.hasOwn(COPIED, p))
 
 /** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
 const COMPILER_FREE = [".claude/**", "docs/**", "*.md", "examples/**", "bench/**", "std/**", "tests/**"]
@@ -2015,8 +2219,45 @@ const fetchLabels = async (repo, pr, token) => {
   return list.length >= 100 ? [...names, "ci:full"] : names
 }
 
+/**
+ * Whether a run is a draft's: only when the event says so and the pull request
+ * still is one. Each alone may be old. A re-run keeps the event of the first
+ * run, from before the pull request was made ready, and the API may answer
+ * from before the event that made it ready. Anything else, a field that is
+ * missing included, is not a draft and runs what a ready pull request does.
+ *
+ * @param {unknown} event the pull request in the event's payload
+ * @param {unknown} live the pull request as the API has it now
+ * @returns {boolean} true when both say `draft: true`
+ */
+export const isDraft = (event, live) => event?.draft === true && live?.draft === true
+
 /** The lanes whose jobs take their matrix from the `seeds` job, which runs only for them. */
 const SEED_LANES = ["bootstrap", "nish_cmp", "elision"]
+
+/** The jobs that find the link programs that moved, which run or are skipped together. */
+const COMPARING = ["link-keys", "moved"]
+
+/** What the gate says when the shards did not start for want of the list `moved` makes. */
+export const NOT_COMPARED =
+  "it left no list: the comparison of the link programs with the base commit did not finish, so which of them this change needs is unknown and no test shard started: " +
+  "re-run the failed jobs, or add the ci:full label and re-run all jobs to run every link program without it"
+
+/** What the gate says of a draft's run, whatever its jobs did. */
+export const DRAFT_GATE =
+  "draft: this run left out the test shards and the side lanes, so it can merge nothing"
+
+/**
+ * What to do about a draft's red gate, for the agent or the person who reads it.
+ *
+ * @param {string} repo `owner/name`
+ * @param {string} ref GITHUB_REF, `refs/pull/<n>/merge` on a pull request
+ * @returns {string} one line
+ */
+export const draftAdvice = (repo, ref) => {
+  const pr = /^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? "<number>"
+  return `nothing to fix for the gate itself: it is red on every draft without ci:full. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, ask a person to press that button. The ci:full label makes the next push, or a re-run of all jobs, run everything on the draft`
+}
 
 /**
  * The jobs the `scope` job turned off, read back from what it wrote. Each
@@ -2033,7 +2274,7 @@ export const unselected = (outputs) => {
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
     ...(outputs?.quick === "[]" ? ["quick"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
-    ...(off("compare") ? ["moved"] : []),
+    ...(off("compare") ? COMPARING : []),
     ...(off("examples") ? ["examples"] : []),
     ...(off("runner") ? ["runner"] : []),
   ]
@@ -2043,6 +2284,13 @@ export const unselected = (outputs) => {
  * The `ci-gate` verdict: `scope` and every job it selected succeeded, and
  * every other job was skipped. A selected job that is skipped means something
  * it needs failed, or its `if:` and this script disagree; either fails.
+ *
+ * A draft's run always fails, and `DRAFT_GATE` is the only line when nothing
+ * else is wrong. GitHub finds the required check by its name on the head
+ * commit and takes a skipped one for a pass, and making a pull request ready
+ * leaves the head as it is: a green or skipped gate here would be the green of
+ * the ready pull request until its own run starts. A `scope` that does not say
+ * whether it is a draft fails as well.
  *
  * @param {Record<string, {result: string, outputs?: Record<string, string>}>} needs `toJSON(needs)`
  * @param {string[]} expectSkip the job ids skipped on this run for a reason `scope` does not decide
@@ -2063,9 +2311,15 @@ export const gate = (needs, expectSkip) => {
     const result = v?.result ?? "no result"
     if (off.has(job) && result !== "skipped") {
       bad.push(`${job}: ${result}, but this run did not select it`)
+    } else if (job === "moved" && !off.has(job) && (result !== "success" || !v.outputs?.shards)) {
+      bad.push(`${job}: ${result}, and ${NOT_COMPARED}`)
     } else if (!off.has(job) && result !== "success") {
       bad.push(`${job}: ${result}${result === "skipped" ? ", but this run selected it" : ""}`)
     }
+  }
+  const { draft } = needs.scope.outputs ?? {}
+  if (draft !== "false") {
+    bad.push(draft === "true" ? DRAFT_GATE : "scope: it did not say whether this is a draft")
   }
   return bad
 }
@@ -2221,58 +2475,82 @@ export const needsOf = (sections) =>
 const CASE_COST = 0.06
 const FOCUS_COST = 150
 
-/** Seconds a check takes back when the job it is handed to does not run (`delegateFlags`). */
-const TAKEN_BACK = { sanitizers: "fuzz", selfHosting: "bootstrap" }
-const TAKEN_BACK_COST = 150
+/** What a member of a shared program costs beside building alone (docs/ci-by-output.md, "A shared program for many tests"). */
+const SHARED_COST = 0.3
+
+/** The lane whose job a section hands its dearest check to: with it off, a shard takes the check back (`delegateFlags`). */
+const HANDED_TO = { sanitizers: "fuzz", selfHosting: "bootstrap" }
 
 /**
- * What a shard's items cost, by `tests/shard-costs.json`, and what a shard of
- * the whole suite does, which is the most any other shard takes unless one
- * item alone is longer.
+ * Seconds of a shard per second a link program takes by itself, and the least
+ * that a program which links and one the compiler refuses take. The first is
+ * from 22 shards of pull request runs with more than 90 programs each
+ * (docs/wp10-ci.md, "What a shard is dealt by").
+ */
+const LINK_SHARE = 1.1
+const LINK_LEAST = 0.5
+const REFUSED_COST = 0.05
+
+/**
+ * What a shard's items cost, and what a shard of the whole suite does, which is
+ * the most any other shard takes unless one item alone is longer.
+ *
+ * A section costs its row in `tests/shard-costs.json`, else in `OWN_ROWS`, else
+ * an even share of what those leave of `shardOne`. A link program costs its own
+ * seconds in `tests/runner-costs.json`, not its row in the first table: that
+ * row is the wait for its line in a run of every program, near 0 for one that
+ * ended behind a slower one, and a few programs do not wait for the same ones.
  *
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  */
-const costsOf = (tree, lanes) => {
-  const { link, shardOne, ...sections } = tree.costs
+export const costsOf = (tree, lanes) => {
+  const { link: _, shardOne, ...dealt } = tree.costs
   const sum = (values) => values.reduce((a, b) => a + b, 0)
-  const unpriced = tree.sections.filter((key) => sections[key] === undefined)
+  const own = tree.sections.filter((key) => dealt[key] === undefined && OWN_ROWS[key] !== undefined)
+  const rows = { ...dealt, ...Object.fromEntries(own.map((key) => [key, OWN_ROWS[key]])) }
+  const without = tree.sections.filter((key) => rows[key] === undefined)
+  const rest = Math.max(0, shardOne - sum(own.map((key) => OWN_ROWS[key]))) / without.length
+  const ofLinks = (names) =>
+    sum(
+      names.map((name) =>
+        tree.refused.has(name)
+          ? REFUSED_COST
+          : Math.max(LINK_LEAST, LINK_SHARE * (tree.ownSeconds[name] ?? 0))
+      )
+    )
   return {
-    ofLinks: (names) => sum(names.map((name) => linkCost(link[name], tree.refused.has(name)))),
-    ofSection: (key) =>
-      (sections[key] ?? shardOne / unpriced.length) +
-      (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0),
+    ofLinks,
+    ofSection: (key) => (rows[key] ?? rest) + (lanes[HANDED_TO[key]] === false ? TAKEN_BACK[key].seconds : 0),
     ofCases: (names) => CASE_COST * names.length,
-    capacity: (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS,
+    capacity: (sum(Object.values(dealt)) + ofLinks([...tree.links]) + shardOne) / SHARDS,
   }
 }
 
 /** A machine's lists, or an item's, with what is in them. */
 const listsWith = (lists = {}) => ({ sections: [], links: [], cases: [], words: [], cost: 0, ...lists })
 
-/** The cost no machine passes while there are fewer than `SHARDS`: a whole shard's, or the dearest item's. */
-const mostOf = (items, costs) => Math.max(costs.capacity, ...items.map((item) => item.cost))
-
 /**
  * Deals items over as few machines as their cost needs, the dearest first and
- * each to the machine with the least.
+ * each to the machine with the least. While there are fewer than `SHARDS`, none
+ * takes more than a shard of the whole suite does, unless one item is dearer.
  *
  * @param {ReturnType<typeof listsWith>[]} items what to deal
- * @param {ReturnType<typeof listsWith>[]} begun the machines that already hold something, which keep it
- * @param {number} most the cost no machine passes while there are fewer than `SHARDS`
- * @returns {ReturnType<typeof listsWith>[]} `begun` with the items added, and any machine started after them
+ * @param {string[]} words the `FOCUS` filters, which the first machine starts with
+ * @param {number} capacity what a shard of the whole suite costs
+ * @returns {ReturnType<typeof listsWith>[]} the machines
  */
-const spread = (items, begun, most) => {
+const spread = (items, words, capacity) => {
+  const first = words.length > 0 ? FOCUS_COST : 0
+  if (items.length === 0 && first === 0) {
+    return []
+  }
   const label = (item) => item.sections[0] ?? item.links[0] ?? ""
   const order = [...items].sort((a, b) => b.cost - a.cost || (label(a) < label(b) ? -1 : 1))
-  if (order.length === 0) {
-    return begun
-  }
-  for (let n = Math.max(1, begun.length); ; n++) {
-    const shards = Array.from({ length: n }, (_, i) => {
-      const { sections, links, cases, ...rest } = begun[i] ?? listsWith()
-      return { ...rest, sections: [...sections], links: [...links], cases: [...cases] }
-    })
+  const most = Math.max(capacity, first, ...items.map((item) => item.cost))
+  for (let n = 1; ; n++) {
+    const shards = Array.from({ length: n }, () => listsWith({ sections: [], links: [], cases: [] }))
+    Object.assign(shards[0], { words, cost: first })
     for (const item of order) {
       const to = shards.reduce((a, b) => (b.cost < a.cost ? b : a))
       for (const list of ["sections", "links", "cases"]) {
@@ -2280,6 +2558,7 @@ const spread = (items, begun, most) => {
       }
       to.cost += item.cost
     }
+    // No machine is left empty: a filter alone needs one, and so does an item.
     if (n >= SHARDS || shards.every((s) => s.cost <= most)) {
       return shards
     }
@@ -2292,38 +2571,35 @@ const sectionItem = (key, left, costs) => {
   return listsWith({ sections: [key], links, cost: costs.ofSection(key) + costs.ofLinks(links) })
 }
 
-/** The link programs no section took, an item each. */
-const programItems = (left, costs) =>
-  [...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) }))
-
 /**
- * Deals a selection over as few machines as its cost needs: none takes more
- * than a shard of the whole suite does, unless one section alone is longer.
+ * Deals a selection over as few machines as its cost needs (`spread`), its
+ * sections and its link programs together: dealt apart, a machine that only the
+ * programs need stays short beside the ones the sections filled.
  *
  * Each shard has exact lists and no `--shard`, so nothing in it depends on
- * the shard's number. Where the `moved` job deals again, the sections go
- * first, on machines of their own number, so that a machine only the link
- * programs need is one it can leave out (`dealMoved`).
+ * the shard's number.
  *
- * @param {Selection} selection `relatedChecks`' answer, not one of everything
+ * @param {Pick<Selection, "sections" | "links" | "cases" | "words">} selection what to run, not one of everything
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
- * @param {boolean} compare `decide`'s `compare`
+ * @param {string[][]} [shared] the programs built as one, by the program they share: each stays on one machine
  * @returns {ReturnType<typeof listsWith>[]} each shard's lists
  */
-const dealRelated = ({ sections, links, cases, words }, tree, lanes, compare) => {
+const dealRelated = ({ sections, links, cases, words }, tree, lanes, shared = []) => {
   const costs = costsOf(tree, lanes)
   const left = new Set(links)
   const items = sections.map((key) => sectionItem(key, left, costs))
   if (cases.length > 0) {
     items.push(listsWith({ cases, cost: costs.ofCases(cases) }))
   }
-  const programs = programItems(left, costs)
-  const begun = words.length > 0 ? [listsWith({ words, cost: FOCUS_COST })] : []
-  const most = mostOf([...items, ...programs, ...begun], costs)
-  return compare
-    ? spread(programs, spread(items, begun, most), most)
-    : spread([...items, ...programs], begun, most)
+  for (const members of shared) {
+    items.push(listsWith({ links: members, cost: SHARED_COST * costs.ofLinks(members) }))
+    for (const name of members) {
+      left.delete(name)
+    }
+  }
+  items.push(...[...left].map((name) => listsWith({ links: [name], cost: costs.ofLinks([name]) })))
+  return spread(items, words, costs.capacity)
 }
 
 /** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
@@ -2355,10 +2631,9 @@ export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
  * @param {Selection} suite `decide`'s `suite`
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
- * @param {boolean} [compare] `decide`'s `compare`
  * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>, quick: string[]}} the plan
  */
-export const planTests = (suite, lanes, tree = checkout, compare = false) => {
+export const planTests = (suite, lanes, tree = checkout) => {
   const plan = (shards) => ({
     shards: shards.map((_, i) => i + 1),
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
@@ -2378,7 +2653,7 @@ export const planTests = (suite, lanes, tree = checkout, compare = false) => {
   }
   const quick = QUICK.filter((key) => suite.sections.includes(key))
   const dealt = plan(
-    dealRelated(withoutSections(suite, quick), tree, lanes, compare).map((lists) => ({
+    dealRelated(withoutSections(suite, quick), tree, lanes).map((lists) => ({
       args: exactArgs(lists, tree),
       words: lists.words.join(" "),
       needs: needsOf(lists.sections),
@@ -2386,9 +2661,6 @@ export const planTests = (suite, lanes, tree = checkout, compare = false) => {
   )
   return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : { ...dealt, quick }
 }
-
-/** What a member of a shared program costs beside building alone (docs/ci-by-output.md, "A shared program for many tests"). */
-const SHARED_COST = 0.3
 
 /** Where the `test` job has the files of `dealMoved`'s lists. */
 const MOVED_DIR = "build/moved"
@@ -2405,12 +2677,14 @@ const listsOf = (args, tree) => {
 
 /**
  * Deals the shards again once the `moved` job knows which link programs
- * differ from the base's. The sections, golden cases and filters stay on the
- * shard `scope` gave them, whose steps go by `scope`'s `needs`; the programs
- * are the moved ones, whatever `scope` chose, those with no key that it did
- * choose, and the sample a change to the loop over them runs. So their list alone decides how many machines there are beside
- * the ones the sections need. A plan of the whole suite is dealt as exact
- * lists, since `--shard` runs every program.
+ * differ from the base's. The sections, golden cases and filters are the ones
+ * `scope` chose, dealt afresh with the programs, so a shard's number here says
+ * nothing of what `scope` gave it and ci.yml's steps go by this plan's `needs`.
+ * The programs are the moved ones, whatever `scope` chose, those with no key,
+ * and the sample a change to the loop over them runs. Of those with no key it
+ * takes every one when the change is to `BUILT_WITH`, since nothing shows that
+ * their output stayed, and only the ones `scope` chose otherwise. A plan of the
+ * whole suite is dealt as exact lists, since `--shard` runs every program.
  *
  * @param {Record<string, {args: string, words: string, needs: string[]}>} plan `planTests`' `plan`
  * @param {{name: string, because: "output" | "link" | "no key"}[]} moved the programs that differ or have no key
@@ -2421,84 +2695,56 @@ const listsOf = (args, tree) => {
  * @param {Record<string, string[]>} from.groups the programs that may share one, by group
  * @param {number} from.least the fewest programs that share one
  * @param {boolean} [from.sample] `decide`'s `sample`
+ * @param {boolean} [from.unkeyed] `decide`'s `unkeyed`, and true when absent
  * @returns {{shards: number[], plan: typeof plan, files: Record<string, string[]>, left: string[], sampled: string[]}}
- *   the new plan, the lists its arguments name by file, the programs with no key that `scope` had not
- *   chosen, and the ones of the sample that did not move
+ *   the new plan, the lists its arguments name by file, the programs with no key that do not run,
+ *   and the ones of the sample that did not move
  */
-export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least, sample = false }) => {
+export const dealMoved = (
+  plan,
+  moved,
+  { tree, quick, lanes, groups, least, sample = false, unkeyed = true }
+) => {
   const stray = moved.find(({ name }) => !tree.links.has(name))
   if (stray) {
     throw new Error(`the moved list names ${stray.name}, which is no link program`)
   }
-  const costs = costsOf(tree, lanes)
   const whole = Object.values(plan).some(({ args }) => args.startsWith("--shard "))
-  const given = Object.entries(plan).map(([key, { args, words }]) => ({
-    ...listsOf(whole ? "" : args, tree),
-    number: Number(key.slice(1)),
-    words: words.split(" ").filter(Boolean),
-  }))
-  const chosen = new Set(given.flatMap((shard) => shard.links))
-  const runs = moved.filter(({ name, because }) => because !== "no key" || whole || chosen.has(name))
+  const given = Object.values(plan).map(({ args }) => listsOf(whole ? "" : args, tree))
+  const listed = (list) => given.flatMap((shard) => shard[list])
+  const sections = whole ? tree.sections.filter((key) => !quick.includes(key)) : listed("sections")
+  const cases = whole ? [...tree.cases] : listed("cases")
+  const chosen = new Set(listed("links"))
+  const runs = moved.filter(
+    ({ name, because }) => because !== "no key" || unkeyed || whole || chosen.has(name)
+  )
   const sampled = sample ? linkSample(tree).filter((name) => !moved.some((m) => m.name === name)) : []
-  const left = new Set([...runs.map(({ name }) => name), ...sampled])
-  const machine = (number, items, { cases = [], words = [] } = {}) =>
-    listsWith({
-      number,
-      sections: items.flatMap((item) => item.sections),
-      links: items.flatMap((item) => item.links),
-      cases,
-      words,
-      cost: items.reduce(
-        (sum, item) => sum + item.cost,
-        costs.ofCases(cases) + (words.length > 0 ? FOCUS_COST : 0)
-      ),
-    })
-  const itemsOf = (keys) => keys.map((key) => sectionItem(key, left, costs))
-  let begun = given
-    .filter(({ sections, cases, words }) => sections.length + cases.length + words.length > 0)
-    .map(({ number, sections, ...rest }) => machine(number, itemsOf(sections), rest))
-  if (whole) {
-    const pinned = new Map(Object.values(NEEDS).flatMap((n) => n.sections.map((key) => [key, n.shard])))
-    const items = itemsOf(tree.sections.filter((key) => !quick.includes(key)))
-    const shardOf = (item) => pinned.get(item.sections[0])
-    begun = Array.from({ length: Math.max(...pinned.values()) }, (_, i) =>
-      machine(
-        i + 1,
-        items.filter((item) => shardOf(item) === i + 1)
-      )
-    )
-    const cases = [...tree.cases]
-    const others = items.filter((item) => shardOf(item) === undefined)
-    others.push(listsWith({ cases, cost: costs.ofCases(cases) }))
-    begun = spread(others, begun, mostOf([...others, ...begun], costs))
-  }
   // Only its link inputs moved, so the compiler's output is the base's and it may share a program.
   const share = new Set(runs.filter(({ because }) => because === "link").map(({ name }) => name))
-  const programs = []
-  for (const members of Object.values(groups)) {
-    const links = members.filter((name) => share.has(name) && left.has(name))
-    if (links.length >= least) {
-      programs.push(listsWith({ links, cost: SHARED_COST * costs.ofLinks(links) }))
-      for (const name of links) {
-        left.delete(name)
-      }
-    }
-  }
-  programs.push(...programItems(left, costs))
-  const dealt = spread(programs, begun, mostOf([...programs, ...begun], costs))
-  const free = Array.from({ length: SHARDS }, (_, i) => i + 1).filter(
-    (n) => !dealt.some((s) => s.number === n)
+  // A program that a section runs with is on that section's shard, not with its group.
+  const taken = new Set(sections.flatMap((key) => SECTION_LINKS[key] ?? []))
+  const shared = Object.values(groups)
+    .map((members) => members.filter((name) => share.has(name) && !taken.has(name)))
+    .filter((members) => members.length >= least)
+  const dealt = dealRelated(
+    {
+      sections,
+      cases,
+      links: [...new Set([...runs.map(({ name }) => name), ...sampled])],
+      words: Object.values(plan).flatMap(({ words }) => words.split(" ").filter(Boolean)),
+    },
+    tree,
+    lanes,
+    shared
   )
   const files = {}
-  const shards = dealt
-    .map((shard) => ({ ...shard, number: shard.number ?? free.shift() }))
-    .sort((a, b) => a.number - b.number)
   const next = {}
-  for (const { sections, links, cases, words, number } of shards) {
-    const everyCase = cases.length === tree.cases.size
-    const args = [exactArgs({ sections, links: [], cases: everyCase ? cases : [] }, tree)].filter(Boolean)
+  for (const [i, { links, words, ...own }] of dealt.entries()) {
+    const number = i + 1
+    const everyCase = own.cases.length === tree.cases.size
+    const args = [exactArgs({ ...own, links: [], cases: everyCase ? own.cases : [] }, tree)].filter(Boolean)
     for (const [flag, name, names] of [
-      [EXACT_FLAGS.cases, `cases-${number}.txt`, everyCase ? [] : cases],
+      [EXACT_FLAGS.cases, `cases-${number}.txt`, everyCase ? [] : own.cases],
       [EXACT_FLAGS.links, `links-${number}.txt`, links],
       ["--share", `share-${number}.txt`, links.filter((link) => share.has(link))],
     ]) {
@@ -2507,10 +2753,10 @@ export const dealMoved = (plan, moved, { tree, quick, lanes, groups, least, samp
         files[name] = [...names].sort()
       }
     }
-    next[`s${number}`] = { args: args.join(" "), words: words.join(" "), needs: needsOf(sections) }
+    next[`s${number}`] = { args: args.join(" "), words: words.join(" "), needs: needsOf(own.sections) }
   }
   return {
-    shards: shards.map((s) => s.number),
+    shards: dealt.map((_, i) => i + 1),
     plan: next,
     files,
     left: moved.filter((m) => !runs.includes(m)).map((m) => m.name),
@@ -2537,16 +2783,43 @@ export const runsSuite = (suite) =>
 const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
 
 /**
+ * `suite` with one link program more when no shard would run and the `moved`
+ * job may add the ones with no key: a matrix it adds shards to must not start
+ * out empty. That job's list replaces the program, so it runs only when it
+ * is on it.
+ */
+const withStandIn = ({ suite, compare, unkeyed }, lanes, tree) =>
+  compare && unkeyed && planTests(suite, lanes, tree).shards.length === 0
+    ? { ...suite, links: [[...tree.links].sort()[0]] }
+    : suite
+
+/**
+ * What the `scope` job plans from a decision: the lanes as it writes them, the
+ * suite it plans for, and that plan. Apart from {@link emit} so that the suite
+ * can hold it to a checkout made for the question.
+ *
+ * @param {ReturnType<typeof decide>} decision the decision
+ * @param {ReturnType<typeof readTree>} [tree] the checkout it was made on
+ * @returns {{built: boolean, written: Record<string, boolean>, suite: Selection, planned: ReturnType<typeof planTests>}}
+ *   `built` is whether a shard builds the programs `windows-native` runs
+ */
+export const planDecision = (decision, tree = checkout) => {
+  const { lanes } = decision
+  const built = decision.suite.everything !== null || decision.suite.sections.includes(WINDOWS_SECTION)
+  const written = { ...lanes, windows: lanes.windows && built }
+  const suite = withStandIn(decision, written, tree)
+  return { built, written, suite, planned: planTests(suite, written, tree) }
+}
+
+/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare, sample }) => {
-  // `windows-native` runs the programs a section of the suite builds.
-  const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
-  const written = { ...lanes, windows: lanes.windows && built }
-  const planned = planTests(suite, written, checkout, compare)
+const emit = (decision) => {
+  const { full, lanes, rows, deferred: deferredOff, runner, compare, sample, unkeyed, draft } = decision
+  const { built, written, suite, planned } = planDecision(decision)
   const { shards, plan, quick } = planned
   const sharded = withoutSections(suite, quick)
   const { examples } = suite
@@ -2585,6 +2858,9 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare
   if (full !== null) {
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
   }
+  if (draft) {
+    why = `the pull request is a draft, so only lint and the quick job (${quick.join(", ") || "no section"}) run; making it ready starts the rest`
+  }
   const lines = [
     ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
@@ -2594,10 +2870,12 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner, compare
     // A matrix the `moved` job adds shards to must not start out empty.
     `compare=${compare && shards.length > 0}`,
     `sample=${sample}`,
+    `unkeyed=${unkeyed}`,
     `delegate=${delegateFlags(written, quick)}`,
     `delegate_ir=${delegateIr(planned)}`,
     `examples=${examples}`,
     `runner=${runner}`,
+    `draft=${draft}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
@@ -2636,6 +2914,8 @@ const emitMoved = async (file, scope) => {
   const before = JSON.parse(scope.shards)
   const quick = JSON.parse(scope.quick)
   const lanes = Object.fromEntries(Object.entries(scope).map(([name, value]) => [name, value !== "false"]))
+  // Anything but a plain no runs them all, a missing output included.
+  const unkeyed = scope.unkeyed !== "false"
   const dealt = dealMoved(plan, moved, {
     tree: readTree(root),
     quick,
@@ -2643,6 +2923,7 @@ const emitMoved = async (file, scope) => {
     groups: readGroups(),
     least: SHARE_MIN,
     sample: scope.sample === "true",
+    unkeyed,
   })
   for (const [name, names] of Object.entries(dealt.files)) {
     fs.writeFileSync(path.join(path.dirname(file), name), `${names.join("\n")}\n`)
@@ -2672,7 +2953,7 @@ const emitMoved = async (file, scope) => {
     "| --- | --- |",
     `| the compiler's output moved | ${count("output")} |`,
     `| only what it links or reads moved | ${count("link")} |`,
-    `| no key, so only where a changed path selects it | ${count("no key")} |`,
+    `| no key${unkeyed ? "" : ", so only where a changed path selects it"} | ${count("no key")} |`,
     "",
     `Test shards: ${shards.join(", ") || "none"}`,
   ]
@@ -2702,11 +2983,24 @@ const main = async () => {
     for (const line of bad) {
       console.log(`ci-gate: ${line}`)
     }
-    console.log(
-      bad.length === 0
-        ? "ci-gate: every selected job succeeded and every other was skipped"
-        : "ci-gate: FAILED"
-    )
+    if (bad.includes(DRAFT_GATE)) {
+      const title =
+        bad.length === 1 ? "This is a draft and its cheap jobs are green" : "This is a draft and a job failed"
+      const advice = draftAdvice(env.GITHUB_REPOSITORY ?? "", env.GITHUB_REF ?? "")
+      // The annotation is what the check run's own page and the API show.
+      const said = bad.length === 1 ? advice : `first fix ${bad.slice(0, -1).join("; ")}. Then: ${advice}`
+      console.log(`::error title=${title}::${said}`)
+      if (env.GITHUB_STEP_SUMMARY) {
+        fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${title}\n\n${said}\n`)
+      }
+    }
+    let verdict = "ci-gate: FAILED"
+    if (bad.length === 0) {
+      verdict = "ci-gate: every selected job succeeded and every other was skipped"
+    } else if (bad.join() === DRAFT_GATE) {
+      verdict = "ci-gate: red because this is a draft, and for no other reason"
+    }
+    console.log(verdict)
     process.exitCode = bad.length === 0 ? 0 : 1
     return
   }
@@ -2732,6 +3026,7 @@ const main = async () => {
       .split("\n")
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
+    // A list given by hand is nobody's draft, whatever run it is asked in.
     emit(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
@@ -2739,13 +3034,21 @@ const main = async () => {
   if (SCOPED_EVENTS.has(base.event)) {
     try {
       const repo = env.GITHUB_REPOSITORY ?? ""
-      const pr = env.PR_NUMBER || payloadPr(env.GITHUB_EVENT_PATH)
+      const event = payloadPull(env.GITHUB_EVENT_PATH)
+      const pr = env.PR_NUMBER || String(event?.number ?? "")
       const token = env.GITHUB_TOKEN ?? ""
       base.labels = [...base.labels, ...(await fetchLabels(repo, pr, token))]
       fetched = await fetchFiles(repo, pr, token)
       const paths = fetched.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
       if (paths.some(editsJobs)) {
         fetched.jobs = await fetchJobs({ repo, sha: env.GITHUB_SHA ?? "", token, paths })
+      }
+      // Last, so that a run that could not read the change is no draft's.
+      if (event?.draft === true) {
+        fetched.draft = isDraft(
+          event,
+          await (await readRepo({ repo, token, get: fetch }, `pulls/${pr}`)).json()
+        )
       }
     } catch (err) {
       fetched = { files: null, truncated: false }
@@ -2756,17 +3059,17 @@ const main = async () => {
 }
 
 /**
- * The pull request's number from the event payload the runner wrote, so a
- * step needs no `${{ github.event... }}` of its own; empty when there is none.
+ * The pull request in the event payload the runner wrote, so a step needs no
+ * `${{ github.event... }}` of its own; undefined when there is none.
  *
  * @param {string | undefined} file GITHUB_EVENT_PATH
- * @returns {string} the number, or ""
+ * @returns {{number?: number, draft?: boolean} | undefined} the pull request
  */
-const payloadPr = (file) => {
+const payloadPull = (file) => {
   try {
-    return String(JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.pull_request?.number ?? "")
+    return JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.pull_request
   } catch {
-    return ""
+    return undefined
   }
 }
 

@@ -280,7 +280,7 @@ floats they give JavaScript's answer for a NaN and for `-0`.
   wasm build keeps `llvm.minimum/maximum.<f32|f64>`, which are wasm's
   `f64.min`/`f64.max`, so no libm is linked for them.
 - *Tests:* `math_i32`, `math_intrinsics`, `math_minmax_float`,
-  `math_minmax_nan`; `reject_math_min_arity`
+  `math_minmax_nan`, `math_minmax_literal_first`; `reject_math_min_arity`
   (`` `Math.min` expects exactly 2 arguments, got 1 ``).
 
 **`Math.clz32`, `Math.ctz32`, `Math.popcount32`** answer an `integer<0, 32>`

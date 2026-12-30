@@ -40,6 +40,7 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { dateNewRefused, isBoundDate } from "../features/compat/date"
 import { checkResultMethod, checkResultProperty } from "./result"
+import { tagsPointer } from "./c-layout"
 import { CheckContext } from "./context"
 import { ErrorKind, errorTagMessage } from "../features/failure/failure"
 import { Edit } from "../diagnostics/diagnostics"
@@ -994,41 +995,6 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   return info.type
 }
 
-/**
- * Whether a field's declared type may serve as `value`'s contextual type in
- * an object literal's property value, a position stage0's *object-literal*
- * walk names and its numeric and array walks do not.
- *
- * stage0 answers the question with three separate walks up the parent chain
- * and stage1 threads one `want` down, so where they part has to be written
- * here. `contextualType` in stage0's `src/checker/classes.ts` names the
- * position, which is why an object literal or a `null` there does get the
- * declared type; the numeric walk (`contextType` in stage0's
- * `src/checker/math.ts`, the enumerated table in `docs/LANGUAGE.md`) and the
- * array one (`contextualType` in stage0's `src/checker/arrays.ts`) do not, so a
- * numeric literal there takes the mode's default and `[]` there has no element
- * type at all and is refused (`reject_struct_field_u8`,
- * `reject_struct_field_empty_array`, `reject_struct_field_f64`). A method's
- * or constructor's argument is not one of these: it takes its parameter's type
- * whatever it is (`checkMethodArguments`).
- *
- * Parentheses, a leading minus and both arms of a ternary are transparent in
- * stage0's walks, so they are transparent here too: `{ code: c ? 1 : 2 }` gets
- * no more context than `{ code: 1 }` does.
- */
-const takesDeclaredContext = (value: Node): boolean => {
-  if (value.kind === NodeKind.Paren) {
-    return takesDeclaredContext(value.children[0])
-  }
-  if (value.kind === NodeKind.Conditional) {
-    return takesDeclaredContext(value.children[1]) && takesDeclaredContext(value.children[2])
-  }
-  if (value.kind === NodeKind.Unary) {
-    return takesDeclaredContext(value.children[0])
-  }
-  return value.kind !== NodeKind.Number && value.kind !== NodeKind.Array
-}
-
 /** Whether `info` declares a method, generic or not: a constructor is not one. */
 const hasMethods = (info: StructInfo): boolean =>
   info.methodSigs.length > 0 || info.methodTemplateList.length > 0
@@ -1190,7 +1156,7 @@ const checkSpreadSource = (
   let embedded: FieldInfo | null = null
   if (source.layout) {
     for (const field of source.fields) {
-      if (field.nested !== null || field.cLength >= 0) {
+      if (field.nested !== null || field.cLength >= 0 || field.tagged.length > 0) {
         embedded = field
         break
       }
@@ -1198,6 +1164,10 @@ const checkSpreadSource = (
   }
   if (embedded !== null) {
     const head = `Spread of \`${ctx.table.typeName(got)}\` into \`${ctx.table.typeName(info.type)}\`: field \`${embedded.name}\``
+    if (embedded.tagged.length > 0) {
+      ctx.error(value, `${head} is a C union, which a spread cannot copy, so assign the union by name`)
+      return null
+    }
     ctx.error(
       value,
       embedded.cLength >= 0
@@ -1417,11 +1387,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     seen.push(prop.text)
     named.push(prop)
     const value = prop.children[0]
-    // A ranged field is the exception (WP31 §6): the range is a sink the value
-    // enters, not a width a literal might take, so it always reaches the value,
-    // and so is an enum member type's (`isEntered`).
-    const context = takesDeclaredContext(value) || ctx.table.isEntered(field.type) ? field.type : -1
-    const got = checkExpression(ctx, value, scope, context)
+    // The declared type reaches the value whatever its shape, as an
+    // annotation's does: `{ contrast: 1.18 }` fills an `f64` field in either
+    // number mode, and `{ xs: [] }` has an element type (#4503).
+    const got = checkExpression(ctx, value, scope, field.type)
     if (got !== T_ERROR && !ctx.table.assignable(got, field.type)) {
       const spelled = ctx.table.typeName(field.type)
       ctx.error(
@@ -1542,6 +1511,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     return ctx.errorType(
       target,
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
+    )
+  }
+  if (tagsPointer(ctx.table, info, field)) {
+    // WP99 S6: storing another tag would read a member's integer bytes as a pointer.
+    return ctx.errorType(
+      target,
+      `Cannot assign to \`${ctx.textOf(target)}\`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag`
     )
   }
   if (field.errorClass !== null) {

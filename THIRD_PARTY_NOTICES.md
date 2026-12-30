@@ -137,7 +137,7 @@ which the page links to, lists them. The last column is where each one is in
 | `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
-| The phone test page's font: `phone-test/mono-subset.ttf`, cut from JetBrains Mono Regular 2.304 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Copyright 2020 The JetBrains Mono Project Authors | OFL-1.1 | `fonts/LICENSE-jetbrains-mono.txt` |
+| The phone test page's font: `phone-test/mono-subset.ttf`, cut from Cousine Regular 1.21 | [Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine), Digitized data copyright (c) 2010-2012 Google Corporation | Apache-2.0 | `fonts/LICENSE-cousine.txt` |
 | `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
 | The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
 
@@ -675,6 +675,43 @@ each `{"format": "<name>"}`, are not kept. The pack ships in no package:
 Test cases from JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite-format/LICENSE-json-schema-test-suite.
 ```
 
+### `tests/json-schema-ajv/LICENSE-openapi`
+
+The [OpenAPI Specification](https://github.com/OAI/OpenAPI-Specification),
+Copyright The Linux Foundation, under the Apache License 2.0. The licence text is
+upstream's `LICENSE`, verbatim. Six files of its `schemas/`, and 32 documents of
+its `examples/` and `tests/v3.1/`, at commit `69d8b79` (tag 3.1.1), are packed
+into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from the OpenAPI Specification (https://github.com/OAI/OpenAPI-Specification). Copyright The Linux Foundation. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-openapi. Modified: see below.
+```
+
+### `tests/json-schema-ajv/LICENSE-asyncapi`
+
+The [AsyncAPI JSON Schemas](https://github.com/asyncapi/spec-json-schemas) and
+the examples of the [AsyncAPI specification](https://github.com/asyncapi/spec),
+Copyright 2016-2025 AsyncAPI Initiative and The Linux Foundation, under the
+Apache License 2.0. The licence text is upstream's `LICENSE`, verbatim, and the
+two upstream `NOTICE` files are beside it as `NOTICE-asyncapi` and
+`NOTICE-asyncapi-spec`. The examples of 2.0.0 come with the licence file of that
+version, `LICENSE-asyncapi-2-0-0`, which is the same licence, Copyright 2017 API
+Changelog Ltd. and 2017-2019 Fran Méndez. The eight schemas, at commit `e609fc2`,
+and 45 documents, at commits `b21cf1d` (2.0.0), `1824379` (2.6.0) and `d78dcea`
+(3.0.0), are packed into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+Upstream puts a copy of the draft-07 meta-schema in each schema, which is under
+the BSD-3-Clause licence in `tests/json-schema-suite/LICENSE-json-schema-spec`.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from AsyncAPI (https://github.com/asyncapi/spec-json-schemas, https://github.com/asyncapi/spec). Copyright 2016-2025 AsyncAPI Initiative, The Linux Foundation, 2017 API Changelog Ltd. and 2017-2019 Fran Méndez. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-asyncapi. Modified: see below.
+```
+
 ### `tests/schema-corpus/documents/changesets/LICENSE`
 
 [`@changesets/config`](https://github.com/changesets/changesets), Copyright (c)
@@ -860,18 +897,19 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
-### `playground/fonts/LICENSE-jetbrains-mono`
+### `playground/fonts/LICENSE-cousine`
 
-[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) Regular, version
-2.304, Copyright 2020 The JetBrains Mono Project Authors, under the SIL Open Font
-License, Version 1.1. The licence text is that tag's `OFL.txt`, verbatim, and it
-declares no Reserved Font Name. The file here is modified: it is cut to 375
-glyphs, its hinting and its layout features are removed, and its name table says
+[Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine)
+Regular, version 1.21, Digitized data copyright (c) 2010-2012 Google Corporation,
+under the Apache License, Version 2.0. The font and the licence text come from
+google/fonts at `b8df781`; later versions of Cousine are under another licence.
+The file here is modified: it is cut to 248 glyphs, its hinting and its layout
+features are removed, its box-drawing lines are longer, and its name table says
 so. [`playground/fonts/README.md`](playground/fonts/README.md) has the steps. The
 playground's site serves it to the phone test page, and it ships in no package.
 
 ```notice
-JetBrains Mono Regular 2.304 (https://github.com/JetBrains/JetBrainsMono). Copyright 2020 The JetBrains Mono Project Authors. Modified: cut to 375 glyphs, with the hinting and layout features removed. Used under the SIL Open Font License, Version 1.1; see playground/fonts/LICENSE-jetbrains-mono.
+Cousine Regular 1.21 (https://github.com/google/fonts/tree/b8df781/apache/cousine). Digitized data copyright (c) 2010-2012 Google Corporation. Modified: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer. Used under the Apache License, Version 2.0; see playground/fonts/LICENSE-cousine.
 ```
 
 ### `playground/llvm/LICENSE-yowasp-clang.txt`
@@ -981,6 +1019,10 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/json-schema-suite/remotes.txt` | JSON-Schema-Test-Suite `remotes/` at `89e83a7`: the 61 documents the groups refer to, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite/metaschemas.txt` | `json-schema.org`: the 19 meta-schemas of draft-04 to 2020-12, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | BSD-3-Clause | `tests/json-schema-suite/LICENSE-json-schema-spec` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (commit `89e83a74014617ffbe79a56d83d14d054cd11417`): all 884 cases of 20 files of `tests/draft2020-12/optional/format/`, packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-ajv/metaschemas-openapi.txt` | OpenAPI-Specification `schemas/` at `69d8b79`: the schemas of 2.0 and 3.0, and the four of 3.1, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/documents-openapi.txt` | OpenAPI-Specification `examples/` and `tests/v3.1/` at `69d8b79`: 32 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/metaschemas-asyncapi.txt` | asyncapi/spec-json-schemas `schemas/` at `e609fc2`: the schemas of 2.0.0 to 2.6.0 and of 3.0.0, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
+| `tests/json-schema-ajv/documents-asyncapi.txt` | asyncapi/spec `examples/` at `b21cf1d`, `1824379` and `d78dcea`: 45 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/metadata-types/schema.json` | `datamodel-code-generator` 0.116.0, `tests/data/generation_platform/binding/metadata-types.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/metadata-types/LICENSE` |
@@ -1007,7 +1049,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
-| `playground/fonts/mono-subset.ttf` | JetBrains Mono Regular 2.304, `JetBrainsMono-Regular`: cut to 375 glyphs, with the hinting and layout features removed | OFL-1.1 | `playground/fonts/LICENSE-jetbrains-mono` |
+| `playground/fonts/mono-subset.ttf` | Cousine Regular 1.21, `Cousine-Regular`: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer | Apache-2.0 | `playground/fonts/LICENSE-cousine` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
@@ -1051,6 +1093,9 @@ against, so a modified copy is caught.
 `rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
 
+`rfcs/rfc8448.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8448.txt>, notices intact.
+
 `rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
 
@@ -1077,6 +1122,30 @@ against, so a modified copy is caught.
 
 `rfcs/rfc6570.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6570.txt>, notices intact.
+
+`rfcs/rfc9557.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9557.txt>, notices intact.
+
+`rfcs/rfc1123.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc1123.txt>, notices intact.
+
+`rfcs/rfc2673.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2673.txt>, notices intact.
+
+`rfcs/rfc4291.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc4291.txt>, notices intact.
+
+`rfcs/rfc5321.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5321.txt>, notices intact.
+
+`rfcs/rfc5322.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5322.txt>, notices intact.
+
+`rfcs/rfc2104.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2104.txt>, notices intact.
+
+`rfcs/rfc8018.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8018.txt>, notices intact.
 
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
@@ -1110,6 +1179,15 @@ against, so a modified copy is caught.
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
+| 9557 | Date and Time on the Internet: Timestamps with Additional Information | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 1123 | Requirements for Internet Hosts -- Application and Support | IETF | none printed; published in 1989, before the IETF Trust |
+| 2673 | Binary Labels in the Domain Name System | IETF | © The Internet Society (1999) |
+| 4291 | IP Version 6 Addressing Architecture | IETF | © The Internet Society (2006) |
+| 5321 | Simple Mail Transfer Protocol | IETF | © The IETF Trust (2008) |
+| 5322 | Internet Message Format | IETF | © The IETF Trust (2008) |
+| 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
+| 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
+| 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1167,6 +1245,18 @@ possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
 before the IETF Trust's Legal Provisions and carry The Internet Society's
 notice, so their excerpts rely on §3.c.iii alone.
 
+Portions of the rfc9557-temporal contract, spec and test are likewise derived
+from IETF RFC 9557; please reproduce this note if possible.
+
+Portions of the json-format contracts, specs and tests of host names, addresses
+and email are likewise derived from IETF RFC 1123, 2673, 4291, 5321 and 5322;
+please reproduce this note if possible. All five were published before the IETF
+Trust's Legal Provisions, RFC 1123 with no copyright notice, so their excerpts
+rely on §3.c.iii alone.
+
+Portions of the TLS 1.3 key schedule contract, spec and test are likewise
+derived from IETF RFC 8448; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1191,6 +1281,33 @@ RFC 4122 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.6570.xml` is the same: the `<reference>` element for
 RFC 6570 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.9557.xml` is the same: the `<reference>` element for
+RFC 9557 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.1123.xml` is the same: the `<reference>` element for
+RFC 1123 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2673.xml` is the same: the `<reference>` element for
+RFC 2673 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.4291.xml` is the same: the `<reference>` element for
+RFC 4291 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5321.xml` is the same: the `<reference>` element for
+RFC 5321 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5322.xml` is the same: the `<reference>` element for
+RFC 5322 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2104.xml` is the same: the `<reference>` element for
+RFC 2104 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8018.xml` is the same: the `<reference>` element for
+RFC 8018 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
+RFC 8448 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

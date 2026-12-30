@@ -1,22 +1,17 @@
-// A SETTINGS_HEADER_TABLE_SIZE is unsigned on the wire, so a negative limit
-// can only be the program's mistake, and it panics.
-//
-// It panics, on stderr, with
-//
-//     HpackDecoder.setSettingsLimit: a limit of -1
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// A SETTINGS_HEADER_TABLE_SIZE is unsigned on the wire, so a negative limit can
+// only be the program's mistake: `setSettingsLimit` answers false, and the
+// decoder keeps the limit it had and goes on decoding.
 import { HpackDecoder } from "nish/net/hpack";
 
 export const main = (): i32 => {
-  // Read from an array, so the call has no constant argument the compiler
-  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  // Read from an array, so the compiler does not know the value when it builds the call.
   const hidden: i32[] = [-1];
+  // `:method: GET`, entry 2 of the static table.
+  const block: u8[] = [130];
   const dec = new HpackDecoder(4096, 65536);
-  dec.setSettingsLimit(0);
-  console.log(`a SETTINGS limit of ${dec.settingsLimit}`);
-  dec.setSettingsLimit(hidden[0]);
-  console.log(`unreachable: a limit of ${dec.settingsLimit}`);
+  const refused = dec.setSettingsLimit(hidden[0]);
+  console.log(`a limit of -1: ${refused}, still ${dec.settingsLimit}`);
+  console.log(`a block decodes: ${dec.decode(block, 0, 1)}`);
+  console.log(`a limit of 0: ${dec.setSettingsLimit(0)}, now ${dec.settingsLimit}`);
   return 0;
 };

@@ -247,8 +247,9 @@ this does not happen silently.
 ([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
 `test (…, shard N/9)` rows CI created: as many as the sections and cases a
 changed file selects need, with the link programs whose output or link inputs
-moved (one with no output key: if a changed path selects it), so nine, fewer or
-none. The step summaries of `scope` and `moved` say why
+moved (one with no output key: if the pull request changes `src/`, `std/` or
+`runtime/`, or a changed path selects it), so nine, fewer or none. The
+step summaries of `scope` and `moved` say why
 ([the related checks](docs/wp10-ci.md#the-related-checks),
 [the programs that moved](docs/wp10-ci.md#only-the-link-programs-that-moved)).
 The shards start after the `quick` job, which runs the cheap sections, so a red
@@ -289,7 +290,8 @@ console log stops before its summary, as shard 8's has in green runs (#1836).
 **A pull request that goes up is finished work: fully tested, and clear of
 conflicts.** Opening one before that is not "early feedback" here, because
 nobody is waiting to give it — it is a red pull request somebody else has to
-read.
+read. It goes up [as a draft](#open-it-as-a-draft-then-make-it-ready), which is
+about what CI runs and not about how finished it is.
 
 *Fully tested* means the [definition of done](./CLAUDE.md#definition-of-done) was **run**, not
 assumed:
@@ -297,7 +299,8 @@ assumed:
 - `npm run check` green, and `node tests/run.js <filter>` green for every
   section or program the change touches (a `src/` change adds the `wasi` and
   `selfhost` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
-- `ci-gate` green on the current head, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
+- `ci-gate` green on the current head, from the run that making the pull request
+  ready started or a later one, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
   test run* above: a `DEGRADED:`
   banner, or a skip that is not one of the three environmental ones (no WASI
   sysroot on a local machine, though never in CI, whose `test` job installs
@@ -325,6 +328,34 @@ request that changes `src/`, `std/`, `tests/cases/` or a golden, and only when a
 other pull request merges on green as it stands
 ([`CLAUDE.md`](./CLAUDE.md#definition-of-done)).
 
+### Open it as a draft, then make it ready
+
+A run of what a pull request needs costs machine hours, and a review usually
+moves the head a few times. So CI runs only the cheap jobs on a draft: `scope`,
+`lint` and `quick` ([why](./docs/wp10-ci.md#a-draft-runs-the-cheap-jobs)).
+
+1. **Open the pull request as a draft** (`-F draft=true` with
+   `gh api repos/amritk/nish/pulls`), finished as above.
+2. **Get `lint` and `quick` green, and have the review converge**, while it is a
+   draft. `ci-gate` is red on every draft without `ci:full`. That is not a
+   failure to fix: its annotation says "This is a draft", and names the jobs
+   that did fail, if any.
+3. **Make it ready.** From a cloud session,
+   `gh api -X POST repos/amritk/nish/pulls/<n>/ccr/ready_for_review`; elsewhere
+   `gh pr ready <n>`, or "Ready for review" on its page. Plain REST has no call
+   for it. That starts the full run on the head it has.
+4. **Merge on that run's green `ci-gate`**, under the conditions below. Every
+   push to a ready pull request runs all it needs again, so when review reopens
+   and several pushes will follow, make it a draft again
+   (`.../ccr/convert_to_draft`, `gh pr ready --undo <n>`).
+
+**When making it ready is refused**, ask a person to press "Ready for review":
+GitHub merges no draft, and that press starts the full run. To have the full
+answer before then, add the `ci:full` label. Adding it starts no `ci.yml` run by
+itself: the next push runs everything on the draft, and so does **Re-run all
+jobs**, which a person can press and a cloud session may not (HTTP 403). The
+gate of such a run is green when all of it is.
+
 ### Merging it yourself
 
 **When those things are true and CI is green, an agent merges its own pull
@@ -333,8 +364,9 @@ caution when nobody is coming; it is just a finished change sitting unmerged.
 All five conditions, every one of them checked against the pull request as it
 is now:
 
-1. **Every required check is green on the *current head*.** A run from three
-   pushes ago proves nothing about this commit.
+1. **Every required check is green on the *current head*, and the pull request
+   is not a draft.** A run from three pushes ago proves nothing about this
+   commit.
 2. **No conflict with `main`** (`mergeable_state` is clean).
 3. **The related checks were actually run** on this change, undegraded:
    `ci-gate` green on the current head and each `test` row's summary read per
@@ -373,6 +405,8 @@ it is not there yet:
 - **A test over its time budget** → make it cheaper, or raise its number in the
   same pull request; that needs no approval (`.claude/testing.md`, "The time
   budget").
+- **A red `ci-gate` on a draft whose `lint` and `quick` are green** → nothing to
+  fix: finish the review, then make it ready.
 - **Red CI** → root-cause it and push the fix. "Flake" is not a root cause; a
   failing test is a failing test. Never skip, disable or quarantine one to get
   green, and never push an empty commit to kick CI.

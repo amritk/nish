@@ -1,0 +1,6 @@
+the program starts its own answer: true
+and writes its body: true
+serve declined: true
+then its own end goes: true
+the client reads HTTP/1.1 200 OK and the body whole
+a request not begun is served: true

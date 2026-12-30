@@ -22,14 +22,16 @@
  *   month), a `T` before any hour, minute or second and at least one after
  *   it, and weeks alone.
  * - `email` is RFC 5321's `Mailbox`: a dot-string or a quoted string of at
- *   most 64 octets, then a domain of at most 255 that is a `hostname` or an
- *   address literal (`[127.0.0.1]`, `[IPv6:::1]`, or a tag and its content).
+ *   most 64 octets, then a domain of at most 255 that is a `hostname`, whose
+ *   last label may here be all digits, or an address literal (`[127.0.0.1]`,
+ *   `[IPv6:::1]`, or a tag and its content).
  * - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
- *   with no hyphen at either end, 253 octets in all, and no trailing dot. A
- *   label with `--` third and fourth is one IDNA reserves, so it must start
- *   with `xn--`, in either case, and have two characters or more after its last
- *   hyphen (`ab--cd` and `xn--x` are invalid, though DNS can hold them). The
- *   Punycode is not decoded, so a label malformed or refused by IDNA can pass.
+ *   with no hyphen at either end, 253 octets in all, and no trailing dot. The
+ *   last label is not all digits, so `1.2.3.4` is no host name. A label that
+ *   starts with `xn--`, in either case, has two characters or more after its
+ *   last hyphen (`xn--x` is invalid, though DNS can hold it). The Punycode is
+ *   not decoded, so a label malformed or refused by IDNA can pass. A label with
+ *   `--` third and fourth and another start (`ab--cd`) has no rule of its own.
  * - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
  *   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
  *   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -478,9 +480,9 @@ const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || jfIsDigit(c) || c === 45
 
 /**
  * Whether `s[from, to)`, letters, digits and hyphens, is a label of a host name:
- * 1 to 63 units, no hyphen at either end, and, when `--` is third and fourth, an
- * `xn--` with two units or more after its last hyphen. One Punycode digit there
- * is either cut short or spells U+0080, a control IDNA refuses.
+ * 1 to 63 units, no hyphen at either end, and, when it starts with `xn--`, two
+ * units or more after its last hyphen. One Punycode digit there is either cut
+ * short or spells U+0080, a control IDNA refuses.
  */
 const jfIsHostLabel = (s: string, from: i32, to: i32): boolean => {
   if (from < 0 || to < 1 || to <= from) {
@@ -495,11 +497,15 @@ const jfIsHostLabel = (s: string, from: i32, to: i32): boolean => {
     return true
   }
   return (
-    (jfUnitAt(s, from) | 32) === 120 && (jfUnitAt(s, to - (n - 1)) | 32) === 110 && jfUnitAt(s, to - 2) !== 45
+    (jfUnitAt(s, from) | 32) !== 120 || (jfUnitAt(s, to - (n - 1)) | 32) !== 110 || jfUnitAt(s, to - 2) !== 45
   )
 }
 
-/** Whether `s[from, to)` is an RFC 1123 host name whose reserved labels start with `xn--`. */
+/**
+ * Whether `s[from, to)` is an RFC 1123 host name, each label by
+ * `jfIsHostLabel`. A last label of digits alone passes: RFC 5321's `Domain`,
+ * which `isEmail` reads here, allows it, and `isHostname` refuses it itself.
+ */
 const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
   // `from < to`, so the `u32` difference is exact.
   if (to <= from || toU32(to) - toU32(from) > 253) {
@@ -527,15 +533,29 @@ const jfHostnameRange = (s: string, from: i32, to: i32): boolean => {
 /**
  * Whether `s` is a host name, `www.example.com`.
  *
- * A label with `--` third and fourth must start with `xn--` (`xn--9n2bp8q`), so
- * `r3---a.example.com` is refused, though DNS can hold it. The Punycode is not
- * decoded, so a malformed label or a name IDNA refuses can still be answered true.
+ * A label that starts with `xn--` has two characters or more after its last
+ * hyphen, so `xn--a.example` is refused. The Punycode is not decoded, so a
+ * malformed label or a name IDNA refuses can still be answered true.
+ * A last label of digits alone is refused, as in `1.2.3.4`, `a.1` and `123`;
+ * `411.example` and `example9` are host names.
  *
  * @param s - the text to check, whole: nothing before or after the host name is
  *   allowed.
  * @returns true when `s` is a host name, false otherwise.
  */
-export const isHostname = (s: string): boolean => jfHostnameRange(s, 0, toI32(s.length))
+export const isHostname = (s: string): boolean => {
+  const length: i32 = toI32(s.length)
+  if (!jfHostnameRange(s, 0, length)) {
+    return false
+  }
+  // Back over the digits at the end. They are a whole label when a dot comes
+  // before them, or nothing does.
+  let i: i32 = length
+  while (i > 0 && jfIsDigit(jfUnitAt(s, i - 1))) {
+    i -= 1
+  }
+  return i > 0 && jfUnitAt(s, i - 1) !== 46
+}
 
 /** Whether `c` is RFC 5322's `atext`: a letter, a digit or one of ``!#$%&'*+-/=?^_`{|}~``. */
 const jfIsAtext = (c: i32): boolean =>
@@ -628,7 +648,7 @@ const jfGeneralLiteral = (s: string, from: i32, to: i32): boolean => {
 
 /**
  * Whether `s` is an RFC 5321 mailbox, `joe@example.com`, any domain name in it
- * a `hostname`.
+ * a `hostname`, except that its last label may be all digits (`joe@a.1`).
  *
  * @param s - the text to check, whole: nothing around the mailbox is allowed.
  * @returns true when `s` is a mailbox, false otherwise.

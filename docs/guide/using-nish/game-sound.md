@@ -179,14 +179,16 @@ the same noise twice.
 
 For the sounds most games need, you do not have to join the parts yourself.
 `nish/sound/foley` makes footsteps, hits, scrapes and breaks, and
-`nish/sound/effects` makes the short sounds a game answers with. Each call
-returns one whole sound as a new `f32[]`, so call it while the game loads and
-play the result later, as with the bell above.
+`nish/sound/effects` makes the short sounds a game answers with.
+[`nish/sound/guns`](#guns-grenades-and-a-bomb) makes gunfire and explosions. Each
+call that makes a sound returns the whole of it as a new `f32[]`, so call it while
+the game loads and play the result later, as with the bell above.
 
-The last number of every call is a **seed**. The same seed gives the same sound
-every time. Another seed gives another sound of the same kind, as two real steps
-on the same gravel are never quite alike. An effect whose `vary` you set to 0 can
-sound the same with every seed.
+The last number of each of those calls is a **seed**. The same seed gives the same
+sound every time. Another seed is there to give another sound of the same kind, as
+two real steps on the same gravel are never quite alike. Some sounds can be the
+same with every seed: plain tones, such as the beep of the bomb, and an effect
+whose `vary` you set to 0.
 
 ## Footsteps
 
@@ -518,6 +520,87 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Rooms and echoes
+
+`world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
+tail, and far sounds more of one than near ones. A world starts in `Room.None`,
+which has neither tails nor echoes. This is how long each tail takes to die away
+by 60 decibels, which is a thousandth of where it started:
+
+| `Room` | seconds | what it is |
+| --- | ---: | --- |
+| `OpenGround` | 0.8 | a field, with a very faint tail |
+| `Street` | 1.4 | between buildings |
+| `SmallRoom` | 0.4 | a furnished room |
+| `Hall` | 2.4 | a large hall with hard walls |
+| `Tunnel` | 3.2 | a long tunnel of concrete |
+| `Container` | 1.0 | a shipping container, bright and ringing |
+
+A room changes over half a second, or as long as you say, so the player can walk
+out of a tunnel while a shot still rings in it. What was already in the air then
+dies away as the new room has it: quickly in the open, and within the change
+itself when you go to `Room.None`.
+
+The first **echo** tells a listener how near the walls are. In a room, up to
+eight sounds with a place each give one off the ground, which `setGround` puts
+at a height. The loudest of those that start have them first. A sound that grows
+louder later may go without. Name up to five walls with `setWall`, by a place on
+the wall and the way it faces, and they give one off each wall as well. Your
+game knows its walls, so keep naming the nearest ones as the player goes about:
+
+<!-- nish:ok -->
+```ts
+import { SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Room } from "nish/sound/room"
+
+/** The loudest sample of the next `blocks` blocks, in thousandths. */
+const loudest = (world: SoundWorld, out: Float32Array, blocks: i32): f64 => {
+  let peak: f64 = 0.0
+  for (let k: i32 = 0; k < blocks; k++) {
+    world.mix(out, 128)
+    for (const sample of out) {
+      peak = Math.max(peak, toF64(Math.abs(sample)))
+    }
+  }
+  return Math.round(peak * 1000.0)
+}
+
+/** Fire one shot in a room, and say what is heard a fifth of a second after it. */
+const shoot = (name: string, room: Room): void => {
+  const world = new SoundWorld()
+  const click: f32[] = [0.9, -0.9, 0.6, -0.6, 0.3, -0.3]
+  const SHOT = world.add(click)
+  world.setRoom(room, 0.0)
+  world.setGround(-1.7) // the ears are 1.7 metres up
+  world.setWall(0, 6.0, 0.0, 0.0, -1.0, 0.0, 0.0) // a wall 6 metres to the right
+  world.playAt(SHOT, 0.0, 0.0, -3.0, 1.0, SOUND_NOW)
+  const out = new Float32Array(256)
+  loudest(world, out, 75)
+  console.log(`${name}: ${loudest(world, out, 75) > 0.0 ? "it still rings" : "silence"}`)
+}
+
+export const main = (): i32 => {
+  shoot("nowhere", Room.None)
+  shoot("in a tunnel", Room.Tunnel)
+  return 0
+}
+```
+
+```
+nowhere: silence
+in a tunnel: it still rings
+```
+
+A surface gives no echo of a sound when it is between it and the listener, or
+when either of them is right on it, so put the ears and a footstep a little
+above the ground. Nor does one so far off that its echo would come more than a
+third of a second after the sound, which is some 114 metres further to go. A
+wall has no edges, so clear one with `clearWall` when the player has gone past
+its end.
+
+Notes and music are not in the room. `setSend(voice, 0.3)` puts one there, and
+for a sound with a place it says how much more or less of it the room hears.
+
 ### When there are too many sounds
 
 A world plays up to 256 voices, and up to 64 of them are heard. When more could
@@ -665,8 +748,313 @@ processor running near 2.9 GHz, with every voice moving:
 | 64 of 256 placed | 2.1 % | 3.4 % | 9.5 % |
 | 64, on speakers | 0.7 % | 1.0 % | 2.2 % |
 
+A room with five walls named adds about 0.4 % of a core to a program and 0.6 % to
+a page with SIMD, with 64 sounds playing.
+
 The modules for the pages were linked by `scripts/build.sh` with `--opt speed`.
 A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
 does. If your page must run without SIMD, keep to about 32 voices with a place,
 or use the speakers.
+
+## Guns, grenades and a bomb
+
+`nish/sound/guns` makes gunfire and what goes with it. `GunSound` starts as one
+of six guns: `Pistol`, `Smg`, `Rifle`, `Sniper`, `Shotgun` or `MachineGun`. Every
+setting is a field that you can change. Set `suppressed` for a gun with a
+suppressor, `indoors` for one fired in a room, and `distance` for one far away.
+`gunShot` then makes the shot, and another seed makes another shot of the same
+gun:
+
+<!-- nish:ok -->
+```ts
+import {
+  Bomb,
+  bomb,
+  bombBeepGap,
+  Grenade,
+  grenade,
+  Gun,
+  GunSound,
+  gunHandling,
+  gunShot,
+  Handling,
+  handlingSeconds
+} from "nish/sound/guns"
+
+const RATE: i32 = 48000
+
+export const main = (): i32 => {
+  const sound = new GunSound(Gun.Rifle)
+  const open = gunShot(RATE, sound, 1)
+  sound.suppressed = true
+  const quiet = gunShot(RATE, sound, 1)
+  console.log(`a shot of ${open.length} samples, and ${quiet.length} suppressed`)
+
+  // A sound for a hand to match: the animation knows how long it is.
+  const reload = gunHandling(RATE, Handling.MagazineIn, 1)
+  console.log(`a magazine goes in: ${reload.length} samples, ${handlingSeconds(Handling.MagazineIn)} s`)
+
+  // A flash grenade is a bang, and a ringing for whoever was near it.
+  const bang = grenade(RATE, Grenade.Flash, 1)
+  const ringing = grenade(RATE, Grenade.Ringing, 1)
+  console.log(`a flash: ${bang.length} samples, and ${ringing.length} of ringing`)
+
+  // The bomb beeps faster as its 40 seconds run out.
+  const beep = bomb(RATE, Bomb.Beep, 1)
+  console.log(`a beep of ${beep.length} samples`)
+  console.log(`the next is after ${bombBeepGap(40.0, 40.0)} s, and near the end ${bombBeepGap(0.0, 40.0)} s`)
+  return 0
+}
+```
+
+```
+a shot of 60480 samples, and 60480 suppressed
+a magazine goes in: 19200 samples, 0.4 s
+a flash: 72000 samples, and 240000 of ringing
+a beep of 5760 samples
+the next is after 1 s, and near the end 0.1 s
+```
+
+`Handling` has the sounds of the hands: dry fire, a magazine out and in, a bolt,
+a slide, a pump, a draw, and the empty cases that fall. `Grenade` has high
+explosive, a flash and smoke, and `Bomb` has the beep, planting, defusing and the
+blast. `bulletCrack`, `bulletWhiz` and `ricochet` make the sounds of a bullet.
+All of them start and end in silence, and none goes above 0.95.
+
+### A shot in the world
+
+A fast bullet makes two bangs. It flies faster than sound and drags a crack
+along with it, so someone far down its path hears the crack first. The blast of
+the gun comes after, from where the gun is. The time between the two depends on
+how far away the gun is and how near to them the bullet passes.
+
+`shotInWorld` plays both in a [`SoundWorld`](#sounds-in-a-place), at the right
+times and places. Tell it where the gun is, which way it points, how far the
+bullet flies before it hits something, and where the listener is. A `WorldGun`
+is a gun made ready for one world: four takes of its shot, so that a burst does
+not sound stuck, and its crack and whiz. Make it at start-up. This program puts
+a sniper 300 metres away and prints when each bang is heard:
+
+<!-- nish:ok -->
+```ts
+import { Gun, GunSound, shotInWorld, WorldGun } from "nish/sound/guns"
+import { SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  // At start-up: how the gun sounds, and then four takes of it in the world.
+  const sound = new GunSound(Gun.Sniper)
+  sound.tail = 0.4
+  const sniper = new WorldGun(world, sound, 1)
+
+  // The listener stands 300 metres off, and the shot goes past 10 metres to one side.
+  world.listen(0.0, 1.7, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  // From (10, 1.7, -300), flying towards +z for 600 metres.
+  shotInWorld(world, sniper, 10.0, 1.7, -300.0, 0.0, 0.0, 1.0, 600.0, 0.0, 1.7, 0.0, 0.0)
+
+  // Listen for a second and a half, and say when each bang begins.
+  const out = new Float32Array(256) // left, right, left, right, ...
+  let heard: f64 = -1.0
+  for (let k: i32 = 0; k < 560; k++) {
+    world.mix(out, 128)
+    let peak: f32 = 0.0
+    for (const sample of out) {
+      peak = Math.max(peak, Math.abs(sample))
+    }
+    if (peak > 0.02) {
+      const seconds = (toF64(k) * 128.0) / 48000.0
+      // A new bang, and not more of the last one.
+      if (seconds > heard + 0.2) {
+        console.log(`a bang after ${Math.round(seconds * 100.0)} hundredths of a second`)
+      }
+      heard = seconds
+    }
+  }
+  return 0
+}
+```
+
+```
+a bang after 35 hundredths of a second
+a bang after 85 hundredths of a second
+```
+
+A bullet that passes within 5 metres of the listener is also heard to whiz, unless
+it takes more than 10 seconds to get there. A bullet slower than sound, such as
+the pistol's, has no crack. To change that, set `bulletSpeed` in the `GunSound`
+before you make the `WorldGun`.
+
+The bullet is taken to fly straight and at one speed. Whenever you give the world
+a lead with `setLead`, give the same number to the gun's `lead`. Without it, the
+crack of a bullet that passes near can come at the wrong time. `shotInWorld` does
+not know your walls. When something is in the way, call `occlude` with the voice
+it returns, which is the blast's.
+
+To listen to any sound in the library, build
+[`examples/sound/wav.ts`](https://github.com/amritk/nish/blob/main/examples/sound/wav.ts)
+and run it with the name of a sound and of the file to write. The file is a WAV
+file, which any player opens. Run it with neither to see the names. The
+[`nish/sound/guns` reference](../../reference/sound/guns.md) lists every gun,
+sound and field with its range.
+
+## Music that follows the game
+
+`nish/sound/music` plays songs you write in code. A song has **tracks**, each an
+instrument in a named layer, and **sections**, each a number of bars with a
+pattern for every track that plays in it. The music goes round its section, or
+on to the one `follow` names, until the game asks for something else:
+
+<!-- nish:ok -->
+```ts
+import { drumKit, Instrument, Timbre } from "nish/sound/instruments"
+import { SoundWorld } from "nish/sound/mixer"
+import { Music, Song, SongError } from "nish/sound/music"
+
+const FRAMES: i32 = 800 // a sixtieth of a second
+
+const write = (bass: Instrument, bells: Instrument, kit: Instrument): Result<Song, SongError> => {
+  const song = new Song(120.0)
+  song.track("bass", bass, "calm").orReturn()
+  song.track("drums", kit, "fight", 0.8).orReturn()
+  song.stinger("win", bells, "top", "C5 E5 G5 C6!").orReturn()
+
+  song.section("road", 2).orReturn()
+  song.part("road", "bass", "A1 . A1 C2 . . E2 . | G1 . . G1 . B1 . .").orReturn()
+  song.part("road", "drums", "k h s h | k k s h+o").orReturn()
+
+  song.section("boss", 1).orReturn()
+  song.part("boss", "bass", "A1! A1 A2 A1 A1 A1 G1 G1").orReturn()
+  song.part("boss", "drums", "k+x h s h k k s o").orReturn()
+  return Ok(song)
+}
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const bass = new Instrument(Timbre.Bass, 28, 52, 1.0) // E1 to E3, a second each
+  const bells = new Instrument(Timbre.Bells, 72, 84, 2.0)
+  const kit = drumKit()
+  bass.renderAll(world)
+  bells.renderAll(world)
+  kit.renderAll(world)
+
+  const written = write(bass, bells, kit)
+  if (written.isErr()) {
+    console.log(written.error.message)
+    return 1
+  }
+  const music = new Music(world, written.value)
+  music.fade("fight", 0.0, 0.0) // no drums yet
+  music.play("road")
+
+  const out = new Float32Array(1600) // left, right, left, right, ...
+  for (let frame: i32 = 0; frame < 240; frame++) {
+    if (frame === 60) {
+      music.fade("fight", 1.0, 2.0) // the drums come in over two beats
+      music.goTo("boss") // when this bar ends
+      music.sting("win") // on the next beat
+    }
+    if (frame % 60 === 30) {
+      console.log(`frame ${frame}: ${music.section()}, bar ${music.bar()}, beat ${music.beat()}`)
+    }
+    music.update(FRAMES)
+    world.mix(out, FRAMES)
+  }
+  return 0
+}
+```
+
+```
+frame 30: road, bar 0, beat 1
+frame 90: road, bar 0, beat 3
+frame 150: boss, bar 0, beat 1
+frame 210: boss, bar 0, beat 3
+```
+
+The game asked for the fight at frame 60. The boss section came in at frame
+120, where the bar ended, and the tune never broke.
+
+| Call | What it does | When |
+| --- | --- | --- |
+| `play(section)` | starts a section from its first bar; a stinger that sounds plays on | now |
+| `goTo(section)` | changes section | when this bar ends |
+| `fade(layer, gain, beats)` | brings a layer in or out | from now, and there on a beat |
+| `sting(name)` | plays a short tune over the top | on the next beat |
+| `stop()` | stops the song and its stingers | now |
+
+When no section plays there is no beat to wait for. `goTo` and `sting` then start
+now, and `fade` takes just the beats you gave.
+
+Call `update` just before every `mix`, with the same number of frames. It starts
+each note at its own place inside that mix, worked out from the start of the
+song, so a slow frame rate does not make the tune uneven. Music shares the 64
+voices the mixer lets you hear with every other sound, and
+[an exact start needs one of them free](#buses-music-and-layers).
+
+### Writing a pattern
+
+`|` divides the bars and spaces divide a bar into equal steps, so eight steps
+are eighth notes when a bar has four beats:
+
+| Step | Meaning |
+| --- | --- |
+| `A1`, `F#3`, `Bb2` | a note: a letter, a sharp or flat, and an octave. `C4` is middle C |
+| `k` `s` `c` | drums: kick, snare, clap |
+| `h` `o` `r` `x` | closed hi-hat, open hi-hat, ride, crash |
+| `l` `t` | low tom, high tom |
+| `C3+E3+G3`, `k+h` | several at once |
+| `.` | nothing new: the note before rings on |
+| `-` | silence |
+| `!` or `?` after a note | louder, or quieter |
+
+A pattern shorter than its section starts again. `song.swing(0.5)` makes the
+second of each pair of eighth notes late, and `song.swing(1.0)` as late as a
+shuffle.
+
+A mistake in the text is found when you add it, not while the music plays. The
+error names the section, the track, the bar and the place in the text:
+
+<!-- nish:ok -->
+```ts
+import { Instrument, Timbre } from "nish/sound/instruments"
+import { Song, SongError } from "nish/sound/music"
+
+const write = (bass: Instrument): Result<Song, SongError> => {
+  const song = new Song(120.0)
+  song.track("bass", bass, "calm").orReturn()
+  song.section("road", 1).orReturn()
+  song.part("road", "bass", "A1 . H2 .").orReturn()
+  return Ok(song)
+}
+
+export const main = (): i32 => {
+  const written = write(new Instrument(Timbre.Bass, 28, 52, 1.0))
+  if (written.isErr()) {
+    console.log(written.error.message)
+  }
+  return 0
+}
+```
+
+```
+road, bass, bar 1, position 5: "H2" is not a note
+```
+
+### Instruments
+
+`nish/sound/instruments` has seven: `Bass`, `Pluck`, `Pad`, `Lead`,
+`ElectricPiano`, `Bells`, and the drums, which `drumKit` makes. They are worked
+out by the program, so there are no files to load. Each pitched one covers the
+range of notes you give it, and works out one note in every four.
+
+`renderAll` does that at once. To keep a loading screen moving, call
+`render(world, 48000)` once a frame instead, until it answers false: each call
+makes a second of sound at the most. A note that is not made yet plays nothing.
+
+An instrument belongs to the `SoundWorld` it was first rendered into, so make
+new ones for a new world. Every four notes of its range take one ringing time
+of the 60 seconds a `SoundWorld` has room for, so 24 notes of 1.5 seconds take 9. `renderAll` answers false when the room ran out.
+
+Every call and its limits are in the references for
+[`nish/sound/music`](../../reference/sound/music.md) and
+[`nish/sound/instruments`](../../reference/sound/instruments.md).

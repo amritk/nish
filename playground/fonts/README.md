@@ -2,29 +2,35 @@
 
 | File | What it is |
 | --- | --- |
-| `mono-subset.ttf` | JetBrains Mono Regular 2.304, cut to 375 glyphs: ASCII, Latin-1, the ellipsis (U+2026), the arrows (U+2190 to U+21FF), the box-drawing characters (U+2500 to U+257F) and the replacement character (U+FFFD). OFL-1.1: see `LICENSE-jetbrains-mono`. |
+| `mono-subset.ttf` | Cousine Regular 1.21, cut to 248 glyphs: ASCII, Latin-1, the ellipsis (U+2026), 7 arrows and 40 box-drawing characters. Apache-2.0: see `LICENSE-cousine`. |
 
 Text the playground draws itself uses this font. Today that is the phone test
 page ([`playground/phone-test/`](../phone-test/README.md)).
 
-Every glyph is 600 units wide in an em of 1000, except the zero-width marks. Of
-the arrows, 77 are not in JetBrains Mono, U+219A among them; they and every
-character outside the subset, such as an emoji, show as the font's empty box.
+Every glyph is 1229 units wide in an em of 2048, which is 0.6 of the font size.
+The arrows are `←↑→↓↔↕↨`. The box-drawing characters are the single and double
+lines, `─│┌┐└┘├┤┬┴┼` and `═║` with their corners and joins: Cousine has no heavy,
+dashed or rounded ones. Those, the other arrows, U+FFFD and every character
+outside the subset, such as an emoji, show as the font's empty box.
 
 ## How the subset was made
 
-The source is `fonts/ttf/JetBrainsMono-Regular.ttf` at the tag `v2.304` of
-[JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono), whose
-sha256 is
-`a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f`. The licence
-is that tag's `OFL.txt`, unchanged. It declares no Reserved Font Name, so the cut
-file may keep the name.
+The source is `apache/cousine/Cousine-Regular.ttf` at the commit `b8df781` of
+[google/fonts](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine),
+whose sha256 is
+`69e1ea59eb770014204e5174f805750f9a793db4a2531e6516b30b7460d470b3`. The licence
+is that folder's `LICENSE.txt`, unchanged, and the font's own licence record says
+"Licensed under the Apache License, Version 2.0".
+
+**Do not take a newer Cousine.** From version 1.240 it is under OFL-1.1, which
+[`.claude/licensing.md`](../../.claude/licensing.md) does not allow.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/JetBrains/JetBrainsMono/v2.304/fonts/ttf/JetBrainsMono-Regular.ttf
-curl -fsSL -o LICENSE-jetbrains-mono https://raw.githubusercontent.com/JetBrains/JetBrainsMono/v2.304/OFL.txt
+at=https://raw.githubusercontent.com/google/fonts/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine
+curl -fsSLO "$at/Cousine-Regular.ttf"
+curl -fsSL -o LICENSE-cousine "$at/LICENSE.txt"
 python3 -m venv venv && venv/bin/pip install fonttools==4.60.1
-venv/bin/python cut.py JetBrainsMono-Regular.ttf mono-subset.ttf
+venv/bin/python cut.py Cousine-Regular.ttf mono-subset.ttf
 ```
 
 with this `cut.py`:
@@ -35,7 +41,8 @@ import sys
 from fontTools import subset
 
 source, out = sys.argv[1:]
-points = [*range(0x20, 0x7F), *range(0xA0, 0x100), 0x2026, *range(0x2190, 0x2200), *range(0x2500, 0x2580), 0xFFFD]
+box = range(0x2500, 0x2580)
+points = [*range(0x20, 0x7F), *range(0xA0, 0x100), 0x2026, *range(0x2190, 0x2200), *box, 0xFFFD]
 options = subset.Options(
     hinting=False,
     layout_features=["kern"],
@@ -48,11 +55,21 @@ font = subset.load_font(source, options)
 cut = subset.Subsetter(options)
 cut.populate(unicodes=points)
 cut.subset(font)
+# A box-drawing line that leaves the line of text goes 400 units further, so that
+# it meets the next one in the page's rows, which are 2816 units high.
+top, bottom, more = font["hhea"].ascent, font["hhea"].descent, 400
+cmap = font.getBestCmap()
+for name in {cmap[point] for point in box if point in cmap}:
+    glyph = font["glyf"][name]
+    glyph.coordinates[:] = [
+        (x, y + more if y == top else y - more if y == bottom else y) for x, y in glyph.coordinates
+    ]
+    glyph.recalcBounds(font["glyf"])
 # The notice that THIRD_PARTY_NOTICES.md repeats, on one line, as name record 10.
-notice = "JetBrains Mono Regular 2.304 (https://github.com/JetBrains/JetBrainsMono). Copyright 2020 The JetBrains Mono Project Authors. Modified: cut to 375 glyphs, with the hinting and layout features removed. Used under the SIL Open Font License, Version 1.1; see playground/fonts/LICENSE-jetbrains-mono."
+notice = "Cousine Regular 1.21 (https://github.com/google/fonts/tree/b8df781/apache/cousine). Digitized data copyright (c) 2010-2012 Google Corporation. Modified: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer. Used under the Apache License, Version 2.0; see playground/fonts/LICENSE-cousine."
 font["name"].setName(notice, 10, 1, 0, 0)
 subset.save_font(font, out, options)
 ```
 
 The same steps give the same bytes, with the sha256
-`fc1f153fe4541151026f0cbbd9544cd5b1c73ad917234e81a1c0a7c0e0cb72c4`.
+`b29186d38b403f1d628018851585f8e895981201740fce7ec83bf25e558197a7`.
