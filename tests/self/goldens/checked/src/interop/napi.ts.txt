@@ -4724,27 +4724,21 @@ function napiPayloadCall(box: Boxer, value: string, json: boolean): string -> @n
   local +4:9 okArm: string (const)
   callee +7:9 napiBoxerCall -> @napiBoxerCall
   callee +8:38 napiBoxerCall -> @napiBoxerCall
-function napiBoxesString(box: Boxer | null): boolean -> @napiBoxesString
+function napiBoxesKind(box: Boxer | null, kind: i32): boolean -> @napiBoxesKind
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: napiBoxesString
+  escaping: kind
+  calls: napiBoxesKind
   pointer box: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:47 napiBoxesString -> @napiBoxesString
-  callee +0:77 napiBoxesString -> @napiBoxesString
-function napiBoxesView(box: Boxer | null): boolean -> @napiBoxesView
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: napiBoxesView
-  pointer box: size=48 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:45 napiBoxesView -> @napiBoxesView
-  callee +0:73 napiBoxesView -> @napiBoxesView
+  callee +0:41 napiBoxesKind -> @napiBoxesKind
+  callee +0:75 napiBoxesKind -> @napiBoxesKind
 function napiBoxesHeap(box: Boxer | null): boolean -> @napiBoxesHeap
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: napiBoxesString napiBoxesView
-  pointer box: size=48 writesThrough=false captured=false passedTo=napiBoxesString#0 napiBoxesView#0
+  calls: napiBoxesKind
+  pointer box: size=48 writesThrough=false captured=false passedTo=napiBoxesKind#0 napiBoxesKind#0
   stackSites=0 stackLocals=0
-  callee +0:55 napiBoxesString -> @napiBoxesString
-  callee +0:79 napiBoxesView -> @napiBoxesView
+  callee +0:3 napiBoxesKind -> @napiBoxesKind
+  callee +0:37 napiBoxesKind -> @napiBoxesKind
 function Plan.constructor(this: Plan, fn: ExternalFunction, readers: Reader[], box: Boxer, scoped: boolean): void -> @Plan.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: box fn readers scoped
@@ -4848,7 +4842,7 @@ function napiAsyncWrapper(table: TypeTable, p: Plan): string[] -> @napiAsyncWrap
   sharedWrite: via napiBoxerCall
   calls: StringSet.has TypeTable.kindOf cFunctionName cResultName cType jsExportName napiArgumentCopy napiBoxerCall napiFailCall napiHeapCopy napiMissingCopy napiOwned napiParamNames napiPayloadCall napiScalarReader nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushReaders spaceAfter
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 cType#0 cResultName#0 cType#0 cType#0 napiScalarReader#0
-  pointer p: size=32 writesThrough=false captured=false passedTo=napiOwned#0 pushReaders#1 pushReaders#1 pushReaders#1
+  pointer p: size=32 writesThrough=false captured=false passedTo=napiOwned#0 pushReaders#1 pushReaders#1
   stackSites=2 stackLocals=2
   local +0:9 sig: FunctionSig (const)
   local +1:9 name: string (const)
@@ -4890,19 +4884,18 @@ function napiAsyncWrapper(table: TypeTable, p: Plan): string[] -> @napiAsyncWrap
   local +83:9 missing: string (const)
   callee +83:19 napiMissingCopy -> @napiMissingCopy
   local +88:7 at: string (let)
-  local +92:9 boxed: string (const)
-  callee +92:17 napiBoxerCall -> @napiBoxerCall
-  callee +94:30 napiPayloadCall -> @napiPayloadCall
-  callee +118:30 napiFailCall -> @napiFailCall
-  local +120:11 plural: string (const)
-  callee +121:30 napiFailCall -> @napiFailCall
-  local +122:9 usesTypeof: boolean (let)
-  local +123:16 r: Reader (const)
-  local +131:9 usesLossless: boolean (let)
-  local +134:13 sc: ScalarReader | null (const)
-  callee +134:18 napiScalarReader -> @napiScalarReader
-  callee +145:5 pushReaders -> @pushReaders
-  callee +146:5 pushReaders -> @pushReaders
+  local +94:9 boxed: string (const)
+  callee +94:17 napiBoxerCall -> @napiBoxerCall
+  callee +96:30 napiPayloadCall -> @napiPayloadCall
+  callee +120:30 napiFailCall -> @napiFailCall
+  local +122:11 plural: string (const)
+  callee +123:30 napiFailCall -> @napiFailCall
+  local +124:9 usesTypeof: boolean (let)
+  local +125:16 r: Reader (const)
+  local +133:9 usesLossless: boolean (let)
+  local +136:13 sc: ScalarReader | null (const)
+  callee +136:18 napiScalarReader -> @napiScalarReader
+  callee +146:3 pushReaders -> @pushReaders
   callee +148:5 pushReaders -> @pushReaders
   local +150:9 allocation: string (const)
   callee +153:28 napiFailCall -> @napiFailCall
@@ -4954,7 +4947,7 @@ function napiWrapper(table: TypeTable, p: Plan): string[] -> @napiWrapper
 function generateNapiShim(compilation: Compilation, external: ExternalFunction[], asyncExports: boolean): string -> @generateNapiShim [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
-  calls: banner cPrototype jsExportName napiAsyncWrapper napiBoxesString napiBoxesView napiCopyNote napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine withoutHandles
+  calls: banner cPrototype jsExportName napiAsyncWrapper napiBoxesKind napiCopyNote napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine withoutHandles
   pointer compilation: size=344 writesThrough=false captured=false passedTo=banner#0
   pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0
   stackSites=7 stackLocals=7
@@ -4990,39 +4983,37 @@ function generateNapiShim(compilation: Compilation, external: ExternalFunction[]
   local +68:7 needsRangeScoped: boolean (let)
   local +69:14 p: Plan (const)
   local +73:16 r: Reader (const)
-  callee +84:9 napiBoxesView -> @napiBoxesView
+  callee +84:9 napiBoxesKind -> @napiBoxesKind
   local +95:7 needsRangeAsync: boolean (let)
   local +96:7 needsStringOwn: boolean (let)
   local +97:7 needsStringCopy: boolean (let)
   local +98:7 needsArrayCopy: boolean (let)
-  local +99:7 hasAsyncResult: boolean (let)
-  local +100:14 p: Plan (const)
-  local +103:16 r: Reader (const)
-  callee +107:42 napiBoxesString -> @napiBoxesString
-  callee +108:40 napiBoxesView -> @napiBoxesView
-  local +110:9 needsCopy: boolean (const)
-  local +112:9 lines: string[] (const)
-  callee +113:14 banner -> @banner
-  local +171:9 noStructs: StructInfo[] (const)
-  callee +172:3 pushAll -> @pushAll
-  callee +172:18 resultDefinitions -> @resultDefinitions
-  local +175:14 p: Plan (const)
-  callee +176:19 cPrototype -> @cPrototype
-  local +188:16 s: string (const)
-  local +429:14 p: Plan (const)
-  callee +430:16 tsSignatureLine -> @tsSignatureLine
-  callee +431:5 pushAll -> @pushAll
-  callee +431:20 napiWrapper -> @napiWrapper
-  local +440:16 skip: string (const)
-  local +445:14 p: Plan (const)
-  callee +447:7 tsSignatureLine -> @tsSignatureLine
-  callee +451:37 jsExportName -> @jsExportName
-  callee +451:69 napiCopyNote -> @napiCopyNote
-  callee +454:5 pushAll -> @pushAll
-  callee +454:20 napiAsyncWrapper -> @napiAsyncWrapper
-  local +461:14 p: Plan (const)
-  local +462:11 js: string (const)
-  callee +462:16 jsExportName -> @jsExportName
-  local +465:14 p: Plan (const)
-  local +466:11 js: string (const)
-  callee +466:16 jsExportName -> @jsExportName
+  local +99:14 p: Plan (const)
+  local +101:16 r: Reader (const)
+  callee +105:42 napiBoxesKind -> @napiBoxesKind
+  callee +106:40 napiBoxesKind -> @napiBoxesKind
+  local +109:9 lines: string[] (const)
+  callee +110:14 banner -> @banner
+  local +160:9 noStructs: StructInfo[] (const)
+  callee +161:3 pushAll -> @pushAll
+  callee +161:18 resultDefinitions -> @resultDefinitions
+  local +164:14 p: Plan (const)
+  callee +165:19 cPrototype -> @cPrototype
+  local +177:16 s: string (const)
+  local +427:14 p: Plan (const)
+  callee +428:16 tsSignatureLine -> @tsSignatureLine
+  callee +429:5 pushAll -> @pushAll
+  callee +429:20 napiWrapper -> @napiWrapper
+  local +438:16 skip: string (const)
+  local +443:14 p: Plan (const)
+  callee +445:7 tsSignatureLine -> @tsSignatureLine
+  callee +449:37 jsExportName -> @jsExportName
+  callee +449:69 napiCopyNote -> @napiCopyNote
+  callee +452:5 pushAll -> @pushAll
+  callee +452:20 napiAsyncWrapper -> @napiAsyncWrapper
+  local +459:14 p: Plan (const)
+  local +460:11 js: string (const)
+  callee +460:16 jsExportName -> @jsExportName
+  local +463:14 p: Plan (const)
+  local +464:11 js: string (const)
+  callee +464:16 jsExportName -> @jsExportName
