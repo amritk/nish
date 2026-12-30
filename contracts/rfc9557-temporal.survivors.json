@@ -162,22 +162,12 @@
     },
     {
       "file": "std/temporal.ts",
-      "line": 278,
-      "reason": "temporalFloorDiv: a guard on the divisor or on the sign of the remainder; the divisors and remainders on this path give the same answer on both sides"
-    },
-    {
-      "file": "std/temporal.ts",
       "line": 283,
       "reason": "temporalFloorMod: a guard on the divisor or on the sign of the remainder; the divisors and remainders on this path give the same answer on both sides"
     },
     {
       "file": "std/temporal.ts",
       "line": 284,
-      "reason": "temporalFloorMod: a guard on the divisor or on the sign of the remainder; the divisors and remainders on this path give the same answer on both sides"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 287,
       "reason": "temporalFloorMod: a guard on the divisor or on the sign of the remainder; the divisors and remainders on this path give the same answer on both sides"
     },
     {
@@ -3043,7 +3033,7 @@
     {
       "file": "std/temporal.ts",
       "line": 2959,
-      "reason": "temporalIsTimeZoneName: the other characters begin no name in the Time Zone Database, or the mutant only takes more text or refuses the same text, and a row whose answer is null waits on amritk/vector#286"
+      "reason": "temporalIsTimeZoneName: a name with a part that starts with \".\" or \"_\", or with a character RFC 9557 does not let a part start with, is not in the Time Zone Database, so its answer is null either way"
     },
     {
       "file": "std/temporal.ts",
@@ -3053,12 +3043,7 @@
     {
       "file": "std/temporal.ts",
       "line": 2976,
-      "reason": "temporalRangeIs: only changes how capitals compare with \"utc\" and \"iso8601\"; a zone named UTC in capitals is then read from the Time Zone Database, with the same name and offset, and RFC 9557 spells the calendar in lower case, its values being case-sensitive"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 2977,
-      "reason": "temporalRangeIs: only changes how capitals compare with \"utc\" and \"iso8601\"; a zone named UTC in capitals is then read from the Time Zone Database, with the same name and offset, and RFC 9557 spells the calendar in lower case, its values being case-sensitive"
+      "reason": "temporalRangeIs: moves a bound of the capital letters past A or Z, and neither \"utc\" nor \"iso8601\" has either letter or one next to it in ASCII"
     },
     {
       "file": "std/temporal.ts",
@@ -5147,23 +5132,8 @@
     },
     {
       "file": "std/temporal.ts",
-      "line": 7031,
-      "reason": "temporalResolveRead: only an offset that rounds to the sub-minute offset of its zone reaches the difference, and the specification names that reading as a divergence instead of pinning it"
-    },
-    {
-      "file": "std/temporal.ts",
       "line": 7033,
-      "reason": "temporalResolveRead: the exact and the rounded comparison admit the same offsets for the whole-minute offsets RFC 9557 writes"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 7037,
-      "reason": "temporalResolveRead: the exact and the rounded comparison admit the same offsets for the whole-minute offsets RFC 9557 writes"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 7039,
-      "reason": "temporalResolveRead: the exact and the rounded comparison admit the same offsets for the whole-minute offsets RFC 9557 writes"
+      "reason": "temporalResolveRead: the offset is off by a millionth, which rounds to the same whole minute, and a whole minute is the only offset RFC 9557 writes"
     },
     {
       "file": "std/temporal.ts",
