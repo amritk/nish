@@ -165,11 +165,18 @@ const TRAVEL: f64 = 139.94169096209913
 const SLIDE: f64 = 0.25
 
 /**
- * The least an echo is late, in samples, when the first of four samples is
- * read. The last of the four can be three times `SLIDE` nearer, and the sample
- * after it has to be there too.
+ * The least an echo is late, in samples: the one after the place it is read at
+ * has to be there too.
  */
 const NEAREST: f64 = 1.0
+
+/** A place in a ring is counted in this many parts of a sample. */
+const PARTS: f64 = 65536.0
+const PART_BITS: i32 = 16
+/** The bits of a place that say how far it is between two samples. */
+const PART: i32 = 65535
+/** The bits of a place in a ring, which goes round: `ECHO_RING` samples. */
+const ROUND: i32 = 1073741823
 
 /** How late the softening of a surface makes an echo, in samples. */
 const SOFT_DELAY: f64 = 1.5
@@ -1226,53 +1233,55 @@ export class Echoes {
       return
     }
     const { ring } = s
-    const n = toF64(frames)
-    const move = (to - e.delay) / n
-    const slip: f32 = toF32(-move)
-    const slips = ramp(0.0, slip)
-    const ones = splatF32x4(1.0)
-    // How far the last of four samples falls behind the first, and gets ahead of it.
-    const ahead = Math.min(move * -3.0, 0.0)
-    const reach = Math.max(move * -3.0, 0.0)
+    // The softening is late by itself, so the echo is read that much sooner.
+    const from = Math.max(e.delay - SOFT_DELAY, NEAREST)
+    const move = (Math.max(to - SOFT_DELAY, NEAREST) - from) / toF64(frames)
+    // The place below is of the middle of four samples, less a half. This is how
+    // far each of them lies from that, against the second of the three it is
+    // read from.
+    const slips = ramp(toF32(move * 1.5 - 0.5), toF32(-move))
+    const parts = splatF32x4(toF32(1.0 / PARTS))
+    const half = splatF32x4(0.5)
+    // What was in the ring before this voice is another's, but for a few
+    // samples that `sit` made silent.
+    let start: i32 = 0
+    while (start < frames && from + move * toF64(start) > toF64(s.filled) + toF64(start + 4)) {
+      start += 4
+    }
     const stepLeft: f32 = (l - e.left) / toF32(frames)
     const stepRight: f32 = (r - e.right) / toF32(frames)
-    let gl = ramp(e.left, stepLeft)
-    let gr = ramp(e.right, stepRight)
+    let gl = ramp(e.left + stepLeft * toF32(start), stepLeft)
+    let gr = ramp(e.right + stepRight * toF32(start), stepRight)
     const byLeft = splatF32x4(stepLeft * 4.0)
     const byRight = splatF32x4(stepRight * 4.0)
-    const filled = toF64(s.filled)
-    // The softening is late by itself, so the echo is read that much sooner.
-    let delay = Math.max(e.delay - SOFT_DELAY, NEAREST)
-    for (let i: i32 = 0; i < frames; i += 4) {
+    // The place in the ring, in whole parts of a sample, going round with it.
+    const by: i32 = toI32((4.0 - move * 4.0) * PARTS) & ROUND
+    const begin = toF64(this.at & (ECHO_RING - 1)) - from - move * 1.5 - 0.5 + (1.0 - move) * toF64(start)
+    let place: i32 = toI32((begin < 0.0 ? begin + toF64(ECHO_RING) : begin) * PARTS)
+    for (let i: i32 = start; i < frames; i += 4) {
       if (i > toI32(left.length) - 4 || i > toI32(right.length) - 4) {
         return
       }
-      // What was in the ring before this voice is another's, but for a few
-      // samples that `sit` made silent.
-      if (delay <= filled + toF64(i + 4)) {
-        const place = toF64(this.at) + toF64(ECHO_RING + i) - delay
-        const whole: i32 = toI32(within(place + ahead, 0.0, 3.0 * toF64(ECHO_RING)))
-        const first = place - toF64(whole)
-        const from: i32 = whole & (ECHO_RING - 1)
-        if (from <= toI32(ring.length) - 6) {
-          let part = add(splatF32x4(toF32(first)), slips)
-          let x = loadF32x4(ring, from)
-          let after = loadF32x4(ring, from + 1)
-          if (first + reach >= 1.0) {
-            // Some of the four are a sample further on than the rest.
-            const on = gt(part, ones)
-            x = select(on, after, x)
-            after = select(on, loadF32x4(ring, from + 2), after)
-            part = select(on, sub(part, ones), part)
-          }
-          const y = add(x, mul(sub(after, x), part))
-          store(add(loadF32x4(left, i), mul(y, gl)), left, i)
-          store(add(loadF32x4(right, i), mul(y, gr)), right, i)
-        }
+      const now: i32 = place & ROUND
+      const first: i32 = now >> PART_BITS
+      if (first < 0 || first > toI32(ring.length) - 6) {
+        return
       }
+      // The curve through the three samples nearest to the middle of the four
+      // serves them all: one that slides lies a little further along it, and
+      // there is nothing to choose for each, which would cost more than this.
+      const part = add(mul(splatF32x4(toF32(now & PART)), parts), slips)
+      const before = loadF32x4(ring, first)
+      const near = loadF32x4(ring, first + 1)
+      const rise = sub(loadF32x4(ring, first + 2), near)
+      const fall = sub(near, before)
+      const bend = mul(sub(rise, fall), part)
+      const y = add(near, mul(mul(add(add(rise, fall), bend), half), part))
+      store(add(loadF32x4(left, i), mul(y, gl)), left, i)
+      store(add(loadF32x4(right, i), mul(y, gr)), right, i)
       gl = add(gl, byLeft)
       gr = add(gr, byRight)
-      delay = Math.max(delay + move * 4.0, NEAREST)
+      place = now + by
     }
   }
 }

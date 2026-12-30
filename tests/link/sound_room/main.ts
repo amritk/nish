@@ -745,8 +745,8 @@ const passing = (speed: f64, hz: f64): f64 => {
 const going = (t: Suite): void => {
   t.ok("an echo has no gap as its sound comes up to the wall", comingUp() < 0.02)
   t.nearF64("the echo of a high tone that stands still is a tone", passing(0.0, 6000.0), 0.0, 0.00001)
-  t.ok("so is one that goes away", passing(10.0, 6000.0) < 0.04 && passing(34.0, 1000.0) < 0.004)
-  t.ok("however fast, and the other way", passing(34.0, 6000.0) < 0.07 && passing(-34.0, 6000.0) < 0.09)
+  t.ok("so is one that goes away", passing(10.0, 6000.0) < 0.06 && passing(34.0, 1000.0) < 0.0005)
+  t.ok("however fast, and the other way", passing(34.0, 6000.0) < 0.05 && passing(-34.0, 6000.0) < 0.065)
 }
 
 /** Eight voices that are louder than a tone, and whose sound does not come while it is measured. */
