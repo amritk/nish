@@ -48,12 +48,12 @@ Every property signs under a fixed RSA key, written out as its DER in each
 property, and its public key, `openssl rsa -RSAPublicKey_out -outform DER`.
 The key is one RSA-2048 key made by OpenSSL 3.0.13 (`openssl genrsa 2048`),
 except where the property's name ends in a size, in P-KEY-REDUCED,
-P-KEY-D-RANGE and P-KEY-E-ONE, which use the 2049-bit key, and in the three
-properties below. P-KEY-D-TOP and P-KEY-DP-LENGTH keep that key's p and q and
+P-KEY-D-RANGE and P-KEY-E-ONE, which use the 2049-bit key, and in the six
+properties named next. P-KEY-D-TOP and P-KEY-DP-LENGTH keep that key's p and q and
 take another e, 65785 and 65539, the first with a d whose first octet is 80 and
 the second with a dP of 128 octets; P-KEY-E-EVEN has two random primes of 1024
 bits that are 7 modulo 8. These three were computed in Python, and `openssl rsa
--check` accepts each key that is read. P-KEY-2049-SHORT, P-KEY-E-33-BITS and
+-check` accepts each of them that the parser reads. P-KEY-2049-SHORT, P-KEY-E-33-BITS and
 P-KEY-D-NEAR-N have a key of their own each, computed in the same way; the last
 has two random primes of 1088 bits, and its e, 65929, was searched for a d with
 the first octet of n. The 2054-bit and 4096-bit

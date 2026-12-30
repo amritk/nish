@@ -5862,207 +5862,202 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 135,
-      "reason": "Not equivalent, and out of a vector's reach: this bounds where a tag or a length may lie, so it matters only for DER that is cut short or whose lengths overrun, and a later length test, or the stop on an index past the array, refuses that too."
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 142,
-      "reason": "Not equivalent, and out of a vector's reach: this bounds where a tag or a length may lie, so it matters only for DER that is cut short or whose lengths overrun, and a later length test, or the stop on an index past the array, refuses that too."
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 151,
-      "reason": "Not equivalent, and out of a vector's reach: this bounds where a tag or a length may lie, so it matters only for DER that is cut short or whose lengths overrun, and a later length test, or the stop on an index past the array, refuses that too."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 159,
-      "reason": "Not equivalent, and out of a vector's reach: it differs only for a first length octet of 80, BER's indefinite length, read here as a length of 128 that the later tests refuse."
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 162,
-      "reason": "Not equivalent, and out of a vector's reach: this bounds where a tag or a length may lie, so it matters only for DER that is cut short or whose lengths overrun, and a later length test, or the stop on an index past the array, refuses that too."
+      "reason": "Equivalent: a length past the window gives an end past it, which the end test of the next element or of the SEQUENCE refuses."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 180,
-      "reason": "Not equivalent, and out of a vector's reach: start and stop always lie in order inside the DER, 4096 is an index limit no key here comes near, and the others differ only for a one-octet or malformed INTEGER in a place no key has one."
+      "reason": "Equivalent but for an empty INTEGER, which `>` and `&&` let pass here: it is then read as 0, and n or e is refused by its own test, d, dP or dQ by the trial signature of 2, and p, q or qInv by the CRT checks. The other bounds hold because start and stop lie inside the array, before octet 4096."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 187,
-      "reason": "Not equivalent, and out of a vector's reach: start and stop always lie in order inside the DER, 4096 is an index limit no key here comes near, and the others differ only for a one-octet or malformed INTEGER in a place no key has one."
+      "reason": "Equivalent for any INTEGER but the one octet 00: it is refused by the next test, since the octet after it is 02, or, for a qInv before an octet of 80 or more, read as an empty qInv, 0, which the CRT check refuses."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 198,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 199,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 202,
-      "reason": "Equivalent: this start value is overwritten, because the first octet of a parsed INTEGER is never 0 at both callers."
+      "reason": "Equivalent: this start value is overwritten, because both callers pass a span whose first octet is not 0."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 203,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass shifts an octet by 8, which gives 0, or by a negative count, which another pass then overwrites."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 209,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 210,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 217,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the parser alone calls this, for n and e, whose spans end after the first octet and, with d and the primes behind them, before octet 4096."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 221,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the last octet of n or e is always inside the DER, so `last < length` holds, and `<=` with it. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 229,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: every k tested here is 256 to 512, or 0 for a key of a wrong length, whose caller's own test of k refuses it whatever half width this gives."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 230,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: every k tested here is 256 to 512, or 0 for a key of a wrong length, whose caller's own test of k refuses it whatever half width this gives."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 247,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 253,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: for i = 3, i k and 3 k + (i - 3) w are the same place."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 267,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 268,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 269,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 270,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 271,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 272,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 273,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 274,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 275,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 280,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 288,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 324,
-      "reason": "Not equivalent, and out of a vector's reach: 4096 is an index limit no key here comes near. Without the test of seq.end tests/link/crypto_rsa_sign fails."
+      "reason": "Equivalent: a SEQUENCE that ends at octet 4097 or later is refused where its last INTEGER, which ends there too, is read."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 332,
-      "reason": "Equivalent: a version INTEGER starts at the third octet or later and inside the DER. The bound is for the compiler's prover."
+      "reason": "Equivalent: a version INTEGER starts at the third octet or later and inside the DER. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 369,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 370,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 371,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 372,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 373,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 374,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 375,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 376,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 377,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6076,13 +6071,8 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 388,
-      "reason": "Not equivalent: 32 bits is this module's own limit on e, not RFC 8017's, and tests/link/crypto_rsa_sign_interop refuses OpenSSL's key with a 33-bit e."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 390,
-      "reason": "Equivalent: it differs only for a d longer than n, and rsaSignKeySound compares d with n again."
+      "reason": "Equivalent: for a d longer than n, rsaSignPlace copies nothing, so d is 0 in the key, and the trial signature of 2 in rsaSignKeySound refuses it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6092,17 +6082,17 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 398,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: a DER field can be wider than its place, but rsaSignPlace then copies nothing and leaves it 0. The trial signature of 2, or for p, q and qInv the CRT checks, refuses that key."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 522,
-      "reason": "Equivalent: the MGF1 counter is at most 14, so the octets above the last are 0 however they are shifted."
+      "reason": "Equivalent for every counter this module passes, which is at most 14. RsaSignScratch.hashInto is public, and a caller's counter of 2^8 or more tells it apart; a method is outside this contract's interface."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 540,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent through every function of this contract, which passes two arrays of 32 octets. RsaSignScratch.saltInto is public, and an mHash of 31 octets tells it apart; a method is outside this contract's interface."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6137,7 +6127,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 774,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: d is empty for a `Secret` of a wrong length, and the caller then refuses that key, whatever salt it gave."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6147,22 +6137,22 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 785,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: k is 256 to 512, or 0 for a key of a wrong length, whose d is as empty as the array returned here."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 789,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: d is k octets, at most 512, and k + i is below 2 k, inside a key of either form. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 791,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: d is k octets, at most 512, and k + i is below 2 k, inside a key of either form. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 817,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: a key has 0 bits or 2048 to 4096. For 0, emLen is 0 and the test of the salt's length refuses it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6172,7 +6162,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 824,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: a length is never negative, and emLen is at most 512, so a salt over 478 octets is over emLen - 34 too."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6182,12 +6172,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 832,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass is stopped by the bound on line 834."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 834,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: the array was made 40 + sLen octets long, and p is below that. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6197,12 +6187,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 847,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: this makes the array longer, and hashInto writes and the loop reads its first 32 octets."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 848,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass, for a dbLen that is a multiple of 32, is stopped by `done + i < dbLen`."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6212,117 +6202,82 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 852,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass is stopped by `i < block.length`."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 854,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 860,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 865,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 870,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 889,
-      "reason": "Equivalent: a parsed key is 4k + 9w octets, at least 2176, a length none of these gives for another k."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 890,
-      "reason": "Equivalent: a parsed key is 4k + 9w octets, at least 2176, a length none of these gives for another k."
+      "reason": "Equivalent: 513 is tried last, and every reader refuses it, because an n of 513 octets that does not start with 00 has more than 4096 bits."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 894,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: 1 and -1 are outside 256 to 512, as 0 is, and every reader of k refuses them."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 901,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 902,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 904,
-      "reason": "Not equivalent, and out of a vector's reach: a parsed n never starts with a zero octet, and its second octet is 0 for one key in 256."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 905,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: k is 0 for every key shorter than 768 octets, and a k of 0 gives 0 bits."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 908,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 909,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: k is at most 512, so an n of either form has at most 4096 bits."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 917,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: k is 256 to 512, or 0 for a key of a wrong length, whose part is empty with or without this test, and both callers pass a part of 0 or 2."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 921,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass is stopped by the bound on line 923."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 923,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: part is at most 2, so (part + 1) k is inside a key of either form. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 946,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, on a key it made, whose k is 256 to 512 and whose n has 2048 bits or more. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 950,
-      "reason": "Not equivalent, and out of a vector's reach: it differs only for a d within 1 of n."
+      "reason": "Not equivalent, and only for a d of n - 1, which is even and so refused with or without it, or of n, which the trial signature refuses unless e n is 1 mod lcm(p - 1, q - 1)."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 951,
-      "reason": "Not equivalent, and out of a vector's reach: it differs only for a d that agrees with n in every octet but the last, or in all of them."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 952,
-      "reason": "Not equivalent, and out of a vector's reach: it differs only for a d whose first octet is n's, and then only for some keys."
+      "reason": "Not equivalent, and only for a d that agrees with n in every octet but the last, or in all of them. No key of these rows has one."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 953,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 954,
-      "reason": "Not equivalent: it differs only for a d whose first octets are close to n's. tests/link/crypto_rsa_sign_interop fails with it."
+      "reason": "Equivalent: only the parser calls this, on a key it made, so both indexes are inside it. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6332,52 +6287,52 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 960,
-      "reason": "Equivalent: the check signs and opens some number below n, and this makes it another one."
+      "reason": "Equivalent for any key not made to pass for this one number: the check signs and opens 2, and this makes it another number below n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 961,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose array is 4k + 9w octets for a k of 256 to 512. The bound is for the compiler's prover."
+      "reason": "Equivalent: only the parser calls this, on a key it made, so both indexes are inside it. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 962,
-      "reason": "Equivalent: the check signs and opens some number below n, and this makes it another one."
+      "reason": "Equivalent for any key not made to pass for this one number: the check signs and opens 2, and this makes it another number below n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 983,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 986,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra limb has no octet left to read, so it is 0, or is outside the array."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 991,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 995,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1003,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1007,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass, at either end, is stopped by the bound on the place it writes."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1009,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6387,7 +6342,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1032,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6396,58 +6351,48 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1064,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1082,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1083,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1084,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1085,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1086,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1087,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1088,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1127,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1128,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1130,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6457,77 +6402,62 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1176,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1177,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1178,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1179,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1180,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1181,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1192,
-      "reason": "Not equivalent, and out of a vector's reach: the low halves of each of these columns sum to a multiple of 2^32, and this is wrong only when that is 0, which takes a run of zero digits."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1219,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1221,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1239,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1240,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1242,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1270,
-      "reason": "Not equivalent: it differs only for an odd number of 64-bit digits, which no key here has. tests/link/crypto_rsa_sign, which signs with a 2112-bit key, fails with it."
+      "reason": "For `>> 33`, equivalent: columnCarry takes the high halves from the sum again, so what the shift drops comes back. Without the line, not equivalent, and only when the high half of a term is within about 130 of 2^32, by chance; the check of the answer under e then refuses it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1276,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1278,
-      "reason": "Not equivalent, and out of a vector's reach: the carry it loses is lost only by chance, for about one signature in thousands or fewer, and the check of the answer under e then refuses to return it."
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6537,37 +6467,37 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1309,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1310,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1311,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1312,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1313,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1314,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1315,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6582,7 +6512,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1346,
-      "reason": "Not equivalent: this carry is not 0 only for an odd number of limbs whose modulus fills its top limb, which no key here has. tests/link/crypto_rsa_sign fails without it, and the limb at count + 2 differs from the one at count + 1 only as rarely as line 1336's."
+      "reason": "Not equivalent, and out of a vector's reach: the limb at count + 2 differs from the one at count + 1 only as rarely as line 1336's limb is not 0, far less than once in 2^32 rows, and the check of the answer under e then refuses it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6592,22 +6522,22 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1376,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1385,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: a 4-bit digit is never 16, so the extra row is masked to 0, or is outside the table."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1390,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1403,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6617,47 +6547,47 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1427,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1446,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1447,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1448,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1449,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1450,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1451,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1452,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1457,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra limb is 0 in both operands, so the borrow stays as it was, and nothing reads what is written there."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6667,22 +6597,22 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1464,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: nothing reads the extra limb this writes."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1473,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1474,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1476,
-      "reason": "Not equivalent, and out of a vector's reach: it turns less than into less than or equal, which differs only for two equal operands."
+      "reason": "Equivalent for an answer, which is reduced below n and so is never n. For a key it accepts dP = p, dQ = q or qInv = p here, and a later check refuses each: the trial signature of 2, or q qInv, which is then 0 mod p."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6692,7 +6622,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1490,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6712,22 +6642,22 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1511,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1514,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra pass writes the octet after the region, which the next store writes again or the bound at the end stops."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1516,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1534,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6777,7 +6707,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1568,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only the parser's check calls this, on a key it made, which has these sizes. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6842,7 +6772,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1594,
-      "reason": "Equivalent: the limb at count is 0 in n."
+      "reason": "Not equivalent, and only weaker: p q is still compared, and what gets past is refused by the trial signature of 2. The limb at count is 0 in n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6907,82 +6837,82 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1636,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1637,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1638,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1639,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1640,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1641,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1646,
-      "reason": "Equivalent: the extra pass is stopped by a bound, or writes a zero, or a place that is written again."
+      "reason": "Equivalent: the extra power is written past the 16 that the window reads, or is outside the table, and nothing reads it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1650,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1689,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1690,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1691,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1692,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1693,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1694,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1695,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1696,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -6997,32 +6927,32 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1731,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1732,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1733,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1734,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1735,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1736,
-      "reason": "Equivalent: every caller already meets this bound. It is there for the compiler's prover."
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7032,7 +6962,7 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1745,
-      "reason": "Equivalent: e is below 2^32, so the bits this skips are 0."
+      "reason": "Not equivalent, and only for an e whose top bit in its last limb is set. The parser refuses an e over 32 bits, and no key of these rows has one."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7041,48 +6971,38 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1758,
-      "reason": "Not equivalent, and out of a vector's reach: it misses a wrong answer that differs from m in the lowest limb alone, which no input can arrange."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1780,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose length none of these gives. The key of n, d and e alone is the rfc8017-rsa-pss-sha256 contract's."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1781,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes, whose length none of these gives. The key of n, d and e alone is the rfc8017-rsa-pss-sha256 contract's."
+      "reason": "Equivalent: rsaSignKeySize gives a k of 256 to 512, or 0, and nothing between."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1785,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1786,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1787,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1788,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1790,
-      "reason": "Equivalent: rsaParsePrivateKey refuses an even modulus, and the sizes are met by every key it makes."
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1791,
-      "reason": "Equivalent: rsaParsePrivateKey refuses an even modulus, and the sizes are met by every key it makes."
+      "reason": "Equivalent: only a key of the parser's length reaches this, and the parser refuses an even n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7097,12 +7017,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1803,
-      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it."
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1806,
-      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it."
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7201,33 +7121,23 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1855,
-      "reason": "Equivalent: it adds the carry one limb early, where the next loop would, and the sum is the same."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1863,
-      "reason": "Not equivalent, and out of a vector's reach: it loses a carry out of a limb of the high half, about once in 2^32 signatures or fewer, and the check of the answer under e then refuses it."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1866,
-      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. Without a fault s2 + q h is below n and the limbs past n's are 0, and the check under e still runs."
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1867,
-      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. Without a fault s2 + q h is below n and the limbs past n's are 0, and the check under e still runs."
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1868,
-      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. Without a fault s2 + q h is below n and the limbs past n's are 0, and the check under e still runs."
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1869,
-      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. Without a fault s2 + q h is below n and the limbs past n's are 0, and the check under e still runs."
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7322,42 +7232,32 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1914,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1915,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1916,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1917,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1918,
-      "reason": "Equivalent: the only call with a key rsaParsePrivateKey makes passes a representative of k octets."
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1919,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1920,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1921,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: it has these sizes, and a key of any other length has k = 0 and w = 0, which the tests left refuse."
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7371,28 +7271,13 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1929,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the only representative signed here is 2, and this makes it 512, as good a test value."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1931,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the only representative signed here is 2, which is below n by any of these compares."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1932,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the only representative signed here is 2, which is below n by any of these compares."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1933,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the only representative signed here is 2, which is below n by any of these compares."
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1934,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the only representative signed here is 2, which is below n by any of these compares."
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -7413,11 +7298,6 @@
       "file": "std/crypto/rsa-sign.ts",
       "line": 1945,
       "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1946,
-      "reason": "Equivalent for every key rsaParsePrivateKey makes: the R^2 it reads and the one it computes are the same number."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
