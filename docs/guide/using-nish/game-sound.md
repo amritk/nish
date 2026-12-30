@@ -520,6 +520,32 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Ears measured from a real head
+
+`nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
+measured: from microphones in the ears of a dummy head at the University of York.
+A `SoundWorld` always uses the ears it works out, and cannot take this table yet.
+It is there for a mixer of your own:
+
+<!-- nish:ok -->
+```ts
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
+
+export const main = (): i32 => {
+  const taps = measuredTaps() // 216 directions, 24 numbers each
+  const delays = measuredDelays() // 216 delays, in samples at 48 kHz
+  console.log(`${taps.length} ${delays.length}`)
+  return 0
+}
+```
+
+```
+5184 216
+```
+
+A program that imports it must ship a notice: see [Licences](#licences). One that
+does not import it has none of the data in it.
+
 ### Rooms and echoes
 
 `world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
@@ -1062,3 +1088,26 @@ of the 60 seconds a `SoundWorld` has room for, so 24 notes of 1.5 seconds take 9
 Every call and its limits are in the references for
 [`nish/sound/music`](../../reference/sound/music.md) and
 [`nish/sound/instruments`](../../reference/sound/instruments.md).
+
+## Licences
+
+`nish/sound` is part of Nish, under the MIT licence. We claim no rights in the
+sounds and music your game makes with it: they are yours to sell, publish and
+record.
+
+One module holds other people's work. A game that imports
+`nish/sound/ears-measured` must ship two things with it, in its credits or in a
+file beside it:
+
+- the text of the Apache License 2.0, which is `std/sound/LICENSE-sadie2` in the
+  Nish package;
+- this notice, which also says that the data was changed:
+
+```
+This product includes data developed at The Audio Lab, University of York, UK
+(Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE Project.
+https://doi.org/10.3390/app8112029
+Copyright 2018, University of York. The data was modified for Nish.
+```
+
+No other module of `nish/sound` asks for a notice of its own.

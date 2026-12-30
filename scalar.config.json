@@ -2914,6 +2914,21 @@
                               ]
                             }
                           },
+                          "/ears-measured": {
+                            "type": "page",
+                            "title": "ears-measured",
+                            "filepath": "docs/reference/sound/ears-measured.md",
+                            "head": {
+                              "title": "ears-measured · Nish",
+                              "meta": [{ "property": "og:title", "content": "ears-measured" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/ears-measured"
+                                }
+                              ]
+                            }
+                          },
                           "/effects": {
                             "type": "page",
                             "title": "effects",
