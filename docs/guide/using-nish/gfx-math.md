@@ -451,16 +451,15 @@ rock at 4, 3.89 up
 rock at 7, 4.19 up
 ```
 
-At a place that an `f32` holds exactly, such as a whole number, a hash is the
-same number on both sides, so both choose the same squares for a rock. The
-smooth functions are worked out in `f64` here and in `f32` in a shader, so they
-come out near each other and not equal. Compare a height with a margin, not with
-`===`.
+At a whole number nearer to 0 than 16,777,216, a hash is the same number on both
+sides, so both choose the same squares for a rock. The smooth functions are
+worked out in `f64` here and in `f32` in a shader, so they come out near each
+other and not always equal. Compare a height with a margin, not with `===`.
 
-The two sides drift apart as a place gets further from 0, because an `f32` keeps
-only about seven digits of it. From 16,777,216 on either side it does not hold
-every whole number, and the patterns part. `noiseFbm2` doubles its place for
-each finer layer, so it gets there sooner. Keep places in the thousands.
+The smooth functions drift apart as a place gets further from 0, because an
+`f32` keeps only about seven digits of it. `noiseFbm2` doubles its place for each
+finer layer, so it drifts soonest. Keep the pattern near 0, and try the margin
+you chose at the furthest place your program uses.
 
 This is for a pattern over a place: the same place answers the same number every
 time. For one random number after another, such as a dice roll or a shuffled

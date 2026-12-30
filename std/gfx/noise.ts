@@ -13,14 +13,15 @@
  * | `noise2`, `noise3` | `gfxNoise2`, `gfxNoise3` |
  * | `noiseFbm2` | `gfxFbm2` |
  *
- * **How near the two are.** For a place an `f32` holds exactly, a hash is the
- * very number the shader gets, since it is whole-number work. The smooth ones
- * are worked in `f64` here and in `f32` there, so they differ in the last bits.
+ * **How near the two are.** For a whole place nearer to 0 than 2^24 (16777216),
+ * a hash is the very number the shader gets, since it is whole-number work. The
+ * smooth ones are worked in `f64` here and in `f32` there, so they are not
+ * always equal, and they drift apart as the place gets further from 0: an `f32`
+ * keeps about seven digits of a place, whole part included. `noiseFbm2` doubles its
+ * place once an octave, so it drifts soonest. Keep a pattern near 0 and compare
+ * with a margin.
  *
- * **Where they part.** From 2^24 (16777216) on either side of 0 an `f32` does
- * not hold every whole number, so the shader is asked about another place than
- * the program is. Keep both nearer than that. `noiseFbm2` doubles its place
- * once an octave, so it reaches that limit sooner.
+ * A place that is NaN or infinite has no pattern: the smooth ones answer NaN.
  *
  * Everything here is pure arithmetic: no function allocates, which
  * `tests/run.js`'s "nish/gfx/noise: no function allocates" pins on the emitted
@@ -73,7 +74,8 @@ const layerNoise = (x: u32, y: u32, layer: u32, sx: f64, sy: f64): f64 => {
  * A random-looking number for the unit square a place on the plane is in: the
  * same square always gets the same number, and its neighbours others.
  *
- * It is `gfxHash2` of `WGSL_NOISE`, bit for bit.
+ * It is `gfxHash2` of `WGSL_NOISE`: the same number at a whole place
+ * nearer to 0 than 2^24.
  *
  * @param x the place across; it is rounded down to a whole number
  * @param y the place along, rounded down too
@@ -85,7 +87,8 @@ export const noiseHash2 = (x: f64, y: f64): f64 => noiseHash3(x, y, 0.0)
  * A random-looking number for the unit cube a place in space is in. Give the
  * third place a number of your own for a second pattern over the same plane.
  *
- * It is `gfxHash3` of `WGSL_NOISE`, bit for bit.
+ * It is `gfxHash3` of `WGSL_NOISE`: the same number at a whole place
+ * nearer to 0 than 2^24.
  *
  * @param x the first place; it is rounded down to a whole number
  * @param y the second place, rounded down too
@@ -100,11 +103,11 @@ export const noiseHash3 = (x: f64, y: f64, z: f64): f64 =>
  * is that place's `noiseHash2`, and between it runs smoothly from one to the
  * next. Multiply the place to make the bumps smaller.
  *
- * It is `gfxNoise2` of `WGSL_NOISE`, but for the last bits.
+ * It is `gfxNoise2` of `WGSL_NOISE`, near it and not always equal.
  *
  * @param x the place across
  * @param y the place along
- * @returns the noise there, from 0 to 1
+ * @returns the noise there, from 0 to 1, or NaN for a place that is not finite
  */
 export const noise2 = (x: f64, y: f64): f64 => {
   const sx = smoothed(x - Math.floor(x))
@@ -116,12 +119,12 @@ export const noise2 = (x: f64, y: f64): f64 => {
  * Smooth noise through space: `noise2` with a third place. Move that place with
  * time for a pattern that changes where it stands.
  *
- * It is `gfxNoise3` of `WGSL_NOISE`, but for the last bits.
+ * It is `gfxNoise3` of `WGSL_NOISE`, near it and not always equal.
  *
  * @param x the first place
  * @param y the second place
  * @param z the third place
- * @returns the noise there, from 0 to 1
+ * @returns the noise there, from 0 to 1, or NaN for a place that is not finite
  */
 export const noise3 = (x: f64, y: f64, z: f64): f64 => {
   const cx = cellOf(x)
@@ -140,12 +143,12 @@ export const noise3 = (x: f64, y: f64, z: f64): f64 => {
  * Layers of `noise2`, each half as strong and twice as fine as the one before:
  * hills with smaller hills on them. Clouds, ground and stains are made of it.
  *
- * It is `gfxFbm2` of `WGSL_NOISE`, but for the last bits.
+ * It is `gfxFbm2` of `WGSL_NOISE`, near it and not always equal.
  *
  * @param x the place across
  * @param y the place along
  * @param octaves how many layers, from 1 to 8; below 1 it reads as 1 and above 8 as 8
- * @returns the noise there, from 0 to 1
+ * @returns the noise there, from 0 to 1, or NaN for a place that is not finite
  */
 export const noiseFbm2 = (x: f64, y: f64, octaves: i32): f64 => {
   const layers: i32 = Math.min(Math.max(octaves, 1), OCTAVES)
