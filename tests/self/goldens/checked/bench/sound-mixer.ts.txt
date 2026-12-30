@@ -933,6 +933,10 @@ import EAR_HISTORY from "nish/sound/ears" -> const EAR_HISTORY
 import EAR_SPARE from "nish/sound/ears" -> const EAR_SPARE
 import Ear from "nish/sound/ears" -> struct Ear
 import Ears from "nish/sound/ears" -> struct Ears
+import ECHO_SEATS from "nish/sound/room" -> const ECHO_SEATS
+import ECHO_VOICES from "nish/sound/room" -> const ECHO_VOICES
+import Echoes from "nish/sound/room" -> struct Echoes
+import Reverb from "nish/sound/room" -> struct Reverb
 const SOUND_RATE: i32 = 48000 [exported]
 const SOUND_NO_SOUND: i32 = -1 [exported]
 const SOUND_NO_VOICE: i32 = -1 [exported]
@@ -971,6 +975,7 @@ const USUAL_STEP: f64 = 800
 const LONGEST_STEP: f64 = 4800
 const SAMPLE_LIMIT: f32 = 1000000
 const GAIN_LIMIT: f64 = 1000
+const NEAR_ROOM: f64 = 8
 const HIDDEN_LOG: f64 = -2.071473372030659
 const DULLNESS: f64 = 0.19098593171027442
 const DULLEST_LOG: f64 = 4.605170185988092
@@ -1006,7 +1011,7 @@ struct Sound (class) size=16 align=4
   field length: i32 index=1 offset=4 initialized
   field loop: i32 index=2 offset=8 initialized
   field peak: f32 index=3 offset=12 initialized
-struct Voice (class) size=176 align=8
+struct Voice (class) size=184 align=8
   field start: f64 index=0 offset=0 initialized
   field rate: f64 index=1 offset=8 initialized
   field head: f64 index=2 offset=16 initialized
@@ -1031,13 +1036,14 @@ struct Voice (class) size=176 align=8
   field layer: i32 index=21 offset=152 initialized
   field bus: i32 index=22 offset=156 initialized
   field priority: i32 index=23 offset=160 initialized
-  field slot: i32 index=24 offset=164 initialized
-  field playing: boolean index=25 offset=168 initialized
-  field stopping: boolean index=26 offset=169 initialized
-  field wanted: boolean index=27 offset=170 initialized
-  field met: boolean index=28 offset=171 initialized
+  field send: f64 index=24 offset=168 initialized
+  field slot: i32 index=25 offset=176 initialized
+  field playing: boolean index=26 offset=180 initialized
+  field stopping: boolean index=27 offset=181 initialized
+  field wanted: boolean index=28 offset=182 initialized
+  field met: boolean index=29 offset=183 initialized
   constructor -> @nish.Voice.constructor
-struct Slot (class) size=56 align=8
+struct Slot (class) size=64 align=8
   field leftEar: Ear index=0 offset=0 readonly initialized
   field rightEar: Ear index=1 offset=8 readonly initialized
   field tail: f32[] index=2 offset=16 readonly
@@ -1047,9 +1053,11 @@ struct Slot (class) size=56 align=8
   field fade: f32 index=6 offset=36 initialized
   field panLeft: f32 index=7 offset=40 initialized
   field panRight: f32 index=8 offset=44 initialized
-  field voice: i32 index=9 offset=48 initialized
-  field leaving: boolean index=10 offset=52 initialized
-  field fresh: boolean index=11 offset=53 initialized
+  field send: f32 index=9 offset=48 initialized
+  field echo: i32 index=10 offset=52 initialized
+  field voice: i32 index=11 offset=56 initialized
+  field leaving: boolean index=12 offset=60 initialized
+  field fresh: boolean index=13 offset=61 initialized
   constructor -> @nish.Slot.constructor
 struct Ring (class) size=32 align=8
   field samples: f32[] index=0 offset=0 readonly
@@ -1061,17 +1069,18 @@ struct Ring (class) size=32 align=8
   field taken: boolean index=6 offset=25 initialized
   constructor -> @nish.Ring.constructor
   method reset -> @nish.Ring.reset
-struct Bus (class) size=56 align=8
+struct Bus (class) size=64 align=8
   field left: f32[] index=0 offset=0 readonly
   field right: f32[] index=1 offset=8 readonly
-  field volume: Slope index=2 offset=16 readonly initialized
-  field level: f64 index=3 offset=24 initialized
-  field depth: f64 index=4 offset=32 initialized
-  field gain: f32 index=5 offset=40 initialized
-  field under: i32 index=6 offset=44 initialized
-  field silent: boolean index=7 offset=48 initialized
+  field send: f32[] index=2 offset=16 readonly
+  field volume: Slope index=3 offset=24 readonly initialized
+  field level: f64 index=4 offset=32 initialized
+  field depth: f64 index=5 offset=40 initialized
+  field gain: f32 index=6 offset=48 initialized
+  field under: i32 index=7 offset=52 initialized
+  field silent: boolean index=8 offset=56 initialized
   constructor -> @nish.Bus.constructor
-struct SoundWorld (class) size=240 align=8 exported
+struct SoundWorld (class) size=264 align=8 exported
   field clock: f64 index=0 offset=0 initialized
   field lead: f64 index=1 offset=8
   field rx: f64 index=2 offset=16 initialized
@@ -1095,18 +1104,21 @@ struct SoundWorld (class) size=240 align=8 exported
   field line: f32[] index=20 offset=160 readonly
   field mixLeft: f32[] index=21 offset=168 readonly
   field mixRight: f32[] index=22 offset=176 readonly
-  field place: Glide index=23 offset=184 readonly initialized
-  field forward: Glide index=24 offset=192 readonly initialized
-  field up: Glide index=25 offset=200 readonly initialized
-  field veil: f32 index=26 offset=208 initialized
-  field soundCount: i32 index=27 offset=212 initialized
-  field bankUsed: i32 index=28 offset=216 initialized
-  field liveCount: i32 index=29 offset=220 initialized
-  field heardCount: i32 index=30 offset=224 initialized
-  field refusals: i32 index=31 offset=228 initialized
-  field listened: boolean index=32 offset=232 initialized
-  field useEars: boolean index=33 offset=233 initialized
-  field wantEars: boolean index=34 offset=234 initialized
+  field mixSend: f32[] index=23 offset=184 readonly
+  field reverb: Reverb index=24 offset=192 readonly initialized
+  field echoes: Echoes index=25 offset=200 readonly initialized
+  field place: Glide index=26 offset=208 readonly initialized
+  field forward: Glide index=27 offset=216 readonly initialized
+  field up: Glide index=28 offset=224 readonly initialized
+  field veil: f32 index=29 offset=232 initialized
+  field soundCount: i32 index=30 offset=236 initialized
+  field bankUsed: i32 index=31 offset=240 initialized
+  field liveCount: i32 index=32 offset=244 initialized
+  field heardCount: i32 index=33 offset=248 initialized
+  field refusals: i32 index=34 offset=252 initialized
+  field listened: boolean index=35 offset=256 initialized
+  field useEars: boolean index=36 offset=257 initialized
+  field wantEars: boolean index=37 offset=258 initialized
   constructor -> @nish.SoundWorld.constructor
   method add -> @nish.SoundWorld.add
   method addLoop -> @nish.SoundWorld.addLoop
@@ -1131,6 +1143,11 @@ struct SoundWorld (class) size=240 align=8 exported
   method refused -> @nish.SoundWorld.refused
   method moveTo -> @nish.SoundWorld.moveTo
   method occlude -> @nish.SoundWorld.occlude
+  method setRoom -> @nish.SoundWorld.setRoom
+  method setGround -> @nish.SoundWorld.setGround
+  method setWall -> @nish.SoundWorld.setWall
+  method clearWall -> @nish.SoundWorld.clearWall
+  method setSend -> @nish.SoundWorld.setSend
   method setVolume -> @nish.SoundWorld.setVolume
   method setPriority -> @nish.SoundWorld.setPriority
   method setBus -> @nish.SoundWorld.setBus
@@ -1142,6 +1159,8 @@ struct SoundWorld (class) size=240 align=8 exported
   method duck -> @nish.SoundWorld.duck
   method mix -> @nish.SoundWorld.mix
   method block -> @nish.SoundWorld.block
+  method seatEchoes -> @nish.SoundWorld.seatEchoes
+  method addEchoes -> @nish.SoundWorld.addEchoes
   method sight -> @nish.SoundWorld.sight
   method advance -> @nish.SoundWorld.advance
   method end -> @nish.SoundWorld.end
@@ -1220,12 +1239,12 @@ function Glide.step(this: Glide, frames: f64): void -> @nish.Glide.step [method]
 function Voice.constructor(this: Voice): void -> @nish.Voice.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish_alloc_struct
-  pointer this: size=176 writesThrough=true captured=false
+  pointer this: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Slot.constructor(this: Slot): void -> @nish.Slot.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Ear.constructor nish.___std_sound_mixer$.silence nish_alloc_struct
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:26 silence -> @nish.___std_sound_mixer$.silence
 function Ring.reset(this: Ring): void -> @nish.Ring.reset [method]
@@ -1242,10 +1261,11 @@ function Ring.constructor(this: Ring): void -> @nish.Ring.constructor [construct
 function Bus.constructor(this: Bus): void -> @nish.Bus.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Slope.constructor nish.___std_sound_mixer$.silence nish_alloc_struct
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:26 silence -> @nish.___std_sound_mixer$.silence
   callee +1:27 silence -> @nish.___std_sound_mixer$.silence
+  callee +3:26 silence -> @nish.___std_sound_mixer$.silence
 function makeVoices(): Voice[] -> @nish.makeVoices
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Voice.constructor nish_alloc_struct nish_array_grow
@@ -1402,7 +1422,7 @@ function dullen(line: f32[], slot: Slot, open: f32, gain: f32, frames: i32): voi
   escaping: frames gain open
   calls: llvm.fabs.f32 nish.raise nish_panic_index
   pointer line: size=0 writesThrough=true captured=false passedTo=nish.raise#0
-  pointer slot: size=56 writesThrough=true captured=false
+  pointer slot: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 still: boolean (const)
   local -1:11 last: i32 (const)
@@ -1497,8 +1517,8 @@ function limit(xs: f32[]): void -> @nish.limit
 function SoundWorld.constructor(this: SoundWorld, bankFrames: i32): void -> @nish.SoundWorld.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Ears.constructor
-  calls: llvm.fptosi.sat.i32.f64 nish.Ears.constructor nish.Glide.put nish.___std_sound_mixer$.silence nish.___std_sound_mixer$.within nish.makeBuses nish.makeLayers nish.makeRings nish.makeSlots nish.makeSounds nish.makeVoices nish_alloc_struct nish_array_grow
-  pointer this: size=240 writesThrough=true captured=false
+  calls: llvm.fptosi.sat.i32.f64 nish.Ears.constructor nish.Echoes.constructor nish.Glide.put nish.Reverb.constructor nish.___std_sound_mixer$.silence nish.___std_sound_mixer$.within nish.makeBuses nish.makeLayers nish.makeRings nish.makeSlots nish.makeSounds nish.makeVoices nish_alloc_struct nish_array_grow
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:38 makeSounds -> @nish.makeSounds
   callee +1:38 makeVoices -> @nish.makeVoices
@@ -1509,17 +1529,18 @@ function SoundWorld.constructor(this: SoundWorld, bankFrames: i32): void -> @nis
   callee +9:34 silence -> @nish.___std_sound_mixer$.silence
   callee +10:37 silence -> @nish.___std_sound_mixer$.silence
   callee +11:38 silence -> @nish.___std_sound_mixer$.silence
-  callee +34:17 silence -> @nish.___std_sound_mixer$.silence
-  callee +34:31 within -> @nish.___std_sound_mixer$.within
-  local +35:11 live: i32[] (const)
-  local +36:14 i: i32 (let)
-  callee +40:5 Glide.put -> @nish.Glide.put
-  callee +41:5 Glide.put -> @nish.Glide.put
+  callee +12:37 silence -> @nish.___std_sound_mixer$.silence
+  callee +37:17 silence -> @nish.___std_sound_mixer$.silence
+  callee +37:31 within -> @nish.___std_sound_mixer$.within
+  local +38:11 live: i32[] (const)
+  local +39:14 i: i32 (let)
+  callee +43:5 Glide.put -> @nish.Glide.put
+  callee +44:5 Glide.put -> @nish.Glide.put
 function SoundWorld.add(this: SoundWorld, samples: readonly f32[]): i32 -> @nish.SoundWorld.add [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SoundWorld.store
   calls: nish.SoundWorld.store
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.store#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.store#0
   pointer samples: size=0 writesThrough=true captured=false passedTo=nish.SoundWorld.store#1
   stackSites=0 stackLocals=0
   callee +0:12 SoundWorld.store -> @nish.SoundWorld.store
@@ -1528,7 +1549,7 @@ function SoundWorld.addLoop(this: SoundWorld, samples: readonly f32[], from: i32
   sharedWrite: via nish.SoundWorld.store
   escaping: from
   calls: nish.SoundWorld.store
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.store#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.store#0
   pointer samples: size=0 writesThrough=true captured=false passedTo=nish.SoundWorld.store#1
   stackSites=0 stackLocals=0
   callee +0:12 SoundWorld.store -> @nish.SoundWorld.store
@@ -1537,7 +1558,7 @@ function SoundWorld.store(this: SoundWorld, samples: readonly f32[], loop: i32):
   sharedWrite: +0:9
   escaping: loop
   calls: llvm.fabs.f32 nish.___std_sound_mixer$.clean
-  pointer this: size=240 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   pointer samples: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -18:11 bank: f32[] (const)
@@ -1559,14 +1580,14 @@ function SoundWorld.store(this: SoundWorld, samples: readonly f32[], loop: i32):
   local +17:11 sound: Sound (const)
 function SoundWorld.now(this: SoundWorld): f64 -> @nish.SoundWorld.now [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.listen(this: SoundWorld, x: f64, y: f64, z: f64, fx: f64, fy: f64, fz: f64, ux: f64, uy: f64, uz: f64): void -> @nish.SoundWorld.listen [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: fx fy fz ux uy uz x y z
   calls: llvm.sqrt.f64 nish.Glide.go nish.Glide.put nish.SoundWorld.face nish.SoundWorld.launch nish.isPlace
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.face#0 nish.SoundWorld.launch#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.face#0 nish.SoundWorld.launch#0
   stackSites=0 stackLocals=0
   callee -12:10 isPlace -> @nish.isPlace
   callee -12:31 isPlace -> @nish.isPlace
@@ -1588,7 +1609,7 @@ function SoundWorld.face(this: SoundWorld): void -> @nish.SoundWorld.face [expor
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.sqrt.f64
-  pointer this: size=240 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -10:11 f: Glide (const)
   local -10:25 u: Glide (const)
@@ -1601,14 +1622,14 @@ function SoundWorld.headphones(this: SoundWorld, on: boolean): void -> @nish.Sou
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: on
-  pointer this: size=240 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.setLead(this: SoundWorld, frames: f64): void -> @nish.SoundWorld.setLead [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: frames
   calls: nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:17 within -> @nish.___std_sound_mixer$.within
 function SoundWorld.playAt(this: SoundWorld, sound: i32, x: f64, y: f64, z: f64, volume: f64, startFrame: f64): i32 -> @nish.SoundWorld.playAt [exported method]
@@ -1616,7 +1637,7 @@ function SoundWorld.playAt(this: SoundWorld, sound: i32, x: f64, y: f64, z: f64,
   sharedWrite: via nish.SoundWorld.refuse
   escaping: sound startFrame volume x y z
   calls: nish.SoundWorld.play nish.SoundWorld.refuse nish.isPlace
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0
   stackSites=0 stackLocals=0
   callee +0:51 isPlace -> @nish.isPlace
   callee +1:14 SoundWorld.refuse -> @nish.SoundWorld.refuse
@@ -1626,7 +1647,7 @@ function SoundWorld.playNote(this: SoundWorld, sound: i32, layer: i32, startFram
   sharedWrite: +0:7
   escaping: gain layer pan rate sound startFrame
   calls: nish.SoundWorld.find nish.SoundWorld.play nish.SoundWorld.refuse nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0 nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0 nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   callee -15:14 SoundWorld.refuse -> @nish.SoundWorld.refuse
   local -13:11 voice: i32 (const)
@@ -1640,7 +1661,7 @@ function SoundWorld.playLive(this: SoundWorld, x: f64, y: f64, z: f64, volume: f
   sharedWrite: +0:7
   escaping: volume x y z
   calls: nish.Ring.reset nish.SoundWorld.find nish.SoundWorld.play nish.SoundWorld.refuse nish.isPlace
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0 nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.play#0 nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -14:11 rings: Ring[] (const)
   local -13:9 free: i32 (let)
@@ -1656,7 +1677,7 @@ function SoundWorld.playLive(this: SoundWorld, x: f64, y: f64, z: f64, volume: f
 function SoundWorld.refuse(this: SoundWorld): i32 -> @nish.SoundWorld.refuse [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=240 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 count: i32 (const)
 function SoundWorld.play(this: SoundWorld, kind: i32, bus: i32, sound: i32, x: f64, y: f64, z: f64, volume: f64, startFrame: f64, rate: f64): i32 -> @nish.SoundWorld.play [exported method]
@@ -1664,7 +1685,7 @@ function SoundWorld.play(this: SoundWorld, kind: i32, bus: i32, sound: i32, x: f
   sharedWrite: +0:5
   escaping: bus kind rate sound volume x y z
   calls: nish.Glide.put nish.SoundWorld.launch nish.SoundWorld.refuse nish.___std_sound_mixer$.within nish_floor
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.launch#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.refuse#0 nish.SoundWorld.launch#0
   stackSites=0 stackLocals=0
   local -13:11 count: i32 (const)
   callee -11:14 SoundWorld.refuse -> @nish.SoundWorld.refuse
@@ -1675,59 +1696,59 @@ function SoundWorld.play(this: SoundWorld, kind: i32, bus: i32, sound: i32, x: f
   callee +2:5 Glide.put -> @nish.Glide.put
   callee +3:15 within -> @nish.___std_sound_mixer$.within
   callee +6:16 within -> @nish.___std_sound_mixer$.within
-  callee +20:5 SoundWorld.launch -> @nish.SoundWorld.launch
+  callee +21:5 SoundWorld.launch -> @nish.SoundWorld.launch
 function SoundWorld.launch(this: SoundWorld, v: Voice): void -> @nish.SoundWorld.launch [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.minimum.f64 nish.SoundWorld.sight nish.SoundWorld.travelOf
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.sight#0 nish.SoundWorld.travelOf#0
-  pointer v: size=176 writesThrough=true captured=false passedTo=nish.SoundWorld.sight#1 nish.SoundWorld.travelOf#1
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.sight#0 nish.SoundWorld.travelOf#0
+  pointer v: size=184 writesThrough=true captured=false passedTo=nish.SoundWorld.sight#1 nish.SoundWorld.travelOf#1
   stackSites=0 stackLocals=0
   callee -2:5 SoundWorld.sight -> @nish.SoundWorld.sight
   local -1:11 travel: f64 (const)
   callee -1:20 SoundWorld.travelOf -> @nish.SoundWorld.travelOf
 function SoundWorld.travelOf(this: SoundWorld, v: Voice): f64 -> @nish.SoundWorld.travelOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
-  pointer v: size=176 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
+  pointer v: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.find(this: SoundWorld, voice: i32): Voice | null -> @nish.SoundWorld.find [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   local +4:11 v: Voice (const)
 function SoundWorld.ringOf(this: SoundWorld, v: Voice | null): Ring | null -> @nish.SoundWorld.ringOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
-  pointer v: size=176 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
+  pointer v: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ring: i32 (const)
 function SoundWorld.playing(this: SoundWorld, voice: i32): boolean -> @nish.SoundWorld.playing [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: voice
   calls: nish.SoundWorld.find
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   callee +0:12 SoundWorld.find -> @nish.SoundWorld.find
 function SoundWorld.voiceCount(this: SoundWorld): i32 -> @nish.SoundWorld.voiceCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.heard(this: SoundWorld): i32 -> @nish.SoundWorld.heard [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.refused(this: SoundWorld): i32 -> @nish.SoundWorld.refused [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.moveTo(this: SoundWorld, voice: i32, x: f64, y: f64, z: f64): void -> @nish.SoundWorld.moveTo [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Glide.go
   escaping: voice x y z
   calls: nish.Glide.go nish.SoundWorld.find nish.isPlace
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local +0:11 v: Voice | null (const)
   callee +0:15 SoundWorld.find -> @nish.SoundWorld.find
@@ -1738,18 +1759,60 @@ function SoundWorld.occlude(this: SoundWorld, voice: i32, amount: f64): void -> 
   sharedWrite: +0:7
   escaping: amount voice
   calls: llvm.exp.f64 nish.SoundWorld.find nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -3:11 v: Voice | null (const)
   callee -3:15 SoundWorld.find -> @nish.SoundWorld.find
   local -1:13 o: f64 (const)
   callee -1:17 within -> @nish.___std_sound_mixer$.within
+function SoundWorld.setRoom(this: SoundWorld, room: Room, seconds: f64): void -> @nish.SoundWorld.setRoom [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Reverb.change
+  escaping: room seconds
+  calls: nish.Reverb.change
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 Reverb.change -> @nish.Reverb.change
+function SoundWorld.setGround(this: SoundWorld, height: f64): void -> @nish.SoundWorld.setGround [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Echoes.setGround
+  escaping: height
+  calls: nish.Echoes.setGround
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 Echoes.setGround -> @nish.Echoes.setGround
+function SoundWorld.setWall(this: SoundWorld, wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean -> @nish.SoundWorld.setWall [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Echoes.setWall
+  escaping: nx ny nz wall x y z
+  calls: nish.Echoes.setWall
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Echoes.setWall -> @nish.Echoes.setWall
+function SoundWorld.clearWall(this: SoundWorld, wall: i32): void -> @nish.SoundWorld.clearWall [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Echoes.clearWall
+  escaping: wall
+  calls: nish.Echoes.clearWall
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 Echoes.clearWall -> @nish.Echoes.clearWall
+function SoundWorld.setSend(this: SoundWorld, voice: i32, amount: f64): void -> @nish.SoundWorld.setSend [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: amount voice
+  calls: nish.SoundWorld.find nish.___std_sound_mixer$.within
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  stackSites=0 stackLocals=0
+  local -2:11 v: Voice | null (const)
+  callee -2:15 SoundWorld.find -> @nish.SoundWorld.find
+  callee +0:16 within -> @nish.___std_sound_mixer$.within
 function SoundWorld.setVolume(this: SoundWorld, voice: i32, volume: f64): void -> @nish.SoundWorld.setVolume [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: voice volume
   calls: nish.SoundWorld.find nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -2:11 v: Voice | null (const)
   callee -2:15 SoundWorld.find -> @nish.SoundWorld.find
@@ -1759,7 +1822,7 @@ function SoundWorld.setPriority(this: SoundWorld, voice: i32, priority: i32): vo
   sharedWrite: +0:7
   escaping: priority voice
   calls: nish.SoundWorld.find
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -2:11 v: Voice | null (const)
   callee -2:15 SoundWorld.find -> @nish.SoundWorld.find
@@ -1768,7 +1831,7 @@ function SoundWorld.setBus(this: SoundWorld, voice: i32, bus: i32): void -> @nis
   sharedWrite: +0:7
   escaping: bus voice
   calls: nish.SoundWorld.find
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -2:11 v: Voice | null (const)
   callee -2:15 SoundWorld.find -> @nish.SoundWorld.find
@@ -1777,7 +1840,7 @@ function SoundWorld.stop(this: SoundWorld, voice: i32): void -> @nish.SoundWorld
   sharedWrite: +0:7
   escaping: voice
   calls: nish.SoundWorld.find
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local -2:11 v: Voice | null (const)
   callee -2:15 SoundWorld.find -> @nish.SoundWorld.find
@@ -1786,7 +1849,7 @@ function SoundWorld.pushLive(this: SoundWorld, voice: i32, block: readonly f32[]
   sharedWrite: +0:7
   escaping: voice
   calls: llvm.smin.i32 nish.SoundWorld.find nish.SoundWorld.ringOf nish.___std_sound_mixer$.clean
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0 nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0 nish.SoundWorld.find#0
   pointer block: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -22:11 ring: Ring | null (const)
@@ -1803,7 +1866,7 @@ function SoundWorld.liveHeld(this: SoundWorld, voice: i32): i32 -> @nish.SoundWo
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: voice
   calls: nish.SoundWorld.find nish.SoundWorld.ringOf
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0 nish.SoundWorld.find#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0 nish.SoundWorld.find#0
   stackSites=0 stackLocals=0
   local +0:11 ring: Ring | null (const)
   callee +0:18 SoundWorld.ringOf -> @nish.SoundWorld.ringOf
@@ -1813,7 +1876,7 @@ function SoundWorld.fadeBus(this: SoundWorld, bus: i32, volume: f64, frames: f64
   sharedWrite: via nish.Slope.go
   escaping: bus frames volume
   calls: nish.Slope.go nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 Slope.go -> @nish.Slope.go
   callee +0:33 within -> @nish.___std_sound_mixer$.within
@@ -1823,7 +1886,7 @@ function SoundWorld.fadeLayer(this: SoundWorld, layer: i32, gain: f64, frames: f
   sharedWrite: via nish.Slope.go
   escaping: frames gain layer
   calls: nish.Slope.go nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 Slope.go -> @nish.Slope.go
   callee +0:29 within -> @nish.___std_sound_mixer$.within
@@ -1833,7 +1896,7 @@ function SoundWorld.duck(this: SoundWorld, bus: i32, under: i32, depth: f64): vo
   sharedWrite: +0:7
   escaping: bus depth under
   calls: nish.___std_sound_mixer$.within
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:13 b: Bus (const)
   callee +1:17 within -> @nish.___std_sound_mixer$.within
@@ -1841,7 +1904,7 @@ function SoundWorld.mix(this: SoundWorld, out: f32[], frames: i32): void -> @nis
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: llvm.smin.i32 nish.SoundWorld.block
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.block#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.block#0
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -17:11 all: i32 (const)
@@ -1857,35 +1920,84 @@ function SoundWorld.block(this: SoundWorld, n: i32): void -> @nish.SoundWorld.bl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: n
-  calls: nish.Glide.step nish.Slope.step nish.SoundWorld.advance nish.SoundWorld.choose nish.SoundWorld.face nish.SoundWorld.finish nish.SoundWorld.render nish.SoundWorld.settle nish.hush
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.face#0 nish.SoundWorld.advance#0 nish.SoundWorld.choose#0 nish.SoundWorld.render#0 nish.SoundWorld.settle#0 nish.SoundWorld.finish#0
+  calls: nish.Echoes.busy nish.Glide.step nish.Reverb.surface nish.Slope.step nish.SoundWorld.addEchoes nish.SoundWorld.advance nish.SoundWorld.choose nish.SoundWorld.face nish.SoundWorld.finish nish.SoundWorld.render nish.SoundWorld.seatEchoes nish.SoundWorld.settle nish.hush
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.face#0 nish.SoundWorld.advance#0 nish.SoundWorld.choose#0 nish.SoundWorld.seatEchoes#0 nish.SoundWorld.render#0 nish.SoundWorld.addEchoes#0 nish.SoundWorld.settle#0 nish.SoundWorld.finish#0
   stackSites=0 stackLocals=0
-  local -14:11 frames: f64 (const)
-  local -13:11 buses: Bus[] (const)
+  local -15:11 frames: f64 (const)
+  local -14:11 buses: Bus[] (const)
+  callee -13:5 Glide.step -> @nish.Glide.step
   callee -12:5 Glide.step -> @nish.Glide.step
   callee -11:5 Glide.step -> @nish.Glide.step
-  callee -10:5 Glide.step -> @nish.Glide.step
-  callee -9:5 SoundWorld.face -> @nish.SoundWorld.face
-  local -8:16 layer: Slope (const)
-  callee -7:7 Slope.step -> @nish.Slope.step
-  local -5:16 b: Bus (const)
-  callee -4:7 Slope.step -> @nish.Slope.step
+  callee -10:5 SoundWorld.face -> @nish.SoundWorld.face
+  local -9:16 layer: Slope (const)
+  callee -8:7 Slope.step -> @nish.Slope.step
+  local -6:16 b: Bus (const)
+  callee -5:7 Slope.step -> @nish.Slope.step
+  callee -3:9 hush -> @nish.hush
   callee -2:9 hush -> @nish.hush
   callee -1:9 hush -> @nish.hush
   local +4:14 i: i32 (let)
   callee +6:9 SoundWorld.advance -> @nish.SoundWorld.advance
   callee +9:5 SoundWorld.choose -> @nish.SoundWorld.choose
-  local +10:16 s: Slot (const)
-  callee +12:9 SoundWorld.render -> @nish.SoundWorld.render
-  local +15:14 i: i32 (let)
-  callee +17:9 SoundWorld.settle -> @nish.SoundWorld.settle
-  callee +21:5 SoundWorld.finish -> @nish.SoundWorld.finish
+  local +10:11 surface: f64 (const)
+  callee +10:21 Reverb.surface -> @nish.Reverb.surface
+  local +11:11 echoing: boolean (const)
+  callee +11:38 Echoes.busy -> @nish.Echoes.busy
+  callee +13:7 SoundWorld.seatEchoes -> @nish.SoundWorld.seatEchoes
+  local +15:16 s: Slot (const)
+  callee +17:9 SoundWorld.render -> @nish.SoundWorld.render
+  callee +21:7 SoundWorld.addEchoes -> @nish.SoundWorld.addEchoes
+  local +23:14 i: i32 (let)
+  callee +25:9 SoundWorld.settle -> @nish.SoundWorld.settle
+  callee +29:5 SoundWorld.finish -> @nish.SoundWorld.finish
+function SoundWorld.seatEchoes(this: SoundWorld, surface: f64): void -> @nish.SoundWorld.seatEchoes [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  escaping: surface
+  calls: nish.Echoes.hear nish.Echoes.keep nish.Echoes.sit
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -7:11 echoes: Echoes (const)
+  local -7:21 slots: Slot[] (const)
+  callee -6:5 Echoes.hear -> @nish.Echoes.hear
+  local -5:16 s: Slot (const)
+  local -4:13 index: i32 (const)
+  local -2:15 v: Voice (const)
+  callee -1:32 Echoes.keep -> @nish.Echoes.keep
+  local +7:9 starting: boolean (let)
+  local +8:14 i: i32 (let)
+  local +9:11 best: i32 (let)
+  local +10:11 loud: f64 (let)
+  local +11:16 k: i32 (let)
+  local +12:15 s: Slot (const)
+  local +13:15 index: i32 (const)
+  local +15:17 v: Voice (const)
+  local +25:13 s: Slot (const)
+  local +26:13 index: i32 (const)
+  local +30:13 v: Voice (const)
+  local +31:13 seat: i32 (const)
+  callee +31:20 Echoes.sit -> @nish.Echoes.sit
+function SoundWorld.addEchoes(this: SoundWorld, n: i32): void -> @nish.SoundWorld.addEchoes [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: n
+  calls: nish.Echoes.add nish.Echoes.bus nish.Echoes.turn
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 buses: Bus[] (const)
+  local -5:20 echoes: Echoes (const)
+  local -4:14 seat: i32 (let)
+  local -3:13 bus: i32 (const)
+  callee -3:24 Echoes.bus -> @nish.Echoes.bus
+  local -1:15 b: Bus (const)
+  callee +1:9 Echoes.add -> @nish.Echoes.add
+  callee +4:5 Echoes.turn -> @nish.Echoes.turn
 function SoundWorld.sight(this: SoundWorld, v: Voice): void -> @nish.SoundWorld.sight [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.sqrt.f64
-  pointer this: size=240 writesThrough=false captured=false
-  pointer v: size=176 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=false captured=false
+  pointer v: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:11 x: f64 (const)
   local -2:11 y: f64 (const)
@@ -1895,7 +2007,7 @@ function SoundWorld.advance(this: SoundWorld, index: i32, listed: i32, frames: f
   sharedWrite: +0:7
   escaping: frames index listed
   calls: llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 nish.Glide.step nish.Slope.value nish.SoundWorld.end nish.SoundWorld.ringOf nish.SoundWorld.sight nish.SoundWorld.travelOf
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.sight#0 nish.SoundWorld.ringOf#0 nish.SoundWorld.travelOf#0 nish.SoundWorld.end#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.sight#0 nish.SoundWorld.ringOf#0 nish.SoundWorld.travelOf#0 nish.SoundWorld.end#0
   stackSites=0 stackLocals=0
   local -8:11 v: Voice (const)
   callee -7:5 Glide.step -> @nish.Glide.step
@@ -1924,8 +2036,8 @@ function SoundWorld.end(this: SoundWorld, v: Voice, index: i32, listed: i32): vo
   sharedWrite: +0:7
   escaping: index listed
   calls: nish.SoundWorld.ringOf
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#0
-  pointer v: size=176 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#1
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#0
+  pointer v: size=184 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#1
   stackSites=0 stackLocals=0
   local -3:11 count: i32 (const)
   local -3:31 live: i32[] (const)
@@ -1936,15 +2048,15 @@ function SoundWorld.end(this: SoundWorld, v: Voice, index: i32, listed: i32): vo
   local +13:11 last: i32 (const)
 function SoundWorld.claim(this: SoundWorld, v: Voice): f64 -> @nish.SoundWorld.claim [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
-  pointer v: size=176 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
+  pointer v: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SoundWorld.beats(this: SoundWorld, a: Voice, b: Voice): boolean -> @nish.SoundWorld.beats [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.SoundWorld.claim
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#0
-  pointer a: size=176 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#1
-  pointer b: size=176 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#0
+  pointer a: size=184 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#1
+  pointer b: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:69 SoundWorld.claim -> @nish.SoundWorld.claim
 function SoundWorld.choose(this: SoundWorld, frames: f64): void -> @nish.SoundWorld.choose [exported method]
@@ -1952,7 +2064,7 @@ function SoundWorld.choose(this: SoundWorld, frames: f64): void -> @nish.SoundWo
   sharedWrite: +0:11
   escaping: frames
   calls: nish.SoundWorld.beats nish.SoundWorld.freeSlot nish.SoundWorld.hold nish.SoundWorld.loudest nish.SoundWorld.quietest nish.SoundWorld.seat
-  pointer this: size=240 writesThrough=true captured=false passedTo=nish.SoundWorld.freeSlot#0 nish.SoundWorld.loudest#0 nish.SoundWorld.quietest#0 nish.SoundWorld.beats#0 nish.SoundWorld.seat#0 nish.SoundWorld.hold#0
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.SoundWorld.freeSlot#0 nish.SoundWorld.loudest#0 nish.SoundWorld.quietest#0 nish.SoundWorld.beats#0 nish.SoundWorld.seat#0 nish.SoundWorld.hold#0
   stackSites=0 stackLocals=0
   local -6:11 slots: Slot[] (const)
   local -5:9 heard: i32 (let)
@@ -1978,7 +2090,7 @@ function SoundWorld.hold(this: SoundWorld, frames: f64, heard: i32): void -> @ni
   sharedWrite: +0:9
   escaping: frames
   calls: nish.SoundWorld.beats nish.SoundWorld.quietest
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.quietest#0 nish.SoundWorld.beats#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.quietest#0 nish.SoundWorld.beats#0
   stackSites=0 stackLocals=0
   local -19:9 last: i32 (let)
   callee -17:14 SoundWorld.quietest -> @nish.SoundWorld.quietest
@@ -1991,7 +2103,7 @@ function SoundWorld.hold(this: SoundWorld, frames: f64, heard: i32): void -> @ni
 function SoundWorld.loudest(this: SoundWorld): i32 -> @nish.SoundWorld.loudest [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.SoundWorld.claim
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.claim#0
   stackSites=0 stackLocals=0
   local +0:9 best: i32 (let)
   local +1:9 priority: i32 (let)
@@ -2003,7 +2115,7 @@ function SoundWorld.loudest(this: SoundWorld): i32 -> @nish.SoundWorld.loudest [
   callee +9:25 SoundWorld.claim -> @nish.SoundWorld.claim
 function SoundWorld.quietest(this: SoundWorld): i32 -> @nish.SoundWorld.quietest [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 best: i32 (let)
   local +1:9 priority: i32 (let)
@@ -2014,7 +2126,7 @@ function SoundWorld.quietest(this: SoundWorld): i32 -> @nish.SoundWorld.quietest
   local +7:15 v: Voice (const)
 function SoundWorld.freeSlot(this: SoundWorld): i32 -> @nish.SoundWorld.freeSlot [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=240 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 s: Slot (const)
@@ -2023,20 +2135,20 @@ function SoundWorld.seat(this: SoundWorld, s: Slot, slot: i32, v: Voice, index: 
   sharedWrite: +0:5
   escaping: index slot
   calls: nish.Ear.reset nish.hush
-  pointer this: size=240 writesThrough=false captured=false
-  pointer s: size=56 writesThrough=true captured=false
-  pointer v: size=176 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=false captured=false
+  pointer s: size=64 writesThrough=true captured=false
+  pointer v: size=184 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +10:5 hush -> @nish.hush
-  callee +11:5 Ear.reset -> @nish.Ear.reset
+  callee +11:5 hush -> @nish.hush
   callee +12:5 Ear.reset -> @nish.Ear.reset
+  callee +13:5 Ear.reset -> @nish.Ear.reset
 function SoundWorld.render(this: SoundWorld, s: Slot, n: i32): void -> @nish.SoundWorld.render [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
-  calls: llvm.maximum.f32 llvm.maximum.f64 llvm.sqrt.f64 nish.Ear.add nish.Ear.aim nish.SoundWorld.drain nish.dullen nish.pour nish.readSound nish_panic_index
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.drain#0
-  pointer s: size=56 writesThrough=true captured=false passedTo=nish.dullen#1
+  calls: llvm.maximum.f32 llvm.maximum.f64 llvm.sqrt.f64 nish.Ear.add nish.Ear.aim nish.Echoes.aim nish.Echoes.feed nish.Reverb.open nish.SoundWorld.drain nish.dullen nish.pour nish.readSound nish_panic_index
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.drain#0
+  pointer s: size=64 writesThrough=true captured=false passedTo=nish.dullen#1
   stackSites=0 stackLocals=0
   local -8:11 line: f32[] (const)
   local -7:11 tail: f32[] (const)
@@ -2050,25 +2162,31 @@ function SoundWorld.render(this: SoundWorld, s: Slot, n: i32): void -> @nish.Sou
   local +12:11 slow: f64 (const)
   local +13:11 open: f32 (const)
   callee +17:5 dullen -> @nish.dullen
-  local +18:11 bus: i32 (const)
-  local +20:13 b: Bus (const)
-  callee +23:9 Ear.aim -> @nish.Ear.aim
-  callee +24:9 Ear.aim -> @nish.Ear.aim
-  callee +25:9 Ear.add -> @nish.Ear.add
-  callee +26:9 Ear.add -> @nish.Ear.add
-  local +30:15 pan: f64 (const)
-  local +31:15 left: f32 (const)
-  local +32:15 right: f32 (const)
-  callee +33:9 pour -> @nish.pour
-  callee +34:9 pour -> @nish.pour
-  local +40:14 i: i32 (let)
-  local +41:13 at: i32 (const)
+  callee +19:7 Echoes.aim -> @nish.Echoes.aim
+  callee +20:7 Echoes.feed -> @nish.Echoes.feed
+  local +22:11 share: f32 (const)
+  local +23:11 bus: i32 (const)
+  local +25:13 b: Bus (const)
+  local +27:13 sent: f32 (const)
+  callee +28:11 Reverb.open -> @nish.Reverb.open
+  callee +29:9 pour -> @nish.pour
+  callee +32:9 Ear.aim -> @nish.Ear.aim
+  callee +33:9 Ear.aim -> @nish.Ear.aim
+  callee +34:9 Ear.add -> @nish.Ear.add
+  callee +35:9 Ear.add -> @nish.Ear.add
+  local +39:15 pan: f64 (const)
+  local +40:15 left: f32 (const)
+  local +41:15 right: f32 (const)
+  callee +42:9 pour -> @nish.pour
+  callee +43:9 pour -> @nish.pour
+  local +50:14 i: i32 (let)
+  local +51:13 at: i32 (const)
 function SoundWorld.settle(this: SoundWorld, index: i32, n: i32): void -> @nish.SoundWorld.settle [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: index n
   calls: nish.SoundWorld.drain
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.drain#0
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.drain#0
   stackSites=0 stackLocals=0
   local -2:11 v: Voice (const)
   callee +3:7 SoundWorld.drain -> @nish.SoundWorld.drain
@@ -2077,8 +2195,8 @@ function SoundWorld.drain(this: SoundWorld, v: Voice, n: i32): void -> @nish.Sou
   sharedWrite: +0:5
   escaping: n
   calls: nish.SoundWorld.ringOf nish.readRing
-  pointer this: size=240 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0
-  pointer v: size=176 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#1
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.SoundWorld.ringOf#0
+  pointer v: size=184 writesThrough=true captured=false passedTo=nish.SoundWorld.ringOf#1
   stackSites=0 stackLocals=0
   local -4:11 ring: Ring | null (const)
   callee -4:18 SoundWorld.ringOf -> @nish.SoundWorld.ringOf
@@ -2087,13 +2205,15 @@ function SoundWorld.finish(this: SoundWorld, n: i32): void -> @nish.SoundWorld.f
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
-  calls: llvm.maximum.f32 llvm.minimum.f32 llvm.minimum.f64 nish.Ear.reset nish.Slope.value nish.hush nish.limit nish.peakOf nish.pour
-  pointer this: size=240 writesThrough=true captured=false
+  calls: llvm.maximum.f32 llvm.minimum.f32 llvm.minimum.f64 nish.Ear.reset nish.Reverb.add nish.Reverb.open nish.Slope.value nish.hush nish.limit nish.peakOf nish.pour
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -9:11 buses: Bus[] (const)
-  local -9:20 mixLeft: f32[] (const)
-  local -9:29 mixRight: f32[] (const)
-  local -8:11 frames: f64 (const)
+  local -10:11 buses: Bus[] (const)
+  local -10:20 mixLeft: f32[] (const)
+  local -10:29 mixRight: f32[] (const)
+  local -10:39 mixSend: f32[] (const)
+  local -9:11 frames: f64 (const)
+  callee -8:5 hush -> @nish.hush
   callee -7:5 hush -> @nish.hush
   callee -6:5 hush -> @nish.hush
   local -5:16 b: Bus (const)
@@ -2105,18 +2225,705 @@ function SoundWorld.finish(this: SoundWorld, n: i32): void -> @nish.SoundWorld.f
   local +2:11 veil: f32 (const)
   local +3:11 step: f32 (const)
   local +4:11 same: boolean (const)
-  local +6:16 b: Bus (const)
-  local +7:13 under: i32 (const)
-  local +8:11 gain: f64 (let)
-  callee +8:18 Slope.value -> @nish.Slope.value
-  local +12:13 to: f32 (const)
-  callee +14:9 pour -> @nish.pour
+  local +6:11 open: boolean (const)
+  callee +6:18 Reverb.open -> @nish.Reverb.open
+  local +7:16 b: Bus (const)
+  local +8:13 under: i32 (const)
+  local +9:11 gain: f64 (let)
+  callee +9:18 Slope.value -> @nish.Slope.value
+  local +13:13 to: f32 (const)
   callee +15:9 pour -> @nish.pour
-  callee +19:5 limit -> @nish.limit
-  callee +20:5 limit -> @nish.limit
-  local +23:18 s: Slot (const)
-  callee +24:9 Ear.reset -> @nish.Ear.reset
-  callee +25:9 Ear.reset -> @nish.Ear.reset
+  callee +16:9 pour -> @nish.pour
+  callee +18:11 pour -> @nish.pour
+  callee +23:5 Reverb.add -> @nish.Reverb.add
+  callee +24:5 limit -> @nish.limit
+  callee +25:5 limit -> @nish.limit
+  local +28:18 s: Slot (const)
+  callee +29:9 Ear.reset -> @nish.Ear.reset
+  callee +30:9 Ear.reset -> @nish.Ear.reset
+module std/sound/room.ts [package nish]
+import abs from "nish:simd" -> builtin abs
+import add from "nish:simd" -> builtin add
+import extract from "nish:simd" -> builtin extract
+import f32x4 from "nish:simd" -> builtin f32x4
+import gt from "nish:simd" -> builtin gt
+import loadF32x4 from "nish:simd" -> builtin loadF32x4
+import max from "nish:simd" -> builtin max
+import mul from "nish:simd" -> builtin mul
+import select from "nish:simd" -> builtin select
+import splatF32x4 from "nish:simd" -> builtin splatF32x4
+import store from "nish:simd" -> builtin store
+import sub from "nish:simd" -> builtin sub
+const RATE: f64 = 48000
+const BLOCK: i32 = 128
+const GUARD: i32 = 144
+const LINES: i32 = 8
+const APART: i32 = 136
+const SECONDS: readonly f64[] = [0, 0.8, 1.4, 0.4, 2.4, 3.2, 1]
+const BRIGHT_SECONDS: readonly f64[] = [0, 0.4, 0.7, 0.25, 1, 1.1, 0.8]
+const SHORTEST: readonly f64[] = [0, 31, 23, 5, 29, 17, 3.5]
+const LEVEL: readonly f64[] = [0, 0.15, 0.5, 0.7, 1, 1.3, 1.1]
+const SURFACE: readonly f64[] = [0, 0.4, 0.6, 0.45, 0.55, 0.75, 0.85]
+const SPREAD: readonly f64[] = [1, 1.127, 1.283, 1.447, 1.619, 1.831, 2.053, 2.311]
+const THICKEN: readonly i32[] = [149, 211, 307]
+const THICKNESS: f32 = 0.6000000238418579
+const LINE_RING: i32 = 4096
+const FADE: i32 = 64
+const THICKEN_RING: i32 = 1024
+const COS_MIDDLE: f64 = 0.9914448613738104
+const COS_BRIGHT: f64 = 0.5
+const FALL: f64 = -0.00014391156831212784
+const MOST_BACK: f64 = 0.9999
+const NOTHING: f32 = 1.0000000116860974e-7
+const SAMPLE_LIMIT: f32 = 1000000
+const SURFACES: i32 = 6
+const ROOM_WALLS: i32 = 5 [exported]
+const ECHO_VOICES: i32 = 8 [exported]
+const ECHO_SEATS: i32 = 10 [exported]
+const ECHO_RING: i32 = 16384
+const LATEST: f64 = 16000
+const TRAVEL: f64 = 139.94169096209913
+const SLIDE: f64 = 0.25
+const NEAREST: f64 = 1
+const PARTS: f64 = 65536
+const PART_BITS: i32 = 16
+const PART: i32 = 65535
+const ROUND: i32 = 1073741823
+const SOFT_DELAY: f64 = 1.5
+const FREE: i32 = 0
+const PLAYING: i32 = 1
+const RUNNING_OUT: i32 = 2
+const LEAVING: i32 = 3
+struct Shape (class) size=40 align=8
+  field delays: i32[] index=0 offset=0 readonly
+  field centres: f32[] index=1 offset=8 readonly
+  field sides: f32[] index=2 offset=16 readonly
+  field into: f32 index=3 offset=24 initialized
+  field surface: f64 index=4 offset=32 initialized
+  constructor -> @nish.Shape.constructor
+  method set -> @nish.Shape.set
+struct Reverb (class) size=96 align=8 exported
+  field rings: f32[][] index=0 offset=0 readonly initialized
+  field thickens: f32[][] index=1 offset=8 readonly
+  field at: i32 index=2 offset=16 initialized
+  field thickenAt: i32 index=3 offset=20 initialized
+  field shape: Shape index=4 offset=24 initialized
+  field coming: Shape index=5 offset=32 initialized
+  field share: f64 index=6 offset=40 initialized
+  field pace: f64 index=7 offset=48 initialized
+  field changing: boolean index=8 offset=56 initialized
+  field wish: Room index=9 offset=60 initialized
+  field wishFrames: f64 index=10 offset=64 initialized
+  field room: Room index=11 offset=72 initialized
+  field still: i32 index=12 offset=76
+  field sent: f32[] index=13 offset=80 readonly
+  field mixed: f32[] index=14 offset=88 readonly
+  constructor -> @nish.Reverb.constructor
+  method change -> @nish.Reverb.change
+  method surface -> @nish.Reverb.surface
+  method open -> @nish.Reverb.open
+  method add -> @nish.Reverb.add
+  method after -> @nish.Reverb.after
+  method begin -> @nish.Reverb.begin
+  method forget -> @nish.Reverb.forget
+  method take -> @nish.Reverb.take
+  method thicken -> @nish.Reverb.thicken
+  method read -> @nish.Reverb.read
+  method tap -> @nish.Reverb.tap
+  method turn -> @nish.Reverb.turn
+  method write -> @nish.Reverb.write
+struct Plane (class) size=40 align=8
+  field x: f64 index=0 offset=0 initialized
+  field y: f64 index=1 offset=8 initialized
+  field z: f64 index=2 offset=16 initialized
+  field d: f64 index=3 offset=24 initialized
+  field used: boolean index=4 offset=32 initialized
+struct Echo (class) size=32 align=8
+  field delay: f64 index=0 offset=0 initialized
+  field left: f32 index=1 offset=8 initialized
+  field right: f32 index=2 offset=12 initialized
+  field delayTo: f64 index=3 offset=16 initialized
+  field leftTo: f32 index=4 offset=24 initialized
+  field rightTo: f32 index=5 offset=28 initialized
+struct Seat (class) size=56 align=8
+  field ring: f32[] index=0 offset=0 readonly
+  field echoes: Echo[] index=1 offset=8 readonly initialized
+  field state: i32 index=2 offset=16
+  field voice: i32 index=3 offset=20 initialized
+  field age: i32 index=4 offset=24 initialized
+  field loud: f64 index=5 offset=32 initialized
+  field bus: i32 index=6 offset=40 initialized
+  field filled: i32 index=7 offset=44 initialized
+  field rest: i32 index=8 offset=48 initialized
+  field fresh: boolean index=9 offset=52 initialized
+  field late: boolean index=10 offset=53 initialized
+  field fed: boolean index=11 offset=54 initialized
+  constructor -> @nish.Seat.constructor
+struct Echoes (class) size=80 align=8 exported
+  field planes: Plane[] index=0 offset=0 readonly initialized
+  field seats: Seat[] index=1 offset=8 readonly initialized
+  field at: i32 index=2 offset=16 initialized
+  field fade: f32 index=3 offset=20 initialized
+  field x: f64 index=4 offset=24 initialized
+  field y: f64 index=5 offset=32 initialized
+  field z: f64 index=6 offset=40 initialized
+  field rx: f64 index=7 offset=48 initialized
+  field ry: f64 index=8 offset=56 initialized
+  field rz: f64 index=9 offset=64 initialized
+  field surface: f64 index=10 offset=72 initialized
+  constructor -> @nish.Echoes.constructor
+  method setGround -> @nish.Echoes.setGround
+  method setWall -> @nish.Echoes.setWall
+  method clearWall -> @nish.Echoes.clearWall
+  method hear -> @nish.Echoes.hear
+  method busy -> @nish.Echoes.busy
+  method keep -> @nish.Echoes.keep
+  method sit -> @nish.Echoes.sit
+  method bus -> @nish.Echoes.bus
+  method aim -> @nish.Echoes.aim
+  method feed -> @nish.Echoes.feed
+  method add -> @nish.Echoes.add
+  method turn -> @nish.Echoes.turn
+  method rest -> @nish.Echoes.rest
+  method echo -> @nish.Echoes.echo
+function within(x: f64, low: f64, high: f64): f64 -> @nish.___std_sound_room$.within
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: high low x
+  stackSites=0 stackLocals=0
+function ramp(from: f32, step: f32): f32x4 -> @nish.ramp
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function most(x: f32x4): f32 -> @nish.most
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.maximum.f32
+  stackSites=0 stackLocals=0
+function silence(frames: i32): f32[] -> @nish.___std_sound_room$.silence
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: frames
+  stackSites=0 stackLocals=0
+  local +0:9 xs: f32[] (const)
+function row(xs: readonly f64[], at: i32): f64 -> @nish.row
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function placeOf(room: Room): i32 -> @nish.placeOf
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: room
+  stackSites=0 stackLocals=0
+function roomSeconds(room: Room): f64 -> @nish.roomSeconds [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: room
+  calls: nish.placeOf nish.row
+  stackSites=0 stackLocals=0
+  callee +0:49 row -> @nish.row
+  callee +0:62 placeOf -> @nish.placeOf
+function seam(ring: f32[], at: i32, frames: i32): void -> @nish.seam
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at
+  pointer ring: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:9 size: i32 (const)
+  local -4:9 end: i32 (const)
+  local -3:12 i: i32 (let)
+  local -2:11 to: i32 (const)
+  local +3:12 i: i32 (let)
+  local +4:11 to: i32 (const)
+function Shape.constructor(this: Shape): void -> @nish.Shape.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.___std_sound_room$.silence
+  pointer this: size=40 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:29 silence -> @nish.___std_sound_room$.silence
+  callee +1:27 silence -> @nish.___std_sound_room$.silence
+function Shape.set(this: Shape, room: Room): void -> @nish.Shape.set [method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: room
+  calls: llvm.copysign.f64 llvm.exp.f64 llvm.fptosi.sat.i32.f64 llvm.minimum.f64 llvm.sqrt.f64 nish.___std_sound_room$.within nish.placeOf nish.row nish_floor
+  pointer this: size=40 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -20:11 at: i32 (const)
+  callee -20:21 placeOf -> @nish.placeOf
+  local -19:11 delays: i32[] (const)
+  local -19:21 centres: f32[] (const)
+  local -19:30 sides: f32[] (const)
+  local -18:11 seconds: f64 (const)
+  callee -18:21 row -> @nish.row
+  local -17:11 bright: f64 (const)
+  callee -17:20 row -> @nish.row
+  local -16:11 shortest: f64 (const)
+  callee -16:23 row -> @nish.row
+  local -15:9 kept: f64 (let)
+  local -14:14 i: i32 (let)
+  local -13:13 d: f64 (const)
+  callee -13:28 within -> @nish.___std_sound_room$.within
+  callee -13:46 row -> @nish.row
+  local -10:13 middle: f64 (const)
+  local -9:13 high: f64 (const)
+  local -6:13 ceiling: f64 (const)
+  local -5:13 twice: f64 (const)
+  callee -5:21 within -> @nish.___std_sound_room$.within
+  local -4:13 centre: f64 (const)
+  local -3:13 loudest: f64 (const)
+  local -2:13 hold: f64 (const)
+  local +8:11 mean: f64 (const)
+  callee +9:36 row -> @nish.row
+  callee +10:20 row -> @nish.row
+function Reverb.constructor(this: Reverb): void -> @nish.Reverb.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.Shape.constructor nish.___std_sound_room$.silence nish_alloc_struct nish_array_grow
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 silence -> @nish.___std_sound_room$.silence
+  callee +1:5 silence -> @nish.___std_sound_room$.silence
+  callee +2:5 silence -> @nish.___std_sound_room$.silence
+  callee +20:34 silence -> @nish.___std_sound_room$.silence
+  callee +22:35 silence -> @nish.___std_sound_room$.silence
+  local +26:14 i: i32 (let)
+  callee +27:23 silence -> @nish.___std_sound_room$.silence
+function Reverb.change(this: Reverb, room: Room, seconds: f64): void -> @nish.Reverb.change [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: room seconds
+  calls: nish.___std_sound_room$.within
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +1:23 within -> @nish.___std_sound_room$.within
+function Reverb.surface(this: Reverb, frames: i32): f64 -> @nish.Reverb.surface [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Reverb.begin
+  escaping: frames
+  calls: nish.Reverb.after nish.Reverb.begin
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Reverb.begin#0 nish.Reverb.after#0
+  stackSites=0 stackLocals=0
+  callee +0:5 Reverb.begin -> @nish.Reverb.begin
+  local +1:11 from: f64 (const)
+  callee +2:66 Reverb.after -> @nish.Reverb.after
+function Reverb.open(this: Reverb): boolean -> @nish.Reverb.open [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Reverb.add(this: Reverb, send: readonly f32[], left: f32[], right: f32[], frames: i32): void -> @nish.Reverb.add [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: frames
+  calls: llvm.smin.i32 nish.Reverb.after nish.Reverb.begin nish.Reverb.open nish.Reverb.read nish.Reverb.take nish.Reverb.thicken nish.Reverb.turn nish.Reverb.write
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Reverb.begin#0 nish.Reverb.open#0 nish.Reverb.after#0 nish.Reverb.take#0 nish.Reverb.thicken#0 nish.Reverb.read#0 nish.Reverb.turn#0 nish.Reverb.write#0
+  pointer send: size=0 writesThrough=false captured=false passedTo=nish.Reverb.take#1
+  pointer left: size=0 writesThrough=true captured=false passedTo=nish.Reverb.turn#1
+  pointer right: size=0 writesThrough=true captured=false passedTo=nish.Reverb.turn#2
+  stackSites=0 stackLocals=0
+  local -12:11 whole: i32 (const)
+  callee -8:5 Reverb.begin -> @nish.Reverb.begin
+  callee -6:10 Reverb.open -> @nish.Reverb.open
+  local -3:11 next: f64 (const)
+  callee -3:18 Reverb.after -> @nish.Reverb.after
+  local -2:11 heard: f32 (const)
+  callee -2:19 Reverb.take -> @nish.Reverb.take
+  local +2:11 at: i32 (const)
+  local +2:17 thickenAt: i32 (const)
+  local +2:28 still: i32 (const)
+  callee +11:7 Reverb.thicken -> @nish.Reverb.thicken
+  callee +12:7 Reverb.read -> @nish.Reverb.read
+  callee +13:7 Reverb.turn -> @nish.Reverb.turn
+  callee +16:20 Reverb.write -> @nish.Reverb.write
+  local +22:13 old: Shape (const)
+function Reverb.after(this: Reverb, frames: i32): f64 -> @nish.Reverb.after [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.minimum.f64
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Reverb.begin(this: Reverb): void -> @nish.Reverb.begin [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.maximum.f64 nish.Reverb.forget nish.Shape.set
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.Reverb.forget#0
+  stackSites=0 stackLocals=0
+  callee +1:5 Shape.set -> @nish.Shape.set
+  callee +5:5 Reverb.forget -> @nish.Reverb.forget
+function Reverb.forget(this: Reverb): void -> @nish.Reverb.forget [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -15:11 at: i32 (const)
+  local -15:17 shape: Shape (const)
+  local -14:11 delays: i32[] (const)
+  local -10:14 k: i32 (let)
+  local -9:13 ring: f32[] (const)
+  local -8:13 delay: i32 (const)
+  local -4:16 i: i32 (let)
+  local -2:15 over: i32 (const)
+  local +1:17 copy: i32 (const)
+function Reverb.take(this: Reverb, send: readonly f32[], frames: i32, next: f64): f32 -> @nish.Reverb.take [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.most nish.ramp nish_panic_index
+  pointer this: size=96 writesThrough=false captured=false
+  pointer send: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -16:11 sent: f32[] (const)
+  local -15:11 from: f32 (const)
+  local -14:11 span: f32 (const)
+  local -13:11 start: f32 (const)
+  local -12:11 step: f32 (const)
+  local -11:9 gain: f32x4 (let)
+  callee -11:16 ramp -> @nish.ramp
+  local -10:11 by: f32x4 (const)
+  local -9:11 limit: f32x4 (const)
+  local -8:11 none: f32x4 (const)
+  local -7:9 peak: f32x4 (let)
+  local -6:14 i: i32 (let)
+  local -2:13 x: f32x4 (const)
+  local -1:13 y: f32x4 (const)
+  callee +4:12 most -> @nish.most
+function Reverb.thicken(this: Reverb, frames: i32): void -> @nish.Reverb.thicken [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: frames
+  calls: nish.seam nish_panic_index
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -24:11 sent: f32[] (const)
+  local -24:19 thickens: f32[][] (const)
+  local -24:29 at: i32 (const)
+  local -20:11 lates: readonly i32[] (const)
+  local -19:11 g: f32x4 (const)
+  local -18:14 k: i32 (let)
+  local -17:13 ring: f32[] (const)
+  local -16:13 late: i32 (const)
+  local -12:13 from: i32 (const)
+  local -11:16 i: i32 (let)
+  local -10:15 old: i32 (const)
+  local -9:15 now: i32 (const)
+  local -2:15 d: f32x4 (const)
+  local -1:15 w: f32x4 (const)
+  callee +3:7 seam -> @nish.seam
+function Reverb.read(this: Reverb, frames: i32, next: f64): void -> @nish.Reverb.read [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: frames
+  calls: nish.Reverb.tap
+  pointer this: size=96 writesThrough=false captured=false passedTo=nish.Reverb.tap#0 nish.Reverb.tap#0 nish.Reverb.tap#0
+  stackSites=0 stackLocals=0
+  local -1:11 mixed: f32[] (const)
+  local +1:11 share: f32 (const)
+  local +2:11 step: f32 (const)
+  local +3:14 k: i32 (let)
+  local +4:13 ring: f32[] (const)
+  callee +6:9 Reverb.tap -> @nish.Reverb.tap
+  callee +7:9 Reverb.tap -> @nish.Reverb.tap
+  callee +9:9 Reverb.tap -> @nish.Reverb.tap
+function Reverb.tap(this: Reverb, ring: readonly f32[], shape: Shape, k: i32, gain: f32, step: f32, frames: i32): void -> @nish.Reverb.tap [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: gain k step
+  calls: nish.ramp nish_panic_index
+  pointer this: size=96 writesThrough=false captured=false
+  pointer ring: size=0 writesThrough=false captured=false
+  pointer shape: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -29:11 mixed: f32[] (const)
+  local -29:20 now: i32 (const)
+  local -28:11 delays: i32[] (const)
+  local -28:21 centres: f32[] (const)
+  local -28:30 sides: f32[] (const)
+  local -18:11 late: i32 (const)
+  local -13:11 from: i32 (const)
+  local -12:11 centre: f32x4 (const)
+  local -11:11 side: f32x4 (const)
+  local -10:9 g: f32x4 (let)
+  callee -10:13 ramp -> @nish.ramp
+  local -9:11 by: f32x4 (const)
+  local -8:14 i: i32 (let)
+  local -7:13 at: i32 (const)
+  local -6:13 to: i32 (const)
+  local -2:13 outer: f32x4 (const)
+  local -1:13 y: f32x4 (const)
+function Reverb.turn(this: Reverb, left: f32[], right: f32[], frames: i32): void -> @nish.Reverb.turn [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_panic_index
+  pointer this: size=96 writesThrough=false captured=false
+  pointer left: size=0 writesThrough=true captured=false
+  pointer right: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -44:11 mixed: f32[] (const)
+  local -42:11 even: f32x4 (const)
+  local -41:14 i: i32 (let)
+  local -40:13 at1: i32 (const)
+  local -39:13 at2: i32 (const)
+  local -38:13 at3: i32 (const)
+  local -37:13 at4: i32 (const)
+  local -36:13 at5: i32 (const)
+  local -35:13 at6: i32 (const)
+  local -34:13 at7: i32 (const)
+  local -14:13 a: f32x4 (const)
+  local -13:13 b: f32x4 (const)
+  local -12:13 c: f32x4 (const)
+  local -11:13 d: f32x4 (const)
+  local -10:13 e: f32x4 (const)
+  local -9:13 f: f32x4 (const)
+  local -8:13 g: f32x4 (const)
+  local -7:13 h: f32x4 (const)
+  local -4:13 both: f32x4 (const)
+  local -3:13 apart: f32x4 (const)
+  local -2:13 l: f32x4 (const)
+  local -1:13 r: f32x4 (const)
+  local +2:13 a1: f32x4 (const)
+  local +3:13 b1: f32x4 (const)
+  local +4:13 c1: f32x4 (const)
+  local +5:13 d1: f32x4 (const)
+  local +6:13 e1: f32x4 (const)
+  local +7:13 f1: f32x4 (const)
+  local +8:13 g1: f32x4 (const)
+  local +9:13 h1: f32x4 (const)
+  local +10:13 a2: f32x4 (const)
+  local +11:13 b2: f32x4 (const)
+  local +12:13 c2: f32x4 (const)
+  local +13:13 d2: f32x4 (const)
+  local +14:13 e2: f32x4 (const)
+  local +15:13 f2: f32x4 (const)
+  local +16:13 g2: f32x4 (const)
+  local +17:13 h2: f32x4 (const)
+function Reverb.write(this: Reverb, frames: i32): f32 -> @nish.Reverb.write [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: frames
+  calls: nish.most nish.seam nish_panic_index
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -20:11 at: i32 (const)
+  local -20:17 mixed: f32[] (const)
+  local -20:24 sent: f32[] (const)
+  local -16:9 peak: f32x4 (let)
+  local -15:14 k: i32 (let)
+  local -14:13 ring: f32[] (const)
+  local -13:16 i: i32 (let)
+  local -12:15 to: i32 (const)
+  local -11:15 from: i32 (const)
+  local -2:15 x: f32x4 (const)
+  callee +2:7 seam -> @nish.seam
+  callee +4:12 most -> @nish.most
+function Seat.constructor(this: Seat): void -> @nish.Seat.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.___std_sound_room$.silence nish_alloc_struct nish_array_grow
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:26 silence -> @nish.___std_sound_room$.silence
+  local +19:14 i: i32 (let)
+function Echoes.constructor(this: Echoes): void -> @nish.Echoes.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: nish.Echoes.setGround nish.Seat.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Echoes.setGround#0
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
+  local +3:14 i: i32 (let)
+  callee +4:23 new Seat -> @nish.Seat.constructor
+  callee +6:5 Echoes.setGround -> @nish.Echoes.setGround
+function Echoes.setGround(this: Echoes, height: f64): void -> @nish.Echoes.setGround [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: height
+  calls: llvm.fabs.f64
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:13 p: Plane (const)
+function Echoes.setWall(this: Echoes, wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean -> @nish.Echoes.setWall [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.fabs.f64 llvm.sqrt.f64
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -12:11 size: f64 (const)
+  local -5:11 at: i32 (const)
+  local -1:11 p: Plane (const)
+function Echoes.clearWall(this: Echoes, wall: i32): void -> @nish.Echoes.clearWall [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Echoes.hear(this: Echoes, x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64, surface: f64): void -> @nish.Echoes.hear [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: rx ry rz surface x y z
+  pointer this: size=80 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +8:16 s: Seat (const)
+function Echoes.busy(this: Echoes): boolean -> @nish.Echoes.busy [exported method]
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 taken: boolean (let)
+  local +1:16 s: Seat (const)
+function Echoes.keep(this: Echoes, seat: i32, voice: i32, age: i32, loud: f64, bus: i32): boolean -> @nish.Echoes.keep [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: bus loud seat
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:11 s: Seat (const)
+function Echoes.sit(this: Echoes, voice: i32, age: i32, loud: f64, late: boolean, bus: i32): i32 -> @nish.Echoes.sit [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: age bus late loud voice
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -34:9 free: i32 (let)
+  local -33:9 taken: i32 (let)
+  local -32:9 last: i32 (let)
+  local -31:9 least: f64 (let)
+  local -30:9 longest: i32 (let)
+  local -29:14 i: i32 (let)
+  local -28:13 s: Seat (const)
+  local -21:15 over: boolean (const)
+  local -15:15 claim: f64 (const)
+  local +2:11 s: Seat (const)
+  local +14:11 ring: f32[] (const)
+  local +15:11 now: i32 (const)
+  local +16:14 i: i32 (let)
+  local +17:13 at: i32 (const)
+  local +21:13 copy: i32 (const)
+function Echoes.bus(this: Echoes, seat: i32): i32 -> @nish.Echoes.bus [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: seat
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Echoes.aim(this: Echoes, seat: i32, x: f64, y: f64, z: f64): void -> @nish.Echoes.aim [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: seat
+  calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.sqrt.f64 nish.___std_sound_room$.within
+  pointer this: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -9:11 s: Seat (const)
+  local -8:11 dx: f64 (const)
+  local -7:11 dy: f64 (const)
+  local -6:11 dz: f64 (const)
+  local -5:11 far: f64 (const)
+  local -4:9 longest: f64 (let)
+  local -3:14 i: i32 (let)
+  local -2:13 p: Plane (const)
+  local -1:13 e: Echo (const)
+  local +3:15 off: f64 (const)
+  local +4:15 mine: f64 (const)
+  local +6:15 mx: f64 (const)
+  local +7:15 my: f64 (const)
+  local +8:15 mz: f64 (const)
+  local +9:15 path: f64 (const)
+  local +10:15 extra: f64 (const)
+  local +14:17 gain: f64 (const)
+  local +15:17 pan: f64 (const)
+  callee +22:20 within -> @nish.___std_sound_room$.within
+function Echoes.feed(this: Echoes, seat: i32, line: readonly f32[], first: i32, frames: i32): void -> @nish.Echoes.feed [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: frames seat
+  calls: nish.ramp nish.seam nish_panic_index
+  pointer this: size=80 writesThrough=false captured=false
+  pointer line: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -3:11 s: Seat (const)
+  local -2:11 ring: f32[] (const)
+  local -1:11 at: i32 (const)
+  local +1:11 step: f32 (const)
+  local +2:9 g: f32x4 (let)
+  callee +2:22 ramp -> @nish.ramp
+  local +3:11 by: f32x4 (const)
+  local +4:11 one: f32x4 (const)
+  local +5:11 three: f32x4 (const)
+  local +6:11 limit: f32x4 (const)
+  local +7:11 none: f32x4 (const)
+  local +8:14 i: i32 (let)
+  local +9:13 from: i32 (const)
+  local +10:13 to: i32 (const)
+  local +11:13 from1: i32 (const)
+  local +12:13 from2: i32 (const)
+  local +13:13 from3: i32 (const)
+  local +23:13 outer: f32x4 (const)
+  local +24:13 inner: f32x4 (const)
+  local +25:13 y: f32x4 (const)
+  callee +30:5 seam -> @nish.seam
+function Echoes.add(this: Echoes, seat: i32, left: f32[], right: f32[], frames: i32): void -> @nish.Echoes.add [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: frames seat
+  calls: llvm.fabs.f64 nish.Echoes.echo nish.Echoes.rest
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.Echoes.rest#0 nish.Echoes.echo#0
+  pointer left: size=0 writesThrough=true captured=false passedTo=nish.Echoes.echo#6
+  pointer right: size=0 writesThrough=true captured=false passedTo=nish.Echoes.echo#7
+  stackSites=0 stackLocals=0
+  local -9:11 s: Seat (const)
+  callee -4:7 Echoes.rest -> @nish.Echoes.rest
+  local -2:16 e: Echo (const)
+  local +3:11 to: f64 (let)
+  local +4:11 l: f32 (let)
+  local +5:11 r: f32 (let)
+  callee +19:9 Echoes.echo -> @nish.Echoes.echo
+function Echoes.turn(this: Echoes, frames: i32): void -> @nish.Echoes.turn [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.smin.i32
+  pointer this: size=80 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:16 s: Seat (const)
+  local +2:15 filled: i32 (const)
+  local +2:25 rest: i32 (const)
+function Echoes.rest(this: Echoes, s: Seat, frames: i32): void -> @nish.Echoes.rest [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: frames
+  calls: nish.seam nish_panic_index
+  pointer this: size=80 writesThrough=false captured=false
+  pointer s: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 ring: f32[] (const)
+  local -7:11 at: i32 (const)
+  local -6:11 none: f32x4 (const)
+  local -5:14 i: i32 (let)
+  local -4:13 to: i32 (const)
+  callee +2:5 seam -> @nish.seam
+function Echoes.echo(this: Echoes, s: Seat, e: Echo, to: f64, l: f32, r: f32, left: f32[], right: f32[], frames: i32): void -> @nish.Echoes.echo [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: llvm.fptosi.sat.i32.f64 llvm.maximum.f64 nish.ramp nish_panic_index
+  pointer this: size=80 writesThrough=false captured=false
+  pointer s: size=56 writesThrough=false captured=false
+  pointer e: size=32 writesThrough=false captured=false
+  pointer left: size=0 writesThrough=true captured=false
+  pointer right: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -45:11 ring: f32[] (const)
+  local -43:11 from: f64 (const)
+  local -42:11 move: f64 (const)
+  local -38:11 slips: f32x4 (const)
+  callee -38:19 ramp -> @nish.ramp
+  local -37:11 parts: f32x4 (const)
+  local -36:11 half: f32x4 (const)
+  local -33:9 start: i32 (let)
+  local -29:11 stepLeft: f32 (const)
+  local -28:11 stepRight: f32 (const)
+  local -27:9 gl: f32x4 (let)
+  callee -27:14 ramp -> @nish.ramp
+  local -26:9 gr: f32x4 (let)
+  callee -26:14 ramp -> @nish.ramp
+  local -25:11 byLeft: f32x4 (const)
+  local -24:11 byRight: f32x4 (const)
+  local -22:11 by: i32 (const)
+  local -21:11 begin: f64 (const)
+  local -20:9 place: i32 (let)
+  local -19:14 i: i32 (let)
+  local -15:13 now: i32 (const)
+  local -14:13 first: i32 (const)
+  local -7:13 part: f32x4 (const)
+  local -6:13 before: f32x4 (const)
+  local -5:13 near: f32x4 (const)
+  local -4:13 rise: f32x4 (const)
+  local -3:13 fall: f32x4 (const)
+  local -2:13 bend: f32x4 (const)
+  local -1:13 y: f32x4 (const)
 module std/sound/parts.ts [package nish]
 import abs from "nish:simd" -> builtin abs
 import add from "nish:simd" -> builtin add
