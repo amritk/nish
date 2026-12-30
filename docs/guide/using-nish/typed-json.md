@@ -725,7 +725,7 @@ above its `maximum` (and the same for the lengths, item and property counts), a 
 `nish/json-format` does not know. `format` gives
 [`nish/json-format`](standard-library.md#nishjson-format)'s answers, so
 `hostname`, and the domain of an `email`, refuse `ab--cd` and do not decode an
-`xn--` label. A `NaN` fails every bound, a `null` in a
+`xn--` label. `hostname` alone refuses a last label of only digits (`1.2.3.4`). A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
 one reported. A decoder compiles a pattern the first time it checks
 it and keeps it, so for many inputs keep one decoder and `reset` it. A match
