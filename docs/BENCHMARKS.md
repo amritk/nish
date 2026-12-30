@@ -10628,20 +10628,21 @@ section, on top of `main` at `29dd620aa`.
 
 | one bar written, ns | median | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
-| without tension | 274 | 258 to 295 | 275 | 258 to 315 | +0.4 % |
-| at half tension | 735 | 701 to 791 | 729 | 697 to 773 | -0.8 % |
-| at full tension | 1,063 | 991 to 1,152 | 1,064 | 998 to 1,167 | +0.1 % |
-| at full tension, starting a passage | 2,196 | 2,132 to 2,625 | 2,195 | 2,108 to 3,090 | -0.1 % |
-| of sixteen beats | 3,741 | 3,541 to 3,831 | 3,753 | 3,605 to 4,041 | +0.3 % |
-| of sixteen beats, starting a passage | 8,179 | 7,950 to 8,360 | 8,175 | 7,923 to 8,475 | -0.1 % |
+| without tension | 264 | 255 to 598 | 263 | 257 to 297 | -0.3 % |
+| at half tension | 734 | 696 to 1,400 | 719 | 697 to 780 | -2.0 % |
+| at full tension | 1,054 | 1,036 to 1,968 | 1,061 | 1,030 to 1,243 | +0.6 % |
+| at full tension, starting a passage | 2,243 | 2,168 to 4,113 | 2,217 | 2,165 to 2,589 | -1.2 % |
+| of sixteen beats | 3,779 | 3,627 to 6,493 | 3,725 | 3,610 to 4,143 | -1.4 % |
+| of sixteen beats, starting a passage | 8,243 | 8,033 to 11,942 | 8,337 | 8,043 to 10,604 | +1.1 % |
 
-The machine is shared, so a gap between two rows that lies inside their spreads
-says nothing. None of these rows is that close to another. The last two rows are
-at full tension as well.
+The machine is shared, and its slowest rounds take up to about twice the median,
+which is where the upper ends of the spreads come from. So a gap between two
+medians that is near the A-vs-A column says nothing. No two rows are that close.
+The last two rows are at full tension as well.
 
 The budget is a tenth of a millisecond a bar, which is 100,000 ns. The dearest
-row takes 8,179 ns, and its slowest round of 42 takes 8,475 ns, so what is left
-is more than ten times what is used. A bar of four beats at 120 beats a minute
+row takes 8,337 ns at the slower of its two medians, and its slowest round of 42
+takes 11,942 ns, so even that round uses less than an eighth of the budget. A bar of four beats at 120 beats a minute
 lasts two seconds, and a game writes one bar in that time. Playing the notes is
 not in these figures. `Music` plays them, and
 [WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices) measures it for a
