@@ -36,9 +36,10 @@
  *   - the harness that judges the program, less its lists of other sections.
  *
  * **No key** is the answer for a program this cannot vouch for, with the reason,
- * and a program without a key runs whenever `scope` selects it (`dealMoved` in
- * scripts/ci-scope.mjs). `refusalOf` holds the reasons that
- * need no compile; a compile or a link that fails is the last one.
+ * and a program without a key runs on every pull request that changes `src/`,
+ * `std/` or `runtime/`, and on any other when `scope` selects it (`dealMoved` in
+ * scripts/ci-scope.mjs). `refusalOf` holds the reasons that need no compile; a
+ * compile or a link that fails is the last one.
  *
  * **What it cannot see** is the machine: the toolchain, the kernel, the clock.
  * A new clang moves nothing here, and a caller has to treat a toolchain change

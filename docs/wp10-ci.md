@@ -827,9 +827,16 @@ base side runs beside the other, so it would not start a shard sooner.
 | --- | --- |
 | compiles to something else, or has a key on one side only | alone |
 | compiles to the same, and what it links or reads moved | in a shared program where its group has five such, else alone |
-| has no key, and a changed path selects it | alone |
-| has no key, and none does | no |
+| has no key, and the pull request changes `src/`, `std/` or `runtime/` | alone |
+| has no key, and it changes none of them | alone if a changed path selects it, else no |
 | has the base's key | no |
+
+A program has no key when nothing can say that its result is the base's: the
+compiler refuses it, or it reads something the key does not hash. So a change to
+what every program is built with runs them all (`BUILT_WITH` in
+`scripts/ci-scope.mjs`), whether or not a path selects them. `scope` decides it
+from the changed paths and hands it on as `unkeyed`, and only the word `false`
+leaves a program out.
 
 The sections, golden cases and filters stay on the shard `scope` gave them,
 because the steps of `test` go by them. A shard left with nothing is dropped
