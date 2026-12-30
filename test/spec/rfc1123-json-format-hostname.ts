@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 9c96beb71d7141535c4be28b1de17c4318edf5e9faaebf5dddcb294ad592fdf4
+// vector-contract-sha256: 0630b24d459a75bf91f0175690d7615053c37c7a5b7cdf231e44a42eb4824158
 
 import { Suite } from "nish/testing";
 import { isHostname } from "nish/json-format";

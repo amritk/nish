@@ -31,7 +31,8 @@ RFC 952's, letters, digits and hyphens in labels joined by dots, with the first
 character relaxed by Section 2.1 of RFC 1123, inside {{Section 2 of RFC1123}}. The name is not looked up.
 
 This spec claims what its rules and rows show. A rule that says when the answer
-is false makes no promise about every other string.
+is false makes no promise about every other string. One rule of the RFC is not held
+here: no row asks it, and it is left to a follow-up.
 
 # Interface
 
