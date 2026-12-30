@@ -390,6 +390,7 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
       const wrote = spawnNish([write(`${path.basename(out)}.ts`, program), "--emit-ts", out], {
         cwd: root,
         encoding: "utf8",
+        ...NATIVE_RUN_LIMIT,
       })
       check(
         `case mapping: --emit-ts ${carries ? "writes" : "leaves out"} the table module (${name})`,
@@ -399,6 +400,7 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
       const ran = spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], {
         cwd: root,
         encoding: "utf8",
+        ...NATIVE_RUN_LIMIT,
       })
       check(
         `case mapping: the --emit-ts output prints the native answer (${name})`,
@@ -413,6 +415,7 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
     const quiet = spawnNish([neither, ALLOW_PANICS, "-o", path.join(dir, "neither.ll")], {
       cwd: root,
       encoding: "utf8",
+      ...NATIVE_RUN_LIMIT,
     })
     check(
       "case mapping: a program that calls neither method is told nothing about the module",
@@ -425,7 +428,11 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
     write("w.ts", OWN_WORD)
     const after = write("after.ts", LOADED_AFTER)
     const windows = ["--target", "x86_64-w64-windows-gnu", "-o", path.join(dir, "after/")]
-    const refused = spawnNish([after, ALLOW_PANICS, ...windows], { cwd: root, encoding: "utf8" })
+    const refused = spawnNish([after, ALLOW_PANICS, ...windows], {
+      cwd: root,
+      encoding: "utf8",
+      ...NATIVE_RUN_LIMIT,
+    })
     check(
       "case mapping: a module loaded after the dropped one is still the one its import names",
       refused.status === 1 && refused.stderr.includes("POSIX shared memory"),
@@ -457,7 +464,7 @@ const half = (n: i32): string => \`\${n / 2}x\`.toUpperCase()`,
       ]) {
         const file = write("beside.ts", beside(imported, call))
         const flags = [ALLOW_PANICS, "--no-strict-exports", "-o", path.join(dir, "beside/")]
-        const run = spawnNish([file, ...flags], { cwd: root, encoding: "utf8" })
+        const run = spawnNish([file, ...flags], { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT })
         check(
           `case mapping: a call of ${which} compiles beside ${imported.from} under --no-strict-exports`,
           run.status === 0,
