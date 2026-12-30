@@ -570,6 +570,8 @@ export const wasiLinksSections = async () => {
       "sound_mixer",
       // Written music lands each note on the same frame there, and rounds as natively.
       "sound_music",
+      // Composed bars are the same notes there.
+      "sound_compose",
     ]) {
       if (only && !name.includes(only) && !"wasi".includes(only)) {
         continue

@@ -1,0 +1,171 @@
+// The moods, and what tension does.
+import { Band, Composer, fullBand, Mood, Score } from "nish/sound/compose"
+import { Bar, REST } from "nish/sound/music"
+import { Suite } from "nish/testing"
+import { degreeOf, firstPitch, allMoods, notesOf, scaleOf, scoreText, textFrom, write } from "./reading"
+
+const names = (): string[] => ["calm", "tense", "action", "dark", "bright", "victory"]
+
+/** What 32 bars at one tension have. */
+class Measure {
+  notes: i32 = 0
+  layers: i32 = 0
+  /** The mean pitch of the chords, which every mood always has or nearly so. */
+  pitch: f64 = 0.0
+  /** The mean level of all notes. */
+  level: f64 = 0.0
+}
+
+const measure = (band: Band, mood: Mood, tension: f64): Measure => {
+  const composer = new Composer(band, mood, 0, 21)
+  composer.setTension(tension)
+  const m = new Measure()
+  const each = new Array<i32>(5)
+  let pitches: f64 = 0.0
+  let levels: f64 = 0.0
+  let chords: i32 = 0
+  for (const s of write(composer, 32)) {
+    const bars: Bar[] = [s.bass, s.pads, s.pulse, s.tune, s.drums]
+    for (let i: i32 = 0; i < toI32(bars.length) && i < toI32(each.length); i++) {
+      each[i] += notesOf(bars[i])
+      m.notes += notesOf(bars[i])
+      for (const note of bars[i].notes) {
+        levels += note.level
+      }
+    }
+    for (const note of s.pads.notes) {
+      if (note.pitch !== REST) {
+        pitches += toF64(note.pitch)
+        chords++
+      }
+    }
+  }
+  for (const count of each) {
+    m.layers += count > 0 ? 1 : 0
+  }
+  m.pitch = pitches / toF64(chords)
+  m.level = levels / toF64(m.notes)
+  return m
+}
+
+const tension = (t: Suite, band: Band): void => {
+  for (const mood of allMoods) {
+    const i = enumOrdinal(mood)
+    const name = i >= 0 && i < toI32(names().length) ? names()[i] : ""
+    const none = measure(band, mood, 0.0)
+    let last = none
+    let notes = true
+    let layers = true
+    for (let step: i32 = 1; step <= 10; step++) {
+      const m = measure(band, mood, toF64(step) / 10.0)
+      notes = notes && m.notes > last.notes
+      layers = layers && m.layers >= last.layers
+      last = m
+    }
+    t.ok(`${name}: every tenth of tension is more notes`, notes && last.notes > 2 * none.notes)
+    t.ok(`${name}: and never fewer layers, from two or three to all five`, layers && (none.layers === 2 || none.layers === 3) && last.layers === 5)
+    // Action has no chords without tension.
+    const calm = mood === Mood.Action ? measure(band, mood, 0.2) : none
+    t.ok(`${name}: and higher`, last.pitch > calm.pitch + 2.0)
+    t.ok(`${name}: and louder`, last.level > none.level + 0.2)
+  }
+}
+
+/** Two composers of one seed: the tension of one changes for a while. */
+const changing = (t: Suite, band: Band): void => {
+  const still = new Composer(band, Mood.Tense, 4, 77)
+  const moved = new Composer(band, Mood.Tense, 4, 77)
+  let same = true
+  let next = true
+  let back = true
+  const a = new Score()
+  const b = new Score()
+  for (let i: i32 = 0; i < 80; i++) {
+    moved.setTension(i >= 5 && i < 50 ? 0.9 : 0.0)
+    still.write(a)
+    moved.write(b)
+    const equal = scoreText(a) === scoreText(b)
+    if (i < 5) {
+      same = same && equal
+    } else if (i < 50) {
+      next = next && !equal
+    } else {
+      back = back && equal
+    }
+  }
+  t.ok("a tension is heard from the next bar", same && next)
+  t.ok("and changes no later choice: without it the music is as it would have been", back)
+}
+
+const badTension = (t: Suite, band: Band): void => {
+  const composer = new Composer(band, Mood.Calm, 0, 1)
+  t.eqF64("a composer starts without tension", composer.tension(), 0.0)
+  composer.setTension(0.25)
+  t.eqF64("a tension is kept", composer.tension(), 0.25)
+  composer.setTension(NaN)
+  t.eqF64("one that is no number changes nothing", composer.tension(), 0.25)
+  composer.setTension(7.0)
+  t.eqF64("one over 1 is 1", composer.tension(), 1.0)
+  composer.setTension(-0.1)
+  t.eqF64("one under 0 is 0", composer.tension(), 0.0)
+  composer.setTension(Infinity)
+  t.eqF64("so are the infinite ones", composer.tension(), 1.0)
+  composer.setTension(-Infinity)
+  t.eqF64("on both sides", composer.tension(), 0.0)
+}
+
+const moodsDiffer = (t: Suite, band: Band): void => {
+  const texts: string[] = []
+  let tempos = ""
+  let apart = true
+  for (const mood of allMoods) {
+    const composer = new Composer(band, mood, 0, 3)
+    composer.setTension(0.5)
+    tempos += `${composer.tempo()} `
+    const text = textFrom(composer, 16)
+    for (const other of texts) {
+      apart = apart && other !== text
+    }
+    texts.push(text)
+  }
+  t.eqStr("each mood has its tempo", tempos, "76 100 138 66 120 126 ")
+  t.ok("and its own music from one seed", apart && toI32(texts.length) === 6)
+}
+
+const changingMood = (t: Suite, band: Band): void => {
+  const composer = new Composer(band, Mood.Calm, 0, 9)
+  const twin = new Composer(band, Mood.Calm, 0, 9)
+  composer.setTension(1.0)
+  twin.setTension(1.0)
+  const text = textFrom(composer, 5)
+  composer.setMood(Mood.Calm)
+  t.ok("the mood it has already changes nothing", text + textFrom(composer, 5) === textFrom(twin, 10))
+  composer.setMood(Mood.Dark)
+  composer.setMood(Mood.Calm)
+  t.ok("nor does one that is taken back before the bar", textFrom(composer, 5) === textFrom(twin, 5))
+  composer.setMood(Mood.Dark)
+  t.ok("another is the mood and the tempo at once", composer.mood() === Mood.Dark && composer.tempo() === 66.0)
+  // The minor third is in the dark scale alone, the major one in the calm.
+  t.ok("the scale is still that of the last bar", composer.inKey(64) && !composer.inKey(63))
+  let inside = true
+  let first: i32 = -1
+  for (const score of write(composer, 16)) {
+    first = first < 0 ? firstPitch(score.bass) : first
+    for (const bar of [score.bass, score.pads, score.pulse, score.tune]) {
+      for (const note of bar.notes) {
+        inside = inside && (note.pitch === REST || degreeOf(scaleOf(Mood.Dark), 0, note.pitch) >= 0)
+      }
+    }
+  }
+  t.ok("the next bar is in the new one", inside && composer.inKey(63) && !composer.inKey(64))
+  t.ok("and starts a passage at home", first % 12 === 0)
+}
+
+export const moods = (t: Suite): void => {
+  const band = fullBand()
+  tension(t, band)
+  changing(t, band)
+  badTension(t, band)
+  moodsDiffer(t, band)
+  changingMood(t, band)
+}

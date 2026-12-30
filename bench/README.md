@@ -474,7 +474,7 @@ a browser game draws and plays through, `sound-foley` for every kind of sound
 `nish/sound/guns` makes and a shot in the world, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
-played by every instrument of `nish/sound/instruments`, `std-temporal-arith`, `std-temporal-format` and
+played by every instrument of `nish/sound/instruments`, `sound-compose` for the bars `nish/sound/compose` writes, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
 `nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and

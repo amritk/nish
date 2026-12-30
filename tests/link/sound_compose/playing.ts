@@ -1,0 +1,263 @@
+// The player: what a composer writes, heard bar after bar. What it should
+// sound like is a song of the same bars, written beforehand and played by
+// `nish/sound/music`.
+import { Band, Composer, EndlessMusic, fullBand, Mood, Score } from "nish/sound/compose"
+import { Instrument } from "nish/sound/instruments"
+import { SoundWorld } from "nish/sound/mixer"
+import { Bar, Music, Pattern, Song } from "nish/sound/music"
+import { Suite } from "nish/testing"
+import { badSamples, sampleAt } from "../sound_measure"
+import { textFrom, write } from "./reading"
+
+/** 240 beats a minute: a bar of four beats is one second. */
+const FAST: f64 = 240.0
+const SECOND: i32 = 48000
+/** The most that rounding makes two sums of one set of notes differ by. */
+const ROUNDING: f64 = 0.00001
+
+/** A band in a world of its own. */
+class Stage {
+  readonly world: SoundWorld = new SoundWorld()
+  readonly band: Band = fullBand()
+  readonly rendered: boolean
+
+  constructor() {
+    this.rendered = this.band.renderAll(this.world)
+  }
+}
+
+/** Mix `frames`, in frames of `size`, and give the left ear's samples. */
+const listen = (world: SoundWorld, music: EndlessMusic, frames: i32, size: i32): f32[] => {
+  const out: f32[] = []
+  const block = new Array<f32>(16384)
+  let left = frames
+  while (left > 0) {
+    const part = left < size ? left : size
+    music.update(part)
+    world.mix(block, part)
+    for (let i: i32 = 0; i < part * 2 && i < toI32(block.length); i += 2) {
+      out.push(block[i])
+    }
+    left -= part
+  }
+  return out
+}
+
+/** How far two sounds are from each other. */
+const apart = (a: f32[], b: f32[]): f64 => {
+  let far: f64 = a.length === b.length ? 0.0 : 9.0
+  for (let i: i32 = 0; i < toI32(a.length); i++) {
+    far = Math.max(far, Math.abs(sampleAt(a, i) - sampleAt(b, i)))
+  }
+  return far
+}
+
+/** The loudest sample from `from` to the end. */
+const loudest = (a: f32[], from: i32): f64 => {
+  let most: f64 = 0.0
+  for (let i = from; i < toI32(a.length); i++) {
+    most = Math.max(most, Math.abs(sampleAt(a, i)))
+  }
+  return most
+}
+
+const track = (song: Song, name: string, instrument: Instrument, gain: f64, pan: f64, bars: Bar[]): boolean =>
+  song.track(name, instrument, name, gain, pan).isOk() && song.place("all", name, new Pattern(bars)).isOk()
+
+/** What these bars sound like as a song. */
+const asSong = (scores: Score[], beats: i32, tempo: f64, frames: i32): f32[] => {
+  const { world, band } = new Stage()
+  const song = new Song(tempo, beats)
+  const bass: Bar[] = []
+  const pads: Bar[] = []
+  const pulse: Bar[] = []
+  const tune: Bar[] = []
+  const drums: Bar[] = []
+  for (const score of scores) {
+    bass.push(score.bass)
+    pads.push(score.pads)
+    pulse.push(score.pulse)
+    tune.push(score.tune)
+    drums.push(score.drums)
+  }
+  const out: f32[] = []
+  if (
+    !song.section("all", toI32(scores.length)).isOk() ||
+    !track(song, "bass", band.bass, 0.8, 0.0, bass) ||
+    !track(song, "pads", band.pads, 0.3, -0.2, pads) ||
+    !track(song, "pulse", band.pulse, 0.4, 0.35, pulse) ||
+    !track(song, "tune", band.tune, 0.4, 0.1, tune) ||
+    !track(song, "drums", band.drums, 0.7, 0.0, drums)
+  ) {
+    return out
+  }
+  const music = new Music(world, song)
+  music.play("all")
+  const block = new Array<f32>(256)
+  while (toI32(out.length) < frames) {
+    music.update(128)
+    world.mix(block, 128)
+    for (let i: i32 = 0; i < 256 && i < toI32(block.length); i += 2) {
+      out.push(block[i])
+    }
+  }
+  return out
+}
+
+const follows = (t: Suite): void => {
+  const twin = new Composer(fullBand(), Mood.Action, 9, 4)
+  const scores: Score[] = []
+  const levels: f64[] = [0.2, 1.0, 0.6, 0.0, 0.8, 0.9]
+  for (const level of levels) {
+    twin.setTension(level)
+    for (const score of write(twin, 1)) {
+      scores.push(score)
+    }
+  }
+  const frames: i32 = 6 * SECOND
+  const wanted = asSong(scores, 4, FAST, frames)
+  for (const size of [128, 800, 1601, 8000]) {
+    const stage = new Stage()
+    const composer = new Composer(stage.band, Mood.Action, 9, 4)
+    const music = new EndlessMusic(stage.world, composer, FAST)
+    composer.setTension(0.2)
+    music.play()
+    const got: f32[] = []
+    for (let i: i32 = 0; i < 6; i++) {
+      // Half a bar on, the next bar's tension.
+      for (const sample of listen(stage.world, music, SECOND / 2, size)) {
+        got.push(sample)
+      }
+      composer.setTension(i + 1 < toI32(levels.length) && i >= 0 ? levels[i + 1] : 0.0)
+      for (const sample of listen(stage.world, music, SECOND / 2, size)) {
+        got.push(sample)
+      }
+    }
+    t.nearF64(`in frames of ${size} each bar has the tension from before it`, apart(got, wanted), 0.0, ROUNDING)
+  }
+  t.ok("and there is something to hear", loudest(wanted, 5 * SECOND) > 0.05 && badSamples(wanted) === 0)
+}
+
+/** A bar that is no whole number of frames, for three minutes, and an update longer than many bars. */
+const long = (t: Suite): void => {
+  const frames: i32 = 70 * SECOND
+  const twin = new Composer(fullBand(), Mood.Victory, 2, 6, 1)
+  twin.setTension(0.7)
+  const wanted = asSong(write(twin, 420), 1, 347.0, frames)
+  const stage = new Stage()
+  const composer = new Composer(stage.band, Mood.Victory, 2, 6, 1)
+  const music = new EndlessMusic(stage.world, composer, 347.0)
+  composer.setTension(0.7)
+  music.play()
+  t.nearF64("four hundred bars later it is still on the beat", apart(listen(stage.world, music, frames, 799), wanted), 0.0, ROUNDING)
+
+  const other = new Stage()
+  const quick = new Composer(other.band, Mood.Victory, 2, 6, 1)
+  const once = new EndlessMusic(other.world, quick, 347.0)
+  quick.setTension(0.7)
+  once.play()
+  const block = new Array<f32>(4 * SECOND)
+  once.update(2 * SECOND)
+  other.world.mix(block, 2 * SECOND)
+  let far: f64 = 0.0
+  for (let i: i32 = 0; i < 2 * SECOND && 2 * i < toI32(block.length); i++) {
+    far = Math.max(far, Math.abs(block[2 * i] - sampleAt(wanted, i)))
+  }
+  t.nearF64("one update can pass many bars", far, 0.0, ROUNDING)
+}
+
+const controls = (t: Suite): void => {
+  const { world, band, rendered } = new Stage()
+  t.ok("the usual band fits in the usual world", rendered)
+  const composer = new Composer(band, Mood.Dark, 0, 2)
+  composer.setTension(1.0)
+  const music = new EndlessMusic(world, composer, FAST)
+  t.ok("it is silent until it is played", !music.playing() && loudest(listen(world, music, 4800, 800), 0) === 0.0)
+  t.eqF64("and on no beat", music.beat(), 0.0)
+  music.play()
+  t.ok("it plays from then", music.playing())
+  listen(world, music, 30000, 800)
+  t.nearF64("it says which beat it is on", music.beat(), 2.5, 0.001)
+  music.stop()
+  t.ok("it stops", !music.playing() && loudest(listen(world, music, 4800, 800), 480) === 0.0)
+  t.ok("and stays so", !music.playing() && loudest(listen(world, music, 2 * SECOND, 800), 0) === 0.0)
+  music.play()
+  const again = listen(world, music, 4800, 800)
+  t.ok("it can be played again, at once", loudest(again, 0) > 0.05 && Math.abs(music.beat() - 0.4) < 0.001)
+  let known = true
+  for (const name of ["bass", "pads", "pulse", "tune", "drums"]) {
+    known = music.fade(name, 0.0, 0.0) && known
+  }
+  t.ok("each player is a layer", known && !music.fade("choir", 0.0, 0.0))
+  t.ok("that can be faded", loudest(listen(world, music, SECOND, 800), 2400) === 0.0 && music.playing())
+}
+
+const gaps = (t: Suite): void => {
+  const { world, band } = new Stage()
+  const composer = new Composer(band, Mood.Action, 0, 2)
+  composer.setTension(1.0)
+  const music = new EndlessMusic(world, composer, FAST)
+  music.play()
+  listen(world, music, 24000, 800)
+  const block = new Array<f32>(2 * SECOND)
+  world.mix(block, 4800)
+  listen(world, music, 800, 800)
+  t.nearF64("a short pause of the game changes nothing", music.beat(), 29600.0 / 12000.0, 0.001)
+  world.mix(block, 30000)
+  const after = listen(world, music, 800, 800)
+  t.nearF64("after a long one the next bar starts at once", music.beat(), 800.0 / 12000.0, 0.001)
+  t.ok("and is heard", loudest(after, 0) > 0.05)
+  music.stop()
+  world.mix(block, 30000)
+  music.update(800)
+  t.ok("a stopped one stays stopped", !music.playing())
+}
+
+const tempos = (t: Suite): void => {
+  const { world, band } = new Stage()
+  const calm = new Composer(band, Mood.Calm, 0, 2)
+  for (const tempo of [0.0, -5.0, NaN]) {
+    const music = new EndlessMusic(world, calm, tempo)
+    music.play()
+    listen(world, music, SECOND, 800)
+    t.nearF64(`with a tempo of ${tempo} it takes the mood's`, music.beat(), 76.0 / 60.0, 0.001)
+    music.stop()
+  }
+  const slow = new EndlessMusic(world, calm, 1.0, 11)
+  slow.play()
+  listen(world, slow, SECOND, 800)
+  t.nearF64("no tempo is under 20", slow.beat(), 20.0 / 60.0, 0.001)
+  slow.stop()
+  const fast = new EndlessMusic(world, calm, Infinity, 2147483647)
+  fast.play()
+  listen(world, fast, 6000, 800)
+  t.nearF64("or over 400", fast.beat(), 400.0 / 480.0, 0.001)
+  t.ok("a first layer too high still has them all", fast.fade("drums", 0.5, 1.0))
+  fast.stop()
+  // Each has a layer of its own, so one that fades leaves the other alone.
+  const low = new EndlessMusic(world, calm, 0.0, -2147483648)
+  low.play()
+  low.update(-5)
+  low.update(2147483647)
+  t.ok("an update of any length is safe", low.playing())
+}
+
+const twoWorlds = (t: Suite): void => {
+  const { world, band } = new Stage()
+  const composer = new Composer(band, Mood.Bright, 0, 2)
+  const twin = new Composer(band, Mood.Bright, 0, 2)
+  const music = new EndlessMusic(world, composer, FAST)
+  music.play()
+  listen(world, music, SECOND / 2, 800)
+  write(twin, 1)
+  t.ok("no bar is written before it is needed", textFrom(composer, 3) === textFrom(twin, 3))
+}
+
+export const playing = (t: Suite): void => {
+  follows(t)
+  long(t)
+  controls(t)
+  gaps(t)
+  tempos(t)
+  twoWorlds(t)
+}
