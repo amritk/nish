@@ -10603,3 +10603,69 @@ These are file sizes, which are exact and have no band. The first row's three
 files, and the second row's two native ones, are byte for byte what the compiler
 at `e1981641b` builds, before the modules existed. The second row's wasm file is
 the same size there.
+
+## WP112 S9: what a bar of composed music costs
+
+`bench/sound-compose.ts` with any argument prints what
+[`nish/sound/compose`](guide/using-nish/game-sound.md#music-that-writes-itself)
+takes to write one bar for its five parts: the nanoseconds of one
+`Composer.write`, in the action mood, over 200,000 bars. A bar that starts a
+passage draws the chords and the tunes of the whole passage as well, and that
+row makes every bar such a bar by changing the mood each time. Sixteen beats is
+the longest bar there is:
+
+```sh
+nish bench/sound-compose.ts --profile speed --allow-panics --link /tmp/sound-compose
+cp /tmp/sound-compose /tmp/sound-compose-copy
+taskset -c 2 /tmp/sound-compose time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `29dd620aa`.
+
+| one bar written, ns | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| without tension | 274 | 258 to 295 | 275 | 258 to 315 | +0.4 % |
+| at half tension | 735 | 701 to 791 | 729 | 697 to 773 | -0.8 % |
+| at full tension | 1,063 | 991 to 1,152 | 1,064 | 998 to 1,167 | +0.1 % |
+| at full tension, starting a passage | 2,196 | 2,132 to 2,625 | 2,195 | 2,108 to 3,090 | -0.1 % |
+| of sixteen beats | 3,741 | 3,541 to 3,831 | 3,753 | 3,605 to 4,041 | +0.3 % |
+| of sixteen beats, starting a passage | 8,179 | 7,950 to 8,360 | 8,175 | 7,923 to 8,475 | -0.1 % |
+
+The machine is shared, so a gap between two rows that lies inside their spreads
+says nothing. None of these rows is that close to another. The last two rows are
+at full tension as well.
+
+The budget is a tenth of a millisecond a bar, which is 100,000 ns. The dearest
+row takes 8,179 ns, and its slowest round of 42 takes 8,475 ns, so what is left
+is more than ten times what is used. A bar of four beats at 120 beats a minute
+lasts two seconds, and a game writes one bar in that time. Playing the notes
+costs what a written song's do, which
+[WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices) measures.
+
+What the module adds to a linked program. These programs are not in the
+repository. Each has one function that makes a sound and returns the sum of its
+samples, which `main` prints; the wasm build exports the function and has no
+`main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one song: a bass, a `Song` of one track, one section and one pattern, then
+  `play`, `update` and one `mix`.
+- composed music: `fullBand()`, an `EndlessMusic` over a `Composer`, then
+  `play`, `update` and one `mix`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,336 | 18,776 | 1,325 |
+| one song | 111,344 | 106,400 | 61,470 |
+| composed music | 140,352 | 134,304 | 79,190 |
+
+These are file sizes, which are exact and have no band. The composer, its band
+of seven instruments and its player add 29,008, 27,904 and 17,720 bytes to a
+program that plays a song already. The first two rows' files are byte for byte
+what the compiler at `29dd620aa` builds, before the module existed. The programs
+are not the ones WP112 S8 measured, so their sizes are near its rows and not
+equal to them.
