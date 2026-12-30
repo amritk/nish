@@ -885,7 +885,7 @@ export class SoundWorld {
   private bx: f64 = 0.0
   private by: f64 = 0.0
   private bz: f64 = 1.0
-  private readonly ears: Ears = new Ears()
+  private readonly ears: Ears
   private readonly bank: f32[]
   private readonly sounds: Sound[] = makeSounds()
   private readonly voices: Voice[] = makeVoices()
@@ -922,8 +922,11 @@ export class SoundWorld {
    * @param bankFrames the room for sounds, in samples: 48,000 is a second, and
    *   four bytes each. The default is a minute, 11.5 MB. It is held to 48,000
    *   to 268,435,456
+   * @param ears whose ears the listener has, for as long as the world lasts.
+   *   Without them they are the ones `new Ears()` works out
    */
-  constructor(bankFrames: i32 = 2880000) {
+  constructor(bankFrames: i32 = 2880000, ears: Ears | null = null) {
+    this.ears = ears ?? new Ears()
     this.bank = silence(toI32(within(toF64(bankFrames), 48000.0, toF64(LARGEST_BANK), 48000.0)))
     const live: i32[] = []
     for (let i: i32 = 0; i < SOUND_VOICES; i++) {

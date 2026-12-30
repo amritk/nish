@@ -337,6 +337,100 @@ const tables = (t: Suite): void => {
   table(t, "measured ears", measuredTaps(), measuredDelays())
 }
 
+/** What `ears` answers for six directions: 24 taps and a delay each. */
+const answers = (ears: Ears): f32[] => {
+  const all: f32[] = []
+  const row = quiet(24)
+  const put = (x: f64, y: f64, z: f64): void => {
+    const delay = ears.look(x, y, z, row)
+    for (const tap of row) {
+      all.push(tap)
+    }
+    all.push(delay)
+  }
+  put(0.0, -1.0, 0.0)
+  put(0.0, 0.0, -1.0)
+  put(1.0, 0.0, 0.0)
+  put(0.0, 0.0, 1.0)
+  put(-1.0, 0.0, 0.0)
+  put(0.0, 1.0, 0.0)
+  return all
+}
+
+/** The same six out of a table, with no `Ears` made from it. */
+const rowsOf = (taps: readonly f32[], delays: readonly f32[]): f32[] => {
+  const all: f32[] = []
+  for (const at of [BELOW, AHEAD, RIGHT, BEHIND, LEFT, ABOVE]) {
+    for (let i: i32 = 0; i < 24; i++) {
+      all.push(toF32(sample(taps, tapOf(at, i))))
+    }
+    all.push(toF32(sample(delays, at)))
+  }
+  return all
+}
+
+/** What a world gives the ears of a sound behind them on the right. */
+const heardIn = (world: SoundWorld): Take => {
+  const take = new Take(4096)
+  world.setLead(0.0)
+  world.playAt(world.add(marked(3000)), 0.8, 0.3, 0.6, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  return take
+}
+
+/** The loudest difference between two worlds, in either ear. */
+const differ = (a: Take, b: Take): f64 => Math.max(apart(a.left, b.left), apart(a.right, b.right))
+
+/** `n` samples of `level`. */
+const flat = (n: i32, level: f64): f32[] => {
+  const xs = quiet(n)
+  xs.fill(toF32(level))
+  return xs
+}
+
+const chosen = (t: Suite): void => {
+  const taps = measuredTaps()
+  const delays = measuredDelays()
+  const measured = new Ears(taps, delays)
+  t.ok("ears that are given a table answer with it", measured.given && apart(answers(measured), rowsOf(taps, delays)) === 0.0)
+  taps.fill(1.0)
+  delays.fill(9.0)
+  t.ok("and keep a copy of it", apart(answers(measured), rowsOf(measuredTaps(), measuredDelays())) === 0.0)
+
+  const usual = heardIn(new SoundWorld(200000))
+  t.ok("a world with no ears given has the computed ones", differ(usual, heardIn(new SoundWorld(200000, new Ears()))) === 0.0)
+  t.ok("a world hears with the ears it is given", differ(usual, heardIn(new SoundWorld(200000, measured))) > 0.05)
+
+  const computed = answers(new Ears())
+  const refused = (name: string, ears: Ears): void => {
+    t.ok(`${name} is refused, and the ears are computed`, !ears.given && apart(answers(ears), computed) === 0.0)
+  }
+  refused("no table", new Ears())
+  refused("a table with no delays", new Ears(measuredTaps()))
+  refused("one with no filters", new Ears(null, measuredDelays()))
+  refused("one a tap short", new Ears(quiet(5183), measuredDelays()))
+  refused("one a tap long", new Ears(quiet(5185), measuredDelays()))
+  refused("one a delay short", new Ears(measuredTaps(), quiet(215)))
+  refused("one a delay long", new Ears(measuredTaps(), quiet(217)))
+  refused("an empty one", new Ears([], []))
+
+  // The first four taps of a row are room to slide it, so they are never taken.
+  const full = answers(new Ears(flat(5184, 0.5), flat(216, 3.0)))
+  t.ok("the first four taps of a row are taken as zero", sample(full, 3) === 0.0 && sample(full, 4) === 0.5)
+
+  const bad: f64[] = [NAN, INFINITE, -INFINITE, 1.0e30, -1.0e30, 9.0]
+  for (const level of bad) {
+    const got = answers(new Ears(flat(5184, level), flat(216, 3.0)))
+    t.ok(`a tap of ${level} is zero`, sample(got, 10) === 0.0 && sample(got, 24) === 3.0)
+  }
+  const held = (level: f64): f64 => sample(answers(new Ears(measuredTaps(), flat(216, level))), 24)
+  t.ok("a delay that is not a number is none", held(NAN) === 0.0)
+  t.ok("and so is one below zero", held(-5.0) === 0.0 && held(-INFINITE) === 0.0)
+  t.ok("one that is too long is 31.5", held(32.0) === 31.5 && held(1.0e30) === 31.5 && held(INFINITE) === 31.5)
+  const wild = heardIn(new SoundWorld(200000, new Ears(flat(5184, 8.0), flat(216, 1.0e30))))
+  t.ok("a world with such ears makes no bad sample", badSamples(wild.left) === 0 && badSamples(wild.right) === 0 && peakOf(wild.right) > 0.0)
+}
+
 /** The loudest difference between two takes from frame `from` on. */
 const apartFrom = (a: Take, b: Take, from: i32): f64 => {
   let most: f64 = 0.0
@@ -1387,6 +1481,7 @@ export const main = (): i32 => {
   const t = new Suite("nish/sound/mixer")
   ears(t)
   tables(t)
+  chosen(t)
   listener(t)
   distance(t)
   wall(t)
