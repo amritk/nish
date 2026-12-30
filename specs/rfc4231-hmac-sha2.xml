@@ -23,13 +23,14 @@
       <?line 18?>
 
 <t>A profile of RFC 4231 for nish/crypto/hmac (std/crypto/hmac.ts): HMAC
-(<xref target="RFC2104"/>) instantiated with SHA-256, SHA-384 and SHA-512. Every requirement quotes
-RFC 4231, the main source, or RFC 2104's definition of HMAC, and every
-RFC 4231 test vector for those three hash functions is held here.</t>
+(<xref target="RFC2104"/>) instantiated with SHA-256, SHA-384 and SHA-512. Every
+requirement quotes RFC 4231, the main source, or RFC 2104, which defines
+HMAC, and every RFC 4231 test vector for those three hash functions is held
+here.</t>
     </abstract>
   </front>
   <middle>
-    <?line 25?>
+    <?line 26?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -54,10 +55,10 @@ held under -O2 by tests/wipes/crypto.js ("crypto_hmac crypto_hkdf: the wipes
 survive -O2"); the caller's own key array is recorded in
 docs/security/crypto-k1.md (K1-7) and docs/security/secret.md.</t>
       <t>The time hmacSha256Verify takes is outside a functional test too: the rows
-and properties here hold its answer alone. Its compare is timingSafeEqual,
-whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after
-clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md
-K1-8).</t>
+and properties here hold its answer alone. Its constant time rests on review
+(docs/security/ct-verification.md, "Functions still held by discipline only").
+Its compare is timingSafeEqual, and tests/cases/ct_asm_k1_ct.ts holds a copy
+of that function's loop to no branch on the data after clang -O2.</t>
       <t>The module's other exports are out of scope here, each for the reason
 given.</t>
       <t>Out of scope: hmacSha384Verify, the same check as hmacSha256Verify over hmacSha384's 48-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify</t>
@@ -133,18 +134,6 @@ forall (key: u8[] /* 65..300 */, text: u8[] /* 0..100 */) => hmacSha256(key, tex
 // P-SECRET-256 covers R-HMAC-SHA256 — hmacSha256Secret, given the key as a Secret, gives the tag hmacSha256 gives
 forall (key: u8[] /* 0..300 */, text: u8[] /* 0..200 */) => hmacSha256Secret(key, text) === hmacSha256(key, text)
 ]]></sourcecode>
-      <sourcecode type="ts-property"><![CDATA[
-// P-VERIFY-256 covers R-HMAC-SHA256 — hmacSha256Verify accepts the tag hmacSha256 gives
-forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256Verify(key, text, hmacSha256(key, text)) === true
-]]></sourcecode>
-      <sourcecode type="ts-property"><![CDATA[
-// P-VERIFY-FLIP-256 covers R-HMAC-SHA256 — the tag with any one bit flipped is refused
-forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, bit: i32 /* 0..255 */) => hmacSha256Verify(key, text, flipBit(hmacSha256(key, text), bit)) === false
-]]></sourcecode>
-      <sourcecode type="ts-property"><![CDATA[
-// P-VERIFY-SHORT-256 covers R-HMAC-SHA256 — a tag cut to fewer than 32 bytes is refused
-forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, n: i32 /* 0..31 */) => hmacSha256Verify(key, text, hmacSha256(key, text).slice(0, n)) === false
-]]></sourcecode>
       <blockquote anchor="R-HMAC-SHA384">
         <t>HMAC-SHA-384 is the realization of the HMAC message authentication code using the SHA-384 hash function
 <xref section="1" sectionFormat="of" target="RFC4231"/></t>
@@ -184,6 +173,33 @@ forall (key: u8[] /* 0..400 */, text: u8[] /* 0..200 */) => hmacSha512Secret(key
       <sourcecode type="ts-property"><![CDATA[
 // P-TAG-LEN covers R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512 — the tags are 32, 48 and 64 bytes, the hash output, for any key and message
 forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256(key, text).length === 32 && hmacSha384(key, text).length === 48 && hmacSha512(key, text).length === 64
+]]></sourcecode>
+    </section>
+    <section anchor="checking-a-tag">
+      <name>Checking a Tag</name>
+      <blockquote anchor="R-VERIFY">
+        <t>HMAC also uses a secret key for calculation and verification of the message authentication values.
+<xref section="1" sectionFormat="of" target="RFC2104"/></t>
+      </blockquote>
+      <t>Note: neither RFC says how a tag is checked, and Section 5 of <xref target="RFC2104"/>
+lets an application send a truncated one. hmacSha256Verify takes the whole
+32-byte tag alone: it answers false for any other, a shorter or a longer one
+included.</t>
+      <sourcecode type="ts-property"><![CDATA[
+// P-VERIFY-256 covers R-HMAC-SHA256, R-VERIFY — hmacSha256Verify accepts the tag hmacSha256 gives
+forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256Verify(key, text, hmacSha256(key, text)) === true
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-VERIFY-FLIP-256 covers R-VERIFY — the tag with any one bit flipped is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, bit: i32 /* 0..255 */) => hmacSha256Verify(key, text, flipBit(hmacSha256(key, text), bit)) === false
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-VERIFY-SHORT-256 covers R-VERIFY — a tag cut to fewer than 32 bytes is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, n: i32 /* 0..31 */) => hmacSha256Verify(key, text, hmacSha256(key, text).slice(0, n)) === false
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-VERIFY-LONG-256 covers R-VERIFY — the tag followed by one byte or more is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, extra: u8[] /* 1..40 */) => hmacSha256Verify(key, text, hmacSha256(key, text).concat(extra)) === false
 ]]></sourcecode>
     </section>
     <section anchor="the-test-cases">
@@ -470,7 +486,7 @@ of the whole tag that the function returns.</t>
               <tt>hmacSha256Verify(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Data = 4869205468657265, HMAC-SHA-256 = b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7)</tt></td>
             <td align="left">
               <tt>true</tt></td>
-            <td align="left">R-HMAC-SHA256</td>
+            <td align="left">R-HMAC-SHA256, R-VERIFY</td>
             <td align="left">
               <xref section="4.2" sectionFormat="of" target="RFC4231"/>; result <xref section="1" sectionFormat="of" target="RFC4231"/></td>
             <td align="left">RFC 4231 test case 1, the tag it prints is accepted</td>
@@ -481,7 +497,7 @@ of the whole tag that the function returns.</t>
               <tt>hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f6])</tt></td>
             <td align="left">
               <tt>false</tt></td>
-            <td align="left">R-HMAC-SHA256</td>
+            <td align="left">R-VERIFY</td>
             <td align="left">
               <tt>python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6"))).lower())'</tt></td>
             <td align="left">RFC 4231 test case 1, the last byte of the tag flipped in its low bit</td>
@@ -492,10 +508,21 @@ of the whole tag that the function returns.</t>
               <tt>hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf])</tt></td>
             <td align="left">
               <tt>false</tt></td>
-            <td align="left">R-HMAC-SHA256</td>
+            <td align="left">R-VERIFY</td>
             <td align="left">
               <tt>python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"))).lower())'</tt></td>
             <td align="left">RFC 4231 test case 1, the tag one byte short</td>
+          </tr>
+          <tr>
+            <td align="left">TC1-VERIFY-LONG</td>
+            <td align="left">
+              <tt>hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f7 00])</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-VERIFY</td>
+            <td align="left">
+              <tt>python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"))).lower())'</tt></td>
+            <td align="left">RFC 4231 test case 1, the tag followed by a zero byte</td>
           </tr>
         </tbody>
       </table>
@@ -562,145 +589,151 @@ of the whole tag that the function returns.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-L4Z5WgAA
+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
+cl8AAA==
 
 -->
 

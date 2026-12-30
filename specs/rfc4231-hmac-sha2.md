@@ -18,9 +18,10 @@ normative:
 --- abstract
 
 A profile of RFC 4231 for nish/crypto/hmac (std/crypto/hmac.ts): HMAC
-({{RFC2104}}) instantiated with SHA-256, SHA-384 and SHA-512. Every requirement quotes
-RFC 4231, the main source, or RFC 2104's definition of HMAC, and every
-RFC 4231 test vector for those three hash functions is held here.
+({{RFC2104}}) instantiated with SHA-256, SHA-384 and SHA-512. Every
+requirement quotes RFC 4231, the main source, or RFC 2104, which defines
+HMAC, and every RFC 4231 test vector for those three hash functions is held
+here.
 
 --- middle
 
@@ -44,10 +45,10 @@ survive -O2"); the caller's own key array is recorded in
 docs/security/crypto-k1.md (K1-7) and docs/security/secret.md.
 
 The time hmacSha256Verify takes is outside a functional test too: the rows
-and properties here hold its answer alone. Its compare is timingSafeEqual,
-whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after
-clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md
-K1-8).
+and properties here hold its answer alone. Its constant time rests on review
+(docs/security/ct-verification.md, "Functions still held by discipline only").
+Its compare is timingSafeEqual, and tests/cases/ct_asm_k1_ct.ts holds a copy
+of that function's loop to no branch on the data after clang -O2.
 
 The module's other exports are out of scope here, each for the reason
 given.
@@ -142,21 +143,6 @@ forall (key: u8[] /* 65..300 */, text: u8[] /* 0..100 */) => hmacSha256(key, tex
 forall (key: u8[] /* 0..300 */, text: u8[] /* 0..200 */) => hmacSha256Secret(key, text) === hmacSha256(key, text)
 ~~~
 
-~~~ ts-property
-// P-VERIFY-256 covers R-HMAC-SHA256 — hmacSha256Verify accepts the tag hmacSha256 gives
-forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256Verify(key, text, hmacSha256(key, text)) === true
-~~~
-
-~~~ ts-property
-// P-VERIFY-FLIP-256 covers R-HMAC-SHA256 — the tag with any one bit flipped is refused
-forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, bit: i32 /* 0..255 */) => hmacSha256Verify(key, text, flipBit(hmacSha256(key, text), bit)) === false
-~~~
-
-~~~ ts-property
-// P-VERIFY-SHORT-256 covers R-HMAC-SHA256 — a tag cut to fewer than 32 bytes is refused
-forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, n: i32 /* 0..31 */) => hmacSha256Verify(key, text, hmacSha256(key, text).slice(0, n)) === false
-~~~
-
 > HMAC-SHA-384 is the realization of the HMAC message authentication code using the SHA-384 hash function
 > {{Section 1 of RFC4231}}
 {: #R-HMAC-SHA384 gi="blockquote"}
@@ -204,6 +190,37 @@ forall (key: u8[] /* 0..400 */, text: u8[] /* 0..200 */) => hmacSha512Secret(key
 ~~~ ts-property
 // P-TAG-LEN covers R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512 — the tags are 32, 48 and 64 bytes, the hash output, for any key and message
 forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256(key, text).length === 32 && hmacSha384(key, text).length === 48 && hmacSha512(key, text).length === 64
+~~~
+
+# Checking a Tag
+
+> HMAC also uses a secret key for calculation and verification of the message authentication values.
+> {{Section 1 of RFC2104}}
+{: #R-VERIFY gi="blockquote"}
+
+Note: neither RFC says how a tag is checked, and Section 5 of {{RFC2104}}
+lets an application send a truncated one. hmacSha256Verify takes the whole
+32-byte tag alone: it answers false for any other, a shorter or a longer one
+included.
+
+~~~ ts-property
+// P-VERIFY-256 covers R-HMAC-SHA256, R-VERIFY — hmacSha256Verify accepts the tag hmacSha256 gives
+forall (key: u8[] /* 0..200 */, text: u8[] /* 0..200 */) => hmacSha256Verify(key, text, hmacSha256(key, text)) === true
+~~~
+
+~~~ ts-property
+// P-VERIFY-FLIP-256 covers R-VERIFY — the tag with any one bit flipped is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, bit: i32 /* 0..255 */) => hmacSha256Verify(key, text, flipBit(hmacSha256(key, text), bit)) === false
+~~~
+
+~~~ ts-property
+// P-VERIFY-SHORT-256 covers R-VERIFY — a tag cut to fewer than 32 bytes is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, n: i32 /* 0..31 */) => hmacSha256Verify(key, text, hmacSha256(key, text).slice(0, n)) === false
+~~~
+
+~~~ ts-property
+// P-VERIFY-LONG-256 covers R-VERIFY — the tag followed by one byte or more is refused
+forall (key: u8[] /* 0..100 */, text: u8[] /* 0..100 */, extra: u8[] /* 1..40 */) => hmacSha256Verify(key, text, hmacSha256(key, text).concat(extra)) === false
 ~~~
 
 # The Test Cases
@@ -265,9 +282,10 @@ of the whole tag that the function returns.
 | TC7-256 | `hmacSha256(Key = 131 × aa, Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e)` | `HMAC-SHA-256 = 9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2` | R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-256 |
 | TC7-384 | `hmacSha384(Key = 131 × aa, Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e)` | `HMAC-SHA-384 = 6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e` | R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-384 |
 | TC7-512 | `hmacSha512(Key = 131 × aa, Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e)` | `HMAC-SHA-512 = e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58` | R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-512 |
-| TC1-VERIFY | `hmacSha256Verify(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Data = 4869205468657265, HMAC-SHA-256 = b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7)` | `true` | R-HMAC-SHA256 | {{Section 4.2 of RFC4231}}; result {{Section 1 of RFC4231}} | RFC 4231 test case 1, the tag it prints is accepted |
-| TC1-VERIFY-FLIPPED | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f6])` | `false` | R-HMAC-SHA256 | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6"))).lower())'` | RFC 4231 test case 1, the last byte of the tag flipped in its low bit |
-| TC1-VERIFY-SHORT | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf])` | `false` | R-HMAC-SHA256 | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"))).lower())'` | RFC 4231 test case 1, the tag one byte short |
+| TC1-VERIFY | `hmacSha256Verify(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Data = 4869205468657265, HMAC-SHA-256 = b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7)` | `true` | R-HMAC-SHA256, R-VERIFY | {{Section 4.2 of RFC4231}}; result {{Section 1 of RFC4231}} | RFC 4231 test case 1, the tag it prints is accepted |
+| TC1-VERIFY-FLIPPED | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f6])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6"))).lower())'` | RFC 4231 test case 1, the last byte of the tag flipped in its low bit |
+| TC1-VERIFY-SHORT | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"))).lower())'` | RFC 4231 test case 1, the tag one byte short |
+| TC1-VERIFY-LONG | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f7 00])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"))).lower())'` | RFC 4231 test case 1, the tag followed by a zero byte |
 
 Truncate: TC5-256 to 128 bits
 

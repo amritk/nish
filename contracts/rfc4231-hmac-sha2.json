@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "cafe1327cc911c71b502d81dd07b4cd754ea78d584dc9cb9988a35507004ce91"
+      "sha256": "ca4501775c651f0e66ccdcc2280862e1678e77a8366a5ec02211c486b8611d72"
     },
     {
       "id": "rfc2104",
@@ -72,6 +72,14 @@
       "level": "DEFINITION",
       "quote": "HMAC-SHA-512 is the realization of the HMAC message authentication code using the SHA-512 hash function",
       "note": "as for SHA-256, with SHA-512, a block length of 128 bytes and a 64-byte tag."
+    },
+    {
+      "id": "R-VERIFY",
+      "source": "rfc2104",
+      "section": "1",
+      "level": "DEFINITION",
+      "quote": "HMAC also uses a secret key for calculation and verification of the message authentication values.",
+      "note": "neither RFC says how a tag is checked, and Section 5 of [RFC2104] lets an application send a truncated one. hmacSha256Verify takes the whole 32-byte tag alone: it answers false for any other, a shorter or a longer one included."
     },
     {
       "id": "R-SHORT-KEY",
@@ -814,7 +822,7 @@
       "kind": "vector",
       "id": "TC1-VERIFY",
       "title": "RFC 4231 test case 1, the tag it prints is accepted",
-      "covers": ["R-HMAC-SHA256"],
+      "covers": ["R-HMAC-SHA256", "R-VERIFY"],
       "source": {
         "spec": "1"
       },
@@ -842,11 +850,11 @@
       "kind": "vector",
       "id": "TC1-VERIFY-FLIPPED",
       "title": "RFC 4231 test case 1, the last byte of the tag flipped in its low bit",
-      "covers": ["R-HMAC-SHA256"],
+      "covers": ["R-VERIFY"],
       "source": {
         "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6\"))).lower())'"
       },
-      "section": "6",
+      "section": "7",
       "sectionSource": "rfc4231-hmac-sha2",
       "call": "hmacSha256Verify",
       "args": [
@@ -868,11 +876,11 @@
       "kind": "vector",
       "id": "TC1-VERIFY-SHORT",
       "title": "RFC 4231 test case 1, the tag one byte short",
-      "covers": ["R-HMAC-SHA256"],
+      "covers": ["R-VERIFY"],
       "source": {
         "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf\"))).lower())'"
       },
-      "section": "6",
+      "section": "7",
       "sectionSource": "rfc4231-hmac-sha2",
       "call": "hmacSha256Verify",
       "args": [
@@ -884,6 +892,32 @@
         },
         {
           "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TC1-VERIFY-LONG",
+      "title": "RFC 4231 test case 1, the tag followed by a zero byte",
+      "covers": ["R-VERIFY"],
+      "source": {
+        "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700\"))).lower())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc4231-hmac-sha2",
+      "call": "hmacSha256Verify",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+        },
+        {
+          "hex": "4869205468657265"
+        },
+        {
+          "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"
         }
       ],
       "expect": {
@@ -1134,187 +1168,6 @@
                 "var": "text"
               }
             ]
-          }
-        ]
-      }
-    },
-    {
-      "kind": "property",
-      "id": "P-VERIFY-256",
-      "title": "hmacSha256Verify accepts the tag hmacSha256 gives",
-      "covers": ["R-HMAC-SHA256"],
-      "forall": [
-        {
-          "name": "key",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 200
-        },
-        {
-          "name": "text",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 200
-        }
-      ],
-      "assert": {
-        "op": "==",
-        "args": [
-          {
-            "call": "hmacSha256Verify",
-            "args": [
-              {
-                "var": "key"
-              },
-              {
-                "var": "text"
-              },
-              {
-                "call": "hmacSha256",
-                "args": [
-                  {
-                    "var": "key"
-                  },
-                  {
-                    "var": "text"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "bool": true
-          }
-        ]
-      }
-    },
-    {
-      "kind": "property",
-      "id": "P-VERIFY-FLIP-256",
-      "title": "the tag with any one bit flipped is refused",
-      "covers": ["R-HMAC-SHA256"],
-      "forall": [
-        {
-          "name": "key",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 100
-        },
-        {
-          "name": "text",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 100
-        },
-        {
-          "name": "bit",
-          "type": "i32",
-          "min": 0,
-          "max": 255
-        }
-      ],
-      "assert": {
-        "op": "==",
-        "args": [
-          {
-            "call": "hmacSha256Verify",
-            "args": [
-              {
-                "var": "key"
-              },
-              {
-                "var": "text"
-              },
-              {
-                "op": "flipBit",
-                "args": [
-                  {
-                    "call": "hmacSha256",
-                    "args": [
-                      {
-                        "var": "key"
-                      },
-                      {
-                        "var": "text"
-                      }
-                    ]
-                  },
-                  {
-                    "var": "bit"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "bool": false
-          }
-        ]
-      }
-    },
-    {
-      "kind": "property",
-      "id": "P-VERIFY-SHORT-256",
-      "title": "a tag cut to fewer than 32 bytes is refused",
-      "covers": ["R-HMAC-SHA256"],
-      "forall": [
-        {
-          "name": "key",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 100
-        },
-        {
-          "name": "text",
-          "type": "bytes",
-          "minLen": 0,
-          "maxLen": 100
-        },
-        {
-          "name": "n",
-          "type": "i32",
-          "min": 0,
-          "max": 31
-        }
-      ],
-      "assert": {
-        "op": "==",
-        "args": [
-          {
-            "call": "hmacSha256Verify",
-            "args": [
-              {
-                "var": "key"
-              },
-              {
-                "var": "text"
-              },
-              {
-                "op": "slice",
-                "args": [
-                  {
-                    "call": "hmacSha256",
-                    "args": [
-                      {
-                        "var": "key"
-                      },
-                      {
-                        "var": "text"
-                      }
-                    ]
-                  },
-                  {
-                    "int": 0
-                  },
-                  {
-                    "var": "n"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "bool": false
           }
         ]
       }
@@ -1908,6 +1761,251 @@
                 "int": 64
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-256",
+      "title": "hmacSha256Verify accepts the tag hmacSha256 gives",
+      "covers": ["R-HMAC-SHA256", "R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "call": "hmacSha256",
+                "args": [
+                  {
+                    "var": "key"
+                  },
+                  {
+                    "var": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-FLIP-256",
+      "title": "the tag with any one bit flipped is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "flipBit",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "bit"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-SHORT-256",
+      "title": "a tag cut to fewer than 32 bytes is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 31
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-LONG-256",
+      "title": "the tag followed by one byte or more is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "extra",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 40
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "extra"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
           }
         ]
       }
