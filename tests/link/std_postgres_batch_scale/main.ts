@@ -1,8 +1,9 @@
 // nish/net/postgres's PgBatcher past 1024 requests, offline: keys chosen to
-// share one hash cost each request at most 1024 probes, the key whose probe
+// share one hash cost each request at most 32 probes, the key whose probe
 // stops is bound again under its own ordinal and routed there, and a
-// batcher's arrays grow with the batches it takes, up to its cap, and are
-// reused by later, smaller ones. The live round trip at each size is
+// batcher's arrays grow with the requests it takes, up to its cap, and are
+// reused by later, smaller ones. That a long queue does not grow them is
+// tests/link/std_postgres_batch_sizing. The live round trip at each size is
 // tests/postgres/live's `batchscale` scenario.
 import {
   PgBatchConfig,
@@ -278,35 +279,35 @@ const brief = (events: string): string => {
 const collisions = (t: Suite): void => {
   const b = new PgBatcher(ints(2048));
   const conn = prepared(b, config());
-  // 1024 keys of one hash, then the last again: its probe passes the other 1023 and finds it.
-  for (let j: i32 = 0; j < 1024; j++) {
+  // 32 keys of one hash, then the last again: its probe passes the other 31 and finds it.
+  for (let j: i32 = 0; j < 32; j++) {
     b.addInt(colliding(j), j);
   }
-  b.addInt(colliding(1023), 1024);
+  b.addInt(colliding(31), 32);
   const r: i32 = b.take(conn);
-  t.eqI32("1025 requests of one hash, one run", r, 0);
-  t.eqI32("1024 keys of one hash are each found: none is bound twice", count(keys(conn)), 1024);
+  t.eqI32("33 requests of one hash, one run", r, 0);
+  t.eqI32("32 keys of one hash are each found: none is bound twice", count(keys(conn)), 32);
   t.eqStr(
     "the last key's two requests share its rows",
-    brief(route(b, r, conn, answer(row("last", "1024")))),
-    "1023=last,1024=last,1023.,1024. and 1023 missing",
+    brief(route(b, r, conn, answer(row("last", "32")))),
+    "31=last,32=last,31.,32. and 31 missing",
   );
 
-  // 1100 keys of one hash: from the 1025th on, a probe stops after 1024 slots.
-  for (let j: i32 = 0; j < 1100; j++) {
+  // 40 keys of one hash: from the 33rd on, a probe stops after 32 slots.
+  for (let j: i32 = 0; j < 40; j++) {
     b.addInt(colliding(j), j);
   }
-  b.addInt(colliding(5), 1100);
-  b.addInt(colliding(1050), 1101);
+  b.addInt(colliding(5), 40);
+  b.addInt(colliding(35), 41);
   const again: i32 = b.take(conn);
   const array: string = keys(conn);
-  t.eqI32("1102 requests, one execution", b.waiting(), 0);
-  t.eqI32("a key in the table is found, one past it is bound again", count(array), 1101);
-  t.ok("the key bound again is the last element", array.endsWith(`,${colliding(1099)},${colliding(1050)}}`));
+  t.eqI32("42 requests, one execution", b.waiting(), 0);
+  t.eqI32("a key in the table is found, one past it is bound again", count(array), 41);
+  t.ok("the key bound again is the last element", array.endsWith(`,${colliding(39)},${colliding(35)}}`));
   t.eqStr(
     "each copy routes by its own ordinal, to its own request",
-    brief(route(b, again, conn, answer(cat(cat(row("five", "6"), row("first", "1051")), row("second", "1101"))))),
-    "5=five,1100=five,5.,1100.,1050=first,1050.,1101=second,1101. and 1098 missing",
+    brief(route(b, again, conn, answer(cat(cat(row("five", "6"), row("first", "36")), row("second", "41"))))),
+    "5=five,40=five,5.,40.,35=first,35.,41=second,41. and 38 missing",
   );
   t.eqI32("nothing refused", b.refused, 0);
 
@@ -344,8 +345,8 @@ const intHash = (key: i64): i32 => {
 
 /**
  * 2048 keys of one hash, each requested twice, in one execution: every
- * request gets its own key's row and nothing else. The first 1024 keys are
- * found when asked again; the 1024 past the probe bound are each bound a
+ * request gets its own key's row and nothing else. The first 32 keys are
+ * found when asked again; the 2016 past the probe bound are each bound a
  * second time, and both copies route to their own requests.
  */
 const collidingRows = (t: Suite): void => {
@@ -372,15 +373,15 @@ const collidingRows = (t: Suite): void => {
   for (let j: i32 = 0; j < 2048; j++) {
     want.push(`${colliding(j)}`);
   }
-  for (let j: i32 = 1024; j < 2048; j++) {
+  for (let j: i32 = 32; j < 2048; j++) {
     want.push(`${colliding(j)}`);
   }
-  t.eqStr("each key once, then the 1024 past the probe bound again", keys(conn), `{${want.join(",")}}`);
+  t.eqStr("each key once, then the 2016 past the probe bound again", keys(conn), `{${want.join(",")}}`);
 
   // One row per ordinal, naming the key bound there.
   const rows: u8[] = [];
-  for (let ord: i32 = 1; ord <= 3072; ord++) {
-    const j: i32 = ord <= 2048 ? ord - 1 : ord - 1025;
+  for (let ord: i32 = 1; ord <= 4064; ord++) {
+    const j: i32 = ord <= 2048 ? ord - 1 : ord - 2017;
     for (const x of row(`k${j}`, `${ord}`)) {
       rows.push(x);
     }
@@ -483,6 +484,24 @@ const ranges = (b: PgBatcher, conn: PgConnection, a: i64, c: i64): i32 => {
 };
 
 /**
+ * A take whose table is close to its fullest, 60000 keys in 131072 slots, and
+ * then 5536 of them again. The keys start at 3400000 because a probe that went
+ * slot by slot would pass 32 occupied slots for one of these, and bind it twice.
+ */
+const full = (t: Suite): void => {
+  const c = ints(65536);
+  c.runs = 1;
+  const b = new PgBatcher(c);
+  const conn = prepared(b, config());
+  for (let i: i32 = 0; i < 65536; i++) {
+    // The repeats are the last keys added, whose probes are the longest.
+    b.addInt(toI64(3400000 + (i < 60000 ? i : i - 5536)), i);
+  }
+  b.take(conn);
+  t.eqI32("60000 keys in one take, 5536 asked again: each bound once", count(keys(conn)), 60000);
+};
+
+/**
  * Dense key ranges keep their dedupe: two runs whose slots would overlap
  * under a hash near the identity, then two at offsets drawn from a fixed
  * seed. Each key is bound once.
@@ -515,5 +534,6 @@ export const main = (): number => {
   collidingRows(t);
   growth(t);
   dense(t);
+  full(t);
   return t.done();
 };

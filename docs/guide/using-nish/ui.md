@@ -17,6 +17,7 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | a tree | [`makeUi`](#a-tree-that-follows-its-state), then `row`, `column`, `text` and `child` |
 | a property that never changes | [its value setter](#a-tree-that-follows-its-state): `gap(8)` |
 | a property that follows a signal | [its bind setter](#a-tree-that-follows-its-state): `bindGap(gap.ref)` |
+| a long list, with nodes for the rows in view | [`ListSignal`](#a-long-list) and a row for each place |
 | what a click does | [`onClick`](#a-tree-that-follows-its-state) |
 | a button, a checkbox, a slider | [`makeControls`](#controls) |
 | dark mode, or your brand's colours and sizes | [`ui.theme`](ui-theming.md) from [Themes and design tokens](ui-theming.md) |
@@ -126,6 +127,136 @@ Count: 1, 2 laid out
 - A value setter adds nothing to the signal graph. A bind setter adds one effect.
 - The second frame laid out the text and the column around it. The button was
   left alone.
+
+## A long list
+
+A list of 10,000 items needs nodes only for the rows in view. Make one row for
+each place on the screen, and let it show whichever item is at that place. The
+items are in a [`ListSignal`](signals.md#a-list-that-changes), and its `count`
+says how tall the whole list is:
+
+<!-- nish:ok -->
+```ts rows-ui.ts
+import { ListSignal, Rt, signal, Signal, Store, TextBuf } from "nish/signals";
+import { makeUi, UiNode } from "nish/ui/node";
+
+const ROW_HEIGHT: i32 = 20;
+const ROWS_IN_VIEW: i32 = 3;
+const MOST_ITEMS: i32 = 1000000;
+
+class Item {
+  title: string;
+
+  constructor(title: string) {
+    this.title = title;
+  }
+}
+
+class List {
+  items: ListSignal<Item>;
+  first: Signal<i32>;
+  store: Store<List>;
+  rows: Store<Row>;
+
+  constructor(rt: Rt) {
+    this.items = new ListSignal<Item>(rt);
+    this.first = signal(rt, 0);
+    this.store = new Store<List>(rt, rt.addStore(updateList));
+    this.rows = new Store<Row>(rt, rt.addStore(updateRow));
+  }
+}
+
+class Row {
+  list: List;
+  place: i32;
+
+  constructor(list: List, place: i32) {
+    this.list = list;
+    this.place = place;
+  }
+}
+
+const LIST = new Array<List | null>(1);
+
+const updateList = (_rt: Rt, node: i32): boolean => {
+  const list = LIST[0];
+  return list !== null && list.store.update(node);
+};
+
+const updateRow = (_rt: Rt, node: i32): boolean => {
+  const list = LIST[0];
+  return list !== null && list.rows.update(node);
+};
+
+const pixels = (rows: i32): i32 => (rows > 0 && rows < MOST_ITEMS ? rows * ROW_HEIGHT : 0);
+
+const wholeHeight = (list: List): i32 => pixels(list.items.count.get());
+
+const itemOf = (row: Row): i32 => {
+  const first = row.list.first.get();
+  const place = row.place;
+  return first >= 0 && first < MOST_ITEMS && place >= 0 && place < ROWS_IN_VIEW ? first + place : 0;
+};
+
+const rowTop = (row: Row): i32 => pixels(itemOf(row));
+
+const rowTitle = (row: Row, out: TextBuf): void => {
+  const item = row.list.items.at(itemOf(row));
+  out.str(item === null ? "" : item.title);
+};
+
+const show = (whole: UiNode): void => {
+  let line = `${whole.h()}px:`;
+  for (const row of whole.children) {
+    line = `${line} [${row.shown()} at ${row.y()}]`;
+  }
+  console.log(line);
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const list = new List(rt);
+  LIST[0] = list;
+  for (let i: i32 = 0; i < 10000; i++) {
+    list.items.push(new Item(`Item ${i}`));
+  }
+  const ui = makeUi(rt);
+  const whole = ui.column().width(200).bindHeight(list.store.computedI32(list, wholeHeight));
+  for (let place: i32 = 0; place < ROWS_IN_VIEW; place++) {
+    const row = new Row(list, place);
+    const node = ui.text("").absolute().height(ROW_HEIGHT);
+    node.bindTop(list.rows.computedI32(row, rowTop)).bindText(list.rows.computedStr(row, rowTitle));
+    whole.child(node);
+  }
+  ui.dirty.frame();
+  show(whole);
+  list.first.set(500);
+  ui.dirty.frame();
+  show(whole);
+  list.items.remove(501);
+  ui.dirty.frame();
+  show(whole);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run rows-ui.ts
+200000px: [Item 0 at 0] [Item 1 at 20] [Item 2 at 40]
+200000px: [Item 500 at 10000] [Item 501 at 10020] [Item 502 at 10040]
+199980px: [Item 500 at 10000] [Item 502 at 10020] [Item 503 at 10040]
+```
+
+- Three nodes show the 10,000 items. A scroll sets `first`, and a row changes
+  its text and its place.
+- `count` changes only when the length does, so writing an item with `set`
+  leaves the height alone.
+- `pixels` answers 0 from `MOST_ITEMS` items on, so a list that long has no
+  height here. Raise the limit for a longer one: the height in pixels has to fit
+  an `i32`.
+- Every write to the list works out the titles of the rows in view again. A row
+  whose title comes out the same is left alone, as `Item 500` was here.
 
 ## What a change touches
 

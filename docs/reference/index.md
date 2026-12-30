@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 70 modules.
+Drawing into a frame of pixels and making short sounds: 71 modules.
 
 </scalar-card>
 
@@ -127,7 +127,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/property`](property.md) | Checks a property over many generated inputs, reduces a failure to a small one, and prints what runs that one case again. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
-| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, lists that stamp what is written, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
@@ -233,6 +233,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |
+| [`nish/sound/guns`](sound/guns.md) | Gunfire, the handling of a gun, grenades and a bomb, and a shot placed in the world the way a real one is heard. |
 | [`nish/sound/mixer`](sound/mixer.md) | Sounds placed in a world, and heard by two ears in it. |
 | [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |

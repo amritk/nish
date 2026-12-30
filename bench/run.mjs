@@ -1149,6 +1149,10 @@ const STD_COUNTED = [
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
   {
+    name: "sound-guns",
+    what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
+  },
+  {
     name: "sound-ambience",
     what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
   },
@@ -1295,6 +1299,10 @@ const STD_COUNTED = [
   {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
   },
   {
     name: "std-ui-node",

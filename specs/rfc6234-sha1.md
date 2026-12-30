@@ -17,9 +17,8 @@ keyword:
 --- abstract
 
 A profile of RFC 6234's SHA-1 test results for sha1 in nish/crypto/sha1
-(std/crypto/sha1.ts). It holds every byte-length test of Section 8.5 that
-vector can state, and properties of the digest's length and of its
-dependence on every byte.
+(std/crypto/sha1.ts). It holds every byte-length test of Section 8.5, and
+properties of the digest's length and of its dependence on every byte.
 
 --- middle
 
@@ -44,11 +43,6 @@ written here.
 
 Not every Section 8.5 test is held:
 
-- Test 3 hashes "a" a million times. vector 0.7.0 refuses the literal `1000000 × 61`
-   ("Call: a repeated run expands to at most 65536 bytes"),
-  and an Iterate row feeds each result back into the next call, so it
-  cannot state a million-byte input. The row is left out rather than marked
-  slow: it cannot be written at all.
 - Tests 5, 7 and 9 hash messages whose length is not a whole number of
   bytes (the extra-bits tests). `sha1`
   takes a byte array, so there is no call that states them.
@@ -108,6 +102,7 @@ forall (m: u8[] /* 0..300 */, b: u8[] /* 1..1 */) => sha1(m) !== sha1(m.concat(b
 |----|------|----------|--------|--------|-------|
 | SHA-1-1 | `sha1("abc")` | `[a9 99 3e 36 47 06 81 6a ba 3e 25 71 78 50 c2 6c 9c d0 d8 9d]` | R-SHA1-OUT, R-DRIVER, R-ASCII | `python3 -c 'import hashlib; print(hashlib.sha1(b"abc").hexdigest())'` | RFC 6234 §8.5: SHA-1 test 1, "abc", one block |
 | SHA-1-2 | `sha1("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")` | `[84 98 3e 44 1c 3b d2 6e ba ae 4a a1 f9 51 29 e5 e5 46 70 f1]` | R-SHA1-OUT, R-DRIVER, R-ASCII | `python3 -c 'import hashlib; print(hashlib.sha1(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq").hexdigest())'` | RFC 6234 §8.5: SHA-1 test 2, the two-block string |
+| SHA-1-3 | `sha1(1000000 × 61)` | `[34 aa 97 3c d4 c4 da a4 f6 1e eb 2b db ad 27 31 65 34 01 6f]` | R-SHA1-OUT, R-DRIVER, R-ASCII | `python3 -c 'import hashlib; print(hashlib.sha1(b"a" * 1000000).hexdigest())'` | RFC 6234 §8.5: SHA-1 test 3, one million "a" |
 | SHA-1-4 | `sha1("0123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567")` | `[de a3 56 a2 cd dd 90 c7 a7 ec ed c5 eb b5 63 93 4f 46 04 52]` | R-SHA1-OUT, R-DRIVER, R-ASCII | `python3 -c 'import hashlib; print(hashlib.sha1(b"0123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567012345670123456701234567").hexdigest())'` | RFC 6234 §8.5: SHA-1 test 4, 640 bytes, ten copies of a 64-byte string |
 | SHA-1-6 | `sha1([5e])` | `[5e 6f 80 a3 4a 97 98 ca fc 6a 5d b9 6c c5 7b a4 c4 db 59 c2]` | R-SHA1-OUT, R-DRIVER | `python3 -c 'import hashlib; print(hashlib.sha1(bytes.fromhex("5e")).hexdigest())'` | RFC 6234 §8.5: SHA-1 test 6, one byte |
 | SHA-1-8 | `sha1([9a 7d fd f1 ec ea d0 6e d6 46 aa 55 fe 75 71 46])` | `[82 ab ff 66 05 db e1 c1 7d ef 12 a3 94 fa 22 a8 2b 54 4a 35]` | R-SHA1-OUT, R-DRIVER | `python3 -c 'import hashlib; print(hashlib.sha1(bytes.fromhex("9a7dfdf1ecead06ed646aa55fe757146")).hexdigest())'` | RFC 6234 §8.5: SHA-1 test 8, 16 bytes |
