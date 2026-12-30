@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/base64url — the unpadded base64url of JWS",
     "main": "rfc7515-base64url",
-    "sha256": "147533f505dde8e8b21cf66208a697ea9f0965d601d18a7a158025aa1e35adf1"
+    "sha256": "5eae3212110795adcf1766c9364c45ad32e0358f44915eba27fc28f83b8d9f1c"
   },
   "sources": [
     {

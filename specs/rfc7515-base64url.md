@@ -28,8 +28,8 @@ write.
 
 RFC 7515 writes the protected header, the payload and the signature of a JSON
 Web Signature in base64url without padding, and its Appendix C shows how to
-encode and decode it. This contract
-tests base64urlEncode and base64urlDecode against that definition.
+encode and decode it. This contract tests base64urlEncode and base64urlDecode
+against that definition.
 
 Appendix C's example is a row in each direction. The other expected values are
 not printed in RFC 7515. They come from specs/rfc7515-base64url.ref.py, which
@@ -178,7 +178,7 @@ forall (x: u8[] /* 0..24 */, w: string /* 1..2 " \t\n\r" */) => base64urlDecode(
 
 # Out of Scope
 
-No property tries a character above U+007F. One row holds one.
+Only one row, N-WIDE, tries a character above U+007F.
 
 Both functions refuse more than 2^31 - 1 bytes: base64urlEncode panics and
 base64urlDecode answers null. No row can hold an input that long.
