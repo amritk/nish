@@ -29,7 +29,11 @@
  * - a link program is the gap from the last line of the program printed before
  *   it to its own last line. The pool reports programs in order, so a program
  *   that finished behind a slower one reads near 0; `linkFloor` in
- *   `tests/run.js` is what keeps that from dealing it as free.
+ *   `tests/run.js` is what keeps that from dealing it as free. The suite's
+ *   time budget reads the same row and times the program itself, so a refit
+ *   can undo a row raised for the budget: one over `OVER / (TIMES - 1)`
+ *   seconds that it brings to less than half is named on stderr, with what it
+ *   was.
  * - a section is found in the one shard that ran it (every other shard's log
  *   delegates it by name) by the name of a check it prints (`RECOGNIZERS`). A
  *   section before the link programs is the gap from the line before its first
@@ -66,6 +70,17 @@
  * section, or a shard whose link programs do not number what shard 1 says it
  * dealt it. A renamed check fails this script rather than writing a 0.
  *
+ * **A piece needs three runs.** A section or link program that fewer of the
+ * runs had, because it is new or most of the runs are older, keeps its
+ * committed row, or has none yet, and so does a section with a row and no
+ * recognizer. `--write` leaves out a program or section that is gone.
+ *
+ * **`--write` also sets `TOTAL`** in `tests/suite/suite-budget.js`, the most the
+ * rows may add up to, to their new sum plus 5% (testing.md → "The time
+ * budget"); without it the figure is printed. The rows are of runs that handed
+ * the bootstrap's fixed point to another job, so a run that did not is refused
+ * unless a `--drop` matches the name of that check.
+ *
  *   node scripts/shard-costs.mjs --check-runner <nish-runner> <slices> <parts>
  *
  * checks the deal the Nish runner (`tests/nish/run.ts`) makes from
@@ -92,7 +107,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { OVER, rowsTotal, TIMES } from "../tests/suite-budget.js"
 import { suiteSource } from "../tests/suite-source.js"
+import { sectionKeys } from "../tests/suite/sections.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
@@ -298,6 +315,7 @@ const RECOGNIZERS = {
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
   stdFsm: /^std_fsm: /,
+  jsonViews: /^json-views: /,
   abiConformance: /^abi-conformance: /,
   securityCounts: /^security-counts: /,
   stdProperty: /^std_property: /,
@@ -468,6 +486,9 @@ const parse = (log) => {
     return { t: raw - cut, body: m ? m[2] : line, check: check ? check[1] : null }
   })
 }
+
+/** The check the rows leave out: `TAKEN_BACK` in tests/suite-budget.js adds it to the runs that make it. */
+const FIXED_POINT = "the bootstrap reaches a fixed point"
 
 const LINK = /^link\/([^:]+)[: ]/
 
@@ -711,6 +732,12 @@ const measureRun = (dir) => {
   }
   console.error(`${dir}:`)
   const logs = files.map((x) => parse(fs.readFileSync(x.file, "utf8")))
+  const heldIt = logs.some((lines) =>
+    lines.some((l) => l.check?.includes(FIXED_POINT) && !drops.some((d) => d.re.test(l.check)))
+  )
+  if (heldIt) {
+    fail(`${dir}: a shard ran the bootstrap's fixed point, which no row counts: add --drop '${FIXED_POINT}'`)
+  }
   // Shard 1 names how many link programs it dealt each other shard.
   const counts = new Map()
   for (const l of logs[0]) {
@@ -739,9 +766,10 @@ const measureRun = (dir) => {
     Object.assign(run, measureQuick(parse(fs.readFileSync(path.join(dir, quick), "utf8")), left))
     console.error(`  quick: ran ${left.map((s) => s.key).join(", ")}`)
   }
+  // One that no shard ran and none names is newer than the run.
   for (const s of sections) {
-    if (run[s.key] === undefined) {
-      fail(`${dir}: no shard ran ${s.key}${named.has(s.name) ? ", and there is no quick job's log" : ""}`)
+    if (run[s.key] === undefined && named.has(s.name)) {
+      fail(`${dir}: no shard ran ${s.key}, and there is no quick job's log`)
     }
   }
   return run
@@ -753,26 +781,66 @@ for (const d of drops) {
     fail(`--drop ${d.re} matches no check in any run`)
   }
 }
-const table = { shardOne: Math.round(median(measured.map((r) => r.shardOne))) }
-for (const s of sections.filter((x) => !x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const costsFile = path.join(root, "tests", "shard-costs.json")
+const committed = JSON.parse(fs.readFileSync(costsFile, "utf8"))
+/** The row of one piece, given its seconds in each run that had it; `undefined` for a new one too few runs had. */
+const rowFrom = (seconds, was, digits) => {
+  const seen = seconds.filter((v) => v !== undefined)
+  return seen.length < 3 ? was : Number(median(seen).toFixed(digits))
 }
-// A program a run did not have (added since) is left out of that run's median.
-const programs = [...new Set(measured.flatMap((r) => Object.keys(r.link)))].sort()
-table.link = Object.fromEntries(
-  programs.map((name) => {
-    const seen = measured.map((r) => r.link[name]).filter((v) => v !== undefined)
-    return [name, Math.round(median(seen) * 10) / 10]
-  })
-)
-for (const s of sections.filter((x) => x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const table = {}
+const addSections = (keys) => {
+  for (const key of keys) {
+    const row = rowFrom(
+      measured.map((r) => r[key]),
+      committed[key],
+      0
+    )
+    if (row !== undefined) {
+      table[key] = row
+    }
+  }
 }
+const keysOf = (tail) => sections.filter((s) => s.tail === tail).map((s) => s.key)
+addSections(["shardOne"])
+addSections(keysOf(false))
+const programs = new Set([...Object.keys(committed.link), ...measured.flatMap((r) => Object.keys(r.link))])
+table.link = {}
+for (const name of [...programs].sort()) {
+  const row = rowFrom(
+    measured.map((r) => r.link[name]),
+    committed.link[name],
+    1
+  )
+  if (row !== undefined && (!write || fs.existsSync(path.join(root, "tests", "link", name)))) {
+    table.link[name] = row
+    // A smaller row than this leaves the budget's limit at `OVER` seconds past it, whatever it is.
+    const was = committed.link[name]
+    if (was > OVER / (TIMES - 1) && row < was / 2) {
+      console.error(
+        `link/${name}: ${was} s was its row and ${row} s is its gap in these logs, which is not its own time. ` +
+          "Put the old row back if it was set for the suite's time budget."
+      )
+    }
+  }
+}
+addSections(keysOf(true))
+const known = new Set(sectionKeys(root))
+addSections(Object.keys(committed).filter((key) => table[key] === undefined && known.has(key)))
+const total = Math.ceil(rowsTotal(table) * 1.05)
 
 const text = `${JSON.stringify(table, null, 2)}\n`
 if (write) {
-  fs.writeFileSync(path.join(root, "tests", "shard-costs.json"), text)
-  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s)`)
+  const budgetFile = path.join(root, "tests", "suite", "suite-budget.js")
+  const budget = fs.readFileSync(budgetFile, "utf8")
+  const line = /^const TOTAL = \d+$/m
+  if (!line.test(budget)) {
+    fail("tests/suite/suite-budget.js has no `const TOTAL = <seconds>` to set")
+  }
+  fs.writeFileSync(costsFile, text)
+  fs.writeFileSync(budgetFile, budget.replace(line, `const TOTAL = ${total}`))
+  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s), and TOTAL = ${total}`)
 } else {
   process.stdout.write(text)
+  console.error(`TOTAL in tests/suite/suite-budget.js would be ${total}`)
 }

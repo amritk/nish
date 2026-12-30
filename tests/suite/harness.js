@@ -14,6 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
+import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
   exactFlagsAt,
@@ -270,6 +271,13 @@ export const linkNative = (exe, ll, options = {}) => {
   return spawnSync("clang", [...line.args, "-o", exe], { cwd: root })
 }
 
+/**
+ * Times each section and link program for the time budget (tests/suite-budget.js).
+ * Null until the end of this file, which itself asks `picks` for keys: no
+ * section has started then.
+ */
+let watch = null
+
 let failures = 0
 let passes = 0
 /**
@@ -322,21 +330,27 @@ export const delegate = (name, provedBy) => {
   console.log(`DELEGATED  ${name} -- proved by ${provedBy}`)
   delegated.push({ name, provedBy })
 }
+/** Print and count one failure. */
+const fail = (name, detail) => {
+  console.log(`FAIL  ${name}`)
+  failures++
+  if (detail) {
+    console.log(
+      String(detail)
+        .split("\n")
+        .map((l) => "      " + l)
+        .join("\n")
+    )
+  }
+}
 export const check = (name, ok, detail) => {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}`)
   if (ok) {
+    console.log(`PASS  ${name}`)
     passes++
   } else {
-    failures++
-    if (detail) {
-      console.log(
-        String(detail)
-          .split("\n")
-          .map((l) => "      " + l)
-          .join("\n")
-      )
-    }
+    fail(name, detail)
   }
+  watch?.line(Boolean(ok))
   return ok
 }
 export const has = (tool) => spawnSync("which", [tool]).status === 0
@@ -380,6 +394,39 @@ const hasWasiLibc = (dir) => {
       .filter((name) => name.startsWith("wasm32-wasi"))
       .map((name) => path.join(lib, name)),
   ].some((d) => fs.existsSync(path.join(d, "libc.a")))
+}
+
+/**
+ * Fail each section and link program that ran far past its row, in a run whose
+ * times are the ones the rows are of (tests/suite-budget.js). It comes after
+ * every other check, and says how near the nearest came when none is over.
+ * It is no section, so it calls `fail` and not `check`: no shard deals it, and
+ * no key names it.
+ */
+const checkBudget = () => {
+  if (
+    watch === null ||
+    !enforced({ env: process.env, platform: process.platform, arch: process.arch, filter: only })
+  ) {
+    return
+  }
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(root, "tests", name), "utf8"))
+  const run = { costs: read("shard-costs.json"), runner: read("runner-costs.json"), args: process.argv }
+  const { over, nearest } = overBudget(watch.end(), run)
+  for (const p of over) {
+    fail(`time budget: ${said(p)}`, twoFixes(p))
+  }
+  if (linkResultsAt >= 0) {
+    forget(
+      path.resolve(process.argv[linkResultsAt + 1]),
+      over.filter((p) => p.link).map((p) => p.key)
+    )
+  }
+  if (nearest !== undefined && over.length === 0) {
+    console.log(
+      `\nTime budget: every section and link program is inside its limit. The nearest: ${said(nearest)}.`
+    )
+  }
 }
 
 /**
@@ -431,6 +478,7 @@ export const IS_MACHO = process.platform === "darwin"
  * says it in the output, where it is read.
  */
 export const summarise = () => {
+  checkBudget()
   const summary = [`${passes} passed`, `${failures} failed`]
   if (skipped.length > 0) {
     summary.push(`${skipped.length} skipped`)
@@ -667,9 +715,9 @@ export const linkTests = creditedList(
  * An exact run has no filter: `only` is undefined, so a section it picks makes
  * every check it has. Two sections check what the run itself did, and so check
  * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
- * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
- * limits the golden run alone (`goldenCases`); a section that walks
- * `tests/cases` still walks all of it.
+ * and the floor under what `panicOracle` read holds only where the run has every
+ * case. `--cases` limits the golden run alone (`goldenCases`); a section that
+ * walks `tests/cases` still walks all of it.
  */
 export const EXACT = (() => {
   const known = { sections: sectionKeys(root), links: linkTests, cases }
@@ -713,8 +761,17 @@ const DELEGATE_QUICK = (() => {
   }
   return new Set(process.env.GITHUB_ACTIONS === "true" ? keys : [])
 })()
-/** Whether the run may reach the section `key`: not one left to `quick`, nor one an exact run leaves out. */
-export const picks = (key) => !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
+/**
+ * Whether the run may reach the section `key`: not one left to `quick`, nor one
+ * an exact run leaves out. A section asks at its start, so a yes starts its time.
+ */
+export const picks = (key) => {
+  const yes = !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
+  if (yes) {
+    watch?.section(key)
+  }
+  return yes
+}
 
 // ---- The compiler under test -----------------------------------------------------
 //
@@ -822,6 +879,14 @@ export const caseEnv = (file) => {
   return env
 }
 
+/**
+ * Whether a run of the exact lists `exact` owes the checks on all of the
+ * corpus: it is no exact run (`null`), so its shards share the cases, or its
+ * `--cases` names every one of them.
+ */
+export const runsEveryCase = (exact) => exact === null || exact.cases.size === cases.length
+export const EVERY_CASE_RUNS = runsEveryCase(EXACT)
+
 export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
 /** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
 export const specimensOf = (linked) =>
@@ -923,27 +988,32 @@ export const runNative = async (name, exe, argv, opts = {}, limit = NATIVE_RUN_L
   return { ...run, death }
 }
 
-/** Put one finished case's steps on the record, as the sequential loop would have. */
-export const reportCase = ({ steps }) => {
-  for (const step of steps) {
-    switch (step.kind) {
-      case "check":
-        check(step.label, step.ok, step.detail)
-        break
-      case "log":
-        console.log(step.text)
-        break
-      case "off-host":
-        skip(step.offHost)
-        break
-      case "specimen":
-        keepSpecimen(step.key, step.specimen)
-        break
-      default:
-        throw new Error(`section A: no step of kind ${step.kind}`)
+/**
+ * Put one finished case's steps on the record, as the sequential loop would have.
+ * `timed` runs the printing: a golden case, and a shared program's own steps,
+ * have no row, so by default no piece's time holds them.
+ */
+export const reportCase = ({ steps }, timed = watch.rest) =>
+  timed(() => {
+    for (const step of steps) {
+      switch (step.kind) {
+        case "check":
+          check(step.label, step.ok, step.detail)
+          break
+        case "log":
+          console.log(step.text)
+          break
+        case "off-host":
+          skip(step.offHost)
+          break
+        case "specimen":
+          keepSpecimen(step.key, step.specimen)
+          break
+        default:
+          throw new Error(`section A: no step of kind ${step.kind}`)
+      }
     }
-  }
-}
+  })
 // Section A's compile of each case the filter selected, `null` for one dealt
 // to another shard: what `caseReaders` below starts from. An exact run starts
 // each case its golden run leaves out at `null` too, so a section that reads
@@ -1301,6 +1371,7 @@ export const DEALT_SECTIONS = {
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   stdFsm: { name: "the std_fsm section", selected: selects("std_fsm") },
+  jsonViews: { name: "the json-views section", selected: selects("json-views") },
   abiConformance: { name: "the abi-conformance section", selected: selects("abi-conformance") },
   securityCounts: { name: "the security-counts section", selected: selects("security-counts") },
   stdProperty: { name: "the std_property section", selected: selects("std_property") },
@@ -1481,8 +1552,17 @@ export const { linkShard, sectionShard } = (() => {
   }
   return { linkShard: (name) => shardOf.get(name), sectionShard: (key) => sections.get(key) }
 })()
-/** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
-export const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+/**
+ * Whether this shard runs the dealt section `key`: the filter selects it and the
+ * deal gave it here. A yes starts its time, as `picks` does.
+ */
+export const dealtHere = (key) => {
+  const yes = DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+  if (yes) {
+    watch?.section(key)
+  }
+  return yes
+}
 
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
@@ -1621,11 +1701,12 @@ const MODULE_JOBS = Math.max(1, Math.floor(defaultJobs() / LINK_JOBS))
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
 
-/** The steps of one record, with the `expect` that adds a check to them. */
-const openSteps = () => {
+/** The steps of one record, with the `expect` that adds a check to them and then calls `checked`. */
+const openSteps = (checked) => {
   const steps = []
   const expect = (label, ok, detail) => {
     steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
+    checked?.()
   }
   return { steps, expect }
 }
@@ -1790,9 +1871,9 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
- * `{ steps, irDelegated }`. The programs run `LINK_JOBS` at a time and finish in
+ * `{ name, steps, irDelegated }`. The programs run `LINK_JOBS` at a time and finish in
  * any order, so nothing here reaches the output or the counters; the loop below
- * replays each record in `linkTests` order with `reportCase`, and counts
+ * replays each record in `linkTests` order with `reportLink`, and counts
  * `irDelegated` from the records.
  *
  * What two programs in flight could share, and why they do not:
@@ -1831,8 +1912,8 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
-  const { steps, expect } = openSteps()
-  const record = { steps, irDelegated: false }
+  const { steps, expect } = openSteps(watch.building(name))
+  const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
   const side = (f) => path.join(dir, f)
   const read = (f) => fs.readFileSync(side(f), "utf8")
@@ -2185,7 +2266,7 @@ export const buildSharedProgram = async (label, entry) => {
 export const runInSharedProgram = async (name, dir, exe) => {
   const { steps, expect } = openSteps()
   await expectRuns(expect, { name, dir, exe, args: [name] })
-  return { steps, irDelegated: DELEGATE_IR_CHECKS }
+  return { name, steps, irDelegated: DELEGATE_IR_CHECKS }
 }
 export let linkReported = 0
 export let irDelegated = 0
@@ -2196,7 +2277,7 @@ export const reportLink = (record) => {
     )
     replayedLinks.push(record.name)
   }
-  reportCase(record)
+  reportCase(record, (print) => watch.link(record.name, print))
   if (record.irDelegated) {
     irDelegated++
   }
@@ -2454,3 +2535,5 @@ export const runFixtureUnderNode = (entry, encoding) =>
     ],
     { cwd: root, encoding }
   )
+
+watch = stopwatch(() => performance.now() / 1000)

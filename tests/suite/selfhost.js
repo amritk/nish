@@ -5437,6 +5437,15 @@ export const selfHostingSections = async () => {
           ),
         "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
       )
+      // The shards upload the artifact, and a red `quick` skips them. A shard that
+      // failed may still have uploaded it, so only a skipped `test` keeps the job off.
+      const nativeIf = /^ {4}if: (.*)$/m.exec(nativeJob)?.[1] ?? ""
+      check(
+        "ci.yml: the windows-native job does not start when the shards that link its programs were skipped",
+        / && needs\.test\.result != 'skipped' /.test(nativeIf) &&
+          /^ {4}needs: \[(?:.*, )?test(?:, .*)?\]$/m.test(nativeJob),
+        nativeIf
+      )
     }
 
     // WP19 G3: which equalities `scripts/bootstrap.sh --verify` asserts, and

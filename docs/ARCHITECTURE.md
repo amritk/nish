@@ -204,12 +204,14 @@ own source until the seed compiles it, which is the next release.
    rejection a message that names the construct. A statement that cannot fall
    through returns `true` from `checkStatement`.
 5. **Diagnostics.** A new diagnostic is an entry added by hand to
-   `src/diagnostics/codes.ts`, with the next free number in its band; never renumber or
-   reuse a code. `scripts/gen-diagnostic-codes.mjs` is frozen: `--check`
-   validates the registry's format and that every code is unique, and writes
-   nothing. The diagnostic also needs a program that *reaches its words*
-   (`tests/wordings/`, checked by `tests/diagnostic-coverage.js` inside
-   `npm test`), or a line with a reason in `tests/wordings/unreachable.txt`.
+   `src/diagnostics/codes.ts`, with the number its plan reserves, or else the
+   next free number in its band that no plan reserves; never renumber or reuse a
+   code. `scripts/gen-diagnostic-codes.mjs` prints those free numbers and writes
+   nothing: `--check` validates the registry's format, that every code is unique
+   and that no two plans reserve one. The diagnostic also needs a program that
+   *reaches its words* (`tests/wordings/`, checked by
+   `tests/diagnostic-coverage.js` inside `npm test`), or a line with a reason in
+   `tests/wordings/unreachable.txt`.
 6. **Emitter.** Add the `case` to `src/codegen/emit.ts` and the lowering to its
    `emit-*.ts` family; read only the side tables; name every new basic block;
    hoist allocas with `emitAlloca`; reference runtime symbols only through
@@ -737,7 +739,7 @@ intrinsics become libm calls for non-constant arguments).
 | `speed` | `-O3 -flto -DNDEBUG -ffunction-sections -fdata-sections -fomit-frame-pointer -fno-asynchronous-unwind-tables -fno-unwind-tables [-fno-plt] -Wl,--gc-sections -Wl,--as-needed -Wl,-O2 -s`, plus `-Wl,--lto-partitions=<cores>` under lld on a target without control-flow landing pads | Rust `--release` |
 | `size` | `speed` (one LTO partition) plus `-Oz -fvisibility=hidden` | Rust `opt-level="z"`, `panic="abort"`, `strip=true` |
 | `wasm` | `--target=wasm32-unknown-unknown -Oz -nostdlib -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections` | freestanding module for modules that do not use the C runtime. A module that asks its host for a hash key (it names `@nish_entropy`) links `--export-dynamic` and the arena entry points by name instead of `--export-all`, which exports `__wasm_call_ctors` and so leaves the constructors to a host that never runs them |
-| `wasm-host` | `wasm`'s flags with `-Wl,--export=<name>` for each external `define` in the `.ll` and each module storage's data in place of `--export-all`, `-Wl,-z,stack-size=65536`, `--memory <MiB>` fixing initial and maximum memory, then `wasm-opt -Oz` when it is on PATH. Two memories by default: `-mmultimemory` and `runtime-wasm.c` always linked, for the helpers that copy between them; after `wasm-ld`, `runtime/wasm-memories.mjs` adds memory 1 (the copy of module storage, then the exchange area, `--exchange <MiB>` at the start) and exports it as `memory`, leaving memory 0 (arena, stack, module storage) unexported. The arena entry points are exported when the program itself needs `runtime-wasm.c`, or its loader calls them (`; nish.arena` in the `.ll`). `--memories 1`, `NISH_WASM_MEMORIES=1`, `--threads`, or `.ll` compiled for one memory when neither the flag nor the variable is given, links one, exported as `memory`, with `runtime-wasm.c` and the arena entry points only where the program needs them. `--memories 2` (or `NISH_WASM_MEMORIES=2`) on `.ll` compiled for one memory still links two, with a warning | a module a page inlines and instantiates with `loadSync`; see [wp50-wasm-host.md](wp50-wasm-host.md) and [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) |
+| `wasm-host` | `wasm`'s flags with `-Wl,--export=<name>` for each function the `.ll`'s `; nish.exports` line names (the root package's, as `handedToHost` in `src/interop/abi.ts` lists them for the sidecars; each external `define` when the `.ll` has no such line) and each module storage's data in place of `--export-all`, `-Wl,-z,stack-size=65536`, `--memory <MiB>` fixing initial and maximum memory, then `wasm-opt -Oz` when it is on PATH. Two memories by default: `-mmultimemory` and `runtime-wasm.c` always linked, for the helpers that copy between them; after `wasm-ld`, `runtime/wasm-memories.mjs` adds memory 1 (the copy of module storage, then the exchange area, `--exchange <MiB>` at the start) and exports it as `memory`, leaving memory 0 (arena, stack, module storage) unexported. The arena entry points are exported when the program itself needs `runtime-wasm.c`, or its loader calls them (`; nish.arena` in the `.ll`). `--memories 1`, `NISH_WASM_MEMORIES=1`, `--threads`, or `.ll` compiled for one memory when neither the flag nor the variable is given, links one, exported as `memory`, with `runtime-wasm.c` and the arena entry points only where the program needs them. `--memories 2` (or `NISH_WASM_MEMORIES=2`) on `.ll` compiled for one memory still links two, with a warning | a module a page inlines and instantiates with `loadSync`; see [wp50-wasm-host.md](wp50-wasm-host.md) and [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) |
 | `napi` | `speed` (one LTO partition) plus `-shared -fPIC -I<node headers> -I runtime` (`-Wl,-undefined,dynamic_lookup` on macOS) | a `.node` addon |
 | `wasi` | `--target=wasm32-wasi --sysroot=<WASI sysroot> -Oz -DNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all`, plus `-nodefaultlibs -lc <libclang_rt.builtins-wasm32.a>` when clang has no wasm32 compiler-rt of its own | a WASI command module (`_start` runs `main`; `node examples/wasi-host.mjs`, `wasmtime`); see [wp7-runtime.md](wp7-runtime.md#wasi-target) |
 

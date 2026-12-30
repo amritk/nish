@@ -103,13 +103,14 @@ A generated or pinned artefact has a `--check` mode, and CI runs these as gates:
 
 **The registry, `src/diagnostics/codes.ts`, is kept by hand.**
 `scripts/gen-diagnostic-codes.mjs` only checks it. Adding a diagnostic means
-adding its fragment to `src/diagnostics/codes.ts` with the next free number in
-its band. **A number is never moved, reused or handed out twice**: a retired
-message keeps its entry, and `--check` fails on a duplicate code or an entry
-that does not have the table's shape. It does not know whether a code is
-*reached* — `tests/diagnostic-coverage.js` asks that, one `tests/wordings/`
-program per code, and fails a code no program provokes and no line of
-`tests/wordings/unreachable.txt` explains. In a merge conflict in
+adding its fragment to `src/diagnostics/codes.ts` with the number its plan
+reserves, or else the next free number in its band that no plan reserves (run
+with no flag, the script prints those). **A number is never moved, reused or
+handed out twice**: a retired message keeps its entry, and `--check` fails on a
+duplicate code or an entry that does not have the table's shape. It does not
+know whether a code is *reached* — `tests/diagnostic-coverage.js` asks that, one
+`tests/wordings/` program per code, and fails a code no program provokes and no
+line of `tests/wordings/unreachable.txt` explains. In a merge conflict in
 `src/diagnostics/codes.ts`, keep both sides' entries and renumber only the ones
 this branch added, past `main`'s highest in the band.
 

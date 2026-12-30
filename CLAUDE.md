@@ -38,15 +38,16 @@ a change to `src/` adds `node tests/run.js selfhost` (the performance ratchet
 is in it, not in `performance`) and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
 fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The gate is CI**: `ci-gate`
-is green on the current head, with each `test (…, shard N/9)` row's summary read
-for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). CI
-runs the sections, cases and link programs a changed file needs, on one to
-nine shards or none, and the step summary of `scope` says what each file
-selected. That leans to less: the Release PR's run holds the rest, and the
-`ci:full` label asks for everything. Run
-the whole `npm test` locally only when the change is to the suite itself
-(`tests/run.js`, `tests/pool.js`, the harness in `tests/suite/`) or CI cannot answer (a fork PR),
-and say so in the PR body.
+is green on the current head, with the summary of `quick` and of each
+`test (…, shard N/9)` row read for its skip count like a local run (`AGENTS.md` →
+"Trusting a test run"). CI runs a `quick` job, then the sections and cases a changed
+file needs and the link programs whose output or link inputs moved (one with no output
+key: if the PR changes `src/`, `std/` or `runtime/`, or a changed path selects it), on one
+to nine shards or none; the step summary of `scope` says what each changed file runs, and
+that of `moved` counts the programs without naming them. That leans to less: the Release PR's run holds the rest,
+and the `ci:full` label asks for everything. Run the whole `npm test` locally only when
+the change is to the suite itself (`tests/run.js`, `tests/pool.js`, the harness in
+`tests/suite/`) or CI cannot answer (a fork PR), and say so in the PR body.
 
 **`npm run lint` is not CI's lint job.** Before pushing, also run
 `npm run lint:dead` and `node docs/check-links.mjs` (the job's full list is in
@@ -166,8 +167,8 @@ before merging the PR:
 Two such changes can move one golden without a textual conflict. Every other PR
 merges on green, however far `main` has moved
 ([why](docs/wp10-ci.md#what-runs-when)). Use `npm run sync-main`: it merges,
-regenerates the goldens and stages them without committing. A sync can stale a
-fact the branch pins: after it, run
+regenerates the generated files that moved and stages them without committing. A
+sync can stale a fact the branch pins: after it, run
 `node scripts/gen-diagnostic-codes.mjs --check` (a code the branch adds may now
 be taken). Details: selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens).
 
@@ -183,7 +184,12 @@ lanes").
 the docs, `.claude/`, `CLAUDE.md` and source comments for the old location.
 A builtin whose answer changes greps its old answer across
 `docs/LANGUAGE.md`, `docs/guide/` and `runtime/nish.d.ts`. A security record
-whose counts change updates its row in `docs/security/README.md`.
+whose scope changes, or that opens or closes a finding, updates its row or the
+"Open findings" table in `docs/security/README.md`.
+
+**A change to which tests CI runs re-checks the evidence for the old rule.** Grep
+`docs/ci-by-output.md`, `docs/wp10-ci.md`, `CLAUDE.md` and `AGENTS.md` for each rule
+the PR changes, and redo any replay or count that assumed it, in the same PR.
 
 ## Spending tokens
 

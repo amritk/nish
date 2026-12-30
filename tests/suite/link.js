@@ -17,6 +17,7 @@ import { urlFuzzVerdict } from "../link/std_url/verdict.js"
 import { runFfiAbiChecks } from "../ffi-abi.js"
 import { runFfiBufferChecks } from "../ffi-buffer.js"
 import { checkGlob } from "../glob/check.js"
+import { runRustChecks } from "../rust/check.js"
 import { runFfiHandleChecks } from "../ffi-handle.js"
 import { runFfiStringChecks } from "../ffi-string.js"
 import { runFfiStructChecks } from "../ffi-struct.js"
@@ -2197,6 +2198,21 @@ export const classPrivateSections = () => {
       "src/features/handles/handles.ts": ["struct(parents[at - 2].children[0].text)", "struct(node.text)"],
       "src/features/json/typed.ts": ["struct(value.children[0].text)"],
       "src/features/parallel/parallel.ts": ["struct(decl.children[0].text)"],
+      // `RustFile.struct` finds no class: it answers what Rust calls a C tag. Its
+      // key is the tag, which `cStructName` makes of a class's own symbol, so two
+      // classes of one name have two.
+      "src/interop/rust.ts": [
+        "struct(cStructName(record.info.symbol))",
+        "structs.has(c)",
+        "structs.get(c, -1)",
+        "struct(bareTag(target))",
+        "struct(bareTag(c))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(info.symbol))",
+        "struct(c)",
+      ],
     }
     const structLookups = (text) => {
       const found = []
@@ -9558,6 +9574,17 @@ export const seek = (s: SEEK): SEEK => s;
       shown(r)
     )
   }
+}
+
+export const rustSections = async () => {
+  if (!picks("rust")) {
+    return
+  }
+  // --- WP99 S16: a Nish library from Rust, and a Rust one from Nish ---
+  if (!selects("rust")) {
+    return
+  }
+  await runRustChecks({ has, hasClang: HAS_CLANG, check, skip, shown, nishFile: NISH, root, buildDir })
 }
 
 export const stdJsonValueRangesSections = async () => {

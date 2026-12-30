@@ -11843,12 +11843,15 @@ export const pageCSections = () => {
   // What a page has not, refused by the name of the call the C reaches.
   const refusal = (define) =>
     page("refused.ll", `refused-${define}`, ["--link-source", at("refused.c"), "--link-define", define])
-  const reachesNone = refusal("NONE")
-  check(
-    "page-c: a call that nothing reaches refuses no page",
-    answer(() => instantiate(moduleOf(reachesNone)).run()) === 7,
-    shown(reachesNone.run)
-  )
+  for (const [define, what] of [
+    ["NONE", "a call that nothing reaches"],
+    // wasi-libc's own `close` asks for a host's directories once the page names `fopen`.
+    ["PRINTS", "an fopen that nothing reaches, beside a printf that is,"],
+  ]) {
+    const built = refusal(define)
+    const answered = answer(() => instantiate(moduleOf(built)).run())
+    check(`page-c: ${what} refuses no page`, answered === 7, `run() = ${answered}\n${shown(built.run)}`)
+  }
   const noDefinition = (name) =>
     `error: nothing in the page defines ${name}: the source that does belongs in the package's nish.link sources`
   for (const [define, message] of [

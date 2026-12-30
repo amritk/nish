@@ -122,6 +122,20 @@ separate caches, on one 4-core Intel Xeon at 2.30 GHz:
 
 That is 48% less CPU time. Each side ran once, so there is no noise band.
 
+The acceptance check of this change measured it again on 2026-12-29, with
+`/usr/bin/time -v` around the same command: `df5b21e7^` against `e1981641`, one
+run at a time on a 4-core machine with nothing else running (its CPU model was
+not noted), twice a side:
+
+| | `-O1` | `-O0` |
+| --- | --- | --- |
+| CPU time, user and system | 499 s, 506 s | 217 s, 183 s |
+| Checks passed | 68 of 68, twice | the same 68, twice |
+
+That is 57% and 64% less CPU time. The first measurement ran both sides beside
+each other on one machine, and this one did not, so compare within a table and
+not between the two.
+
 What `-O0` must not lose is a bug that `-O1` catches. One bug per program,
 planted in a scratch copy of `runtime/sqlite/nish-sqlite.c` with the program's
 own flags, failed it at both levels with the same exit code. The unchanged
@@ -152,7 +166,9 @@ everything else its result depends on. The comment at the head of the file lists
 the inputs. `scripts/output-moved.mjs` compares the two hashes in two checkouts
 and prints the programs that have to run.
 
-A program without a key always runs. On the tree of 28 December, 1,436 of the
+On a pull request that changes `src/`, `std/` or `runtime/`, every program without
+a key runs. On any other, one runs when a changed path selects it
+([the rule](wp10-ci.md#only-the-link-programs-that-moved)). On the tree of 28 December, 1,436 of the
 2,369 programs have one, which is 61%:
 
 | Programs | Count |
@@ -190,7 +206,8 @@ happened: the median `src/` merge moves 3.6%.
 
 Both replays below, and the timing above, were made with the earlier rule for
 relative paths, and before the flaky programs were taken out, when 1,472 programs
-had a key. The 36 that have lost theirs since then always run.
+had a key. The 36 that have lost theirs since then run
+on every pull request that changes `src/`, `std/` or `runtime/`.
 
 Thirty merges of December were replayed, in five runs of six in a row. For each,
 one program in four, chosen by its name, had its key made by that merge's own
@@ -267,8 +284,8 @@ programs. No input of the key was missing.
 | `net_proto_getsum` | 2 | It compared a date header with the clock. `cdc9db889` fixed that on 16 December |
 | `net_http1_server_f64` | 1 | It compares the clock with a deadline, which a stalled machine passes. This is read from the source: 3,060 runs here did not fail |
 
-The first, the second and the last are in `FLAKY`, so they have no key and always
-run. `net_http1_server` is there too, because it shares its checks with
+The first, the second and the last are in `FLAKY`, so they have no key and
+run on every pull request that changes `src/`, `std/` or `runtime/`. `net_http1_server` is there too, because it shares its checks with
 `net_http1_server_f64`. `net_proto_getsum` is not, since its fault is fixed.
 
 **One other job runs the link programs, and the replay did not read it.** "The
@@ -290,6 +307,28 @@ In the table below the commit is the one CI tested, and the version is the one i
 `package.json`. The four file counts are what it changed against its base. "No
 key" counts 10 pairs whose program got no key when it was compiled, and 32 that
 needed no compile to tell.
+
+**The 42 were counted as caught because a program without a key was said to run
+always, and that was not so.** The rule first merged ran one only when a changed
+path selected it. On 30 December each of the 42 was put to `scripts/ci-scope.mjs`
+again, by that rule and by today's, with the paths its commit changed. The
+programs and the scripts were those of 30 December, not the commit's own, and
+every program that failed was entered as having no key.
+
+| Rule | Of the 42, run | Not run |
+| --- | ---: | ---: |
+| first merged: a changed path selects the program | 30 | 12 |
+| today: a change to `src/`, `std/` or `runtime/` runs them all | 42 | 0 |
+
+The 12 were `break_gfx` in `c6a6e2b6`, `reject_with_record_routes` in `42830396`,
+`class_import_rename_unbound_type` in `a3329259` and `a431068e`,
+`caller_contract_value_std` in `a317ab44`, four in `72ee7ae1` (`net_relay`,
+`net_relay_f64`, `net_http1_parse_diff` and `std_compress`), two in `5382c2ee` and
+one in `0ac78fbb`. Of the 42, 40 are in commits that changed one of the three
+trees. The other two are `httparena_entry` in `76af6cbc` and `754b6264`, which
+changed that program's own directory. So the 337 above holds by today's rule, as
+long as the `moved` job gives its list: without one, the shards run what the
+changed paths select.
 
 | Commit | Version | `src/` | `std/` | `runtime/` | Other files | Failed | New `output` | New `link` | No key | Not listed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -467,3 +506,70 @@ less time than the same two one after the other.
 after the other, but shard 1's job is already over 20 minutes in most runs. The
 rounds and the reasons are in
 [wp10-ci.md](wp10-ci.md#two-shards-on-one-machine).
+
+## What CI cost in the first two hours after the output check
+
+Two hours cannot show a trend, and these do not test the plan's target of 2
+machine hours a merge. The section records what there was to see on the day the
+output check merged, and gives the command that answers the question a week later.
+
+The output check (o6, #4420) merged on 2026-12-29 at 18:11:47 UTC. This is the
+report from 18:11:50 to 19:58:37, 1 hour 47 minutes, beside the
+[baseline](#what-ci-cost-from-21-to-28-december-2026). It was read at 19:58:37, so the
+same command now counts the runs that were still going then in full:
+
+```sh
+node scripts/ci-cost.mjs --since 2026-12-29T18:11:50Z --until 2026-12-29T19:58:37Z
+```
+
+| Figure | Eight days before | 1 h 47 min after |
+| --- | ---: | ---: |
+| merged pull requests | 353 | 1 |
+| machine minutes of its own runs, median | 475 | 657 |
+| machine minutes of its own runs, mean | 692 | 657 |
+| all machine minutes, divided by merges | 769 | 558 |
+| runs of `ci.yml` a merge, mean | 3.8 | 4.0 |
+| runs of every workflow | 5867 | 18 |
+| runs of `ci.yml` on pull requests | 1251 | 4 |
+| their hours in failed runs | 21.2% | 33.2% |
+| their hours in cancelled runs | 15.5% | 0.0% |
+| most machines in use at once | 41 | 16 |
+| jobs cancelled before a machine took them | 3539 | 1 |
+| `test` shard queue, median | 87 s | 7 s |
+| `test` shard queue, p90 | 1670 s | 19 s |
+
+**No merge in the second column was tested by the new CI.** The one merge, #4415,
+ran all its CI before 18:11, so its 657 minutes are the old cost. Two of the
+four `ci.yml` runs were still going, and one failed run is the whole 33.2%. The
+short queues are those of two quiet hours, with 16 machines in use at most.
+
+What can be read is single runs. Machine minutes are the sum over a run's jobs:
+
+| Run | Result | Shards | Shard minutes | `moved` | All jobs | Start to end |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 52575093983, #4420 before it merged | passed | 9 | 178 | skipped | 215 | 43 min |
+| 52585400192, #4421 | one shard failed | 7 | 123 | 15 | 179 | 43 min |
+| 52589207587, #4422 | passed | 9 | 190 | skipped | 233 | 33 min |
+
+These are three different changes, so the rows are not a before and an after.
+Two things in them are worth watching over the week:
+
+- **`moved` chose few programs.** In both runs of #4421 it compared 2,387 link
+  programs with the base commit's and left 47 for the shards. It skipped 1,399
+  because their output and link inputs were the base's, and 941 because
+  they have no key and no changed path selects them.
+- **`moved` is not free.** It took 15 minutes in the first of those runs and 21
+  in the second, and the shards wait for it.
+
+Seven whole days from 30 December are the first fair comparison. Run this on or
+after 6 January 2027:
+
+```sh
+node scripts/ci-cost.mjs --since 2026-12-30 --until 2027-01-06 --record ci-after.jsonl
+```
+
+Like the baseline it can need more requests than GitHub allows in an hour. If it
+exits 1, run it again an hour later and it goes on from the file. The plan's own
+pull requests opened on 29 December, which is in neither period. One that
+merges after midnight UTC counts in the second, and the figures for each merge then
+take in all its runs, those of 29 December too.
