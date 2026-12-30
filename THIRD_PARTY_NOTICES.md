@@ -1078,6 +1078,24 @@ against, so a modified copy is caught.
 `rfcs/rfc6570.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6570.txt>, notices intact.
 
+`rfcs/rfc9557.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9557.txt>, notices intact.
+
+`rfcs/rfc1123.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc1123.txt>, notices intact.
+
+`rfcs/rfc2673.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2673.txt>, notices intact.
+
+`rfcs/rfc4291.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc4291.txt>, notices intact.
+
+`rfcs/rfc5321.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5321.txt>, notices intact.
+
+`rfcs/rfc5322.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5322.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1110,6 +1128,12 @@ against, so a modified copy is caught.
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
+| 9557 | Date and Time on the Internet: Timestamps with Additional Information | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 1123 | Requirements for Internet Hosts -- Application and Support | IETF | none printed; published in 1989, before the IETF Trust |
+| 2673 | Binary Labels in the Domain Name System | IETF | © The Internet Society (1999) |
+| 4291 | IP Version 6 Addressing Architecture | IETF | © The Internet Society (2006) |
+| 5321 | Simple Mail Transfer Protocol | IETF | © The IETF Trust (2008) |
+| 5322 | Internet Message Format | IETF | © The IETF Trust (2008) |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1167,6 +1191,15 @@ possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
 before the IETF Trust's Legal Provisions and carry The Internet Society's
 notice, so their excerpts rely on §3.c.iii alone.
 
+Portions of the rfc9557-temporal contract, spec and test are likewise derived
+from IETF RFC 9557; please reproduce this note if possible.
+
+Portions of the json-format contracts, specs and tests of host names, addresses
+and email are likewise derived from IETF RFC 1123, 2673, 4291, 5321 and 5322;
+please reproduce this note if possible. All five were published before the IETF
+Trust's Legal Provisions, RFC 1123 with no copyright notice, so their excerpts
+rely on §3.c.iii alone.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1191,6 +1224,24 @@ RFC 4122 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.6570.xml` is the same: the `<reference>` element for
 RFC 6570 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.9557.xml` is the same: the `<reference>` element for
+RFC 9557 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.1123.xml` is the same: the `<reference>` element for
+RFC 1123 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2673.xml` is the same: the `<reference>` element for
+RFC 2673 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.4291.xml` is the same: the `<reference>` element for
+RFC 4291 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5321.xml` is the same: the `<reference>` element for
+RFC 5321 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5322.xml` is the same: the `<reference>` element for
+RFC 5322 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

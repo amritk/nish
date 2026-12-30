@@ -1,0 +1,73 @@
+{
+  "name": "box3d-page",
+  "private": true,
+  "nish": {
+    "link": {
+      "sources": [
+        "build/box3d/src/aabb.c",
+        "build/box3d/src/arena_allocator.c",
+        "build/box3d/src/bitset.c",
+        "build/box3d/src/block_allocator.c",
+        "build/box3d/src/body.c",
+        "build/box3d/src/broad_phase.c",
+        "build/box3d/src/capsule.c",
+        "build/box3d/src/compound.c",
+        "build/box3d/src/constraint_graph.c",
+        "build/box3d/src/contact.c",
+        "build/box3d/src/contact_solver.c",
+        "build/box3d/src/convex_manifold.c",
+        "build/box3d/src/core.c",
+        "build/box3d/src/distance.c",
+        "build/box3d/src/distance_joint.c",
+        "build/box3d/src/dynamic_tree.c",
+        "build/box3d/src/height_field.c",
+        "build/box3d/src/hull.c",
+        "build/box3d/src/id_pool.c",
+        "build/box3d/src/island.c",
+        "build/box3d/src/joint.c",
+        "build/box3d/src/manifold.c",
+        "build/box3d/src/math_functions.c",
+        "build/box3d/src/mesh.c",
+        "build/box3d/src/mesh_contact.c",
+        "build/box3d/src/motion_lock_joint.c",
+        "build/box3d/src/motor_joint.c",
+        "build/box3d/src/mover.c",
+        "build/box3d/src/mover_joint.c",
+        "build/box3d/src/name_cache.c",
+        "build/box3d/src/parallel_for.c",
+        "build/box3d/src/parallel_joint.c",
+        "build/box3d/src/physics_world.c",
+        "build/box3d/src/pogo_joint.c",
+        "build/box3d/src/prismatic_joint.c",
+        "build/box3d/src/recording.c",
+        "build/box3d/src/replay.c",
+        "build/box3d/src/revolute_joint.c",
+        "build/box3d/src/scheduler.c",
+        "build/box3d/src/sensor.c",
+        "build/box3d/src/shape.c",
+        "build/box3d/src/simd.c",
+        "build/box3d/src/solver.c",
+        "build/box3d/src/solver_set.c",
+        "build/box3d/src/sphere.c",
+        "build/box3d/src/spherical_joint.c",
+        "build/box3d/src/table.c",
+        "build/box3d/src/timer.c",
+        "build/box3d/src/tire_joint.c",
+        "build/box3d/src/triangle_manifold.c",
+        "build/box3d/src/types.c",
+        "build/box3d/src/weld_joint.c",
+        "build/box3d/src/wheel_joint.c",
+        "build/box3d/src/wide4.c",
+        "build/box3d/src/wide8.c",
+        "build/box3d/src/world_snapshot.c"
+      ],
+      "includeDirs": [
+        "build/box3d/include"
+      ],
+      "defines": [
+        "BOX3D_DISABLE_SIMD",
+        "NDEBUG"
+      ]
+    }
+  }
+}
