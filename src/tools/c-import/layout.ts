@@ -164,7 +164,7 @@ const readLayoutBlock = (lines: string[], from: i32): RecordLayout | null => {
       blanks++
     }
     const indent = blanks >> 1
-    const node = layoutNode(place, text.substring(blanks))
+    const node = layoutNode(place, text.slice(blanks))
     if (node === null || indent > open.length) {
       return null
     }
