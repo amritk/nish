@@ -13,6 +13,15 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
+/**
+ * Whether `scripts/section-reads.mjs` records this run. In a run that says it is in CI, as the
+ * suite's own nested ones do, the variable counts only under a tracer, so it cannot turn the check off there.
+ */
+export const isRecording = (env = process.env) =>
+  env.SECTION_READS_RECORDING !== undefined &&
+  (env.GITHUB_ACTIONS !== "true" ||
+    (process.platform === "linux" && !/^TracerPid:\s*0$/m.test(fs.readFileSync("/proc/self/status", "utf8"))))
+
 /** Every file and directory under `dir`, itself included, as a path from `root`. */
 const walk = (root, dir) => [
   dir,

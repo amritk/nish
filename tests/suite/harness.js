@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { keepsAccessTimes, perSection, readsUnder, uncovered } from "./std-reads.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, uncovered } from "./std-reads.js"
 import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
@@ -450,15 +450,26 @@ const checkStdReads = () => {
     fs.writeFileSync(process.env.STD_READS_OUT, `${JSON.stringify(lines, null, 2)}\n`)
   }
   const { sections } = JSON.parse(fs.readFileSync(path.join(root, "tests", "section-reads.json"), "utf8"))
+  // The sections whose row is taken for empty, for the case that shows the check is wired up
+  // (tests/suite/suite-budget.js): it can only make a run stricter.
+  for (const key of (process.env.STD_READS_UNLISTED ?? "").split(",").filter((k) => k in sections)) {
+    sections[key] = {}
+  }
   // Loaded here and not imported: scripts/ci-scope.mjs runs the whole suite for a file this one imports.
   const { stdCover } = createRequire(import.meta.url)("../../scripts/ci-scope.mjs")
+  // Outside CI something else may read std/ meanwhile: an editor, or `git status`, which reads every
+  // file whose access time was just set. So the gap is only said there, and it is CI that fails on it.
+  const report =
+    process.env.GITHUB_ACTIONS === "true"
+      ? fail
+      : (name, detail) => console.log(`NOTE  ${name}\n      ${detail}`)
   for (const { key, missing } of uncovered(reads, sections, stdCover(root))) {
-    fail(
+    report(
       `section reads: ${key} read ${missing.join(", ")}, which its row in tests/section-reads.json does not cover`,
       "A change to such a file would not start the section. Add it to the row: in BY_HAND of " +
         "scripts/section-reads.mjs when the row says `traced: false`, and then, as for any other, " +
-        `\`node scripts/section-reads.mjs ${key}\`. If something else on this machine reads std/ ` +
-        "meanwhile, such as an editor, run the section again without it."
+        `\`node scripts/section-reads.mjs ${key}\`. CI fails on this. On your own machine an editor ` +
+        "or a git command may have read the files instead: run the section again without it."
     )
   }
 }
@@ -2576,7 +2587,7 @@ export const runFixtureUnderNode = (entry, encoding) =>
 
 watch = stopwatch(() => performance.now() / 1000)
 // A run scripts/section-reads.mjs records gives a row, and is not held to the one it replaces.
-if (process.env.SECTION_READS_RECORDING !== undefined && process.env.GITHUB_ACTIONS !== "true") {
+if (isRecording()) {
   stdReads = null
 } else if (keepsAccessTimes(buildDir)) {
   stdReads = perSection(readsUnder(root, "std"))

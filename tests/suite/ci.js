@@ -53,7 +53,7 @@ import {
 import { readGroups, SHARE_MIN } from "../link-groups.js"
 import { leftToShare } from "./link.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
-import { keepsAccessTimes, perSection, readsUnder } from "./std-reads.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder } from "./std-reads.js"
 
 /** The needs a run of the whole suite has on one of its shards. */
 const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
@@ -4127,6 +4127,14 @@ console.log(said.join("; "))`,
       skip("section-reads: the watch over std/: this machine keeps no access times")
     }
     fs.rmSync(libDir, { recursive: true, force: true })
+    const recording = { SECTION_READS_RECORDING: "1" }
+    check(
+      "only the recorder turns the watch over std/ off, and a run in CI that nothing traces keeps it",
+      !isRecording({}) &&
+        isRecording(recording) &&
+        // Under the recorder's own strace this is a traced run.
+        (isRecording() || !isRecording({ ...recording, GITHUB_ACTIONS: "true" }))
+    )
 
     // The command, over a checkout of its own whose suite is a stub, with a
     // `strace` that has the stub write the trace.

@@ -571,7 +571,8 @@ name only the modules its programs import.
 Every run holds those rows to what it does. When a section starts, the suite sets
 the access time of each file under `std/` to 1980, and when it ends, a file with a
 later one was read (`tests/suite/std-reads.js`). A file read and not covered by the
-row fails the run, with the section, the file and what to add. A section starts to
+row fails a run in CI, with the section, the file and what to add; elsewhere it is a
+`NOTE`, since an editor or a `git status` may have read it instead. A section starts to
 reach another module only when a file it already reads changes, and that change
 starts the section, so the gap is red in the pull request that makes it. On a CI
 machine whose disk keeps no access times the run fails too, rather than check
@@ -579,21 +580,25 @@ nothing.
 
 The check sees one direction: a row that names too much is not reported. It also
 misses what a section compiles from a copy of `std/`, so a section that makes one
-keeps `std/**`.
+keeps `std/**`; so does one that reads or compiles every module. It is off while
+`scripts/section-reads.mjs` records a row and, outside CI, on a disk that keeps no
+access times.
 
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
 runs it, to print where the document is. Of the 129 rows that named it as a read,
-five do read it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
-looks for a sentence in it, `gfx` and `wasmPages` pack it, and `cliChecks` looks
-whether it is there. The other 124 list it under `resolves`, so an edit to it starts
+five did read it: `releaseChecks` compiles its examples and packs it, `unsafeGetSet`
+looks for a sentence in it, `gfx` and `wasmPages` packed it, and `cliChecks` looks
+whether it is there. Those two packs are now `releaseChecks`' own, so `wasmPages` has
+let it go; the row of `gfx`, kept by hand, still names it. The other 124 list it
+under `resolves`, so an edit to it starts
 one shard, not six (#4469).
 
 These rows were sorted without recording them again. A kernel watch for opens of the
 file, over a run of every section, found the first four; the checks that machine had
 to skip (Windows, graphics, the playground pipeline) were read instead. The watch does
 not see a `stat` or an `access`, so the fifth was found by reading the code that names
-the file. `node tests/run.js ci-scope` pins the five, and the code files that name the
+the file. `node tests/run.js ci-scope` pins the four left, and the code files that name the
 document. It does not see a new section that packs the whole repository with `npm
 pack` and never names the file: whoever adds one records its row.
 
