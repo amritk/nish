@@ -59,7 +59,8 @@ of the base shows on the same run.
    - x25519 op/s natively at least 1.4x the base at the minimum, beyond the
      band, in two runs.
    - wasm32 x25519 not slower outside its band.
-3. **S3 Poly1305 on 64-bit limbs.**
+3. **S3 Poly1305 on 64-bit limbs.** Built; see
+   [below](#s3-poly1305-on-64-bit-limbs).
    - ChaCha20-Poly1305 seal at 16 KiB and 1 MiB natively at least 10% faster
      than the base at the minimum, beyond the band, in two runs.
    - wasm32 not slower outside its band.
@@ -140,6 +141,55 @@ build/nish bench/crypto/curves/main.ts -o curvesw/ --link curves.wasm --profile 
 taskset -c 2 ./curves.app x25519 32 4000                      # then x25519-base
 node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
 ```
+
+## S3: Poly1305 on 64-bit limbs
+
+`std/crypto/chacha20poly1305.ts` keeps its five 26-bit limbs and gains a second
+representation, chosen by `mulHighIsNative()`: the accumulator is two whole
+64-bit words and the few bits above 2^128, and `r` is two words. x86-64 and
+AArch64 carry that one; wasm32 and Node keep the 26-bit limbs. A block is four
+wide products and two narrow ones instead of twenty-five narrow ones.
+
+The clamp clears the bottom two bits of the high word of `r`, so `r1 * 5 / 4`
+is exact, and what `r1` would put at 2^128 comes back in through it during the
+multiply. The bits left from 2^130 up come back times five afterwards. The
+words are full, so a sum can lose a carry. Each one is found by comparing the
+sum with what was just added, as a 0 or 1 that is added to the next word, never
+as a branch: `tests/cases/ct_asm_chacha20poly1305` holds the block and the
+finish to that in the disassembly for both targets.
+
+Two radixes were written. 44-bit limbs keep the carries out of the way, as S2's
+51-bit limbs do, but take nine wide products a block. They were 1.02x to 1.03x
+the base at the minimum on the two sizes the bar names, so they missed it and
+were deleted.
+
+The two sizes the bar names, sealing, against the base (`b7bcd356`), with a
+byte-identical copy of it beside: 12 interleaved rounds a run on an Intel(R)
+Xeon(R) Processor @ 2.10GHz, pinned with `taskset -c 2`. A ratio above 1 is
+faster, and each is of medians, then of minimums. Every size, both directions, the wasm32 rows, the
+spreads and the commands are in
+[docs/BENCHMARKS.md](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3).
+
+| Run | Native seal | Copy | S3 | 44-bit limbs, not kept |
+| --- | --- | ---: | ---: | ---: |
+| 1 | 16 KiB | 1.013x, 1.000x | 1.150x, 1.160x | 1.025x, 1.026x |
+| 1 | 1 MiB | 0.999x, 0.990x | 1.141x, 1.147x | 1.011x, 1.029x |
+| 2 | 16 KiB | 0.984x, 0.981x | 1.142x, 1.122x | 1.013x, 1.017x |
+| 2 | 1 MiB | 0.994x, 0.999x | 1.147x, 1.142x | 1.014x, 1.021x |
+
+Every bar holds. The smallest native ratio is 1.122x at the minimum, over a bar
+of 1.1x and a copy that moved by at most 1.9%. On wasm32 the medians are 0.980x
+to 1.043x, against 0.983x to 1.014x for the copy, and the minimums 0.977x to
+1.041x, against 0.978x to 1.045x. The 0.980x, `open` at 1 MiB, is just outside
+the copy's range; two runs of 90 rounds at that size read 1.000x and 1.002x. A
+longer run of the 64-byte messages, where a slower call would show first, reads
+0.991x to 1.001x at the median, against 0.980x to 1.010x for the copy. The RFC
+8439 vectors and the AEAD tests also pass under Node, in both number modes, from
+the TypeScript that `--emit-ts` writes. That was run by hand; no check repeats
+it. A seal
+caller is no larger on either target. The wasm32 module is not the same bytes: a
+message part of one block now calls the block function directly, not a loop over
+blocks.
 
 ## S4: one cross product left unmasked
 

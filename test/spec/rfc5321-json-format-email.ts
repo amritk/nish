@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: cd4cc930bfe9b2f0eedfde3920fe40f8db88b4434daa0770fd5ab58100ee3cae
+// vector-contract-sha256: 790921609c16d5117d146e9b6f035c5a9353f1d70dc42b1b4c57cd81deb95561
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
@@ -1518,6 +1518,22 @@ const clause_MH_H_DIGIT_LABEL = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-LAB
  *   Domain = sub-domain *("." sub-domain)
  */
 const clause_MH_H_DIGIT_LAST = (t: Suite): boolean => t.eqBool("[MH-H-DIGIT-LAST] a label that ends with a digit (R-DOMAIN)", isEmail("joe@example9"), true);
+
+/**
+ * a domain in the dotted-decimal form, which isHostname refuses
+ *
+ * R-DOMAIN — RFC 5321 §4.1.2, DEFINITION:
+ *   Domain = sub-domain *("." sub-domain)
+ */
+const clause_MH_H_QUAD = (t: Suite): boolean => t.eqBool("[MH-H-QUAD] a domain in the dotted-decimal form, which isHostname refuses (R-DOMAIN)", isEmail("joe@1.2.3.4"), true);
+
+/**
+ * a last label that is all digits, which isHostname refuses
+ *
+ * R-DOMAIN — RFC 5321 §4.1.2, DEFINITION:
+ *   Domain = sub-domain *("." sub-domain)
+ */
+const clause_MH_H_LAST_DIGIT = (t: Suite): boolean => t.eqBool("[MH-H-LAST-DIGIT] a last label that is all digits, which isHostname refuses (R-DOMAIN)", isEmail("joe@a.1"), true);
 
 /**
  * hyphens inside labels
@@ -3488,6 +3504,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_MH_H_DIGIT_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_DIGIT_LABEL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_DIGIT_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_QUAD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MH_H_LAST_DIGIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHENS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MH_H_HYPHENS_LATER(t) ? "1" : "0"}`;

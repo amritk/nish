@@ -14,6 +14,12 @@ const HEADER = "| Id | Severity | Where | Disposition |\n| --- | --- | --- | ---
 const table = (rows, header = HEADER) =>
   `${header}${rows.map(([id, severity, disposition]) => `| ${id} | ${severity} | \`a \\| b\` | ${disposition} |\n`).join("")}`
 
+/** An index whose "Open findings" are `rows`, each `[id, severity]`. */
+const index = (rows) =>
+  `# Records\n\n## Open findings\n\n| Id | Severity | Where |\n| --- | --- | --- |\n${rows
+    .map(([id, severity]) => `| ${id} | ${severity} | r.md |\n`)
+    .join("")}\n## After\n\n| Z-1 | Low | not in the section |\n`
+
 export const securityCountsSections = () => {
   if (dealtHere("securityCounts")) {
     const script = path.join(root, "scripts", "security-counts.mjs")
@@ -28,7 +34,7 @@ export const securityCountsSections = () => {
       const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-counts-"))
       const dir = path.join(tree, "docs", "security")
       fs.mkdirSync(dir, { recursive: true })
-      for (const [name, text] of Object.entries(records)) {
+      for (const [name, text] of Object.entries({ "README.md": index([]), ...records })) {
         fs.writeFileSync(path.join(dir, name), text)
       }
       const ran = spawnSync("node", [script, "--root", tree, ...flags], { encoding: "utf8" })
@@ -42,7 +48,13 @@ export const securityCountsSections = () => {
     // The index is not a record, `B-1` is one finding in two tables, and the
     // other rows are what the count leaves out: seven states and three severities.
     const good = {
-      "README.md": table([["R-1", "High", "Open."]]),
+      "README.md": `${table([["R-1", "High", "Open."]])}\n${index([
+        ["A-4", "High"],
+        ["A-16", "Medium"],
+        ["A-5", "Low"],
+        ["B-2", "Low"],
+        ["B-3", "Low"],
+      ])}`,
       "a.md": table([
         ["A-1", "Critical", "**Fixed** (#1)."],
         ["A-2", "Medium (denial of service)", "Closed: gone."],
@@ -143,6 +155,30 @@ export const securityCountsSections = () => {
         "- **Low: a title.** Still open.\n",
         "r.md:1: a finding with a severity and no id",
       ],
+      ...[
+        ["a `*` item", "* X-1 (Low): a title"],
+        ["a `+` item", "+ X-1 (Low): a title"],
+        ["a `1)` item", "1) X-1 (Low): a title"],
+        ["a task", "- [ ] X-1 (Low): a title"],
+        ["a quoted item", "> - X-1 (Low): a title"],
+        ["a bold heading", "### **X-1** (Low): a title"],
+        ["an item whose id is code", "- `X-1` (Low): a title"],
+        ["an item with a dash before the severity", "- X-1 — Low: a title"],
+        ["an item with a colon before the severity", "- **X-1:** Low. A title"],
+        ["an item with no mark before the severity", "- X-1 Low: a title"],
+      ].map(([shape, written]) => [
+        `a finding written as ${shape} with no row`,
+        `${written}\n`,
+        "r.md:1: X-1 is a finding with no row",
+      ]),
+      ...[
+        ["a severity, a note and no id", "- Medium (denial of service): a title"],
+        ["a severity, a dash and no id", "- **Low** — a title"],
+      ].map(([shape, written]) => [
+        `a bullet with ${shape}`,
+        `${written}\n`,
+        "r.md:1: a finding with a severity and no id",
+      ]),
       [
         "a findings table whose first heading is not `Id`",
         table([["X-1", "Low", "Open."]], HEADER.replace("Id", "Finding")),
@@ -155,6 +191,49 @@ export const securityCountsSections = () => {
       ],
     ]) {
       const refused = run({ "r.md": text }, "--check")
+      check(
+        `security-counts: --check refuses ${what}`,
+        refused.status === 1 && refused.stderr.includes(problem),
+        refused.stdout + refused.stderr
+      )
+    }
+
+    // The index and the records are held to each other, by id and severity.
+    const open = (id, severity) => table([[id, severity, "Open."]])
+    for (const [what, records, problem] of [
+      [
+        "an open finding the index has no row for",
+        { "r.md": open("X-1", "Low") },
+        "docs/security/r.md: X-1 (Low) is open in 1 record(s) and has 0 row(s)",
+      ],
+      [
+        "an index row for a finding that is fixed",
+        { "README.md": index([["X-1", "Low"]]), "r.md": table([["X-1", "Low", "Fixed."]]) },
+        "README.md:7: X-1 (Low) has 1 row(s)",
+      ],
+      [
+        "an index row with another severity",
+        { "README.md": index([["X-1", "High"]]), "r.md": open("X-1", "Low") },
+        "README.md:7: X-1 (High) has 1 row(s)",
+      ],
+      [
+        "a second index row for one finding",
+        {
+          "README.md": index([
+            ["X-1", "Low"],
+            ["X-1", "Low"],
+          ]),
+          "r.md": open("X-1", "Low"),
+        },
+        "README.md:8: X-1 (Low) has 2 row(s)",
+      ],
+      [
+        "one index row for an id two records have open",
+        { "README.md": index([["X-1", "Low"]]), "q.md": open("X-1", "Low"), "r.md": open("X-1", "Low") },
+        "docs/security/q.md, r.md: X-1 (Low) is open in 2 record(s) and has 1 row(s)",
+      ],
+    ]) {
+      const refused = run(records, "--check")
       check(
         `security-counts: --check refuses ${what}`,
         refused.status === 1 && refused.stderr.includes(problem),

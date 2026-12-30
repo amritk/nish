@@ -1097,6 +1097,12 @@ against, so a modified copy is caught.
 `rfcs/rfc5322.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc5322.txt>, notices intact.
 
+`rfcs/rfc2104.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2104.txt>, notices intact.
+
+`rfcs/rfc8018.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8018.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1135,6 +1141,8 @@ against, so a modified copy is caught.
 | 4291 | IP Version 6 Addressing Architecture | IETF | © The Internet Society (2006) |
 | 5321 | Simple Mail Transfer Protocol | IETF | © The IETF Trust (2008) |
 | 5322 | Internet Message Format | IETF | © The IETF Trust (2008) |
+| 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
+| 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1243,6 +1251,12 @@ RFC 5321 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.5322.xml` is the same: the `<reference>` element for
 RFC 5322 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2104.xml` is the same: the `<reference>` element for
+RFC 2104 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8018.xml` is the same: the `<reference>` element for
+RFC 8018 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

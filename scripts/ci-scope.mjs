@@ -68,6 +68,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { TAKEN_BACK } from "../tests/suite-budget.js"
 import { EXACT_FLAGS, linkCost, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
 import { listsDirectory, readsFile } from "./section-reads.mjs"
 
@@ -596,6 +597,32 @@ export const DOCUMENTS = ["**/*.md", "docs/**/*.txt", ".claude/plans/**", "docs/
  * document alone can skip.
  */
 export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/reference/**"]
+
+/**
+ * The documents a section opens without reading them: it copies or lists the
+ * whole directory the document is in, and looks at the code there alone. Each
+ * is given with every section whose row has that directory's glob:
+ *
+ * - `bench`, `cliChecks` and `stdPanics` copy `src/`, for a script that reads
+ *   the `.ts` files of the copy;
+ * - `classPrivate` lists `src/` at every depth, which looks at each entry, and
+ *   opens the `.ts` files;
+ * - `runtimeChecks` compiles `src/` and reads some of its modules; its row is by
+ *   hand, and names the directory whole.
+ *
+ * It holds for these sections and for that glob alone ({@link documentReaders}).
+ * A row that names the document, or one more row with the glob, makes it a
+ * document that is read, and a change to it then runs the whole suite;
+ * `node tests/run.js ci-scope` fails on either, and on code that names it. It
+ * cannot see one of these five start to open the document through its own copy
+ * or listing: whoever widens one past the `.ts` files takes it off the list.
+ */
+export const COPIED = {
+  "src/README.md": {
+    glob: "src/**",
+    sections: ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"],
+  },
+}
 
 /**
  * Files kept to be compared with: other implementations' sources, the text of
@@ -1171,9 +1198,18 @@ const SCANNERS = ["arrowCorpus", "ciScope", "licences", "workflowPermissions"]
 const COMPILER_SOURCE = "src/**/*.ts"
 const RUNTIME_SOURCE = ["runtime/**/*.c", "runtime/**/*.h"]
 
+/** `row` less the glob by which the section `key` only copies or lists the document `file` ({@link COPIED}). */
+const lessCopy = (key, row, file) => {
+  const copied = COPIED[file]
+  return copied?.sections.includes(key)
+    ? { ...row, files: row.files?.filter((glob) => glob !== copied.glob) }
+    : row
+}
+
 /**
  * The sections whose row says they open a document. A row nobody traced, and
- * the one that names everything, are too wide to say so.
+ * the one that names everything, are too wide to say so; one that has it in a
+ * copy of its directory ({@link COPIED}) does not read it.
  *
  * @param {string} file the document
  * @param {ReturnType<typeof readTree>} tree the checkout
@@ -1184,7 +1220,7 @@ export const documentReaders = (file, tree) =>
     ? ["startup"]
     : tree.sections.filter((key) => {
         const row = tree.rows[key]
-        return row.traced !== false && row.everything !== true && readsFile(row, file)
+        return row.traced !== false && row.everything !== true && readsFile(lessCopy(key, row, file), file)
       })
 
 /** Whether a file is a document no section opens; one inside a program is that program's. */
@@ -1412,6 +1448,7 @@ const KEY_JUDGES = [
   "tests/link-results.js",
   "tests/output-key.js",
   "tests/suite/harness.js",
+  "tests/suite/link-groups.js",
 ]
 
 /** What every link program is built with: a change here runs each one with no output key. */
@@ -1855,14 +1892,17 @@ export const decide = (change) => {
     runner: false,
     compare: comparesLinks(paths, suite),
     sample: paths.includes(LINK_AREA),
-    unkeyed: paths.some((p) => matches(p, BUILT_WITH)),
+    unkeyed: compiledFrom(paths, BUILT_WITH),
   }
 }
 
 /** Whether the `moved` job compares the link programs with the base's for a change to `paths`. */
 const comparesLinks = (paths, suite) =>
   !paths.some((p) => matches(p, KEY_JUDGES)) &&
-  (suite.everything !== null || suite.links.length > 0 || paths.some((p) => matches(p, LINK_SOURCES)))
+  (suite.everything !== null || suite.links.length > 0 || compiledFrom(paths, LINK_SOURCES))
+
+/** Whether one of `paths` is in `globs`, less the documents there that nothing compiles or reads ({@link COPIED}). */
+const compiledFrom = (paths, globs) => paths.some((p) => matches(p, globs) && !Object.hasOwn(COPIED, p))
 
 /** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
 const COMPILER_FREE = [".claude/**", "docs/**", "*.md", "examples/**", "bench/**", "std/**", "tests/**"]
@@ -2027,6 +2067,14 @@ const fetchLabels = async (repo, pr, token) => {
 /** The lanes whose jobs take their matrix from the `seeds` job, which runs only for them. */
 const SEED_LANES = ["bootstrap", "nish_cmp", "elision"]
 
+/** The jobs that find the link programs that moved, which run or are skipped together. */
+const COMPARING = ["link-keys", "moved"]
+
+/** What the gate says when the shards did not start for want of the list `moved` makes. */
+export const NOT_COMPARED =
+  "it left no list: the comparison of the link programs with the base commit did not finish, so which of them this change needs is unknown and no test shard started: " +
+  "re-run the failed jobs, or add the ci:full label and re-run all jobs to run every link program without it"
+
 /**
  * The jobs the `scope` job turned off, read back from what it wrote. Each
  * matches the `if:` of that job in ci.yml. Only an explicit "off" counts, so
@@ -2042,7 +2090,7 @@ export const unselected = (outputs) => {
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
     ...(outputs?.quick === "[]" ? ["quick"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
-    ...(off("compare") ? ["moved"] : []),
+    ...(off("compare") ? COMPARING : []),
     ...(off("examples") ? ["examples"] : []),
     ...(off("runner") ? ["runner"] : []),
   ]
@@ -2072,6 +2120,8 @@ export const gate = (needs, expectSkip) => {
     const result = v?.result ?? "no result"
     if (off.has(job) && result !== "skipped") {
       bad.push(`${job}: ${result}, but this run did not select it`)
+    } else if (job === "moved" && !off.has(job) && (result !== "success" || !v.outputs?.shards)) {
+      bad.push(`${job}: ${result}, and ${NOT_COMPARED}`)
     } else if (!off.has(job) && result !== "success") {
       bad.push(`${job}: ${result}${result === "skipped" ? ", but this run selected it" : ""}`)
     }
@@ -2230,9 +2280,8 @@ export const needsOf = (sections) =>
 const CASE_COST = 0.06
 const FOCUS_COST = 150
 
-/** Seconds a check takes back when the job it is handed to does not run (`delegateFlags`). */
-const TAKEN_BACK = { sanitizers: "fuzz", selfHosting: "bootstrap" }
-const TAKEN_BACK_COST = 150
+/** The lane whose job a section hands its dearest check to: with it off, a shard takes the check back (`delegateFlags`). */
+const HANDED_TO = { sanitizers: "fuzz", selfHosting: "bootstrap" }
 
 /**
  * What a shard's items cost, by `tests/shard-costs.json`, and what a shard of
@@ -2242,7 +2291,7 @@ const TAKEN_BACK_COST = 150
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  */
-const costsOf = (tree, lanes) => {
+export const costsOf = (tree, lanes) => {
   const { link, shardOne, ...sections } = tree.costs
   const sum = (values) => values.reduce((a, b) => a + b, 0)
   const unpriced = tree.sections.filter((key) => sections[key] === undefined)
@@ -2250,7 +2299,7 @@ const costsOf = (tree, lanes) => {
     ofLinks: (names) => sum(names.map((name) => linkCost(link[name], tree.refused.has(name)))),
     ofSection: (key) =>
       (sections[key] ?? shardOne / unpriced.length) +
-      (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0),
+      (lanes[HANDED_TO[key]] === false ? TAKEN_BACK[key].seconds : 0),
     ofCases: (names) => CASE_COST * names.length,
     capacity: (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS,
   }
@@ -2558,8 +2607,8 @@ const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
 /**
  * `suite` with one link program more when no shard would run and the `moved`
  * job may add the ones with no key: a matrix it adds shards to must not start
- * out empty. That job's list replaces the program, so it runs only when there
- * is no list or it is on it.
+ * out empty. That job's list replaces the program, so it runs only when it
+ * is on it.
  */
 const withStandIn = ({ suite, compare, unkeyed }, lanes) =>
   compare && unkeyed && planTests(suite, lanes, checkout, compare).shards.length === 0

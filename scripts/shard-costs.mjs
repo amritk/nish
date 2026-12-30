@@ -29,7 +29,11 @@
  * - a link program is the gap from the last line of the program printed before
  *   it to its own last line. The pool reports programs in order, so a program
  *   that finished behind a slower one reads near 0; `linkFloor` in
- *   `tests/run.js` is what keeps that from dealing it as free.
+ *   `tests/run.js` is what keeps that from dealing it as free. The suite's
+ *   time budget reads the same row and times the program itself, so a refit
+ *   can undo a row raised for the budget: one over `OVER / (TIMES - 1)`
+ *   seconds that it brings to less than half is named on stderr, with what it
+ *   was.
  * - a section is found in the one shard that ran it (every other shard's log
  *   delegates it by name) by the name of a check it prints (`RECOGNIZERS`). A
  *   section before the link programs is the gap from the line before its first
@@ -103,7 +107,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { rowsTotal } from "../tests/suite-budget.js"
+import { OVER, rowsTotal, TIMES } from "../tests/suite-budget.js"
 import { suiteSource } from "../tests/suite-source.js"
 import { sectionKeys } from "../tests/suite/sections.js"
 
@@ -810,6 +814,14 @@ for (const name of [...programs].sort()) {
   )
   if (row !== undefined && (!write || fs.existsSync(path.join(root, "tests", "link", name)))) {
     table.link[name] = row
+    // A smaller row than this leaves the budget's limit at `OVER` seconds past it, whatever it is.
+    const was = committed.link[name]
+    if (was > OVER / (TIMES - 1) && row < was / 2) {
+      console.error(
+        `link/${name}: ${was} s was its row and ${row} s is its gap in these logs, which is not its own time. ` +
+          "Put the old row back if it was set for the suite's time budget."
+      )
+    }
   }
 }
 addSections(keysOf(true))
