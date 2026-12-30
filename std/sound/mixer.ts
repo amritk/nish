@@ -1400,8 +1400,10 @@ export class SoundWorld {
    * `Room.None`, which has no tail and no echoes and next to no cost. In any
    * other, each voice with a place is heard in the one reverb as well, more of
    * it the further away it is, and up to eight give an echo off the ground and
-   * off each wall that `setWall` names. The loudest of those that start have
-   * them first. One that grows louder later may go without.
+   * off each wall that `setWall` names. At most two change hands in a
+   * block, and a voice already playing takes an echo only from one it is a
+   * quarter louder than. So a voice that starts while eight others have theirs
+   * may go without, and so may one that grows louder later.
    *
    * @param room the surroundings, from `nish/sound/room`
    * @param seconds how long the change takes, up to 60. What is in the air

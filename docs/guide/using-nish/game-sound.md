@@ -543,9 +543,13 @@ itself when you go to `Room.None`.
 
 The first **echo** tells a listener how near the walls are. In a room, up to
 eight sounds with a place each give one off the ground, which `setGround` puts
-at a height. The loudest of those that start have them first. A sound that grows
-louder later may go without. Name up to five walls with `setWall`, by a place on
-the wall and the way it faces, and they give one off each wall as well. Your
+at a height. At most two echoes change hands in a block, and a sound already
+playing takes one only from a sound it is a quarter louder than. So a sound that
+starts while eight others have an echo may go without, and so may one that grows
+louder later.
+
+Name up to five walls with `setWall`, by a place on the wall and the way it
+faces, and they give one off each wall as well. Your
 game knows its walls, so keep naming the nearest ones as the player goes about:
 
 <!-- nish:ok -->
