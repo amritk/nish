@@ -1856,6 +1856,7 @@
     "sound_mixer": 0.4,
     "sound_music": 0.3,
     "sound_parts": 0.7,
+    "sound_room": 0.3,
     "spawn_destination_pop": 0,
     "spawn_slot_guard_then_mutate": 0,
     "spawn_slot_proven": 0,
