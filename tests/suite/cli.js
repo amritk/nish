@@ -2510,7 +2510,7 @@ export const cliChecksSections = () => {
         shimAsync
       )
       // The copy costs a scalar call nothing: `spinAsync` is the text it was before an
-      // array or a string could cross, apart from the names of the wrapper's own locals.
+      // array or a string could cross, apart from the names of its functions, struct and locals.
       const spinAsyncStart = shimAsync.indexOf(
         "/* tests/self/interop-async.ts: spin(rounds: number): number -- asynchronously"
       )
@@ -4281,9 +4281,27 @@ export const main = (): i32 => {
               `export const taken${i} = (${name}: i32, s: string, xs: u8[], n: i64, r: Result<f32, i32>): ` +
               `Result<i64, string> => (r.ok && ${name} > xs.length ? Ok(n) : Err(s))`
           ),
-          // The name of the function itself, and the temporary that would hide it.
+          // The name of the function itself, and the temporary that would hide it, also when
+          // that temporary is of the name the parameter moved to.
           "export const own = (own: i32, s: string): i32 => own ^ s.length",
           "export const b_hdr = (b: i32[]): i32 => b.length",
+          "export const b__hdr = (b: i32[]): i32 => b.length",
+          "export const b___hdr = (b: i32[], b_: i32[]): i32 => b.length ^ b_.length",
+          "export const b_____hdr = (b: i32[], b_: i32[], b___: i32[]): i32 => b.length ^ b_.length ^ b___.length",
+          "export const b__raw = (b: u8): i32 => 1",
+          "export const b__took = (b: u8[], s: string): i32 => b.length ^ s.length",
+          "export const b__value_raw = (b: Result<f32, i32>): i32 => (b.ok ? 1 : 0)",
+          "export const free__hdr = (free: u8[]): i32 => free.length",
+          "export const mark__hdr = (mark: u8[]): i32 => mark.length",
+          // A temporary that would be N-API's own `napi_ok`.
+          "export const viaNapi = (napi: Result<f32, i32>): i32 => (napi.ok ? 1 : 0)",
+          // An export whose `_` a moved parameter would supply, for each name the shim makes of it.
+          ...["work", "drop", "exec", "done"].flatMap((kind) => [
+            `export const ${kind}s_ = (nish_shim_${kind}_${kind}s: Result<f32, i32>, s: string): i32 => ` +
+              `(nish_shim_${kind}_${kind}s.ok ? 1 : s.length)`,
+            `export const ${kind}s__ok = (nish_shim_${kind}_${kind}s: Result<f32, i32>, s: string): i32 => ` +
+              `(nish_shim_${kind}_${kind}s.ok ? 1 : s.length)`,
+          ]),
         ]
         fs.writeFileSync(bytesFile("collide.ts"), `${collisions.join("\n")}\n`)
         const clashing = ["--emit-napi", "--emit-napi-async"].map((flag) => {

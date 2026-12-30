@@ -480,8 +480,9 @@ synchronous call writes to the caller's array.
 
 The promise of `<name>Async` resolves with what the synchronous call returns,
 `{ ok: false, error }` included, and rejects where that call would throw. It
-also rejects when the call could not be made on another thread: its arguments
-could not be copied, or Node refused to queue it or cancelled it
+also rejects when there is no memory for a copy, or when Node refuses to create
+or queue the call, or cancels it. No memory for the copy of the *result* is found
+out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**

@@ -824,18 +824,38 @@ export class Plan {
  * runtime included. The other direction is the temporaries a reader makes,
  * `a_hdr` for an array `a`: a parameter called `a_hdr` moves out of their way,
  * and so does an `a` whose temporary would hide a `callee` called `a_hdr`.
+ *
+ * `name` is the export's, which its own `nish_shim_` names end in. It and
+ * `callee` can hold any number of `_`, so the name a parameter moves to is
+ * tested like the one it had: `a` beside a `callee` called `a__hdr` is `a__`.
  */
-const napiParamNames = (names: string[], callee: string): string[] => {
+const napiParamNames = (names: string[], name: string, callee: string): string[] => {
+  const own = [
+    callee,
+    `nish_shim_work_${name}`,
+    `nish_shim_drop_${name}`,
+    `nish_shim_exec_${name}`,
+    `nish_shim_done_${name}`,
+  ]
   // The work item's fields, a local of the synchronous wrapper, and the C
   // library functions that a wrapper calls while its parameters are in scope.
-  const beside = [callee, "work", "deferred", "payload", "malloc", "calloc", "free"]
-  for (const name of names) {
-    let clashes = name.startsWith("napi_") || name.startsWith("nish_") || callee.startsWith(`${name}_`)
+  const beside = ["work", "deferred", "payload", "malloc", "calloc", "free"]
+  pushAll(beside, own)
+  for (const param of names) {
+    // `napi` itself counts: the temporary of a `Result` called that is `napi_ok`.
+    let clashes = `${param}_`.startsWith("napi_") || `${param}_`.startsWith("nish_")
     for (const other of names) {
-      clashes = clashes || name.startsWith(`${other}_`)
+      clashes = clashes || param.startsWith(`${other}_`)
     }
     if (clashes) {
-      beside.push(name)
+      beside.push(param)
+    }
+    for (const needed of own) {
+      let spelled = param
+      while (needed.startsWith(`${spelled}_`)) {
+        beside.push(spelled)
+        spelled = `${spelled}_`
+      }
     }
   }
   return cNamesBeside(names, beside)
@@ -1016,7 +1036,7 @@ const napiAsyncWrapper = (table: TypeTable, p: Plan): string[] => {
   const jsName = `${name}Async`
   const n = sig.paramNames.length
   const callee = cFunctionName(sig.name).ident
-  const params = napiParamNames(sig.paramNames, callee)
+  const params = napiParamNames(sig.paramNames, name, callee)
   const work = `nish_shim_work_${name}`
   const isVoid = table.kindOf(sig.returnType) === T_VOID
   const isResult = p.box.kind === BOX_RESULT
@@ -1207,7 +1227,7 @@ const napiWrapper = (table: TypeTable, p: Plan): string[] => {
   const name = jsExportName(sig)
   const n = sig.paramNames.length
   const callee = cFunctionName(sig.name).ident
-  const params = napiParamNames(sig.paramNames, callee)
+  const params = napiParamNames(sig.paramNames, name, callee)
   const scoped = p.scoped
   const isResult = p.box.kind === BOX_RESULT
   const mode = scoped ? FAIL_RELEASE : FAIL_THROW
