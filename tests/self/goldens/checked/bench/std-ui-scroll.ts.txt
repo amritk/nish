@@ -6298,6 +6298,7 @@ function capped(v: f64): f64 -> @nish.capped
   stackSites=0 stackLocals=0
 function sampled(before: f64, v: f64, weight: f64): f64 -> @nish.sampled
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fabs.f64
   stackSites=0 stackLocals=0
   local +0:9 now: f64 (const)
 function lifted(before: f64, by: f64, ms: f64): f64 -> @nish.lifted

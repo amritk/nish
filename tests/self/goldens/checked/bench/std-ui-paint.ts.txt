@@ -11095,6 +11095,7 @@ function capped(v: f64): f64 -> @nish.capped
   stackSites=0 stackLocals=0
 function sampled(before: f64, v: f64, weight: f64): f64 -> @nish.sampled
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fabs.f64
   stackSites=0 stackLocals=0
   local +0:9 now: f64 (const)
 function lifted(before: f64, by: f64, ms: f64): f64 -> @nish.lifted
@@ -13947,30 +13948,30 @@ function Paint.renew(this: Paint, n: UiNode): void -> @nish.Paint.renew [exporte
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.reserve#0 nish.Paint.build#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.hurtTree#0 nish.Paint.hurtNode#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.look#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.keep#0 nish.Paint.hurtTree#0 nish.Paint.hurtNode#0
   pointer n: size=184 writesThrough=true captured=true passedTo=nish.Paint.build#1 nish.Paint.hurtTree#1 nish.Paint.hurtNode#1 nish.Paint.look#1 nish.Paint.keep#1 nish.Paint.hurtTree#1 nish.Paint.hurtNode#1
   stackSites=0 stackLocals=0
-  local -37:11 id: i32 (const)
-  local -37:17 parent: UiNode | null (const)
-  local -36:11 list: DisplayList (const)
-  local -36:19 looks: f64[] (const)
-  callee -35:5 Paint.reserve -> @nish.Paint.reserve
-  local -34:11 start: i32 (const)
-  local -34:28 byteStart: i32 (const)
-  callee -33:5 Paint.build -> @nish.Paint.build
-  local -32:11 count: i32 (const)
-  callee -32:19 less -> @nish.___std_ui_paint$.less
-  local -31:11 byteCount: i32 (const)
-  callee -31:23 less -> @nish.___std_ui_paint$.less
-  local -30:11 oldStart: i32 (const)
-  callee -30:22 Paint.word -> @nish.Paint.word
-  local -29:11 oldByteStart: i32 (const)
-  callee -29:26 Paint.word -> @nish.Paint.word
-  local -28:11 above: i32 (const)
-  local -27:11 isRecut: boolean (const)
-  callee -27:22 Paint.word -> @nish.Paint.word
-  local -26:11 from: i32 (const)
-  callee -26:18 Paint.word -> @nish.Paint.word
-  local -25:11 isOver: boolean (const)
-  callee -24:36 getLength -> @nish.getLength
-  callee -24:53 cell -> @nish.___std_ui_paint$.cell
+  local -36:11 id: i32 (const)
+  local -36:17 parent: UiNode | null (const)
+  local -35:11 list: DisplayList (const)
+  local -35:19 looks: f64[] (const)
+  callee -34:5 Paint.reserve -> @nish.Paint.reserve
+  local -33:11 start: i32 (const)
+  local -33:28 byteStart: i32 (const)
+  callee -32:5 Paint.build -> @nish.Paint.build
+  local -31:11 count: i32 (const)
+  callee -31:19 less -> @nish.___std_ui_paint$.less
+  local -30:11 byteCount: i32 (const)
+  callee -30:23 less -> @nish.___std_ui_paint$.less
+  local -29:11 oldStart: i32 (const)
+  callee -29:22 Paint.word -> @nish.Paint.word
+  local -28:11 oldByteStart: i32 (const)
+  callee -28:26 Paint.word -> @nish.Paint.word
+  local -27:11 above: i32 (const)
+  local -26:11 isRecut: boolean (const)
+  callee -26:22 Paint.word -> @nish.Paint.word
+  local -25:11 from: i32 (const)
+  callee -25:18 Paint.word -> @nish.Paint.word
+  local -24:11 isOver: boolean (const)
+  callee -24:49 getLength -> @nish.getLength
+  callee -24:66 cell -> @nish.___std_ui_paint$.cell
   callee -21:17 Paint.word -> @nish.Paint.word
   callee -20:21 Paint.word -> @nish.Paint.word
   callee -19:7 DisplayList.same -> @nish.DisplayList.same
@@ -14046,9 +14047,9 @@ function Paint.build(this: Paint, n: UiNode): void -> @nish.Paint.build [exporte
   callee +12:7 DisplayList.pushClip -> @nish.DisplayList.pushClip
   callee +13:9 Shape.round -> @nish.Shape.round
   callee +13:9 Shape.place -> @nish.Shape.place
-  callee +13:38 larger -> @nish.___std_ui_paint$.larger
-  callee +13:73 larger -> @nish.___std_ui_paint$.larger
-  callee +16:7 Paint.reach -> @nish.Paint.reach
+  callee +14:37 larger -> @nish.___std_ui_paint$.larger
+  callee +14:72 larger -> @nish.___std_ui_paint$.larger
+  callee +18:7 Paint.reach -> @nish.Paint.reach
 function Paint.draw(this: Paint, n: UiNode): void -> @nish.Paint.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
