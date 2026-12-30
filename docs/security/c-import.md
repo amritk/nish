@@ -38,9 +38,9 @@ One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
-and CI-10, both Low). Six more
+and CI-10, both Low). Seven more
 properties of the threat model, each Low, are recorded as accepted under
-[Accepted limits](#accepted-limits) (CI-A1 to CI-A4, CI-A9 and CI-A10) and are not
+[Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9 to CI-A11) and are not
 counted as findings; three of a C callback (CI-A5 to CI-A7) are under
 [A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
 host (CI-A8) is under
@@ -63,6 +63,8 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
+| `src/tools/c-import/annotations.ts` | `annotationTexts`, `tagNote`: the `annotate` attributes read from clang's text dump |
+| `src/tools/c-import/layout.ts` | `readRecordLayouts`, `layoutProbeName`, `layoutForm`: clang's record layouts, and which markers write each one |
 | `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `isHandleScalar`, `indented`, `underscored`, `unusedLocal`, `localNames`, `methodParams`, `isGuarded`, `needsMisuse`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
 | `src/tools/c-import/companion.ts` | `companionHead`, `defineLines`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
 | `src/tools/c-import/cpp-import.ts` | `CppImporter`: what of a C++ header is bound, and the module and shim it writes |
@@ -114,13 +116,16 @@ is refused`). The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs
-seven ways, none of which produces an object: `-Xclang -ast-dump=json
+eight ways, none of which produces an object: `-Xclang -ast-dump=json
 -fsyntax-only` over the header (its declarations), `-E -dD` over the header
 (the preprocessed text with its `#define` lines, for the list of macros),
 `-fsyntax-only` over the probe (which of its lines clang refuses), and
 `-Xclang -ast-dump=json -fsyntax-only` over the probe (the values, and the
 types of a macro signature the overrides file gives), `-Xclang -ast-dump
--fsyntax-only` over a header that has ownership attributes (`readOwnership`),
+-fsyntax-only` over a header that has ownership attributes or annotations
+(`readOwnership`), `-Xclang -fdump-record-layouts -fsyntax-only` over a C file
+with a wrapper struct for each struct of a header that has one needing clang's
+layout (`readLayouts`),
 `-fsyntax-only` over the C++ shim's text (`CppImporter.compile`), and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
 clang checks a call's target features only while it generates code). Each path follows a
 `--`, so a path that begins with `-` is not read as a flag. The macro probe (`probeText`) writes, for each object-like
@@ -280,7 +285,7 @@ that is `static`, thread-local, weak or declared with an `asm` label is listed.
 So is one whose name the runtime, the C library's functions or the start-up code
 defines, and one a plain load would misread: `volatile`, a struct with a `volatile`
 field at any depth or an array field of `volatile` elements, however typedefs name
-them (`isVolatile`), a union, a type with its own alignment
+them (`isVolatile`), a type with its own alignment
 (`globals.h`). A name no declaration can take (`Error`, `Function`,
 `globalThis`) is listed too (`globals-names.h`). A `char *` variable is a `CPtr`, never a `string`,
 so no read of one copies text C may have freed (`globals.h`). On wasm32 every
@@ -373,6 +378,27 @@ and types the generator chose. `ownershipMarks` reads the attributes from
 clang's text dump, and counts only the marks on top-level functions. When it
 finds another number of them than the JSON dump has, as it does when a string
 in the header is written to look like one, the import is refused, so a mark is never given to another function.
+
+An annotation goes the same way. `annotationTexts` reads the text of every
+`annotate` attribute, and the import is refused when it lists another number of
+them than the JSON dump has, or a line it cannot read. A text that starts with
+`nish:` is read as `nish:tag(field, VALUE)` and nothing else: another word, a
+value the header does not define, two members with one value and two that name
+different fields each fail the import (`tests/c-import/tagged.refusals.json`).
+
+A field the struct does not have, or one that is not a plain integer of up to
+32 bits, leaves the union unbound, and a value the field cannot hold leaves its
+member unbound; both are listed and the import exits 0. The annotations of a
+union bound on its own are not checked against a field, since it has none: it
+is a plain union, whose pointer members are left out. The names a variant
+class and its enum get are made from names that passed `word`, and from none of
+the annotation's own text.
+
+A struct with a union, a bitfield, packing or its own alignment is written from
+the offsets clang prints, never from the header's text. A struct clang listed no
+layout for is not bound once any was asked for. A union member that holds a
+pointer is left out unless a tag says when it is the one C wrote, because a
+write to another member would otherwise forge the pointer.
 
 The class is the only caller of the function that frees its object, as far as
 the header says. A typed macro whose text names any function marked as
@@ -672,6 +698,12 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   as the linked library's code does. A program must not import two headers of
   one file name: their shims define the same symbols (`cppPrefix`) and it does
   not link.
+- **CI-A11 (Low). The header's `nish:tag` annotations are trusted.** An
+  annotation that names the wrong value makes a read take one member's bytes
+  for another's, a pointer included, as a wrong prototype would. A tag whose
+  value names no member panics (`ffi-tag`) and is never read as one. Any header
+  the import reads may carry an annotation, as it may an ownership mark; the
+  overrides file cannot state one.
 
 ## Findings
 
@@ -697,3 +729,4 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-A8 | Low | `nish_init` | A C host that never calls `nish_init` is not checked. | Accepted: [A C host links a Nish library](#a-c-host-links-a-nish-library). |
 | CI-A9 | Low | the header's `ownership_takes` marks | The header's ownership marks are trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A10 | Low | a C++ header | A C++ header is trusted for what C++ does not say. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
