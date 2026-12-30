@@ -1433,7 +1433,7 @@ with upstream or is listed", "formats: the listed cases"). A program that acts
 on an internationalised name must not take `format` as proof that IDNA allows it.
 
 **On the OpenAPI and AsyncAPI schemas the answers are ajv's, but for one keyword.**
-1,167 cases, made from 77 published examples and most of them with one thing
+1,167 cases, made from 77 published documents and most of them with one thing
 broken, are checked against the published schemas of OpenAPI 2.0, 3.0 and 3.1 and
 AsyncAPI 2.0 to 2.6 and 3.0. The verdict is that of ajv 8.21.0, set up as Spectral
 sets it up, and so are the errors: their order, and the keyword, the

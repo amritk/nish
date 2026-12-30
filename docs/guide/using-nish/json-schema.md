@@ -178,10 +178,11 @@ The details in `params`, by keyword:
 
 This was compared with ajv 8.21 over the published schemas of OpenAPI 2.0, 3.0
 and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0, in 1,167 cases made from 77 documents.
-The verdicts are the ones ajv gives, except in 105 cases of OpenAPI 3.1, where ajv
+The verdicts are the ones ajv gives, except in 8 cases of OpenAPI 3.1, where ajv
 reads a `$dynamicRef` otherwise than the draft does. With all errors asked for,
-so are each error's `keyword` and `instancePath`, but not always the spelling of
-its `schemaPath`. `params` were not compared. Each difference is described below.
+so are each error's `keyword` and `instancePath`, except in those 8 and in 96 more
+for the same reason, but not always the spelling of its `schemaPath`. `params`
+were not compared. Each difference is described below.
 
 The other differences were found by running both on the same small schemas,
 against ajv 8.18: its builds for draft-07, 2019-09 and 2020-12, and
