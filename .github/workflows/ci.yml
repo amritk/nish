@@ -484,8 +484,9 @@ jobs:
           retention-days: 7
 
   # The link programs whose compiled output or link inputs the change moved.
-  # Only one whose key differs between the two sides `link-keys` made, or that
-  # has no key, is run: the shards below are dealt from that list
+  # One runs when its key differs between the two sides `link-keys` made. One
+  # with no key runs when the change is to `src/`, `std/` or `runtime/`, or when
+  # a changed path selects it. The shards below are dealt from that list
   # (docs/wp10-ci.md, "Only the link programs that moved"). Beside `quick`
   # rather than in it, which has no minutes left.
   #
