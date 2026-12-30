@@ -425,7 +425,7 @@ const DOT: i32 = 46
 const formatConversions = (format: string): string[] => {
   const found: string[] = []
   let i = 0
-  while (i < format.length) {
+  while (i >= 0 && i < format.length) {
     if (formatByte(format, i) !== PERCENT) {
       i = i + 1
       continue
@@ -446,9 +446,14 @@ const formatConversions = (format: string): string[] => {
     while (isLengthLetter(formatByte(format, i))) {
       i = i + 1
     }
-    // The conversion's own letter; in a format cut short, `substring` stops at the end.
-    i = i + 1
-    found.push(format.substring(start, i))
+    // Past the conversion's own letter, unless the format is cut short before it.
+    const end = i + 1
+    if (end >= 0 && end <= format.length) {
+      found.push(format.substring(start, end))
+    } else {
+      found.push(format.substring(start))
+    }
+    i = end
   }
   return found
 }
@@ -560,13 +565,18 @@ export const refuseVariadics = (contexts: CheckContext[], mode: BuildMode): void
       refuseFixedTwins(ctx, owners)
     }
     for (const use of ctx.program.formatUses) {
-      const wide = use.type === T_I64 || use.type === T_U64
-      const bits = lengthModifierBits(lengthModifier(use.conversion), mode.cAbi)
-      if (wide !== (bits === 64)) {
-        ctx.errored = false
-        ctx.error(use.arg, widthMessage(use, bits, ctx.table.typeName(use.type)))
-      }
+      refuseWidth(ctx, use, mode.cAbi)
     }
+  }
+}
+
+/** Refuses the argument `use` when its conversion reads another width under `cAbi`. */
+const refuseWidth = (ctx: CheckContext, use: FormatUse, cAbi: i32): void => {
+  const wide = use.type === T_I64 || use.type === T_U64
+  const bits = lengthModifierBits(lengthModifier(use.conversion), cAbi)
+  if (wide !== (bits === 64)) {
+    ctx.errored = false
+    ctx.error(use.arg, widthMessage(use, bits, ctx.table.typeName(use.type)))
   }
 }
 

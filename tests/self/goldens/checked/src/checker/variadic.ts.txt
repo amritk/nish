@@ -4780,6 +4780,7 @@ function formatConversions(format: string): string[] -> @formatConversions
   callee +18:11 afterNumber -> @afterNumber
   callee +20:12 isLengthLetter -> @isLengthLetter
   callee +20:27 formatByte -> @formatByte
+  local +24:11 end: i32 (const)
 function afterNumber(format: string, from: i32, found: string[]): i32 -> @afterNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4863,24 +4864,33 @@ function isForeignVariadic(sig: FunctionSig): boolean -> @isForeignVariadic$
   callee +0:74 FunctionSig.foreign -> @FunctionSig.foreign
 function refuseVariadics(contexts: CheckContext[], mode: BuildMode): void -> @refuseVariadics [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: CheckContext.error TypeTable.typeName lengthModifier lengthModifierBits nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0 refuseFixedTwins widthMessage
+  sharedWrite: via refuseFixedTwins
+  calls: nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0 refuseFixedTwins refuseWidth
   pointer contexts: size=0 writesThrough=false captured=false passedTo=nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0#0
   pointer mode: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -9:9 owners: CheckContext[] (const)
-  callee -9:18 filter<CheckContext, (ctx) => ...> -> @nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0
-  callee -9:43 some<FunctionSig, isForeignVariadic> -> @nish.some$$FunctionSig$fn.17.isForeignVariadic
-  local -8:14 ctx: CheckContext (const)
-  callee -6:7 refuseFixedTwins -> @refuseFixedTwins
-  local -4:16 use: FormatUse (const)
-  local -3:13 wide: boolean (const)
-  local -2:13 bits: i32 (const)
-  callee -2:20 lengthModifierBits -> @lengthModifierBits
-  callee -2:39 lengthModifier -> @lengthModifier
-  callee +1:9 CheckContext.error -> @CheckContext.error
-  callee +1:28 widthMessage -> @widthMessage
-  callee +1:52 TypeTable.typeName -> @TypeTable.typeName
+  local +0:9 owners: CheckContext[] (const)
+  callee +0:18 filter<CheckContext, (ctx) => ...> -> @nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0
+  callee +0:43 some<FunctionSig, isForeignVariadic> -> @nish.some$$FunctionSig$fn.17.isForeignVariadic
+  local +1:14 ctx: CheckContext (const)
+  callee +3:7 refuseFixedTwins -> @refuseFixedTwins
+  local +5:16 use: FormatUse (const)
+  callee +6:7 refuseWidth -> @refuseWidth
+function refuseWidth(ctx: CheckContext, use: FormatUse, cAbi: i32): void -> @refuseWidth
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: cAbi
+  calls: CheckContext.error TypeTable.typeName lengthModifier lengthModifierBits widthMessage
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer use: size=32 writesThrough=false captured=false passedTo=widthMessage#0
+  stackSites=0 stackLocals=0
+  local -3:9 wide: boolean (const)
+  local -2:9 bits: i32 (const)
+  callee -2:16 lengthModifierBits -> @lengthModifierBits
+  callee -2:35 lengthModifier -> @lengthModifier
+  callee +1:5 CheckContext.error -> @CheckContext.error
+  callee +1:24 widthMessage -> @widthMessage
+  callee +1:48 TypeTable.typeName -> @TypeTable.typeName
 function refuseFixedTwins(ctx: CheckContext, owners: CheckContext[]): void -> @refuseFixedTwins
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
