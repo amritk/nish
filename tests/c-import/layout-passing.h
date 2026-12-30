@@ -47,6 +47,15 @@ int aligned_after_use(struct aligned_after v);
 struct holds_anonymous { struct anonymous_aligned a; };
 int holds_anonymous_use(struct holds_anonymous v);
 
+/* Its place can be right and the struct around it aligned to less, which another struct then puts off its place. */
+struct __attribute__((packed)) order_only { struct { int x __attribute__((aligned(8))); }; int b; };
+struct holds_order { int c; struct order_only o; };
+int holds_order_use(struct holds_order v);
+/* clang's layouts name an anonymous one by its place in the header, which is one place for all that a macro writes. */
+#define TWO_AT_ONE_PLACE struct { int x; }; struct { long long y; };
+struct from_macro { TWO_AT_ONE_PLACE };
+int from_macro_use(struct from_macro v);
+
 /* AArch64 passes up to four floats in float registers, unless a record among them has padding. */
 union padded_by_field { float f[2]; struct { float a __attribute__((aligned(8))); }; };
 int padded_by_field_use(union padded_by_field v);

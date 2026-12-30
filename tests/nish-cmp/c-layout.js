@@ -11,6 +11,7 @@ const why =
 const layouts = [
   "tests/cases/ffi_c_layout.ts",
   "tests/cases/ffi_c_layout_mixed.ts",
+  "tests/cases/ffi_c_layout_registers.ts",
   "tests/cases/ffi_c_layout_debug.ts",
   "tests/cases/ffi_c_layout_windows.ts",
   "tests/cases/ffi_c_union.ts",

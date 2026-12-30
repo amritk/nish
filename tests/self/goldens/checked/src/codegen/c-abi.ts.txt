@@ -4574,18 +4574,18 @@ function classifySysvArgument(table: TypeTable, info: StructInfo, registers: CRe
   pointer info: size=232 writesThrough=false captured=false passedTo=leavesOf#1 inStackSlot#0 inStackSlot#0
   pointer registers: size=8 writesThrough=true captured=false passedTo=inStackSlot#2 inStackSlot#2
   stackSites=0 stackLocals=0
-  local -17:9 slot: i32 (const)
-  callee -15:12 inMemory -> @inMemory
-  local -13:9 leaves: CLeaf[] (const)
-  callee -13:18 leavesOf -> @leavesOf
-  callee -12:8 leavesAligned -> @leavesAligned
-  callee -11:12 inStackSlot -> @inStackSlot
-  local -9:9 parts: CPart[] (const)
-  callee -9:17 eightbytesOf -> @eightbytesOf
-  local -8:7 sse: i32 (let)
-  local -7:14 part: CPart (const)
-  callee -6:9 isSse -> @isSse
-  local -2:9 integer: i32 (const)
+  local -21:9 slot: i32 (const)
+  callee -19:12 inMemory -> @inMemory
+  local -17:9 leaves: CLeaf[] (const)
+  callee -17:18 leavesOf -> @leavesOf
+  callee -16:8 leavesAligned -> @leavesAligned
+  callee -15:12 inStackSlot -> @inStackSlot
+  local -13:9 parts: CPart[] (const)
+  callee -13:17 eightbytesOf -> @eightbytesOf
+  local -12:7 integer: i32 (let)
+  local -11:7 sse: i32 (let)
+  local -10:14 part: CPart (const)
+  callee -9:10 isSse -> @isSse
   callee +2:12 inParts -> @inParts
   callee +4:10 inStackSlot -> @inStackSlot
 function inStackSlot(info: StructInfo, slot: i32, registers: CRegisters): CPassing -> @inStackSlot

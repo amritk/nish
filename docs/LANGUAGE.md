@@ -9373,8 +9373,9 @@ is a load or a store, except that a bitfield's masks and shifts too
 - **A class that cannot say every member stays behind a pointer.** List every
   member that is not padding, and do not pass by value a struct with one the
   class cannot say: a pointer in a union, one whose own attribute aligns it, an
-  unnamed bitfield in a union of `float`s, or an anonymous struct or union that
-  has padding or an alignment its members alone do not give it.
+  unnamed bitfield in a union of `float`s, or, in an anonymous struct or union,
+  padding in a struct that is all `float`s or all `double`s, or an alignment
+  that changes how the struct is passed.
   `nish c-import` leaves out each function that takes such a struct by value.
 - **It does not cross an export.** The C header `--emit-header` writes
   describes a struct by its fields alone, so an exported function may not name

@@ -3748,7 +3748,7 @@ export class Importer {
         what = `its union \`${r.members[d.from].name}\``
       }
       if (inner.align <= 0) {
-        return `clang did not list the layout of ${what}`
+        return `clang's layouts do not tell ${what} from another`
       }
       let shown = false
       for (let i = d.from; i >= 0 && i < d.to && i < laid.length; i++) {
@@ -4092,8 +4092,9 @@ export class Importer {
   /**
    * Asks clang where it puts each member of the header's structs and unions,
    * when any of them needs asking. All of them are then measured, since a
-   * struct's place in another needs its size. One that clang does not list
-   * stays without a class.
+   * struct's place in another needs its size, and so is a tagged union of an
+   * included header, which a struct here can hold. One that clang does not
+   * list stays without a class.
    */
   readLayouts(): void {
     let needed = false
@@ -4109,7 +4110,8 @@ export class Importer {
     const structs = new StringBuilder()
     for (let i = 0; i < this.records.length; i++) {
       const r = this.records[i]
-      if (!r.inHeader || !r.complete || r.key.length === 0 || r.lvalue.length === 0) {
+      const asked = r.inHeader || r.tagField.length > 0
+      if (!asked || !r.complete || r.key.length === 0 || r.lvalue.length === 0) {
         continue
       }
       // A macro of the header may have the name of a tag or a field.

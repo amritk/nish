@@ -217,13 +217,17 @@ const classifySysvArgument = (table: TypeTable, info: StructInfo, registers: CRe
     return inStackSlot(info, slot, registers)
   }
   const parts = eightbytesOf(leaves, info.size)
+  let integer = 0
   let sse = 0
   for (const part of parts) {
-    if (isSse(part.type)) {
+    if (!isSse(part.type)) {
+      integer = integer + 1
+    } else if (part.offset === 0 || parts.length > 1) {
+      // clang counts no register for a float that comes after eight bytes of
+      // padding, so it is never the one that sends the struct to the stack.
       sse = sse + 1
     }
   }
-  const integer = parts.length - sse
   if (integer <= registers.integer && sse <= registers.sse) {
     registers.integer = registers.integer - integer
     registers.sse = registers.sse - sse

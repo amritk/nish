@@ -7559,18 +7559,19 @@ function Importer.readLayouts(this: Importer): void -> @Importer.readLayouts [ex
   calls: Importer.addSource Importer.clang Importer.clangArgs Importer.collectMembers Importer.needsLayout Importer.probePath StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor StringSet.has clangText isIdent nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 readRecordLayouts splitByte
   pointer this: size=440 writesThrough=true captured=false passedTo=Importer.needsLayout#0 Importer.clangArgs#0 Importer.addSource#0 Importer.probePath#0 Importer.clang#0 Importer.collectMembers#0
   stackSites=3 stackLocals=3
-  local -28:9 needed: boolean (let)
-  local -27:16 r: CRecord (const)
-  callee -26:26 Importer.needsLayout -> @Importer.needsLayout
-  local -21:11 probe: StringBuilder (const)
-  callee -21:19 new StringBuilder -> @StringBuilder.constructor
-  callee -20:5 StringBuilder.add -> @StringBuilder.add
-  local -19:11 undone: StringSet (const)
-  callee -19:20 new StringSet -> @StringSet.constructor
-  local -18:11 structs: StringBuilder (const)
-  callee -18:21 new StringBuilder -> @StringBuilder.constructor
-  local -17:14 i: i32 (let)
-  local -16:13 r: CRecord (const)
+  local -29:9 needed: boolean (let)
+  local -28:16 r: CRecord (const)
+  callee -27:26 Importer.needsLayout -> @Importer.needsLayout
+  local -22:11 probe: StringBuilder (const)
+  callee -22:19 new StringBuilder -> @StringBuilder.constructor
+  callee -21:5 StringBuilder.add -> @StringBuilder.add
+  local -20:11 undone: StringSet (const)
+  callee -20:20 new StringSet -> @StringSet.constructor
+  local -19:11 structs: StringBuilder (const)
+  callee -19:21 new StringBuilder -> @StringBuilder.constructor
+  local -18:14 i: i32 (let)
+  local -17:13 r: CRecord (const)
+  local -16:13 asked: boolean (const)
   local -11:18 name: string (const)
   callee -11:26 splitByte -> @splitByte
   callee -10:13 isIdent -> @isIdent
