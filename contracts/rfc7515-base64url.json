@@ -1180,5 +1180,127 @@
       "name": "base64StdPadDecodeRange",
       "reason": "padded base64, tested by the rfc4648-base64 contract"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 59,
+      "reason": "Equivalent: the bounds are a type, which only the prover reads; the mask is computed from the values the callers pass."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 61,
+      "reason": "Equivalent: both sides are within 17 bits and a sign, so a shift by 30 and one by 31 both answer -1 or 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 76,
+      "reason": "Equivalent: `s` is at most 63, so an upper bound of 64 masks the same sextets."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 77,
+      "reason": "Equivalent: `s` is at most 63, so an upper bound of 64 masks the same sextets."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 78,
+      "reason": "Equivalent: `s` is at most 63, so an upper bound of 64 masks the same sextets."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 79,
+      "reason": "Equivalent: `s` is at most 63, so an upper bound of 64 masks the same sextets."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 91,
+      "reason": "Equivalent: a lower bound of 64 adds only `@`, whose value there is 64 - 65, -1: the answer that refuses it already."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 107,
+      "reason": "Equivalent: every caller passes an index inside an array it sized for the bytes, so both tests hold and each changed one holds too."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 130,
+      "reason": "Out of the contract's reach: only an array of 2^31 - 1 bytes tells the two apart, which no vector can carry. tests/link/crypto_base64url_encode_long_f64 pins the panic one byte above it."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 134,
+      "reason": "Equivalent: the start value's bits are above the six a character takes, or past the twelve the mask keeps, before any is read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 143,
+      "reason": "Equivalent: `bits` is even, so it is never 5."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 150,
+      "reason": "Equivalent: `bits` is 0, 2 or 4 there, never 1."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 151,
+      "reason": "Equivalent: the shift is by 2 or 4, so the lowest bit the mask drops is 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 173,
+      "reason": "Out of the contract's reach: only a text of 2^31 - 1 characters tells the two apart, which no vector can carry."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 189,
+      "reason": "Equivalent: a tail of 1 has been refused above, so the tail is 0, 2 or 3 there."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 215,
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 216,
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 217,
+      "reason": "Equivalent: `i2` is at least 2 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 218,
+      "reason": "Equivalent: `i3` is at least 3 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 219,
+      "reason": "Equivalent: each sextet is -1 to 63, so a shift by 30 and one by 31 both answer -1 or 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 232,
+      "reason": "Equivalent: `i0` is at least 0 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 233,
+      "reason": "Equivalent: `i1` is at least 1 and below `n` here, so the test holds for every text, each changed bound holds too, and the value for a failed test is never read. The test is the shape that proves the read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 236,
+      "reason": "Equivalent: `i2` is at least 2, and it is below `n` exactly when the tail is 3 (with a tail of 2 it is `n`), so either test alone decides, and each changed one answers the same."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 237,
+      "reason": "Equivalent: each sextet is -1 to 63, so a shift by 30 and one by 31 both answer -1 or 0."
+    }
   ]
 }
