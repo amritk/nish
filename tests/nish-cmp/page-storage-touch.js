@@ -19,6 +19,12 @@ export const declared = [
     changelog: "Keep an array grown through a helper's answer",
     why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
   },
+  {
+    program,
+    file: "json-format.ll",
+    changelog: "Refuse a hostname label IDNA reserves and run every format test of the suite",
+    why: "it imports nish/json-format, which refuses more hostname labels than the release's; nothing in this program's own code differs",
+  },
   ...["d.ts", "mjs"].map((sidecar) => ({
     program,
     file: `mirror.${sidecar}`,

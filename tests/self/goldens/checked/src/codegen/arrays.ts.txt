@@ -4371,7 +4371,6 @@ import recordReaches from "../analysis/bounds" -> function @recordReaches
 import recordStoreType from "../analysis/bounds" -> function @recordStoreType
 import numericLiteralValue from "../checker/constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "../checker/constants" -> function @parseIntegerLiteral
-import crossesPage from "./emit" -> function @crossesPage
 import Emitter from "./emit" -> struct Emitter
 import LoopTarget from "./emit" -> struct LoopTarget
 import emitPanicTail from "./builtins" -> function @emitPanicTail
@@ -4389,10 +4388,8 @@ import isOptionalChain from "./util" -> function @isOptionalChain
 import isUncheckedAccess from "./util" -> function @isUncheckedAccess
 import unwrapParens from "./util" -> function @unwrapParens
 import emitWalk from "../features/collections/emit" -> function @emitWalk
+import declareMirror from "../features/module-storage/mirror" -> function @declareMirror
 import elementTouched from "../features/module-storage/mirror" -> function @elementTouched
-import hasHull from "../features/module-storage/mirror" -> function @hasHull
-import hullGlobal from "../features/module-storage/mirror" -> function @hullGlobal
-import storageBytes from "../features/module-storage/mirror" -> function @storageBytes
 import storageNamed from "../features/module-storage/mirror" -> function @storageNamed
 import touchElement from "../features/module-storage/mirror" -> function @touchElement
 import RootTraces from "../features/module-storage/root" -> struct RootTraces
@@ -7179,9 +7176,9 @@ function bytePointer(emitter: Emitter, arr: string, at: string): string -> @byte
 function storageGlobals(emitter: Emitter, info: ConstInfo, traces: RootTraces): void -> @storageGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via elementLLVMType
-  calls: Emitter.declareGlobal Emitter.declareType crossesPage elementLLVMType hasHull hullGlobal nish_str_concat nish_str_from_i64 rootTable storageBytes
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 rootTable#0 Emitter.declareGlobal#0 Emitter.declareGlobal#0 Emitter.declareGlobal#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=rootTable#2 storageBytes#2 hasHull#3 hullGlobal#0
+  calls: Emitter.declareGlobal Emitter.declareType declareMirror elementLLVMType nish_str_concat nish_str_from_i64 rootTable
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 rootTable#0 declareMirror#0 Emitter.declareGlobal#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=rootTable#2 declareMirror#1
   pointer traces: size=24 writesThrough=false captured=false passedTo=rootTable#1
   stackSites=0 stackLocals=0
   local +0:9 slot: string (const)
@@ -7191,15 +7188,8 @@ function storageGlobals(emitter: Emitter, info: ConstInfo, traces: RootTraces): 
   local +5:9 kept: boolean (const)
   callee +6:3 Emitter.declareGlobal -> @Emitter.declareGlobal
   callee +10:5 rootTable -> @rootTable
-  callee +17:21 crossesPage -> @crossesPage
-  local +18:11 bytes: i64 (const)
-  callee +18:19 storageBytes -> @storageBytes
-  local +19:9 hull: string (let)
-  callee +20:9 hasHull -> @hasHull
-  callee +21:7 Emitter.declareGlobal -> @Emitter.declareGlobal
-  callee +21:29 hullGlobal -> @hullGlobal
-  callee +24:5 Emitter.declareGlobal -> @Emitter.declareGlobal
-  callee +26:3 Emitter.declareGlobal -> @Emitter.declareGlobal
+  callee +12:3 declareMirror -> @declareMirror
+  callee +13:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function tableGlobals(emitter: Emitter, info: ConstInfo): void -> @tableGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via elementLLVMType

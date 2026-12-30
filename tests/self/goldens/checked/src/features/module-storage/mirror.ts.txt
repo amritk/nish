@@ -4368,15 +4368,22 @@ import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import Options from "../../driver/options" -> struct Options
 import Node from "../../syntax/nodes" -> struct Node
 const HULL_OVER_BYTES: i64 = 65536
-function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 -> @storageBytes [exported]
+function storageStride(program: CheckedProgram, table: TypeTable, info: ConstInfo): i32 -> @storageStride
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: elementStride nish_panic_overflow
+  calls: elementStride
   pointer program: size=1160 writesThrough=false captured=false passedTo=elementStride#0
   pointer table: size=256 writesThrough=false captured=false passedTo=elementStride#1
   pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 stride: i32 (const)
-  callee +0:18 elementStride -> @elementStride
+  callee +0:3 elementStride -> @elementStride
+function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 -> @storageBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow storageStride
+  pointer program: size=1160 writesThrough=false captured=false passedTo=storageStride#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=storageStride#1
+  pointer info: size=128 writesThrough=false captured=false passedTo=storageStride#2
+  stackSites=0 stackLocals=0
+  callee +0:25 storageStride -> @storageStride
 function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isGfxPassModule nish_str_eq
@@ -4396,12 +4403,22 @@ function hasHull(opts: Options, program: CheckedProgram, table: TypeTable, info:
   callee +0:3 crossesPage -> @crossesPage
   callee +1:4 touchesByElement -> @touchesByElement
   callee +1:30 storageBytes -> @storageBytes
-function hullGlobal(info: ConstInfo): string -> @hullGlobal [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
-  pointer info: size=128 writesThrough=false captured=false
+function declareMirror(emitter: Emitter, info: ConstInfo): void -> @declareMirror [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via crossesPage
+  calls: Emitter.declareGlobal crossesPage hasHull nish_str_concat nish_str_from_i64 storageBytes
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0 Emitter.declareGlobal#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=storageBytes#2 hasHull#3
   stackSites=0 stackLocals=0
-function touchOperands(emitter: Emitter, info: ConstInfo): string -> @touchOperands
+  callee +0:21 crossesPage -> @crossesPage
+  local +3:9 symbol: string (const)
+  local +4:9 bytes: i64 (const)
+  callee +4:17 storageBytes -> @storageBytes
+  local +5:7 hull: string (let)
+  callee +6:7 hasHull -> @hasHull
+  callee +7:5 Emitter.declareGlobal -> @Emitter.declareGlobal
+  callee +10:3 Emitter.declareGlobal -> @Emitter.declareGlobal
+function copyIn(emitter: Emitter, info: ConstInfo, from: string, to: string): string -> @copyIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declare
   calls: Emitter.declare Emitter.declareGlobal nish_str_concat nish_str_from_i64 storageBytes
@@ -4414,43 +4431,34 @@ function touchOperands(emitter: Emitter, info: ConstInfo): string -> @touchOpera
   local +5:9 bytes: i64 (const)
   callee +5:17 storageBytes -> @storageBytes
   local +6:9 hull: string (const)
-function dataLoad(info: ConstInfo): string -> @dataLoad
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
-  pointer info: size=128 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function touchStorage(emitter: Emitter, info: ConstInfo): void -> @touchStorage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via hasHull
-  calls: IRFunction.addEntryTouch IRModule.addRawDefinition dataLoad hasHull nish_panic_overflow nish_str_concat nish_str_from_i64 storageBytes touchOperands
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=touchOperands#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=hasHull#3 touchOperands#1 storageBytes#2 dataLoad#0
+  calls: IRFunction.addEntryTouch IRModule.addRawDefinition copyIn hasHull nish_panic_overflow nish_str_concat nish_str_from_i64 storageBytes
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=copyIn#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=hasHull#3 storageBytes#2 copyIn#1
   stackSites=0 stackLocals=0
   callee +0:8 hasHull -> @hasHull
   local +3:9 name: string (const)
-  local +4:9 operands: string (const)
-  callee +4:20 touchOperands -> @touchOperands
-  local +5:9 bytes: i64 (const)
-  callee +5:17 storageBytes -> @storageBytes
-  callee +6:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
-  callee +13:3 dataLoad -> @dataLoad
-  callee +20:3 IRFunction.addEntryTouch -> @IRFunction.addEntryTouch
+  local +4:9 bytes: i64 (const)
+  callee +4:17 storageBytes -> @storageBytes
+  callee +5:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +12:3 copyIn -> @copyIn
+  callee +13:3 IRFunction.addEntryTouch -> @IRFunction.addEntryTouch
 function touchElement(emitter: Emitter, info: ConstInfo | null, idx: string): void -> @touchElement [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via touchOperands
-  calls: IRFunction.emit IRModule.addRawDefinition dataLoad elementStride nish_str_concat nish_str_from_i32 touchOperands
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=touchOperands#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=touchOperands#1 dataLoad#0
+  sharedWrite: via IRModule.addRawDefinition
+  calls: IRFunction.emit IRModule.addRawDefinition copyIn nish_str_concat nish_str_from_i32 storageStride
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=copyIn#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=storageStride#2 copyIn#1
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
-  local +1:9 operands: string (const)
-  callee +1:20 touchOperands -> @touchOperands
-  local +2:9 stride: i32 (const)
-  callee +2:18 elementStride -> @elementStride
-  local +3:9 hull: string (const)
-  callee +4:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
-  callee +16:3 dataLoad -> @dataLoad
-  callee +24:3 IRFunction.emit -> @IRFunction.emit
+  local +1:9 stride: i32 (const)
+  callee +1:18 storageStride -> @storageStride
+  local +2:9 hull: string (const)
+  callee +3:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +16:3 copyIn -> @copyIn
+  callee +17:3 IRFunction.emit -> @IRFunction.emit
 function elementTouched(emitter: Emitter, receiver: Node): ConstInfo | null -> @elementTouched [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via hasHull
