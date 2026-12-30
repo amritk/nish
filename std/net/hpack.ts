@@ -1719,8 +1719,8 @@ export class HpackDecoder {
   private sizeAt(index: i32): i64 {
     if (index <= HPACK_STATIC_LENGTH) {
       return (
-        toI64(hpackStaticName(index).length) +
-        toI64(hpackStaticValue(index).length) +
+        toI64(toI32(hpackStaticName(index).length)) +
+        toI64(toI32(hpackStaticValue(index).length)) +
         toI64(HPACK_ENTRY_OVERHEAD)
       )
     }
@@ -1908,7 +1908,7 @@ export class HpackDecoder {
             return status
           }
           const nameLength: i32 = index === 0 ? toI32(name.length) : this.nameLengthAt(index)
-          const size: i64 = toI64(nameLength) + toI64(value.length) + toI64(HPACK_ENTRY_OVERHEAD)
+          const size: i64 = toI64(nameLength) + toI64(toI32(value.length)) + toI64(HPACK_ENTRY_OVERHEAD)
           sawField = true
           listSize += toU64(size)
           tooLarge = tooLarge || listSize > toU64(this.maxHeaderListSize)
@@ -2218,7 +2218,8 @@ export class HpackRepeat {
    * @param value The field's value, copied.
    */
   keep(name: u8[], value: u8[]): void {
-    const size: i64 = toI64(this.octets.length) + toI64(name.length) + toI64(value.length)
+    const size: i64 =
+      toI64(toI32(this.octets.length)) + toI64(toI32(name.length)) + toI64(toI32(value.length))
     if (
       !this.open ||
       size > toI64(HPACK_REPEAT_OCTETS) ||

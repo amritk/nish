@@ -878,7 +878,7 @@ function QpackEncoder.refuse(this: QpackEncoder, reason: i32): i64 -> @nish.Qpac
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 94:10 wrappingAdd from "nish:unsafe"
-unsafe call 1737:26 wrappingAdd (node 6656)
+unsafe call 1737:26 wrappingAdd (node 6664)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -1573,8 +1573,8 @@ function HpackDecoder.sizeAt(this: HpackDecoder, index: i32): i64 -> @nish.Hpack
   calls: nish.HpackTable.entrySize nish.hpackDynamicIndex nish.hpackStaticName nish.hpackStaticValue
   pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:15 hpackStaticName -> @nish.hpackStaticName
-  callee +1:15 hpackStaticValue -> @nish.hpackStaticValue
+  callee +0:21 hpackStaticName -> @nish.hpackStaticName
+  callee +1:21 hpackStaticValue -> @nish.hpackStaticValue
   callee +5:18 HpackTable.entrySize -> @nish.HpackTable.entrySize
   callee +5:39 hpackDynamicIndex -> @nish.hpackDynamicIndex
 function HpackDecoder.countCopied(this: HpackDecoder, n: i32): void -> @nish.HpackDecoder.countCopied [exported method]
@@ -1820,7 +1820,7 @@ function HpackRepeat.keep(this: HpackRepeat, name: u8[], value: u8[]): void -> @
   pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
   stackSites=0 stackLocals=0
-  local -6:11 size: i64 (const)
+  local -7:11 size: i64 (const)
   local +3:11 from: i32 (const)
   callee +4:5 hpackAppend -> @nish.hpackAppend
   callee +6:5 hpackAppend -> @nish.hpackAppend

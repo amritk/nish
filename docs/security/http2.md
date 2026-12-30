@@ -16,9 +16,9 @@ protocol stack starts from evidence.
 
 **Result.** Every refusal RFC 9113 names is made, as the connection error
 (GOAWAY) or the stream error (RST_STREAM) the RFC classes it as, and none is
-a panic; a panic is only ever the program's own mistake (a window outside its
-buffer, a cap out of range, a frame no peer may accept). Every cap is a number
-the program fixes at start-up.
+a panic. The program's own mistakes (a window outside its buffer, a cap out of
+range, a frame no peer may accept) are answered in place too, with nothing
+read, written or counted. Every cap is a number the program fixes at start-up.
 
 The data path — DATA in, DATA out, WINDOW_UPDATE, PING, SETTINGS, RST_STREAM —
 allocates nothing, measured both by `Arena.used()` and by resident memory. One
@@ -41,9 +41,9 @@ it gets RST_STREAM FLOW_CONTROL_ERROR ("A held stream's window", below).
 | File | Functions |
 | --- | --- |
 | `std/net/http-fields.ts` | `httpFieldNameValid`, `httpFieldValueValid`, `httpFieldConnectionSpecific`, `httpFieldSensitive`, `httpFieldsCheckOutgoing`, `HttpFields` (`readSection`, `takePseudo`, `readRequest`, `readResponse`, `readTrailers`) |
-| `std/net/http2-frame.ts` | `http2ReadHeader`, `http2ParseFrame` and its helpers (`http2FrameUnpad`, `http2FramePriority`), `http2SettingError`, the eleven writers, and the forms that answer false or an error code where those panic (`http2TryReadHeader`, `http2TryParseFrame`, `http2TryWriteHeader`, `http2TryPut32`) |
-| `std/net/http2.ts` | `Http2Connection`: `feed`, `next`, `handleFrame` and the handler of each type, `gather`, `endBlock`, `trailers`, `tooLarge`, `credit`, `creditStream`, `settleOwed`, `settleCredit`, `hold`, `consumeBody`, `streamWindow`, `streamError`, `resetStream`, `fail`, `sendHead`, `respond`, `writeData`, `writeTrailers`, `reset`, `goaway`, `restart`, and the borrowed buffers: `lender`, `holdInput`, `holdOutput`, `holdBlock`, `giveInput`, `giveOutput`, `giveBlock`, `rest`, `drop`, `inputTail`, `received`, `consume`, `wantsWrite`; `Http2Pools` |
-| `std/net/http2-tls.ts` | `Http2TlsServer`: `accept`, `readable`, `writable`, `signP256`, `next`, `flush`, `refused`, `close`, `rest` |
+| `std/net/http2-frame.ts` | `http2ReadHeader`, `http2ParseFrame` and its helpers (`http2FrameUnpad`, `http2FramePriority`), `http2SettingError`, the eleven writers, `http2TryPut32`, and the older names of `http2ReadHeader`, `http2ParseFrame` and `http2WriteHeader` (`http2TryReadHeader`, `http2TryParseFrame`, `http2TryWriteHeader`), which only call them |
+| `std/net/http2.ts` | `http2ConfigFault`; `Http2Connection`: `whyRefused`, `feed`, `next`, `handleFrame` and the handler of each type, `gather`, `endBlock`, `trailers`, `tooLarge`, `credit`, `creditStream`, `settleOwed`, `settleCredit`, `hold`, `consumeBody`, `streamWindow`, `streamError`, `resetStream`, `fail`, `sendHead`, `respond`, `writeData`, `writeTrailers`, `reset`, `goaway`, `restart`, and the borrowed buffers: `lender`, `holdInput`, `holdOutput`, `holdBlock`, `giveInput`, `giveOutput`, `giveBlock`, `rest`, `drop`, `inputTail`, `received`, `consume`, `wantsWrite`; `Http2Pools` |
+| `std/net/http2-tls.ts` | `Http2TlsServer`: `whyRefused`, `accept`, `readable`, `writable`, `signP256`, `next`, `flush`, `refused`, `close`, `rest` |
 | `std/net/hpack.ts` | the integer, string and Huffman codecs, `HpackCursor`, `HpackTable`, `HpackWork`, `HpackDecoder`, `HpackEncoder` and `hpackEncodeStaticField`: every index, slice, overflow, divide and array-length site, the window checks, the malformed blocks refused, and the memory a decoded block leaves |
 
 Out of scope: everything about `nish/net/hpack` its row above does not name,
@@ -65,7 +65,7 @@ bound, a request the program sees that RFC 9113 calls malformed (the shapes
 that smuggle a second request through an HTTP/1.1 intermediary), a frame
 accepted that a rule forbids, a stream that outlives its state, or HPACK state
 that drifts from the peer's. The program driving the connection is trusted; its
-mistakes panic, and what it writes is checked so that its strings cannot become
+mistakes are answered, never carried out, and what it writes is checked so that its strings cannot become
 fields or frames it did not mean.
 
 ## Findings
@@ -108,10 +108,12 @@ WINDOW_UPDATE of zero — each the error RFC 9113 names, connection or stream;
 and every setting value §6.5.2 and RFC 8441 bound.
 
 A writer cannot produce what its reader refuses: a frame on the wrong stream,
-padding past 255, a weight outside 1 to 256 or a setting out of range panics,
-as a window outside its buffer does; DATA on stream 0
-(`net_http2_frame_bad_write`) and the window (`net_http2_frame_bad_window`) pin
-the two kinds.
+padding past 255, a weight outside 1 to 256, a setting out of range or a
+source window outside its buffer answers -1 with the output as it was
+(`net_http2_frame_bad_write`, one line per argument of each writer). A reader
+given a window outside its buffer answers too: `http2ReadHeader` false,
+`http2ParseFrame` FRAME_SIZE_ERROR, the frame unchanged
+(`net_http2_frame_bad_window`).
 
 **Every connection error** (`tests/link/net_http2_errors`, `_f64`): a bad
 preface; a first frame that is not SETTINGS, or is its acknowledgement; each
@@ -219,22 +221,27 @@ read (`maxFrameSize`, 16,384, which sizes the input buffer), the header list
 never seen) and the compressed header block (`maxHeaderBlock`, 16,384), the
 HPACK table (`headerTableSize`, 4,096), the output buffer (`outputSize`, 64
 KiB, of which 128 bytes are kept for control frames) and the reset budget
-(`resetBudget`, 100). A cap RFC 9113 does not allow panics when the connection
-is made (`net_http2_bad_config`).
+(`resetBudget`, 100).
 
-**Panic sites: only the program's own mistakes.** In `http2-frame.ts`,
+A cap RFC 9113 does not allow refuses the connection when it is made:
+`whyRefused` names the cap, no buffer is borrowed, and every method answers
+its error (`net_http2_bad_config`, `net_http2_bad_streams`,
+`net_http2_bad_idle`, `net_http2_bad_timeout`). A carrier made with one is
+refused with it, and closes each client that connects
+(`net_http2_bad_config_tls`, `net_http2_cleartext_bad_config`).
+
+**Panic sites: none.** In `http2-frame.ts`,
 `http2.ts`, `http2-tls.ts` and `hpack.ts` every index, slice, overflow,
 divide and array-length site is proven by a guard, by widened or unsigned
 arithmetic, or by an early return with the error code the function already
-answers. The explicit panics that remain are the argument checks above: the
-window and stream checks and the eleven writers' range checks of
-`http2-frame.ts`; `http2CheckWindow`, `http2CheckCap` and
-`Http2Connection.received` (a count its carrier's read could not have
-written). Each is a kept entry, with its reason, in
-`tests/std-panics.json`, so a new site in any of the four fails
-`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`
-and a kept one that goes fails
-`std-panics: every kept panic in tests/std-panics.json`. Where a guard took
+answers. The explicit panics on the program's arguments are gone as well:
+`feed` and `writeData` answer `H2_INVALID` for a window outside their buffer,
+and `received` false for a count its carrier's read could not have written
+(`net_http2_bad_window`). None of the four has an entry in
+`tests/std-panics.json`, so a new site in any of them fails
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`.
+
+Where a guard took
 the place of a site, the answer is one the caller already handles: a frame
 too short for its fixed fields is FRAME_SIZE_ERROR, a stream that finds no
 free slot is refused with REFUSED_STREAM, a cursor outside its block is
@@ -288,8 +295,8 @@ untested; with a test taken out its `slice` site comes back and
 `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows` fails.
 
 The carrier uses one configuration for every slot, and makes slot 0's
-connection in its constructor, so a bad configuration is refused there with the
-connection's own words.
+connection in its constructor, so a bad configuration is known there, and
+`whyRefused` answers the connection's own words.
 
 **A slot's connection is made by the first accept into it** (`net_http2_tls`,
 written against `main` at `c8a00d6`, cited by function). `Http2TlsServer`'s

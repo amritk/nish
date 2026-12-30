@@ -451,12 +451,9 @@ const http2Ring = (count: i32): i32[] => {
   return ring
 }
 
-/** Panics unless `[off, off + len)` lies inside `buf`. */
-const http2CheckWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
-  if (off < 0 || len < 0 || toI64(off) + toI64(len) > toI64(buf.length)) {
-    panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${buf.length} bytes`)
-  }
-}
+/** Whether `[off, off + len)` lies inside `buf`. */
+const http2Inside = (buf: u8[], off: i32, len: i32): boolean =>
+  off >= 0 && len >= 0 && toI64(off) + toI64(len) <= toI64(toI32(buf.length))
 
 /**
  * How long before `now` the instant `since` was, both `monotonicNanos` readings. Two readings of one
@@ -550,11 +547,42 @@ const http2NamesHoldDate = (names: u8[][]): boolean => {
   return false
 }
 
-/** Panics unless `value` lies in `[low, high]`: a cap out of range is the program's mistake. */
-const http2CheckCap = (what: string, value: i32, low: i32, high: i32): void => {
-  if (value < low || value > high) {
-    panic(`Http2Connection: ${what} of ${value}, outside ${low} to ${high}`)
+/** `earlier` when it names a fault; else what is wrong with a cap of `value`, "" when it lies in `[low, high]`. */
+const http2CapFault = (earlier: string, what: string, value: i32, low: i32, high: i32): string => {
+  if (earlier.length > 0 || (value >= low && value <= high)) {
+    return earlier
   }
+  return `Http2Connection: ${what} of ${value}, outside ${low} to ${high}`
+}
+
+/**
+ * What is wrong with `config`, in words, for a program that reads its caps from outside. A connection
+ * or a server made under a config this finds fault with is refused, and its `whyRefused` says the same.
+ *
+ * @param config the caps to check, against what RFC 9113 and this module allow; read, not kept
+ * @returns the first cap out of range with its range, as
+ *   `Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215`; "" when every cap is allowed
+ */
+export const http2ConfigFault = (config: Http2Config): string => {
+  let fault: string = ""
+  fault = http2CapFault(fault, "maxStreams", config.maxStreams, 1, 65536)
+  fault = http2CapFault(fault, "initialWindowSize", config.initialWindowSize, 1, H2_MAX_WINDOW)
+  fault = http2CapFault(
+    fault,
+    "connectionWindowSize",
+    config.connectionWindowSize,
+    H2_DEFAULT_WINDOW,
+    H2_MAX_WINDOW
+  )
+  fault = http2CapFault(fault, "maxFrameSize", config.maxFrameSize, H2_DEFAULT_MAX_FRAME, H2_MAX_FRAME_LIMIT)
+  fault = http2CapFault(fault, "maxHeaderListSize", config.maxHeaderListSize, 0, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "maxHeaderBlock", config.maxHeaderBlock, 1, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "headerTableSize", config.headerTableSize, 0, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "outputSize", config.outputSize, 1024, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "resetBudget", config.resetBudget, 0, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "settingsTimeout", config.settingsTimeout, 1, H2_MAX_WINDOW)
+  fault = http2CapFault(fault, "idleTimeout", config.idleTimeout, 1, H2_MAX_WINDOW)
+  return fault
 }
 
 /**
@@ -649,6 +677,8 @@ export class Http2Connection {
   lastActive: i64 = 0
   /** When the server's SETTINGS began to wait for their acknowledgement, in `monotonicNanos`; `begin` sets it. */
   settingsSince: i64 = 0
+  /** What is wrong with the config, "" when nothing is: with a fault the connection has failed for good. */
+  private fault: string = ""
   /** Where the bytes fed and not read yet start in `input`. */
   inputStart: i32 = 0
   /** Where the bytes fed and not read yet end in `input`. */
@@ -721,23 +751,16 @@ export class Http2Connection {
    * `wantsWrite`, `next` or response writes them into `output`. It holds no
    * buffer until then, so `output` is empty after the constructor and after
    * `restart`: a caller that reads `output` itself calls `wantsWrite` first.
-   * A cap outside what RFC 9113 allows panics.
+   * A cap outside what RFC 9113 allows makes a refused connection: it has failed from the start with
+   * `errorCode` H2_INTERNAL_ERROR, `restart` leaves it so, it holds no stream and no buffer, and it
+   * sends nothing. `whyRefused` names the cap.
    *
    * @param config the caps, checked here and kept, not copied: the connection reads it for as long as
    *   it lives, so a program does not change it afterwards
    */
   constructor(config: Http2Config) {
-    http2CheckCap("maxStreams", config.maxStreams, 1, 65536)
-    http2CheckCap("initialWindowSize", config.initialWindowSize, 1, H2_MAX_WINDOW)
-    http2CheckCap("connectionWindowSize", config.connectionWindowSize, H2_DEFAULT_WINDOW, H2_MAX_WINDOW)
-    http2CheckCap("maxFrameSize", config.maxFrameSize, H2_DEFAULT_MAX_FRAME, H2_MAX_FRAME_LIMIT)
-    http2CheckCap("maxHeaderListSize", config.maxHeaderListSize, 0, H2_MAX_WINDOW)
-    http2CheckCap("maxHeaderBlock", config.maxHeaderBlock, 1, H2_MAX_WINDOW)
-    http2CheckCap("headerTableSize", config.headerTableSize, 0, H2_MAX_WINDOW)
-    http2CheckCap("outputSize", config.outputSize, 1024, H2_MAX_WINDOW)
-    http2CheckCap("resetBudget", config.resetBudget, 0, H2_MAX_WINDOW)
-    http2CheckCap("settingsTimeout", config.settingsTimeout, 1, H2_MAX_WINDOW)
-    http2CheckCap("idleTimeout", config.idleTimeout, 1, H2_MAX_WINDOW)
+    const fault: string = http2ConfigFault(config)
+    this.fault = fault
     this.config = config
     this.frame = new Http2Frame()
     this.empty = []
@@ -751,11 +774,12 @@ export class Http2Connection {
     this.encoder = new HpackEncoder(HPACK_DEFAULT_TABLE_SIZE)
     this.fields = new HttpFields()
     this.streams = []
-    for (let k: i32 = 0; k < config.maxStreams; k++) {
+    // A refused config's maxStreams may be any number, so none of it is allocated.
+    const streams: i32 = fault.length > 0 ? 0 : config.maxStreams
+    for (let k: i32 = 0; k < streams; k++) {
       this.streams.push(new Http2Stream())
     }
-    // http2CheckCap held maxStreams to [1, 65536] above, so the first arm is the one taken and cannot wrap.
-    const streams: i32 = config.maxStreams
+    // http2ConfigFault held maxStreams to [1, 65536], so the first arm is the one taken and cannot wrap.
     const remembered: i32 = streams >= 0 && streams <= 65536 ? streams + H2_RECENT_RESETS : H2_RECENT_RESETS
     this.resets = http2Ring(remembered)
     this.closed = http2Ring(remembered)
@@ -786,11 +810,21 @@ export class Http2Connection {
   }
 
   /**
+   * Why the connection serves nobody: the cap of its config that is out of range.
+   *
+   * @returns what `http2ConfigFault` found when the connection was made; "" for a config it accepts
+   */
+  whyRefused(): string {
+    return this.fault
+  }
+
+  /**
    * Puts the connection back as the constructor left it, for the next peer:
    * every stream closed, both HPACK tables empty, every buffer given back,
    * and the server's SETTINGS owed again. It allocates nothing, which is what
    * lets a carrier reuse one connection per slot (WP34 N9). A pool that
-   * refuses a buffer fails the new connection at once with H2_INTERNAL_ERROR.
+   * refuses a buffer fails the new connection at once with H2_INTERNAL_ERROR,
+   * and one made under a config with a bad cap stays refused.
    */
   restart(): void {
     const config: Http2Config = this.config
@@ -840,6 +874,13 @@ export class Http2Connection {
     const big: i64 = toI64(H2_DEFAULT_WINDOW)
     this.localInitialWindow = toI64(config.initialWindowSize) > big ? toI64(config.initialWindowSize) : big
     this.recvWindow = toI64(config.connectionWindowSize)
+    if (this.fault.length > 0) {
+      // Not through `fail`, which borrows an output for its GOAWAY: no buffer is sized by a bad cap.
+      this.state = H2_STATE_FAILED
+      this.errorCode = toI64(H2_INTERNAL_ERROR)
+      this.prefaceOwed = false
+      return
+    }
     // A refused buffer ends this connection before its preface: it owes no SETTINGS.
     this.prefaceOwed = taken
     if (!taken) {
@@ -1097,12 +1138,15 @@ export class Http2Connection {
    *
    * @param buf the bytes the peer sent; copied, so the caller may reuse it once `feed` answers
    * @param off where they start in `buf`
-   * @param len how many there are; a window outside `buf` panics
+   * @param len how many there are
    * @returns how many bytes it took, from 0 to `len`: at most the room left in the input buffer, which
-   *   holds one frame of `maxFrameSize` and its header; `len` once the connection has failed
+   *   holds one frame of `maxFrameSize` and its header; `len` once the connection has failed;
+   *   `H2_INVALID`, taking none, when the window does not lie inside `buf`
    */
   feed(buf: u8[], off: i32, len: i32): i32 {
-    http2CheckWindow("Http2Connection.feed", buf, off, len)
+    if (!http2Inside(buf, off, len)) {
+      return H2_INVALID
+    }
     if (this.state === H2_STATE_FAILED) {
       return len
     }
@@ -1112,8 +1156,8 @@ export class Http2Connection {
       return len
     }
     const n: i32 = len < room ? len : room
-    // `inputTail` left `room` bytes free from `inputEnd` and `http2CheckWindow` held `[off, off + len)`
-    // inside `buf`, so the copy runs; were either window wrong, nothing would be taken.
+    // `inputTail` left `room` bytes free from `inputEnd` and `[off, off + len)` lies inside
+    // `buf`, so the copy runs; were either window wrong, nothing would be taken.
     if (!tryCopyBytes(this.input, this.inputEnd, buf, off, n)) {
       return 0
     }
@@ -1131,6 +1175,9 @@ export class Http2Connection {
    * @internal Read by `http2-tls.ts`'s server loop; not for callers.
    */
   inputTail(): i32 {
+    if (this.fault.length > 0) {
+      return 0
+    }
     if (!this.holdInput()) {
       // The GOAWAY goes at the end of the output, so an output must be held for it.
       this.room()
@@ -1145,16 +1192,17 @@ export class Http2Connection {
   }
 
   /**
-   * Takes `n` bytes a carrier read into `input` at `inputEnd`, after `inputTail` gave it the room; `n`
-   * below 0 or past that room panics, since the carrier's read could not have written them.
+   * Takes `n` bytes a carrier read into `input` at `inputEnd`, after `inputTail` gave it the room.
+   * Answers `false`, taking none, for `n` below 0 or past that room, which the carrier's read could
+   * not have written.
    * @internal Read by `http2-tls.ts`'s server loop; not for callers.
    */
-  received(n: i32): void {
+  received(n: i32): boolean {
     const end: i32 = this.inputEnd
     const size: i32 = toI32(this.input.length)
     const room: i32 = end >= 0 && end <= size ? size - end : 0
     if (n < 0 || n > room) {
-      panic(`Http2Connection.received: ${n} bytes into ${room} of room`)
+      return false
     }
     // Both terms are i32s, so the i64 sum is exact; it is at most `size`, so it fits back in an i32.
     const after: i32 = toI32(toI64(end) + toI64(n))
@@ -1163,6 +1211,7 @@ export class Http2Connection {
     if (this.state !== H2_STATE_FAILED) {
       this.inputEnd = after
     }
+    return true
   }
 
   /**
@@ -2273,15 +2322,18 @@ export class Http2Connection {
    * @param id the stream to send on
    * @param buf the body bytes; copied into the output, so the caller may reuse it once this answers
    * @param off where they start in `buf`
-   * @param len how many to send; a window outside `buf` panics
+   * @param len how many to send
    * @param endStream whether these bytes end the body
    * @returns how many bytes were taken, from 0 to `len` (0 only when `len` is 0); `H2_AGAIN` when `len`
    *   is above 0 and none were taken, or when `len` is 0 with `endStream` and the empty DATA does not fit
    *   yet; `H2_CLOSED` for a stream with no slot, no final response head, or that the server has ended,
-   *   and once the connection has failed
+   *   and once the connection has failed; `H2_INVALID`, sending nothing, when the window does not lie
+   *   inside `buf`
    */
   writeData(id: i32, buf: u8[], off: i32, len: i32, endStream: boolean): i32 {
-    http2CheckWindow("Http2Connection.writeData", buf, off, len)
+    if (!http2Inside(buf, off, len)) {
+      return H2_INVALID
+    }
     const s: Http2Stream | null = this.writable(id)
     if (s === null || !s.responded) {
       return H2_CLOSED
