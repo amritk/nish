@@ -8,6 +8,9 @@
  * access time of every file and directory under `std/` is set to a day long ago, and
  * when it ends, one that has moved was read by the section or by a process it
  * started: the compiler, a script or a copy.
+ *
+ * Only a run on Linux does this. The rows are recorded there, and a CI mac read
+ * nearly all of `std/` in a section that opens a few modules (#4544).
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"

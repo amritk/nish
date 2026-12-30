@@ -58,7 +58,7 @@ const EVERYTHING = 0.5
  * section is not run for its row. Every other key of an entry goes in the row.
  *
  * Of `std/`, an entry names the modules the section's programs import. What
- * those import in turn is covered by them, and each run fails for a section
+ * those import in turn is covered by them, and each run in CI on Linux fails for a section
  * that read a module its row does not cover (tests/suite/std-reads.js).
  */
 export const BY_HAND = {
