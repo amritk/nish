@@ -3769,10 +3769,15 @@ export const run = (x: i32): i32 => {
         const plain = await page(built, "plain", watched)
         check("vite: a build links an entry over a second local file", plain.run?.(1) === 8, gave(plain))
         const quiet = await page(built, "quiet")
+        // build.sh links the runtime itself for a module with two memories, so the page's
+        // answers alone do not say whether the plugin asked for it.
+        const linked = fs.readFileSync(links, "utf8").trim().split("\n")
+        const named = (stem) =>
+          linked.some((line) => line.includes(`/fresh/${stem}.ll `) && line.includes("runtime-wasm.c"))
         check(
           "vite: the runtime is linked when only a file the entry imports calls it",
-          quiet.run?.(4) === 1 && quiet.run?.(2) === 0,
-          gave(quiet)
+          quiet.run?.(4) === 1 && quiet.run?.(2) === 0 && named("quiet") && !named("plain"),
+          `${gave(quiet)}\n${linked.join("\n")}`
         )
         const starts = []
         built.buildStart.call({ addWatchFile: (file) => starts.push(file) })
