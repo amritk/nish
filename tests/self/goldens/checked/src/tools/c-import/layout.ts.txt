@@ -4956,7 +4956,7 @@ function readLayoutBlock(lines: string[], from: i32): RecordLayout | null -> @re
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
-  calls: RecordLayout.constructor layoutNode layoutNumberAfter nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new probedRecord trimSpaces
+  calls: RecordLayout.constructor layoutNode layoutNumberAfter nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new probedRecord trimSpaces
   pointer lines: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -42:9 open: LayoutNode[] (const)

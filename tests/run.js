@@ -81,6 +81,7 @@ import {
   cImport2Sections,
   interopLibSections,
   hppSections,
+  rustSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -196,6 +197,7 @@ import {
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import { markStartUpOver } from "./suite/sections.js"
 import { outputKeySections } from "./suite/output-key.js"
+import { suiteBudgetSections } from "./suite/suite-budget.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -346,6 +348,7 @@ netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
 await hppSections()
+await rustSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()
@@ -369,5 +372,6 @@ await linkGroupsSections()
 syncMainSections()
 ciCostSections()
 codeReservationsSections()
+suiteBudgetSections()
 
 summarise()

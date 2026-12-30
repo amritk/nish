@@ -3315,8 +3315,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
   (or `--export-dynamic`, for a module that seeds a hash key;
-  `--profile wasm-host` with an export list of the module's exported
-  functions and `memory`), so in that module an exported
+  `--profile wasm-host` with an export list of the root package's
+  exported functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -8893,6 +8893,13 @@ before code that may panic when those bytes matter.
   `` every handle's class has a member `release`, so the C++ header
   `--emit-hpp` writes would not compile: rename it `` (NL4023,
   `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+- **`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+  which has the exported methods, less those that could leave its pointer in an
+  object that outlives it. It borrows the library's one `Nish` value, so
+  it cannot outlive it, and it can be neither cloned nor sent to another thread
+  (`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+  one the host passed borrows that one too. A name that is a Rust keyword or
+  one the file uses itself takes a `_` at its end (`tests/rust/names`).
 - **A JavaScript host is given none,** because it runs no close. In a build
   that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
   module, the entry exports no handle class and no function whose parameters or
@@ -20655,7 +20662,8 @@ Every refusal in the program is reported before it exits.
 #### Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-checked`, `--emit-cargo` and the
+`--emit-header`/`--emit-hpp`/`--emit-rust`/`--emit-dts`/
 `--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
 and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
