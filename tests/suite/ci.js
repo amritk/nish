@@ -2600,7 +2600,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         !greenDraft.stdout.includes("FAILED") &&
         redDraft.status === 1 &&
         redDraft.stdout.includes(
-          "::error title=This is a draft, and a job failed::first fix lint: failure."
+          "::error title=This is a draft and a job failed::first fix lint: failure."
         ) &&
         redDraft.stdout.includes("ci-gate: FAILED"),
       `${greenDraft.status}: ${greenDraft.stdout}${greenDraft.stderr}\n${redDraft.status}: ${redDraft.stdout}`

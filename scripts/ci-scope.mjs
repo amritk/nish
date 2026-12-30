@@ -2130,7 +2130,7 @@ export const DRAFT_GATE =
  */
 export const draftAdvice = (repo, ref) => {
   const pr = /^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? "<number>"
-  return `nothing to fix for the gate itself: it is red on every draft. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, ask a person to press that button. The ci:full label makes the next push, or a re-run of all jobs, run everything on the draft`
+  return `nothing to fix for the gate itself: it is red on every draft without ci:full. When the review has converged, make the pull request ready, which starts the run that can merge it: gh api -X POST repos/${repo || "<owner>/<repo>"}/pulls/${pr}/ccr/ready_for_review (or "Ready for review" on its page). If that is refused, ask a person to press that button. The ci:full label makes the next push, or a re-run of all jobs, run everything on the draft`
 }
 
 /**
@@ -2876,9 +2876,7 @@ const main = async () => {
     }
     if (bad.includes(DRAFT_GATE)) {
       const title =
-        bad.length === 1
-          ? "This is a draft and its cheap jobs are green"
-          : "This is a draft, and a job failed"
+        bad.length === 1 ? "This is a draft and its cheap jobs are green" : "This is a draft and a job failed"
       const advice = draftAdvice(env.GITHUB_REPOSITORY ?? "", env.GITHUB_REF ?? "")
       // The annotation is what the check run's own page and the API show.
       const said = bad.length === 1 ? advice : `first fix ${bad.slice(0, -1).join("; ")}. Then: ${advice}`
