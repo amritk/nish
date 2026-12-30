@@ -1,9 +1,10 @@
 // nish/ui/scroll under a finger: the child follows it, glides on when it lets go, and comes
-// to rest, after which nothing asks for a frame.
-import { gfxTakeRedraw } from 'nish/gfx/clock'
-import { GFX_EVENT_TOUCH, GFX_EVENT_WHEEL, GFX_WHEEL_FIXED, gfxPushInput } from 'nish/gfx/input'
+// to rest, after which nothing asks for a frame. The second half goes through a `UiApp`, with
+// the events a native window sends and a clock the case sets.
+import { GFX_APP, GFX_APP_STEP_AT, gfxTakeRedraw } from 'nish/gfx/clock'
+import { GFX_EVENT_WHEEL, GFX_WHEEL_FIXED, GFX_WINDOW_EVENT_WORDS, gfxPushInput, gfxPushWindowEvent } from 'nish/gfx/input'
 import { Rt, Store } from 'nish/signals'
-import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_END, KEY_TAB, MOUSE_LEFT } from 'nish/term'
+import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_END, KEY_TAB, MOUSE_LEFT } from 'nish/term'
 import { Suite } from 'nish/testing'
 import { UiApp } from 'nish/ui/app'
 import { Input } from 'nish/ui/events'
@@ -12,6 +13,7 @@ import { Scroll, scrollView } from 'nish/ui/scroll'
 
 class Tally {
   clicks: f64 = 0
+  downs: f64 = 0
   moves: f64 = 0
 }
 
@@ -23,14 +25,15 @@ const click = (t: Tally): void => {
   t.clicks += 1
 }
 
+const down = (t: Tally): void => {
+  t.downs += 1
+}
+
 const move = (t: Tally): void => {
   t.moves += 1
 }
 
 const NAN: f64 = 0 / 0
-
-// The clock of the app, in milliseconds.
-const clock = (): f64 => toF64(monotonicNanos()) / 1000000
 
 const view = (ui: Ui, child: UiNode, h: i32): Scroll => {
   const s = scrollView(ui, child)
@@ -63,6 +66,8 @@ const settle = (input: Input, start: f64, ms: f64): f64 => {
   return -1
 }
 
+const isNear = (v: f64, wanted: f64): boolean => Math.abs(v - wanted) <= wanted * 0.02
+
 const drags = (t: Suite): void => {
   const rt = new Rt()
   const ui = makeUi(rt)
@@ -88,6 +93,31 @@ const drags = (t: Suite): void => {
   t.ok('one that is nowhere leaves the view in range', y >= 0 && y <= s.endY())
 }
 
+// How long a glide takes and how far it goes, in milliseconds and pixels, for the speed the
+// finger had: what the web does on a phone.
+const curve = (t: Suite): void => {
+  const speeds: readonly f64[] = [0.5, 1, 2, 5]
+  const times: readonly f64[] = [333, 555, 925, 1816]
+  const ways: readonly f64[] = [58, 194, 647, 3178]
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 600, 1)
+  const s = view(ui, ui.column().height(100000), 600)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  let start: f64 = 0
+  for (let i: i32 = 0; i < toI32(speeds.length); i++) {
+    const far = 100 * speeds[i]
+    s.y.set(0)
+    const up = swipe(input, 550, 550 - far, start, 10)
+    const took = settle(input, up, 1)
+    const went = s.y.peek() - far
+    const isRight = isNear(took, times[i]) && isNear(went, ways[i])
+    t.ok(`${speeds[i]} pixels a millisecond: ${times[i]} ms, ${ways[i]} pixels`, isRight)
+    start = up + 10000
+  }
+}
+
 const glides = (t: Suite): void => {
   const rt = new Rt()
   const ui = makeUi(rt)
@@ -97,23 +127,35 @@ const glides = (t: Suite): void => {
   ui.dirty.frame()
   const up = swipe(input, 150, 50, 0, 10)
   t.ok('the finger scrolled as far as it went', s.y.peek() === 100)
-  const took = settle(input, up, 16)
+  input.tick(up + 10)
+  const first = s.y.peek() - 100
+  t.ok('it goes on at the speed of the finger', first > 9.5 && first < 10)
+  input.tick(up + 200)
+  const half = s.y.peek()
+  settle(input, up + 200, 1000 / 60)
   const far = s.y.peek()
-  // 1 pixel a millisecond, and 325 ms until it is slower by 1/e.
-  t.ok('it glides on and comes to rest', took > 1000 && took < 1600 && far > 400 && far < 426)
-  t.ok('and stays there', !input.tick(up + 5000) && s.y.peek() === far)
-  s.y.set(100)
-  swipe(input, 150, 50, 10000, 10)
-  settle(input, 10100, 4)
-  t.ok('however many frames it takes', Math.abs(s.y.peek() - 100 - far) < 1)
-  const at = s.y.peek()
+  t.ok('and stays where it came to rest', !input.tick(up + 5000) && s.y.peek() === far)
+  s.y.set(0)
+  const again = swipe(input, 150, 50, 10000, 10)
+  for (let i: i32 = 1; i <= 48; i++) {
+    input.tick(again + (toF64(i) * 1000) / 240)
+  }
+  t.ok('it is at the same place at any time', Math.abs(s.y.peek() - half) < 0.001)
+  settle(input, again + 200, 1000 / 240)
+  t.ok('and at the end, however many frames it takes', s.y.peek() === far)
   swipe(input, 150, 50, 20000, 10)
   input.tick(20120)
   t.ok('a view glides', input.tick(20130))
   input.touch(1, 50, 50, ACTION_PRESS, 20140)
   const caught = s.y.peek()
   input.touch(1, 50, 50, ACTION_RELEASE, 20150)
-  t.ok('until a finger goes down, and stays there', !input.tick(20200) && s.y.peek() === caught && caught > at + 100)
+  t.ok('until a finger goes down, and stays there', !input.tick(20200) && s.y.peek() === caught && caught > far + 100)
+  s.y.set(1000)
+  swipe(input, 150, 50, 21000, 10)
+  input.tick(21150)
+  input.tick(21100)
+  t.ok('a clock that goes back does not stop it', input.tick(21110) && settle(input, 21110, 10) < 600)
+  t.ok('or bring it further', s.y.peek() === 1000 + far)
   s.y.set(s.endY() - 150)
   ui.dirty.frame()
   const end = swipe(input, 150, 50, 30000, 10)
@@ -129,6 +171,52 @@ const glides = (t: Suite): void => {
   input.touch(1, 50, 180, ACTION_MOVE, back + 10)
   input.touch(1, 50, 180, ACTION_RELEASE, back + 10)
   t.ok('moves with no time between them have no speed', !input.tick(back + 26) && s.y.peek() === 870)
+  s.y.set(1000)
+  input.touch(1, 50, 100, ACTION_PRESS, 60000)
+  input.touch(1, 50, 50, ACTION_MOVE, 60000.125)
+  input.touch(1, 50, 0, ACTION_MOVE, 60000.25)
+  input.touch(1, 50, 0, ACTION_RELEASE, 60000.25)
+  settle(input, 60000.25, 16)
+  // At 8 pixels a millisecond, which is as fast as a finger is taken to be: 7187 pixels.
+  t.ok('a finger is never faster than a finger', isNear(s.y.peek() - 1100, 7187))
+}
+
+// Flicks up, then again `after` ms into the glide, 100 pixels in `ms` for each of ten moves,
+// with a wait of `pause` before it lets go. Answers how far the second glide goes.
+const twice = (s: Scroll, input: Input, start: f64, to: f64, ms: f64, pause: f64): f64 => {
+  s.y.set(5000)
+  const up = swipe(input, 150, 50, start, 10)
+  input.tick(up + 100)
+  let now = up + 100
+  input.touch(1, 50, 100, ACTION_PRESS, now)
+  for (let i: i32 = 1; i <= 10; i++) {
+    now += ms
+    input.touch(1, 50, 100 + ((to - 100) * toF64(i)) / 10, ACTION_MOVE, now)
+  }
+  if (pause > 0) {
+    now += pause
+    input.touch(1, 50, to - 10, ACTION_MOVE, now)
+    now += 10
+    input.touch(1, 50, to - 20, ACTION_MOVE, now)
+  }
+  input.touch(1, 50, pause > 0 ? to - 20 : to, ACTION_RELEASE, now)
+  const from = s.y.peek()
+  settle(input, now, 16)
+  return s.y.peek() - from
+}
+
+const adds = (t: Suite): void => {
+  const rt = new Rt()
+  const ui = makeUi(rt)
+  ui.viewport(200, 200, 1)
+  const s = view(ui, ui.column().height(100000), 200)
+  const input = new Input(ui)
+  ui.dirty.frame()
+  // After 100 of 555 ms, 0.69 of the first pixel a millisecond is left.
+  t.ok('a second flick the same way goes on at both speeds', isNear(twice(s, input, 0, 0, 10, 0), 485))
+  t.ok('one the other way at its own', isNear(-twice(s, input, 10000, 200, 10, 0), 194))
+  t.ok('and so does one that is slow', isNear(twice(s, input, 20000, 70, 10, 0), 24))
+  t.ok('or that waited on the way', isNear(twice(s, input, 30000, 0, 10, 60), 194))
 }
 
 const nested = (t: Suite): void => {
@@ -204,75 +292,298 @@ const turn = (dy: i32): void => {
   gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, dy * GFX_WHEEL_FIXED)
 }
 
-const finger = (action: i32, y: i32): void => {
-  gfxPushInput(GFX_EVENT_TOUCH, 0, 0, 0, action, 50, y)
+// The kinds of a window's event, as `gfxPushWindowEvent` has them: a finger's is 4 more than
+// the mouse's.
+const MOVED: i32 = 11
+const LANDED: i32 = 9
+const LIFTED: i32 = 10
+
+const sendAt = (kind: i32, button: i32, x: i32, y: i32, ofFinger: i32, at: f64): void => {
+  const event: i32[] = []
+  for (let i: i32 = 0; i < GFX_WINDOW_EVENT_WORDS; i++) {
+    event.push(0)
+  }
+  event[0] = kind
+  event[2] = button
+  event[4] = x
+  event[5] = y
+  event[6] = ofFinger
+  event[10] = toI32(at * 8)
+  gfxPushWindowEvent(event)
+}
+
+const send = (kind: i32, button: i32, y: i32, ofFinger: i32, at: f64): void => {
+  sendAt(kind, button, 50, y, ofFinger, at)
+}
+
+// A native window sends the mouse's event for a finger too, and sends it first.
+const finger = (kind: i32, y: i32, at: f64): void => {
+  if (kind === MOVED) {
+    send(4, 0, y, 0, at)
+  } else {
+    send(kind === LANDED ? 5 : 6, MOUSE_LEFT, y, 1, at)
+  }
+  send(kind, 7, y, 0, at)
+}
+
+// One frame at a time of the app's clock.
+const frame = (app: UiApp, now: f64): void => {
+  GFX_APP[GFX_APP_STEP_AT] = now
+  app.draw()
+}
+
+// Frames until none is asked for, and when the last was.
+const rest = (app: UiApp, start: f64, ms: f64): f64 => {
+  let now = start
+  gfxTakeRedraw()
+  for (let i: i32 = 0; i < 10000; i++) {
+    now += ms
+    frame(app, now)
+    if (!gfxTakeRedraw()) {
+      return now
+    }
+  }
+  return -1
+}
+
+// A flick of 100 pixels in 100 ms that ends at `start + 100`, in a frame for each move.
+const flick = (app: UiApp, start: f64): f64 => {
+  finger(LANDED, 140, start)
+  frame(app, start)
+  for (let i: i32 = 1; i <= 10; i++) {
+    finger(MOVED, toI32(140 - 10 * toF64(i)), start + 10 * toF64(i))
+    frame(app, start + 10 * toF64(i))
+  }
+  finger(LIFTED, 40, start + 100)
+  frame(app, start + 110)
+  return start + 110
+}
+
+const appOf = (rt: Rt): UiApp => {
+  const app = new UiApp(makeUi(rt))
+  app.ui.viewport(200, 200, 1)
+  return app
 }
 
 // A window draws when something asks it to. At rest and at an end nothing does.
 const sleeps = (t: Suite): void => {
   const rt = new Rt()
-  const ui = makeUi(rt)
-  const app = new UiApp(ui)
-  ui.viewport(200, 200, 1)
+  const app = appOf(rt)
+  const { ui } = app
   const s = view(ui, ui.column().height(500), 200)
-  app.draw()
+  frame(app, 1000)
   gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, 50, 50)
   gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, 50, 50)
-  app.draw()
-  app.draw()
+  frame(app, 1010)
+  frame(app, 1020)
   gfxTakeRedraw()
   turn(48)
-  app.draw()
+  frame(app, 1030)
   t.ok('the wheel scrolls in the frame that reads it', s.y.peek() === 48 && s.body.y() === -48)
   t.ok('and that frame is the last', !gfxTakeRedraw())
   gfxPushInput(EVENT_KEY, KEY_TAB, 0, 0, ACTION_PRESS, 0, 0)
   gfxPushInput(EVENT_KEY, KEY_END, 0, 0, ACTION_PRESS, 0, 0)
-  app.draw()
-  app.draw()
+  frame(app, 1040)
+  frame(app, 1050)
   t.ok('so does a key', s.y.peek() === 300)
   gfxTakeRedraw()
   turn(48)
-  app.draw()
+  frame(app, 1060)
   t.ok('a wheel at the end asks for nothing', !gfxTakeRedraw() && app.paint.damageCount === 0)
   s.y.set(0)
-  app.draw()
-  finger(ACTION_PRESS, 150)
-  app.draw()
-  finger(ACTION_MOVE, 90)
-  app.draw()
+  frame(app, 1070)
+  finger(LANDED, 150, 1080)
+  frame(app, 1080)
+  finger(MOVED, 90, 1090)
+  frame(app, 1090)
   t.ok('a finger scrolls in the frame that reads it', s.y.peek() === 60 && s.body.y() === -60)
-  finger(ACTION_MOVE, 150)
-  app.draw()
-  const until = clock() + 120
-  while (clock() < until) {}
-  finger(ACTION_RELEASE, 150)
-  app.draw()
+  finger(LIFTED, 90, 1200)
+  frame(app, 1200)
   gfxTakeRedraw()
-  app.draw()
-  t.ok('and leaves nothing to draw when it waited', !gfxTakeRedraw() && s.y.peek() === 0)
-  // As a finger would, but slowly enough that the clock of the test runs it out soon.
-  s.down.speed = 0.1
-  s.last = clock()
-  ui.routing.glide = s.glider
-  gfxTakeRedraw()
-  app.draw()
+  frame(app, 1210)
+  t.ok('and leaves nothing to draw when it waited', !gfxTakeRedraw() && s.y.peek() === 60)
+  s.y.set(0)
+  const up = flick(app, 2000)
   t.ok('a glide asks for the next frame', gfxTakeRedraw())
-  let frames: i32 = 0
-  while (frames < 50000000 && s.down.speed !== 0) {
-    app.draw()
-    frames++
+  const last = rest(app, up, 10)
+  t.ok('and stops asking once it is at rest', last > up + 400 && last < up + 600)
+  t.ok('where the finger sent it', isNear(s.y.peek() - 100, 194) && s.body.y() === -Math.round(s.y.peek()))
+}
+
+// Everything a finger does is sent twice, as a mouse's event and as its own.
+const taps = (t: Suite): void => {
+  const rt = new Rt()
+  const app = appOf(rt)
+  const { ui } = app
+  const store = new Store<Tally>(rt, rt.addStore(update))
+  STORE[0] = store
+  const tally = new Tally()
+  const list = ui.row().height(20000).onClick(store.handler(tally, click)).onPointerDown(store.handler(tally, down))
+  const s = view(ui, list, 150)
+  const beside = new Tally()
+  const button = ui.row().height(50).onClick(store.handler(beside, click))
+  ui.column().child(s.view).child(button)
+  frame(app, 1000)
+  finger(LANDED, 60, 1010)
+  frame(app, 1010)
+  finger(LIFTED, 60, 1050)
+  frame(app, 1050)
+  t.eqStr('a tap is one press and one click', `${tally.downs} ${tally.clicks}`, '1 1')
+  finger(LANDED, 60, 1100)
+  finger(LIFTED, 60, 1110)
+  frame(app, 1110)
+  t.eqStr('and so is one within a frame', `${tally.downs} ${tally.clicks}`, '2 2')
+  send(5, MOUSE_LEFT, 60, 0, 1200)
+  frame(app, 1200)
+  send(6, MOUSE_LEFT, 60, 0, 1210)
+  frame(app, 1210)
+  t.eqStr('and a click of the mouse after them', `${tally.downs} ${tally.clicks}`, '3 3')
+  const up = flick(app, 2000)
+  const at = s.y.peek()
+  tally.clicks = 0
+  tally.downs = 0
+  finger(LANDED, 60, up + 10)
+  frame(app, up + 10)
+  finger(LIFTED, 60, up + 20)
+  frame(app, up + 20)
+  const caught = s.y.peek()
+  rest(app, up + 20, 10)
+  t.ok('a tap on a view that glides stops it', at > 105 && caught === at && s.y.peek() === caught)
+  t.eqStr('and presses and clicks nothing', `${tally.downs} ${tally.clicks}`, '0 0')
+  const again = flick(app, 4000)
+  finger(LANDED, 170, again + 10)
+  frame(app, again + 10)
+  finger(LIFTED, 170, again + 20)
+  frame(app, again + 20)
+  t.ok('a tap beside it is a tap', beside.clicks === 1)
+}
+
+// The speed of the finger as it lifts, from events that carry their times.
+const lifts = (t: Suite): void => {
+  const rt = new Rt()
+  const app = appOf(rt)
+  const { ui } = app
+  const s = view(ui, ui.column().height(100000), 200)
+  frame(app, 1000)
+  finger(LANDED, 190, 1000)
+  frame(app, 1000)
+  for (let i: i32 = 1; i <= 6; i++) {
+    finger(MOVED, toI32(190 - 30 * toF64(i)), 1000 + 16 * toF64(i))
+    frame(app, 1000 + 16 * toF64(i))
   }
-  gfxTakeRedraw()
-  app.draw()
-  t.ok('and stops asking once it is at rest', !gfxTakeRedraw() && s.y.peek() > 0 && s.y.peek() < 33)
+  for (let i: i32 = 7; i <= 20; i++) {
+    frame(app, 1000 + 16 * toF64(i))
+  }
+  finger(LIFTED, 10, 1320)
+  frame(app, 1320)
+  rest(app, 1320, 16)
+  t.ok('a finger held still and then let go leaves no glide', s.y.peek() === 180)
+  finger(LANDED, 100, 2000)
+  frame(app, 2000)
+  finger(MOVED, 40, 2016)
+  frame(app, 2016)
+  finger(LIFTED, 40, 2016)
+  frame(app, 2020)
+  rest(app, 2020, 16)
+  // 60 pixels in 16 ms is a speed of 3.75, which goes 1920 pixels.
+  t.ok('a flick may be one move', isNear(s.y.peek() - 240, 1920))
+  s.y.set(0)
+  finger(LANDED, 100, 5000)
+  frame(app, 5000)
+  finger(MOVED, 40, 5016)
+  finger(LIFTED, 40, 5016)
+  frame(app, 5016)
+  rest(app, 5016, 16)
+  t.ok('in the frame in which it lifts', isNear(s.y.peek() - 60, 1920))
+}
+
+// How far a flick at a pixel a millisecond goes when the window draws every `ms`.
+const farAt = (ms: i32): f64 => {
+  const rt = new Rt()
+  const app = appOf(rt)
+  const { ui } = app
+  const s = view(ui, ui.column().height(100000), 200)
+  frame(app, 1000)
+  for (let at: i32 = 0; at <= 128; at++) {
+    if (at % 8 === 0) {
+      finger(at === 0 ? LANDED : MOVED, 180 - at, 1000 + toF64(at))
+      if (at === 128) {
+        finger(LIFTED, 180 - at, 1000 + toF64(at))
+      }
+    }
+    if (at % ms === 0) {
+      frame(app, 1000 + toF64(at))
+    }
+  }
+  rest(app, 1128, toF64(ms))
+  return s.y.peek() - 128
+}
+
+const frames = (t: Suite): void => {
+  t.ok('a flick goes as far in a frame each 8 ms', isNear(farAt(8), 194))
+  t.ok('each 16 ms', isNear(farAt(16), 194))
+  t.ok('and each 32 ms', isNear(farAt(32), 194))
+}
+
+// What ends a glide, but for a tap.
+const ends = (t: Suite): void => {
+  const rt = new Rt()
+  const app = appOf(rt)
+  const { ui } = app
+  const s = view(ui, ui.column().height(20000), 200)
+  frame(app, 1000)
+  const up = flick(app, 1000)
+  frame(app, up + 50)
+  s.y.set(5000)
+  rest(app, up + 50, 10)
+  t.ok('a write of the signal', s.y.peek() === 5000)
+  const one = flick(app, 3000)
+  const at = s.y.peek()
+  send(4, 0, 100, 0, one)
+  turn(20)
+  frame(app, one)
+  rest(app, one, 10)
+  t.ok('the wheel', s.y.peek() === at + 20)
+  app.input.focus.focus(s.view)
+  const two = flick(app, 5000)
+  const top = s.y.peek()
+  gfxPushInput(EVENT_KEY, KEY_DOWN, 0, 0, ACTION_PRESS, 0, 0)
+  frame(app, two)
+  rest(app, two, 10)
+  t.ok('a key', s.y.peek() === top + 40)
+  const three = flick(app, 7000)
+  const place = s.y.peek()
+  send(5, MOUSE_LEFT, 100, 0, three)
+  send(6, MOUSE_LEFT, 100, 0, three)
+  frame(app, three)
+  rest(app, three, 10)
+  t.ok('a press of the mouse', s.y.peek() === place)
+  s.y.set(0)
+  const four = flick(app, 9000)
+  // The thumb is at the right, 24 long and near the top.
+  sendAt(5, MOUSE_LEFT, 195, 12, 1, four + 10)
+  sendAt(LANDED, 7, 195, 12, 0, four + 10)
+  frame(app, four + 10)
+  sendAt(MOVED, 7, 195, 52, 0, four + 30)
+  frame(app, four + 30)
+  sendAt(LIFTED, 7, 195, 52, 0, four + 100)
+  frame(app, four + 100)
+  rest(app, four + 100, 10)
+  t.ok('a finger on the thumb, which it takes', s.y.peek() > 4000 && s.y.peek() < 5000)
 }
 
 export const main = (): i32 => {
   const t = new Suite('ui_scroll_touch')
   drags(t)
+  curve(t)
   glides(t)
+  adds(t)
   nested(t)
   holdsOn(t)
   sleeps(t)
+  taps(t)
+  lifts(t)
+  frames(t)
+  ends(t)
   return t.done()
 }
