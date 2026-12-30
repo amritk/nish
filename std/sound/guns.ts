@@ -118,9 +118,6 @@ const LOUDEST: f64 = 0.949999
 /** What `nish/sound/mixer` has sound travel at, in metres a second. */
 const SOUND_SPEED: f64 = 343.0
 
-/** The takes of one gun a `WorldGun` keeps. */
-const TAKES: i32 = 4
-
 /** How near a bullet passes before it is heard to whiz, in metres. */
 const NEAR_MISS: f64 = 5.0
 
@@ -908,10 +905,12 @@ export class WorldGun {
    */
   constructor(world: SoundWorld, sound: GunSound, seed: i32) {
     const chance = new Rng(seed)
-    this.takes = []
-    for (let i: i32 = 0; i < TAKES; i++) {
-      this.takes.push(world.add(gunShot(SOUND_RATE, sound, chance.nextI32())))
-    }
+    this.takes = [
+      world.add(gunShot(SOUND_RATE, sound, chance.nextI32())),
+      world.add(gunShot(SOUND_RATE, sound, chance.nextI32())),
+      world.add(gunShot(SOUND_RATE, sound, chance.nextI32())),
+      world.add(gunShot(SOUND_RATE, sound, chance.nextI32())),
+    ]
     this.crack = world.add(bulletCrack(SOUND_RATE, chance.nextI32()))
     this.whiz = world.add(bulletWhiz(SOUND_RATE, chance.nextI32()))
     this.bulletSpeed = within(sound.bulletSpeed, 0.0, 3000.0, 0.0)
