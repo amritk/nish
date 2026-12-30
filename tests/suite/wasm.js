@@ -1560,7 +1560,7 @@ export const wasiLinksSections = async () => {
         // saw when every call copied the whole of each.
         const lazyAnswers = [
           "raw 41",
-          "untouched 2 1 1 42 3000 42",
+          "untouched 2 1 1 42 20000 42",
           "branch -1 42 42",
           "loop 0 50",
           "bump 53 53 8",
@@ -1611,9 +1611,9 @@ export const wasiLinksSections = async () => {
             return ll.split("\n").find((l) => l.startsWith(`attributes ${group} =`)) ?? ""
           }
           check(
-            "wasm-memories crossings: a storage over 4 KiB has a hull and a smaller one has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
-            ll.includes("; nish.mirror nish_storage_0_alone.data 12000 nish_storage_0_alone.hull\n") &&
-              ll.includes("; nish.mirror nish_storage_0_small.data 32\n") &&
+            "wasm-memories crossings: a storage over 64 KiB has a hull and one of 64 KiB has none, a function that reads one is not readonly, a length touches nothing, and one memory has none of it",
+            ll.includes("; nish.mirror nish_storage_0_alone.data 80000 nish_storage_0_alone.hull\n") &&
+              ll.includes("; nish.mirror nish_storage_0_level.data 65536\n") &&
               body("loop").split("call void @nish.touch.nish_storage_0_alone()").length === 2 &&
               attributesOf("first").includes("nounwind willreturn") &&
               !/readonly|readnone/.test(attributesOf("first")) &&
@@ -1627,7 +1627,7 @@ export const wasiLinksSections = async () => {
           fs.writeFileSync(
             at("2", "named.ts"),
             [
-              "export const GFX_PASS_COMMANDS: f64[] = new Array<f64>(3072)",
+              "export const GFX_PASS_COMMANDS: f64[] = new Array<f64>(10000)",
               "export const set = (i: i32, v: f64): void => {",
               "  GFX_PASS_COMMANDS[i] = v",
               "}",

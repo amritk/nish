@@ -7,11 +7,11 @@ import { GFX_PASS_COMMANDS } from "nish/gfx/pass"
 
 export const STORE = new Int32Array(4)
 
-// Over the 4,096 bytes above which a call copies only what it touches (WP114 S7):
+// Over the 65,536 bytes above which a call copies only what it touches (WP114 S7):
 // `write` stores to all three while a call is running.
-export const UNTOUCHED = new Int32Array(2000)
-export const TOUCHED = new Int32Array(2000)
-export const LENT = new Int32Array(2000)
+export const UNTOUCHED = new Int32Array(20000)
+export const TOUCHED = new Int32Array(20000)
+export const LENT = new Int32Array(20000)
 
 export const sum = (xs: Int32Array): i32 => {
   let s: i32 = 0
@@ -72,9 +72,9 @@ export const loud = (n: i32): void => {
 const peek = (xs: Int32Array, i: i32): i32 => xs[i]
 
 const lentAcross = (xs: Int32Array, v: i32): i32 => {
-  const before = xs[1999]
+  const before = xs[19999]
   write(v)
-  return before * 1000 + xs[1999]
+  return before * 1000 + xs[19999]
 }
 
 const readTouched = (): i32 => TOUCHED[1000]

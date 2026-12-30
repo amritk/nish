@@ -14,6 +14,7 @@ struct IRBlock (class) size=16 align=8 exported
   field label: string index=0 offset=0
   field instructions: string[] index=1 offset=8
   constructor -> @IRBlock.constructor
+  method addAll -> @IRBlock.addAll
   method terminated -> @IRBlock.terminated
   method toText -> @IRBlock.toText
 struct IRParam (class) size=24 align=8 exported
@@ -130,6 +131,14 @@ function IRBlock.constructor(this: IRBlock, label: string): void -> @IRBlock.con
   escaping: label
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function IRBlock.addAll(this: IRBlock, instructions: string[]): void -> @IRBlock.addAll [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_array_grow
+  pointer this: size=16 writesThrough=false captured=false
+  pointer instructions: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:16 instr: string (const)
 function IRBlock.terminated(this: IRBlock): boolean -> @IRBlock.terminated [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index startsWithWord
@@ -329,7 +338,7 @@ function IRFunction.placeBlock(this: IRFunction, block: IRBlock): void -> @IRFun
 function IRFunction.toText(this: IRFunction, inlineAttrs: string): string -> @IRFunction.toText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.overflowFailText
-  calls: IRBlock.constructor IRBlock.toText IRFunction.overflowFailText StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat paramValue
+  calls: IRBlock.addAll IRBlock.constructor IRBlock.toText IRFunction.overflowFailText StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat paramValue
   pointer this: size=192 writesThrough=false captured=false passedTo=IRFunction.overflowFailText#0
   stackSites=5 stackLocals=5
   local +0:11 params: string[] (const)
@@ -351,19 +360,19 @@ function IRFunction.toText(this: IRFunction, inlineAttrs: string): string -> @IR
   local +25:13 block: IRBlock (const)
   local +27:15 withPrelude: IRBlock (const)
   callee +27:29 new IRBlock -> @IRBlock.constructor
-  local +28:20 instr: string (const)
-  local +31:20 instr: string (const)
-  local +34:20 instr: string (const)
-  callee +37:9 StringBuilder.add -> @StringBuilder.add
-  callee +37:17 IRBlock.toText -> @IRBlock.toText
-  callee +39:9 StringBuilder.add -> @StringBuilder.add
-  callee +39:17 IRBlock.toText -> @IRBlock.toText
-  local +43:11 fail: string (const)
-  callee +43:18 IRFunction.overflowFailText -> @IRFunction.overflowFailText
-  callee +45:7 StringBuilder.add -> @StringBuilder.add
-  callee +46:7 StringBuilder.add -> @StringBuilder.add
-  callee +48:5 StringBuilder.add -> @StringBuilder.add
-  callee +49:12 StringBuilder.toText -> @StringBuilder.toText
+  callee +28:9 IRBlock.addAll -> @IRBlock.addAll
+  callee +29:9 IRBlock.addAll -> @IRBlock.addAll
+  callee +30:9 IRBlock.addAll -> @IRBlock.addAll
+  callee +31:9 StringBuilder.add -> @StringBuilder.add
+  callee +31:17 IRBlock.toText -> @IRBlock.toText
+  callee +33:9 StringBuilder.add -> @StringBuilder.add
+  callee +33:17 IRBlock.toText -> @IRBlock.toText
+  local +37:11 fail: string (const)
+  callee +37:18 IRFunction.overflowFailText -> @IRFunction.overflowFailText
+  callee +39:7 StringBuilder.add -> @StringBuilder.add
+  callee +40:7 StringBuilder.add -> @StringBuilder.add
+  callee +42:5 StringBuilder.add -> @StringBuilder.add
+  callee +43:12 StringBuilder.toText -> @StringBuilder.toText
 function IRModule.constructor(this: IRModule, sourceFileName: string): void -> @IRModule.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: sourceFileName

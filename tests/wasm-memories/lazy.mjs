@@ -38,9 +38,9 @@ line("raw", during(41))
 s.alone[9] = 42
 line("untouched", m.nothing(1), m.useOther(3), s.other[3], s.alone[9], m.sizeOf(), s.alone[9])
 line("branch", m.branch(false, 9), m.branch(true, 9), s.alone[9])
-s.alone[2999] = 8
-line("loop", m.loop(0), m.loop(3000))
-line("bump", m.bump(9), s.alone[9], s.alone[2999])
+s.alone[19999] = 8
+line("loop", m.loop(0), m.loop(20000))
+line("bump", m.bump(9), s.alone[9], s.alone[19999])
 line("raw after a call that touched it", during(54))
 line("lent", m.lent())
 s.alone[5] = 3
@@ -59,9 +59,9 @@ line("small", s.small[7])
 // `edge` could not tell.
 s.odd[0] = 5
 const end = s.odd.byteOffset + s.odd.byteLength
-const reach = s.odd.byteOffset + 8192
+const reach = s.odd.byteOffset + 73728
 const neighbour = Object.values(s).some((v) => v.byteOffset >= end && v.byteOffset < reach)
-line("edge", m.edge(), s.odd[0], s.odd[1250], neighbour)
+line("edge", m.edge(), s.odd[0], s.odd[17634], neighbour)
 
 const commands = s.GFX_PASS_COMMANDS
 if (commands) {
@@ -78,7 +78,7 @@ if (commands) {
 s.other[2] = 12
 let trapped = false
 try {
-  m.trap(3000)
+  m.trap(20000)
 } catch {
   trapped = true
 }

@@ -1,16 +1,19 @@
 // WP114 S7: a page call copies only the storage it touches. Each export is one
 // row of the rules in docs/wp59-wasm-arena-memory.md, section 4.1, written so that
 // a build which breaks the rule answers differently over two memories than over
-// one. `tests/wasm-memories/lazy.mjs` drives it. Every storage but `small` is
-// over the 4,096 bytes above which a storage is copied by its hull.
+// one. `tests/wasm-memories/lazy.mjs` drives it. Every storage but `small`,
+// `level` and `secret` is over the 65,536 bytes above which one is copied by its
+// hull.
 import { GFX_PASS_COMMANDS } from "nish/gfx/pass"
 
-export const alone = new Int32Array(3000)
-export const other = new Int32Array(3000)
+export const alone = new Int32Array(20000)
+export const other = new Int32Array(20000)
 export const wide = new Float64Array(10000)
 export const small = new Int32Array(8)
-/** 5,004 bytes: its end is not on a 4 KiB edge, so its hull stops short of one. */
-export const odd = new Int32Array(1251)
+/** 65,536 bytes, the most that is still copied whole. */
+export const level = new Float64Array(8192)
+/** 70,540 bytes: its end is not on a 4 KiB edge, so its hull stops short of one. */
+export const odd = new Int32Array(17635)
 const secret = new Int32Array(2048)
 
 /** Names no storage at all. */
@@ -91,7 +94,7 @@ export const edge = (): f64 => {
   wide[0] = 4
   small[0] = 8
   secret[0] = 16
-  odd[1250] = 7
+  odd[17634] = 7
   return toF64(alone[0]) + toF64(other[0]) + wide[0] + toF64(small[0]) + toF64(secret[0])
 }
 

@@ -1270,7 +1270,7 @@ uint32_t nish_arms_out(const unsigned char *r) {
  * host import runs. scripts/build.sh writes the table, one row per exported
  * `<name>.data`, from the program's IR.
  *
- * A storage over 4 KiB has a hull (§4.1): `[hull[0], hull[1])`, the bytes of it
+ * A large storage has a hull (§4.1): `[hull[0], hull[1])`, the bytes of it
  * that this call has brought into memory 0. Only those are synced, so a call
  * pays nothing for a storage it leaves alone. The program brings bytes in with
  * `nish_touch` before it uses them (src/features/module-storage/mirror.ts); the

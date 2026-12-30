@@ -37,7 +37,7 @@ export function write(v: i32): i32 {
   const { UNTOUCHED, TOUCHED, LENT, GFX_PASS_COMMANDS } = page.storage
   UNTOUCHED[1000] = v
   TOUCHED[1000] = v
-  LENT[1999] = v
+  LENT[19999] = v
   GFX_PASS_COMMANDS[6] = v + 0.5
   GFX_PASS_COMMANDS[3071] = v + 0.25
   return v

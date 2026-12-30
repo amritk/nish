@@ -4370,9 +4370,8 @@ function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo
   pointer table: size=256 writesThrough=false captured=false passedTo=elementStride#1
   pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 home: CheckedProgram | null (const)
-  local +1:9 stride: i32 (const)
-  callee +1:18 elementStride -> @elementStride
+  local +0:9 stride: i32 (const)
+  callee +0:18 elementStride -> @elementStride
 function hasHull(opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean -> @hasHull [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesPage

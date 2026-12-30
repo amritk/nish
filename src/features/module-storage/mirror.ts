@@ -3,11 +3,11 @@
  * (`docs/wp59-wasm-arena-memory.md` §4.1).
  *
  * A two-memory build keeps module storage in memory 0 and shows the page a
- * mirror of it in memory 1, synced at the edges of a call. A storage over
- * `HULL_OVER_BYTES` has a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of it
- * this call has brought into memory 0, which are the only ones synced. So the
- * program touches a storage before it uses it: `@nish_touch`
- * (`runtime/runtime-wasm.c`) copies in what the hull lacks and widens it.
+ * mirror of it in memory 1, synced at the edges of a call. A large storage
+ * (`hasHull`) has a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of it this call
+ * has brought into memory 0, which are the only ones synced. So the program
+ * touches a storage before it uses it: `@nish_touch` (`runtime/runtime-wasm.c`)
+ * copies in what the hull lacks and widens it.
  *
  * **A function touches a storage at its entry**, whole, wherever it names one
  * except for its `.length`. The runtime refuses a page's call into a module that
@@ -32,21 +32,19 @@ import { unwrapParens } from "../../codegen/util"
 import { Options } from "../../driver/options"
 import { Node, NodeKind } from "../../syntax/nodes"
 
-/** The largest storage copied whole at every call: under it, a copy costs about what a touch does. */
-const HULL_OVER_BYTES: i64 = 4096
+/**
+ * The largest storage copied whole at every call. A touch is about a nanosecond
+ * each time a function runs, so a small function called for every element of an
+ * array costs more in touches than copying the array does. 64 KiB is where a
+ * copy passes a microsecond (`docs/wp59-wasm-arena-memory.md` §4.1).
+ */
+const HULL_OVER_BYTES: i64 = 65536
 
 /** The storage's size in bytes, read in the module that declares it: only there is its element's class sure to be known. */
 export const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 => {
   const stride = elementStride(info.scope ?? program, table, info.storageElem)
   return info.intValue * toI64(stride)
 }
-
-/**
- * Whether storage `info` has a hull, so a use of it needs a touch. Root
- * storage has none: no page reads it, so nothing mirrors it.
- */
-export const hasHull = (opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean =>
-  info.storage && !info.root && crossesPage(opts) && storageBytes(program, table, info) > HULL_OVER_BYTES
 
 /**
  * Whether an element of `info` is touched where it is used, not the whole
@@ -61,6 +59,18 @@ const touchesByElement = (info: ConstInfo): boolean => {
   const home = info.scope
   return home !== null && isGfxPassModule(home.packageName, home.source.path)
 }
+
+/**
+ * Whether storage `info` has a hull, so a use of it needs a touch: one over
+ * `HULL_OVER_BYTES`, or one touched by element, where the touch saves the part
+ * of it a frame leaves unused. Root storage has none: no page reads it, so
+ * nothing mirrors it.
+ */
+export const hasHull = (opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean =>
+  info.storage &&
+  !info.root &&
+  crossesPage(opts) &&
+  (touchesByElement(info) || storageBytes(program, table, info) > HULL_OVER_BYTES)
 
 /** The hull of storage `info`, empty until a call touches it. */
 export const hullGlobal = (info: ConstInfo): string =>
