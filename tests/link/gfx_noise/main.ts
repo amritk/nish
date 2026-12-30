@@ -1,7 +1,7 @@
-// `nish/gfx/noise`. The hashes are the finalizer of MurmurHash3 worked by hand on
-// each place's three whole numbers, written as the 24 bits they are, and compared
-// for equality. The smooth values are the corners' hashes weighed by hand, and are
-// held to 1e-12.
+// `nish/gfx/noise`. The hashes were worked apart from the module, as the finalizer
+// of MurmurHash3 on each place's three whole numbers. They are written as the 24
+// bits they are, and compared for equality. The smooth values are the corners'
+// hashes weighed by hand, and are held to 1e-12.
 import { noise2, noise3, noiseFbm2, noiseHash2, noiseHash3 } from "nish/gfx/noise"
 
 const HASHES: f64 = 16777216.0
@@ -84,7 +84,7 @@ const bounds = (): void => {
   verdict("every answer is from 0 to 1", inside)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   hashes()
   smooth()
   layered()

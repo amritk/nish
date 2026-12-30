@@ -15,6 +15,9 @@ movement that looks the same at any frame rate.
 a sphere, a cylinder, a cone and a torus. A shape is made of new arrays, so
 these calls do allocate, and belong in `App.setup`.
 
+`nish/gfx/noise` answers the same smooth pattern a shader draws, so your program
+knows how high the ground is where it puts a rock. It allocates nothing.
+
 | You need | Reach for |
 | --- | --- |
 | the projection of a camera's lens | [`mat4Perspective`](#the-camera) |
@@ -31,12 +34,14 @@ these calls do allocate, and belong in `App.setup`.
 | the thing under the pointer | [`rayFromScreen`, `raySphere`](#what-a-click-points-at) |
 | a camera that glides to its target | [`dampTo`, `dampAngle`](#movement-at-any-frame-rate) |
 | a box, a ball or a floor to draw | [`boxShape`, `sphereShape`, `planeShape`](#basic-shapes) |
+| the height of ground that a shader bends | [`noiseFbm2`, `noise2`](#noise-a-shader-agrees-with) |
 
 Every function is listed, with its parameters, in the reference of its module:
 [`mat4`](../../reference/gfx/mat4.md), [`quat`](../../reference/gfx/quat.md),
 [`cull`](../../reference/gfx/cull.md), [`ray`](../../reference/gfx/ray.md),
-[`ease`](../../reference/gfx/ease.md) and
-[`shapes`](../../reference/gfx/shapes.md). A `Float32Array`
+[`ease`](../../reference/gfx/ease.md),
+[`shapes`](../../reference/gfx/shapes.md) and
+[`noise`](../../reference/gfx/noise.md). A `Float32Array`
 is the language's `f32[]`
 ([Types](../../reference/language/types.md)).
 
@@ -404,10 +409,67 @@ that is not a positive finite number answers a shape with empty arrays, which
 `radius`, since it would pass through itself. The `top` of a cylinder may be 0,
 and its `bottom` may not.
 
+## Noise a shader agrees with
+
+A shader can bend a flat plane into hills with
+[`gfxFbm2`](gfx-shaders.md#noise), and the program never sees the result.
+`nish/gfx/noise` works out the same pattern on the program's side, so a tree
+stands on the hill and not inside it.
+
+| In your program | In a shader | What it is |
+| --- | --- | --- |
+| `noiseHash2(x, y)`, `noiseHash3(x, y, z)` | `gfxHash2`, `gfxHash3` | one random-looking number for each unit square or cube |
+| `noise2(x, y)`, `noise3(x, y, z)` | `gfxNoise2`, `gfxNoise3` | smooth bumps, about one a unit |
+| `noiseFbm2(x, y, octaves)` | `gfxFbm2` | bumps with finer bumps on them |
+
+Each answer is from 0 to 1. Ask both sides about the same place, and scale the
+answers the same way:
+
+<!-- nish:ok -->
+```ts
+import { noiseFbm2, noiseHash2 } from "nish/gfx/noise"
+
+// The shader has the same line: `gfxFbm2(place.xz * 0.125, 4) * 6.0`.
+const groundAt = (x: f64, z: f64): f64 => noiseFbm2(x * 0.125, z * 0.125, 4) * 6.0
+
+export function main(): i32 {
+  // One square in four gets a rock, which stands on the ground there.
+  for (let x: i32 = 0; x < 8; x++) {
+    if (noiseHash2(toF64(x), 3.0) < 0.25) {
+      const height = Math.round(groundAt(toF64(x), 3.0) * 100.0) / 100.0
+      console.log(`rock at ${x}, ${height} up`)
+    }
+  }
+  return 0
+}
+```
+
+```
+rock at 2, 3.75 up
+rock at 3, 3.82 up
+rock at 4, 3.89 up
+rock at 7, 4.19 up
+```
+
+At a place that an `f32` holds exactly, a hash is the same number on both sides,
+so both choose the same squares for a rock. The smooth functions are worked out
+in `f64` here and in `f32` in a shader, and differ in the last bits. Compare a
+height with a margin, not with `===`.
+
+Stay well inside 16,777,216 on either side of 0. Further out an `f32` does not
+hold every whole number, so a shader's place is rounded to another one and the
+two patterns part. `noiseFbm2` doubles its place for each finer layer, so it gets
+there sooner.
+
+This is for a pattern over a place: the same place answers the same number every
+time. For one random number after another, such as a dice roll or a shuffled
+deck, use `Rng` from
+[`nish/random`](../../reference/random.md).
+
 ## An array that is too short
 
 A matrix needs 16 elements, a set of planes 24, a ray 6, a quaternion 4 from its
 offset on, and the point `quatRotate` writes 3 from its own. A shorter array is
 not an error and not a panic: the call returns with `out` as it was, a cull sees
 nothing and a ray meets nothing. A program built with `--deny-panics` can call
-all six modules, since no call can panic.
+all seven modules, since no call can panic.
