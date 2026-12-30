@@ -37,8 +37,7 @@ const HULL_OVER_BYTES: i64 = 4096
 
 /** The storage's size in bytes, read in the module that declares it: only there is its element's class sure to be known. */
 export const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo): i64 => {
-  const home = info.scope
-  const stride = elementStride(home === null ? program : home, table, info.storageElem)
+  const stride = elementStride(info.scope ?? program, table, info.storageElem)
   return info.intValue * toI64(stride)
 }
 
@@ -46,12 +45,7 @@ export const storageBytes = (program: CheckedProgram, table: TypeTable, info: Co
  * Whether storage `info` has a hull, so a use of it needs a touch. Root
  * storage has none: no page reads it, so nothing mirrors it.
  */
-export const hasHull = (
-  opts: Options,
-  program: CheckedProgram,
-  table: TypeTable,
-  info: ConstInfo
-): boolean =>
+export const hasHull = (opts: Options, program: CheckedProgram, table: TypeTable, info: ConstInfo): boolean =>
   info.storage && !info.root && crossesPage(opts) && storageBytes(program, table, info) > HULL_OVER_BYTES
 
 /**

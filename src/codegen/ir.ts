@@ -505,9 +505,7 @@ export class IRFunction {
       const block = this.blocks[i]
       if (i === 0 && this.entryPrelude.length + this.entryTouches.length > 0) {
         const withPrelude = new IRBlock(block.label)
-        for (const instr of this.entryPrelude) {
-          withPrelude.instructions.push(instr)
-        }
+        withPrelude.instructions = this.entryPrelude.slice(0)
         for (const instr of this.entryTouches) {
           withPrelude.instructions.push(instr)
         }
