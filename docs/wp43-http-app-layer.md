@@ -86,8 +86,8 @@ what the last match cost.
 
 `RouterLimits`: `maxPatternBytes` 1024 (1–65536), `maxSegments` 32 (1–256),
 `maxParams` 16 (0–256, a final `*` counted), `maxRoutes` 4096 (1–1048576),
-and `maxMethods` 16 (1–64). A value outside its range panics in the
-constructor. `match` splits the path no further than one segment past the
+and `maxMethods` 16 (1–64). A value outside its range makes a table
+that takes no route, and `whyRefused` names it. `match` splits the path no further than one segment past the
 deepest route, into scratch the constructor sized, so a long or deeply nested
 target costs one scan and no allocation.
 

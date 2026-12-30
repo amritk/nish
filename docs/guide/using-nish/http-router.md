@@ -12,13 +12,13 @@ one as a pair of offsets into the target, in an `i32[]` you made once.
 
 ## A first table
 
-A program held to [no panics](cli.md#asking-what-a-program-can-do), the
-default, builds its table with `routerChecked(limits)`, which answers `Err` for
-a limit outside its range where `new Router` panics, and routes with
-`tryMatch`, which answers `ROUTER_NOT_FOUND` for a range outside its buffer
-where `match` panics. Every other answer is the same, so the rest of this page
-says `match` for both. `routerDecode` still panics on a range outside its
-buffer, so the example that calls it builds with `--allow-panics` for now.
+The examples build their table with `routerChecked(limits)`, which answers
+`Err` for a limit outside its range. `new Router` answers it in place: the
+table takes no route, so `add` answers `ROUTER_FULL`, and `whyRefused()` names
+the limit. `match` answers `ROUTER_NOT_FOUND` for a range outside its buffer,
+and `tryMatch` is another name for it. `routerDecode` still panics on a range
+outside its buffer, so the example that calls it builds with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do) for now.
 
 <!-- nish:ok -->
 ```ts
@@ -212,8 +212,9 @@ $ nish run duplicate.ts
 `RouterLimits` holds the limits, each with a default a server can use as it
 is: `maxPatternBytes` (1024), `maxSegments` (32), `maxParams` (16, a final
 `*` counted), `maxRoutes` (4096) and `maxMethods` (16). Set a field before
-you pass it to `new Router`; a value no table could work with, such as
-`maxSegments = 0`, panics there.
+you pass it to `new Router`. With a value no table could work with, such as
+`maxSegments = 0`, the table takes no route: `whyRefused()` names the limit,
+and it is `""` for a table that works.
 
 ## Parameters
 

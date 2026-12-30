@@ -309,6 +309,7 @@ shown).
 | [`nish/sound/music`](game-sound.md#music-that-follows-the-game) | Songs written as text in code: tracks, sections and layers that change on the beat, short tunes over the top, and every note on its exact sample while the world has a voice free |
 | [`nish/sound/instruments`](game-sound.md#instruments) | A bass, a plucked string, a pad, a lead, an electric piano, bells and a drum kit, worked out as the game loads |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
+| [`nish/sound/room`](game-sound.md#rooms-and-echoes) | `Room`, `Reverb` and `Echoes`: the tail of a place and the first echoes of the ground and up to five walls, which `nish/sound/mixer` uses |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
@@ -1448,13 +1449,12 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` refuses a label whose third and fourth characters are hyphens
-  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
-  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
-  hold such names, and some servers use them (`r3---a.example.com`), so do not
-  use `hostname` to decide whether a name can be looked up. The
-  domain of an `email` follows the same rule. The Punycode is not decoded, so a
-  malformed label, or a name that IDNA refuses, can pass.
+- `hostname` refuses an `xn--` label with fewer than two characters after its
+  last hyphen, such as `xn--x`. DNS can hold such a name, so do not use
+  `hostname` to decide whether a name can be looked up. The domain of an `email`
+  follows the same rule. The Punycode is not decoded, so a malformed label, or a
+  name that IDNA refuses, can pass. `--` third and fourth in any other label is
+  allowed (`r3---a.example.com`).
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.

@@ -1,1 +1,3 @@
-a SETTINGS limit of 0
+a limit of -1: false, still 4096
+a block decodes: 0
+a limit of 0: true, now 0

@@ -18,7 +18,7 @@ import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
 import { DATE_UTC_LOCAL } from "../features/compat/date"
 import { CheckContext } from "./context"
 import { fitArguments } from "./declarations"
-import { checkExpression, literalOperand } from "./expressions"
+import { checkExpression, literalArithmetic, literalOperand } from "./expressions"
 import { internalErrorFor } from "../support/ice"
 import { bitCountTop, checkIndexArgument } from "./members"
 import {
@@ -946,8 +946,15 @@ const checkMath = (
     if (!checkBuiltinArity(ctx, call, name, args, 2)) {
       return T_ERROR
     }
-    const a = checkExpression(ctx, args.children[0], scope, -1)
-    const b = checkExpression(ctx, args.children[1], scope, a)
+    // A literal takes the other operand's type whichever side it is on (#4504),
+    // so a literal on the left waits for the right. Two literals agree in the
+    // mode's type and are read in order.
+    const [first, second] = args.children
+    const swap = literalArithmetic(first) && !literalArithmetic(second)
+    const known = checkExpression(ctx, swap ? second : first, scope, -1)
+    const other = checkExpression(ctx, swap ? first : second, scope, known)
+    const a = swap ? other : known
+    const b = swap ? known : other
     if (a === T_ERROR || b === T_ERROR) {
       return T_ERROR
     }

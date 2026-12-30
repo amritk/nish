@@ -108,7 +108,10 @@ server.listenHttp3(udpFd, quicConfig, new Http3Config(), 64, entropy);
 for (;;) {
   server.waitSigned(1000, key);           // wait(ms) when every listener is cleartext
   while (server.ready()) {
-    const r: HttpServerRequest = server.take();
+    const r: HttpServerRequest | null = server.take();
+    if (r === null) {
+      break;
+    }
     if (r.route === HELLO) {
       server.send(r, 200, TEXT_PLAIN, HELLO_BODY, 0, HELLO_BODY.length);
     } else if (r.route === ECHO) {
@@ -142,8 +145,8 @@ export class HttpServerLimits {
 }
 ```
 
-The constructor checks every limit and panics, with the limit's name, on
-one out of range: `requests` from 1 to 65536,
+The constructor checks every limit. With one out of range the server listens
+on nothing, and `whyRefused()` names the limit: `requests` from 1 to 65536,
 `maxBody` from 0 to 2^30, `maxHead` from 256 to 2^20, `maxFields` from 1 to
 1024, `maxResponseFields` from 2 to 256, the three timeouts at least 1,
 `altSvcMaxAge` from 0 to 2^31 − 1, `altSvcPort` from 0 to 65535,
@@ -156,8 +159,8 @@ message that names none of them.
 **Carrier caps must fit the façade's.** The head copy (§3.1) goes into a
 buffer of `maxHead` bytes that never grows, and each carrier caps a head in
 its own terms. So each listen call checks the config it is given against
-`maxHead` and `maxFields`, and panics, naming both, when a head the carrier
-would accept could overrun the copy:
+`maxHead` and `maxFields`, and gives `false`, with `whyRefused()` naming both,
+when a head the carrier would accept could overrun the copy:
 
 - **`listenHttp1`.** The parser's head holds the request line and the
   header section, and the request target has its own cap, separate from the
@@ -192,33 +195,33 @@ answers 413 past `limits.maxBody` on every version, and an
 export class HttpServer {
   constructor(limits: HttpServerLimits, router: Router);
 
-  listenHttp1(fd: i32, config: Http1Config, slots: i32): void;
-  listenHttp1Tls(fd: i32, tls: TlsServerConfig, config: Http1Config, slots: i32): void;
-  listenH2c(fd: i32, config: Http2Config, slots: i32): void;
-  listenHttp2Tls(fd: i32, tls: TlsServerConfig, config: Http2Config, slots: i32): void;
+  listenHttp1(fd: i32, config: Http1Config, slots: i32): boolean;
+  listenHttp1Tls(fd: i32, tls: TlsServerConfig, config: Http1Config, slots: i32): boolean;
+  listenH2c(fd: i32, config: Http2Config, slots: i32): boolean;
+  listenHttp2Tls(fd: i32, tls: TlsServerConfig, config: Http2Config, slots: i32): boolean;
   listenHttp3(fd: i32, quic: QuicServerConfig, config: Http3Config, slots: i32,
-              entropy: u8[]): void;
+              entropy: u8[]): boolean;
 ```
 
 - Each kind of listener can be configured at most once. A second call
-  panics.
-- `listenHttp3` panics when `config.webtransportSessions > 0`.
-- `listenHttp1Tls` panics as `listenHttp1` does, and when the two HTTP/1.1
+  gives `false`.
+- `listenHttp3` gives `false` when `config.webtransportSessions > 0`.
+- `listenHttp1Tls` gives `false` as `listenHttp1` does, and when the two HTTP/1.1
   listeners' `slots` together pass 1048576.
-- `listenH2c` and `listenHttp2Tls` panic when
+- `listenH2c` and `listenHttp2Tls` give `false` when
   `config.enableConnectProtocol` is set.
-- These are configuration mistakes, found at start-up, so they panic and do
-  not return a code.
+- These are configuration mistakes, found at start-up. A refused call leaves
+  the server as it was, and `whyRefused()` names the mistake.
 
 ### 2.3 The loop
 
 ```ts
-  wait(timeoutMs: i32): i32;                         // panics with a TLS or QUIC listener
+  wait(timeoutMs: i32): i32;                         // HANDLER_REFUSED with a TLS or QUIC listener
   waitSigned(timeoutMs: i32, key: Secret<u8[]>): i32; // TLS handshakes, QUIC packets
-  watch(fd: i32, id: i32): void;
+  watch(fd: i32, id: i32): boolean;
   fired(id: i32): boolean;                           // did the program's own fd `id` fire
   ready(): boolean;
-  take(): HttpServerRequest;
+  take(): HttpServerRequest | null;                  // null when none is ready
   hungUp(r: HttpServerRequest): boolean;
   drain(): void;                                     // graceful stop, as HttpHandler.drain
   connections(): i32;                                // falls to 0 once drained
@@ -277,13 +280,13 @@ Each returns `HANDLER_SENT` or `HANDLER_DROPPED`, as `HttpHandler` does.
   not change or reuse.
 - On an HTTP/1.1 or HTTP/3 request `trailers` sends no trailers: the HTTP/1.1
   carrier's chunked trailers and HTTP/3's trailing HEADERS are not wired
-  through the façade. The client picks the version, so this is no panic: the
+  through the façade. The client picks the version, so this is no misuse: the
   answer ends as `end` ends it, and the call answers `HANDLER_REFUSED`
   (HTTPSRV-42 in [the record](security/http-server.md)).
 - On HTTP/2 a head that declared a body length of 0 has ended the stream, so
   `trailers` answers `HANDLER_REFUSED` there too, and the client keeps the
   whole response. An echo declares 0 when the client sends no body, so this
-  is no panic either (HTTPSRV-44).
+  is no misuse either (HTTPSRV-44).
 
 ### 2.5 The request view
 
@@ -520,8 +523,8 @@ receive window is credited only as the program consumes, so a body of any
 length runs in bounded memory.
 
 - **Opt-in, per route.** `HttpServer.streamBody(route)` marks one of the
-  router's routes, by the index `Router.add` gave it, before the first
-  `wait`. It panics on an index the router does not have. Every other
+  router's routes, by the handle `Router.addRoute` gave it, before the first
+  `wait`. It gives `false` for a route the router does not have. Every other
   route keeps the whole-body behaviour, and so does every route on
   HTTP/1.1 and HTTP/3.
 - **Handed over at HEADERS.** On a streaming route, an HTTP/2 request whose
@@ -541,8 +544,8 @@ length runs in bounded memory.
 - **Saying it consumed.** `HttpServer.consume(r, n)` drops the first `n`
   unread bytes. The rest move to the front of `r.body`, and `n` bytes of
   window go back to the peer (one WINDOW_UPDATE per half window, as the
-  carrier does for every other stream). It panics on another server's
-  request, on a request the program does not hold, and on `n` outside
+  carrier does for every other stream). It gives `false`, and moves nothing, on another
+  server's request, on a request the program does not hold, and on `n` outside
   `[0, r.bodyLength]`. On HTTP/1.1, HTTP/3 and non-streaming routes it only
   moves the bytes down, so one program loop serves every version.
 - **End of body.** `r.bodyEnded` is true once the peer has ended its side,
@@ -893,7 +896,7 @@ version.
 | `curl --http2-prior-knowledge` | 200, when `curl` has HTTP/2; otherwise a skip line naming why |
 | `h2load -n 1000 -c 4` smoke run | 1000 succeeded, 0 failed, when `h2load` exists; otherwise a skip line |
 | `Arena.used()` over a warmed run of 100 requests | flat |
-| negative: `slots` of 0 | the constructor panics |
+| negative: `slots` of 0 | the listen call gives `false` |
 
 ### 8.2 `tests/link/net_http_server` (g7-facade)
 
@@ -911,7 +914,7 @@ version.
 | with `requests` 8 (cap 2, under the carrier's `maxStreams` of 100): one h2 connection opens 3 streams, a second opens 1 | the third stream gets RST_STREAM REFUSED_STREAM; the second connection's stream is served |
 | with `requests` 8: four h2 connections, 2 streams each | all 8 served; a fifth connection's stream is refused (pool full): the cap bounds a connection, not a peer (§9.2) |
 | `requests` of 1, 2 and 3, one GET on each of h2 and h3 | served (the per-connection cap is 1, not 0) |
-| `requests` of 0 | the constructor panics, naming `requests` |
+| `requests` of 0 | the server is refused, naming `requests` |
 | a body that stalls past `bodyTimeout` (not one the program streams) | h1: slot closed; h2: RST_STREAM CANCEL; h3: STOP_SENDING and reset; the request never reaches `take` |
 | an h2 connection with no open stream past `idleTimeout` | closed; a connection with an open stream is not |
 | an h2c connection that sends the preface, then nothing | closed by `idleTimeout`, not `prefaceTimeout` |
@@ -922,12 +925,12 @@ version.
 | HTTP/1.1 at the default caps: an 8000-byte target and 16000 bytes of fields | served; the head is copied whole into 32768 bytes |
 | HTTP/1.1: the same target and 16400 bytes of fields; a 9000-byte target | 431 and 414 from the carrier; nothing grows |
 | h2 and h3: a list just under the carrier's byte cap; one with 101 small fields | served; 431 from the façade, nothing grows |
-| `listenHttp1` with `maxTarget + maxHeaderBytes + 44 > maxHead`, or `maxHeaders > maxFields`; `listenH2c`, `listenHttp2Tls` or `listenHttp3` with a byte cap over `maxHead` | panics, naming both caps |
+| `listenHttp1` with `maxTarget + maxHeaderBytes + 44 > maxHead`, or `maxHeaders > maxFields`; `listenH2c`, `listenHttp2Tls` or `listenHttp3` with a byte cap over `maxHead` | `false`, naming both caps |
 | a plain `CONNECT`, and `OPTIONS *`, on each version | 501, and 204 with no `Allow`; neither reaches `take` |
 | response over `maxResponseFields` | `HANDLER_DROPPED`, nothing written |
 | a window of 1 byte on h2 and h3 | the whole body arrives in order via `pending` |
-| negative: `wait` with a TLS or QUIC listener | panics |
-| negative: `webtransportSessions > 0`; `enableConnectProtocol`; a second listener of one kind | panics |
+| negative: `wait` with a TLS or QUIC listener | `HANDLER_REFUSED` |
+| negative: `webtransportSessions > 0`; `enableConnectProtocol`; a second listener of one kind | `false` |
 
 The h2 over TLS and h3 runs reuse the loopback client and certificate
 fixtures in `tests/link/net_interop_server`. When `curl` with HTTP/3
@@ -946,7 +949,7 @@ route in `scalar.config.json`), lands with g7-facade.
 | a client offering only `h2`, against a listener that offers `http/1.1` and `h2`, with a GET sent after its Finished | close_notify, closed, nothing taken |
 | `idleTimeout` and a body stalled past `bodyTimeout` | closed; the stalled request never reaches `take` |
 | `drain` | open connections closed |
-| negative: a second `listenHttp1Tls`; `wait` with the listener; `slots` past 1048576 with `listenHttp1`'s | panics (`net_http_server_h1_tls_twice`, `_wait`, `_slots`) |
+| negative: a second `listenHttp1Tls`; `wait` with the listener; `slots` past 1048576 with `listenHttp1`'s | `false`, or `HANDLER_REFUSED` from `wait` (`net_http_server_h1_tls_twice`, `_wait`, `_slots`) |
 
 ### 8.4 `tests/link/net_http_server_ws` (g7-websocket)
 
