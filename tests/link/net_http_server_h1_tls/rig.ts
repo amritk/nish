@@ -81,7 +81,11 @@ export class Rig {
     h.waitSigned(wait, key)
     this.keep(before)
     while (h.ready()) {
-      this.answer(h.take())
+      const r: HttpServerRequest | null = h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
   }
 

@@ -261,7 +261,10 @@ const TRICKLE_NANOS: i64 = 200000000
 const turn = (rig: Rig, files: StaticFiles, key: Secret<u8[]>): void => {
   rig.h.waitSigned(1, key)
   while (rig.h.ready()) {
-    const r: HttpServerRequest = rig.h.take()
+    const r: HttpServerRequest | null = rig.h.take()
+    if (r === null) {
+      break
+    }
     const start: Result<i32, string> = r.tryParamStart(0)
     const end: Result<i32, string> = r.tryParamEnd(0)
     if (start.isErr() || end.isErr() || files.serve(rig.h, r, start.value, end.value) === STATIC_NOT_FOUND) {

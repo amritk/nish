@@ -5855,7 +5855,7 @@ server.on("exit", (code, sig) => {
         }
         // `facade.ts`: HttpServerLimits.minEvents and maxWaitUs through
         // HttpServer. `minzero` and `waitus` hand the constructor a value outside
-        // its range and read httpServerLimit's exact panic. `plain` and `batch`
+        // its range and read httpServerLimit's exact words from `whyRefused`. `plain` and `batch`
         // serve 16 real ring requests with the default limits and with minEvents
         // 64 and maxWaitUs 300000: `batch` fails unless the first request, which
         // cannot fill a window of 64, was held for the 300 ms bound, so removing
@@ -5873,7 +5873,7 @@ server.on("exit", (code, sig) => {
           const run = fcRun(mode)
           check(
             `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
-            run !== null && run.status === 1 && run.stderr.trim() === want,
+            run !== null && run.status === 0 && run.stdout.trim() === want,
             fcWhy(run)
           )
         }
@@ -8352,7 +8352,10 @@ export const netHttp2TlsClockSections = () => {
           '  router.add("GET", "/")',
           "  const server = new HttpServer(new HttpServerLimits(), router)",
           "  while (server.ready()) {",
-          "    server.end(server.take())",
+          "    const r = server.take()",
+          "    if (r !== null) {",
+          "      server.end(r)",
+          "    }",
           "  }",
           "  return server.connections()",
           "}",

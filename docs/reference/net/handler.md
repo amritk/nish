@@ -51,7 +51,7 @@ while (true) {
 
 <scalar-card title="open​Http​Handler" icon="phosphor/regular/function" href="#openhttphandler">
 
-A handler as `new HttpHandler(limits, listener, router)` makes one, with limits below their least, which that constructor panics on, answered as an `Err`, and a readiness loop `pollCreate` could not make, which would leave that constructor's handler dead, answered as an `Err` too.
+A handler as `new HttpHandler(limits, listener, router)` makes one, with three failures answered as an `Err`: limits below their least, which that constructor panics on; a cap of `limits.http` out of range, which would leave its handler closing every client; and a readiness loop `pollCreate` could not make, which would leave its handler dead.
 
 </scalar-card>
 
@@ -196,9 +196,10 @@ implementation.
 ### openHttpHandler
 
 A handler as `new HttpHandler(limits, listener, router)` makes one, with
-limits below their least, which that constructor panics on, answered as an
-`Err`, and a readiness loop `pollCreate` could not make, which would leave
-that constructor's handler dead, answered as an `Err` too.
+three failures answered as an `Err`: limits below their least, which that
+constructor panics on; a cap of `limits.http` out of range, which would
+leave its handler closing every client; and a readiness loop `pollCreate`
+could not make, which would leave its handler dead.
 
 ```ts
 const openHttpHandler: (
@@ -228,7 +229,7 @@ the routes, which the handler keeps and consults at each request head
 
 <scalar-field name="returns" type="Result&lt;HttpHandler, string&gt;">
 
-`Ok` with the handler, or `Err` saying which limit is below its least or how `pollCreate` failed
+`Ok` with the handler, or `Err` saying which limit is out of range or how `pollCreate` failed
 
 </scalar-field>
 

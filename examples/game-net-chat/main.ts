@@ -19,15 +19,12 @@
 // sender's id (bytes 1 to 4) as the client wrote it, so a client can post
 // under any id, and it reads no `Origin` header, so any page open in a
 // browser on this machine can connect to `/ws`. It listens on 127.0.0.1 only.
-// `HttpServer` panics on a misused request (one answered twice, say), so
-// the build relaxes the examples' no-panic default.
-// smoke: args --allow-panics
 // smoke: skip a server: it waits for connections (node tests/run.js game-net-chat runs it)
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { readSignal, signalFd } from "nish:process"
-import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
+import { HttpServer, HttpServerLimits, HttpServerRequest, openHttpServer } from "nish/net/http-server"
 import { H1_AGAIN, Http1Config } from "nish/net/http1-server"
-import { Router, RouterLimits } from "nish/net/router"
+import { Router, RouterLimits, routerChecked } from "nish/net/router"
 import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 import { WS_CLOSE_NORMAL, WS_CLOSE_POLICY, WS_CLOSE_UNSUPPORTED, WS_OP_BINARY } from "nish/net/websocket"
 
@@ -69,6 +66,8 @@ const forget = (players: HttpServerRequest[], r: HttpServerRequest): void => {
       const last: i32 = toI32(players.length) - 1
       if (last >= 0 && last < toI32(players.length)) {
         players[i] = players[last]
+      }
+      if (players.length > 0) {
         players.pop()
       }
       return
@@ -152,6 +151,7 @@ const answer = (
 export const main = (): i32 => {
   const args: string[] = process.argv
   const port: i32 = args.length === 3 ? portOf(args[1]) : -1
+  const page: string = args.length === 3 ? args[2] : ""
   if (args.length !== 3 || port < 0) {
     console.error("usage: server <port> <page directory>")
     console.error(
@@ -159,11 +159,21 @@ export const main = (): i32 => {
     )
     return 2
   }
-  const router = new Router(new RouterLimits())
+  const routed: Result<Router, string> = routerChecked(new RouterLimits())
+  if (routed.isErr()) {
+    console.error(`game-net-chat: ${routed.error}`)
+    return 1
+  }
+  const router: Router = routed.value
   router.add("GET", "/ws")
   router.add("GET", "/*")
-  const server = new HttpServer(new HttpServerLimits(), router)
-  const files = new StaticFiles(args[2], new StaticLimits())
+  const opened: Result<HttpServer, string> = openHttpServer(new HttpServerLimits(), router)
+  if (opened.isErr()) {
+    console.error(`game-net-chat: ${opened.error}`)
+    return 1
+  }
+  const server: HttpServer = opened.value
+  const files = new StaticFiles(page, new StaticLimits())
   const listener: i32 = tcpListen("127.0.0.1", port, 16)
   if (listener < 0) {
     console.error(`game-net-chat: cannot listen on port ${port}: ${listener}`)
@@ -178,8 +188,12 @@ export const main = (): i32 => {
   }
   const config = new Http1Config()
   config.maxMessage = MSG_MAX
-  server.listenHttp1(listener, config, PLAYER_MAX * 2)
-  server.watch(signals, SIGNALS)
+  if (!server.listenHttp1(listener, config, PLAYER_MAX * 2) || !server.watch(signals, SIGNALS)) {
+    console.error(`game-net-chat: ${server.whyRefused()}`)
+    netClose(signals)
+    netClose(listener)
+    return 1
+  }
   console.log(`game-net-chat: http://127.0.0.1:${netLocalPort(listener)}/`)
 
   const players: HttpServerRequest[] = []
@@ -187,7 +201,10 @@ export const main = (): i32 => {
   while (running) {
     server.wait(TURN_MS)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.socket) {
         serve(server, players, r)
       } else {

@@ -1,1 +1,12 @@
-a window of 9 bytes: true 4
+read [0, +11): false type 0 length 0
+read [-1, +9): false type 0 length 0
+read [1, +10): false type 0 length 0
+read [11, +0): false type 0 length 0
+read [2147483647, +2147483647): false type 0 length 0
+read [0, +-1): false type 0 length 0
+read [0, +9): true type 1 length 4
+parse at 0: frame-size error true, content 0 +0
+parse at -1: frame-size error true, content 0 +0
+parse at 2: frame-size error true, content 0 +0
+parse at 2147483647: frame-size error true, content 0 +0
+parse whole: 0, content 9 +4

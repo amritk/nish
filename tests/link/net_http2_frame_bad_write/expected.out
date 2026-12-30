@@ -1,1 +1,47 @@
-DATA on stream 1 ends at 11
+header: 9, written
+header at -1: -1, nothing written
+header at the last i32: -1, nothing written
+header of -1 bytes: -1, nothing written
+header on stream -1: -1, nothing written
+DATA: 273, written
+DATA on stream 0: -1, nothing written
+DATA padded by 256: -1, nothing written
+DATA from -1: -1, nothing written
+DATA past its source: -1, nothing written
+DATA of -1 bytes: -1, nothing written
+HEADERS: 17, written
+HEADERS on stream 0: -1, nothing written
+CONTINUATION: 17, written
+CONTINUATION on stream 0: -1, nothing written
+PRIORITY: 14, written
+PRIORITY on stream 0: -1, nothing written
+PRIORITY on itself: -1, nothing written
+PRIORITY on stream -1: -1, nothing written
+PRIORITY of weight 0: -1, nothing written
+PRIORITY of weight 257: -1, nothing written
+RST_STREAM: 13, written
+RST_STREAM on stream 0: -1, nothing written
+SETTINGS: 21, written
+SETTINGS short of a value: -1, nothing written
+SETTINGS short of an identifier: -1, nothing written
+SETTINGS of a refused value: -1, nothing written
+SETTINGS of identifier 65536: -1, nothing written
+SETTINGS of identifier -1: -1, nothing written
+SETTINGS of value -1: -1, nothing written
+SETTINGS of value 2^32: -1, nothing written
+PUSH_PROMISE: 21, written
+PUSH_PROMISE on stream 0: -1, nothing written
+PUSH_PROMISE of stream 0: -1, nothing written
+PUSH_PROMISE of stream -1: -1, nothing written
+PING: 17, written
+PING past its source: -1, nothing written
+PING from -1: -1, nothing written
+GOAWAY: 25, written
+GOAWAY of stream -1: -1, nothing written
+GOAWAY past its source: -1, nothing written
+GOAWAY of -1 bytes: -1, nothing written
+WINDOW_UPDATE: 13, written
+WINDOW_UPDATE by 0: -1, nothing written
+DATA of 2^24 bytes: -1, nothing written
+GOAWAY of 2^24 - 1 debug bytes: -1, nothing written
+DATA of 2^24 - 1 bytes: 16777224, written
