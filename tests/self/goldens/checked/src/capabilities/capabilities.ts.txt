@@ -93,10 +93,16 @@ function builtinCapability(name: string): i32 -> @builtinCapability [exported]
   callee +11:7 isUnsafeExport -> @isUnsafeExport
   callee +70:7 isNetExport -> @isNetExport
   callee +100:7 isTermExport -> @isTermExport
-function targetRefusal(target: string, name: string): string -> @targetRefusal [exported]
+function targetRefusesBuiltins(target: string): boolean -> @targetRefusesBuiltins [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function targetRefusal(target: string, name: string): string -> @targetRefusal [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: target
+  calls: nish_str_eq targetRefusesBuiltins
+  stackSites=0 stackLocals=0
+  callee +0:8 targetRefusesBuiltins -> @targetRefusesBuiltins
 function targetRefusedModule(target: string, name: string): string -> @targetRefusedModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target

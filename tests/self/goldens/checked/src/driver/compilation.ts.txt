@@ -4452,6 +4452,7 @@ import hostlessOnFreestandingWasm from "../capabilities/capabilities" -> functio
 import everyCapabilityName from "../capabilities/capabilities" -> function @everyCapabilityName
 import optInCapabilities from "../capabilities/capabilities" -> function @optInCapabilities
 import targetRefusal from "../capabilities/capabilities" -> function @targetRefusal
+import targetRefusesBuiltins from "../capabilities/capabilities" -> function @targetRefusesBuiltins
 import targetRefusedModule from "../capabilities/capabilities" -> function @targetRefusedModule
 import DependencyReach from "../capabilities/report" -> struct DependencyReach
 import dependencyMasks from "../capabilities/report" -> function @dependencyMasks
@@ -6328,12 +6329,13 @@ function Compilation.refuseTargetlessModules(this: Compilation, wasm: boolean): 
 function Compilation.refuseTargetBuiltins(this: Compilation): void -> @Compilation.refuseTargetBuiltins [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseTargetlessModules
-  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportTargetless FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isAndroidTriple nish_array_grow nish_panic_index nish_str_eq targetBuiltinName targetCallSites targetRefusal
+  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportTargetless FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isAndroidTriple nish_array_grow nish_panic_index nish_str_eq targetBuiltinName targetCallSites targetRefusal targetRefusesBuiltins
   pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.refuseTargetlessModules#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportTargetless#0
   stackSites=6 stackLocals=6
-  local +0:11 windows: boolean (const)
-  callee +1:23 isAndroidTriple -> @isAndroidTriple
+  local +0:11 target: string (const)
+  callee +1:40 isAndroidTriple -> @isAndroidTriple
   callee +4:5 Compilation.refuseTargetlessModules -> @Compilation.refuseTargetlessModules
+  callee +6:10 targetRefusesBuiltins -> @targetRefusesBuiltins
   local +9:11 facts: FactsTable (const)
   callee +9:19 Compilation.analyze -> @Compilation.analyze
   local +10:11 index: FunctionIndex (const)

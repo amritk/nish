@@ -4435,9 +4435,10 @@ function runtimeEntryUnits(triple: string): string[] -> @runtimeEntryUnits [expo
   escaping: triple
   calls: isAndroidTriple nish_array_grow nish_str_eq runtimeUnits
   stackSites=1 stackLocals=1
-  local +0:9 left: string[] (const)
-  callee +4:15 isAndroidTriple -> @isAndroidTriple
-  callee +5:12 runtimeUnits -> @runtimeUnits
+  local +0:9 windows: boolean (const)
+  callee +1:20 isAndroidTriple -> @isAndroidTriple
+  callee +2:12 runtimeUnits -> @runtimeUnits
+  local +4:9 left: string[] (const)
   local +9:9 units: string[] (const)
   local +10:14 unit: string (const)
   callee +10:22 runtimeUnits -> @runtimeUnits
