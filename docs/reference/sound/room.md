@@ -45,7 +45,7 @@ The time the tail of a room takes to fall by 60 dB, at 1 kHz.
 
 <scalar-card title="Echoes" icon="phosphor/regular/cube" href="#echoes">
 
-The first echoes of the loudest voices, off the ground and up to five walls.
+The first echoes of up to eight voices, off the ground and up to five walls.
 
 </scalar-card>
 
@@ -69,8 +69,9 @@ put a tail on sound that does not come from a mixer:
 lines is mixed by a matrix that keeps its energy, dulled and turned down a
 little, and put back in. The turning down is all that a line does to the
 level, and it is always down, so a tail can only die away. `Echoes` keeps the
-last third of a second of the loudest voices, and reads each back once for
-every surface, as late as the way by that surface is longer.
+last third of a second of up to eight voices, and reads each back once for
+every surface, as late as the way by that surface is longer. Those are not
+always the eight loudest: see `Echoes.sit`.
 
 The ideas are published, and the code is our own:
 
@@ -122,7 +123,7 @@ seconds, and 0 for `Room.None`
 
 ### Echoes
 
-The first echoes of the loudest voices, off the ground and up to five walls.
+The first echoes of up to eight voices, off the ground and up to five walls.
 
 `nish/sound/mixer` drives one, and a game talks to that. A block goes so:
 `hear` says where the listener is, `keep` and `sit` settle which voices have
@@ -186,7 +187,7 @@ The places in `Echoes`: two more than echo at a time, for voices that are giving
 
 `ECHO_VOICES: i32`
 
-How many voices echo at a time: the loudest.
+How many voices echo at a time, at most. `Echoes.sit` says which.
 
 </scalar-card>
 

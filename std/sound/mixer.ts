@@ -885,7 +885,7 @@ export class SoundWorld {
   private bx: f64 = 0.0
   private by: f64 = 0.0
   private bz: f64 = 1.0
-  private readonly ears: Ears = new Ears()
+  private readonly ears: Ears
   private readonly bank: f32[]
   private readonly sounds: Sound[] = makeSounds()
   private readonly voices: Voice[] = makeVoices()
@@ -922,8 +922,11 @@ export class SoundWorld {
    * @param bankFrames the room for sounds, in samples: 48,000 is a second, and
    *   four bytes each. The default is a minute, 11.5 MB. It is held to 48,000
    *   to 268,435,456
+   * @param ears whose ears the listener has, for as long as the world lasts.
+   *   Without them they are the ones `new Ears()` works out
    */
-  constructor(bankFrames: i32 = 2880000) {
+  constructor(bankFrames: i32 = 2880000, ears: Ears | null = null) {
+    this.ears = ears ?? new Ears()
     this.bank = silence(toI32(within(toF64(bankFrames), 48000.0, toF64(LARGEST_BANK), 48000.0)))
     const live: i32[] = []
     for (let i: i32 = 0; i < SOUND_VOICES; i++) {
@@ -1125,7 +1128,8 @@ export class SoundWorld {
    * What is heard starts when it arrives: the distance over 343 metres a
    * second, less the lead that `setLead` sets. The start is exact to the
    * frame while fewer than 64 voices are heard and no more than eight others
-   * are dying away, though the ears add up to 34 frames, 0.7 ms, of their own.
+   * are dying away, though the ears add up to 34 frames, 0.7 ms, of their own,
+   * and a table that you made yourself can make that 52.
    *
    * A sound that has to wait for another to give way comes in a few
    * milliseconds late, and starts from its first sample. One from `addLoop`
@@ -1400,8 +1404,10 @@ export class SoundWorld {
    * `Room.None`, which has no tail and no echoes and next to no cost. In any
    * other, each voice with a place is heard in the one reverb as well, more of
    * it the further away it is, and up to eight give an echo off the ground and
-   * off each wall that `setWall` names. The loudest of those that start have
-   * them first. One that grows louder later may go without.
+   * off each wall that `setWall` names. At most two change hands in a
+   * block, and a voice already playing takes an echo only from one it is a
+   * quarter louder than. So a voice that starts while eight others have theirs
+   * may go without, and so may one that grows louder later.
    *
    * @param room the surroundings, from `nish/sound/room`
    * @param seconds how long the change takes, up to 60. What is in the air
