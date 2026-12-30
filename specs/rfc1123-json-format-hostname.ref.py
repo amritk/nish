@@ -3,8 +3,9 @@
     python3 -I rfc1123-json-format-hostname.ref.py hostname '"3com.example"'
 
 The text is a JSON string. It prints whether the text is a host name of the
-spec's profile: the syntax of RFC 1123 §2.1, at most 253 characters, no label
-that IDNA reserves other than an `xn--` one. It uses the standard library only
+spec's profile: the syntax of RFC 1123 §2.1, at most 253 characters, a last
+label that is not all digits, no label that IDNA reserves other than an `xn--`
+one. It uses the standard library only
 and shares no code with std/json-format.ts.
 """
 
@@ -27,7 +28,10 @@ def is_label(label):
 
 
 def is_hostname(text):
-    return len(text) <= 253 and all(is_label(label) for label in text.split("."))
+    labels = text.split(".")
+    if len(text) > 253 or not all(is_label(label) for label in labels):
+        return False
+    return re.search("[^0-9]", labels[-1]) is not None
 
 
 def main():

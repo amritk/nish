@@ -206,7 +206,7 @@ moved those files into folders, so `src/support/map.ts` was `src/map.ts` then.
   - std/regex.ts:453, std/term.ts:2036 and :2154
   - src/features/json/typed.ts:159, src/syntax/lexer.ts:336
 - **digit**:
-  - std/crypto/pki-roots.ts:222, std/json-format.ts:132, std/json-number.ts:78
+  - std/crypto/pki-roots.ts:222, std/json-format.ts:134, std/json-number.ts:78
   - std/json-tokenizer.ts:336, std/net/url.ts:721, std/yaml-json.ts:1178
   - std/yaml-write.ts:85, std/yaml.ts:1135, src/syntax/lexer.ts:201
 - **grow**:

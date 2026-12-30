@@ -583,7 +583,8 @@ npm run section-reads               # every row: hours, and it resumes after a s
 It runs each section alone under `strace` (Linux, `apt-get install -y strace`),
 so use a machine with the suite's whole toolchain, `git add` new fixtures first
 (a row names tracked files alone), and read its `skipped here` lines: a check
-that did not run left no reads. A section whose answer changes
+that did not run left no reads. A file a section only asked the real path of goes
+to the row's `resolves`, and an edit to it does not select the section. A section whose answer changes
 under the trace, or that cannot run on the recording machine, gets a row by
 hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
 marked `"traced": false`. The script's header is the table's format.

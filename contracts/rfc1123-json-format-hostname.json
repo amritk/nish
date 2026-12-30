@@ -4,7 +4,7 @@
   "source": {
     "title": "Host Names for nish/json-format",
     "main": "rfc1123-json-format-hostname",
-    "sha256": "15d569143e21dfd99f6aa228cc6dd0fb6db41eaffa074ecca38e4ab52219def3"
+    "sha256": "9ac6383eddcc8da2f1c4b809c311f197336c33e79dd57bd3c6620277f78ce402"
   },
   "sources": [
     {
@@ -54,7 +54,7 @@
       "id": "R-ANSWER",
       "section": "3",
       "level": "MUST",
-      "quote": "isHostname MUST answer true for labels of that syntax that start with a letter, are inside the limits of Section 4 and pass the rule of Section 5, in either case of the letters."
+      "quote": "isHostname MUST answer true for labels of that syntax that start with a letter, are inside the limits of Section 4 and pass the rule of Section 6, in either case of the letters."
     },
     {
       "id": "R-63",
@@ -76,8 +76,21 @@
       "quote": "isHostname MUST answer false when the name is longer than 253 characters."
     },
     {
-      "id": "R-RESERVED",
+      "id": "R-ALPHABETIC",
+      "source": "rfc1123",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "a valid host name can never have the dotted-decimal form #.#.#.#, since at least the highest-level component label will be alphabetic."
+    },
+    {
+      "id": "R-LAST-LABEL",
       "section": "5",
+      "level": "MUST",
+      "quote": "isHostname MUST answer false when the last label is all digits, whether or not a label comes before it."
+    },
+    {
+      "id": "R-RESERVED",
+      "section": "6",
       "level": "MUST",
       "quote": "isHostname MUST answer false when a label has hyphens third and fourth, unless it starts with xn--, in either case, and has two characters or more after its last hyphen."
     }
@@ -104,7 +117,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"www.example.com\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -123,7 +136,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"localhost\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -142,7 +155,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -161,7 +174,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"WWW.EXAMPLE.COM\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -180,7 +193,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"3com.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -199,7 +212,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"411.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -218,7 +231,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example9\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -237,7 +250,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a-b.c-d-e.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -256,7 +269,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a---b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -275,7 +288,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"abc--d.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -294,7 +307,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"ab-c.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -313,7 +326,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"abc-d.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -332,7 +345,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -351,7 +364,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -370,7 +383,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -389,7 +402,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -408,7 +421,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -427,7 +440,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -446,7 +459,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -465,7 +478,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\".\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -484,7 +497,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\".example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -503,7 +516,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -522,7 +535,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a..example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -541,7 +554,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"-a.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -560,7 +573,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a-.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -579,7 +592,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.a-\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -598,7 +611,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.-a\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -617,7 +630,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a_b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -636,7 +649,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -655,7 +668,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example:80\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -674,7 +687,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a/b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -693,7 +706,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a@example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -712,7 +725,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a[b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -731,7 +744,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a{b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -750,7 +763,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a,b.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -769,7 +782,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"bücher.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -788,7 +801,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--9n2bp8q.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -807,7 +820,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"XN--9N2BP8Q.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -826,7 +839,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xN--bcher-kva.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -845,7 +858,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--a-ab.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -864,7 +877,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--ab-a.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -883,7 +896,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--a.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -902,7 +915,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--ab.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -921,7 +934,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xn--.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -940,7 +953,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"ab--cd.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -959,7 +972,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"xm--cd.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -978,7 +991,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"yn--cd.example\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -997,7 +1010,7 @@
       "source": {
         "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.ab--cd\"'"
       },
-      "section": "6",
+      "section": "7",
       "call": "isHostname",
       "args": [
         {
@@ -1006,6 +1019,196 @@
       ],
       "expect": {
         "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-QUAD",
+      "title": "the dotted-decimal form",
+      "covers": ["R-ALPHABETIC", "R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"1.2.3.4\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-QUAD-BIG",
+      "title": "the dotted-decimal form, of no IPv4 address",
+      "covers": ["R-ALPHABETIC", "R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"999.999.999.999\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "999.999.999.999"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-DIGIT",
+      "title": "a last label of one digit",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a.1\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "a.1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-DIGITS",
+      "title": "a last label of digits after two labels of letters",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"www.example.0129\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "www.example.0129"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-ALL-DIGITS",
+      "title": "one label, of digits alone",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"123\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "123"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-ONE-DIGIT",
+      "title": "one digit",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"1\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-LETTER-END",
+      "title": "a last label that starts with a digit",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a.1b\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "a.1b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-LETTER",
+      "title": "a last label that ends with a digit, after labels of digits",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"1.2.3.b4\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "1.2.3.b4"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-HYPHEN",
+      "title": "a last label of digits and a hyphen",
+      "covers": ["R-LAST-LABEL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"a.1-2\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "a.1-2"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "H-LAST-XN",
+      "title": "a last label with the xn-- prefix",
+      "covers": ["R-LAST-LABEL", "R-RESERVED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc1123-json-format-hostname.ref.py hostname '\"example.xn--9n2bp8q\"'"
+      },
+      "section": "7",
+      "call": "isHostname",
+      "args": [
+        {
+          "str": "example.xn--9n2bp8q"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
@@ -1457,6 +1660,147 @@
           }
         ]
       }
+    },
+    {
+      "kind": "property",
+      "id": "P-LAST",
+      "title": "a last label of digits is refused alone and after any label, and allowed before one or beside a letter",
+      "covers": ["R-LAST-LABEL"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 20,
+          "alphabet": ["alpha", "digit"]
+        },
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 20,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isHostname",
+                "args": [
+                  {
+                    "var": "d"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isHostname",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "."
+                          }
+                        ]
+                      },
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isHostname",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "str": ".example"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isHostname",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": ".x"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isHostname",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "."
+                          }
+                        ]
+                      },
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "x"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "outOfScope": [
@@ -1604,23 +1948,28 @@
   "allowSurvivors": [
     {
       "file": "std/json-format.ts",
-      "line": 132,
+      "line": 134,
       "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
     },
     {
       "file": "std/json-format.ts",
-      "line": 486,
+      "line": 488,
       "reason": "Equivalent: every range starts at 0 or later, and one that is empty or ends before 1 is refused by the last comparison."
     },
     {
       "file": "std/json-format.ts",
-      "line": 494,
+      "line": 496,
       "reason": "Equivalent: a label of four characters with its last a hyphen is refused above, and one of three has the delimiter after it, or -1 at the end of the text, where its fourth character would be."
     },
     {
       "file": "std/json-format.ts",
-      "line": 505,
+      "line": 511,
       "reason": "Equivalent: an empty range has no unit to read and its one label is refused as empty, and `isHostname` passes a range that starts at 0, where the sum and the difference are one number."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 554,
+      "reason": "Equivalent: with the guard at `i >= 0` or `i > -1` the loop reads one unit more, at -1, where `jfUnitAt` answers -1, which is no digit, so it stops at the same `i`. The guard is what lets the compiler prove `i - 1` and `i -= 1` in range."
     }
   ]
 }
