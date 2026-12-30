@@ -55,7 +55,7 @@ given.
 
 Out of scope: hmacSha384Verify, the same check as hmacSha256Verify over hmacSha384's 48-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify
 
-Out of scope: hmacSha512Verify, the same check as hmacSha256Verify over hmacSha512's 64-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify
+Out of scope: hmacSha512Verify, the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes
 
 Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which vector 0.8.1 cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a `/* window */` nor an `/* out CAP */` write declares
 

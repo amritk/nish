@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "ca4501775c651f0e66ccdcc2280862e1678e77a8366a5ec02211c486b8611d72"
+      "sha256": "14e4b94b616e63dd44dfe733915606c5a7e55597013b5d3a7348f25ff6f9c110"
     },
     {
       "id": "rfc2104",
@@ -2018,7 +2018,7 @@
     },
     {
       "name": "hmacSha512Verify",
-      "reason": "the same check as hmacSha256Verify over hmacSha512's 64-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify"
+      "reason": "the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes"
     },
     {
       "name": "hmacKeyedVerify",
@@ -2067,6 +2067,303 @@
     {
       "name": "HmacHash",
       "reason": "an enum that names a hash for HmacKey, not a function"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 93,
+      "reason": "Equivalent: every call the contract reaches passes offset 0 and the key's own length, and a key no longer than the block, so the index and the key position move together and the length guards stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 112,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 113,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 114,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 115,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 116,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 117,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 122,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 123,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 124,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 125,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 126,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 127,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 132,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 133,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 134,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 135,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 136,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 137,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 142,
+      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. The contract tests none of them, and the functions it tests never call it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 155,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 171,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 173,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 183,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 199,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 201,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 211,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 227,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 229,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 315,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 329,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 330,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 348,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 372,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 374,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 375,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 378,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 379,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 380,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 401,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 403,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 404,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 482,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 505,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 506,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 507,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 510,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 511,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 525,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 527,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 528,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 617,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 618,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 619,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 622,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 623,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 637,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 639,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 640,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. A contract row sees what a call returns, not what it leaves in memory."
     }
   ]
 }

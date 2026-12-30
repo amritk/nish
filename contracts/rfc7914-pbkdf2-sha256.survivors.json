@@ -38,7 +38,7 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 142,
-      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. The contract tests none of them, and the functions it tests never call it."
+      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. Neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, reaches it."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -58,52 +58,52 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 315,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 329,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 330,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 348,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 372,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 374,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 375,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 378,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 379,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 380,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class that neither pbkdf2HmacSha256 nor hmacSha256, the two functions the contract calls, ever reaches."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -178,7 +178,7 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 1372,
-      "reason": "Equivalent: t is 32 bytes long, SHA256_SIZE, and done is never negative, so none of these bounds decides."
+      "reason": "Equivalent: t is 32 bytes long, SHA256_SIZE, so the two bounds on j stop on the same byte, and done is never negative, so its lower bound never decides. The bound against dk.length does decide, and the contract kills its mutants."
     },
     {
       "file": "std/crypto/hmac.ts",
