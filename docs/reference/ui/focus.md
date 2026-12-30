@@ -28,11 +28,19 @@ After the last comes the first.
 
 </scalar-detail>
 
+<scalar-detail title="In a scrolled view">
+
+**In a scrolled view**, a node that `focus`, `next` or `previous` gives the focus is
+brought into view, through `Ui.reveal`. A press leaves the view as it is.
+
+</scalar-detail>
+
 <scalar-detail title="The ring">
 
 **The ring** is a tree of its own, made when a node first takes the focus. It is
 drawn over the trees that were made before it, and never takes the pointer. Its colour
-is `Theme.focus` of the tree's theme, and its corners follow those of the node.
+is `Theme.focus` of the tree's theme, and its corners follow those of the node. When a
+node with `clip(true)` cuts some of the node off, the ring is around the rest.
 
 </scalar-detail>
 
