@@ -56,7 +56,8 @@ The library needs no `main` of its own, and does not export one if it has it.
 A program that exports no function C can call is refused.
 How strings, arrays and `Result`s cross, and which signatures do not, is the
 same as for any C host:
-[Calling Nish from other languages](interop.md#c).
+[Calling Nish from other languages](interop.md#c). For a Rust host the compiler
+writes the bindings, and cargo builds the library: [Nish and Rust](rust.md).
 
 ## Static or shared
 

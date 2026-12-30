@@ -95,7 +95,10 @@ export const runWasmSymbolChecks = async ({ root, nish, out, std, check, shown }
     fs.writeFileSync(
       ll,
       [
-        ...ir.split("\n").filter((line) => /^(target |; nish\.|%[\w.]+ = type )/.test(line)),
+        // The template's export line names its own functions: without one naming
+        // `probe`, a wasm-host link drops it, and links whatever it needs or not.
+        ...ir.split("\n").filter((line) => /^(target |; nish\.(?!exports)|%[\w.]+ = type )/.test(line)),
+        "; nish.exports probe",
         ...names.map((name) => declared.get(name) ?? `declare void @${name}()`),
         "@sink = internal global i64 0",
         "define void @probe() {",

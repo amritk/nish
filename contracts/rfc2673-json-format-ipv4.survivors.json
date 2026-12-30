@@ -1,0 +1,19 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 132,
+      "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 377,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 386,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    }
+  ]
+}

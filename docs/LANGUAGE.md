@@ -1372,7 +1372,9 @@ and an arrow may read a local it captures but never
 assign it (NL2586, [Function parameters](#function-parameters)), so no loop
 that compiles stores through any of them. A loop that holds a
 labelled statement or a labelled `break` or `continue` anywhere in its body
-is one the pass gives up on: it keeps the checker's widened state.
+is one the pass gives up on: it keeps the checker's widened state. Only the
+compatibility dialect's [`labels`](#labels) feature (`--compat` or
+`--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
 **Across a sidecar.** A union has no C spelling yet, so a function exported
 through `--emit-header` or `--emit-napi` whose parameter or return holds a
@@ -3313,8 +3315,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
   (or `--export-dynamic`, for a module that seeds a hash key;
-  `--profile wasm-host` with an export list of the module's exported
-  functions and `memory`), so in that module an exported
+  `--profile wasm-host` with an export list of the root package's
+  exported functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -4878,6 +4880,16 @@ export const main = (): void => {
   signature reaches keeps its function-typed field
   (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
   `fnref_sidecar_wasm32`), since no host is handed one to store into.
+  Every export of the root package is host-visible, not only the entry's, so
+  an export two of its modules share is refused too. Where only such an
+  export lets a host reach the reference, the message goes on to name it and
+  its file
+  (`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+  `tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+  does not when the entry's own signature reaches it
+  (`fnref_host_export_hint_entry`), where neither would help, or under
+  `--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+  with no `export` is public too.
   `--emit-header` follows the same rule
   (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
   its header lists every class's layout, and spells the field as the
@@ -8881,6 +8893,13 @@ before code that may panic when those bytes matter.
   `` every handle's class has a member `release`, so the C++ header
   `--emit-hpp` writes would not compile: rename it `` (NL4023,
   `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
+- **`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+  which has the exported methods, less those that could leave its pointer in an
+  object that outlives it. It borrows the library's one `Nish` value, so
+  it cannot outlive it, and it can be neither cloned nor sent to another thread
+  (`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+  one the host passed borrows that one too. A name that is a Rust keyword or
+  one the file uses itself takes a `_` at its end (`tests/rust/names`).
 - **A JavaScript host is given none,** because it runs no close. In a build
   that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
   module, the entry exports no handle class and no function whose parameters or
@@ -10508,7 +10527,9 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. What this says of labels
+applies only under the compatibility dialect's [`labels`](#labels) feature
+(`--compat` or `--compat=labels`, or `nish.compat` in `package.json`). Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
@@ -20496,7 +20517,8 @@ Every refusal in the program is reported before it exits.
 #### Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
-`--emit-checked` and the `--emit-header`/`--emit-hpp`/`--emit-dts`/
+`--emit-checked`, `--emit-cargo` and the
+`--emit-header`/`--emit-hpp`/`--emit-rust`/`--emit-dts`/
 `--emit-napi`/`--emit-napi-async` sidecars are refused beside it with exit 2,
 and so is
 `-o`, once the program is known to be writable. `--emit-ts` without a
