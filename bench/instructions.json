@@ -70,7 +70,7 @@
     "std-raster": { "n": 400, "instructions": 136938571 },
     "std-synth": { "n": 60, "instructions": 110069992 },
     "sound-foley": { "n": 60, "instructions": 800945799, "commit": "9488c425", "valgrind": "valgrind-3.22.0" },
-    "sound-ambience": { "n": 375, "instructions": 55177117, "commit": "1186a0524", "valgrind": "valgrind-3.22.0" },
+    "sound-ambience": { "n": 375, "instructions": 55186102, "commit": "ecc36c535", "valgrind": "valgrind-3.22.0" },
     "sound-parts": { "n": 2000, "instructions": 193026169, "commit": "eb24601aa", "valgrind": "valgrind-3.22.0" },
     "sound-mixer": { "n": 200, "instructions": 153707310, "commit": "f9da3f88a", "valgrind": "valgrind-3.22.0" },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
