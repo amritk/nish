@@ -1,5 +1,5 @@
 # The answers of ajv 8.21.0, ajv-draft-04 1.0.0, ajv-formats 2.1.1, yaml 2.9.1, set up as in https://github.com/stoplightio/spectral at 16aae2b6f444.
-# Written by tests/json-schema-ajv/pack.js, never by hand; tests/json-schema-ajv/README.md has the format.
+# Written by tests/json-schema-ajv/pack.js, never by hand; README.md beside this file has the format.
 # metaschemas-openapi.txt 0939e85587a5d8644e9dbd47e4239749b830dc964bbd3b2a765e2af979ccdbcb
 # metaschemas-asyncapi.txt 3ee03c38f7f362e0b5d83e863c70d737a4dd68dd25b78e6a91ad1d65736252f5
 # documents-openapi.txt c6da9947b2315a3300297dc1ca8b049393a2c028b473cee6108639662603c11a

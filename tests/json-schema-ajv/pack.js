@@ -8,7 +8,7 @@
  *
  * ajv is no dependency of this repository. `<modules>` is a directory outside
  * it whose `node_modules` holds the packages of MODULES at those versions
- * (tests/json-schema-ajv/README.md has the command). CI runs `--check` alone:
+ * (README.md has the command). CI runs `--check` alone:
  * `cases.txt` names the sha256 of every corpus file it was made from, so a
  * corpus file that changes fails until this script has run again.
  */
@@ -466,7 +466,7 @@ const casesOf = (set, schemas, documents, load) => {
 /** The lines above the cases: who answered, and the sha256 of every file that was read for it. */
 const casesHeader = (shas) => [
   `# The answers of ${MODULES.map(([name, version]) => `${name} ${version}`).join(", ")}, set up as in ${SPECTRAL}.`,
-  "# Written by tests/json-schema-ajv/pack.js, never by hand; tests/json-schema-ajv/README.md has the format.",
+  "# Written by tests/json-schema-ajv/pack.js, never by hand; README.md beside this file has the format.",
   ...PACKS.map((pack, i) => `# ${pack.out} ${shas[i]}`),
 ]
 
