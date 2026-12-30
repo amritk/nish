@@ -23,6 +23,7 @@ import {
   SoundWorld,
 } from "nish/sound/mixer"
 import { Ears } from "nish/sound/ears"
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
 import { Suite } from "nish/testing"
 import { badSamples, clickSize, gainDbAt, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
 
@@ -208,12 +209,12 @@ const band = (xs: readonly f32[], low: f64, high: f64): f64 => {
   return (10.0 * Math.log(power / 8.0)) / Math.log(10.0)
 }
 
-/** The most that two places differ in any third of an octave from 4 to 12 kHz. */
-const colour = (a: Take, b: Take): f64 => {
+/** The most that the right ear's takes of two places differ in any third of an octave from 4 to 12 kHz. */
+const colour = (a: readonly f32[], b: readonly f32[]): f64 => {
   let most: f64 = 0.0
   for (let hz: f64 = 4000.0; hz < 9600.0; hz = hz * 1.2599) {
     const top = hz * 1.2599
-    most = Math.max(most, Math.abs(band(a.right, hz, top) - band(b.right, hz, top)))
+    most = Math.max(most, Math.abs(band(a, hz, top) - band(b, hz, top)))
   }
   return most
 }
@@ -233,13 +234,79 @@ const ears = (t: Suite): void => {
   const above = clickAt(0.0, 1.0, 0.0)
   const below = clickAt(0.0, -1.0, 0.0)
   t.ok("a sound ahead is the same in both ears", apart(ahead.left, ahead.right) === 0.0)
-  t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead, behind) >= 3.0)
+  t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead.right, behind.right) >= 3.0)
   t.ok("a sound behind is duller", band(ahead.right, 8000.0, 16000.0) - band(behind.right, 8000.0, 16000.0) >= 4.0)
-  t.ok("ahead and above do", colour(ahead, above) >= 3.0)
-  t.ok("ahead and below do", colour(ahead, below) >= 3.0)
-  t.ok("above and below do", colour(above, below) >= 3.0)
-  t.ok("behind and above do", colour(behind, above) >= 3.0)
-  t.ok("behind and below do", colour(behind, below) >= 3.0)
+  t.ok("ahead and above do", colour(ahead.right, above.right) >= 3.0)
+  t.ok("ahead and below do", colour(ahead.right, below.right) >= 3.0)
+  t.ok("above and below do", colour(above.right, below.right) >= 3.0)
+  t.ok("behind and above do", colour(behind.right, above.right) >= 3.0)
+  t.ok("behind and below do", colour(behind.right, below.right) >= 3.0)
+}
+
+/** Where six directions are in an ear table: 24 to a ring, from straight below. */
+const BELOW: i32 = 0
+const AHEAD: i32 = 96
+const RIGHT: i32 = 102
+const BEHIND: i32 = 108
+const LEFT: i32 = 114
+const ABOVE: i32 = 192
+
+/** The place in a table of tap `i` of direction `at`. */
+const tapOf = (at: i32, i: i32): i32 => toI32(toF64(at) * 24.0 + toF64(i))
+
+/** What the right ear hears of a click from direction `at` of a table of filters. */
+const heardOf = (taps: readonly f32[], at: i32): f32[] => {
+  const heard = quiet(256)
+  for (let i: i32 = 0; i < 24; i++) {
+    set(heard, plus(16, i), sample(taps, tapOf(at, 23 - i)))
+  }
+  return heard
+}
+
+/**
+ * The checks of `ears`, asked of a table of 216 filters and delays with no mixer
+ * round it. Both tables are held to the same numbers.
+ */
+const table = (t: Suite, name: string, taps: readonly f32[], delays: readonly f32[]): void => {
+  const near = heardOf(taps, RIGHT)
+  const far = heardOf(taps, LEFT)
+  const late = (1000.0 * (sample(delays, LEFT) - sample(delays, RIGHT))) / toF64(SOUND_RATE)
+  t.ok(`${name}: the near ear is 0.6 to 0.75 ms sooner`, late >= 0.6 && late <= 0.75)
+  t.ok(`${name}: and at least 8 dB louder above 4 kHz`, band(near, 4000.0, 16000.0) - band(far, 4000.0, 16000.0) >= 8.0)
+  const ahead = heardOf(taps, AHEAD)
+  const behind = heardOf(taps, BEHIND)
+  const above = heardOf(taps, ABOVE)
+  const below = heardOf(taps, BELOW)
+  t.ok(`${name}: behind is duller`, band(ahead, 8000.0, 16000.0) - band(behind, 8000.0, 16000.0) >= 4.0)
+  t.ok(`${name}: ahead and behind differ by 3 dB somewhere`, colour(ahead, behind) >= 3.0)
+  t.ok(`${name}: ahead and above do`, colour(ahead, above) >= 3.0)
+  t.ok(`${name}: ahead and below do`, colour(ahead, below) >= 3.0)
+  t.ok(`${name}: above and below do`, colour(above, below) >= 3.0)
+  t.ok(`${name}: behind and above do`, colour(behind, above) >= 3.0)
+  t.ok(`${name}: behind and below do`, colour(behind, below) >= 3.0)
+}
+
+/** Copy what `ears` answers for one direction into its place in a table. */
+const ask = (ears: Ears, x: f64, y: f64, z: f64, at: i32, taps: f32[], delays: f32[]): void => {
+  const row = quiet(24)
+  set(delays, at, toF64(ears.look(x, y, z, row)))
+  for (let i: i32 = 0; i < 24; i++) {
+    set(taps, tapOf(at, i), sample(row, i))
+  }
+}
+
+const tables = (t: Suite): void => {
+  const taps = quiet(5184)
+  const delays = quiet(216)
+  const ears = new Ears()
+  ask(ears, 1.0, 0.0, 0.0, RIGHT, taps, delays)
+  ask(ears, -1.0, 0.0, 0.0, LEFT, taps, delays)
+  ask(ears, 0.0, 0.0, -1.0, AHEAD, taps, delays)
+  ask(ears, 0.0, 0.0, 1.0, BEHIND, taps, delays)
+  ask(ears, 0.0, 1.0, 0.0, ABOVE, taps, delays)
+  ask(ears, 0.0, -1.0, 0.0, BELOW, taps, delays)
+  table(t, "computed ears", taps, delays)
+  table(t, "measured ears", measuredTaps(), measuredDelays())
 }
 
 /** The loudest difference between two takes from frame `from` on. */
@@ -1291,6 +1358,7 @@ const starts = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite("nish/sound/mixer")
   ears(t)
+  tables(t)
   listener(t)
   distance(t)
   wall(t)

@@ -10,6 +10,24 @@ PASS  ahead and below do
 PASS  above and below do
 PASS  behind and above do
 PASS  behind and below do
+PASS  computed ears: the near ear is 0.6 to 0.75 ms sooner
+PASS  computed ears: and at least 8 dB louder above 4 kHz
+PASS  computed ears: behind is duller
+PASS  computed ears: ahead and behind differ by 3 dB somewhere
+PASS  computed ears: ahead and above do
+PASS  computed ears: ahead and below do
+PASS  computed ears: above and below do
+PASS  computed ears: behind and above do
+PASS  computed ears: behind and below do
+PASS  measured ears: the near ear is 0.6 to 0.75 ms sooner
+PASS  measured ears: and at least 8 dB louder above 4 kHz
+PASS  measured ears: behind is duller
+PASS  measured ears: ahead and behind differ by 3 dB somewhere
+PASS  measured ears: ahead and above do
+PASS  measured ears: ahead and below do
+PASS  measured ears: above and below do
+PASS  measured ears: behind and above do
+PASS  measured ears: behind and below do
 PASS  a turned listener's right is turned with them
 PASS  one who lies on their left side hears the sky on the right
 PASS  how long a listener's forward and up are does not matter
@@ -154,4 +172,4 @@ PASS  the last of a sound is heard in both ears
 PASS  speakers chosen before the first mix need no dip
 PASS  through speakers a sound that is very near is near the middle
 PASS  the last layer is one
-nish/sound/mixer: 156 passed, 0 failed, 0 skipped
+nish/sound/mixer: 174 passed, 0 failed, 0 skipped
