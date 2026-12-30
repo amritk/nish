@@ -40,6 +40,7 @@ import {
   spawnNish,
   stdModuleFiles,
   stripHeader,
+  tsUnder,
   wasmHostCompile,
   wasmHostLink,
   wasmHostTools,
@@ -165,11 +166,8 @@ export const nishRunnerSections = () => {
   // program that opens a file under the first directory passes here and fails in
   // CI's `runner` job, which runs on the Release PR alone.
   if (dealtHere("nishRunner")) {
-    const sources = ["cases", "link"].flatMap((dir) =>
-      fs
-        .readdirSync(path.join(root, "tests", dir), { recursive: true })
-        .filter((file) => file.endsWith(".ts"))
-        .map((file) => path.join("tests", dir, file))
+    const sources = [path.join("tests", "cases"), path.join("tests", "link")].flatMap((dir) =>
+      tsUnder(path.join(root, dir)).map((file) => path.join(dir, file))
     )
     const named = sources.flatMap((file) =>
       fs

@@ -50,6 +50,21 @@ export const srcModules = () =>
     .filter((f) => f.endsWith(".ts"))
     .sort()
 /**
+ * Every `.ts` under `dir`, at any depth, as a path relative to it. It walks by
+ * hand and through symbolic links: a `recursive` listing finds the same files
+ * but stats every other one on its way, and `scripts/section-reads.mjs` would
+ * then start the section for a change to an expected output it never opens.
+ */
+export const tsUnder = (dir, within = "") =>
+  fs.readdirSync(path.join(dir, within), { withFileTypes: true }).flatMap((entry) => {
+    const at = path.join(within, entry.name)
+    const linked = entry.isSymbolicLink() && fs.statSync(path.join(dir, at)).isDirectory()
+    if (entry.isDirectory() || linked) {
+      return tsUnder(dir, at)
+    }
+    return at.endsWith(".ts") ? [at] : []
+  })
+/**
  * The compiler under test: stage1, `src/` linked by the seed once per run,
  * and every compile in this file is a spawn of it.
  *
