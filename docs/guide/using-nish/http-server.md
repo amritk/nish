@@ -60,7 +60,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   const text = bytesOf("text/plain");
   const hello = bytesOf("hello\n");
   while (true) {
@@ -103,8 +106,8 @@ answers 404 and a known path with another method 405, both as
 ## Adding HTTP/2 and HTTP/3
 
 HTTP/2 is served over TLS (ALPN `h2`) on a TCP socket, and HTTP/3 over QUIC on
-a UDP socket. Each listener takes the socket you made, and stays yours to
-close:
+a UDP socket. Each listener takes the socket you made, which stays yours to
+close, and answers `false` when the server refuses it, as in the program above:
 
 ```ts
 server.listenHttp1(tcpFd, new Http1Config(), 256);
@@ -531,7 +534,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   while (true) {
     server.wait(1000);
     while (server.ready()) {

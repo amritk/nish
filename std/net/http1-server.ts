@@ -513,9 +513,9 @@ const http1ServerConfigFault = (config: Http1Config): string => {
  * `n` zeroed bytes, the length a `Http1Config` cap checked: one `new Array`
  * up to 65535, which a `u16` length proves, and pushes on that past it. A
  * negative `n` answers an empty buffer, by contract rather than by panic. No
- * caller in this module reaches it: they pass `outputSize`, which
- * `http1ServerConfigFault` holds at 1024 or more, and the positive constants
- * `HTTP1_FIRST_INPUT` and `HTTP1_FIRST_HEAD`.
+ * caller in this module reaches it: they pass `outputSize` and `chunkSize`,
+ * which `http1ServerConfigFault` holds above 0, the 0 of a server it refused,
+ * and the positive constants `HTTP1_FIRST_INPUT` and `HTTP1_FIRST_HEAD`.
  */
 const http1ServerBytes = (n: i32): u8[] => {
   if (n < 0) {
@@ -2998,6 +2998,8 @@ export class Http1Server {
   expireScans: i32 = 0
   /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
   private ticked: i64 = 0
+  /** Why the pool serves nobody, or "": `config` is the pool's own copy, so one check is enough. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving `config` on `listener`.
@@ -3029,7 +3031,9 @@ export class Http1Server {
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
     this.date = new HttpDate()
-    this.scratch = http1ServerBytes(config.chunkSize)
+    this.fault = http1ServerConfigFault(config)
+    // A refused pool reads nothing, and its `chunkSize` can be any number.
+    this.scratch = http1ServerBytes(this.fault.length > 0 ? 0 : config.chunkSize)
     this.peer = new Array<u8>(H1_ADDRESS_SIZE)
   }
 
@@ -3040,7 +3044,7 @@ export class Http1Server {
    * @returns the cap, its value and its range, or "" for a pool that serves
    */
   whyRefused(): string {
-    return http1ServerConfigFault(this.config)
+    return this.fault
   }
 
   /**
@@ -3051,8 +3055,7 @@ export class Http1Server {
   private build(): Http1Connection | null {
     const config: Http1Config = this.config
     const date: HttpDate = this.date
-    const fault: string = http1ServerConfigFault(config)
-    if (fault.length > 0) {
+    if (this.fault.length > 0) {
       return null
     }
     const conn: Http1Connection = new Http1Connection(config, date)
@@ -3290,8 +3293,8 @@ export class Http1Server {
   /**
    * Accepts the next waiting connection into a free slot and answers the
    * slot, which the program adds to its loop with `H1_WANT_READ`; -11 when
-   * none is waiting, `H1_POOL_FULL` when every slot is busy (the connection
-   * is closed), or `tcpAccept`'s own failure.
+   * none is waiting, `H1_POOL_FULL` when every slot is busy or `whyRefused`
+   * names a cap (the connection is closed), or `tcpAccept`'s own failure.
    *
    * @returns the new connection's slot, or a negative code as above
    */
@@ -3299,6 +3302,10 @@ export class Http1Server {
     const fd: i32 = tcpAccept(this.listener, this.peer)
     if (fd < 0) {
       return fd
+    }
+    if (this.fault.length > 0) {
+      netClose(fd)
+      return H1_POOL_FULL
     }
     // A slot closed before is taken first, then the next never used, so the
     // first accepts take slots 0, 1, 2 ... and a pool that never fills never
@@ -3801,7 +3808,8 @@ export class Http1TlsServer {
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
     this.date = new HttpDate()
-    this.scratch = http1ServerBytes(config.chunkSize)
+    // A refused pool reads nothing, and its `chunkSize` can be any number.
+    this.scratch = http1ServerBytes(http1ServerConfigFault(config).length > 0 ? 0 : config.chunkSize)
   }
 
   /**

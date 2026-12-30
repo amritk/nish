@@ -346,7 +346,7 @@ export const http2ReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32
  * @param frame The frame the header's fields are written into; left as it was on false.
  * @param buf The bytes received, read and not kept.
  * @param off Where the header starts in `buf`.
- * @param len How many bytes from `off` have arrived.
+ * @param len How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
  * @returns What `http2ReadHeader` answers.
  */
 export const http2TryReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32): boolean =>

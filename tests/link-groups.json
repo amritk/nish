@@ -683,10 +683,14 @@
   ],
   "g12": [
     "net_http1_server_bad_config_tls",
+    "net_http1_server_bad_pool",
     "net_http2_bad_window",
     "net_http2_cleartext_bad_config",
     "net_http2_cleartext_bad_slots",
     "net_http2_cleartext_bad_timeout",
+    "net_http_server_bad_listen",
+    "net_http_server_send_window",
+    "net_static_started",
     "net_websocket_batch",
     "thread_channel_exit_paths",
     "thread_channel_kinds",
@@ -703,5 +707,8 @@
     "wp68_be_load",
     "wp68_decimal_heads",
     "wp68_hex"
+  ],
+  "g13": [
+    "net_grpc_started"
   ]
 }

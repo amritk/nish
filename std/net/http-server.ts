@@ -434,6 +434,7 @@ export class HttpServerRequest {
   /**
    * Where the request is in its life, one of the module's private `HTTP_SERVER_*` states.
    * @internal Moved by `HttpServer` in this module from free through reading, queued, held and streaming, and back.
+   * `GrpcServer` and `StaticFiles` compare it across `start`: a declined call leaves it as it was.
    */
   state: i32 = 0
   /**
@@ -4569,7 +4570,9 @@ export class HttpServer {
     off: i32,
     len: i32
   ): i32 {
-    if (off < 0 || len < 0 || off > toI32(body.length) - len) {
+    const bodied: boolean = len > 0 && status !== 204 && status !== 304
+    // The window is read only when a body goes: `len` alone may describe one that does not.
+    if (len < 0 || (bodied && (off < 0 || off > toI32(body.length) - len))) {
       return this.misused(
         `HttpServer.sendFields: the window ${off} + ${len} is outside its ${body.length} bytes`
       )
@@ -4586,7 +4589,7 @@ export class HttpServer {
       this.end(r)
       return HANDLER_REFUSED
     }
-    if (len > 0 && status !== 204 && status !== 304) {
+    if (bodied) {
       // What `write` checks holds already: the owner, the state, the window and the length.
       this.writeBody(r, body, off, len, true)
     }
@@ -5312,8 +5315,8 @@ export class HttpServer {
 
   /**
    * A ready HTTP/2 socket: read or written, a TLS handshake signed, its
-   * events served, then settled. A TLS slot is never ready under `wait`,
-   * which panics with a TLS listener, so `key` is null only for h2c.
+   * events served, then settled. `wait` refuses a server with a TLS
+   * listener, so no TLS slot is ready under it and `key` is null only for h2c.
    */
   private h2Serve(v: i32, events: i32, key: Secret<u8[]> | null): void {
     if (v < 0 || v >= toI32(this.h2Open.length) || !this.h2Open[v]) {

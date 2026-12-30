@@ -1,0 +1,8 @@
+the program starts its own answer: true
+begin declined: true
+send declined: true
+reply declined: true
+finish declined: true
+fail declined: true
+then its own body goes: write true, end true
+the client reads its status true, no grpc-status true, DATA 1 5 "whole" end

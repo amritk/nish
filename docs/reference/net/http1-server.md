@@ -510,7 +510,7 @@ class Http1Server
 | `heads: Http1OutputPool` | The head buffers resting slots lend, beside `inputs`; `made` counts how many the slots ever needed. |
 | `inputs: Http1OutputPool` | The input and head buffers resting slots lend, with `Http1Config.idleInput`. |
 | `outputs: Http1OutputPool` | The output buffers the slots borrow while they write. |
-| `accept(): i32` | Accepts the next waiting connection into a free slot and answers the slot, which the program adds to its loop with `H1_WANT_READ`; -11 when none is waiting, `H1_POOL_FULL` when every slot is busy (the connection is closed), or `tcpAccept`'s own failure. |
+| `accept(): i32` | Accepts the next waiting connection into a free slot and answers the slot, which the program adds to its loop with `H1_WANT_READ`; -11 when none is waiting, `H1_POOL_FULL` when every slot is busy or `whyRefused` names a cap (the connection is closed), or `tcpAccept`'s own failure. |
 | `busy(): i32` | How many slots hold a connection. |
 | `close(slot: i32): void` | Closes `slot`'s socket, whatever is left unsent, and frees the slot. Its connection, when it holds one, is aborted and restarted, and is spare. |
 | `connection(slot: i32): Http1Connection` | The connection of `slot`. A resting slot is given one here, a spare or a new one, which it keeps until it rests again at a `flush`: so a program holds the answer only within a serve call, and asks again in the next. A free slot, or one out of range, names the first connection built, which this builds when none has been; it is another slot's or spare, so read nothing from it. |

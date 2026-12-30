@@ -1,0 +1,8 @@
+listenHttp1 false, maxBody 77: Http1Config.chunkSize: 0 is outside 1 to 1073741824
+listenHttp1 with h2c false, maxBody 77: Http2Connection: maxStreams of 0, outside 1 to 65536
+listenHttp1Tls false, maxBody 77: Http1Config.chunkSize: 0 is outside 1 to 1073741824
+listenH2c false: Http2Connection: maxStreams of 0, outside 1 to 65536
+listenHttp2Tls false: Http2Connection: maxStreams of 0, outside 1 to 65536
+then true true true true
+listening false false false false false false: HttpServer: limits.requests 0 is outside 1 to 65536
+listening false false false false false false: HttpServer: pollCreate failed: -24

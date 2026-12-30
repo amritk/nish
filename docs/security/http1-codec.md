@@ -664,7 +664,7 @@ was changed:
   record pools are built empty, with only their ceilings.
 - `Http2TlsServer` and `Http2CleartextServer` build slot 0's
   `Http2Connection` in the constructor, so that an `Http2Config` it refuses
-  panics there with its words, and every other slot's on the first accept
+  shows there in `whyRefused`, and every other slot's on the first accept
   into it; `Http2Pools` is sized by a ceiling and holds no buffer a slot.
   `HTTP2_TLS_SERVER_START_BYTES` holds the first; the cleartext pool has no
   start-up check of its own. #3003 made the HTTP/2 stream table of
@@ -939,17 +939,20 @@ longer a `window` site of its caller: `std/net/http-server.ts` and
 panic sites of a kind than tests/std-panics.json allows`. `write` writes a
 chunk through `http1TryWriteChunk` and answers `H1_INVALID` on its
 `HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves unreachable,
-so it reaches no `http1WriteChunk` panic. The connection's
-constructor still panics on a cap out of range (`http1-server.ts:516:5`): an
-`Http1Config` is a mutable object the constructor stores as given, so no
-caller makes the check, and every program that serves HTTP/1.1 reaches it.
-The [`fault`](../reference/language/semantics-decisions/panic-sites.md)
-contract that proves `HttpHandler`'s limit check (`handler.md`) is not used
-here: the constructor's callers are the connection pool's `build` and
-`make`, which must answer an `Http1Connection` (the public `connection(slot)`
-among their callers), so checking the config there and refusing it would need
-a nullable answer, a change to a public signature, and panicking there
-instead only moves the panic.
+so it reaches no `http1WriteChunk` panic.
+
+**A cap out of range is answered, not a panic.** `http1ServerConfigFault`
+checks an `Http1Config` once, in the constructor of `Http1Connection` and of
+`Http1Server`, which keep its sentence for `whyRefused`. A refused connection
+reads nothing and sends nothing: `next` answers `H1_ERROR`, `respond`
+`H1_CLOSED` and `feed` 0. A refused `Http1Server` makes no connection:
+`accept` closes each socket it takes and answers `H1_POOL_FULL`, so no client
+is left waiting on a pool that cannot serve it, and `tryConnection` answers
+null. `serve` and `serveOn` answer -22 before they serve. The caps are the
+program's, so no peer can reach any of this. Before, the constructor panicked,
+and every program that serves HTTP/1.1 held the site.
+`link/net_http1_server_bad_pool` and `link/net_serve_bad_limit` pin it, and
+each fails when its guard is taken out.
 
 **`websocket.ts` has no panic site.** Every index, overflow, slice, window
 and array-length site in the module is proven by a guard, by arithmetic

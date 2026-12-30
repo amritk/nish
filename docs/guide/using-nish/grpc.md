@@ -79,7 +79,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenH2c(listener, new Http2Config(), 256);
+  if (!server.listenH2c(listener, new Http2Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);
   while (true) {
@@ -402,7 +405,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenH2c(listener, new Http2Config(), 256);
+  if (!server.listenH2c(listener, new Http2Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   server.streamBody(sumAll);
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);

@@ -188,8 +188,12 @@ export const main = (): i32 => {
   }
   const config = new Http1Config()
   config.maxMessage = MSG_MAX
-  server.listenHttp1(listener, config, PLAYER_MAX * 2)
-  server.watch(signals, SIGNALS)
+  if (!server.listenHttp1(listener, config, PLAYER_MAX * 2) || !server.watch(signals, SIGNALS)) {
+    console.error(`game-net-chat: ${server.whyRefused()}`)
+    netClose(signals)
+    netClose(listener)
+    return 1
+  }
   console.log(`game-net-chat: http://127.0.0.1:${netLocalPort(listener)}/`)
 
   const players: HttpServerRequest[] = []

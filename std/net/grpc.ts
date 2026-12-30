@@ -76,7 +76,7 @@
  * The record of what this module refuses and why is `docs/security/grpc.md`.
  */
 import { tryCopyBytes } from "nish/bytes"
-import { HANDLER_ABSENT, HANDLER_DROPPED, HANDLER_SENT } from "nish/net/handler"
+import { HANDLER_ABSENT, HANDLER_DROPPED, HANDLER_REFUSED, HANDLER_SENT } from "nish/net/handler"
 import { httpFieldBytes } from "nish/net/http-fields"
 import { HTTP1_CHUNKED } from "nish/net/http1-codec"
 import { HttpServer, HttpServerRequest } from "nish/net/http-server"
@@ -563,7 +563,7 @@ export class GrpcServer {
    * begins it too. Once begun the call ends with `finish` (or `fail`).
    * Panics on a request `open` or `call` did not answer `GRPC_CALL` for.
    * @param r a call `call` or `open` read
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the stream closed first and `r` is the server's again
+   * @returns `HANDLER_SENT`; `HANDLER_DROPPED` when the stream closed first and `r` is the server's again; or `HANDLER_REFUSED`, sending nothing and leaving `r` the program's, when the program started an answer to `r` with `HttpServer` itself
    */
   begin(r: HttpServerRequest): i32 {
     const c: GrpcCall = this.held(r, "begin")
@@ -573,13 +573,11 @@ export class GrpcServer {
     if (c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
-    const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.contentType, this.grpcType, HTTP1_CHUNKED)
-    if (sent !== HANDLER_SENT) {
-      this.gone(r)
-      return sent
+    const sent: i32 = this.start(r, this.contentType, this.grpcType, HTTP1_CHUNKED)
+    if (sent === HANDLER_SENT) {
+      c.state = GrpcState.Begun
     }
-    c.state = GrpcState.Begun
-    return HANDLER_SENT
+    return sent
   }
 
   /**
@@ -594,7 +592,7 @@ export class GrpcServer {
    * @param buf the encoded reply message; the caller's again on return
    * @param off where in `buf` the message starts
    * @param len the message's length in bytes, at most 2^30 - 5
-   * @returns the bytes of the answer still queued, 0 or more, or `GRPC_ENDED` once the call is over and `r` is the server's again
+   * @returns the bytes of the answer still queued, 0 or more, `GRPC_ENDED` once the call is over and `r` is the server's again, or `HANDLER_REFUSED` as `begin` answers it
    */
   send(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32 {
     if (off < 0 || len < 0 || len > 1073741819 || off > toI32(buf.length) - len) {
@@ -604,12 +602,13 @@ export class GrpcServer {
     if (c.state === GrpcState.Over) {
       return GRPC_ENDED
     }
+    const before: i32 = r.state
     if (this.expired(r)) {
       this.close(r, GRPC_DEADLINE_EXCEEDED, "")
-      return GRPC_ENDED
+      return r.state === before ? HANDLER_REFUSED : GRPC_ENDED
     }
     if (this.begin(r) !== HANDLER_SENT) {
-      return GRPC_ENDED
+      return r.state === before ? HANDLER_REFUSED : GRPC_ENDED
     }
     if (this.message(r, buf, off, len) !== HANDLER_SENT) {
       this.gone(r)
@@ -628,7 +627,7 @@ export class GrpcServer {
    * @param r a call `call` or `open` read; the server's again after this call
    * @param status `GRPC_OK`, or the error, one of the `GRPC_*` statuses to `GRPC_UNAUTHENTICATED`
    * @param message what went wrong, for a person reading the client's error; empty for none
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the stream closed first
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the stream closed first, or `HANDLER_REFUSED` as `begin` answers it
    */
   finish(r: HttpServerRequest, status: i32, message: string): i32 {
     if (status < GRPC_OK || status > GRPC_UNAUTHENTICATED) {
@@ -648,13 +647,13 @@ export class GrpcServer {
    * Answers the call `r` with the message `buf[off .. off + len)`: status
    * 200, `content-type: application/grpc`, the length-prefixed message and a
    * trailer section with `grpc-status: 0`. Past `r`'s deadline it answers
-   * `DEADLINE_EXCEEDED` instead. Panics on a window outside `buf`, on a call
-   * whose answer has begun, and as the server's `start` does.
+   * `DEADLINE_EXCEEDED` instead. Panics on a window outside `buf` and on a
+   * call whose answer `begin` or `send` has begun.
    * @param r a request `call` answered `GRPC_CALL` for; the server's again after this call
    * @param buf the encoded reply message; the caller's again on return
    * @param off where in `buf` the message starts
    * @param len the message's length in bytes, at most 2^30 - 5
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the stream closed first
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the stream closed first, or `HANDLER_REFUSED` as `begin` answers it
    */
   reply(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32 {
     if (off < 0 || len < 0 || len > 1073741819 || off > toI32(buf.length) - len) {
@@ -667,15 +666,14 @@ export class GrpcServer {
     if (c !== null && c.state === GrpcState.Over) {
       return HANDLER_DROPPED
     }
-    this.over(r)
     if (this.expired(r)) {
       return this.only(r, GRPC_DEADLINE_EXCEEDED)
     }
-    const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.contentType, this.grpcType, GRPC_PREFIX + len)
+    const sent: i32 = this.start(r, this.contentType, this.grpcType, GRPC_PREFIX + len)
     if (sent !== HANDLER_SENT) {
-      this.server.end(r)
       return sent
     }
+    this.over(r)
     if (this.message(r, buf, off, len) !== HANDLER_SENT) {
       this.server.end(r)
       return HANDLER_DROPPED
@@ -693,7 +691,7 @@ export class GrpcServer {
    * @param r a request `call` or `open` answered `GRPC_CALL` for; the server's again after this call
    * @param status the error, one of the `GRPC_*` statuses from `GRPC_CANCELLED` to `GRPC_UNAUTHENTICATED`
    * @param message what went wrong, for a person reading the client's error; empty for none
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the stream closed first
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED` when the stream closed first, or `HANDLER_REFUSED` as `begin` answers it
    */
   fail(r: HttpServerRequest, status: i32, message: string): i32 {
     if (status < GRPC_CANCELLED || status > GRPC_UNAUTHENTICATED) {
@@ -840,6 +838,21 @@ export class GrpcServer {
     c.want = -1
   }
 
+  /**
+   * Starts the 200 every answer of this module begins with. When the server
+   * took `r` for it and the head did not go, this hands `r` back and marks
+   * the call over; when the server declined the call, because the program
+   * already started an answer to `r`, `r` and its call are as they were.
+   */
+  private start(r: HttpServerRequest, names: u8[][], values: u8[][], length: i32): i32 {
+    const before: i32 = r.state
+    const sent: i32 = this.server.start(r, GRPC_HTTP_OK, names, values, length)
+    if (sent !== HANDLER_SENT && r.state !== before) {
+      this.gone(r)
+    }
+    return sent
+  }
+
   /** `r`'s stream closed under an answer the server started: hands `r` back and marks the call over. */
   private gone(r: HttpServerRequest): void {
     this.server.end(r)
@@ -854,17 +867,16 @@ export class GrpcServer {
   private close(r: HttpServerRequest, status: i32, message: string): i32 {
     const c: GrpcCall | null = this.at(r)
     const begun: boolean = c !== null && c.state === GrpcState.Begun
-    this.over(r)
     if (!begun) {
       if (message.length === 0) {
         return this.only(r, status)
       }
-      const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.contentType, this.grpcType, HTTP1_CHUNKED)
+      const sent: i32 = this.start(r, this.contentType, this.grpcType, HTTP1_CHUNKED)
       if (sent !== HANDLER_SENT) {
-        this.server.end(r)
         return sent
       }
     }
+    this.over(r)
     const bare: u8[][] = grpcForStatus(this.statusValues, status)
     const kept: GrpcCall | null = message.length === 0 ? null : this.room(r.index)
     if (kept === null) {
@@ -891,9 +903,12 @@ export class GrpcServer {
    */
   private only(r: HttpServerRequest, status: i32): i32 {
     const values: u8[][] = grpcForStatus(this.onlyValues, status)
-    const sent: i32 = this.server.start(r, GRPC_HTTP_OK, this.onlyNames, values, toI32(0))
-    const ended: i32 = this.server.end(r)
-    return sent === HANDLER_SENT ? ended : sent
+    const sent: i32 = this.start(r, this.onlyNames, values, toI32(0))
+    if (sent !== HANDLER_SENT) {
+      return sent
+    }
+    this.over(r)
+    return this.server.end(r)
   }
 
   /**

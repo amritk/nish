@@ -53,7 +53,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   while (true) {
     server.wait(1000);
     while (server.ready()) {

@@ -636,7 +636,7 @@ Where the header starts in `buf`.
 
 <scalar-field name="len" type="i32" required>
 
-How many bytes from `off` have arrived.
+How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
 
 </scalar-field>
 

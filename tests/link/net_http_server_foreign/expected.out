@@ -1,4 +1,13 @@
 refused true: HttpServer.start: the request is another server's
 field false, consume false
 hung up true there, false at its own server
-then answered: true
+pending true, before true, after true: HttpServer.after: the request is another server's
+acceptWebSocket true: HttpServer.acceptWebSocket: the request is another server's
+sendFrame true: HttpServer.sendFrame: the request is another server's
+received false: HttpServer.received: the request is another server's
+closeWebSocket true: HttpServer.closeWebSocket: the request is another server's
+started: true
+write true: HttpServer.write: the request is another server's
+trailers true: HttpServer.trailers: the request is another server's
+end true: HttpServer.end: the request is another server's
+then answered: write true, end true
