@@ -334,6 +334,72 @@ const checkPrograms = async (dir, env) => {
   }
 }
 
+/**
+ * Which decode `tools/gdb/ref32.py` and `tools/lldb/ref32.py` pick for a
+ * compact link: the rule is `zeroBasedLinks` in `src/codegen/target.ts`. Each
+ * file is linked from C with no library, and the Android ones carry the note
+ * the NDK's start files put in a binary, so this needs no NDK.
+ */
+const checkDebuggers = (dir) => {
+  const lacks = ["clang", "ld.lld"].filter((tool) => !has(tool))
+  if (lacks.length > 0) {
+    skip(`android debuggers: needs ${lacks.join(", ")}`)
+    return
+  }
+  const note = `__attribute__((section(".note.android.ident"), used, aligned(4)))
+static const struct { int name, desc, type; char owner[8]; int api; } note = { 8, 4, 1, "Android", 29 };
+`
+  const abiTag = `__attribute__((section(".note.ABI-tag"), used, aligned(4)))
+static const struct { int name, desc, type; char owner[4]; int abi[4]; } note = { 4, 16, 1, "GNU", { 0, 3, 2, 0 } };
+`
+  const debuggers = {
+    gdb: (exe, zero) => [
+      "gdb",
+      ["-batch", "-nx", "-x", "tools/gdb/ref32.py"],
+      ["-ex", `python gdb.execute("quit %d" % (0 if zero_based() is ${zero} else 1))`, "-ex", "quit 3", exe],
+    ],
+    lldb: (exe, zero) => [
+      "lldb",
+      ["--batch", "--no-lldbinit", "-o", "command script import tools/lldb/ref32.py"],
+      [
+        ...[
+          "-o",
+          `script os._exit(0 if ref32.zero_based(lldb.debugger.GetSelectedTarget()) is ${zero} else 1)`,
+        ],
+        ...["-o", "script import os; os._exit(3)", exe],
+      ],
+    ],
+  }
+  for (const [triple, head, zero] of [
+    [ARM64, note, "False"],
+    [X64, note, "False"],
+    ["x86_64-linux-gnu", abiTag, "True"],
+  ]) {
+    const source = path.join(dir, `debugged-${triple}.c`)
+    const exe = path.join(dir, `debugged-${triple}`)
+    fs.writeFileSync(source, `${head}void _start(void) { for (;;) {} }\n`)
+    const cc = spawnSync(
+      "clang",
+      [`--target=${triple}`, "-g", "-static", "-nostdlib", "-fuse-ld=lld", source, "-o", exe],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(`android: a file for ${triple} links for the debuggers to read`, cc.status === 0, shown(cc))
+    for (const [name, command] of Object.entries(debuggers)) {
+      if (!has(name)) {
+        skip(`android debuggers: ${name} is not installed`)
+        continue
+      }
+      const [tool, load, ask] = command(exe, zero)
+      const r = spawnSync(tool, [...load, ...ask], { cwd: root, encoding: "utf8", timeout: 60000 })
+      check(
+        `android: ${name} with tools/${name}/ref32.py reads a compact link of ${triple} as ${zero === "True" ? "zero-based" : "an offset from nish_ref_base"}`,
+        r.status === 0,
+        shown(r)
+      )
+    }
+  }
+}
+
 /** What needs no NDK first, then what links and runs. */
 const checkAndroid = async () => {
   const dir = path.join(buildDir, "android")
@@ -346,6 +412,7 @@ const checkAndroid = async () => {
     return
   }
   checkRefusals(dir, env)
+  checkDebuggers(dir)
   const ndk = process.env.ANDROID_NDK_HOME ?? path.join(root, "build", "android", "ndk")
   const clang = path.join(ndkBin(ndk), "clang")
   const missing = [

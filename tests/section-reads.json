@@ -2554,7 +2554,9 @@
         "std/threads.ts",
         "tests/link/android_programs/**",
         "tests/runtime/range-test.c",
-        "tests/speed-link.txt"
+        "tests/speed-link.txt",
+        "tools/gdb/ref32.py",
+        "tools/lldb/ref32.py"
       ],
       "lists": [
         "runtime/sqlite"
