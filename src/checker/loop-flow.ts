@@ -25,8 +25,10 @@
  * whose members it knows as surely as the checker's `memberSetOf`
  * (`flowKnown`) — and gives a loop up whole
  * (`status` "bail") on a form it does not model: a `try`, a label, a
- * destructuring, unreachable code. A variable written through a path, a
- * compound assignment or a closure it leaves untracked, to the checker's own
+ * destructuring, unreachable code. An enum or a union's tag held by a
+ * path, `h.k`, is a variable of its own, as it is to the checker
+ * (`pathVariable`). What a closure, a compound assignment or an assignment
+ * inside an expression may write it leaves untracked, to the checker's own
  * widening.
  *
  * What the checker then finds at each `continue`, at the end of the body and
@@ -37,7 +39,15 @@
 
 import { CheckContext, LoopFlow } from "./context"
 import { isOptionalChain, unwrapParens } from "../codegen/util"
-import { enumMembersOf, heldMembers, holdKept, narrowToVariants, writesLeft } from "./expressions"
+import {
+  enumMembersOf,
+  heldMembers,
+  holdKept,
+  narrowToVariants,
+  pathsCovered,
+  pathVariable,
+  writesLeft,
+} from "./expressions"
 import { internalErrorFor } from "../support/ice"
 import { FLAG_CONST, Node, NodeKind } from "../syntax/nodes"
 import { StructInfo } from "./program"
@@ -56,6 +66,12 @@ class FlowScan {
   redeclared: string[]
   /** Its `const` declarations that have an initializer. */
   consts: Node[]
+  /** The names a nested function mentions, which it may write or write through when it is called. */
+  captured: string[]
+  /** What the loop tests, switches on or stores to with a statement of its own that may be a path. */
+  paths: Node[]
+  /** The targets of every other write: what the pass does not see change. */
+  writes: Node[]
   /** Every name the loop mentions outside a nested function: what it may test or write. */
   mentioned: string[]
   bail: boolean
@@ -66,6 +82,9 @@ class FlowScan {
     this.declared = []
     this.redeclared = []
     this.consts = []
+    this.captured = []
+    this.paths = []
+    this.writes = []
     this.bail = false
   }
 }
@@ -90,13 +109,24 @@ const flowRootName = (target: Node): string => {
   return node.kind === NodeKind.Ident ? node.text : ""
 }
 
-/** Every name `node` mentions, which a nested function may write. */
+/** Every name `node` mentions, `this` too, which a nested function may write. */
 const flowNamesIn = (node: Node, scan: FlowScan): void => {
   if (node.kind === NodeKind.Ident) {
     flowAddName(scan.disq, node.text)
+    flowAddName(scan.captured, node.text)
+  } else if (node.kind === NodeKind.This) {
+    flowAddName(scan.captured, "this")
   }
   for (const child of node.children) {
     flowNamesIn(child, scan)
+  }
+}
+
+/** Note `node`, which the loop tests or stores to, when it may be a path. */
+const flowAddPath = (node: Node, scan: FlowScan): void => {
+  const read = unwrapParens(node)
+  if (read.kind === NodeKind.Member || read.kind === NodeKind.Index) {
+    scan.paths.push(read)
   }
 }
 
@@ -154,9 +184,22 @@ const flowScanNode = (node: Node, top: boolean, scan: FlowScan): void => {
       if (root !== "") {
         flowAddName(scan.disq, root)
       }
+      if (top && node.text === "=") {
+        flowAddPath(target, scan)
+      } else {
+        scan.writes.push(target)
+      }
     }
   }
+  if (kind === NodeKind.Binary && (node.text === "===" || node.text === "!==")) {
+    flowAddPath(node.children[0], scan)
+    flowAddPath(node.children[1], scan)
+  }
+  if (kind === NodeKind.Switch) {
+    flowAddPath(node.children[0], scan)
+  }
   if (kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
+    scan.writes.push(node.children[0])
     const root = flowRootName(node.children[0])
     if (root !== "") {
       flowAddName(scan.disq, root)
@@ -325,7 +368,7 @@ const flowOpen = (f: LoopFlow, s: i32[], k: i32): i32[] => {
 /** The tracked variable `name` stands for, or -1. */
 const flowIndex = (f: LoopFlow, name: string): i32 => {
   let k = 0
-  while (k < f.locals.length) {
+  while (k < f.plain) {
     if (f.locals[k].name === name) {
       return k
     }
@@ -635,6 +678,158 @@ const flowStructOf = (ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
   return ctx.program.structByType(type)
 }
 
+/** Whether `node` reads the tag of a union variable, which that variable's own set answers for. */
+const flowIsTagOfLocal = (ctx: CheckContext, f: LoopFlow, node: Node): boolean => {
+  if (node.kind !== NodeKind.Member) {
+    return false
+  }
+  const receiver = unwrapParens(node.children[0])
+  if (receiver.kind !== NodeKind.Ident) {
+    return false
+  }
+  const local = f.scope.lookup(receiver.text)
+  if (local === null) {
+    return false
+  }
+  const union = ctx.table.stripNull(local.type)
+  return ctx.table.isUnion(union) && node.text === ctx.table.tagNameOf(union)
+}
+
+/**
+ * The type the path `node` is declared to have, whatever the loop does, or -1
+ * where the pass cannot read it: from `this` or a variable the loop does not
+ * redeclare, through fields, elements and a union's tag. A field of a union's
+ * variants has a type when every variant with that field gives it the same.
+ */
+const flowPathType = (ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): i32 => {
+  const bare = unwrapParens(node)
+  if (bare.kind === NodeKind.This || bare.kind === NodeKind.Ident) {
+    const name = bare.kind === NodeKind.This ? "this" : bare.text
+    const local = f.scope.lookup(name)
+    return local === null || f.declared.indexOf(name) >= 0 ? -1 : local.type
+  }
+  if (depth > 8 || (bare.kind !== NodeKind.Member && bare.kind !== NodeKind.Index) || isOptionalChain(bare)) {
+    return -1
+  }
+  const held = flowPathType(ctx, f, bare.children[0], depth + 1)
+  if (held < 0) {
+    return -1
+  }
+  const owner = ctx.table.stripNull(held)
+  if (bare.kind === NodeKind.Index) {
+    return ctx.table.isArray(owner) ? ctx.table.refOf(owner) : -1
+  }
+  if (!ctx.table.isUnion(owner)) {
+    return flowFieldType(ctx, owner, bare.text)
+  }
+  if (bare.text === ctx.table.tagNameOf(owner)) {
+    return ctx.table.tagEnumOf(owner)
+  }
+  let type = -1
+  for (const variant of ctx.table.variantsOf(owner)) {
+    const field = flowFieldType(ctx, variant, bare.text)
+    if (field >= 0 && type >= 0 && field !== type) {
+      return -1
+    }
+    type = field >= 0 ? field : type
+  }
+  return type
+}
+
+/** The declared type of the field `name` of the class or interface `owner`, or -1. */
+const flowFieldType = (ctx: CheckContext, owner: i32, name: string): i32 => {
+  if (!ctx.table.isStruct(owner)) {
+    return -1
+  }
+  const info = ctx.program.structByType(owner)
+  if (info === null) {
+    return -1
+  }
+  const field = info.field(name)
+  return field === null ? -1 : field.type
+}
+
+/** Whether a name `node` mentions is one the loop declares or a nested function may write through. */
+const flowHidden = (scan: FlowScan, node: Node): boolean => {
+  if (node.kind === NodeKind.Ident || node.kind === NodeKind.This) {
+    const name = node.kind === NodeKind.This ? "this" : node.text
+    return scan.declared.indexOf(name) >= 0 || scan.captured.indexOf(name) >= 0
+  }
+  for (const child of node.children) {
+    if (flowHidden(scan, child)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Track the enum paths the loop may test or change: every one a test or a
+ * store in it names, made here so that it starts at what it holds before the
+ * loop, and every one the function made earlier, which a store in the loop to
+ * the variable it starts at changes. One a write inside an expression covers
+ * is left to the checker's own widening.
+ */
+const flowTrackPaths = (ctx: CheckContext, f: LoopFlow, scan: FlowScan): void => {
+  for (const node of scan.paths) {
+    const type = flowPathType(ctx, f, node, 0)
+    if (type >= 0 && ctx.table.isEnum(type) && !flowHidden(scan, node) && !flowIsTagOfLocal(ctx, f, node)) {
+      pathVariable(ctx, node, f.scope, type, true)
+    }
+  }
+  if (ctx.pathLocals.length === 0) {
+    return
+  }
+  const written: Local[] = []
+  for (const target of scan.writes) {
+    pathsCovered(ctx, target, f.scope, written)
+  }
+  let i = 0
+  while (i < ctx.pathLocals.length && i < ctx.pathNodes.length) {
+    const path = ctx.pathLocals[i]
+    const node = ctx.pathNodes[i]
+    const named = pathVariable(ctx, node, f.scope, path.type, false)
+    if (
+      named !== null &&
+      named === path &&
+      written.indexOf(path) < 0 &&
+      !flowHidden(scan, node) &&
+      !flowIsTagOfLocal(ctx, f, node)
+    ) {
+      const members = enumMembersOf(ctx, path.type)
+      if (members.length > 0) {
+        flowTrack(f, path, members, flowValuesOf(ctx, path.type), [], false)
+      }
+    }
+    i = i + 1
+  }
+}
+
+/** The tracked path `node` reads or stores to, or -1. */
+const flowPathIndex = (ctx: CheckContext, f: LoopFlow, node: Node): i32 => {
+  if (f.plain === f.locals.length || (node.kind !== NodeKind.Member && node.kind !== NodeKind.Index)) {
+    return -1
+  }
+  const type = flowPathType(ctx, f, node, 0)
+  if (type < 0) {
+    return -1
+  }
+  const path = pathVariable(ctx, node, f.scope, type, false)
+  return path === null ? -1 : flowLocalIndex(f, path)
+}
+
+/** The tracked path `path` is, or -1. */
+const flowLocalIndex = (f: LoopFlow, path: Local): i32 => {
+  let k = f.plain
+  while (k < f.locals.length) {
+    if (f.locals[k] === path) {
+      return k
+    }
+    k = k + 1
+  }
+  return -1
+}
+
 /**
  * Add to `into` the members `node` holds in state `s`, as a set over variable
  * `k`'s domain, where the pass can read before the body is checked what the
@@ -710,6 +905,10 @@ const flowKnown = (
     }
     const method = info.method(access.text)
     return method !== null && flowAddMember(ctx, f, k, method.returnType, into)
+  }
+  const path = flowPathIndex(ctx, f, bare)
+  if (path >= 0) {
+    return f.locals[path].type === want && flowAddHeld(f, path, s, into)
   }
   if (bare.kind !== NodeKind.Member || isOptionalChain(bare)) {
     return false
@@ -834,8 +1033,10 @@ const flowEquality = (ctx: CheckContext, f: LoopFlow, test: Node, s: i32[], when
       (read.kind === NodeKind.Member || read.kind === NodeKind.Index || read.kind === NodeKind.This) &&
       flowConstEnum(ctx, f, read) < 0
     ) {
-      // A path is a variable of the checker's own, which it may narrow instead.
-      return s
+      // A path is a variable of the checker's own. One the pass does not
+      // track, or one an assignment inside the test writes, it narrows nothing for.
+      const k = flowPathIndex(ctx, f, unwrapParens(test.children[side]))
+      return k < 0 ? s : flowNarrowTo(ctx, f, k, test.children[1 - side], s, same)
     }
     side = side + 1
   }
@@ -897,6 +1098,31 @@ const flowStore = (ctx: CheckContext, f: LoopFlow, k: i32, value: Node, s: i32[]
   return out
 }
 
+/**
+ * `s` after the statement `target = value`: what a tracked target then holds,
+ * and every member for each path through it, as the checker's `clearPaths`
+ * drops them. A call drops no path, here as there and in TypeScript.
+ */
+const flowAssign = (ctx: CheckContext, f: LoopFlow, target: Node, value: Node, s: i32[]): i32[] => {
+  const named = unwrapParens(target)
+  const k = named.kind === NodeKind.Ident ? flowIndex(f, named.text) : flowPathIndex(ctx, f, named)
+  let out = s
+  if (k >= 0) {
+    out = f.enums[k] ? flowStore(ctx, f, k, value, s) : flowOpen(f, s, k)
+  }
+  if (f.plain < f.locals.length) {
+    const covered: Local[] = []
+    pathsCovered(ctx, target, f.scope, covered)
+    for (const path of covered) {
+      const j = flowLocalIndex(f, path)
+      if (j >= 0 && j !== k) {
+        out = flowOpen(f, out, j)
+      }
+    }
+  }
+  return out
+}
+
 const flowExec = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] => {
   if (flowDead(s) || f.status === "bail") {
     return s
@@ -926,13 +1152,9 @@ const flowExec = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] =
   }
   if (kind === NodeKind.ExprStmt) {
     const expr = node.children[0]
-    if (expr.kind === NodeKind.Binary && expr.text === "=" && expr.children[0].kind === NodeKind.Ident) {
-      const k = flowIndex(f, expr.children[0].text)
-      if (k >= 0) {
-        return f.enums[k] ? flowStore(ctx, f, k, expr.children[1], s) : flowOpen(f, s, k)
-      }
-    }
-    return s
+    return expr.kind === NodeKind.Binary && expr.text === "="
+      ? flowAssign(ctx, f, expr.children[0], expr.children[1], s)
+      : s
   }
   if (kind === NodeKind.Return || kind === NodeKind.Throw) {
     return []
@@ -986,6 +1208,10 @@ const flowSubject = (ctx: CheckContext, f: LoopFlow, subject: Node, s: i32[]): i
   if (bare.kind === NodeKind.Ident) {
     const k = flowIndex(f, bare.text)
     return k >= 0 && f.enums[k] ? k : -1
+  }
+  const path = flowPathIndex(ctx, f, bare)
+  if (path >= 0) {
+    return path
   }
   if (bare.kind === NodeKind.Member && !isOptionalChain(bare) && bare.children[0].kind === NodeKind.Ident) {
     const k = flowIndex(f, bare.children[0].text)
@@ -1295,6 +1521,8 @@ export const flowBegin = (ctx: CheckContext, stmt: Node, scope: Scope, kind: str
       }
     }
   }
+  f.plain = f.locals.length
+  flowTrackPaths(ctx, f, scan)
   if (f.locals.length === 0) {
     return f
   }

@@ -92,7 +92,9 @@ export class LoopFlow {
   kind: string
   /** The scope the loop is checked in, where its names are looked up. */
   scope: Scope
+  /** The variables the pass tracks, and from `plain` on the paths. */
   locals: Local[]
+  plain: i32
   enums: boolean[]
   /** Per local, the variant or the member type each bit stands for. */
   members: i32[][]
@@ -144,6 +146,7 @@ export class LoopFlow {
     this.kind = kind
     this.scope = scope
     this.locals = []
+    this.plain = 0
     this.enums = []
     this.members = []
     this.at = []

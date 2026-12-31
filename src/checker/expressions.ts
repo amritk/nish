@@ -2806,7 +2806,7 @@ const samePlainPath = (read: Node, other: Node): boolean => {
  * extends or to the variable it starts at drops what it held (`clearPaths`);
  * a call does not, as in TypeScript. `null` for anything else.
  */
-const pathVariable = (
+export const pathVariable = (
   ctx: CheckContext,
   node: Node,
   scope: Scope,
@@ -2895,7 +2895,7 @@ const clearPaths = (ctx: CheckContext, target: Node, scope: Scope): void => {
  * through that index. A store through an index `indexKey` keys nothing,
  * `xs[j] = v`, overwrites no path, as in TypeScript.
  */
-const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void => {
+export const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void => {
   const root = pathRoot(ctx, target, scope)
   if (root === null) {
     return
