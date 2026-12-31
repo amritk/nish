@@ -143,8 +143,8 @@ export const functionAttributeLines = (dump: string, word: string): string[] => 
     // A top-level declaration is one level deep, two bytes in, after `|-` or
     // `` `- ``. Only the tree is read for one: the text of a `deprecated` is
     // written as it is, so a line can start with what the header's author wrote.
-    const tree = start + 1 < end && start + 1 < dump.length ? dump.charCodeAt(start) : 0
-    if ((tree === 124 || tree === 96) && dump.charCodeAt(start + 1) === 45) {
+    const branch = start + 1 < end && start + 1 < dump.length ? dump.charCodeAt(start + 1) : 0
+    if (branch === 45 && (dump.charCodeAt(start) === 124 || dump.charCodeAt(start) === 96)) {
       inFunction = dump.slice(start + 2, end).startsWith("FunctionDecl 0x")
     }
     // An attribute of a top-level declaration is two levels deep, four bytes
