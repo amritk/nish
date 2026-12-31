@@ -945,6 +945,9 @@ export const runApp = (app: App): i32 => {
   // The lock went with the window, and the next window's program asks anew.
   gfxLockPointer(false)
   gfxPointerLocked(false)
+  // So did text input. A field that still has the focus gets it again in the next window.
+  GFX_NATIVE_TEXT_DONE[0] = -1
+  GFX_NATIVE_TEXT_DONE[1] = 0
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)

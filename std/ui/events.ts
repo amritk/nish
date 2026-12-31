@@ -825,6 +825,8 @@ export class Input {
 
   /**
    * Moves on what goes on by itself after a finger lifted. `UiApp` calls it for each frame.
+   * It also tells a text field the time of a mouse press, so in a program that never calls
+   * it, two presses at one place are a double click however far apart they are.
    *
    * @param now - the time in milliseconds, on the clock that `touch` is given.
    * @returns whether something still moves, so that another frame is wanted. `false` is the

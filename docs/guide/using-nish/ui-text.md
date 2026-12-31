@@ -184,7 +184,7 @@ write nothing for that.
 | Ctrl or Super with Z, and Y or Shift+Z | undo, redo |
 
 A drag with the mouse selects. A finger that taps puts the cursor there, and one that drags
-scrolls what the field is in.
+scrolls the text of the field, or what the field is in when there is no more text that way.
 
 The field passes on what it has no use for, such as Tab, Escape, and Enter on one line.
 Set `onKey` on `field.node` to get each key before the field does, and call `pass()` for
@@ -260,7 +260,8 @@ button.
 - **What comes in is cleaned**, whether it is typed or pasted. Control characters other than
   the tab are dropped. A line feed stays in a `multiline` field and is a space in the others.
 - **A browser may refuse.** It gives a page the clipboard only while the person presses a
-  key or a button, and can say no even then. The field goes on as if nothing was pressed.
+  key or a button, and can say no even then. The clipboard then keeps what it had. A cut has
+  taken the text out by that time, and undo brings it back.
 
 `password()` hides the text from someone who looks at the screen, and keeps copy and cut
 from putting it on the clipboard. It does no more than that: the `Text` holds the password

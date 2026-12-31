@@ -296,7 +296,7 @@ only.
 | GFX-33 | Low | `std/ui/app.ts` (`UiApp`) | Parts of the `nish/ui/app` runner have no failing mutant | — |
 | GFX-34 | Low | `std/gfx/input.ts` (`gfxReadInput`) | A program that uses `nish/ui/node` keeps about 1 KB for each call of `gfxReadInput` until it ends | — |
 | GFX-35 | Low | `runtime/page-gfx-image.mjs` (`make`), `std/gfx/image.ts` (`gfxImage`) | A game in a page is not told that the browser had no memory for a texture | — |
-| GFX-36 | Low | `runtime/page-gfx-text.mjs`, `runtime/page-gfx.mjs` (`keyDown`) | Six guards of a page's text box have no failing mutant, and text typed in the frame a field gets the focus can be lost | — |
+| GFX-36 | Low | `runtime/page-gfx-text.mjs`, `runtime/page-gfx.mjs` (`keyDown`) | Thirteen guards of a page's text box have no failing mutant, and text typed in the frame a field gets the focus can be lost | — |
 | HS-2 | Low | `runtime/page-socket.mjs` (`onMessage`) | The browser holds a whole message before the page can refuse it for its size | — |
 | HS-4 | Low | `runtime/page-socket.mjs`, `std/host/socket*.ts` | No test opens a connection from a real browser, so its event order is pinned only as a stand-in plays it | — |
 | HS-7 | Low | `std/host/socket.wasm32.ts` (`socketReceive`) | A corrupt `SOCKET_IN` writes the fail request over a close or connect request made earlier in the same step | — |

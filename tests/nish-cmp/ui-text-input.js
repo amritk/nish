@@ -23,7 +23,8 @@ const numbered =
 
 // What a changed module holds that it did not hold before, by its file.
 const moved = {
-  "app.ll": "the app hands typed text to the field that has the focus, in its place among the keys",
+  "app.ll":
+    "the app hands typed text to the field that has the focus, in its place among the keys, tells it when a frame ends, and keeps the time of the frame and the window's scale for it",
   "arena-draw.ll": numbered,
   "arena-game.ll": numbered,
   "arena-run.ll": numbered,
@@ -32,7 +33,7 @@ const moved = {
   "dirty.ll": tree,
   "display-list.ll": drawn,
   "events.ll":
-    "a key goes to the field's own handler first, and a text field is told of a press and of the focus",
+    "a key goes to the field's own handler first and to nothing else while an input method composes, and a text field is told of a press, a finger, the time and the focus",
   "focus.ll": tree,
   "gfx.ll": window,
   "harness.ll": numbered,

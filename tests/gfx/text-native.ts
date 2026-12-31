@@ -185,6 +185,17 @@ const play = (step: i32): void => {
     type("lost")
   } else if (step === 11) {
     say("unheard")
+    tab()
+  } else if (step === 12) {
+    say("back")
+    push(SDL_EVENT_QUIT, 0, 0, 0)
+  } else if (step === 13) {
+    // The next window, with the field that had the focus in the last one.
+    findWindow()
+    say("reopened")
+    type("!")
+  } else if (step === 14) {
+    say("typed again")
     push(SDL_EVENT_QUIT, 0, 0, 0)
   }
 }
@@ -204,7 +215,7 @@ const draw = (alpha: f64): void => {
 }
 
 /**
- * Opens the window and plays the steps.
+ * Opens the window and plays the steps, then once more for a second window.
  *
  * @returns runApp's status
  */
@@ -228,5 +239,11 @@ export const main = (): i32 => {
   app.width = 200
   app.height = 150
   app.title = "nish-gfx-text"
+  const status = runApp(app)
+  if (status !== 0) {
+    return status
+  }
+  // Steps are played every FRAMES frames, so the next window starts on a whole step.
+  TURNS[0] = 12 * FRAMES
   return runApp(app)
 }

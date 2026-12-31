@@ -173,6 +173,10 @@ const WINDOW_LINES = [
   "clipboard kept true",
   "left [one two] 7-7 [pw] 0-2 on false at 31,52",
   "unheard [one two] 7-7 [pw] 0-2 on false at 31,52",
+  "back [one two] 7-7 [pw] 0-2 on true at 91,12",
+  // The next window of the same program, with the field that still had the focus.
+  "reopened [one two] 7-7 [pw] 0-2 on true at 91,12",
+  "typed again [one two!] 8-8 [pw] 0-2 on true at 103,12",
 ]
 
 /** The lines the program printed: xvfb-run sends stderr to stdout, so a driver's warning can be among them. */

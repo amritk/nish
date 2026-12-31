@@ -38,7 +38,10 @@ const TEXT_MAX = 65536;
 const RECORD_HEAD = 16;
 /** std/gfx/input.ts's GFX_EVENT_TEXT, which says when a text record came among the keys. */
 const EVENT_TEXT = 25;
-/** How long a phone rests after a composition: browsers differ on whether an `input` still follows. */
+/**
+ * How long a phone rests after a composition: browsers differ on whether an `input` still follows.
+ * What is typed in that time is undone with the composition.
+ */
 const REST_MS = 250;
 /** How much of the window a keyboard takes at least, in CSS pixels. */
 const KEYBOARD_MIN = 120;
