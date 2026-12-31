@@ -212,7 +212,6 @@
  * Written from PostgreSQL's "Frontend/Backend Protocol" chapter (version 18)
  * and RFC 5802 and RFC 7677; not ported from another implementation.
  */
-import { fnv1aStep } from "nish/atoms/hash"
 import {
   copyBytes,
   getF64BE,
@@ -5531,7 +5530,7 @@ export class PgBatcher {
       return false
     }
     // The element as `arrayElement` writes it: quoted, `"` and `\` escaped;
-    // and FNV-1a, a byte a step.
+    // and FNV-1a, whose unsigned multiply wraps by definition.
     let escapes: i32 = 0
     let h: u32 = 2166136261
     for (let i: i32 = start; i < end && i < toI32(bytes.length); i++) {
@@ -5539,7 +5538,7 @@ export class PgBatcher {
       if ((toI32(c) === PG_QUOTE || toI32(c) === PG_BACKSLASH) && escapes < length) {
         escapes += 1
       }
-      h = fnv1aStep(h, toU32(c))
+      h = (h ^ toU32(c)) * 16777619
     }
     // With the array's two braces, within `maxBytes`, so the size fits an `i32`.
     if (toI64(length) + toI64(escapes) + toI64(4) > toI64(this.maxBytes)) {
