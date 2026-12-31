@@ -18,12 +18,6 @@ function keep(k: Kind): Kind -> @keep
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
   stackSites=0 stackLocals=0
-function pathLoop(h: H, n: i32): boolean -> @pathLoop
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  pointer h: size=4 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +1:7 i: i32 (let)
 function elementFieldStore(gs: G[], n: i32): boolean -> @elementFieldStore
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -73,23 +67,25 @@ function bodyLetStore(n: i32): boolean -> @bodyLetStore
   local +1:7 i: i32 (let)
   local +3:9 t: Kind (let)
   callee +6:5 keep -> @keep
-function wideLoop(n: i32): boolean -> @wideLoop
-  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-  local +0:7 w: Wide (let)
+function nameUsedTwice(h: H, n: i32): boolean -> @nameUsedTwice
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: keep
+  pointer h: size=4 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
   local +1:7 i: i32 (let)
+  local +6:13 h: H (const)
+  callee +7:7 keep -> @keep
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: bodyLetStore callResultStore elementFieldStore elementMethodStore loopReceiverStore nish_alloc_struct nish_print pathLoop selfTernaryStore swapStore wideLoop
-  stackSites=3 stackLocals=1
-  local +0:9 h: H (const)
-  callee +1:15 pathLoop -> @pathLoop
-  callee +2:15 elementFieldStore -> @elementFieldStore
-  callee +3:15 elementMethodStore -> @elementMethodStore
-  callee +4:15 callResultStore -> @callResultStore
-  callee +5:15 loopReceiverStore -> @loopReceiverStore
-  callee +6:15 swapStore -> @swapStore
-  callee +7:15 selfTernaryStore -> @selfTernaryStore
-  callee +8:15 bodyLetStore -> @bodyLetStore
-  callee +9:15 wideLoop -> @wideLoop
+  calls: bodyLetStore callResultStore elementFieldStore elementMethodStore loopReceiverStore nameUsedTwice nish_alloc_struct nish_print selfTernaryStore swapStore
+  stackSites=3 stackLocals=0
+  callee +0:15 elementFieldStore -> @elementFieldStore
+  callee +1:15 elementMethodStore -> @elementMethodStore
+  callee +2:15 callResultStore -> @callResultStore
+  callee +3:15 loopReceiverStore -> @loopReceiverStore
+  callee +4:15 swapStore -> @swapStore
+  callee +5:15 selfTernaryStore -> @selfTernaryStore
+  callee +6:15 bodyLetStore -> @bodyLetStore
+  callee +7:15 nameUsedTwice -> @nameUsedTwice

@@ -6298,7 +6298,7 @@ function samePlainPath(read: Node, other: Node): boolean -> @samePlainPath
   callee +1:11 unwrapParens -> @unwrapParens
   callee +6:9 unwrapParens -> @unwrapParens
   callee +7:9 unwrapParens -> @unwrapParens
-function pathVariable(ctx: CheckContext, node: Node, scope: Scope, type: i32, create: boolean): Local | null -> @pathVariable
+function pathVariable(ctx: CheckContext, node: Node, scope: Scope, type: i32, create: boolean): Local | null -> @pathVariable [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: type
@@ -6335,7 +6335,7 @@ function clearPaths(ctx: CheckContext, target: Node, scope: Scope): void -> @cle
   callee +1:3 pathsCovered -> @pathsCovered
   local +2:14 path: Local (const)
   callee +3:5 Scope.clearNarrowing -> @Scope.clearNarrowing
-function pathsCovered(ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void -> @pathsCovered
+function pathsCovered(ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void -> @pathsCovered [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pathKey
   calls: addLocals nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from pathKey pathRoot unwrapParens
