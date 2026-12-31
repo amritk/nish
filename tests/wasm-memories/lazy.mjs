@@ -36,7 +36,7 @@ const during = (value) => {
 line("raw", during(41))
 
 s.GFX_PASS_SHADER_BYTES[9] = 42
-line("untouched", m.nothing(1), m.useOther(3), s.GFX_RUNS[3], s.GFX_PASS_SHADER_BYTES[9], m.sizeOf(), s.GFX_PASS_SHADER_BYTES[9])
+line("untouched", m.nothing(1), m.useOther(3), s.GFX_PASS_WRITES[3], s.GFX_PASS_SHADER_BYTES[9], m.sizeOf(), s.GFX_PASS_SHADER_BYTES[9])
 line("branch", m.branch(false, 9), m.branch(true, 9), s.GFX_PASS_SHADER_BYTES[9])
 s.GFX_PASS_SHADER_BYTES[65535] = 8
 line("loop", m.loop(0), m.loop(65536))
@@ -56,16 +56,6 @@ line("small", s.small[7])
 s.own[19999] = 11
 line("own", m.ownAt(19999))
 
-// A hull is rounded outward to 4 KiB and stops at its storage's end. `neighbour`
-// says GFX_SPRITES_USED starts where an unclamped one would reach, so a copy past
-// the end is a copy into that one.
-s.GFX_RUNS[0] = 5
-const end = s.GFX_RUNS.byteOffset + s.GFX_RUNS.byteLength
-const reach = s.GFX_RUNS.byteOffset + 200704
-const used = s.GFX_SPRITES_USED
-const neighbour = used.byteOffset >= end && used.byteOffset < reach
-line("edge", m.edge(), s.GFX_RUNS[0], s.GFX_RUNS[49152], used[0], neighbour)
-
 const commands = s.GFX_PASS_COMMANDS
 commands[3071] = 9
 commands[1500] = 4
@@ -79,11 +69,11 @@ commands[2500] = 7
 m.recordEnds()
 line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
 
-s.GFX_RUNS[2] = 12
+s.GFX_PASS_WRITES[2] = 12
 let trapped = false
 try {
-  m.trap(49153)
+  m.trap(65536)
 } catch {
   trapped = true
 }
-line("trap", trapped, s.GFX_PASS_SHADER_BYTES[1], s.GFX_RUNS[2])
+line("trap", trapped, s.GFX_PASS_SHADER_BYTES[1], s.GFX_PASS_WRITES[2])

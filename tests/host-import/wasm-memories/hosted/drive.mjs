@@ -83,11 +83,11 @@ console.log(`exchange stable ${mark === after}`);
 host.page.storage = m.views().storage;
 console.log(`written ${m.written(3).join(",")} | ${m.written(4).join(",")}`);
 console.log(`recorded ${m.recorded(5).join(",")}`);
-const { GFX_RUNS } = host.page.storage;
-GFX_RUNS[15001] = 21;
-console.log(`windowed ${m.windowed(10).join(",")} ${GFX_RUNS[15000]} ${GFX_RUNS[15001]}`);
+const { GFX_PASS_SHADER_BYTES: bytes } = host.page.storage;
+bytes[15001] = 21;
+console.log(`windowed ${m.windowed(10).join(",")} ${bytes[15000]} ${bytes[15001]}`);
 m.windowAlone();
-console.log(`window alone ${GFX_RUNS[15000]} ${GFX_RUNS[15001]}`);
+console.log(`window alone ${bytes[15000]} ${bytes[15001]}`);
 try {
   m.loud(3000);
 } catch {}

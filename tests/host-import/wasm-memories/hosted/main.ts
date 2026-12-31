@@ -4,9 +4,8 @@
 // the page sees. It declares a host source, so its loader is the guarded one.
 import { addInto, doubleI32, fail, measure, quiet, say, sumF64, write } from "./host"
 import { GFX_PASS_COMMANDS, GFX_PASS_SHADER_BYTES, GFX_PASS_WRITES } from "nish/gfx/pass"
-import { GFX_RUNS } from "nish/gfx/sprite"
 
-// These four are arrays a call copies only what it touches of (WP114 S7). `write`
+// These three are arrays a call copies only what it touches of (WP114 S7). `write`
 // and `fail` in host.ts store to them while a call is running.
 
 export const STORE = new Int32Array(4)
@@ -67,8 +66,6 @@ export const loud = (n: i32): void => {
   panic(s)
 }
 
-const peek = (xs: Int32Array, i: i32): i32 => xs[i]
-
 const lentAcross = (xs: Int32Array, v: i32): i32 => {
   const before = xs[19999]
   write(v)
@@ -79,24 +76,24 @@ const readTouched = (): i32 => GFX_PASS_SHADER_BYTES[1000]
 
 const readUntouched = (): i32 => toI32(GFX_PASS_WRITES[1000])
 
-/** `write` stores `v` to each storage: one touched before it, one only after, one lent across it. */
+/** `write` stores `v` where this call touched before it, where it touches only after, and in what it lent across it. */
 export const written = (v: i32): i32[] => {
   const before = readTouched()
   GFX_PASS_SHADER_BYTES[0] = v + 1
-  const lent = lentAcross(GFX_RUNS, v)
-  return [before, readTouched(), GFX_PASS_SHADER_BYTES[0], readUntouched(), lent, peek(GFX_RUNS, 0)]
+  const lent = lentAcross(GFX_PASS_SHADER_BYTES, v)
+  return [before, readTouched(), GFX_PASS_SHADER_BYTES[0], readUntouched(), lent]
 }
 
 /** The host doubles a pair in its window: this call wrote the first and the page the second. */
 export const windowed = (v: i32): i32[] => {
-  GFX_RUNS[15000] = v
-  doubleI32(GFX_RUNS, 15000, 2)
-  return [GFX_RUNS[15000], GFX_RUNS[15001]]
+  GFX_PASS_SHADER_BYTES[15000] = v
+  doubleI32(GFX_PASS_SHADER_BYTES, 15000, 2)
+  return [GFX_PASS_SHADER_BYTES[15000], GFX_PASS_SHADER_BYTES[15001]]
 }
 
 /** The same pair, from a function that names the storage in the host call alone. */
 export const windowAlone = (): void => {
-  doubleI32(GFX_RUNS, 15000, 2)
+  doubleI32(GFX_PASS_SHADER_BYTES, 15000, 2)
 }
 
 /** `write` stores to the command its own answer is stored beside. */

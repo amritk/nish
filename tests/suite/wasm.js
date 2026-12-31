@@ -1560,7 +1560,7 @@ export const wasiLinksSections = async () => {
         }
 
         // tests/module-storage/lazy.ts is one export a rule of WP114 S7's hulls: a
-        // call copies only what it touches of std/gfx's large storage, and the page
+        // call copies only what it touches of the arrays std/gfx records a pass in, and the page
         // sees what it saw when every call copied the whole of each.
         const lazyAnswers = [
           "raw 41",
@@ -1574,7 +1574,6 @@ export const wasiLinksSections = async () => {
           "gap 1 0.5 2",
           "small 6",
           "own 11",
-          "edge 61 5 7 3 true",
           "record 4 2 4 4 9",
           "lend 19",
           "uniform 5 3",
@@ -1603,12 +1602,12 @@ export const wasiLinksSections = async () => {
             m,
             path.join("lazy", "lazy.ll"),
             "lazy.wasm",
-            ["pass.ll", "sprite.ll"].map((unit) => at(m, path.join("lazy", unit)))
+            [at(m, path.join("lazy", "pass.ll"))]
           )
           return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
         })
         check(
-          "wasm-memories crossings: a call copies only the large storage it touches, and lazy.ts answers alike over one memory and two for each rule of a hull",
+          "wasm-memories crossings: a call copies only what it touches of a storage with a hull, and lazy.ts answers alike over one memory and two for each rule of a hull",
           lazyRuns.every((r) => r.status === 0) &&
             lazyRuns[0].stdout === lazyRuns[1].stdout &&
             lazyRuns[1].stdout === `${lazyAnswers.join("\n")}\n`,
@@ -1647,18 +1646,25 @@ export const wasiLinksSections = async () => {
           )
           // The list of hulls is read from every module of `std/gfx` on disk, one
           // import each, so a storage of any of them that gains or loses a hull
-          // moves it, and so does one of a module added later. `picture.wasm32.ts`
-          // is what `nish/gfx/picture` already is for this target.
-          const gfxModules = ["gfx.ts", ...tsUnder(path.join(root, "std", "gfx")).map((f) => `gfx/${f}`)]
-            .map((file) => file.split(path.sep).join("/"))
-            .filter((file) => !file.endsWith(".wasm32.ts"))
+          // moves it, and so does one of a module added later. A module may have a
+          // `.wasm32.ts` file beside its `.ts` one or in place of it, and that file
+          // is what this target compiles.
+          const gfxFiles = new Map()
+          for (const f of ["gfx.ts", ...tsUnder(path.join(root, "std", "gfx")).map((f) => `gfx/${f}`)]) {
+            const file = f.split(path.sep).join("/")
+            const name = file.replace(/(\.wasm32)?\.ts$/, "")
+            if (file.endsWith(".wasm32.ts") || !gfxFiles.has(name)) {
+              gfxFiles.set(name, file)
+            }
+          }
+          const gfxModules = [...gfxFiles]
           fs.writeFileSync(
             at("2", "every.ts"),
             `${gfxModules
-              .map((file, i) => {
+              .map(([module, file], i) => {
                 const text = fs.readFileSync(path.join(root, "std", file), "utf8")
                 const name = /^export (?:const|function|class) (\w+)/m.exec(text)?.[1]
-                return `import { ${name} as a${i} } from "nish/${file.slice(0, -3)}"\n`
+                return `import { ${name} as a${i} } from "nish/${module}"\n`
               })
               .join("")}export const f = (): i32 => 1\n`
           )
@@ -1674,22 +1680,27 @@ export const wasiLinksSections = async () => {
                   .join("\n")
               : ""
           const missed = gfxModules.filter(
-            (file) =>
-              !everyIr.includes(`source_filename = "std/${file}"`) &&
-              !everyIr.includes(`source_filename = "std/${file.slice(0, -3)}.wasm32.ts"`)
+            ([, file]) => !everyIr.includes(`source_filename = "std/${file}"`)
           )
           const hulled = [
-            ...everyIr.matchAll(/^; nish\.mirror nish_storage_\d+_(\w+)\.data \d+ \S+\.hull$/gm),
+            ...everyIr.matchAll(/^; nish\.mirror nish_storage_\d+_(\w+)\.data (\d+) \S+\.hull$/gm),
           ]
           check(
-            "wasm-memories crossings: of every module of std/gfx, seven storages have a hull, those of the sprite and pass recorders",
+            "wasm-memories crossings: of every module of std/gfx, four storages have a hull, those of the pass recorder",
             missed.length === 0 &&
               hulled
                 .map((m) => m[1])
                 .sort()
                 .join(" ") ===
-                "GFX_INSTANCES GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES GFX_RUNS GFX_STAGE",
+                "GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES",
             `${shown(every)}\nmissed: ${missed.join(" ")}\n${hulled.map((m) => m[0]).join("\n")}`
+          )
+          // `nish_touch` rounds a hull outward to 4 KiB and does not look for the end
+          // of the storage, so one of any other size would show the page its neighbour.
+          check(
+            "wasm-memories crossings: every storage with a hull is a whole number of 4 KiB, so a hull rounded outward stays inside it",
+            hulled.length > 0 && hulled.every((m) => Number(m[2]) % 4096 === 0),
+            hulled.map((m) => m[0]).join("\n")
           )
           // `late` names a storage before the variable of its loop has an alloca. One
           // outside the entry's head is a real stack slot, which mem2reg leaves.
@@ -2537,7 +2548,7 @@ export const wasiLinksSections = async () => {
           check(
             "wasm-memories hosted: a storage the host writes during an import is read back by the module, untouched, touched or lent, over one memory and two",
             lines.every(
-              (l) => l[9] === "written 0,3,4,3,3,0 | 3,4,5,4,3004,0" && l[10] === "recorded 5.5,5,5.25"
+              (l) => l[9] === "written 0,3,4,3,3 | 3,4,5,4,3004" && l[10] === "recorded 5.5,5,5.25"
             ),
             shownBoth
           )
@@ -2551,7 +2562,7 @@ export const wasiLinksSections = async () => {
           const windowAlone = /^define [^\n]*@windowAlone\([\s\S]*?^}/m.exec(crossIr)?.[0] ?? ""
           check(
             "wasm-memories hosted: a function that names a storage only in a host function's window touches it",
-            /call void @nish\.touch\.nish_storage_\d+_GFX_RUNS\(\)/.test(windowAlone),
+            /call void @nish\.touch\.nish_storage_\d+_GFX_PASS_SHADER_BYTES\(\)/.test(windowAlone),
             windowAlone
           )
           const throws = ["1", "2"].map((m, i) =>

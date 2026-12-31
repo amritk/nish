@@ -1,12 +1,12 @@
 /**
- * WP114 S7: what a page call copies of `std/gfx`'s large arrays
- * (`docs/wp59-wasm-arena-memory.md` §4.1).
+ * WP114 S7: what a page call copies of the arrays `std/gfx` records a
+ * pass in (`docs/wp59-wasm-arena-memory.md` §4.1).
  *
  * A two-memory build keeps module storage in memory 0 and shows the page a
- * mirror of it in memory 1, synced at the edges of a call. The large arrays of
- * `std/gfx` (`hulledIn`) have a hull, `@<symbol>.hull`: the bytes `[lo, hi)` of
- * one that this call has brought into memory 0, which are the only ones synced.
- * So a function touches such a storage before it uses it: `@nish_touch`
+ * mirror of it in memory 1, synced at the edges of a call. Four arrays of
+ * `std/gfx/pass.ts` (`isHulled`) have a hull, `@<symbol>.hull`: the bytes
+ * `[lo, hi)` of one that this call has brought into memory 0, which are the only
+ * ones synced. So a function touches such a storage before it uses it: `@nish_touch`
  * (`runtime/runtime-wasm.c`) copies in what the hull lacks and widens it. Every
  * other storage is copied whole at every call.
  *
@@ -42,27 +42,26 @@ const storageBytes = (program: CheckedProgram, table: TypeTable, info: ConstInfo
   info.intValue * toI64(storageStride(program, table, info))
 
 /**
- * The part of `std/gfx` that declares the hulled storage `name`, or "" when no
- * storage of that name has a hull.
+ * Whether `std/gfx/pass.ts` declares a hulled storage called `name`.
  *
- * **Every hull is a line here.** A touch costs about a nanosecond each time a
- * function runs, so a small function called for every element of an array can
- * cost more in touches than copying the array does. These are the arrays
- * `std/gfx` records a frame in, for the runner to read: its functions index them
- * at most once a sprite or a command, beside work that outweighs the touch. A
+ * **Every hull is a name here.** A touch is paid each time a function runs, so a
+ * small function called for every element of an array can cost more in touches
+ * than copying the array does. These four are the pass recorder's, where a frame
+ * makes few calls and most of each array is empty. The sprite arrays have none:
+ * each sprite would be several touches, and a full batch was slower for them. A
  * program's own array has none whatever its size, and neither has an array of
- * `std/gfx` a program has a reason to index: the framebuffer, mesh instances,
- * texels and sound samples (`docs/wp59-wasm-arena-memory.md` §4.1).
+ * `std/gfx` a program has a reason to index
+ * (`docs/wp59-wasm-arena-memory.md` §4.1).
+ *
+ * **Its size must be a whole number of 4 KiB**, the step `nish_touch` rounds a
+ * hull outward to: a hull past the end would show the page a neighbour's bytes.
+ * `wasm-memories` checks the size of each.
  */
-const hulledIn = (name: string): string => {
-  if (name === "GFX_INSTANCES" || name === "GFX_RUNS" || name === "GFX_STAGE") {
-    return "sprite"
-  }
-  if (name === "GFX_PASS_COMMANDS" || name === "GFX_PASS_UNIFORMS") {
-    return "pass"
-  }
-  return name === "GFX_PASS_SHADER_BYTES" || name === "GFX_PASS_WRITES" ? "pass" : ""
-}
+const isHulled = (name: string): boolean =>
+  name === "GFX_PASS_COMMANDS" ||
+  name === "GFX_PASS_UNIFORMS" ||
+  name === "GFX_PASS_SHADER_BYTES" ||
+  name === "GFX_PASS_WRITES"
 
 /**
  * Whether storage `info` has a hull, so a use of it needs a touch. The name is
@@ -70,12 +69,11 @@ const hulledIn = (name: string): string => {
  * program has none.
  */
 export const hasHull = (opts: Options, info: ConstInfo): boolean => {
-  if (!info.storage || !crossesPage(opts)) {
+  if (!info.storage || !crossesPage(opts) || !isHulled(info.name)) {
     return false
   }
-  const part = hulledIn(info.name)
   const home = info.scope
-  return part.length > 0 && home !== null && isGfxModule(part, home.packageName, home.source.path)
+  return home !== null && isGfxModule("pass", home.packageName, home.source.path)
 }
 
 /**
@@ -115,14 +113,13 @@ export const declareMirror = (emitter: Emitter, info: ConstInfo): void => {
  */
 const copyIn = (emitter: Emitter, info: ConstInfo, from: string, to: string): string => {
   const symbol = info.storageSymbol
-  emitter.declare("declare void @nish_touch(i32*, i8*, i32, i32, i32)")
+  emitter.declare("declare void @nish_touch(i32*, i8*, i32, i32)")
   if (info.origin !== emitter.program.source) {
     emitter.declareGlobal(`@${symbol}.hull = external global [2 x i32], align 8`)
   }
-  const bytes = storageBytes(emitter.program, emitter.table, info)
   const hull = `i32* getelementptr inbounds ([2 x i32], [2 x i32]* @${symbol}.hull, i32 0, i32 0)`
   return `  %data = load i8*, i8** getelementptr inbounds (%struct.nish_array, %struct.nish_array* @${symbol}, i32 0, i32 2), align 8
-  call void @nish_touch(${hull}, i8* %data, i32 ${bytes}, i32 ${from}, i32 ${to})
+  call void @nish_touch(${hull}, i8* %data, i32 ${from}, i32 ${to})
   br label %done
 
 done:
@@ -155,7 +152,8 @@ ${copyIn(emitter, info, "0", `${bytes}`)}`)
 /**
  * Touches element `idx`, an in-range `i64`, of storage `info`, or does nothing
  * for `null`: `elementTouched` says which it is. It stands after the bounds
- * check, which is what keeps a hull inside its storage. Its one test holds for
+ * check, which is what keeps a hull inside its storage. An element already in
+ * costs two loads, two subtractions and a compare. The one compare holds for
  * the whole element because both edges of a hull are multiples of its size:
  * the two arrays hold numbers, whose sizes divide 4 KiB.
  */

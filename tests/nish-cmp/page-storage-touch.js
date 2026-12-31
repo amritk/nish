@@ -3,7 +3,7 @@
 const program = "src/features/module-storage/mirror.ts"
 
 // The one program compiled for two memories that reaches a storage with a hull: the pass
-// recorder's four arrays (`hulledIn`, src/features/module-storage/mirror.ts).
+// recorder's four arrays (`isHulled`, src/features/module-storage/mirror.ts).
 const recorder = "tests/link/gfx_shapes_wasm/main.ts"
 
 export const declared = [

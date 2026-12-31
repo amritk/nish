@@ -1275,7 +1275,7 @@ uint32_t nish_arms_out(const unsigned char *r) {
  * host import runs. scripts/build.sh writes the table, one row per exported
  * `<name>.data`, from the program's IR.
  *
- * A large array of std/gfx has a hull (§4.1): `[hull[0], hull[1])`, the bytes
+ * An array std/gfx records a pass in has a hull (§4.1): `[hull[0], hull[1])`, the bytes
  * of it that this call has brought into memory 0. Only those are synced, so a
  * call pays nothing for one that no function it runs names. The program brings
  * bytes in with `nish_touch` before it uses them
@@ -1323,18 +1323,19 @@ static void nish_hulls_empty(void) {
     if (hull) hull[0] = hull[1] = 0;
   }
 }
-/** Widens the hull of the `bytes`-long storage at `at` to cover `[lo, hi)`,
-    `lo < hi <= bytes`, copying in only the bytes the hull did not hold: those it
+/** Widens the hull of the storage at `at` to cover `[lo, hi)`, a range of it
+    with `lo < hi`, copying in only the bytes the hull did not hold: those it
     held may be newer here than on the page. The new edges are rounded outward to
-    4 KiB, so a walk copies once a step, and stay inside the storage: what a hull
-    covers is copied out to the page, which must never read a neighbour. */
-void nish_touch(uint32_t *hull, unsigned char *at, uint32_t bytes, uint32_t lo, uint32_t hi) {
+    4 KiB, so a walk copies once a step. They stay inside the storage because its
+    size is a whole number of 4 KiB (`isHulled`, mirror.ts): what a hull covers
+    is copied out to the page, which must never read a neighbour. */
+void nish_touch(uint32_t *hull, unsigned char *at, uint32_t lo, uint32_t hi) {
   uint32_t was_lo = hull[0], was_hi = hull[1];
   if (was_lo == was_hi) was_lo = was_hi = lo;
   if (lo > was_lo) lo = was_lo;
   if (hi < was_hi) hi = was_hi;
   lo &= ~4095u;
-  hi = bytes - hi > 4095 ? (hi + 4095) & ~4095u : bytes; /* cannot wrap: `hi + 4095 < bytes` */
+  hi = (hi + 4095) & ~4095u;
   hull[0] = lo;
   hull[1] = hi;
   nish_mem_in(at + lo, (uint32_t)(uintptr_t)(at + lo), was_lo - lo);

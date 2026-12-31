@@ -270,10 +270,10 @@ The two alternatives each keep "no copies" and each lose something else:
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
-**The arrays `std/gfx` records a frame in are copied only where a call touches
+**The arrays `std/gfx` records a pass in are copied only where a call touches
 them (WP114 S7).** Every other storage is copied whole at every edge, as above,
-whatever its size. Seven arrays have a **hull**, `[lo, hi)`: the bytes of one
-that this call has brought into memory 0. A function that names such an array
+whatever its size. Four arrays of `nish/gfx/pass` have a **hull**, `[lo, hi)`:
+the bytes of one that this call has brought into memory 0. A function that names such an array
 touches it first, at its entry, and only the hull is synced, so a call pays
 nothing for the length of one that no function it runs names. A name in a branch
 the call does not take still counts: the touch is at the function's entry. The
@@ -281,10 +281,12 @@ compiler writes the touches (`src/features/module-storage/mirror.ts`), and
 `nish_touch` widens a hull (`runtime/runtime-wasm.c`). `scripts/build.sh`
 compiles the code for hulls only into a page that has one.
 
-| Module | Arrays with a hull |
-| --- | --- |
-| `nish/gfx/sprite` | `GFX_INSTANCES`, `GFX_RUNS`, `GFX_STAGE` |
-| `nish/gfx/pass` | `GFX_PASS_COMMANDS`, `GFX_PASS_UNIFORMS`, `GFX_PASS_SHADER_BYTES`, `GFX_PASS_WRITES` |
+| Array | Bytes | Touched |
+| --- | --- | --- |
+| `GFX_PASS_COMMANDS` | 24,576 | by element |
+| `GFX_PASS_UNIFORMS` | 16,384 | by element |
+| `GFX_PASS_SHADER_BYTES` | 262,144 | whole |
+| `GFX_PASS_WRITES` | 262,144 | whole |
 
 | Rule | What breaks without it |
 | --- | --- |
@@ -293,29 +295,37 @@ compiles the code for hulls only into a page that has one.
 | A touch comes before every use: in a branch, in a loop, in a compound assignment, and where the array is passed to a function or lent to a window | the module reads the last call's bytes |
 | A hull goes out before a host import and comes back in after it, and is kept | a function given the array before the import reads old bytes after it, having no name to touch |
 | A touch is a write effect, so no function that touches is `readonly` | LLVM keeps an element across the host import that changed it |
-| A hull's edges are rounded outward to 4 KiB and never leave the storage | the page is shown bytes of memory 0 that belong to a neighbour |
+| A hull's edges are rounded outward to 4 KiB, and the storage is a whole number of 4 KiB, so they never leave it | the page is shown bytes of memory 0 that belong to a neighbour |
 
 `.length` is in the array's header, which is not mirrored, so it touches
-nothing. `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` of `nish/gfx/pass` are
+nothing. `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` are
 sized for the largest frame and mostly empty, so an indexed read or write of
 one touches that element, after its bounds check. Any other use of them
 touches the whole. An array of one of these names in another module has no
 hull.
 
-**Why a list, and not every large storage.** A touch is one load and one compare
-each time a function runs, and nothing hoists it out of a loop. A page loop that
-calls a small function for each element of a storage pays it every time, which
-can cost more than copying the whole. So a hull is only for an array a frame is
-recorded in for the runner to read. The functions of `std/gfx` index those at most
-once a sprite (`gfxStage`, `gfxCopySprite`, `gfxAddRun`) or once a command, beside
-work that outweighs the touch. A program's own small function that indexes one of
-the seven in a loop does pay it.
+**Why a list, and not every large storage.** A touch is paid each time a function
+runs, and nothing hoists it out of a loop. A touch of the whole array costs one
+load and one compare once the array is in, and a touch of an element two loads,
+two subtractions and a compare. A page loop that calls a small function for each
+element of a storage pays it every time, which can cost more than copying the
+whole. So a hull is only for the pass recorder's arrays. A frame makes few passes
+and draws, and most of each array is empty, so the touches cost less than the
+copy did, although some functions touch several elements: the twelve fields of a
+command, or each uniform of a draw. A program's own small function that indexes
+one of the four in a loop does pay for it.
 
-The other large arrays of `std/gfx` have no hull, because a program has a reason to
-index them itself: `GFX_FRAMEBUFFER` a pixel at a time, `GFX_MESH_INSTANCES` an
-instance, `GFX_TEXELS` a texel and `GFX_SOUND_POOL` a sample. An array added to
-`std/gfx` has none until it gets a line in `hulledIn`, and `wasm-memories` compiles
-every module of `std/gfx` and compares the hulls it finds with the seven.
+**The sprite recorder's arrays have none.** `GFX_INSTANCES`, `GFX_RUNS` and
+`GFX_STAGE` were tried with one. Batches of 10 to 4,000 sprites were faster for
+it, but one sprite went through several touches, and the full batch of 16,384 was
+about 3% slower. They are copied whole.
+
+The other large arrays of `std/gfx` have none either, because a program has a
+reason to index them itself: `GFX_FRAMEBUFFER` a pixel at a time,
+`GFX_MESH_INSTANCES` an instance, `GFX_TEXELS` a texel and `GFX_SOUND_POOL` a
+sample. An array added to `std/gfx` has none until `isHulled` names it.
+`wasm-memories` compiles every module of `std/gfx`, compares the hulls it finds
+with the four, and checks that the size of each is a whole number of 4 KiB.
 
 The page sees a difference where a call dies with a write of the page's own
 not yet brought in. There are two ways: a host function writes a storage and
@@ -505,7 +515,7 @@ it is fixed (§4.2). `__builtin_wasm_memory_grow(1, n)` emits
 | Region | Placed and sized by | Lives | Reset |
 | --- | --- | --- | --- |
 | `[0, lowest mirror)` | nothing; these are the offsets of memory 0's static data and stack | the module's life | never written |
-| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call, a large array of `std/gfx` by its hull (§4.1) |
+| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call, an array of the pass recorder by its hull (§4.1) |
 | export blocks: array arguments, results, copy-back | the runtime, bumped up from the exchange area's base | one export call | at the bracket, after the loader has read them |
 | import blocks: strings to an import, non-storage windows | the runtime, bumped above the export's blocks | one import call | when the import returns, after copy-back |
 | the panic reserve, the top 4 KiB of the exchange area | the rewrite, inside the exchange size | from a panic on | never; no call follows a panic |
@@ -554,9 +564,9 @@ the same order as the JavaScript that reads or writes that value today. The
 last row also uses the same exchange bytes on every call, so its footprint is
 one literal, not a thousand (§5.6). The storage sync
 does not. An export over 64 KiB of storage pays about a thousand times a bare
-call, every call, whether or not anything changed. Since WP114 S7 the large
-arrays of `std/gfx` cost a call only the bytes it touched (§4.1); a program's
-own storage is still copied whole. An import called in a loop multiplies that.
+call, every call, whether or not anything changed. Since WP114 S7 the
+four arrays of the pass recorder cost a call only the bytes it touched (§4.1);
+every other storage is still copied whole. An import called in a loop multiplies that.
 So the storage sync is the one cost that can decide §8.1,
 and §10.3 is how it would be cut. §5.8 has S3's measurement of real
 modules.
@@ -930,7 +940,7 @@ What S2 built differs from the plan above in these places:
   and in after it, whether or not the call touches storage: a program with
   N bytes of exported storage moves 2N bytes per export call and 2N per
   import call. S2 does not measure it; S3's budget does (§9).
-  WP114 S7 later cut this for the large arrays of `std/gfx`, which are copied
+  WP114 S7 later cut this for the four arrays of the pass recorder, which are copied
   only where a call touches them (§4.1).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
