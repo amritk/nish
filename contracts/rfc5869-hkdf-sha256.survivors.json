@@ -1,0 +1,54 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 125,
+      "reason": "Equivalent: HMAC zero-pads a key shorter than its block, so an empty salt and HashLen zero bytes give the same PRK, as the comment above the function says."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 135,
+      "reason": "Equivalent: every caller passes a fill or an offset of 0 or more, and p only grows, so p is never negative. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 191,
+      "reason": "Not equivalent, and out of a vector's reach: only an info of 2^31 - 1 bytes or more tells the two apart."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 210,
+      "reason": "Equivalent: counter is made one byte long a few lines above, so its length is 1. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 217,
+      "reason": "The wipe clears the previous T(i), which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 222,
+      "reason": "The wipe clears the last T(i), copied into the output by then, which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 243,
+      "reason": "Not equivalent, and out of a vector's reach: only an info of 2^31 - 1 bytes or more tells the two apart."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 262,
+      "reason": "Equivalent: counter is made one byte long a few lines above, so its length is 1. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 268,
+      "reason": "The wipe clears the previous T(i), which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 273,
+      "reason": "The wipe clears the last T(i), copied into the output by then, which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    }
+  ]
+}

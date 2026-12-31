@@ -1170,6 +1170,9 @@ against, so a modified copy is caught.
 `rfcs/rfc8018.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc8018.txt>, notices intact.
 
+`rfcs/rfc7515.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7515.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1211,6 +1214,7 @@ against, so a modified copy is caught.
 | 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
 | 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 | 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
+| 7515 | JSON Web Signature (JWS) | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1280,6 +1284,9 @@ rely on §3.c.iii alone.
 Portions of the TLS 1.3 key schedule contract, spec and test are likewise
 derived from IETF RFC 8448; please reproduce this note if possible.
 
+Portions of the unpadded base64url contract, spec and test are likewise
+derived from IETF RFC 7515; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1331,6 +1338,9 @@ RFC 8018 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
 RFC 8448 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.7515.xml` is the same: the `<reference>` element for
+RFC 7515 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 
