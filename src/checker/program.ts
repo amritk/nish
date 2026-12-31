@@ -2271,14 +2271,7 @@ export class FormatUse {
   /** The types of the nodes in `arg`: the module's, or those of the instantiation it was checked in. */
   nodeTypes: i32[]
 
-  constructor(
-    arg: Node,
-    position: i32,
-    type: i32,
-    conversion: string,
-    callee: string,
-    nodeTypes: i32[]
-  ) {
+  constructor(arg: Node, position: i32, type: i32, conversion: string, callee: string, nodeTypes: i32[]) {
     this.arg = arg
     this.position = position
     this.type = type
