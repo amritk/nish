@@ -26,23 +26,39 @@ arm64 programs with clang 21 today already gets this.
 
 The spelling to use is `"branch-target-enforcement"="true"`: with it 18 and 21
 both give the four instructions. The bare `"branch-target-enforcement"` that
-clang 21 prints is refused by LLVM 18's verifier. A program linked with the
-attributes has not been run yet.
+clang 21 prints is refused by LLVM 18's verifier. `examples/hello.ts` built for
+arm64 Linux shows both halves: under 21 nish's own IR dies with SIGILL in
+`qemu-aarch64`, and the same IR with that attribute,
+`"sign-return-address"="non-leaf"` and `"sign-return-address-key"="a_key"` on
+its functions prints its line. With them it also runs under 18.
 
 ## The run
 
 | | |
 | --- | --- |
-| Lane and probe | [run 53027306998](https://github.com/amritk/nish/actions/runs/53027306998), at `a08e55c24bd29277f1b0aa1adf4c896b07b16844` |
+| Lane and probe | [run 53035229715](https://github.com/amritk/nish/actions/runs/53035229715), at `a27e883766f216c9f64e15af7a1daee0717cab7e` |
 | Based on `main` at | `118895ce6b51eab3ecd8b090f8d59e190bfb583a` |
-| x64 images | `ubuntu26 20261214.36.1` (three shards and the probe) and `20261220.41.1` (six shards) |
+| x64 images | `ubuntu26 20261220.41.1`, all nine shards and the probe |
 | arm64 image (probe only) | `ubuntu26-arm64 20261213.214.1` |
 | clang-21 | `1:21.1.8-6ubuntu1` on both, from Ubuntu's `resolute/universe` |
 | clang-18, for the probe's comparison | 18.1.8 (20ubuntu8), from the same archive |
-| Result | 147 checks fail, one of them only because the lane had no `llvm-readelf` |
+| Result | 149 checks fail, all of them because of LLVM 21; shard 5 is green |
 
 GitHub offers both `ubuntu-26.04` and `ubuntu-26.04-arm`. The nine shards ran on
 x64 only, so an arm64 host's own suite has not been run on LLVM 21.
+
+An earlier run,
+[53027306998](https://github.com/amritk/nish/actions/runs/53027306998) at
+`a08e55c24bd29277f1b0aa1adf4c896b07b16844`, separates LLVM 21 from the lane's
+own mistakes. It had no plain-named `llvm-size`, `llvm-profdata`,
+`llvm-dwarfdump` or `llvm-readelf`, and 147 checks failed. With the tools there:
+
+- One failure went away: the `hardening` check of a debug link. The lane caused
+  it, not LLVM 21.
+- Five skipped checks ran. The two on debug information, the profile-guided one
+  and the size of `runtime/page-libc.c` pass. The fifth, the threaded wasm32
+  runtime's sizes, fails for three units, which are in the table below.
+- The other 146 failures are the same in both runs.
 
 ## The failing checks
 
@@ -66,6 +82,7 @@ the check's name starts with.
 | `page-jolt` | 1 | code | The page's own `std::lock_guard` and `std::unique_lock` clash with the ones libc++ 21 declares | `examples/jolt-page/one-thread/mutex` |
 | `tls`, `quic`: the wipes survive `opt -O2` | 3 | pinned | 21 joins two paths that make the same calls, so a path is counted once ([below](#the-wipes)) | `tests/wipes/` |
 | `runtime*.c`: `.text*` at `-Oz` | 9 | pinned | Sizes ([below](#the-sizes)) | `tests/runtime-budgets.js`, `docs/wp7-runtime.md` |
+| `runtime-*.c` for wasm32 with threads: `CODE` at `-Oz` | 3 | pinned | Sizes ([below](#the-sizes)) | `tests/runtime-budgets.js`, `docs/wp7-runtime.md` |
 | `wasm-size` | 17 | pinned | Sizes and digests | `tests/runtime-budgets.js` |
 | `host-import` | 3 | pinned | The same digests | `tests/runtime-budgets.js` |
 | `gfx-demos` | 12 | pinned | The six demos build smaller | `demos/`, by `node examples/gfx/demos/build.mjs` |
@@ -107,7 +124,13 @@ field, so a count that added both arms falls. This is read from the IR of
 | `runtime-os.c` | 6144 | 6167 |
 | `runtime-bytes.c` | 5504 | 5512 |
 
-`runtime-chacha20.c` grows by 491 bytes; the other eight by 6 to 38.
+`runtime-chacha20.c` is 491 bytes over; the other eight by 6 to 38.
+
+| Unit, `CODE` for wasm32 with threads at `-Oz` | Budget | 21 |
+| --- | --: | --: |
+| `runtime-wasm.c` | 3464 | 3504 |
+| `runtime-parallel.c` | 1828 | 1869 |
+| `runtime-cross.c` | 1936 | 1969 |
 
 ### The instruction counts
 
@@ -126,7 +149,10 @@ folds away. 21 does not vectorise `cf_sum_loop_checked` either.
 
 ## What did not run
 
-This run had no `llvm-size`, `llvm-profdata`, `llvm-dwarfdump` or `llvm-readelf`, so five checks were skipped and one `hardening` check failed.
+81 checks were skipped, none for want of an LLVM tool. They need what the runner
+does not have: graphics libraries, a way to run an AArch64 binary directly,
+unprivileged user namespaces, macOS, `h2load`. A few belong to another job of
+`ci.yml` or to `--slow`. So the NEON and ARMv8 paths of `simd` have not run on 21.
 
 These files look a tool up as `-18` and then by its plain name, or the other way
 round. S2 replaces each: `scripts/check-hardening.mjs`, `tests/gfx.js`, and
