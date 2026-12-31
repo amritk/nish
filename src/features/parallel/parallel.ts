@@ -4332,7 +4332,7 @@ const collectSiblingSpawns = (
     const spawn = new SiblingSpawn(node, receiver, spawnDestination(program, node))
     // A task that takes no lock shares none, and one that reaches no atomic method no atomic.
     const locks = takesLock(facts, callee)
-    const atomics = reachesAtomic(facts, callee.name, new StringSet())
+    const atomics = reachesAtomic(facts, callee)
     const arg = taskArgTypeOf(callee)
     if (arg >= 0) {
       const args = node.children[1].children
@@ -5146,26 +5146,46 @@ const reachesWait = (
   return false
 }
 
-/** Whether the function `name` is an atomic method or calls one, directly or through any callee. */
-const reachesAtomic = (facts: FactsTable, name: string, seen: StringSet): boolean => {
+/** Every atomic method a call of the function `name` runs, by symbol: itself, or any it calls through any callee. */
+const reachedAtomics = (facts: FactsTable, name: string, seen: StringSet, out: StringSet): void => {
   if (!seen.add(name)) {
-    return false
+    return
   }
   const own = facts.get(name)
   if (own === null) {
-    return false
+    return
   }
   if (own.atomic) {
-    return true
+    out.add(name)
+    return
   }
   let c = 0
   while (c < own.callees.size()) {
-    if (reachesAtomic(facts, own.callees.at(c), seen)) {
-      return true
-    }
+    reachedAtomics(facts, own.callees.at(c), seen, out)
     c = c + 1
   }
-  return false
+}
+
+/** Whether a call of `fn` reads or updates an atomic, directly or through any callee. */
+const reachesAtomic = (facts: FactsTable, fn: FunctionSig): boolean => {
+  const methods = new StringSet()
+  reachedAtomics(facts, fn.name, new StringSet(), methods)
+  return methods.size() > 0
+}
+
+/** Whether `type` is an atomic array and every one of `methods`, some atomics' methods by symbol, is its own. */
+const isOnlyArrayOf = (program: CheckedProgram, table: TypeTable, type: i32, methods: StringSet): boolean => {
+  const info = classLayoutOf(program, table, type)
+  if (info === null || !isAtomicArrayType(program, table, type)) {
+    return false
+  }
+  let own: i32 = 0
+  for (const sig of info.methodSigs) {
+    if (methods.has(sig.name)) {
+      own = own + 1
+    }
+  }
+  return own === methods.size()
 }
 
 /** Whether a call of `fn` takes a lock, directly or through any callee. */
@@ -5706,7 +5726,10 @@ const regionLockMessageFor = (
  * R7 for atomics: the refusal of `node`, a call of `callee` in `state`'s
  * region, when it updates or reads an atomic a task of the scope can reach —
  * a method of an atomic of a type a task's argument reaches, or a call that
- * reaches any atomic method when a task reaches any atomic — or "".
+ * reaches any atomic method when a task reaches any atomic — or "". Such a
+ * call is told apart by the methods it reaches: when they are all one array
+ * class's, the refusal names that class and where the task holds one, and
+ * otherwise it says "an atomic" and the first the task reaches.
  */
 const regionAtomicMessageFor = (
   program: CheckedProgram,
@@ -5718,12 +5741,17 @@ const regionAtomicMessageFor = (
 ): string => {
   let want = -1
   let what = lockCallName(node, callee)
+  const methods = new StringSet()
   if (isAtomicMethod(callee)) {
     want = program.nodeTypes[unwrapParens(node.children[0].children[0]).id]
     what = `This \`${callee.decl.children[0].text}()\``
-  } else if (!reachesAtomic(facts, callee.name, new StringSet())) {
-    return ""
+  } else {
+    reachedAtomics(facts, callee.name, new StringSet(), methods)
+    if (methods.size() === 0) {
+      return ""
+    }
   }
+  let first = ""
   let k = 0
   while (k < state.taskArgs.length && k < state.taskArgRoots.length) {
     const reaches: SiblingReach[] = []
@@ -5739,13 +5767,16 @@ const regionAtomicMessageFor = (
     )
     k = k + 1
     for (const reach of reaches) {
-      if (want < 0 || reach.type === want) {
+      if (want < 0 ? isOnlyArrayOf(program, table, reach.type, methods) : reach.type === want) {
         const atomic = atomicNoun(program, table, reach.type)
         return regionAtomicMessage(state, what, atomic, reach.path, oneLine(program, node))
       }
+      if (want < 0 && first.length === 0) {
+        first = regionAtomicMessage(state, what, "an atomic", reach.path, oneLine(program, node))
+      }
     }
   }
-  return ""
+  return first
 }
 
 // ---- WP29 P3: channels of scalars ---------------------------------------------------------

@@ -1,0 +1,1 @@
+`touch` reaches an `AtomicI32Array` a task of `s` can reach through `arg.bins`, before the scope joins
