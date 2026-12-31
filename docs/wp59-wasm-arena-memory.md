@@ -273,13 +273,14 @@ the proposal, unless S3's numbers say no (§8).
 **The arrays `std/gfx` records a pass in are copied only where a call touches
 them (WP114 S7).** Every other storage is copied whole at every edge, as above,
 whatever its size. Four arrays of `nish/gfx/pass` have a **hull**, `[lo, hi)`:
-the bytes of one that this call has brought into memory 0. A function that names such an array
-touches it first, at its entry, and only the hull is synced, so a call pays
-nothing for the length of one that no function it runs names. A name in a branch
-the call does not take still counts: the touch is at the function's entry. The
-compiler writes the touches (`src/features/module-storage/mirror.ts`), and
-`nish_touch` widens a hull (`runtime/runtime-wasm.c`). `scripts/build.sh`
-compiles the code for hulls only into a page that has one.
+the bytes of one that this call has brought into memory 0. A function that names
+such an array touches it first, at its entry, and only the hull is synced, so a
+call pays nothing for the length of one that no function it runs names. A name
+in a branch the call does not take still counts: the touch is at the function's
+entry. The compiler writes the touches
+(`src/features/module-storage/mirror.ts`), and `nish_touch` widens a hull
+(`runtime/runtime-wasm.c`). `scripts/build.sh` compiles the code for hulls only
+into a page that has one.
 
 | Array | Bytes | Touched |
 | --- | --- | --- |

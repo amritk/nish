@@ -506,12 +506,12 @@ is refused: the pass's rewind keeps the arena's highest top". This holds for
 the exported memory and those two copies, not for the raw exports (WH-13,
 open).
 
-**A sync shows the page a storage's own bytes and no neighbour's.** The
-four arrays of `nish/gfx/pass` that have a hull are copied out by it: only the
-bytes the call touched (`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch` rounds a
-hull's edges outward to 4 KiB, and each of these arrays is a whole number of
-4 KiB, so a copy to memory 1 stays inside a region the page may read. Every other
-storage is copied whole.
+**A sync shows the page a storage's own bytes and no neighbour's.** The four
+arrays of `nish/gfx/pass` that have a hull are copied out by it: only the
+bytes the call touched (`docs/wp59-wasm-arena-memory.md` §4.1). `nish_touch`
+rounds a hull's edges outward to 4 KiB, and each of these arrays is a whole
+number of 4 KiB, so a copy to memory 1 stays inside a region the page may
+read. Every other storage is copied whole.
 Compiled code calls `nish_touch`, and the linked module does not export it. It
 is called with the whole storage at a function's entry, or, for the two arrays
 touched by element, with that element after its bounds check.
