@@ -45,6 +45,26 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function filter<ImportBinding, (imp) => ...>(xs: readonly ImportBinding[], pred: void): ImportBinding[] -> @nish.filter$$ImportBinding$fn.33.Compilation.dropUnusedCase$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ImportBinding[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ImportBinding (const)
+  callee +4:9 (imp) => ... -> @Compilation.dropUnusedCase$arrow0
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.33.Compilation.dropUnusedCase$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropUnusedCase$arrow1
 function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: EnumInfo.distinctValues$arrow0 nish_array_grow
@@ -4733,8 +4753,8 @@ function emitTypeScript(compilation: Compilation): EmittedProgram -> @emitTypeSc
 function emitModules(compilation: Compilation): EmittedProgram -> @emitModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via storageLayouts
-  calls: CheckContext.compatAllows Compilation.entry Compilation.isUnusedArrayModule DiagnosticSink.report DiagnosticSink.reportPortability Edit.constructor EmittedFile.constructor EmittedProgram.constructor StringMap.get StringSet.size Walk.constructor Walk.refuse applyModuleEdits commonDirectory dirname emitModule hasAsync holds importOffset importsWaitOutcome isBuiltinSpecifier isFailureModule isModule joinPath launcher narrowAliases nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq normalizePath outputPathOf relativeSpecifier resolvePath runtimeImport scriptMain stdImport storageFileText storageImport storageLayouts temporalImport usesTemporalGlobal
-  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0 Compilation.isUnusedArrayModule#0 storageLayouts#0
+  calls: CheckContext.compatAllows Compilation.entry Compilation.isMethodOnlyCaseModule Compilation.isUnusedArrayModule DiagnosticSink.report DiagnosticSink.reportPortability Edit.constructor EmittedFile.constructor EmittedProgram.constructor StringMap.get StringSet.size Walk.constructor Walk.refuse applyModuleEdits commonDirectory dirname emitModule hasAsync holds importOffset importsWaitOutcome isBuiltinSpecifier isFailureModule isModule joinPath launcher narrowAliases nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq normalizePath outputPathOf relativeSpecifier resolvePath runtimeImport scriptMain stdImport storageFileText storageImport storageLayouts temporalImport usesTemporalGlobal
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0 Compilation.isUnusedArrayModule#0 Compilation.isMethodOnlyCaseModule#0 storageLayouts#0
   stackSites=3 stackLocals=2
   local +0:9 result: EmittedProgram (const)
   callee +0:18 new EmittedProgram -> @EmittedProgram.constructor
@@ -4751,80 +4771,82 @@ function emitModules(compilation: Compilation): EmittedProgram -> @emitModules
   local +13:9 outputs: string[] (const)
   local +14:7 anyAsync: boolean (let)
   local +15:14 unit: ModuleUnit (const)
-  local +17:11 out: string (const)
-  callee +17:17 Compilation.isUnusedArrayModule -> @Compilation.isUnusedArrayModule
-  callee +17:62 outputPathOf -> @outputPathOf
-  callee +22:74 holds -> @holds
-  local +29:9 layouts: StorageLayout[] (const)
-  callee +29:19 storageLayouts -> @storageLayouts
-  local +30:7 k: i32 (let)
-  local +32:11 unit: ModuleUnit (const)
-  local +33:11 out: string (const)
-  local +40:11 program: CheckedProgram (const)
-  local +41:11 walk: Walk (const)
-  callee +41:18 new Walk -> @Walk.constructor
-  callee +44:26 isFailureModule -> @isFailureModule
-  callee +46:29 CheckContext.compatAllows -> @CheckContext.compatAllows
-  local +47:9 slot: i32 (let)
-  local +49:13 s: StorageLayout (const)
-  callee +57:28 storageImport -> @storageImport
-  callee +62:22 hasAsync -> @hasAsync
-  local +65:16 stmt: Node (const)
-  callee +70:9 Walk.refuse -> @Walk.refuse
-  callee +74:9 Walk.refuse -> @Walk.refuse
-  callee +79:44 importsWaitOutcome -> @importsWaitOutcome
-  callee +80:9 Walk.refuse -> @Walk.refuse
-  callee +85:11 holds -> @holds
-  callee +95:11 isBuiltinSpecifier -> @isBuiltinSpecifier
-  local +100:13 target: i32 (const)
-  callee +100:22 StringMap.get -> @StringMap.get
-  local +101:13 dest: string (const)
-  local +102:13 hostPath: string (const)
-  local +109:15 at: string (const)
-  callee +112:11 relativeSpecifier -> @relativeSpecifier
-  callee +113:13 resolvePath -> @resolvePath
-  callee +113:29 joinPath -> @joinPath
-  callee +114:13 resolvePath -> @resolvePath
-  callee +119:31 relativeSpecifier -> @relativeSpecifier
-  local +122:9 edits: Edit[] (let)
-  callee +123:5 emitModule -> @emitModule
-  local +128:9 r: i32 (let)
-  local +130:13 node: Node (const)
-  callee +131:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +142:13 node: Node (const)
-  callee +143:7 DiagnosticSink.reportPortability -> @DiagnosticSink.reportPortability
-  local +148:11 scriptFile: boolean (const)
-  callee +149:7 StringSet.size -> @StringSet.size
-  callee +150:7 StringSet.size -> @StringSet.size
+  local +18:11 unused: boolean (const)
+  callee +18:20 Compilation.isUnusedArrayModule -> @Compilation.isUnusedArrayModule
+  callee +18:61 Compilation.isMethodOnlyCaseModule -> @Compilation.isMethodOnlyCaseModule
+  local +19:11 out: string (const)
+  callee +19:31 outputPathOf -> @outputPathOf
+  callee +24:74 holds -> @holds
+  local +31:9 layouts: StorageLayout[] (const)
+  callee +31:19 storageLayouts -> @storageLayouts
+  local +32:7 k: i32 (let)
+  local +34:11 unit: ModuleUnit (const)
+  local +35:11 out: string (const)
+  local +42:11 program: CheckedProgram (const)
+  local +43:11 walk: Walk (const)
+  callee +43:18 new Walk -> @Walk.constructor
+  callee +46:26 isFailureModule -> @isFailureModule
+  callee +48:29 CheckContext.compatAllows -> @CheckContext.compatAllows
+  local +49:9 slot: i32 (let)
+  local +51:13 s: StorageLayout (const)
+  callee +59:28 storageImport -> @storageImport
+  callee +64:22 hasAsync -> @hasAsync
+  local +67:16 stmt: Node (const)
+  callee +72:9 Walk.refuse -> @Walk.refuse
+  callee +76:9 Walk.refuse -> @Walk.refuse
+  callee +81:44 importsWaitOutcome -> @importsWaitOutcome
+  callee +82:9 Walk.refuse -> @Walk.refuse
+  callee +87:11 holds -> @holds
+  callee +97:11 isBuiltinSpecifier -> @isBuiltinSpecifier
+  local +102:13 target: i32 (const)
+  callee +102:22 StringMap.get -> @StringMap.get
+  local +103:13 dest: string (const)
+  local +104:13 hostPath: string (const)
+  local +111:15 at: string (const)
+  callee +114:11 relativeSpecifier -> @relativeSpecifier
+  callee +115:13 resolvePath -> @resolvePath
+  callee +115:29 joinPath -> @joinPath
+  callee +116:13 resolvePath -> @resolvePath
+  callee +121:31 relativeSpecifier -> @relativeSpecifier
+  local +124:9 edits: Edit[] (let)
+  callee +125:5 emitModule -> @emitModule
+  local +130:9 r: i32 (let)
+  local +132:13 node: Node (const)
+  callee +133:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +144:13 node: Node (const)
+  callee +145:7 DiagnosticSink.reportPortability -> @DiagnosticSink.reportPortability
+  local +150:11 scriptFile: boolean (const)
   callee +151:7 StringSet.size -> @StringSet.size
   callee +152:7 StringSet.size -> @StringSet.size
-  callee +153:8 usesTemporalGlobal -> @usesTemporalGlobal
-  callee +154:8 isModule -> @isModule
-  local +155:11 header: string (const)
-  callee +156:7 runtimeImport -> @runtimeImport
-  callee +157:7 runtimeImport -> @runtimeImport
-  callee +158:7 stdImport -> @stdImport
-  callee +159:7 stdImport -> @stdImport
-  callee +160:7 temporalImport -> @temporalImport
-  callee +162:7 narrowAliases -> @narrowAliases
-  callee +163:28 StringSet.size -> @StringSet.size
-  local +166:13 at: i32 (const)
-  callee +166:18 importOffset -> @importOffset
-  local +169:13 ordered: Edit[] (const)
-  local +170:11 placed: boolean (let)
-  local +171:18 edit: Edit (const)
-  callee +173:24 new Edit -> @Edit.constructor
-  callee +179:22 new Edit -> @Edit.constructor
-  local +183:11 text: string (const)
-  callee +183:18 applyModuleEdits -> @applyModuleEdits
-  callee +188:23 new EmittedFile -> @EmittedFile.constructor
-  local +194:7 entryOut: string (let)
-  local +195:7 script: boolean (let)
-  callee +200:16 scriptMain -> @scriptMain
-  callee +204:21 new EmittedFile -> @EmittedFile.constructor
-  callee +204:49 launcher -> @launcher
-  callee +206:23 new EmittedFile -> @EmittedFile.constructor
-  callee +206:53 storageFileText -> @storageFileText
+  callee +153:7 StringSet.size -> @StringSet.size
+  callee +154:7 StringSet.size -> @StringSet.size
+  callee +155:8 usesTemporalGlobal -> @usesTemporalGlobal
+  callee +156:8 isModule -> @isModule
+  local +157:11 header: string (const)
+  callee +158:7 runtimeImport -> @runtimeImport
+  callee +159:7 runtimeImport -> @runtimeImport
+  callee +160:7 stdImport -> @stdImport
+  callee +161:7 stdImport -> @stdImport
+  callee +162:7 temporalImport -> @temporalImport
+  callee +164:7 narrowAliases -> @narrowAliases
+  callee +165:28 StringSet.size -> @StringSet.size
+  local +168:13 at: i32 (const)
+  callee +168:18 importOffset -> @importOffset
+  local +171:13 ordered: Edit[] (const)
+  local +172:11 placed: boolean (let)
+  local +173:18 edit: Edit (const)
+  callee +175:24 new Edit -> @Edit.constructor
+  callee +181:22 new Edit -> @Edit.constructor
+  local +185:11 text: string (const)
+  callee +185:18 applyModuleEdits -> @applyModuleEdits
+  callee +190:23 new EmittedFile -> @EmittedFile.constructor
+  local +196:7 entryOut: string (let)
+  local +197:7 script: boolean (let)
+  callee +202:16 scriptMain -> @scriptMain
+  callee +206:21 new EmittedFile -> @EmittedFile.constructor
+  callee +206:49 launcher -> @launcher
+  callee +208:23 new EmittedFile -> @EmittedFile.constructor
+  callee +208:53 storageFileText -> @storageFileText
 function (list) => ...(list: Node): boolean -> @importsWaitOutcome$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$$Node$fn.16.namesWaitOutcome

@@ -29186,6 +29186,26 @@ entry:
 }
 ```
 
+### `toUpperCase` and `toLowerCase`
+
+A call of the function of that name in `nish/case`, which the compiler links
+into a program that calls either method. The answer is the receiver itself when
+no character changes, and that path allocates nothing:
+
+```ts
+export const loud = (s: string): string => s.toUpperCase()
+```
+
+```llvm
+declare noundef nonnull align 8 i8* @nish.toUpperCase(i8* noundef nonnull noalias readonly align 8) #0
+
+define noundef nonnull align 8 i8* @loud(i8* noundef nonnull noalias readonly align 8 %s) #0 {
+entry:
+  %0 = call i8* @nish.toUpperCase(i8* %s)
+  ret i8* %0
+}
+```
+
 ### `sort` with a comparator
 
 `xs.sort(cmp)` is written in Nish: the checker rewrites

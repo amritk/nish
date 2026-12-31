@@ -6028,7 +6028,7 @@ interface Process
 | --- | --- |
 | `readonly arch: string` | The architecture: `"x64"`, `"arm64"`, or `"unknown"`. Like `platform`, it names the target of the build, cannot be assigned to and is not callable. Capability: none. |
 | `readonly argv: string[]` | The command line; `argv[0]` is the program path, as in C — one index earlier than Node's, which puts `node` first. Each argument is the bytes the operating system passed, as a UTF-8 string. Read-only: an assignment to it or an element, `op=`, `++`, `--` and `push` are refused. It is an ordinary `string[]` (`length`, `a[i]`, `for...of`, passing it on) built once before the program runs and living outside the arena, and it needs a `main` entry point: a program without one, such as a wasm or N-API library, refuses every use with `` `process.argv` requires a `main` entry point ``. Under the `wasi` profile the WASI host supplies the arguments. Capability: none. |
-| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
+| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
 | `exit(code: i32): never` | Ends the program with `code`, through libc's `exit(code)`, which flushes stdio; the arena is abandoned to the operating system. Statement position, and a terminator: `never` is how TypeScript spells that, so a function ending in `process.exit(c)` satisfies its return type in `tsc` as it does in `nish`, and code after it is `Unreachable code after process.exit`. A numeric literal `code` is an `i32` in either number mode. In a parallel body it is refused, as output is. Capability: exit. |
 
 ### ReadonlyArray
@@ -6141,7 +6141,7 @@ are not a valid string. Under Node a string is UTF-16, so an offset, a
 length or a code unit of text that is not ASCII differs there (NL8001
 warns wherever such a number meets a fact not counted in bytes). An unknown
 method is refused with the supported list: "Unknown method `codePointAt` on
-string"; there is no `charAt`, `toUpperCase` or `toString`.
+string"; there is no `charAt`, `split` or `toString`.
 
 ```ts
 interface String
@@ -6157,6 +6157,8 @@ interface String
 | `slice(start?: number, end?: number): string` | The same bytes, without the clamp: anything outside `0 <= start <= end <= s.length` panics with `slice out of range: [start, end) of length len` and exits 1, where JavaScript counts a negative offset from the end and answers `""` for a reversed pair. An in-range non-negative pair gives exactly what JavaScript's `String.prototype.slice` gives. A bound that is a negative literal, or that no proof places inside `[0, length]`, is reported by NL8002. Capability: none. |
 | `startsWith(searchString: string, position?: number): boolean` | Whether `searchString`'s bytes are a prefix. One argument. Capability: none. |
 | `substring(start: number, end?: number): string` | The bytes of `[start, end)`. Both ends are clamped into `[0, s.length]` and then swapped into order, as in JavaScript, so `s.substring(5, 0)` is `s.substring(0, 5)` and a negative offset is `0`. In a loop, a bound the compiler cannot place in `[0, s.length]` keeps the clamp and is reported by a performance warning; a test that reaches the call (`if (a >= 0 && a <= s.length)`) removes it, and `slice` has no clamp at all. Capability: none. |
+| `toLowerCase(): string` | The string with every character made lower case by Unicode 17.0.0's default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
+| `toUpperCase(): string` | The string with every character made upper case by Unicode 17.0.0's default mapping, so `"ß"` is `"SS"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
 
 ### StringConstructor
 

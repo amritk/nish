@@ -77,6 +77,8 @@
  *
  * On any other platform, and on WASI, a set is unavailable: Darwin's stub
  * answers -38 (Linux's ENOSYS) from every call, and a WASI build is empty.
+ * Android takes the stubs too, although its kernel is Linux: the seccomp
+ * filter every app runs under kills a process that calls `io_uring_setup`.
  */
 #if defined(__wasi__) || defined(__wasm__)
 /* ISO C wants at least one declaration in a translation unit. */
@@ -198,7 +200,7 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 void nish_uring_destroy(struct nish_uring_set *s);
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/epoll.h>
@@ -2732,7 +2734,7 @@ void nish_uring_destroy(struct nish_uring_set *s) {
   free(s);
 }
 
-#else /* not Linux: no io_uring, so a set is never available */
+#else /* not Linux, or Android: no io_uring, so a set is never available */
 
 int32_t nish_uring_probe(void) { return -38; }
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds) {
@@ -2847,5 +2849,13 @@ int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, i
 }
 void nish_uring_drain_efd(struct nish_uring_set *s) { (void)s; }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }
+#if defined(__ANDROID__)
+/* runtime-net.c calls this one in its Linux half only, which Android compiles. */
+int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd) {
+  (void)s;
+  (void)fd;
+  return -38;
+}
+#endif
 #endif
 #endif

@@ -1,0 +1,80 @@
+PASS  it shows the items from the first
+PASS  with a row for each of five, two more, and three on each side
+PASS  item i is on row i
+PASS  the end is where the last item is at the bottom
+PASS  a wheel inside a row shows one that is cut at each end
+PASS  and lays nothing out
+PASS  the rows moved up
+PASS  at 100 the items are 5 to 9
+PASS  the rows that went out took the next items
+PASS  and only they were laid out
+PASS  an arrow key goes two rows
+PASS  and lays out two
+PASS  a page goes less than a view
+PASS  and lays out what it has to
+PASS  End goes to the last item
+PASS  which has the rows in the same order
+PASS  and Home to the first
+PASS  no row was built since
+PASS  a wheel goes from end to end of a million items
+PASS  and back
+PASS  which took nothing from the arena
+PASS  there are the 13 rows there were
+PASS  and no other node of the graph
+PASS  scrollToIndex puts the item at the top
+PASS  or as near as the end lets it
+PASS  one before the first is the first
+PASS  and one after the last is the last
+PASS  NaN is the start
+PASS  something huge the end
+PASS  and below 0 the start
+PASS  which the signal says as well
+PASS  fewer items while it is at the end leave it at the new end
+PASS  and so does the signal
+PASS  fewer than fit show all of them
+PASS  and the other rows show none
+PASS  which is not drawn
+PASS  so there is nothing to scroll
+PASS  no items show none
+PASS  and there is none to go to
+PASS  fewer than none are none
+PASS  the most there can be start at the first
+PASS  and end where the rows still have a number
+PASS  an empty list builds no row
+PASS  until there is an item
+PASS  a view with no height shows nothing
+PASS  and still nothing after a jump
+PASS  but remembers it
+PASS  a higher view makes more rows
+PASS  and keeps them when it is lower again
+PASS  a row height of 0 is 1
+PASS  and so is one below it
+PASS  no view has more than 4096 rows
+PASS  a click is one on the item
+PASS  whose row has the focus
+PASS  it keeps it while it is a little out of view
+PASS  and the view has it once the row has another item
+PASS  so the keys still scroll
+PASS  to come back gives it to no row
+PASS  a press whose row went to another item is no click
+PASS  a tap is a click
+PASS  a finger that drags from a row scrolls
+PASS  and clicks nothing
+PASS  Tab goes to the view first
+PASS  then to every item in turn, and each is in view
+PASS  which scrolled no further than it had to
+PASS  and back
+PASS  up to where it came
+PASS  a finger leaves the list on its way
+PASS  scrollToIndex ends that
+PASS  and the item is at the top
+PASS  so does a write to the signal
+PASS  which is where the list is
+PASS  a press is on item 19
+PASS  a larger view makes rows
+PASS  and leaves the ones in view on their items
+PASS  with the focus
+PASS  and the press
+PASS  one graph leaves the list of another alone
+PASS  both ways
+ui_scroll_list: 79 passed, 0 failed, 0 skipped

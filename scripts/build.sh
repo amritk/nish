@@ -199,6 +199,13 @@
 # --pgo-*, and --cpu x86-64-v3 only for x86_64. `nish --link --target` passes
 # it with the sysroot from NISH_SYSROOT (docs/guide/using-nish/cross-compiling.md).
 #
+# For Android (WP120 S1), `--target aarch64-linux-android` (phones) or
+# x86_64-linux-android (the emulator) takes the NDK's directory as --sysroot:
+# the NDK holds its own clang, lld, headers and static libc, so CC and an
+# ld.lld on PATH are not read. The binary is static, for Android 10 (API 29,
+# `android_api` below) and later. `nish --link --target` passes the NDK of
+# ANDROID_NDK_HOME, or the one scripts/fetch-android.sh fetched.
+#
 # From a macOS host (WP78 S2), `--target x86_64-apple-darwin` or
 # aarch64-apple-darwin builds for that macOS architecture. One SDK holds both,
 # so every compile and the ld64 link take --target=<triple> and -isysroot with
@@ -341,6 +348,8 @@ lib=""                                 # --lib static|shared: a library for a C 
 lib_exports=""                         # --lib-exports <file>: the library's exports, one symbol a line
 windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
 darwin=0                               # 1 for --target <arch>-apple-darwin (WP78 S2)
+android=0                              # 1 for --target <arch>-linux-android (WP120 S1)
+android_api=29                         # the oldest Android a binary runs on: 29 is Android 10
 cross_flags=()                         # what --target adds to every compile and the link
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -496,8 +505,9 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   case "$cross_target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
     x86_64-w64-windows-gnu) windows=1 ;;
+    aarch64-linux-android|x86_64-linux-android) android=1 ;;
     x86_64-apple-darwin|aarch64-apple-darwin) darwin=1; cross_host=Darwin; cross_host_name=macOS ;;
-    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-w64-windows-gnu, x86_64-apple-darwin or aarch64-apple-darwin, not '$cross_target'" >&2; exit 2 ;;
+    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, aarch64-linux-android, x86_64-linux-android, x86_64-w64-windows-gnu, x86_64-apple-darwin or aarch64-apple-darwin, not '$cross_target'" >&2; exit 2 ;;
   esac
   [ "$(uname -s)" = "$cross_host" ] || { echo "error: --target $cross_target links on a $cross_host_name host, not $(uname -s)" >&2; exit 2; }
   case "$profile" in
@@ -522,6 +532,15 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     darwin_sdk="$(xcrun --show-sdk-path 2>/dev/null)" || darwin_sdk=""
     [ -d "$darwin_sdk" ] || { echo "error: --target $cross_target needs the macOS SDK, and xcrun --show-sdk-path names none; run xcode-select --install" >&2; exit 2; }
     cross_flags=("--target=$cross_target" -isysroot "$darwin_sdk")
+  elif [ "$android" = 1 ]; then
+    # Android (WP120 S1): the NDK's clang finds its own sysroot and its own lld
+    # from where it stands, so the triple with the API level is all it is told.
+    [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, the Android NDK's directory" >&2; exit 2; }
+    [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+    cross_sysroot="$(cd "$cross_sysroot" && pwd)"
+    CC="$cross_sysroot/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+    [ -x "$CC" ] || { echo "error: --sysroot: $cross_sysroot is not an Android NDK: $CC is not there" >&2; exit 2; }
+    cross_flags=("--target=$cross_target$android_api")
   else
     [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
     [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
@@ -709,6 +728,7 @@ if [ -n "$lib" ]; then
     *) echo "error: --lib takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
   [ "$windows" = 0 ] || { echo "error: --lib does not take --target $cross_target: a Windows library is not supported" >&2; exit 2; }
+  [ "$android" = 0 ] || { echo "error: --lib does not take --target $cross_target: an Android library is not supported" >&2; exit 2; }
   [ ${#pgo[@]} -eq 0 ] || { echo "error: --lib does not take --pgo-*" >&2; exit 2; }
   [ -z "$objects_to$objects_from$modules_at$sqlite_to$sqlite_from" ] || { echo "error: --lib compiles its own objects, without --runtime-objects, --runtime-from, --module-objects, --sqlite-objects or --sqlite-from" >&2; exit 2; }
   # The nish_* names a library exports are read from the nish.h beside it.
@@ -750,6 +770,13 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Winsock branch (S4).
 if [ "$windows" = 1 ]; then
   halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
+fi
+# Android leaves out the sandbox and shared-memory halves: the compiler refuses
+# --sandbox and nish/sync/shm there, so no module calls into either.
+# One rule with `runtimeEntryUnits` in src/driver/run-cache.ts; change both.
+if [ "$android" = 1 ]; then
+  halves="${halves/ runtime-sandbox.c/}"
+  halves="${halves/ runtime-shm.c/}"
 fi
 for i in ${inputs[@]+"${inputs[@]}"}; do
   case "$i" in
@@ -858,6 +885,7 @@ gfx_dir=""
 gfx_prefix=""
 if [ "$gfx_wanted" = 1 ]; then
   [ -z "$lib" ] || { echo "error: the module calls runtime/gfx/, which --lib cannot put in a library" >&2; exit 2; }
+  [ "$android" = 0 ] || { echo "error: the module calls runtime/gfx/, which --target $cross_target cannot link yet: a program with a window is not supported on Android" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
     *) echo "error: the module calls runtime/gfx/, which the $profile profile cannot link: SDL3 and wgpu-native are native libraries; use the debug, speed or size profile" >&2
@@ -956,7 +984,8 @@ case "$(uname -s)" in
     # shellcheck disable=SC2054
     common+=(-Wl,--build-id=sha1)
     # GNU ld needs the gold plugin for LTO; prefer lld when clang can find it.
-    if command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
+    # The NDK's clang finds the ld.lld beside it.
+    if [ "$android" = 1 ] || command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
 esac
 # --target: every compile and the link are the other triple's, against its
 # sysroot; ld.lld was required above, so the link is lld's. A macOS triple's
@@ -985,6 +1014,10 @@ if [ "$windows" = 1 ]; then
   common=("${kept[@]}" -static)
   syslibs=(-lws2_32 -lcrypt32 -liphlpapi -lbcrypt -ladvapi32 -lm)
 fi
+
+# Android links static: the binary then names no loader, so it runs from
+# `adb shell` and under qemu-aarch64 alike. An app's library is WP120 S2's.
+if [ "$android" = 1 ]; then common+=(-static); fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
 # so the line table nish emitted survives into the binary.
@@ -1041,6 +1074,11 @@ if [ "$cpu" = x86-64-v3 ]; then common+=(-march=x86-64-v3); fi
 # distribution clang may already define it at another level.
 case "${cross_target:-$("$CC" -dumpmachine 2>/dev/null)}" in
   x86_64*|amd64*) common+=(-fcf-protection=full); landing=1 ;;
+  # The NDK's clang 21 writes a landing pad only in a function that carries the
+  # attribute, and not for the module flag Nish's IR has. A binary marked BTI
+  # with a function that lacks one stops at its first indirect call, so on
+  # Android the C units sign returns only, and the linker leaves the mark off.
+  aarch64-linux-android) common+=(-mbranch-protection=pac-ret); landing=1 ;;
   aarch64*|arm64*) common+=(-mbranch-protection=standard); landing=1 ;;
   *) landing=0 ;;
 esac
@@ -1608,6 +1646,9 @@ if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_di
   fi
   if [ ${#link_rpaths[@]} -gt 0 ] && [ "$windows" = 1 ]; then
     echo "error: --link-rpath: a Windows binary has no run path" >&2; exit 2
+  fi
+  if [ ${#link_rpaths[@]} -gt 0 ] && [ "$android" = 1 ]; then
+    echo "error: --link-rpath: a static Android binary has no run path" >&2; exit 2
   fi
   source_compile=("${compile[@]}")
   if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi

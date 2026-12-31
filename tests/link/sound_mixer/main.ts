@@ -23,6 +23,7 @@ import {
   SoundWorld,
 } from "nish/sound/mixer"
 import { Ears } from "nish/sound/ears"
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
 import { Suite } from "nish/testing"
 import { badSamples, clickSize, gainDbAt, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
 
@@ -208,14 +209,32 @@ const band = (xs: readonly f32[], low: f64, high: f64): f64 => {
   return (10.0 * Math.log(power / 8.0)) / Math.log(10.0)
 }
 
-/** The most that two places differ in any third of an octave from 4 to 12 kHz. */
-const colour = (a: Take, b: Take): f64 => {
+/** The most that the right ear's takes of two places differ in any third of an octave from 4 to 12 kHz. */
+const colour = (a: readonly f32[], b: readonly f32[]): f64 => {
   let most: f64 = 0.0
   for (let hz: f64 = 4000.0; hz < 9600.0; hz = hz * 1.2599) {
     const top = hz * 1.2599
-    most = Math.max(most, Math.abs(band(a.right, hz, top) - band(b.right, hz, top)))
+    most = Math.max(most, Math.abs(band(a, hz, top) - band(b, hz, top)))
   }
   return most
+}
+
+/** How the right ear tells ahead, behind, above and below from each other. `name` goes before each check's own. */
+const places = (
+  t: Suite,
+  name: string,
+  ahead: readonly f32[],
+  behind: readonly f32[],
+  above: readonly f32[],
+  below: readonly f32[],
+): void => {
+  t.ok(`${name}ahead and behind differ by 3 dB somewhere`, colour(ahead, behind) >= 3.0)
+  t.ok(`${name}a sound behind is duller`, band(ahead, 8000.0, 16000.0) - band(behind, 8000.0, 16000.0) >= 4.0)
+  t.ok(`${name}ahead and above do`, colour(ahead, above) >= 3.0)
+  t.ok(`${name}ahead and below do`, colour(ahead, below) >= 3.0)
+  t.ok(`${name}above and below do`, colour(above, below) >= 3.0)
+  t.ok(`${name}behind and above do`, colour(behind, above) >= 3.0)
+  t.ok(`${name}behind and below do`, colour(behind, below) >= 3.0)
 }
 
 const ears = (t: Suite): void => {
@@ -233,13 +252,175 @@ const ears = (t: Suite): void => {
   const above = clickAt(0.0, 1.0, 0.0)
   const below = clickAt(0.0, -1.0, 0.0)
   t.ok("a sound ahead is the same in both ears", apart(ahead.left, ahead.right) === 0.0)
-  t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead, behind) >= 3.0)
-  t.ok("a sound behind is duller", band(ahead.right, 8000.0, 16000.0) - band(behind.right, 8000.0, 16000.0) >= 4.0)
-  t.ok("ahead and above do", colour(ahead, above) >= 3.0)
-  t.ok("ahead and below do", colour(ahead, below) >= 3.0)
-  t.ok("above and below do", colour(above, below) >= 3.0)
-  t.ok("behind and above do", colour(behind, above) >= 3.0)
-  t.ok("behind and below do", colour(behind, below) >= 3.0)
+  places(t, "", ahead.right, behind.right, above.right, below.right)
+}
+
+/** Where six directions are in an ear table: 24 to a ring, from straight below. */
+const BELOW: i32 = 0
+const AHEAD: i32 = 96
+const RIGHT: i32 = 102
+const BEHIND: i32 = 108
+const LEFT: i32 = 114
+const ABOVE: i32 = 192
+
+/** The place in a table of tap `i` of direction `at`. */
+const tapOf = (at: i32, i: i32): i32 => toI32(toF64(at) * 24.0 + toF64(i))
+
+/** What the right ear hears of a click from direction `at` of a table of filters. */
+const heardOf = (taps: readonly f32[], at: i32): f32[] => {
+  const heard = quiet(256)
+  for (let i: i32 = 0; i < 24; i++) {
+    set(heard, plus(16, i), sample(taps, tapOf(at, 23 - i)))
+  }
+  return heard
+}
+
+/**
+ * The checks of `ears`, asked of a table of 216 filters and delays with no mixer
+ * round it. Both tables are held to the same numbers.
+ */
+const table = (t: Suite, name: string, taps: readonly f32[], delays: readonly f32[]): void => {
+  const near = heardOf(taps, RIGHT)
+  const far = heardOf(taps, LEFT)
+  const late = (1000.0 * (sample(delays, LEFT) - sample(delays, RIGHT))) / toF64(SOUND_RATE)
+  t.ok(`${name}: the near ear is 0.6 to 0.75 ms sooner`, late >= 0.6 && late <= 0.75)
+  t.ok(`${name}: and at least 8 dB louder above 4 kHz`, band(near, 4000.0, 16000.0) - band(far, 4000.0, 16000.0) >= 8.0)
+  const ahead = heardOf(taps, AHEAD)
+  const behind = heardOf(taps, BEHIND)
+  const above = heardOf(taps, ABOVE)
+  const below = heardOf(taps, BELOW)
+  places(t, `${name}: `, ahead, behind, above, below)
+  // The checks above only compare. These hold which way up the table is, and the order and the unit of a row.
+  t.ok(`${name}: below is duller than above`, band(above, 4000.0, 8000.0) - band(below, 4000.0, 8000.0) >= 3.0)
+  let unused: f64 = 0.0
+  let least: f64 = 1.0
+  let off: f64 = 0.0
+  for (const at of [BELOW, AHEAD, RIGHT, BEHIND, LEFT, ABOVE]) {
+    let all: f64 = 0.0
+    let soon: f64 = 0.0
+    let sum: f64 = 0.0
+    for (let i: i32 = 0; i < 24; i++) {
+      const v = sample(taps, tapOf(at, i))
+      unused += i < 4 ? Math.abs(v) : 0.0
+      all += v * v
+      soon += i < 16 ? 0.0 : v * v
+      sum += v
+    }
+    // A filter plays the last tap of a row first.
+    least = Math.min(least, soon / all)
+    off = Math.max(off, Math.abs(sum - 1.0))
+  }
+  t.ok(`${name}: a row is latest first, and its first four taps are zero`, unused === 0.0 && least >= 0.5)
+  t.ok(`${name}: a row adds up to one`, off < 0.0001)
+}
+
+/** Copy what `ears` answers for one direction into its place in a table. */
+const ask = (ears: Ears, x: f64, y: f64, z: f64, at: i32, taps: f32[], delays: f32[]): void => {
+  const row = quiet(24)
+  set(delays, at, toF64(ears.look(x, y, z, row)))
+  for (let i: i32 = 0; i < 24; i++) {
+    set(taps, tapOf(at, i), sample(row, i))
+  }
+}
+
+/** Fill the six directions of a table with what `ears` answers. */
+const askAll = (ears: Ears, taps: f32[], delays: f32[]): void => {
+  ask(ears, 1.0, 0.0, 0.0, RIGHT, taps, delays)
+  ask(ears, -1.0, 0.0, 0.0, LEFT, taps, delays)
+  ask(ears, 0.0, 0.0, -1.0, AHEAD, taps, delays)
+  ask(ears, 0.0, 0.0, 1.0, BEHIND, taps, delays)
+  ask(ears, 0.0, 1.0, 0.0, ABOVE, taps, delays)
+  ask(ears, 0.0, -1.0, 0.0, BELOW, taps, delays)
+}
+
+const tables = (t: Suite): void => {
+  const taps = quiet(5184)
+  const delays = quiet(216)
+  askAll(new Ears(), taps, delays)
+  table(t, "computed ears", taps, delays)
+  table(t, "measured ears", measuredTaps(), measuredDelays())
+}
+
+/** The six directions of a table, from straight below: 24 taps and a delay each. */
+const rowsOf = (taps: readonly f32[], delays: readonly f32[]): f32[] => {
+  const all: f32[] = []
+  for (const at of [BELOW, AHEAD, RIGHT, BEHIND, LEFT, ABOVE]) {
+    for (let i: i32 = 0; i < 24; i++) {
+      all.push(toF32(sample(taps, tapOf(at, i))))
+    }
+    all.push(toF32(sample(delays, at)))
+  }
+  return all
+}
+
+/** The same six as `ears` answers them. */
+const answers = (ears: Ears): f32[] => {
+  const taps = quiet(5184)
+  const delays = quiet(216)
+  askAll(ears, taps, delays)
+  return rowsOf(taps, delays)
+}
+
+/** What a world gives the ears of a sound behind them on the right. */
+const heardIn = (world: SoundWorld): Take => {
+  const take = new Take(4096)
+  world.setLead(0.0)
+  world.playAt(world.add(marked(3000)), 0.8, 0.3, 0.6, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  return take
+}
+
+/** The loudest difference between two worlds, in either ear. */
+const differ = (a: Take, b: Take): f64 => Math.max(apart(a.left, b.left), apart(a.right, b.right))
+
+/** `n` samples of `level`. */
+const flat = (n: i32, level: f64): f32[] => {
+  const xs = quiet(n)
+  xs.fill(toF32(level))
+  return xs
+}
+
+const chosen = (t: Suite): void => {
+  const taps = measuredTaps()
+  const delays = measuredDelays()
+  const measured = new Ears(taps, delays)
+  t.ok("ears that are given a table answer with it", measured.given && apart(answers(measured), rowsOf(taps, delays)) === 0.0)
+  taps.fill(1.0)
+  delays.fill(9.0)
+  t.ok("and keep a copy of it", apart(answers(measured), rowsOf(measuredTaps(), measuredDelays())) === 0.0)
+
+  const usual = heardIn(new SoundWorld(200000))
+  t.ok("a world with no ears given has the computed ones", differ(usual, heardIn(new SoundWorld(200000, new Ears()))) === 0.0)
+  t.ok("a world hears with the ears it is given", differ(usual, heardIn(new SoundWorld(200000, measured))) > 0.05)
+
+  const computed = answers(new Ears())
+  const refused = (name: string, ears: Ears): void => {
+    t.ok(`${name} is refused, and the ears are computed`, !ears.given && apart(answers(ears), computed) === 0.0)
+  }
+  refused("no table", new Ears())
+  refused("a table with no delays", new Ears(measuredTaps()))
+  refused("one with no filters", new Ears(null, measuredDelays()))
+  refused("one a tap short", new Ears(quiet(5183), measuredDelays()))
+  refused("one a tap long", new Ears(quiet(5185), measuredDelays()))
+  refused("one a delay short", new Ears(measuredTaps(), quiet(215)))
+  refused("one a delay long", new Ears(measuredTaps(), quiet(217)))
+  refused("an empty one", new Ears([], []))
+
+  // The first four taps of a row are room to slide it, so they are never taken.
+  const full = answers(new Ears(flat(5184, 0.5), flat(216, 3.0)))
+  t.ok("the first four taps of a row are taken as zero", sample(full, 3) === 0.0 && sample(full, 4) === 0.5)
+
+  const bad: f64[] = [NAN, INFINITE, -INFINITE, 1.0e30, -1.0e30, 9.0]
+  for (const level of bad) {
+    const got = answers(new Ears(flat(5184, level), flat(216, 3.0)))
+    t.ok(`a tap of ${level} is zero`, sample(got, 10) === 0.0 && sample(got, 24) === 3.0)
+  }
+  const held = (level: f64): f64 => sample(answers(new Ears(measuredTaps(), flat(216, level))), 24)
+  t.ok("a delay that is not a number is none", held(NAN) === 0.0)
+  t.ok("and so is one below zero", held(-5.0) === 0.0 && held(-INFINITE) === 0.0)
+  t.ok("one that is too long is 31.5", held(32.0) === 31.5 && held(1.0e30) === 31.5 && held(INFINITE) === 31.5)
+  const wild = heardIn(new SoundWorld(200000, new Ears(flat(5184, 8.0), flat(216, 1.0e30))))
+  t.ok("a world with such ears makes no bad sample", badSamples(wild.left) === 0 && badSamples(wild.right) === 0 && peakOf(wild.right) > 0.0)
 }
 
 /** The loudest difference between two takes from frame `from` on. */
@@ -1291,6 +1472,8 @@ const starts = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite("nish/sound/mixer")
   ears(t)
+  tables(t)
+  chosen(t)
   listener(t)
   distance(t)
   wall(t)

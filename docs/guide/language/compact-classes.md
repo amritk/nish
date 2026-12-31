@@ -309,11 +309,13 @@ lldb shows the stored offset and the pointer it names, and the link's fields
 are its children, so `head->next.next` walks one link further.
 
 How an offset turns into an address depends on the target the program was
-built for: on Linux it is the offset times four, and on macOS it is counted
-from the runtime's `nish_ref_base`. Each printer picks the decode from the
-program it is debugging. To force one, run `set nish-ref32-shape zero` or
-`based` in gdb, or start lldb with `NISH_REF32_SHAPE=zero` or `based` in its
-environment. A forced decode that does not match the build reads the wrong
-cells: on Linux `nish_ref_base` is still set, to the start of the range the
-runtime mapped, so `based` there adds that address to an offset that already
+built for: on desktop and server Linux (`*-linux-gnu`) it is the offset times
+four, and on macOS, Windows and Android it is counted from the runtime's
+`nish_ref_base`. Each printer picks the decode from the program it is debugging.
+
+To force one, run `set nish-ref32-shape zero` or `based` in gdb, or start lldb
+with `NISH_REF32_SHAPE=zero` or `based` in its environment. A forced decode
+that does not match the build reads the wrong cells: on `*-linux-gnu`
+`nish_ref_base` is still set, to the start of the range the runtime mapped, so
+`based` there adds that address to an offset that already
 names the cell and does not walk the same chain.

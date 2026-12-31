@@ -636,12 +636,14 @@ const LISTS_STD = ["fnref", "gfx", "runtimeChecks", "sanitizers", "tlsRecordSize
 /**
  * The sections whose row has all of `std/`: those of {@link RUNTIME_COPIES}
  * whose row does not list its modules, for the same reasons; the scripts that
- * read the `.ts` files of a copy; and `licences`, which looks for copied
- * notices in the `.ts` files.
+ * read the `.ts` files of a copy; `licences`, which looks for copied notices
+ * in the `.ts` files; and `caseMapping`, which looks for the names they
+ * declare.
  */
 const STD_COPIES = [
   ...RUNTIME_COPIES.filter((key) => !LISTS_STD.includes(key)),
   "bench",
+  "caseMapping",
   "cliChecks",
   "licences",
   "stdPanics",
@@ -996,6 +998,7 @@ const GRAPH_DIRS = ["std/", "src/", "examples/", "docs/cookbook/", "tests/cases/
 export const IMPLICIT_MODULES = [
   "array",
   "async",
+  "case",
   "collections",
   "date",
   "failure",
@@ -2445,6 +2448,7 @@ const SHARDS = 9
  */
 export const NEEDS = {
   wine: { sections: [WINDOWS_SECTION], shard: 3 },
+  ndk: { sections: ["android"], shard: 4 },
   simd: { sections: ["simd"], shard: 2 },
   browser: { sections: ["playground", "hostDatagramE2e", "gameInstall", "realtimeBench"], shard: 1 },
   landlock: { sections: ["sandbox"], shard: 1 },

@@ -14,9 +14,10 @@
 #
 # The decode depends on the target the program was built for, as the compiler
 # chooses it (`zeroBasedLinks` in src/codegen/target.ts): on `*-linux-gnu` a link is
-# zero-based, the address being `offset << 2`; everywhere else (macOS) it is
-# based, `nish_ref_base + (offset << 2)`. The printer asks gdb for the
-# inferior's OS ABI; `set nish-ref32-shape zero|based` overrides that.
+# zero-based, the address being `offset << 2`; everywhere else (macOS, Windows,
+# Android) it is based, `nish_ref_base + (offset << 2)`. The printer asks gdb for
+# the inferior's OS ABI, and for the note the NDK puts in every Android binary;
+# `set nish-ref32-shape zero|based` overrides that.
 
 import gdb
 
@@ -24,7 +25,7 @@ PREFIX = "ref32 "
 
 
 class ShapeParameter(gdb.Parameter):
-    """How a compact link decodes: auto (by OS ABI), zero or based."""
+    """How a compact link decodes: auto (by OS ABI and note), zero or based."""
 
     set_doc = "Set how a Nish compact link decodes."
     show_doc = "Show how a Nish compact link decodes."
@@ -38,10 +39,14 @@ SHAPE = ShapeParameter()
 
 
 def zero_based():
-    """Whether links decode zero-based: the inferior is GNU/Linux, or the user said so."""
+    """Whether links decode zero-based: a `*-linux-gnu` inferior, or the user said so."""
     if SHAPE.value != "auto":
         return SHAPE.value == "zero"
-    return "GNU/Linux" in gdb.execute("show osabi", to_string=True)
+    # The second line is gdb's own default, which names the machine gdb runs on.
+    current = gdb.execute("show osabi", to_string=True).splitlines()[0]
+    # gdb has no OS ABI for Android and answers GNU/Linux there too.
+    android = ".note.android.ident" in gdb.execute("info files", to_string=True)
+    return "GNU/Linux" in current and not android
 
 
 def link_type(value):

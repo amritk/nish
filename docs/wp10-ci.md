@@ -42,6 +42,12 @@ from landing, so a pull request that changes `src/`, `std/`, `tests/cases/` or a
 golden does that before it merges when a `src/` or `std/` change has landed on
 `main` since its run was created.
 
+The second such pair is a section's row in `tests/section-reads.json`. Since
+#4536 a section fails in CI on Linux when it reads a `std/` module its row does
+not name, so a pull request that changes `std/`, or what a test section compiles,
+merges `main` in as well when that file has changed there since its run was
+created. #4494 and #4381 each read a module the rows on `main` did not name.
+
 Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
 the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
 changed neither and moved no golden, went through CI two more times for them.
@@ -568,7 +574,7 @@ starts each section whose row names it or a module that imports it, through othe
 too, so a new import inside `std/` needs no change to a row, and a row by hand may
 name only the modules its programs import.
 
-Every run holds those rows to what it does. When a section starts, the suite sets
+Every run on Linux holds those rows to what it does. When a section starts, the suite sets
 the access time of each file under `std/` to 1980, and when it ends, a file with a
 later one was read (`tests/suite/std-reads.js`). A file read and not covered by the
 row fails a run in CI, with the section, the file and what to add; elsewhere it is a
@@ -589,6 +595,12 @@ misses what a section compiles from a copy of `std/`, so a section that makes on
 keeps `std/**`; so does one that reads or compiles every module. It is off while
 `scripts/section-reads.mjs` records a row and, outside CI, on a disk that keeps no
 access times.
+
+It is also off on every system but Linux, in CI too, where a run touches no access time
+and ends with one `NOTE` that says so. The rows are recorded on Linux, so they do not
+hold what a check that runs only on a Mac reads. And in the macOS Keychain job nearly
+every file of `std/` was read during one section, `LICENSE` files included, which no
+check there opens (#4544). What read them is not known.
 
 **Resolving a path is not a read.** A row's `resolves` lists the files a section
 only asked the real path of. `nish` does that to `docs/AI.md` whenever an agent
@@ -683,6 +695,7 @@ job output runs the whole suite.
 `landlock` probe and the rest) ask `plan` whether the shard has the need
 (`NEEDS` in the script), and no longer for a shard number. A need follows its
 section to whichever machine that landed on.
+The step that fetches the Android NDK is one of them, for the `android` section.
 
 **The compiler jobs.** `nish-cmp`, `nish-cmp-elision`, `fuzz-smoke` and
 `bootstrap` compile the tree's programs with the compiler, and a change that
@@ -1114,6 +1127,8 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   summary claims checks it did not make. A dealt section works in a directory
   of its own and reads nothing another section writes, since the shard that
   runs it runs none of the others it used to run beside.
+  The `android` section is a dealt section too, pinned to the shard that has
+  the NDK.
 
   On a pull request, crypto-bench's timing leaves the shard
   (`--delegate-bench-timing`, honoured on a `pull_request` event only). The

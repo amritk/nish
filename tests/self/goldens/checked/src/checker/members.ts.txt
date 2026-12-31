@@ -511,6 +511,26 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function filter<ImportBinding, (imp) => ...>(xs: readonly ImportBinding[], pred: void): ImportBinding[] -> @nish.filter$$ImportBinding$fn.33.Compilation.dropUnusedCase$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: ImportBinding[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: ImportBinding (const)
+  callee +4:9 (imp) => ... -> @Compilation.dropUnusedCase$arrow0
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.33.Compilation.dropUnusedCase$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropUnusedCase$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropUnusedCase$arrow1
 function some<Node, (repeat) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.19.closedByThen$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: closedByThen$arrow0
@@ -4513,6 +4533,9 @@ import simdCompareMessage from "../features/simd/simd" -> function @simdCompareM
 import builderNewMessage from "../features/builder/check" -> function @builderNewMessage
 import hidesBuilderField from "../features/builder/check" -> function @hidesBuilderField
 import refuseStorageLength from "../features/module-storage/storage" -> function @refuseStorageLength
+import isCaseMethod from "./std-modules" -> function @isCaseMethod
+import stringMethodLocal from "./std-modules" -> function @stringMethodLocal
+import stringMethodOfLocal from "./std-modules" -> function @stringMethodOfLocal
 import Scope from "./symbols" -> struct Scope
 import isNumeric from "./types" -> function @isNumeric
 import T_BOOL from "./types" -> const T_BOOL
@@ -4525,7 +4548,7 @@ const ITERATOR_STORED: string = " cannot be stored: an iterator is not a value i
 const ITERATOR_ARGUMENT: string = " cannot be passed as an argument: an iterator is not a value in this version, so pass the `Map` or `Set` itself and walk it in the callee with a `for...of`"
 const ITERATOR_RETURNED: string = " cannot be returned: an iterator is not a value in this version, so return the `Map` or `Set` itself and walk it with a `for...of` where it is used"
 const ITERATOR_ELSEWHERE: string = " can only be the iterable of a `for...of`, which walks the entries in insertion order: an iterator is not a value in this version"
-const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith"
+const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith, toUpperCase, toLowerCase"
 const CHAR_CODE_TOP: i32 = 255
 function isValueReceiver(ctx: CheckContext, receiver: Node, scope: Scope): boolean -> @isValueReceiver [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -5529,14 +5552,47 @@ function refuseIncludesFrom(ctx: CheckContext, from: Node, instead: string): i32
   pointer from: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.errorType -> @CheckContext.errorType
+function checkCaseMethod(ctx: CheckContext, call: Node, access: Node, args: Node): i32 -> @checkCaseMethod
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: CheckContext.errorType CheckContext.signature Node.constructor checkBuiltinArity nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq stringMethodLocal
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkBuiltinArity#0 CheckContext.signature#0 CheckContext.errorType#0
+  pointer call: size=40 writesThrough=true captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1
+  pointer access: size=40 writesThrough=false captured=false
+  pointer args: size=40 writesThrough=true captured=false passedTo=checkBuiltinArity#3
+  stackSites=0 stackLocals=0
+  callee -10:8 checkBuiltinArity -> @checkBuiltinArity
+  local -7:9 local: string (const)
+  callee -7:17 stringMethodLocal -> @stringMethodLocal
+  local -6:9 sig: FunctionSig | null (const)
+  callee -6:15 CheckContext.signature -> @CheckContext.signature
+  callee -4:12 CheckContext.errorType -> @CheckContext.errorType
+  local -2:14 imp: ImportBinding (const)
+  local +3:9 name: Node (const)
+  callee +3:16 new Node -> @Node.constructor
+function restoreCaseMethodCall(ctx: CheckContext, call: Node): void -> @restoreCaseMethodCall [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Node.constructor nish_alloc_struct nish_panic_index nish_str_eq stringMethodOfLocal
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer call: size=40 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:9 name: Node (const)
+  local -11:9 method: string (const)
+  callee -11:49 stringMethodOfLocal -> @stringMethodOfLocal
+  local -7:9 access: Node (const)
+  callee -7:18 new Node -> @Node.constructor
+  local -2:9 none: Node[] (const)
+  local -1:9 args: Node (const)
+  local +6:9 unbound: FunctionSig | null (const)
 function checkStringMethod(ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 -> @checkStringMethod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
-  calls: CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType checkBuiltinArity checkIndexArgument checkStringArgument nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 refuseIncludesFrom
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkIndexArgument#0 CheckContext.numberType#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkStringArgument#0 checkIndexArgument#0 CheckContext.numberType#0 refuseIncludesFrom#0 checkBuiltinArity#0 checkStringArgument#0 CheckContext.errorAtProperty#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkBuiltinArity#1
-  pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1
-  pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3 checkBuiltinArity#3
+  calls: CheckContext.errorAtProperty CheckContext.errorType CheckContext.numberType checkBuiltinArity checkCaseMethod checkIndexArgument checkStringArgument isCaseMethod nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 refuseIncludesFrom
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkIndexArgument#0 CheckContext.numberType#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkIndexArgument#0 CheckContext.errorType#0 checkStringArgument#0 checkIndexArgument#0 CheckContext.numberType#0 refuseIncludesFrom#0 checkBuiltinArity#0 checkStringArgument#0 checkCaseMethod#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0
+  pointer call: size=40 writesThrough=true captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkBuiltinArity#1 checkCaseMethod#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=checkCaseMethod#2 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1
+  pointer args: size=40 writesThrough=true captured=false passedTo=checkBuiltinArity#3 checkBuiltinArity#3 checkCaseMethod#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkIndexArgument#2 checkIndexArgument#2 checkIndexArgument#2 checkStringArgument#2 checkIndexArgument#2 checkStringArgument#2
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -5557,4 +5613,8 @@ function checkStringMethod(ctx: CheckContext, call: Node, access: Node, args: No
   callee +39:12 refuseIncludesFrom -> @refuseIncludesFrom
   callee +46:9 checkBuiltinArity -> @checkBuiltinArity
   callee +47:7 checkStringArgument -> @checkStringArgument
-  callee +51:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +51:7 isCaseMethod -> @isCaseMethod
+  callee +52:12 checkCaseMethod -> @checkCaseMethod
+  local +55:11 plain: string (const)
+  callee +56:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +62:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty

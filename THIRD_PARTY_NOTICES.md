@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Thirteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Fifteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -110,6 +110,22 @@ that holds the table, as every one built with `nish/crypto/pki` does, must
 tell its recipients how to get that file in source form (section 3.2). The
 rest of the program may be under any terms.
 
+The fourteenth is `std/sound/ears-measured.ts`, the filters and delays of one
+dummy head from the SADIE II database, which `scripts/gen-ear-table.mjs` writes.
+The data is under the Apache License 2.0, whose text the package carries beside
+it as `std/sound/LICENSE-sadie2`; the database came with no `NOTICE` file. The
+licence covers object code too, so a program that imports the module ships the
+licence text and the credit its doc comment gives. One that does not import it
+holds none of the data.
+
+The fifteenth is `std/case.ts`, whose tables (the region
+`scripts/gen-case-tables.mjs` writes) are derived from the Unicode Character
+Database 17.0.0. The licence text is in the file itself, above the tables. A
+program that calls `toUpperCase` or `toLowerCase`, as a method of a string or
+imported from `nish/case`, holds the tables, so when distributed it carries the
+Unicode notice too. A program that uses neither holds none of them and owes no
+notice.
+
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
 
@@ -138,7 +154,7 @@ which the page links to, lists them. The last column is where each one is in
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
 | The phone test page's font: `phone-test/mono-subset.ttf`, cut from Cousine Regular 1.21 | [Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine), Digitized data copyright (c) 2010-2012 Google Corporation | Apache-2.0 | `fonts/LICENSE-cousine.txt` |
-| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
+| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/case.ts`, `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
 | The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
 
 The texts are copied, never retyped. The CodeMirror, Lezer and xterm.js ones are
@@ -526,6 +542,19 @@ section and writes it as one string, grouped by parent name.
 Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section rewritten as the string below. This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. See std/crypto/LICENSE-public-suffix-list.
 ```
 
+### `std/sound/LICENSE-sadie2`
+
+The [SADIE II database](https://www.york.ac.uk/sadie-project/database.html),
+Copyright 2018, University of York, under the Apache License, Version 2.0; the
+licence text is the `LICENSE.txt` of version 2-2 of its
+[Zenodo record](https://doi.org/10.5281/zenodo.12092466), verbatim.
+`scripts/gen-ear-table.mjs` reads the measurements of subject D2, a KEMAR dummy
+head, and changes them as the notice says.
+
+```notice
+Data from the SADIE II database (https://www.york.ac.uk/sadie-project/database.html), subject D2. Copyright 2018, University of York. Modified: 216 directions of one head, made the same on both sides, evened out, made minimum-phase, cut to 20 samples and stored in 16 bits, with the delays apart. Used under the Apache License, Version 2.0; see std/sound/LICENSE-sadie2.
+```
+
 ### `std/LICENSE-fast-float`
 
 [fast_float](https://github.com/fastfloat/fast_float), Copyright (c) 2021 The
@@ -827,6 +856,19 @@ upstream's own.
 The tables below are derived from CLDR 48's root collation and the Unicode Character Database 17.0.0, which reach this file through scripts/gen-collate.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
 ```
 
+### `std/case.ts`
+
+The [Unicode Character Database](https://www.unicode.org/ucd/), Copyright ©
+1991-2026 Unicode, Inc., under the Unicode License v3. The tables read
+`UnicodeData.txt`, `SpecialCasing.txt` and `DerivedCoreProperties.txt` of
+version 17.0.0, each pinned by its sha256 in the generator. The licence text is
+`https://www.unicode.org/license.txt`, verbatim, in a comment above the tables
+in `std/case.ts`, the one file that holds them.
+
+```notice
+The tables below are derived from the Unicode Character Database 17.0.0, which reaches this file through scripts/gen-case-tables.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
+```
+
 ### `tests/link/std_temporal_zoned/zones.zi`
 
 The [IANA time zone database](https://www.iana.org/time-zones), release
@@ -981,9 +1023,12 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ct_asm_p256.ts` | the same: copies of `std/crypto/p256.ts`'s `p256Divsteps30`, `p256UpdateDe30` and `p256UpdateFg30`, for the assembly check | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `std/crypto/p384.ts` | fiat-crypto, `fiat-c/src/p384_32.c` (`mul`, `add`, `sub`, `nonzero`, `selectznz`, `set_one` and the `addcarryx`, `subborrowx`, `mulx` and `cmovznz` helpers) and `fiat-c/src/p384_scalar_32.c` (`mul`, `set_one`), as the `p384Fiat*` functions | MIT | `std/crypto/LICENSE-fiat-crypto-p384` |
 | `std/crypto/public-suffix.ts` | the Public Suffix List, `public_suffix_list.dat` of 2026-12-21 at commit `d05b01ec35110f1268d564f005a2b9d9eb48b9b0`: its ICANN section, as the table `scripts/gen-public-suffix.mjs` writes | MPL-2.0 | `std/crypto/LICENSE-public-suffix-list` |
+| `std/sound/ears-measured.ts` | the SADIE II database v2-2, `D2.zip` (sha256 `4e46e1f7543c79a25c3d467592dd557d636a489fdbbe03ab126a55fede3d5785`): the 48 kHz WAV responses of subject D2, as `TAPS` and `DELAYS`, the tables `scripts/gen-ear-table.mjs` writes | Apache-2.0 | `std/sound/LICENSE-sadie2` |
+| `scripts/gen-ear-table.mjs` | no code and no data of the database: it writes the file above, and carries the notice as the text it puts there | Apache-2.0 | `std/sound/LICENSE-sadie2` |
 | `std/json-tokenizer.ts` | fast_float `include/fast_float/decimal_to_binary.h` (`compute_float` and `compute_product_approximation` for binary64), as `jsonTokEiselLemire`, `power_of_five_128`, as `jsonTokPowerOfFive`, and `include/fast_float/ascii_number.h` (`is_made_of_eight_digits_fast` and `parse_eight_digits_unrolled`), as `jsonTokEightDigits` and `jsonTokParseEight`; the table is regenerated by `scripts/gen-json-pow5.mjs` | BSL-1.0 | `std/LICENSE-fast-float` |
 | `std/regex.ts` | the Unicode Character Database 16.0.0: the General_Category, Script, Script_Extensions and binary-property range lists, their names and aliases, and the simple case folding (CaseFolding.txt, statuses C and S), as `REGEX_PROPERTY_NAMES`, `REGEX_PROPERTY_DATA` and `REGEX_FOLD_DATA`; the tables are regenerated by `scripts/gen-regex-unicode.mjs` | Unicode-3.0 | `std/regex.ts` |
 | `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
+| `std/case.ts` | the Unicode Character Database 17.0.0 (`UnicodeData.txt`, `SpecialCasing.txt`, `DerivedCoreProperties.txt`: the simple and full case mappings, Cased and Case_Ignorable), packed as the tables `toUpperCase` and `toLowerCase` read; the tables are regenerated by `scripts/gen-case-tables.mjs` | Unicode-3.0 | `std/case.ts` |
 | `scripts/gen-json-pow5.mjs` | fast_float `script/table_generation.py`, written again with BigInt | BSL-1.0 | `std/LICENSE-fast-float` |
 | `tests/link/crypto_wycheproof/aes_gcm.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 213 cases with a 128- or 256-bit key and a 128-bit tag, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/chacha20_counter.ts` | Wycheproof `testvectors_v1/chacha20_counter_test.json` at `cb2308f`: all 42 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
@@ -1147,6 +1192,9 @@ against, so a modified copy is caught.
 `rfcs/rfc8018.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc8018.txt>, notices intact.
 
+`rfcs/rfc7515.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7515.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1188,6 +1236,7 @@ against, so a modified copy is caught.
 | 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
 | 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 | 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
+| 7515 | JSON Web Signature (JWS) | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1257,6 +1306,9 @@ rely on §3.c.iii alone.
 Portions of the TLS 1.3 key schedule contract, spec and test are likewise
 derived from IETF RFC 8448; please reproduce this note if possible.
 
+Portions of the unpadded base64url contract, spec and test are likewise
+derived from IETF RFC 7515; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1308,6 +1360,9 @@ RFC 8018 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
 RFC 8448 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.7515.xml` is the same: the `<reference>` element for
+RFC 7515 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

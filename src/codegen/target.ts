@@ -12,7 +12,7 @@
 // stage0's `src/` keeps two `Record<string, Target>` tables. Here they are two `if`
 // chains: `switch` is integer-only in the language, deliberately, because a string
 // switch would be a chain of `nish_str_eq` calls wearing a `switch`'s clothes
-// (docs/wp14-selfhost.md §5). There are seven triples and twelve aliases and the
+// (docs/wp14-selfhost.md §5). There are nine triples and thirteen aliases and the
 // lookup happens once per compilation, so the chain is the honest shape.
 //
 // `--target host` is here too (docs/wp14-selfhost.md §7a). It was the one
@@ -35,6 +35,7 @@ export class Target {
   }
 }
 
+const AARCH64_LINUX_LAYOUT: string = "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
 const X86_64_LINUX_LAYOUT: string =
   "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 const X86_64_DARWIN_LAYOUT: string =
@@ -46,6 +47,16 @@ const WASM32_LAYOUT: string = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-
 /** The Windows triple (WP79 S2), which links on Linux with mingw-w64. */
 export const WINDOWS_TRIPLE: string = "x86_64-w64-windows-gnu"
 
+/** The triple of an Android phone (WP120 S1), linked with the NDK. */
+const ANDROID_ARM64_TRIPLE: string = "aarch64-linux-android"
+
+/** The triple of the Android emulator on an x86-64 machine (WP120 S1). */
+const ANDROID_X64_TRIPLE: string = "x86_64-linux-android"
+
+/** Whether a canonical `triple` is one of Android's two. */
+export const isAndroidTriple = (triple: string): boolean =>
+  triple === ANDROID_ARM64_TRIPLE || triple === ANDROID_X64_TRIPLE
+
 /** The canonical triples, in the order `--target` lists them when it refuses one. */
 export const supportedTargets = (): string[] => [
   "x86_64-unknown-linux-gnu",
@@ -53,17 +64,19 @@ export const supportedTargets = (): string[] => [
   "x86_64-apple-darwin",
   "aarch64-apple-darwin",
   "x86_64-w64-windows-gnu",
+  "aarch64-linux-android",
+  "x86_64-linux-android",
   "wasm32-unknown-unknown",
   "wasm32-wasi",
 ]
 
 /** The layout of a canonical triple, or the empty string when it is not one. */
 const layoutOf = (triple: string): string => {
-  if (triple === "x86_64-unknown-linux-gnu") {
+  if (triple === "x86_64-unknown-linux-gnu" || triple === ANDROID_X64_TRIPLE) {
     return X86_64_LINUX_LAYOUT
   }
-  if (triple === "aarch64-unknown-linux-gnu") {
-    return "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+  if (triple === "aarch64-unknown-linux-gnu" || triple === ANDROID_ARM64_TRIPLE) {
+    return AARCH64_LINUX_LAYOUT
   }
   if (triple === "x86_64-apple-darwin") {
     return X86_64_DARWIN_LAYOUT
@@ -96,6 +109,9 @@ const aliasOf = (spec: string): string => {
   }
   if (spec === "x86_64-pc-windows-gnu" || spec === "x86_64-w64-mingw32") {
     return "x86_64-w64-windows-gnu"
+  }
+  if (spec === "arm64-v8a") {
+    return ANDROID_ARM64_TRIPLE
   }
   if (spec === "wasm32") {
     return "wasm32-unknown-unknown"
@@ -143,8 +159,10 @@ const hostTriple = (): string => {
  * Whether a compact class's links decode zero-based (WP48,
  * docs/wp48-ref32-classes.md §4): `inttoptr(zext(o) << 2)`, which needs the
  * range at stage 1's fixed Linux address. Every other target the range runs
- * on (macOS) decodes against `@nish_ref_base`. `target` is `--target`'s
- * argument, or the empty string for the machine the compiler runs on.
+ * on decodes against `@nish_ref_base`: macOS, Windows, and Android, where an
+ * app's Java runtime already has mappings in the fixed range. `target` is
+ * `--target`'s argument, or the empty string for the machine the compiler runs
+ * on.
  */
 export const zeroBasedLinks = (target: string): boolean => {
   let triple = hostTriple()
@@ -160,17 +178,21 @@ export const zeroBasedLinks = (target: string): boolean => {
  * it to 32 bits: a caller its arguments, a callee its result. clang then
  * writes `signext` or `zeroext` on both sides, and LLVM drops the reader's own
  * extension on the strength of it. AAPCS64 leaves the high bits undefined and
- * has the reader extend, for `_Bool` too; Win64 does the same for `char` and
- * `short`. Its `_Bool` arrives extended, and `false` for the whole target only
- * costs one the extension it did not need. `target` as `zeroBasedLinks` takes
- * it; a machine with no triple gets `false`, which is right everywhere.
+ * has the reader extend, for `_Bool` too, on Android as on Linux; Win64 does
+ * the same for `char` and `short`. Its `_Bool` arrives extended, and `false`
+ * for the whole target only costs one the extension it did not need. `target`
+ * as `zeroBasedLinks` takes it; a machine with no triple gets `false`, which is
+ * right everywhere.
  */
 export const cExtendsNarrow = (target: string): boolean => {
   const resolved = resolveTarget(target.length === 0 ? "host" : target)
   if (resolved === null) {
     return false
   }
-  return resolved.triple !== "aarch64-unknown-linux-gnu" && resolved.triple !== WINDOWS_TRIPLE
+  const triple = resolved.triple
+  return (
+    triple !== "aarch64-unknown-linux-gnu" && triple !== ANDROID_ARM64_TRIPLE && triple !== WINDOWS_TRIPLE
+  )
 }
 
 /**

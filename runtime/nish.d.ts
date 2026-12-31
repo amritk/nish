@@ -609,7 +609,7 @@ interface Process {
   readonly argv: string[];
   /**
    * The operating system the program runs on, spelled as Node spells it:
-   * `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the
+   * `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the
    * compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a
    * cross build reports the target, and it cannot be assigned to. It carries no
    * entry-point rule, so a wasm or N-API library may read it. Capability: none.
@@ -3699,7 +3699,7 @@ declare module "nish:process" {
   export function readSignal(fd: i32): i32;
   /** The command line; `argv[0]` is the program path, as in C. Read-only. */
   export const argv: readonly string[];
-  /** The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`. */
+  /** The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`. */
   export const platform: string;
   /** The architecture: `"x64"`, `"arm64"`, or `"unknown"`. */
   export const arch: string;
@@ -7652,7 +7652,7 @@ interface ReadonlyArray<T> {
  * length or a code unit of text that is not ASCII differs there (NL8001
  * warns wherever such a number meets a fact not counted in bytes). An unknown
  * method is refused with the supported list: "Unknown method `codePointAt` on
- * string"; there is no `charAt`, `toUpperCase` or `toString`.
+ * string"; there is no `charAt`, `split` or `toString`.
  */
 interface String {
   /**
@@ -7748,6 +7748,27 @@ interface String {
    * @returns whether it is one.
    */
   endsWith(searchString: string, endPosition?: number): boolean;
+  /**
+   * The string with every character made upper case by Unicode 17.0.0's
+   * default mapping, so `"ß"` is `"SS"`. The answer is this string itself,
+   * and nothing is allocated, when nothing changes. No argument and no locale:
+   * `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under
+   * Node the mapping is that Node's Unicode version. Capability: none.
+   *
+   * @returns the upper-case string, which may differ in length.
+   */
+  toUpperCase(): string;
+  /**
+   * The string with every character made lower case by Unicode 17.0.0's
+   * default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`.
+   * The answer is this string itself, and nothing is allocated, when nothing
+   * changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes
+   * that are not UTF-8 are copied. Under Node the mapping is that Node's
+   * Unicode version. Capability: none.
+   *
+   * @returns the lower-case string, which may differ in length.
+   */
+  toLowerCase(): string;
 }
 
 /**

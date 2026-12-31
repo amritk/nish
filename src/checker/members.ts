@@ -101,6 +101,7 @@ import {
 import { simdCompareMessage } from "../features/simd/simd"
 import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
+import { isCaseMethod, stringMethodLocal, stringMethodOfLocal } from "./std-modules"
 import { Scope } from "./symbols"
 import { isNumeric, T_BOOL, T_ERROR, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
 
@@ -1686,7 +1687,8 @@ const assignableReadonly = (
 // index is a **byte** offset, matching `.length`: a lexer walks bytes, and a
 // code-point index would need a decode per access.
 
-const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith"
+const STRING_METHODS: string =
+  "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith, toUpperCase, toLowerCase"
 
 const checkStringProperty = (ctx: CheckContext, expr: Node, receiver: i32): i32 => {
   if (expr.text === "length") {
@@ -1776,6 +1778,72 @@ export const builtinAnswerTop = (program: CheckedProgram, table: TypeTable, call
 export const refuseIncludesFrom = (ctx: CheckContext, from: Node, instead: string): i32 =>
   ctx.errorType(from, `\`includes\` takes what to look for and no index to start from: ${instead}`)
 
+/**
+ * `s.toUpperCase()` or `s.toLowerCase()`, rewritten in place into the call of
+ * the `nish/case` function `importCaseMethods` imported for it, with the
+ * receiver as its argument. From here on it is an ordinary call: every walk
+ * that asks whether a call allocates, retains its argument or can answer it
+ * (as this one does where no byte changes) reads the function's own body.
+ */
+const checkCaseMethod = (ctx: CheckContext, call: Node, access: Node, args: Node): i32 => {
+  if (!checkBuiltinArity(ctx, call, access.text, args, 0)) {
+    return T_STRING
+  }
+  const local = stringMethodLocal(access.text)
+  const sig = ctx.signature(local)
+  if (sig === null) {
+    return ctx.errorType(call, `internal: \`nish/case\` was not loaded for this \`${access.text}\` call`)
+  }
+  for (const imp of ctx.program.imports) {
+    if (imp.localName === local) {
+      imp.called = true
+    }
+  }
+  const name = new Node(NodeKind.Ident, access.start, access.end)
+  name.id = access.id
+  name.text = local
+  args.children = [access.children[0]]
+  // The list now holds the receiver alone and spans it, so that `--emit-ts`
+  // splices a rewritten receiver into the call and keeps the written `.name()`.
+  args.start = access.children[0].start
+  args.end = access.children[0].end
+  call.children[0] = name
+  // `s?.toUpperCase()`: the call is the chain's link once the member is gone.
+  call.flags = call.flags | (access.flags & FLAG_OPTIONAL)
+  ctx.program.gathered = true
+  ctx.program.nodeCallees[call.id] = sig
+  return T_STRING
+}
+
+/**
+ * Undo `checkCaseMethod` in a generic body, which is checked once per
+ * instantiation: `x.toUpperCase()` is a string's method for one type argument
+ * and a class's own for another.
+ */
+export const restoreCaseMethodCall = (ctx: CheckContext, call: Node): void => {
+  const name = call.children[0]
+  const method = name.kind === NodeKind.Ident ? stringMethodOfLocal(name.text) : ""
+  if (method === "") {
+    return
+  }
+  const access = new Node(NodeKind.Member, name.start, name.end)
+  access.id = name.id
+  access.text = method
+  access.flags = call.flags & FLAG_OPTIONAL
+  access.children = [call.children[1].children[0]]
+  const none: Node[] = []
+  const args = call.children[1]
+  args.children = none
+  // The parser gives an empty list no span (`closeList`).
+  args.start = 0
+  args.end = 0
+  call.children[0] = access
+  call.flags = call.flags & ~FLAG_OPTIONAL
+  const unbound: FunctionSig | null = null
+  ctx.program.nodeCallees[call.id] = unbound
+  ctx.program.gathered = true
+}
+
 const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {
   const name = access.text
   const count = args.children.length
@@ -1827,6 +1895,17 @@ const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: No
       checkStringArgument(ctx, args.children[0], scope, name)
     }
     return T_BOOL
+  }
+  if (isCaseMethod(name)) {
+    return checkCaseMethod(ctx, call, access, args)
+  }
+  if (name === "toLocaleUpperCase" || name === "toLocaleLowerCase") {
+    const plain = name === "toLocaleUpperCase" ? "toUpperCase" : "toLowerCase"
+    ctx.errorAtProperty(
+      access,
+      `Unknown method \`${name}\` on string: Nish has no locale data (write \`${plain}()\`, which maps every string the same way in every locale)`
+    )
+    return T_ERROR
   }
   ctx.errorAtProperty(access, `Unknown method \`${name}\` on string (supported: ${STRING_METHODS})`)
   return T_ERROR

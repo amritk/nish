@@ -16,6 +16,145 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-31
+
+### Breaking changes
+
+- runtime: WP100 S4 — the postgres connection lifecycle on std/fsm ([#4286](https://github.com/amritk/nish/pull/4286))
+- runtime: Send meshes to the GPU as they are declared ([#4326](https://github.com/amritk/nish/pull/4326))
+- checker: WP110 S3 — labels move behind the compat feature labels ([#4331](https://github.com/amritk/nish/pull/4331))
+- checker: Bounded waits answer a WaitOutcome, and std reads it ([#4257](https://github.com/amritk/nish/pull/4257))
+- runtime: An awaitAll of Results cancels its other calls on the first Err ([#4419](https://github.com/amritk/nish/pull/4419))
+- interop: Examples-strict S9b — game-net-chat's server builds strict ([#4465](https://github.com/amritk/nish/pull/4465))
+
+### Added
+
+- interop: WP99 S18 — emit-hpp, a C++ header with RAII handles and std::expected results ([#4315](https://github.com/amritk/nish/pull/4315))
+- interop: WP115 S6 — a starter that installs and plays offline ([#4353](https://github.com/amritk/nish/pull/4353))
+- std: Nish/property, property tests that shrink and replay ([#4350](https://github.com/amritk/nish/pull/4350))
+- checker: Array and string `includes` (WP105 S2) ([#4314](https://github.com/amritk/nish/pull/4314))
+- std: WP69 S3 — external references and the nish/json-schema-file loader ([#4316](https://github.com/amritk/nish/pull/4316))
+- runtime: Add nish/host/save, one save on a page and on the desktop ([#4352](https://github.com/amritk/nish/pull/4352))
+- interop: A page that runs Jolt ([#4351](https://github.com/amritk/nish/pull/4351))
+- ui: WP116 S2 — the text, its undo and its cursors ([#4359](https://github.com/amritk/nish/pull/4359))
+- interop: WP116 S1 — a bare phone prototype the owner tries ([#4354](https://github.com/amritk/nish/pull/4354))
+- runtime: WP115 S4 — the screen stays on, turns and clears the notch ([#4279](https://github.com/amritk/nish/pull/4279))
+- interop: WP116 S8 — errors without pressing Run ([#4385](https://github.com/amritk/nish/pull/4385))
+- runtime: Nish/page/gfx-help, the screen a browser without WebGPU shows ([#4392](https://github.com/amritk/nish/pull/4392))
+- interop: Input routing, focus and the basic controls in nish/ui (WP92 S9) ([#4355](https://github.com/amritk/nish/pull/4355))
+- checker: A bare number warns, and the compiler stops writing it ([#4380](https://github.com/amritk/nish/pull/4380))
+- interop: A page passes a string to a wasm export ([#4388](https://github.com/amritk/nish/pull/4388))
+- interop: A wasm export can answer `Result<string, E>` and `string | null` ([#4410](https://github.com/amritk/nish/pull/4410))
+- ui: WP116 S3 — colours, brackets and names from the text ([#4394](https://github.com/amritk/nish/pull/4394))
+- interop: WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness ([#4404](https://github.com/amritk/nish/pull/4404))
+- interop: Theme, DTCG design tokens and the token importer (WP92 S11) ([#4415](https://github.com/amritk/nish/pull/4415))
+- checker: RaceAll, the first lane to end cancels the rest ([#4421](https://github.com/amritk/nish/pull/4421))
+- interop: WP99 S16 — emit-rust bindings and a cargo build fragment, and Rust static libraries in a Nish program ([#4360](https://github.com/amritk/nish/pull/4360))
+- interop: ListSignal, a list in nish/signals that knows which items changed (WP97 S11) ([#4466](https://github.com/amritk/nish/pull/4466))
+- interop: WP115 S7 — a page that runs Box3D ([#4462](https://github.com/amritk/nish/pull/4462))
+- interop: WP97 S9 — nish/vite builds an entry that imports other modules ([#4479](https://github.com/amritk/nish/pull/4479))
+- runtime: WP112 S5 — guns, grenades and the bomb ([#4480](https://github.com/amritk/nish/pull/4480))
+- std: WP69 S4 — the nish/json-schema-http loader and its security record ([#4467](https://github.com/amritk/nish/pull/4467))
+- runtime: WP112 S8 — written music with layers ([#4478](https://github.com/amritk/nish/pull/4478))
+- interop: WP112 S4 — rooms ([#4498](https://github.com/amritk/nish/pull/4498))
+- interop: WP99 S6 — unions, bitfields, packed and aligned structs, anonymous nested members ([#4475](https://github.com/amritk/nish/pull/4475))
+- runtime: WP119 S6 — noise a program and its shaders agree on ([#4535](https://github.com/amritk/nish/pull/4535))
+- interop: Add scroll containers and virtualList (WP92 S12) ([#4494](https://github.com/amritk/nish/pull/4494))
+- interop: WP97 S3 — byte arrays and strings through name-Async addon exports ([#4492](https://github.com/amritk/nish/pull/4492))
+- interop: WP112 S10 — ears measured from a real head ([#4543](https://github.com/amritk/nish/pull/4543))
+- runtime: WP112 S7 — ambience that never repeats ([#4488](https://github.com/amritk/nish/pull/4488))
+- runtime: WP112 S9 — music that writes itself ([#4542](https://github.com/amritk/nish/pull/4542))
+- codegen: Nish programs build for Android ([#4528](https://github.com/amritk/nish/pull/4528))
+- checker: Unicode `toUpperCase` and `toLowerCase` on strings ([#4381](https://github.com/amritk/nish/pull/4381))
+
+### Fixed
+
+- runtime: A page's frame makes 64 bytes less garbage ([#4336](https://github.com/amritk/nish/pull/4336))
+- checker: Keep an array grown through a helper's answer ([#4309](https://github.com/amritk/nish/pull/4309))
+- interop: Link a wasm32 page that uses Map or Set, keyed from the host's random source ([#4413](https://github.com/amritk/nish/pull/4413))
+- codegen: Link `indexOfAny` and `nish/regex` into freestanding wasm modules ([#4408](https://github.com/amritk/nish/pull/4408))
+- interop: WP116 S1 — fixes after the owner's first phone test ([#4412](https://github.com/amritk/nish/pull/4412))
+- checker: Name the export that lets a host reach a function reference ([#4414](https://github.com/amritk/nish/pull/4414))
+- codegen: Export only the root package's functions from a wasm-host module ([#4409](https://github.com/amritk/nish/pull/4409))
+- interop: Give the phone test page a font under an allowed licence ([#4487](https://github.com/amritk/nish/pull/4487))
+- self: Refuse a host name whose last label is all digits in std/json-format ([#4485](https://github.com/amritk/nish/pull/4485))
+- interop: The browser scrolls the phone test page's text ([#4500](https://github.com/amritk/nish/pull/4500))
+- checker: Give a literal the type its place already has ([#4531](https://github.com/amritk/nish/pull/4531))
+- runtime: Allow host-name labels with -- third and fourth in std/json-format, and hold nish/json-schema to ajv's answers (WP69 S5) ([#4534](https://github.com/amritk/nish/pull/4534))
+
+### Performance
+
+- runtime: PgBatcher per-key cost for colliding int keys stays flat ([#4473](https://github.com/amritk/nish/pull/4473))
+- codegen: Poly1305 on 64-bit limbs where the wide multiply is native ([#4474](https://github.com/amritk/nish/pull/4474))
+- interop: The HttpArena entry runs Nish 0.77.0 and writes small gzip bodies ([#4397](https://github.com/amritk/nish/pull/4397))
+
+### Changed
+
+- self: WP95 S4 — numeric enums for closed families of kind constants ([#4300](https://github.com/amritk/nish/pull/4300))
+
+### Documentation
+
+- plans: Add WP117, models and pictures made in code ([#4323](https://github.com/amritk/nish/pull/4323))
+- plans: A stage's Owns names the files that pin what it changes ([#4347](https://github.com/amritk/nish/pull/4347))
+- Check both number modes and the guide's limits before pushing ([#4348](https://github.com/amritk/nish/pull/4348))
+- Add a State Machines guide page and an LLM template for nish/fsm ([#4356](https://github.com/amritk/nish/pull/4356))
+- plans: Test only what a pull request changed ([#4375](https://github.com/amritk/nish/pull/4375))
+- agents: Drop the limits on stages at once and on open pull requests ([#4382](https://github.com/amritk/nish/pull/4382))
+- security: A security index without running totals ([#4399](https://github.com/amritk/nish/pull/4399))
+- checker: Qualify the two label passages in LANGUAGE.md ([#4451](https://github.com/amritk/nish/pull/4451))
+- plans: A host sees only the exports of named files ([#4460](https://github.com/amritk/nish/pull/4460))
+- interop: Write down the JSON table format and check it against the field kinds ([#4459](https://github.com/amritk/nish/pull/4459))
+- Describe the quick and moved CI jobs, sync-main and reserved codes in the guides ([#4424](https://github.com/amritk/nish/pull/4424))
+- plans: Add WP120, phone apps, and WP119, frames the GPU drives ([#4443](https://github.com/amritk/nish/pull/4443))
+- cli: VSPEC S9b — clear the SCRAM bare-integer warnings ([#4495](https://github.com/amritk/nish/pull/4495))
+- Merge main first when the test sections' std lists changed ([#4550](https://github.com/amritk/nish/pull/4550))
+
+### Tests
+
+- Declare the differences main has from 0.77.0 ([#4379](https://github.com/amritk/nish/pull/4379))
+- Build the SQLite test programs without optimisation ([#4401](https://github.com/amritk/nish/pull/4401))
+- A shared program for many tests ([#4406](https://github.com/amritk/nish/pull/4406))
+- Add a key for what a link program tests ([#4407](https://github.com/amritk/nish/pull/4407))
+- Hold the suite to a time budget ([#4422](https://github.com/amritk/nish/pull/4422))
+- self: Specify std/json-format's hostname, IP address and email checkers ([#4461](https://github.com/amritk/nish/pull/4461))
+- self: Specify RFC 9557 zoned date-times in std/temporal ([#4476](https://github.com/amritk/nish/pull/4476))
+- self: SHA test 3, one million a ([#4482](https://github.com/amritk/nish/pull/4482))
+- self: Declare the seed's refusal of std_postgres_batch_sizing ([#4501](https://github.com/amritk/nish/pull/4501))
+- self: VSPEC S6 — RFC 2104 and RFC 8018 in the HMAC and PBKDF2 specs, HmacKey, and the §11 labels ([#4496](https://github.com/amritk/nish/pull/4496))
+- self: VSPEC S8a — RFC 9001 QUIC initial secrets ([#4525](https://github.com/amritk/nish/pull/4525))
+- self: Check the JSON Schema guide's output and a deeply nested value ([#4530](https://github.com/amritk/nish/pull/4530))
+- self: VSPEC S13 — RFC 8448 TLS 1.3 key schedule ([#4533](https://github.com/amritk/nish/pull/4533))
+- spec: VSPEC S8 — the class exports the existing specs leave out ([#4502](https://github.com/amritk/nish/pull/4502))
+- self: VSPEC S17 — RFC 7515 Appendix C base64url in std/crypto/base64url ([#4551](https://github.com/amritk/nish/pull/4551))
+
+### Build
+
+- Regenerate every generated file with one command ([#4402](https://github.com/amritk/nish/pull/4402))
+- Plans reserve their diagnostic codes ([#4405](https://github.com/amritk/nish/pull/4405))
+
+### CI
+
+- Run the Metal job only on the Release PR, for up to 40 minutes ([#4378](https://github.com/amritk/nish/pull/4378))
+- Report what CI costs over a period ([#4400](https://github.com/amritk/nish/pull/4400))
+- A file no test reads runs no tests ([#4403](https://github.com/amritk/nish/pull/4403))
+- Unpack the Windows programs with tar, not in the download action ([#4395](https://github.com/amritk/nish/pull/4395))
+- Compare compilers with the pull request's starting point ([#4411](https://github.com/amritk/nish/pull/4411))
+- Run the bookkeeping checks before the test shards ([#4416](https://github.com/amritk/nish/pull/4416))
+- Run only the link programs that moved ([#4420](https://github.com/amritk/nish/pull/4420))
+- Fail nish-cmp's second pass on a cut log, and keep one shard to a machine ([#4423](https://github.com/amritk/nish/pull/4423))
+- Run every link program with no output key when src/, std/ or runtime/ changes ([#4483](https://github.com/amritk/nish/pull/4483))
+- self: Settle the review notes of CI by output ([#4493](https://github.com/amritk/nish/pull/4493))
+- Compare link programs on four machines and fail closed ([#4486](https://github.com/amritk/nish/pull/4486))
+- Run five sections, not six shards, when only docs/AI.md changes ([#4499](https://github.com/amritk/nish/pull/4499))
+- Hold the plan of a run that compares on a tree made for it ([#4520](https://github.com/amritk/nish/pull/4520))
+- Run the full suite when a pull request is ready, not on every push ([#4521](https://github.com/amritk/nish/pull/4521))
+- Deal test shards by what each section and program costs ([#4526](https://github.com/amritk/nish/pull/4526))
+- Run quick's checks side by side, and no link programs for a README ([#4532](https://github.com/amritk/nish/pull/4532))
+- Start a test section only for the std/ modules it reaches ([#4536](https://github.com/amritk/nish/pull/4536))
+- Hold a section to its row of std/ reads only on Linux ([#4545](https://github.com/amritk/nish/pull/4545))
+- Repair the three checks that stopped the 0.78.0 release ([#4559](https://github.com/amritk/nish/pull/4559))
+
+
 ## [0.77.0] - 2026-12-28
 
 ### Breaking changes
@@ -3837,3 +3976,4 @@ file per release, and each release's notes and downloads are on the
 [0.75.0]: https://github.com/amritk/nish/releases/tag/v0.75.0
 [0.76.0]: https://github.com/amritk/nish/releases/tag/v0.76.0
 [0.77.0]: https://github.com/amritk/nish/releases/tag/v0.77.0
+[0.78.0]: https://github.com/amritk/nish/releases/tag/v0.78.0

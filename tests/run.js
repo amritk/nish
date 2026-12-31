@@ -87,6 +87,7 @@ import {
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
 } from "./suite/link.js"
+import { androidSections } from "./suite/android.js"
 import { linkGroupsSections } from "./suite/link-groups.js"
 import {
   termSections,
@@ -166,6 +167,7 @@ import { stdFsmSections } from "./suite/fsm.js"
 import { jsonViewsSections } from "./suite/json-views.js"
 import { abiConformanceSections } from "./suite/abi-conformance.js"
 import { stdPropertySections } from "./suite/property.js"
+import { caseMappingSections } from "./suite/case.js"
 import { securityCountsSections } from "./suite/security-counts.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
 import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
@@ -254,8 +256,10 @@ stdFsmSections()
 jsonViewsSections()
 abiConformanceSections()
 stdPropertySections()
+caseMappingSections()
 sqliteObjectsSections()
 await crossLinkSections()
+await androidSections()
 await fileServerSections()
 breakWebSections()
 gfxDemosSections()

@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 121 programs, and the
+//     --instructions    count the instructions each of the 122 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -59,8 +59,9 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx`, `json` and `ui`, which name the std/ programs,
-//                       the nish/gfx program, the JSON field-mix writer and the token importer
+//                       `std`, `gfx`, `json`, `ui` and `sound`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer, the token importer
+//                       and the measured ear table
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -1152,6 +1153,10 @@ const STD_COUNTED = [
     name: "sound-guns",
     what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
   },
+  {
+    name: "sound-ambience",
+    what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",
@@ -1164,6 +1169,10 @@ const STD_COUNTED = [
   {
     name: "sound-music",
     what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
+  },
+  {
+    name: "sound-compose",
+    what: "nish/sound/compose: 4000 bars written in six moods while the tension goes up and down",
   },
   {
     name: "std-temporal-arith",
@@ -1197,6 +1206,7 @@ const STD_COUNTED = [
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
+  { name: "std-case", what: "toUpperCase and toLowerCase of ASCII, mapped, growing and sigma-ending words" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   {
@@ -1333,6 +1343,10 @@ const STD_COUNTED = [
     what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
   },
   {
+    name: "std-ui-scroll",
+    what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
+  },
+  {
     name: "std-ui-tokens",
     what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
   },
@@ -1378,7 +1392,7 @@ const STD_COUNTED = [
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
  * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
- * design token importer.
+ * design token importer, `sound` the measured ear table.
  */
 const ENTRY_COUNTED = [
   {
@@ -1403,6 +1417,14 @@ const ENTRY_COUNTED = [
     what: "one design token file of 8 groups written as a theme module",
     fixture: "bench/std-ui-tokens.json",
     args: () => ["std-ui-tokens.json"],
+  },
+  {
+    // The module is a table and the mixer does not read it, so it has a program of its own.
+    name: "sound-ears-measured",
+    group: "sound",
+    entry: "tests/link/sound_mixer/measured.ts",
+    what: "the measured ear table of nish/sound/ears-measured made n times",
+    args: (n) => [String(n)],
   },
 ]
 
