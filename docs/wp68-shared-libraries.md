@@ -1278,3 +1278,28 @@ container:
 **Sizes.** `build/nish` goes from 7,881,408 to 7,881,968 bytes, and
 `bench/web-frameworks/nish/http-server` at `--profile speed` goes from
 806,488 to 806,504.
+
+## 16. Result: S9, the FNV-1a step
+
+`std/atoms/hash.ts` is one line: `fnv1aStep(hash: u32, value: u32)` answers
+`(hash ^ value) * 16777619`, and `u32` arithmetic wraps by its type. The
+survey's fnv pattern goes from 4 sites (16 lines) at `118895ce` to 3 (12 lines),
+one of which is the atom. This stage claims no gain in speed.
+
+**On the atom:** `TlsTicketCache`'s `home` in `std/net/tls/ticket.ts`, and
+`routerHashWord` in `std/net/router.ts`, which keeps its name and signature.
+`routerHashWord` is a copy of the step though its hash is not FNV-1a of the
+path: after the first byte it takes in a little-endian 32-bit word at a time,
+and the arithmetic of one step does not depend on how wide the value is.
+`tests/link/wp68_fnv` holds the step to published FNV-1a vectors and to a wide
+value, and fails when the atom's operator is changed.
+
+**Not on the atom, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `src/support/map.ts` `fnv1a` | The compiler cannot import the atom yet, for the reasons §15 gives for `src/syntax/lexer.ts` `hexValue`: the seed does not ship `nish/atoms/hash`, and a relative import gives the file two package identities. It can go once a release ships the atom; `bench/wp68-fnv.ts` is the bench to hold that change to, and `bench/map-vs-stringmap.ts` carries a transcription of the function that has to follow it. |
+| `std/net/postgres.ts` `PgBatcher.addText` | Moved, measured and put back: slower than its band, below. |
+
+### The step alone
+
