@@ -4977,6 +4977,14 @@ class FactCollector {
     }
   }
 
+  /** The search a string C reads makes for a NUL, and the panic a hit is (`emitForeignString`). */
+  noteForeignString(arg: Node): void {
+    const checks: string[] = []
+    foreignStringCallees(checks)
+    this.addCallees(checks)
+    this.noteSite(arg, PANIC_FFI_NUL, false, "")
+  }
+
   /**
    * A call whose callee has a signature. A `declare function`'s body is C, so
    * the call is where `ffi` is exercised and the chain ends there, named by the
@@ -5009,10 +5017,7 @@ class FactCollector {
         this.table.stripNull(callee.paramTypes[i]) === T_STRING &&
         !foreignStringIsNulFree(this.unit.program, arg)
       ) {
-        const checks: string[] = []
-        foreignStringCallees(checks)
-        this.addCallees(checks)
-        this.noteSite(arg, PANIC_FFI_NUL, false, "")
+        this.noteForeignString(arg)
       }
       // WP66 S6: a callback's C entry panics when C calls it on another
       // thread or after this call returns (`callbackEntry`). `null` has none.
@@ -5021,6 +5026,17 @@ class FactCollector {
         panicTailCallees(tail)
         this.addCallees(tail)
         this.noteSite(arg, PANIC_FFI_CALLBACK, false, "")
+      }
+      i = i + 1
+    }
+    // WP99 S7: a string C's `...` takes is searched the same way.
+    while (i < args.length) {
+      const arg = args[i]
+      if (
+        this.unit.program.nodeTypes[arg.id] === T_STRING &&
+        !foreignStringIsNulFree(this.unit.program, arg)
+      ) {
+        this.noteForeignString(arg)
       }
       i = i + 1
     }

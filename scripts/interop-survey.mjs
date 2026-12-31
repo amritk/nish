@@ -194,6 +194,8 @@ const NUMBER = new Set(["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f
 const COUNTED = /^CountedBy<(.+), "(\w+)">$/
 // A struct C takes itself: the caller passes an object of the class.
 const BY_VALUE = /^ByValue<(\w+)>$/
+// The literal text a header marks as a `printf` or `scanf` format.
+const FORMAT = /^CFormat<"\w+">/
 const BUFFER = /^(?:readonly )?(?:u8|u16|u32|i32|f32)\[\]$/
 // A callback parameter that takes no `null`: `(arg0: CPtr | null) => i32`. One
 // that does is parenthesised, so its type starts with two.
@@ -257,7 +259,11 @@ const makeCaller = (fn, opaque, classes, sources, sinks, callbacks) => {
   const fallback = resultKind === "return" ? (RETURN_FALLBACK[fn.result] ?? "return 0") : "return"
   const local = (prefix) => `${prefix}${prelude.length + ownParams.length + argsOut.length}`
   for (const p of fn.params) {
-    const type = p.type.replace(BY_VALUE, "$1")
+    const type = p.type.replace(BY_VALUE, "$1").replace(FORMAT, "string")
+    if (type === "CVarArg[]") {
+      // A variadic function is called with its named arguments alone.
+      continue
+    }
     if (counts.has(p.name)) {
       const conv =
         { u64: "toU64", u32: "toU32", u16: "toU16", u8: "toU8", i32: "toI32", i64: "toI64" }[type] ?? "toU64"

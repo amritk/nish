@@ -8,6 +8,7 @@
 // each place can hold and gives every call a dispatcher of its own set, a
 // generated function whose `switch` makes the direct calls (§2.3).
 
+import { refuseVariadics } from "../../checker/variadic"
 import { checkMarkedLayout, refuseMisalignedLoans, relayoutForWindows } from "../../checker/c-layout"
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
@@ -781,7 +782,9 @@ const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void =
  *
  * It is the pass that knows both the whole program and the build's target, so
  * it also refuses a `c-import` module written for the other plain `char`, and
- * a C layout that Windows places differently and that no longer holds.
+ * a C layout that Windows places differently and that no longer holds, a
+ * fixed-arity declaration of a C function another module declares variadic,
+ * and an argument of the wrong width for a `%ld`.
  *
  * A field is refused where it is declared, which need not be where a host
  * reaches its class, so its hint is that of a signature that reaches it. The
@@ -791,6 +794,7 @@ const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void =
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   refuseCharSign(contexts, mode)
   refuseWindowsLayouts(contexts, mode)
+  refuseVariadics(contexts, mode)
   const reached: i32[] = []
   const hinted: HintedReach[] = []
   for (const ctx of contexts) {

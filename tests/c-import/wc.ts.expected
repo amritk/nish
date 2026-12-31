@@ -26,7 +26,4 @@ declare function wc_last(c: counter, span: wc_span): i32
 export declare function wc_report(c: counter): CPtr | null
 export declare function wc_free(c: counter): void
 export declare function wc_free_report(r: CPtr): void
-
-/* Not bound:
- *   wc_log: variadic
- */
+export declare function wc_log(format: string, ...args: CVarArg[]): i32

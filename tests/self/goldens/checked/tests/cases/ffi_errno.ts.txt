@@ -3,12 +3,12 @@
 entry: tests/cases/ffi_errno.ts
 import cErrno from "nish:unsafe" -> builtin cErrno
 unsafe import 10:10 cErrno from "nish:unsafe"
-unsafe call 19:10 cErrno (node 68)
-unsafe call 27:36 cErrno (node 137)
-unsafe call 29:71 cErrno (node 166)
-unsafe call 31:50 cErrno (node 193)
-unsafe call 33:44 cErrno (node 218)
-unsafe call 34:10 cErrno (node 224)
+unsafe call 19:10 cErrno (node 73)
+unsafe call 27:36 cErrno (node 142)
+unsafe call 29:71 cErrno (node 171)
+unsafe call 31:50 cErrno (node 198)
+unsafe call 33:44 cErrno (node 223)
+unsafe call 34:10 cErrno (node 229)
 function open(path: string, flags: i32): i32 -> @open
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign

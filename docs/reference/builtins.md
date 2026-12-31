@@ -6313,6 +6313,46 @@ the start of the struct.
 type CBits<T, N extends number, At extends number = 0> = T
 ```
 
+### CFormat
+
+`CFormat<K>`: the format string of a variadic C function that reads its other
+arguments as `printf` or `scanf` does. `nish c-import` writes it from the
+header's `__attribute__((format(...)))`. It is a `string`, and it is written
+only on one parameter of a `declare function` that ends in
+`...args: CVarArg[]`.
+
+```ts
+declare function log_line(level: i32, format: CFormat<"printf">, ...args: CVarArg[]): void;
+log_line(2, "%d of %d", 3, 4);
+```
+
+After a `"printf"` format, which is a string literal, every argument is
+checked against its conversion. After a `"scanf"` format every argument is a
+`CPtr`, because C writes through it.
+
+```ts
+type CFormat<K extends "printf" | "scanf"> = string
+```
+
+### CVarArg
+
+`CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
+It is written only as the element of the rest parameter `...args: CVarArg[]`
+that ends a `declare function`, and `args` there is no array: each argument is
+passed on its own, the way C passes one after `...`.
+
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+printf("%s is %d\n", "nish", 4);
+```
+
+A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
+`f32` is refused, because C reads a double there: write `toF64(x)`.
+
+```ts
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr
+```
+
 ### HostHandle
 
 `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a

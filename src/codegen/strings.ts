@@ -904,8 +904,10 @@ export const emitForeignString = (
   const passBlock = slot.length > 0 ? fn.newBlock("ffi.passed") : okBlock
   fn.emit(`br i1 ${holds}, label %${failBlock.label}, label %${passBlock.label}`)
   fn.placeBlock(failBlock)
+  // An argument of C's `...` has no parameter to name (WP99 S7).
+  const named = index < callee.paramNames.length ? ` (${callee.paramNames[index]})` : ""
   const message =
-    `\`${callee.sourceName}\`: argument ${index + 1} (${callee.paramNames[index]}) holds a NUL byte, ` +
+    `\`${callee.sourceName}\`: argument ${index + 1}${named} holds a NUL byte, ` +
     "which C would read as the end of the string"
   emitPanicTail(emitter, emitter.stringConstant(message))
   if (slot.length > 0) {
