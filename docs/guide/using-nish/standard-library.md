@@ -301,14 +301,17 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
+| [`nish/sound/ambience`](game-sound.md#a-place-that-is-never-silent) | Wind, rain, a stream, a fire, thunder, a machine, ventilation and a distant battle, made as they play, at a strength the game changes |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
 | [`nish/sound/foley`](game-sound.md#footsteps) | Footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials that follow size and force |
 | [`nish/sound/guns`](game-sound.md#guns-grenades-and-a-bomb) | Six guns, near, far, indoors and suppressed, and the sounds of handling one; grenades and a bomb; and `shotInWorld`, which places the blast and the crack of a shot where a listener hears them |
 | [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
 | [`nish/sound/music`](game-sound.md#music-that-follows-the-game) | Songs written as text in code: tracks, sections and layers that change on the beat, short tunes over the top, and every note on its exact sample while the world has a voice free |
+| [`nish/sound/compose`](game-sound.md#music-that-writes-itself) | Endless music from a mood, a key and a seed, which gets busier, higher and louder with the tension of the game |
 | [`nish/sound/instruments`](game-sound.md#instruments) | A bass, a plucked string, a pad, a lead, an electric piano, bells and a drum kit, worked out as the game loads |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
+| [`nish/sound/ears-measured`](game-sound.md#ears-measured-from-a-dummy-head) | `measuredTaps` and `measuredDelays`: the same table measured from a dummy head. A program that imports it must ship a [notice](game-sound.md#licences) |
 | [`nish/sound/room`](game-sound.md#rooms-and-echoes) | `Room`, `Reverb` and `Echoes`: the tail of a place and the first echoes of the ground and up to five walls, which `nish/sound/mixer` uses |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
@@ -3857,6 +3860,13 @@ images, each a node of the same tree. `nish/ui/events` finds the node an event i
 for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
 both, so most programs import only the controls. See
 [Controls](ui.md#controls).
+
+## `nish/ui/scroll` and `nish/ui/virtual-list`
+
+`scrollView(ui, child)` shows a part of a node that is larger than its place, and
+moves it with the wheel, a finger, the keys or two signals of yours. A
+`virtualList` shows any number of items with the nodes of the rows in view. See
+[Scrolling and long lists](ui.md#scrolling-and-long-lists).
 
 ## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
 

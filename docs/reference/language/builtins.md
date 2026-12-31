@@ -1994,7 +1994,8 @@ supplies the arguments (`examples/wasi-host.mjs`).
   (`` `process.argv` is read-only ``).
 
 **`process.platform` and `process.arch`** describe the machine the **program**
-runs on, so a cross build reports the *target*. Each is `"unknown"` for
+runs on, so a cross build reports the *target*. On Android `process.platform`
+is `"android"`, not `"linux"`. Each is `"unknown"` for
 anything this compiler has no target triple for, every WASI and every
 `--target wasm32` build included. Neither can be assigned to. Unlike
 `process.argv` they carry no rule about the entry point: a wasm or N-API
@@ -6608,7 +6609,9 @@ or the signal and socket scopes (ABI 6); best-effort names them.
 and emit no call, since the host already holds a module to its imports;
 `--profile wasm` refuses IR built with `--sandbox` for the host. A `.ll`
 built with `--sandbox` and linked on a platform other than Linux refuses to
-run, exit 126.
+run, exit 126. The Android targets (`aarch64-linux-android`,
+`x86_64-linux-android`) refuse the flag, exit 2, since Android confines each
+app itself.
 
 **No byte of a program's IR moves without the flag**: the entry, its
 `@llvm.used` slot and the two declarations are emitted only under

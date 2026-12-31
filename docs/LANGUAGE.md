@@ -1493,7 +1493,7 @@ pointer somewhere that outlives the frame — an object literal, `push` — in
 which case it is an arena bump like any other escaping allocation
 (`tests/cases/res_by_value_param` shows both in one golden).
 
-Eight bytes is where the six supported targets agree about a register rather
+Eight bytes is where the supported targets agree about a register rather
 than a number worth tuning; the measurements, and the one place the packing
 still costs something against C and Rust, are in
 [wp17-result-abi.md](wp17-result-abi.md).
@@ -1866,9 +1866,25 @@ booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
 unpacks a result. A `Result` held by pointer is arena memory the next call may
-recycle, so it does not cross to Node, and it crosses to a page as one shape
-only: the result `Result<string, E>`, which the wasm loader copies out before
-it releases the arena (below).
+recycle, so it crosses only as a result, copied out before the arena is
+released. To Node that is any `Result` whose arms are numbers, booleans,
+strings or the arrays an addon exchanges, as the same object
+(`tests/link/napi_async_bytes`); to a page it is one shape,
+`Result<string, E>` (below). As a parameter it crosses to neither.
+
+`--emit-napi-async` adds a `<name>Async` beside every function the addon
+exports, unless the module already exports that name. It answers a promise and
+runs on another thread. It works on a copy of each string and typed array, made
+when it is called: a later change to the caller's array does not reach it, and
+what the function writes to an array parameter stays in the copy, where the
+synchronous call writes to the caller's array.
+
+The promise of `<name>Async` resolves with what the synchronous call returns,
+`{ ok: false, error }` included, and rejects where that call would throw. It
+also rejects when there is no memory for a copy, or when Node refuses to create
+or queue the call, or cancels it. No memory for the copy of the *result* is found
+out after the function has run, so what the function did stays done
+(`tests/link/napi_async_bytes`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
@@ -8215,12 +8231,13 @@ declare i32 @widen_i8(i8 signext)
 declare signext i16 @halve_i16(i16 signext)
 ```
 
-A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
-a narrow result undefined, and a C caller there those of a narrow argument. So
-on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
-**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+A callee clang built for AArch64 Linux, ARM64 Android or 64-bit Windows leaves
+the high bits of a narrow result undefined, and a C caller there those of a
+narrow argument. So on `aarch64-unknown-linux-gnu`, `aarch64-linux-android` and
+`x86_64-w64-windows-gnu` a narrow or `boolean` **result**, and a narrow or `boolean` **parameter of a Nish function C calls
 back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
-widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_android`,
+`ffi_narrow_windows`):
 
 ```llvm
 declare i8 @ext8(i32)
@@ -13834,7 +13851,8 @@ supplies the arguments (`examples/wasi-host.mjs`).
   (`` `process.argv` is read-only ``).
 
 **`process.platform` and `process.arch`** describe the machine the **program**
-runs on, so a cross build reports the *target*. Each is `"unknown"` for
+runs on, so a cross build reports the *target*. On Android `process.platform`
+is `"android"`, not `"linux"`. Each is `"unknown"` for
 anything this compiler has no target triple for, every WASI and every
 `--target wasm32` build included. Neither can be assigned to. Unlike
 `process.argv` they carry no rule about the entry point: a wasm or N-API
@@ -18341,7 +18359,9 @@ entry:
   and emit no call, since the host already holds a module to its imports;
   `--profile wasm` refuses IR built with `--sandbox` for the host. A `.ll`
   built with `--sandbox` and linked on a platform other than Linux refuses to
-  run, exit 126.
+  run, exit 126. The Android targets (`aarch64-linux-android`,
+  `x86_64-linux-android`) refuse the flag, exit 2, since Android confines each
+  app itself.
 - **No byte of a program's IR moves without the flag**: the entry, its
   `@llvm.used` slot and the two declarations are emitted only under
   `--sandbox` ("sandbox: without the flag the IR is the sandboxed IR less the
@@ -19279,8 +19299,9 @@ target triple = "x86_64-unknown-linux-gnu"
 and `target triple` (the strings clang 18 emits for that triple) into every
 module: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
 `x86_64-apple-darwin`, `aarch64-apple-darwin`, `wasm32-unknown-unknown`,
-`wasm32-wasi`, plus common aliases (`x86_64-linux`, `arm64-apple-darwin`,
-`wasm32`, ...); anything else, and `host` on an unsupported machine, is a
+`wasm32-wasi`, `x86_64-w64-windows-gnu`, `aarch64-linux-android`,
+`x86_64-linux-android`, plus common aliases (`x86_64-linux`,
+`arm64-apple-darwin`, `wasm32`, `arm64-v8a`, ...); anything else, and `host` on an unsupported machine, is a
 usage error (exit 2) listing the supported triples
 (`tests/cases/opt_target_triple`). The default emits neither line, so
 clang supplies them at link time.

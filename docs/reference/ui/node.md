@@ -128,6 +128,7 @@ class Ui
 | `column(): UiNode` | Makes a node whose children are one below the other. |
 | `font(face: Face): void` | Sets the font of each text that `text` makes from here on. The nodes there are keep theirs. |
 | `image(w: i32, h: i32): UiNode` | Makes a node that shows an image. Unless its size is set, it is as large as the image. With only one of the two set, or limited, the other follows, so it keeps its shape. |
+| `reveal(n: UiNode): void` | Scrolls the views a node is in, no further than it takes to show the node. A view it does not fit in shows its start. It goes by the last frame, so a node that no frame has laid out yet moves nothing. `Focus.focus` and Tab call it. |
 | `row(): UiNode` | Makes a node whose children are side by side. |
 | `text(s: string): UiNode` | Makes a node that shows a text. |
 | `theme(): Signal<Theme>` | The theme of the tree, which `nish/ui/controls` and the focus ring follow. It is `lightTheme()` until it is set. One `set` changes every control in the next frame:<br><br>`ui.theme().set(darkTheme())`<br><br>Give it a new `Theme`: a change to a field of the one it has tells no node, though one may show it later. A node of the program follows it with a computed that reads it. |
@@ -158,12 +159,15 @@ class UiNode
 | `heightPx: i32` | The height that was set, or -1 when it is a percentage or as high as the content. |
 | `ink: i32` | The colour of the text. |
 | `isChecked: boolean` | Whether the node looks checked. |
+| `isClip: boolean` | Whether what is in the node is cut off at its edges. `clip` sets it. |
 | `isPressed: boolean` | Whether the node looks pressed. |
 | `isRow: boolean` | Whether the children are side by side. Otherwise they are one below the other. |
 | `lineLimit: i32` | What `maxLines` was last given: 0 for as many lines as the text takes. |
 | `mark: Mark` | What the node waits for. A frame clears it. |
 | `paddingPx: i32` | What `padding` was last given. |
 | `parent: UiNode \| null` | The node that holds this one. |
+| `shiftX: f64` | How far `shift` moves the node to the right. |
+| `shiftY: f64` | How far `shift` moves the node down. |
 | `readonly ui: Ui` | The tree's state. |
 | `widthPx: i32` | The width that was set, or -1 when it is a percentage or as wide as the content. |
 | `absolute(): UiNode` | Takes the node out of its line. Its siblings do as if it were not there, and `left`, `top`, `right` and `bottom` place it from the edges of the parent. |
@@ -235,6 +239,7 @@ class UiNode
 | `bottomAuto(): UiNode` | Leaves the bottom edge of an `absolute` node to its size and the other edges. This is how a node starts. |
 | `checked(v: boolean): UiNode` | Sets whether the node looks checked. |
 | `child(n: UiNode): UiNode` | Adds a node after the children there are. |
+| `clip(v: boolean): UiNode` | Cuts what is in the node off at its edges: the part outside is not drawn, and the pointer does not find it. The corners cut nothing off, however round they are. The node's size does not change, so give it one, or `minHeight(0)` in a column that is to shrink it. |
 | `color(v: i32): UiNode` | Sets the colour of the text. |
 | `contentAround(): UiNode` | Shares the spare room around the lines, with half as much at the ends. |
 | `contentBetween(): UiNode` | Shares the spare room between the lines, with none at the ends. |
@@ -299,11 +304,12 @@ class UiNode
 | `minWidthAuto(): UiNode` | Lets the node shrink to the narrowest its content can be, and no more. This is how a node starts. |
 | `minWidthPct(p: f64): UiNode` | Sets the least width as a share of the parent's content. |
 | `onClick(h: Handler): UiNode` | Keeps the handler a click on the node fires, in place of any before. It marks nothing. With it, the node takes the focus, and Enter and Space click it. |
-| `onKey(h: Handler): UiNode` | Keeps the handler that a key fires while the node, or one in it, has the focus. It is called for a press and for each repeat. With it, the node takes the focus. |
+| `onDrag(h: Handler): UiNode` | Keeps the handler that a finger fires when it lands on the node, or in it, and moves away. `UiEvent.dragX` and `dragY` say how far. The `action` is `ACTION_PRESS` for the first event: the handler calls `UiEvent.pass` when it does not want this drag, and a node further out may then take it. Once it did not, it gets `ACTION_MOVE` for each move and `ACTION_RELEASE` as the finger lifts, unless the window loses the focus before that. |
+| `onKey(h: Handler): UiNode` | Keeps the handler that a key fires while the node, or one in it, has the focus. It is called for a press and for each repeat. With it, the node takes the focus. For a key it has no use for, the handler calls `UiEvent.pass`: a scroll the node is in may have one. |
 | `onPointerDown(h: Handler): UiNode` | Keeps the handler that a mouse button going down on the node fires. It reads the button and the place from `Ui.event`. |
 | `onPointerMove(h: Handler): UiNode` | Keeps the handler that the pointer fires as it moves over the node, or anywhere from a press of the left button on the node until that button comes up. |
 | `onPointerUp(h: Handler): UiNode` | Keeps the handler that a mouse button coming up fires. For the left button it is that of the node that took the press, wherever the pointer is by then. A window that loses the focus ends the press without it. |
-| `onWheel(h: Handler): UiNode` | Keeps the handler that the wheel fires over the node. |
+| `onWheel(h: Handler): UiNode` | Keeps the handler that the wheel fires over the node. One that does nothing with the event calls `UiEvent.pass`, so that a scroll the node is in gets it. |
 | `opacity(v: f64): UiNode` | Sets the opacity. |
 | `padding(v: i32): UiNode` | Sets the space around the children, on each side. |
 | `paddingBottom(v: i32): UiNode` | Sets the space between the bottom edge and the children. |
@@ -322,6 +328,7 @@ class UiNode
 | `selfEnd(): UiNode` | As the parent's `itemsEnd`, for this node alone. |
 | `selfStart(): UiNode` | As the parent's `itemsStart`, for this node alone. |
 | `selfStretch(): UiNode` | As the parent's `itemsStretch`, for this node alone. |
+| `shift(x: f64, y: f64): UiNode` | Moves the node, with all that is in it, from where the layout put it. Nothing is laid out for it, and nothing makes room: a frame draws the node, and the pointer finds it, in the new place. It is what a scrolled view does to its content. |
 | `shown(): string` | The text the node shows. |
 | `shrink(v: f64): UiNode` | Sets how much of what a line lacks the node gives up. A node starts with 1. |
 | `states(): NodeStates` | Answers what the pointer and the keyboard do to the node, as signals to bind to. They are made by the first call, so a node nobody asks has none, and they live until `Rt.close`: no effect or scope that asks owns them, nor what `makeUi` ran in. A computed cannot make them. When the first call is in one, or after `Rt.close`, `error` is `NoStates` and the signals never change, so ask once outside it. A node that has them takes a press, so `pressed` tells of one without a handler, unless a node around it has a click or pointer handler: the press is then that node's. |

@@ -3853,16 +3853,16 @@ export const nishSimdSections = () => {
     check(
       "simd: --emit-napi bridges none of the vector signatures, naming the type, nor a class that holds one",
       sides.status === 0 &&
-        n.includes('{"twice", nish_napi_twice}') &&
-        !/nish_napi_(first|make|sum)\b/.test(n) &&
+        n.includes('{"twice", nish_shim_sync_twice}') &&
+        !/nish_shim_sync_(first|make|sum)\b/.test(n) &&
         n.includes("first(v: i32x4): number -- not bridged: parameter 1 (v) is i32x4") &&
         n.includes("make(x: number): i32x4 -- not bridged: it returns i32x4") &&
         n.includes("sum(vs: i32x4[]): number -- not bridged: parameter 1 (vs) is i32x4[]") &&
-        !/nish_napi_pair\b/.test(n) &&
+        !/nish_shim_sync_pair\b/.test(n) &&
         n.includes(
           "pair(x: number): Result<f64x2, string> -- not bridged: it returns Result<f64x2, string>"
         ) &&
-        !/nish_napi_peek(Nested)?\b/.test(n) &&
+        !/nish_shim_sync_peek(Nested)?\b/.test(n) &&
         n.includes("peek(h: Holder): number -- not bridged: parameter 1 (h) is Holder") &&
         n.includes("peekNested(h: Nested): number -- not bridged: parameter 1 (h) is Nested"),
       `${shown(sides)}\n--- lib_napi.c\n${n}`

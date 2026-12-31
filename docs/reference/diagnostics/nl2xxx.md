@@ -16240,7 +16240,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…, which `x86_64-w64-windows-gnu` does not have
+` does not have
 ```
 
 ## NL2862

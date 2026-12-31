@@ -121,7 +121,7 @@ import {
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
 } from "./support/ice"
-import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
+import { isAndroidTriple, resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
 import { cImport } from "./tools/c-import/c-import"
 import { protoCommand } from "./tools/proto/cli"
 import { schemaCommand } from "./tools/schema/cli"
@@ -694,8 +694,8 @@ const libraryProblem = (link: string, profile: string, opts: Options, pgo: boole
   if (profile === "wasi" || opts.target.startsWith("wasm")) {
     return "--lib writes a native library; a wasm module already is one a host loads"
   }
-  if (opts.target === WINDOWS_TRIPLE) {
-    return `--lib does not write a library for ${WINDOWS_TRIPLE} yet`
+  if (opts.target === WINDOWS_TRIPLE || isAndroidTriple(opts.target)) {
+    return `--lib does not write a library for ${opts.target} yet`
   }
   if (opts.sandbox !== 0) {
     return "`--sandbox` cannot be used with --lib: a library has no `main`, and the process that loads it is not the compiler's to confine"
@@ -1733,6 +1733,16 @@ const commandMain = (): i32 => {
         )
         return 2
       }
+      // Android's kernel is Linux, but its own rules already confine an app
+      // and decide which of these calls it may make, so nothing here says the
+      // sandbox would hold.
+      if (isAndroidTriple(triple)) {
+        reportRootFailure(
+          `--sandbox confines a Linux process and is not supported on ${triple}, where Android confines each app itself, so build without --sandbox`,
+          json
+        )
+        return 2
+      }
     }
   }
   // `--capabilities` is no product, so `run` takes it, but `--fix` answers
@@ -1846,9 +1856,9 @@ const commandMain = (): i32 => {
   }
 
   // WP78: a `--link` for another machine is a cross link: Linux to the other
-  // Linux architecture or to Windows, with lld and a sysroot, and macOS to the
-  // other macOS architecture, against the SDK
-  // (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // Linux architecture or to Windows, with lld and a sysroot, or to Android,
+  // with its NDK (WP120 S1), and macOS to the other macOS architecture, against
+  // the SDK (docs/guide/using-nish/cross-compiling.md). The rest are refused
   // here, before anything compiles, naming what is missing; `--target` alone
   // still writes the IR for any triple.
   const cross = crossLinkFor(link, profile, opts.target)
@@ -1872,7 +1882,8 @@ const commandMain = (): i32 => {
   // `run` asks the same question only when it has a link to do
   // (`buildIntoCache`): a cached binary needs no C compiler, and the probe is
   // most of what a run that finds one costs.
-  if (link.length > 0) {
+  // An Android link runs the NDK's own compiler, which `crossLinkFor` found.
+  if (link.length > 0 && !isAndroidTriple(cross.triple)) {
     const problem = missingToolchain("--link")
     if (problem.length > 0) {
       reportToolchainFailure(problem, json)
@@ -3142,6 +3153,7 @@ class LinkPlace {
   wasm: boolean
   darwin: boolean
   windows: boolean
+  android: boolean
   /** The private directory a `pkg-config` answer is written in: null until the first asks for it, `""` when there is none. */
   scratchRoot: string | null
 
@@ -3151,6 +3163,7 @@ class LinkPlace {
     this.wasm = wasm
     this.darwin = triple.indexOf("-apple-") >= 0
     this.windows = triple === WINDOWS_TRIPLE
+    this.android = isAndroidTriple(triple)
     this.scratchRoot = null
   }
 }
@@ -3278,6 +3291,9 @@ const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[],
   if (kind === "rpath") {
     if (site.place.links && site.place.windows) {
       return `\`${entry}\` is a run path, which a Windows binary does not have`
+    }
+    if (site.place.links && site.place.android) {
+      return `\`${entry}\` is a run path, which a static Android binary does not have`
     }
     addOnce(links.rpaths, entry)
     return ""
@@ -4154,7 +4170,8 @@ const hasCompactClass = (compilation: Compilation): boolean => compilation.opts.
  * What a `--link` is built for, beyond the profile: the triple and sysroot
  * `scripts/build.sh` takes for a cross link (WP78), both empty for a link
  * for this machine, and the refusal when the link cannot be built here. A
- * macOS triple has no sysroot: build.sh asks `xcrun` for the SDK.
+ * macOS triple has no sysroot: build.sh asks `xcrun` for the SDK. An Android
+ * one's is the NDK, which holds its compiler as well as its libc.
  */
 class CrossLink {
   triple: string
@@ -4171,6 +4188,45 @@ class CrossLink {
 /** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
 const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
 
+/** Where an NDK for Linux keeps its clang, under the NDK's directory. */
+const NDK_CLANG: string = "toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+
+/** The C compiler a link for `cross` runs: the NDK's own for Android, `cCompiler`'s otherwise. */
+const crossCompiler = (cross: CrossLink): string =>
+  isAndroidTriple(cross.triple) ? `${cross.sysroot}/${NDK_CLANG}` : cCompiler()
+
+/**
+ * The link `--link --target` asks for on Android (WP120 S1): against the NDK
+ * `ANDROID_NDK_HOME` names, or else the one `scripts/fetch-android.sh` put in
+ * the package's `build/android/ndk`. The NDK brings its own clang and lld, so
+ * neither is asked for on PATH.
+ */
+const androidLink = (target: string): CrossLink => {
+  let place = getenv("ANDROID_NDK_HOME") ?? ""
+  let why = ""
+  if (place.length === 0) {
+    const pkg = findPackage()
+    if (pkg.root.length > 0) {
+      place = `${pkg.root}/build/android/ndk`
+    } else {
+      why = `ANDROID_NDK_HOME is not set, and there is no package root to look for a fetched one in (${pkg.where()})`
+    }
+  }
+  if (why.length === 0) {
+    why = `${place} holds no ${NDK_CLANG}`
+  }
+  // Absolute, as every sysroot is: build.sh compiles from inside `runtime/`.
+  const ndk = realPath(place)
+  if (ndk === null || realPath(`${ndk}/${NDK_CLANG}`) === null) {
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh --accept-licenses\`, which accepts Google's licence; ${why}`
+    )
+  }
+  return new CrossLink(target, ndk, "")
+}
+
 /** A link for this machine: no triple, no sysroot, nothing refused. */
 const nativeLink = (): CrossLink => new CrossLink("", "", "")
 
@@ -4182,7 +4238,8 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
  * macOS. Linux to the other Linux architecture needs `NISH_SYSROOT` and
  * `ld.lld`, and is refused without either rather than left to fail in build.sh.
  * A Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
- * names another root (WP79 S2).
+ * names another root (WP79 S2). An Android one links on Linux with the NDK
+ * (`androidLink`).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
   const host = resolveTarget("host")
@@ -4204,15 +4261,22 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
     )
   }
   const windows = target === WINDOWS_TRIPLE
+  const android = isAndroidTriple(target)
   if (hostTriple.indexOf("-linux-") < 0) {
-    const what = windows
-      ? "a Windows binary is linked on Linux, with mingw-w64"
-      : "a Linux binary is not yet linked on this host"
+    let what = "a Linux binary is not yet linked on this host"
+    if (windows) {
+      what = "a Windows binary is linked on Linux, with mingw-w64"
+    } else if (android) {
+      what = "an Android binary is linked on Linux, with the NDK"
+    }
     return new CrossLink(
       "",
       "",
       `--link --target ${target}: ${what}; build it on Linux, or drop --link to write only the IR`
     )
+  }
+  if (android) {
+    return androidLink(target)
   }
   // WP79 S2: a Windows binary links against mingw-w64, whose root on Debian
   // and Ubuntu is \`/usr\`; that is the default when it holds mingw-w64's
@@ -4381,7 +4445,7 @@ const cachedRuntime = (
   if (!quietPrivateRoot(cacheRoot)) {
     return none
   }
-  const cc = cCompiler()
+  const cc = crossCompiler(cross)
   const probe = makeScratchFile(cacheRoot, ".cc")
   if (probe.length === 0) {
     return none

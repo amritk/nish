@@ -2,7 +2,7 @@
 
 # nish/host/save-place
 
-Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. Both are functions of their arguments and touch no file, so each system's answer can be checked on any machine.
+Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, Android, macOS and Windows. Both are functions of their arguments and touch no file, so each system's answer can be checked on any machine.
 
 ```ts
 import {
@@ -58,7 +58,7 @@ are not among them, and `nish/host/save` does not make those.
 
 | `system` | The save's folder |
 | --- | --- |
-| `"linux"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
+| `"linux"`, `"android"` | `$XDG_DATA_HOME/nish/<name>` when that is an absolute path, else `$HOME/.local/share/nish/<name>` |
 | `"darwin"` | `$HOME/Library/Application Support/nish/<name>` |
 | `"win32"` | `%APPDATA%\nish\<name>` |
 

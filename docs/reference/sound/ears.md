@@ -47,7 +47,7 @@ One sound on its way into one ear: the direction it comes from, and the one it c
 
 <scalar-card title="Ears" icon="phosphor/regular/cube" href="#ears">
 
-The ears' answer to every direction: a table of filters and delays, made once and shared by every `Ear`.
+The ears' answer to every direction: a table of filters and delays, made or given once and shared by every `Ear`.
 
 </scalar-card>
 
@@ -67,8 +67,9 @@ change as it plays.
 `nish/sound/mixer` uses both, and a game needs only that. Reach for this
 module to put one sound in headphones without a mixer:
 
-The table is computed, not measured. Its three parts come from published
-work, and the code is our own:
+An `Ears` may be given a table instead, such as the one in
+`nish/sound/ears-measured`. The one made here is computed, not measured. Its
+three parts come from published work, and the code is our own:
 
 - The lead of the near ear is R. S. Woodworth's formula for the path round a
   ball ("Experimental Psychology", 1938): `a cos` on the near side, and an
@@ -117,8 +118,8 @@ class Ear
 
 ### Ears
 
-The ears' answer to every direction: a table of filters and delays, made
-once and shared by every `Ear`.
+The ears' answer to every direction: a table of filters and delays, made or
+given once and shared by every `Ear`.
 
 It holds the right ear only. The left ear is the right one of a mirrored
 world, so the two sides match to the last bit.
@@ -129,7 +130,8 @@ class Ears
 
 | Member | |
 | --- | --- |
-| `new Ears()` | Work the table out. This is set-up work: make one, and keep it. |
+| `new Ears(taps: readonly f32[] \| null = null, delays: readonly f32[] \| null = null)` | Work the table out, or take one that was measured. This is set-up work: make one, and keep it.<br><br>`const ears = new Ears(measuredTaps(), measuredDelays());`<br><br>A given table is copied, so a later change to the arrays is not heard. |
+| `readonly given: boolean` | Whether these are the ears of the table that was given. It is false for the ears worked out here, which is also what a table of the wrong size gets. |
 | `look(x: f64, y: f64, z: f64, into: f32[]): f32` | The filter and the delay of the right ear for one direction, blended from the four nearest in the table. No angle is worked out, so there is no call to a trigonometric function. |
 
 ## Constants

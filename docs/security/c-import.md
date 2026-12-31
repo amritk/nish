@@ -526,8 +526,8 @@ whole message), `c-import: the data model is read through CRLF line ends`.
 ### A module for another plain `char`
 
 A plain `char` is signed on x86-64, on Apple's arm64 and on wasm32, and
-unsigned on AArch64 Linux, so a binding of one is right for one of the two only:
-`charSignOf` reads the target, and a module that binds a plain `char` by value,
+unsigned on AArch64 Linux and ARM64 Android, so a binding of one is right for
+one of the two groups only: `charSignOf` reads the target, and a module that binds a plain `char` by value,
 in a field, behind an out pointer or as a variable records it on its fourth line. So does one
 with an enumerator or a macro whose value the sign decides (`'\377'`,
 `(char)200`, or a constant spelled with one: `readsPlainChar`).
@@ -541,7 +541,9 @@ model's above: it guards against a stale generated module, not a forged one.
 
 Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a
 build where it is signed, the whole message), `tests/c-import/chars.h` for both
-targets, and in `tests/run.js` `c-import: a constant that depends on whether plain
+targets, and in `tests/run.js` `c-import: a plain char is a u8 for ARM64 Android
+and an i8 for x86-64 Android, and each module is refused for the other`,
+`c-import: a constant that depends on whether plain
 char is signed records the sign, and one that does not records nothing` and
 `c-import: a character constant, a cast to char or its typedef, a macro, …`.
 What `charSignOf` and `charSignOfBuild` answer for wasm32 and for Apple's arm64

@@ -29,7 +29,11 @@
  * bumps or moves a block in the current chunk (the struct and text bumps,
  * `nish_array_grow` in place and by a copy, `nish_cross_in`,
  * `nish_arena_keep`, `nish_region_adopt`'s carve), and checks
- * each block it hands out is 8-aligned: "misaligned ok", exit 0. */
+ * each block it hands out is 8-aligned: "misaligned ok", exit 0.
+ *
+ * An Android build (`node tests/run.js android`) takes the based shape too, and
+ * maps 0x70000000 before the runtime starts on every run, where an app's Java
+ * runtime has its heap: the positive checks must still pass. */
 
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -69,15 +73,29 @@ static int failures;
     }                                                       \
   } while (0)
 
+#ifndef MAP_FIXED_NOREPLACE
+/* Linux's value, as runtime.c defines it for an older libc; the modes that use
+   it run only on Linux and Android. */
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
+
+#ifdef __ANDROID__
+#define JAVA_HEAP ((void *)(uintptr_t)0x70000000)
+/* Maps a page where an app's Java runtime has its heap, before the runtime's
+   constructor reserves its range. */
+__attribute__((constructor(101))) static void java_heap_first(void) {
+  void *p = mmap(JAVA_HEAP, 4096, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  if (p != JAVA_HEAP) {
+    fputs("could not map 0x70000000 first\n", stderr);
+    exit(3);
+  }
+}
+#endif
+
 /* Maps the fixed address first, so the runtime's reservation finds it busy. */
 __attribute__((constructor(101))) static void busy_first(void) {
   const char *e = getenv("NISH_RANGE_TEST_BUSY");
   if (!e || strcmp(e, "1") != 0) return;
-#ifndef MAP_FIXED_NOREPLACE
-  /* Linux's value, as runtime.c defines it for an older libc; the mode runs
-     only on Linux. */
-#define MAP_FIXED_NOREPLACE 0x100000
-#endif
   void *p = mmap((void *)((uintptr_t)1 << 30), 4096, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
   if (p != (void *)((uintptr_t)1 << 30)) {
     fputs("busy: could not map 0x40000000 first\n", stderr);
@@ -185,7 +203,7 @@ static void grow(void) {
 static int positive(void) {
   CHECK(nish_arena_range_abi == 1, "the ABI symbol is %d", nish_arena_range_abi);
   CHECK(nish_ref_base != 0, "no range reserved before main");
-#if defined __linux__ && !defined NISH_RANGE_TEST_BASED
+#if defined __linux__ && !defined __ANDROID__ && !defined NISH_RANGE_TEST_BASED
   CHECK(nish_ref_base == (char *)((uintptr_t)1 << 30), "the fixed range is at %p, not 0x40000000", (void *)nish_ref_base);
 #endif
 

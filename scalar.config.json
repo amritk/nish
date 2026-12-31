@@ -2473,6 +2473,21 @@
                               ]
                             }
                           },
+                          "/noise": {
+                            "type": "page",
+                            "title": "noise",
+                            "filepath": "docs/reference/gfx/noise.md",
+                            "head": {
+                              "title": "noise · Nish",
+                              "meta": [{ "property": "og:title", "content": "noise" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/noise"
+                                }
+                              ]
+                            }
+                          },
                           "/pass": {
                             "type": "page",
                             "title": "pass",
@@ -2899,6 +2914,36 @@
                         "type": "group",
                         "title": "sound",
                         "children": {
+                          "/ambience": {
+                            "type": "page",
+                            "title": "ambience",
+                            "filepath": "docs/reference/sound/ambience.md",
+                            "head": {
+                              "title": "ambience · Nish",
+                              "meta": [{ "property": "og:title", "content": "ambience" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/ambience"
+                                }
+                              ]
+                            }
+                          },
+                          "/compose": {
+                            "type": "page",
+                            "title": "compose",
+                            "filepath": "docs/reference/sound/compose.md",
+                            "head": {
+                              "title": "compose · Nish",
+                              "meta": [{ "property": "og:title", "content": "compose" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/compose"
+                                }
+                              ]
+                            }
+                          },
                           "/ears": {
                             "type": "page",
                             "title": "ears",
@@ -2910,6 +2955,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/sound/ears"
+                                }
+                              ]
+                            }
+                          },
+                          "/ears-measured": {
+                            "type": "page",
+                            "title": "ears-measured",
+                            "filepath": "docs/reference/sound/ears-measured.md",
+                            "head": {
+                              "title": "ears-measured · Nish",
+                              "meta": [{ "property": "og:title", "content": "ears-measured" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/ears-measured"
                                 }
                               ]
                             }
@@ -3328,6 +3388,21 @@
                               ]
                             }
                           },
+                          "/scroll": {
+                            "type": "page",
+                            "title": "scroll",
+                            "filepath": "docs/reference/ui/scroll.md",
+                            "head": {
+                              "title": "scroll · Nish",
+                              "meta": [{ "property": "og:title", "content": "scroll" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/scroll"
+                                }
+                              ]
+                            }
+                          },
                           "/text": {
                             "type": "page",
                             "title": "text",
@@ -3369,6 +3444,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/tokens"
+                                }
+                              ]
+                            }
+                          },
+                          "/virtual-list": {
+                            "type": "page",
+                            "title": "virtual-list",
+                            "filepath": "docs/reference/ui/virtual-list.md",
+                            "head": {
+                              "title": "virtual-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "virtual-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/virtual-list"
                                 }
                               ]
                             }

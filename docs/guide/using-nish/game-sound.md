@@ -520,6 +520,43 @@ Through speakers that does not work, because both ears hear both speakers. Call
 and right. Nothing can tell your game what the player wears, so put the choice in
 your settings menu.
 
+### Ears measured from a dummy head
+
+`nish/sound/ears-measured` holds the same kind of table as the mixer's ears, but
+measured: from microphones in the ears of a dummy head at the University of York.
+A `SoundWorld` uses the ears it works out unless you give it others when you make
+it:
+
+<!-- nish:ok -->
+```ts
+import { Ears } from "nish/sound/ears"
+import { measuredDelays, measuredTaps } from "nish/sound/ears-measured"
+import { SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const ears = new Ears(measuredTaps(), measuredDelays())
+  const world = new SoundWorld(2880000, ears) // room for a minute of sounds
+  const out = new Float32Array(256)
+  world.mix(out, 128)
+  console.log(`${ears.given}`)
+  return 0
+}
+```
+
+```
+true
+```
+
+`ears.given` is `false` when a table has the wrong size, and the ears are then the
+ones a world works out for itself. A world keeps the ears it was made with.
+
+The table is not an exact copy of that head. Its filters are cut short, so between
+500 and 1000 Hz they are typically 2 dB from what was measured, and 10 dB in the
+worst direction.
+
+A program that imports it must ship a notice: see [Licences](#licences). One that
+does not import it has none of the data in it.
+
 ### Rooms and echoes
 
 `world.setRoom(Room.Hall)` puts the whole world in a hall: every sound leaves a
@@ -543,9 +580,13 @@ itself when you go to `Room.None`.
 
 The first **echo** tells a listener how near the walls are. In a room, up to
 eight sounds with a place each give one off the ground, which `setGround` puts
-at a height. The loudest of those that start have them first. A sound that grows
-louder later may go without. Name up to five walls with `setWall`, by a place on
-the wall and the way it faces, and they give one off each wall as well. Your
+at a height. At most two echoes change hands in a block, and a sound already
+playing takes one only from a sound it is a quarter louder than. So a sound that
+starts while eight others have an echo may go without, and so may one that grows
+louder later.
+
+Name up to five walls with `setWall`, by a place on the wall and the way it
+faces, and they give one off each wall as well. Your
 game knows its walls, so keep naming the nearest ones as the player goes about:
 
 <!-- nish:ok -->
@@ -1058,3 +1099,282 @@ of the 60 seconds a `SoundWorld` has room for, so 24 notes of 1.5 seconds take 9
 Every call and its limits are in the references for
 [`nish/sound/music`](../../reference/sound/music.md) and
 [`nish/sound/instruments`](../../reference/sound/instruments.md).
+
+## Music that writes itself
+
+`nish/sound/compose` makes the music up while the game plays, so there is no
+song to write and no loop to grow tired of. You choose a mood, a key and a
+seed, and tell it how tense the game is:
+
+<!-- nish:ok -->
+```ts
+import { Composer, EndlessMusic, fullBand, Mood } from "nish/sound/compose"
+import { SoundWorld } from "nish/sound/mixer"
+
+const FRAMES: i32 = 800 // a sixtieth of a second
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const band = fullBand() // a bass, pads, a plucked string, a lead and drums
+  band.renderAll(world)
+
+  const composer = new Composer(band, Mood.Action, 57, 2024) // in A, seed 2024
+  const music = new EndlessMusic(world, composer, 120.0)
+  music.play()
+
+  const out = new Float32Array(1600) // left, right, left, right, ...
+  for (let frame: i32 = 0; frame < 480; frame++) {
+    const danger = toF64(frame) / 480.0 // from your game: enemies near, health lost
+    composer.setTension(danger)
+    music.update(FRAMES)
+    world.mix(out, FRAMES)
+    if (frame % 120 === 90) {
+      console.log(`tension ${danger}, beat ${music.beat()}`)
+    }
+  }
+  return 0
+}
+```
+
+```
+tension 0.1875, beat 3.033333333333333
+tension 0.4375, beat 3.0333333333333337
+tension 0.6875, beat 3.0333333333333337
+tension 0.9375, beat 3.0333333333333337
+```
+
+Call `update` just before every `mix`, with the same number of frames, as for a
+song. Each bar is written just before it starts, so a new tension or mood is
+heard from the next bar. There is one exception: when a bar starts half way
+between two frames of sound and an `update` ends right there, that bar is
+already written, and the change waits for the one after it.
+
+### Moods and tension
+
+| Mood | What it is like | Beats a minute |
+| --- | --- | --- |
+| `Mood.Calm` | major, with little moving | 76 |
+| `Mood.Tense` | a scale that never settles | 100 |
+| `Mood.Action` | minor, with drums and bass always there | 138 |
+| `Mood.Dark` | the lowest, in the harmonic minor | 66 |
+| `Mood.Bright` | major with a raised fourth | 120 |
+| `Mood.Victory` | a march, with the tune always there | 126 |
+
+Tension goes from 0 to 1. More of it brings in more of the band, gives each
+player more notes, and moves them higher and louder. A small step can be too
+little for one more note, and in a bar of fewer than four beats a player can
+stay as it is all the way to 1. This counts the notes of 32 bars:
+
+<!-- nish:ok -->
+```ts
+import { Composer, fullBand, Mood, Score } from "nish/sound/compose"
+import { REST } from "nish/sound/music"
+
+const notesAt = (tension: f64): f64 => {
+  const composer = new Composer(fullBand(), Mood.Calm, 60, 7)
+  const score = new Score()
+  composer.setTension(tension)
+  let notes: f64 = 0.0
+  for (let bar: i32 = 0; bar < 32; bar++) {
+    composer.write(score) // the next bar, for each of the five players
+    for (const part of [score.bass, score.pads, score.pulse, score.tune, score.drums]) {
+      const steps = part.count() // its notes and its rests
+      for (let i: i32 = 0; i < steps && i < toI32(part.notes.length); i++) {
+        notes += part.notes[i].pitch !== REST ? 1.0 : 0.0
+      }
+    }
+  }
+  return notes
+}
+
+export const main = (): i32 => {
+  const steps: f64[] = [0.0, 0.5, 1.0]
+  for (const tension of steps) {
+    console.log(`tension ${tension}: ${notesAt(tension)}`)
+  }
+  return 0
+}
+```
+
+```
+tension 0: 224
+tension 0.5: 692
+tension 1: 1248
+```
+
+`composer.setMood(Mood.Victory)` starts new chords and a new tune at the next
+bar. The key stays, and so does the tempo, which `EndlessMusic` takes once when
+you make it. Leave the tempo out and it is the one in the table.
+
+### One seed, one piece
+
+The same mood, key, seed, band and number of beats, with the same tension at each
+bar, give the same music every time. The tension takes no part in the random choices, so two
+players with one seed and different tensions hear one piece, thinner or fuller.
+Give each level its own seed and it has its own theme.
+
+A tune is stated, varied, answered by another and brought back, and it stays for
+32 bars before a new one takes over. `composer.inKey(note)` says whether a note
+is in the scale of the bar that was written last, for a pickup or a menu sound
+that should match the music.
+
+### Layers and stingers
+
+The players are the layers `bass`, `pads`, `pulse`, `tune` and `drums`, so
+`music.fade("tune", 0.0, 4.0)` leaves room for someone who speaks. They take the
+world's first five layers. A `Song` of your own can play over them when you make
+its `Music` with 5 as the first layer.
+
+`new Band(...)` takes instruments of your own, and each player keeps to its
+instrument's range. `fullBand` takes about 45 of the 60 seconds of sound a
+`SoundWorld` has room for.
+
+Every call and its limits are in the reference for
+[`nish/sound/compose`](../../reference/sound/compose.md).
+
+## A place that is never silent
+
+`nish/sound/ambience` makes the sounds that go on all the time: `Wind`, `Rain`,
+`Stream`, `Fire`, `Thunder`, `Machine` (a hum), `Vent` (moving air) and
+`Battle` (a fight far away). They are worked out as they play, so there is no
+recording to load and no loop for the player to notice.
+
+All but [`Battle`](#a-battle-far-away) are **beds**. Make one once, with a seed.
+The first number of `set` says how strong it is, from 0 to 1, and the second what
+it is like. Then call `feed` before each `mix`, and it keeps a live voice
+supplied. It makes at most 3,968 frames ahead, so a voice runs out part of
+the way through a longer mix. A stream is over there, so it has one voice.
+Rain is all around, so it has two, one on each side of the listener:
+
+<!-- nish:ok -->
+```ts
+import { feed, Rain, Stream } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const stream = new Stream(SOUND_RATE, 1)
+  const rainLeft = new Rain(SOUND_RATE, 2)
+  const rainRight = new Rain(SOUND_RATE, 3) // another seed
+
+  const overThere = world.playLive(12.0, 0.0, -5.0, 4.0)
+  const left = world.playLive(-1.0, 0.0, 0.0, 0.5)
+  const right = world.playLive(1.0, 0.0, 0.0, 0.5)
+
+  stream.set(0.8, 0.5) // fast, and neither shallow nor deep
+  const out = new Float32Array(1600) // 800 frames, left and right
+  for (let step: i32 = 0; step < 60; step++) {
+    // A storm comes in over one second.
+    const storm = toF64(step) / 60.0
+    rainLeft.set(storm, 0.7)
+    rainRight.set(storm, 0.7)
+
+    feed(stream, world, overThere, 800)
+    feed(rainLeft, world, left, 800)
+    feed(rainRight, world, right, 800)
+    world.mix(out, 800)
+  }
+  console.log(`it is raining: ${world.playing(left) && world.playing(right)}`)
+  return 0
+}
+```
+
+```
+it is raining: true
+```
+
+Give the two sides different seeds. With one seed they are the same sound twice,
+and the player hears one point in the middle instead of rain all around. When the
+listener moves, move both voices along with `moveTo`.
+
+You can call `set` as often as you like. The bed moves to its new loudness over
+its next 128 samples, so even a jump from silence to full strength does not
+click. At strength 0 a bed falls silent. `Thunder` strikes no more, but a clap
+that has begun rumbles to its end.
+
+| Bed | The second number of `set`, from 0 to 1 but for `Thunder` |
+| --- | --- |
+| `Wind` | gust: how much it comes and goes |
+| `Rain` | size: from drizzle to big drops |
+| `Stream` | depth: from a trickle over stones to a deep river |
+| `Fire` | crackle: how much it spits |
+| `Thunder` | distance, in metres from 100 to 15,000: far thunder is duller and rumbles for longer |
+| `Machine` | load: how hard it works. Its pitch is the last number of `new Machine` |
+| `Vent` | narrow: from an open grille to a thin gap |
+
+`Thunder` strikes by itself, as often as its strength says. To follow a flash
+that your game draws, leave the strength at 0 and call `strike(distance)`. Its
+sound starts then, so call it about 3 seconds after the flash for each kilometre.
+A strike further off than the last one is not heard while that one is still
+louder.
+
+### A battle far away
+
+`Battle` has no sound of its own. It plays sounds from your bank in bursts,
+each from its own place near the spot you name. Tell it which sounds, and how
+many metres from the spot a burst can be. Then call `play` before each `mix`:
+
+<!-- nish:ok -->
+```ts
+import { Battle } from "nish/sound/ambience"
+import { SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Decay, multiplyInto, Noise } from "nish/sound/parts"
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const shot = new Array<f32>(9600)
+  const curve = new Array<f32>(9600)
+  const fade = new Decay(SOUND_RATE, 0.1)
+  new Noise(SOUND_RATE, 1).brown(shot)
+  fade.strike(1.0)
+  fade.fill(curve)
+  multiplyInto(shot, curve)
+
+  const battle = new Battle(1, [world.add(shot)], 150.0)
+  battle.set(0.7, 0.5) // busy, with bursts of a middling length
+  const out = new Float32Array(1600)
+  let most: i32 = 0
+  for (let step: i32 = 0; step < 600; step++) {
+    battle.play(world, 800.0, 0.0, -300.0, 300.0, 800)
+    world.mix(out, 800)
+    most = Math.max(most, world.voiceCount())
+  }
+  console.log(`shots were fired: ${most > 0}`)
+  return 0
+}
+```
+
+```
+shots were fired: true
+```
+
+A shot far away takes time to arrive, about 3 seconds for each kilometre, and
+holds one of the world's 256 voices until it has been heard. While 128 are in use, a battle
+leaves its shots out, so the other half stays free for your game.
+
+All eight at full strength take under half of one percent of a core to make on a
+server processor. The [`nish/sound/ambience` reference](../../reference/sound/ambience.md)
+gives every range.
+
+## Licences
+
+`nish/sound` is part of Nish, under the MIT licence. We claim no rights in the
+sounds and music your game makes with it: they are yours to sell, publish and
+record.
+
+One module holds other people's work. A game that imports
+`nish/sound/ears-measured` must ship two things with it, in its credits or in a
+file beside it:
+
+- the text of the Apache License 2.0, which is `std/sound/LICENSE-sadie2` in the
+  Nish package;
+- this notice, which also says that the data was changed:
+
+```
+This product includes data developed at The Audio Lab, University of York, UK
+(Cal Armstrong, Lewis Thresh, Gavin Kearney) as part of the SADIE Project.
+https://doi.org/10.3390/app8112029
+Copyright 2018, University of York. The data was modified for Nish.
+```
+
+No other module of `nish/sound` asks for a notice of its own.

@@ -36,8 +36,9 @@ target triple = "x86_64-unknown-linux-gnu"
 and `target triple` (the strings clang 18 emits for that triple) into every
 module: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
 `x86_64-apple-darwin`, `aarch64-apple-darwin`, `wasm32-unknown-unknown`,
-`wasm32-wasi`, plus common aliases (`x86_64-linux`, `arm64-apple-darwin`,
-`wasm32`, ...); anything else, and `host` on an unsupported machine, is a
+`wasm32-wasi`, `x86_64-w64-windows-gnu`, `aarch64-linux-android`,
+`x86_64-linux-android`, plus common aliases (`x86_64-linux`,
+`arm64-apple-darwin`, `wasm32`, `arm64-v8a`, ...); anything else, and `host` on an unsupported machine, is a
 usage error (exit 2) listing the supported triples
 (`tests/cases/opt_target_triple`). The default emits neither line, so
 clang supplies them at link time.
