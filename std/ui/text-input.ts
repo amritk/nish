@@ -206,6 +206,17 @@ const cutOf = (t: TextBuf, i: i32): i32 => {
   return at
 }
 
+// How many bytes a character that starts with this byte has. One that starts none is on its own.
+const sizeOf = (first: i32): i32 => {
+  if (first < 0xc0) {
+    return 1
+  }
+  if (first < 0xe0) {
+    return 2
+  }
+  return first < 0xf0 ? 3 : 4
+}
+
 // Whether the bytes from `i` up to `end`, which `endOf` gave, are one character of UTF-8.
 const isWhole = (t: TextBuf, i: i32, end: i32): boolean => {
   const first = byteAt(t, i)
@@ -245,8 +256,9 @@ export const cleanText = (from: TextBuf, to: TextBuf, isLine: boolean): void => 
   to.clear()
   let i: i32 = 0
   while (i < from.length) {
-    const end = endOf(from, i)
     const first = byteAt(from, i)
+    // A byte too many after a character is lost, and not the character.
+    const end = least(endOf(from, i), sum(i, sizeOf(first)))
     if (!isWhole(from, i, end)) {
       putLost(to)
     } else if (first === LINE_FEED || first === RETURN) {
@@ -773,10 +785,11 @@ export class TextInput {
    */
   insert(text: string): boolean {
     this.commit()
-    const { raw } = this.desk
+    const { clean, raw } = this.desk
     raw.clear()
     raw.str(text)
-    return this.type(raw, Edit.Other)
+    cleanText(raw, clean, !this.isMulti)
+    return this.change(this.low(), this.top(), clean, Edit.Other)
   }
 
   // Runs again what depends on how the field is set up.
@@ -822,7 +835,8 @@ export class TextInput {
   type(raw: TextBuf, how: Edit): boolean {
     const { clean } = this.desk
     cleanText(raw, clean, !this.isMulti)
-    return this.change(this.low(), this.top(), clean, how)
+    // A paste of nothing is no request to erase the selection.
+    return clean.length > 0 && this.change(this.low(), this.top(), clean, how)
   }
 
   /** Replaces a part of the text, which can be undone. @internal */
@@ -902,19 +916,15 @@ export class TextInput {
 
   // ---- what an input method composes ----
 
-  /** Shows what is being composed, with the cursor after `count` characters of it. @internal */
-  compose(raw: TextBuf, count: i32): void {
+  /** Shows what is being composed, with the cursor at a byte of it. @internal */
+  compose(raw: TextBuf, to: i32): void {
     const { composing } = this
     cleanText(raw, composing, true)
     if (composing.length > 0 && this.low() !== this.top()) {
       this.erase(0)
       this.isSwap = this.log.done > 0
     }
-    let at: i32 = 0
-    for (let i: i32 = 0; i < count && at < composing.length; i++) {
-      at = endOf(composing, at)
-    }
-    this.composedAt = at
+    this.composedAt = cutOf(composing, to)
     this.again.set(gfxNextCount(this.again.peek()))
   }
 
@@ -1651,7 +1661,10 @@ class Desk {
   /** The field that has the focus. One that was disposed has it no longer. */
   now(): TextInput | null {
     const { field } = this
-    return field !== null && isNode(this.ui.routing.focused, field.node) ? field : null
+    if (field === null || !field.cursor.ref.live()) {
+      return null
+    }
+    return isNode(this.ui.routing.focused, field.node) ? field : null
   }
 
   /** Starts again with the host when it writes in this field. */

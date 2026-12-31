@@ -529,19 +529,24 @@ const fire = (n: UiNode | null, on: On): void => {
 // Whether text can be written in the node.
 const isField = (n: UiNode | null): boolean => (n?.input?.text ?? null) !== null
 
-// A field edits its text with a key before anything around it scrolls with it.
-const fireKey = (focused: UiNode): void => {
+// A field edits its text with a key before anything around it scrolls with it. Answers
+// whether it did: a Tab or an Escape that an input method has a use for leaves the focus.
+const fireKey = (focused: UiNode): boolean => {
   const input = focused.input
   if (input === null) {
     fire(focused, On.Key)
-    return
+    return false
   }
   const { event } = focused.ui
   const { key, text } = input
-  if ((key !== null && keeps(event, key)) || (text !== null && keeps(event, text))) {
-    return
+  if (key !== null && keeps(event, key)) {
+    return false
+  }
+  if (text !== null && keeps(event, text)) {
+    return true
   }
   fire(focused.parent, On.Key)
+  return false
 }
 
 // Whether a press on the node is the node's own, and not that of one it is in.
@@ -874,8 +879,7 @@ export class Input {
     ui.routing.rest()
     const { focused } = ui.routing
     if (focused !== null && isDrawn(focused)) {
-      fireKey(focused)
-      if (!isNode(ui.routing.focused, focused)) {
+      if (fireKey(focused) || !isNode(ui.routing.focused, focused)) {
         return
       }
     }

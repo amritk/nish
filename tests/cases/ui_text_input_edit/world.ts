@@ -156,9 +156,9 @@ export class World {
     this.write(GFX_WROTE_PASTED, 0, 0, text)
   }
 
-  /** What an input method shows in a window, with the cursor after `count` characters. */
-  compose(text: string, count: i32): void {
-    this.write(GFX_WROTE_COMPOSED, count, count, text)
+  /** What an input method shows in a window, with the cursor after `at` bytes. */
+  compose(text: string, at: i32): void {
+    this.write(GFX_WROTE_COMPOSED, at, at, text)
   }
 
   /** The page's box changed between two bytes. */

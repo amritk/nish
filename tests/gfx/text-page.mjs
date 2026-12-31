@@ -193,6 +193,9 @@ const cases = {
     await type("日本")
     await evaluate("frames(30)")
     got.push(await tell(0))
+    // Safari tells of the key that ended the composition after its end.
+    await key("ArrowLeft", 229)
+    got.push(await tell(0))
     await key("z", 90, CONTROL)
     got.push(await tell(0))
     return got

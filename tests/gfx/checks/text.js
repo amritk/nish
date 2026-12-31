@@ -29,7 +29,14 @@ const WANT = {
   // The clipboard after each: an empty selection and a password leave it alone.
   copying: ["one two 0-7", "one two", "one tw 6-6", "o", "o", "pass 0-4", "o"],
   // The keys of the candidate window do nothing, and one undo takes it all back.
-  composing: ["a\u306bb 4-4", "a\u306b\u307bb 7-7", "a\u306b\u307bb 7-7", "a\u65e5\u672cb 7-7", "ab 1-1"],
+  composing: [
+    "a\u306bb 4-4",
+    "a\u306b\u307bb 7-7",
+    "a\u306b\u307bb 7-7",
+    "a\u65e5\u672cb 7-7",
+    "a\u65e5\u672cb 7-7",
+    "ab 1-1",
+  ],
   // Another field, then another part of the page, which keeps the focus.
   leaving: ["ab\u306b 5-5", "TEXTAREA", "ab\u306b 5-5", "x 1-1", "BUTTON,1", 0],
   writing: [

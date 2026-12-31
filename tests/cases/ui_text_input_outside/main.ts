@@ -1,0 +1,333 @@
+// What reaches a text field from outside the program: what an input method composes, what is
+// pasted, and what the text box of a page says. Each may be anything.
+import { Rt, Scope } from 'nish/signals'
+import {
+  KEY_BACKSPACE,
+  KEY_ENTER,
+  KEY_ESCAPE,
+  KEY_HOME,
+  KEY_LEFT,
+  KEY_TAB,
+  MOD_CTRL,
+  MOD_SHIFT,
+} from 'nish/term'
+import { Suite } from 'nish/testing'
+import {
+  GFX_CLIPBOARD_BYTES,
+  GFX_TEXT,
+  GFX_TEXT_ASKS,
+  GFX_TEXT_COPIES,
+  GFX_TEXT_LENGTH,
+  GFX_TEXT_LINE,
+  GFX_TEXT_MASKED,
+  GFX_TEXT_ON,
+  GFX_WROTE_COMPOSED,
+  GFX_WROTE_EDITED,
+  GFX_WROTE_PASTED,
+  GfxWritten,
+  gfxPushComposed,
+  gfxPushText,
+} from 'nish/gfx/text'
+import { makeUi } from 'nish/ui/node'
+import { TextInput } from 'nish/ui/text-input'
+import { World, bytesOf } from '../ui_text_input_edit/world'
+
+const ONE: i32 = 1
+/** 5001 bytes, less the 4800 selected and with the one typed over them. */
+const LEFT: i32 = 202
+
+const shown = (f: TextInput): string => f.shown.text.toStr()
+
+const composing = (w: World): void => {
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  w.key(KEY_LEFT, 0)
+  w.compose('にほ', 3)
+  w.is('what is composed is not in the text yet', f, 'a|b')
+  w.t.eqStr('it shows at the cursor', shown(f), 'aにほb')
+  w.t.eqI32('with the cursor where the input method has it', f.shownCursor(), 4)
+  w.key(KEY_ENTER, 0)
+  w.key(KEY_ESCAPE, 0)
+  w.key(KEY_LEFT, 0)
+  w.key(KEY_BACKSPACE, 0)
+  w.key(KEY_TAB, 0)
+  w.t.eqStr('its keys are for the input method', shown(f), 'aにほb')
+  w.t.ok('and leave the focus', f.node.states().focused.get())
+  w.paste('x')
+  w.is('a paste waits for no one', f, 'a|b')
+  w.type('日本')
+  w.is('what it is done with is text', f, 'a日本|b')
+  w.t.eqStr('and nothing is composed', shown(f), 'a日本b')
+  w.ctrl('z')
+  w.is('one undo takes it back', f, 'a|b')
+  w.compose('に', 3)
+  w.compose('', 0)
+  w.is('a composition can be given up', f, 'a|b')
+  w.ctrl('y')
+  w.is('which leaves redo as it was', f, 'a日本|b')
+}
+
+const composedOver = (w: World): void => {
+  const f = w.field('one two', 0, 200)
+  w.focus(f)
+  f.select(4, 7)
+  w.draw()
+  w.compose('に', 3)
+  w.is('a composition erases the selection', f, 'one |')
+  w.type('日')
+  w.is('and goes in its place', f, 'one 日|')
+  w.ctrl('z')
+  w.is('one undo takes both back', f, 'one ^two|')
+  w.ctrl('y')
+  w.is('and one redo makes both', f, 'one 日|')
+}
+
+const composedAway = (w: World): void => {
+  const f = w.field('a', 0, 200)
+  const g = w.field('', 100, 200)
+  w.focus(f)
+  w.compose('に', 3)
+  w.focus(g)
+  w.is('a field that loses the focus keeps what was composed', f, 'aに|')
+  w.is('and the next one gets none of it', g, '|')
+  w.focus(f)
+  w.compose('ほ', 3)
+  f.value.set('new')
+  w.draw()
+  w.t.eqStr('a write of the program leaves the composition', shown(f), 'newほ')
+  w.type('ほ')
+  w.is('which goes into the text it wrote', f, 'newほ|')
+  w.ctrl('z')
+  w.is('and undo stops at that write', f, 'new|')
+  w.ctrl('z')
+  w.is('with nothing before it', f, 'new|')
+  w.compose('に', 3)
+  w.t.ok('undo from the program', f.undo())
+  w.is('takes back what was composed', f, 'new|')
+  w.t.eqStr('all of it', shown(f), 'new')
+}
+
+// A page has its own box, where the browser composes.
+const pageComposing = (w: World): void => {
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  w.composing(true)
+  w.edit(2, 2, 'に')
+  w.edit(2, 5, 'にほ')
+  w.key(KEY_ENTER, 0)
+  w.key(KEY_ESCAPE, 0)
+  w.edit(2, 8, '日本')
+  w.composing(false)
+  w.is('the text is what the box has', f, 'ab日本|')
+  w.box('which is left as it is', 'ab日本|')
+  w.edit(8, 8, '!')
+  w.ctrl('z')
+  w.is('undo takes back what was typed after', f, 'ab日本|')
+  w.ctrl('z')
+  w.is('and then the whole composition', f, 'ab|')
+}
+
+/** What a paste into an empty field leaves in it. */
+const pasted = (w: World, f: TextInput, bytes: u8[]): string => {
+  f.value.set('')
+  w.draw()
+  w.bytes(GFX_WROTE_PASTED, 0, 0, bytes)
+  return f.value.get().toStr()
+}
+
+const pasting = (w: World): void => {
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  const asked = GFX_TEXT[GFX_TEXT_ASKS]
+  w.ctrl('v')
+  w.t.ok('Ctrl+V asks the host for the clipboard', GFX_TEXT[GFX_TEXT_ASKS] !== asked)
+  f.select(0, 1)
+  w.draw()
+  w.paste('X\r\nY\nZ\rW')
+  w.is('a line break in a field of one line is a space', f, 'X Y Z W|b')
+  w.ctrl('z')
+  w.is('one undo takes back a paste', f, '^a|b')
+  const lost = '\u{FFFD}'
+  w.t.eqStr('NUL and control characters are left out', pasted(w, f, [97, 0, 98, 7, 27, 127, 99]), 'abc')
+  w.t.eqStr('and the ones of two bytes', pasted(w, f, [97, 0xc2, 0x85, 98, 0xc2, 0xa9]), 'ab©')
+  w.t.eqStr('a tab stays', pasted(w, f, [97, 9, 98]), 'a\tb')
+  w.t.eqStr('half of a surrogate pair is no character', pasted(w, f, [97, 0xed, 0xa0, 0x80, 98]), `a${lost}b`)
+  w.t.eqStr('nor is a slash in two bytes', pasted(w, f, [0xc0, 0xaf]), lost)
+  w.t.eqStr('or in three', pasted(w, f, [0xe0, 0x80, 0xaf]), lost)
+  w.t.eqStr('or in four', pasted(w, f, [0xf0, 0x80, 0x80, 0xaf]), lost)
+  w.t.eqStr('or one past the last', pasted(w, f, [0xf4, 0x90, 0x80, 0x80]), lost)
+  w.t.eqStr('or one that is cut off', pasted(w, f, [97, 0xf0, 0x9f, 0x98]), `a${lost}`)
+  w.t.eqStr('or a byte that starts none', pasted(w, f, [97, 0x80, 0xff]), `a${lost}${lost}`)
+  const g = w.field('', 100, 200).multiline()
+  w.focus(g)
+  w.paste('X\r\nY\nZ\rW')
+  w.is('a field of several lines keeps them', g, 'X\nY\nZ\nW|')
+}
+
+const filled = (count: i32): u8[] => {
+  const bytes: u8[] = []
+  for (let i: i32 = 0; i < count; i++) {
+    bytes.push(120)
+  }
+  return bytes
+}
+
+const capped = (w: World): void => {
+  const f = w.field('', 0, 200)
+  w.focus(f)
+  const { t } = w
+  const most = filled(GFX_CLIPBOARD_BYTES)
+  t.ok('a paste of 64 KiB is taken', gfxPushText(GFX_WROTE_PASTED, 0, 0, most, GFX_CLIPBOARD_BYTES))
+  w.ui.routing.written?.fire() ?? false
+  w.draw()
+  t.eqI32('whole', f.value.get().length, GFX_CLIPBOARD_BYTES)
+  most.push(120)
+  t.ok('and one of a byte more is not', !gfxPushText(GFX_WROTE_PASTED, 0, 0, most, toI32(most.length)))
+  w.ctrl('a')
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  w.ctrl('c')
+  t.ok('64 KiB can be copied', GFX_TEXT[GFX_TEXT_COPIES] !== copies)
+  w.type('')
+  w.paste('')
+  w.paste('\u{7}')
+  t.eqI32('nothing typed or pasted leaves the selection', f.value.get().length, GFX_CLIPBOARD_BYTES)
+  w.key(KEY_HOME, 0)
+  w.type('y')
+  w.ctrl('a')
+  const before = GFX_TEXT[GFX_TEXT_COPIES]
+  w.ctrl('x')
+  t.eqI32('a byte more cannot', GFX_TEXT[GFX_TEXT_COPIES], before)
+  t.eqI32('and is not cut then', f.value.get().length, GFX_CLIPBOARD_BYTES + ONE)
+}
+
+const copying = (w: World): void => {
+  const f = w.field('one two', 0, 200)
+  w.focus(f)
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  w.ctrl('c')
+  w.t.eqI32('without a selection there is nothing to copy', GFX_TEXT[GFX_TEXT_COPIES], copies)
+  w.key(KEY_LEFT, MOD_SHIFT | MOD_CTRL)
+  w.ctrl('c')
+  w.t.eqStr('Ctrl+C copies the selection', w.copied(), 'two')
+  w.is('which stays', f, 'one |two^')
+  w.t.ok('the program can put nothing in its place', f.insert(''))
+  w.is('which erases it', f, 'one |')
+  w.ctrl('z')
+  w.ctrl('x')
+  w.t.eqStr('Ctrl+X copies it', w.copied(), 'two')
+  w.is('and erases it', f, 'one |')
+}
+
+const secret = (w: World): void => {
+  const f = w.field('pä ss', 0, 200).password()
+  w.focus(f)
+  w.t.eqI32('the host is told that it is a password', GFX_TEXT[GFX_TEXT_MASKED], 1)
+  w.t.eqStr('it shows a star for each character', shown(f), '*****')
+  w.box('and the box of the host has no more', '*****|')
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  w.ctrl('a')
+  w.ctrl('c')
+  w.ctrl('x')
+  w.t.eqI32('nothing of it is copied', GFX_TEXT[GFX_TEXT_COPIES], copies)
+  w.is('or cut', f, '^pä ss|')
+  w.key(KEY_LEFT, 0)
+  w.select(2, 2)
+  w.is('the cursor of the box is after two characters', f, 'pä| ss')
+  w.edit(1, 2, 'a')
+  w.is('and an edit is of the character', f, 'pa| ss')
+  w.box('which the box has as it was typed until it is told', '**|***')
+  w.key(KEY_LEFT, MOD_CTRL)
+  w.is('a move by a word goes over all of it', f, '|pa ss')
+  w.compose('に', 3)
+  w.t.eqStr('what is composed is masked too', shown(f), '******')
+}
+
+const boxed = (w: World): void => {
+  const { t } = w
+  const scope = new Scope(w.ui.rt)
+  scope.enter()
+  const f = w.field('hello', 0, 200)
+  scope.leave()
+  w.focus(f)
+  t.ok('the host is told of a field', GFX_TEXT[GFX_TEXT_ON] !== 0)
+  t.eqI32('of one line', GFX_TEXT[GFX_TEXT_LINE], 1)
+  w.box('and what it has', 'hello|')
+  w.edit(1, 5, 'ey')
+  w.is('an edit of the box is one of the text', f, 'hey|')
+  w.select(3, 1)
+  w.is('and so is a selection', f, 'h|ey^')
+  w.edit(2, 9, 'x')
+  w.edit(3, 2, 'x')
+  w.edit(-1, 2, 'x')
+  w.select(0, 9)
+  w.is('one that is not in the box is not', f, 'h|ey^')
+  w.edit(1, 3, 'a\nb')
+  w.is('a line break is a space there too', f, 'ha b|')
+  w.box('and the box gets what the text has', 'ha b|')
+  const late = bytesOf('late')
+  gfxPushText(GFX_WROTE_EDITED, 0, 0, late, 4)
+  f.value.set('other')
+  w.draw()
+  w.ui.routing.written?.fire() ?? false
+  w.draw()
+  w.is('an edit of what the box had before is dropped', f, 'othe|r')
+  scope.dispose()
+  w.draw()
+  t.eqI32('the host is told when there is none', GFX_TEXT[GFX_TEXT_ON], 0)
+}
+
+const windowed = (w: World): void => {
+  const { t } = w
+  const f = w.field('', 0, 200)
+  const long: string[] = []
+  for (let i: i32 = 0; i < 1000; i++) {
+    long.push('é123')
+  }
+  f.value.set(long.join(''))
+  w.focus(f)
+  w.key(KEY_HOME, MOD_CTRL)
+  t.ok('the box has a part of a long text', GFX_TEXT[GFX_TEXT_LENGTH] <= 1792)
+  t.eqI32('from its start', f.desk.from, 0)
+  f.select(2500, 2500)
+  w.draw()
+  const from = f.desk.from
+  t.ok('which moves with the cursor', from > 0 && from < 2500)
+  t.ok('and starts at a character', from % 5 !== 1)
+  w.edit(2500 - from, 2500 - from, 'X')
+  t.eqI32('an edit goes where the box is', f.cursor.get(), 2501)
+  t.eqI32('in the text', toI32(f.value.get().byte(2500)), 88)
+  f.select(100, 4900)
+  w.draw()
+  w.type('Y')
+  t.eqI32('a selection longer than the box goes whole', f.value.get().length, LEFT)
+}
+
+// SDL counts in characters, and a record in bytes.
+const counted = (t: Suite): void => {
+  const said = new GfxWritten()
+  const text = bytesOf('aé😀b')
+  const read = (start: i32, count: i32): string => {
+    gfxPushComposed(text, toI32(text.length), start, count)
+    said.take()
+    return `${said.wrote === GFX_WROTE_COMPOSED} ${said.from} ${said.to} ${said.length}`
+  }
+  t.eqStr('the cursor after two characters', read(2, 1), 'true 3 7 8')
+  t.eqStr('without one it is at the end', read(-1, -1), 'true 8 8 8')
+  t.eqStr('and never past it', read(90, 2000000000), 'true 8 8 8')
+}
+
+export const main = (): i32 => {
+  const t = new Suite('ui_text_input_outside')
+  composing(new World(t, makeUi(new Rt())))
+  composedOver(new World(t, makeUi(new Rt())))
+  composedAway(new World(t, makeUi(new Rt())))
+  pageComposing(new World(t, makeUi(new Rt())))
+  pasting(new World(t, makeUi(new Rt())))
+  capped(new World(t, makeUi(new Rt())))
+  copying(new World(t, makeUi(new Rt())))
+  secret(new World(t, makeUi(new Rt())))
+  boxed(new World(t, makeUi(new Rt())))
+  windowed(new World(t, makeUi(new Rt())))
+  counted(t)
+  return t.done()
+}
