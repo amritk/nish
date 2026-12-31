@@ -385,6 +385,75 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.15.flowRead$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowRead$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (_word) => ... -> @flowRead$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.19.flowMentions$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: flowMentions$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @flowMentions$arrow0
+function some<FlowKey, (known) => ...>(xs: readonly FlowKey[], pred: void): boolean -> @nish.some$$FlowKey$fn.19.flowMayAlias$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: flowMayAlias$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (known) => ... -> @flowMayAlias$arrow0
+function map<string, string, (base) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.17.flowKeysOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowKeysOf$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (base) => ... -> @flowKeysOf$arrow0
+function some<string, (key) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.18.flowAliased$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowAliased$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (key) => ... -> @flowAliased$arrow0
+function map<i32, i32, (member) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowValuesOf$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (member) => ... -> @flowValuesOf$arrow0
+function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowBegin$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (tag) => ... -> @flowBegin$arrow0
+function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowBegin$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (_word) => ... -> @flowBegin$arrow1
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
