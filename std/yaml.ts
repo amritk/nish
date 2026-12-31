@@ -1305,7 +1305,10 @@ const plainStop = (b: u8[], from: i32, start: i32): i32 => {
   while (i >= 0 && i <= toI32(b.length) - 16) {
     const x: u8x16 = loadU8x16(b, i)
     let stops: i32 = bitmask(
-      or(or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))), or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH)))))
+      or(
+        or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+        or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
+      )
     )
     while (stops > 0) {
       const at: i32 = i + (Math.ctz32(stops) & 15)
@@ -1365,7 +1368,10 @@ const flowStop = (b: u8[], from: i32): i32 => {
           or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
           or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
         ),
-        or(eq(x, splatU8x16(toU8(YAML_COMMA))), or(eq(folded, splatU8x16(toU8(YAML_LBRACE))), eq(folded, splatU8x16(toU8(YAML_RBRACE)))))
+        or(
+          eq(x, splatU8x16(toU8(YAML_COMMA))),
+          or(eq(folded, splatU8x16(toU8(YAML_LBRACE))), eq(folded, splatU8x16(toU8(YAML_RBRACE))))
+        )
       )
     )
     if (stops !== 0) {
@@ -3425,11 +3431,11 @@ class YamlParser {
    */
   private quotedKeyEnd(from: i32, stopAtBreak: boolean): i32 {
     const quote: i32 = this.at(from)
-    // The callers found the quote at `from`, so `open` is always `from + 1`.
+    // The callers found the quote at `from`, so `i` starts at `from + 1`.
     let i: i32 = from < this.len ? from + 1 : from
-    const escape: i32 = quote === YAML_DQUOTE ? YAML_BACKSLASH : quote
+    const partner: i32 = quote === YAML_DQUOTE ? YAML_BACKSLASH : quote
     while (i < this.len) {
-      i = quoteStop(this.bytes, i, quote, escape)
+      i = quoteStop(this.bytes, i, quote, partner)
       if (i >= this.len) {
         break
       }
