@@ -4763,10 +4763,14 @@ const mutexMemberMessage = (name: string): string =>
   `\`${name}\` is not a member a program may name: the data a \`Mutex\` owns is reachable only through ` +
   "the guard its `lock()` answers, `using g = m.lock()`, so every path to it takes the lock"
 
-const atomicMemberMessage = (program: CheckedProgram, table: TypeTable, type: i32, name: string): string =>
-  `${isAtomicArrayType(program, table, type) ? `\`${table.typeName(type)}\`'s ` : ""}\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
-  "methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race " +
-  "with the update a task makes at the same moment"
+const atomicMemberMessage = (program: CheckedProgram, table: TypeTable, type: i32, name: string): string => {
+  const owner = isAtomicArrayType(program, table, type) ? `\`${table.typeName(type)}\`'s ` : ""
+  return (
+    `${owner}\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
+    "methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race " +
+    "with the update a task makes at the same moment"
+  )
+}
 
 const threadsLiteralMessage = (table: TypeTable, type: i32): string =>
   `\`${table.typeName(type)}\` is a class of \`nish/threads\`, and its objects are made only as the module ` +
@@ -5364,16 +5368,9 @@ const walkMutexes = (
     node.kind === NodeKind.Member &&
     isAtomicType(program, table, program.nodeTypes[node.children[0].id])
   ) {
-    if (
-      !called &&
-      !isAtomicReadonlyField(program, table, program.nodeTypes[node.children[0].id], node.text)
-    ) {
-      out.push(
-        new ScopeFinding(
-          node,
-          atomicMemberMessage(program, table, program.nodeTypes[node.children[0].id], node.text)
-        )
-      )
+    const owner = program.nodeTypes[node.children[0].id]
+    if (!called && !isAtomicReadonlyField(program, table, owner, node.text)) {
+      out.push(new ScopeFinding(node, atomicMemberMessage(program, table, owner, node.text)))
       return
     }
   } else if (isLockCall(program, node)) {
