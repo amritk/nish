@@ -270,9 +270,10 @@ The two alternatives each keep "no copies" and each lose something else:
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
-**The arrays `std/gfx` records a pass in are copied only where a call touches
-them (WP114 S7).** Every other storage is copied whole at every edge, as above,
-whatever its size. Four arrays of `nish/gfx/pass` have a **hull**, `[lo, hi)`:
+**Four of the arrays `std/gfx` records a pass in are copied only where a call
+touches them (WP114 S7).** Every other storage is copied whole at every edge, as
+above, whatever its size, the recorder's other arrays (`GFX_PASS_STATE` and the
+rest) included. The four, all in `nish/gfx/pass`, have a **hull**, `[lo, hi)`:
 the bytes of one that this call has brought into memory 0. A function that names
 such an array touches it first, at its entry, and only the hull is synced, so a
 call pays nothing for the length of one that no function it runs names. A name
@@ -940,7 +941,7 @@ What S2 built differs from the plan above in these places:
   and in after it, whether or not the call touches storage: a program with
   N bytes of exported storage moves 2N bytes per export call and 2N per
   import call. S2 does not measure it; S3's budget does (§9).
-  WP114 S7 later cut this for the four arrays of the pass recorder, which are copied
+  WP114 S7 later cut this for four arrays of the pass recorder, which are copied
   only where a call touches them (§4.1).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
