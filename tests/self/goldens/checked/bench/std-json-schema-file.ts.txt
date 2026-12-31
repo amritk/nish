@@ -15252,9 +15252,9 @@ import Set from "nish/collections" -> generic class Set
 unsafe import 53:10 wrappingAdd from "nish:unsafe"
 unsafe import 53:23 wrappingMul from "nish:unsafe"
 unsafe import 53:36 wrappingSub from "nish:unsafe"
-unsafe call 2043:13 wrappingAdd (node 9257)
-unsafe call 2043:25 wrappingMul (node 9261)
-unsafe call 2046:31 wrappingSub (node 9290)
+unsafe call 2049:13 wrappingAdd (node 9257)
+unsafe call 2049:25 wrappingMul (node 9261)
+unsafe call 2052:31 wrappingSub (node 9290)
 const YAML_SCALAR: i32 = 1 [exported]
 const YAML_MAP: i32 = 2 [exported]
 const YAML_SEQ: i32 = 3 [exported]
@@ -16178,11 +16178,11 @@ function plainStop(b: u8[], from: i32, start: i32): i32 -> @nish.plainStop
   local +0:7 i: i32 (let)
   local +2:11 x: u8x16 (const)
   local +3:9 stops: i32 (let)
-  local +7:13 at: i32 (const)
-  callee +8:11 endsPlain -> @nish.endsPlain
-  local +16:11 c: i32 (const)
-  callee +17:10 yamlIsBreak -> @nish.yamlIsBreak
-  callee +17:68 endsPlain -> @nish.endsPlain
+  local +10:13 at: i32 (const)
+  callee +11:11 endsPlain -> @nish.endsPlain
+  local +19:11 c: i32 (const)
+  callee +20:10 yamlIsBreak -> @nish.yamlIsBreak
+  callee +20:68 endsPlain -> @nish.endsPlain
 function quoteStop(b: u8[], from: i32, quote: i32, other: i32): i32 -> @nish.quoteStop
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
@@ -16204,9 +16204,9 @@ function flowStop(b: u8[], from: i32): i32 -> @nish.flowStop
   local +2:11 x: u8x16 (const)
   local +4:11 folded: u8x16 (const)
   local +5:11 stops: i32 (const)
-  local +20:11 c: i32 (const)
-  callee +21:9 yamlIsBreak -> @nish.yamlIsBreak
-  callee +21:66 yamlIsFlowIndicator -> @nish.yamlIsFlowIndicator
+  local +23:11 c: i32 (const)
+  callee +24:9 yamlIsBreak -> @nish.yamlIsBreak
+  callee +24:66 yamlIsFlowIndicator -> @nish.yamlIsFlowIndicator
 function YamlBuffer.constructor(this: YamlBuffer, room: i32): void -> @nish.YamlBuffer.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: room
@@ -17382,7 +17382,7 @@ function YamlParser.quotedKeyEnd(this: YamlParser, from: i32, stopAtBreak: boole
   local +0:11 quote: i32 (const)
   callee +0:24 YamlParser.at -> @nish.YamlParser.at
   local +2:9 i: i32 (let)
-  local +3:11 escape: i32 (const)
+  local +3:11 partner: i32 (const)
   callee +5:11 quoteStop -> @nish.quoteStop
   local +9:13 q: i32 (const)
   callee +9:22 YamlParser.at -> @nish.YamlParser.at
