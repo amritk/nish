@@ -32294,6 +32294,7 @@
         "runtime/page-gfx-screen.mjs",
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
+        "runtime/page-gfx-text.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-parts.mjs",
         "runtime/page-save.mjs",
@@ -32301,6 +32302,7 @@
         "runtime/page.mjs",
         "runtime/runtime-cross.c",
         "runtime/runtime-parallel.c",
+        "runtime/runtime-simd.c",
         "runtime/runtime-text.c",
         "runtime/runtime-wasm.c",
         "runtime/wasm-memories.mjs",
@@ -32333,6 +32335,7 @@
         "std/gfx/scale.ts",
         "std/gfx/shapes.ts",
         "std/gfx/sprite.ts",
+        "std/gfx/text.ts",
         "std/gfx/texture.ts",
         "std/gfx/touch.ts",
         "std/gfx/wgsl.ts",
@@ -32354,7 +32357,8 @@
         "std/text.ts",
         "std/threads.ts",
         "tests/gfx-demos/check.mjs",
-        "tests/gfx/chromium.js"
+        "tests/gfx/chromium.js",
+        "tests/speed-link.txt"
       ]
     },
     "gfxMat4Alloc": {
@@ -49635,13 +49639,15 @@
         "runtime/page-gfx-screen.mjs",
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
+        "runtime/page-gfx-text.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",
         "runtime/page-save.mjs",
         "runtime/page-socket.mjs",
         "runtime/page.mjs",
-        "scripts/page-sizes.mjs"
+        "scripts/page-sizes.mjs",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime"
@@ -63735,6 +63741,7 @@
         "runtime/page-gfx-screen.mjs",
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
+        "runtime/page-gfx-text.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",
