@@ -268,9 +268,10 @@ line-end clamps in `http1ClientStatusLine`, `http1ClientFieldLine` and
 The window guards that replaced panics are of the same kind: the `false` of
 `http1ClientReserve` and the `-1` of `http1ClientKeep` for a window or offset
 outside their buffer, which the parser's `0 <= start <= end <= buf.length` and
-`headUsed <= head.length` rule out, and the failed `tryCopyBytes` in
-`feed`, `http1ClientReserve` and `http1ClientKeep`, whose ranges were checked
-just before. So are the other guards WP82 added for the same reason:
+`headUsed <= head.length` rule out, the failed `tryCopyBytes` in
+`feed`, `http1ClientReserve` and `http1ClientKeep`, and the array
+`growBytes` answers shorter than its caller asked for, whose ranges were
+checked just before. So are the other guards WP82 added for the same reason:
 
 - `http1ClientTargetOk`'s second `target.length < 1` test, after its own
   `n === 0` test of the same length, and its `colon >= n` arm, where `colon`
