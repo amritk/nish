@@ -1180,12 +1180,26 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
 }
 
 /**
+ * Refuses the variant spelled at `at`, once however often its union is named:
+ * an alias that failed is resolved again at each reference (`aliasType`), and
+ * every one of them would point at this same variant. A statement that has
+ * already reported says nothing here, so the next reference still can.
+ */
+const refuseVariant = (ctx: CheckContext, at: Node, message: string): i32 => {
+  if (!ctx.errored) {
+    ctx.errorOnce(at, at.start, message)
+  }
+  return T_ERROR
+}
+
+/**
  * The tag of `variant`, spelled at `at`: a member type, or `T_ERROR` once it
  * has reported why the class or interface cannot be a variant.
  */
 const variantTagOf = (ctx: CheckContext, at: Node, variant: i32, info: StructInfo): i32 => {
   if (info.instance !== null) {
-    return ctx.errorType(
+    return refuseVariant(
+      ctx,
       at,
       `\`${ctx.table.typeName(variant)}\` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself`
     )
@@ -1193,13 +1207,15 @@ const variantTagOf = (ctx: CheckContext, at: Node, variant: i32, info: StructInf
   const tag = variantTag(ctx, info)
   const whole = wholeEnumTag(ctx, info)
   if (whole !== "") {
-    return ctx.errorType(
+    return refuseVariant(
+      ctx,
       at,
       `\`${ctx.table.typeName(variant)}\` cannot be a union variant: its tag \`${variantTagName(info)}\` has the whole enum \`${whole.slice(0, whole.indexOf("."))}\` as its type, which every variant shares, so give it the one member it holds instead: \`readonly ${variantTagName(info)}: ${whole} = ${whole}\``
     )
   }
   if (!ctx.table.isEnumMemberType(tag)) {
-    return ctx.errorType(
+    return refuseVariant(
+      ctx,
       at,
       `\`${ctx.table.typeName(variant)}\` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as \`readonly kind: Kind.Circle = Kind.Circle\``
     )
@@ -1207,7 +1223,8 @@ const variantTagOf = (ctx: CheckContext, at: Node, variant: i32, info: StructInf
   if (!variantTagReadonly(info)) {
     // Stricter than tsc, which accepts a mutable tag: a tag fixed once the
     // variant is built is what lets the union tell its variants apart.
-    return ctx.errorType(
+    return refuseVariant(
+      ctx,
       at,
       `\`${ctx.table.typeName(variant)}\` cannot be a union variant: its tag \`${variantTagName(info)}\` must be \`readonly\`, because the union tells its variants apart by it`
     )
