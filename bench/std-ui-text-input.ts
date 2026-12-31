@@ -33,6 +33,8 @@ class Host {
   readonly pasted: u8[] = bytesOf("one line\nand another ")
   readonly composed: u8[] = bytesOf("に")
   refused: i32 = 0
+  /** The pastes and compositions the field did not take. */
+  lost: i32 = 0
 
   constructor(ui: Ui, input: Input) {
     this.ui = ui
@@ -48,6 +50,12 @@ class Host {
     this.ui.routing.written?.fire() ?? false
   }
 
+  /** A frame, and what an app does after it: the field says what it wants of the window. */
+  frame(): void {
+    this.ui.dirty.frame()
+    this.ui.routing.listens?.fire() ?? false
+  }
+
   key(key: i32, letter: i32, modifiers: i32): void {
     this.input.key(key, letter, modifiers, ACTION_PRESS)
   }
@@ -55,9 +63,12 @@ class Host {
 
 const round = (host: Host, field: TextInput, k: i32): i32 => {
   host.input.focus.focus(field.node)
+  host.frame()
   host.write(GFX_WROTE_TYPED, k % 6 === 5 ? host.space : host.letter)
   if ((k & 7) === 0) {
+    const before = field.value.edits
     host.write(GFX_WROTE_PASTED, host.pasted)
+    host.lost += field.value.edits === before ? 1 : 0
   }
   if ((k & 15) === 0) {
     for (let i: i32 = 0; i < 3; i++) {
@@ -68,14 +79,15 @@ const round = (host: Host, field: TextInput, k: i32): i32 => {
   }
   if ((k & 31) === 0) {
     host.write(GFX_WROTE_COMPOSED, host.composed)
-    host.ui.dirty.frame()
+    host.frame()
+    host.lost += field.composing.length > 0 ? 0 : 1
     host.write(GFX_WROTE_TYPED, host.composed)
   }
   if ((k & 127) >= 126) {
     field.select(0, 1000000)
     host.key(KEY_BACKSPACE, 0, 0)
   }
-  host.ui.dirty.frame()
+  host.frame()
   const boxes = toI32(host.ui.dirty.laidOut.length)
   return field.value.ref.peek().length + field.cursor.peek() * 8 + boxes
 }
@@ -96,8 +108,8 @@ export const main = (): i32 => {
   for (let k: i32 = 0; k < n; k++) {
     sum = (sum * 3 + round(host, (k & 1) === 0 ? name : notes, k)) & 16777215
   }
-  if (page.error !== UiError.None || host.refused > 0) {
-    panic("std-ui-text-input: a setter or a text was refused")
+  if (page.error !== UiError.None || host.refused + host.lost > 0) {
+    panic("std-ui-text-input: a setter or a text was refused, or a text was lost")
   }
   if (!rt.close()) {
     panic("std-ui-text-input: the runtime did not close")

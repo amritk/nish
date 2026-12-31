@@ -305,9 +305,10 @@ const tall = (t: Suite): void => {
     bytes[i] = 10
   }
   f.value.set(String.fromBytes(bytes, 0, toI32(bytes.length)))
+  w.focus(f)
+  f.select(0, 70000)
   w.draw()
-  w.draw()
-  w.t.ok('a field is as high as its text, however high that is', f.node.h() > 1000000)
+  w.t.ok('a selection is as high as its text, however high that is', f.middle.h() > 1000000)
 }
 
 export const main = (): i32 => {

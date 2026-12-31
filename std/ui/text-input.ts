@@ -1212,9 +1212,6 @@ export class TextInput {
     const size = this.isMulti ? toF64(this.rows) * line : this.atX + toF64(thick)
     const tall = px(Math.ceil(line))
     view.minHeight(tall)
-    if (this.isMulti) {
-      body.minHeight(px(Math.ceil(size)))
-    }
     this.find(this.shownCursor(), 0, 0)
     const down = toF64(this.atRow) * line
     caret
