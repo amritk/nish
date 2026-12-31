@@ -1,5 +1,6 @@
 // A window with text fields and the host that types into them, for the `ui_text_input_*`
 // programs. It writes the records that the shim and the page part write.
+import { GFX_INPUT } from 'nish/gfx/input'
 import {
   GFX_TEXT,
   GFX_TEXT_ANCHOR,
@@ -144,6 +145,8 @@ export class World {
 
   bytes(wrote: i32, from: i32, to: i32, bytes: u8[]): void {
     gfxPushText(wrote, from, to, bytes, toI32(bytes.length))
+    // No loop reads the events here, and a full queue drops what comes next.
+    GFX_INPUT[0] = GFX_INPUT[1]
     this.ui.routing.written?.fire() ?? false
     this.draw()
   }

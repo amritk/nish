@@ -30,9 +30,12 @@
  *
  * **The keys** are the arrows, Home, End, Page Up, Page Down, Backspace, Delete and Enter.
  * Shift selects. Ctrl or Alt goes by words, and Super to the end of the line. Ctrl or Super
- * with A, C, X, V, Z and Y selects all, copies, cuts, pastes, undoes and does again. A key
- * the field has no use for goes on to the node it is in: Tab, Escape, and Enter on one line.
- * An `onKey` on `TextInput.node` gets every key first, and passes on those it does not use.
+ * with A, C, X, V, Z and Y selects all, copies, cuts, pastes, undoes and does again.
+ *
+ * A key the field has no use for goes on to the node it is in: Tab, Escape, and on one line
+ * Enter, Up, Down and the Page keys. With several lines, Up in the first row goes to the start
+ * of the text and Down in the last to its end, and only from there do they go on. An `onKey`
+ * on `TextInput.node` gets these keys first. What is typed comes as text, not as a key.
  *
  * **Text that comes from outside is cleaned**, whether it is typed, pasted or composed. A
  * control character other than a tab or a line feed is dropped, a carriage return is a line
@@ -49,6 +52,7 @@ import {
   GFX_CLIPBOARD_BYTES,
   GFX_TEXT,
   GFX_TEXT_ANCHOR,
+  GFX_TEXT_ASKER,
   GFX_TEXT_ASKS,
   GFX_TEXT_BOX,
   GFX_TEXT_BOX_BYTES,
@@ -98,7 +102,7 @@ import {
   MOD_SUPER,
   MOUSE_LEFT,
 } from "../term"
-import { isNode } from "./events"
+import { holds, isNode } from "./events"
 import { Ui, UiNode } from "./node"
 import { lineHeightOf, sum } from "./text"
 
@@ -487,12 +491,26 @@ class Log {
     this.bytes.length = least(this.at, this.bytes.length)
   }
 
+  // What the steps cost that one undo takes back together: the last one, and those it is joined to.
+  private lastCost(): i32 {
+    let cost: i32 = 0
+    let step = less(this.count, 1)
+    while (step >= 0) {
+      cost = sum(cost, sum(this.size(step), STEP_COST))
+      step = this.isJoined(step) ? less(step, 1) : -1
+    }
+    return cost
+  }
+
   // Drops the oldest steps, a quarter of the budget at a time: it moves all the others.
   trim(): void {
     if (this.cost <= this.budget) {
       return
     }
-    const goal = less(this.budget, this.budget >> 2)
+    const last = this.lastCost()
+    const low = less(this.budget, this.budget >> 2)
+    // The last undo step stays when it fits, however much of the budget it takes.
+    const goal = last > low && last <= this.budget ? last : low
     let steps: i32 = 0
     let size: i32 = 0
     while (steps < this.count && (this.cost > goal || this.isJoined(steps))) {
@@ -533,7 +551,7 @@ const markOf = (ui: Ui): UiNode => ui.row().absolute().left(0).top(0).opacity(0)
 export class TextInput {
   /**
    * The field, to put in a tree. Give it its size, and an `onKey` for a key it should not
-   * have, such as Enter to send what was typed. The pointer handlers on it are its own.
+   * have, such as Enter to send what was typed. No `onKey` hears of the characters. The pointer handlers on it are its own.
    */
   readonly node: UiNode
   /** The text in it. Give it a `font`, a `fontSize` or a `color` of its own. */
@@ -735,6 +753,7 @@ export class TextInput {
    */
   undo(): boolean {
     this.commit()
+    this.goalAt = -1
     const { log, value } = this
     const { rt } = this.ui
     if (log.done < 1 || !this.canWrite()) {
@@ -765,6 +784,7 @@ export class TextInput {
    */
   redo(): boolean {
     this.commit()
+    this.goalAt = -1
     const { log, value } = this
     const { rt } = this.ui
     if (log.done >= log.count || !this.canWrite()) {
@@ -799,6 +819,7 @@ export class TextInput {
     this.commit()
     const text = this.value.ref.peek()
     this.put(cutOf(text, anchor), cutOf(text, cursor))
+    this.goalAt = -1
     this.how = Edit.Other
   }
 
@@ -829,16 +850,21 @@ export class TextInput {
   }
 
   // A write of the program's own leaves nothing that an undo would fit, and may leave the
-  // cursor past the end. What moves the cursor or edits calls this first, because the effect
-  // that watches the text waits for the end of a batch.
+  // cursor past the end, as may a program that sets the cursor. What moves the cursor or edits
+  // calls this first, because the effect that watches them waits for the end of a batch.
   /** @internal */
   sync(): void {
-    if (this.value.edits !== this.seen) {
-      const text = this.value.ref.peek()
+    const { value } = this
+    // A field can lose the focus after the program disposed of its text.
+    if (!value.ref.live()) {
+      return
+    }
+    if (value.edits !== this.seen) {
       this.log.clear()
       this.own()
-      this.put(cutOf(text, this.anchor.peek()), cutOf(text, this.cursor.peek()))
     }
+    const text = value.ref.peek()
+    this.put(cutOf(text, this.anchor.peek()), cutOf(text, this.cursor.peek()))
   }
 
   private own(): void {
@@ -907,6 +933,7 @@ export class TextInput {
     this.seen = value.edits
     this.how = how
     this.isSwap = false
+    this.goalAt = -1
     rt.end()
     return isMade
   }
@@ -957,6 +984,7 @@ export class TextInput {
     this.sync()
     this.how = Edit.Other
     this.isSwap = false
+    this.goalAt = -1
     this.put(isPicking ? this.anchor.peek() : at, at)
   }
 
@@ -1024,6 +1052,15 @@ export class TextInput {
   /** Whether more has changed since it was drawn than where the cursor is. @internal */
   isStale(): boolean {
     return this.drawn !== this.value.edits || this.turned !== this.again.peek() || this.composing.length > 0
+  }
+
+  // The effect that draws waits for the end of a batch. What looks for a place in what the
+  // field shows calls this first, or it would search the text from before.
+  /** @internal */
+  refresh(): void {
+    if (this.isStale() && this.draw()) {
+      this.label.showBytes(this.shown.text)
+    }
   }
 
   /** Writes what the field shows, and says whether that is another text. @internal */
@@ -1195,6 +1232,7 @@ export class TextInput {
 
   /** The byte of the text that is nearest to the pointer. @internal */
   under(x: f64, y: f64): i32 {
+    this.refresh()
     const high = this.lineHigh()
     const row = high > 0 ? px((y - this.label.y()) / high) : NONE
     this.find(-1, this.isMulti ? row : 0, x - this.label.x())
@@ -1330,7 +1368,7 @@ export class TextInput {
         // What the key writes comes as text, which is not always one character for one key.
         return !isAlt || isCtrl
       case KEY_SPACE:
-        return true
+        return isAlt ? isCtrl : !isCtrl && !isSuper
       case KEY_LEFT:
       case KEY_RIGHT:
         this.sideways(text, at, key === KEY_RIGHT, isCtrl || isAlt, isSuper, isShift)
@@ -1385,7 +1423,7 @@ export class TextInput {
         return true
       // v
       case 118:
-        GFX_TEXT[GFX_TEXT_ASKS] = gfxNextCount(GFX_TEXT[GFX_TEXT_ASKS])
+        this.desk.asker = this
         return true
       // x
       case 120:
@@ -1412,6 +1450,7 @@ export class TextInput {
 
   // Copies what the field shows of the selection, which is always whole characters.
   private copy(): boolean {
+    this.refresh()
     const from = this.toShown(this.low())
     const count = less(this.toShown(this.top()), from)
     if (this.isMasked || count < 1 || count > GFX_CLIPBOARD_BYTES) {
@@ -1457,6 +1496,7 @@ export class TextInput {
 
   // The start or the end of the line on the screen that `at` is on.
   private lineEnd(at: i32, isRight: boolean): i32 {
+    this.refresh()
     this.find(this.toShown(at), 0, 0)
     return this.toValue(isRight ? this.rowTo : this.rowFrom)
   }
@@ -1468,6 +1508,7 @@ export class TextInput {
 
   // Up from the first line goes to the start of the text, and down from the last to its end.
   private vertical(at: i32, isUp: boolean, by: i32, isShift: boolean): boolean {
+    this.refresh()
     this.find(this.toShown(at), 0, 0)
     const goal = this.goalAt === at ? this.goal : this.atX
     const { atRow: row, rows } = this
@@ -1558,14 +1599,11 @@ const dress = (t: TextInput): void => {
 
 const follow = (t: TextInput): void => {
   t.again.get()
-  const text = t.value.get()
-  const cursor = t.cursor.get()
-  const anchor = t.anchor.get()
+  t.value.get()
+  t.cursor.get()
+  t.anchor.get()
   t.sync()
-  t.put(cutOf(text, anchor), cutOf(text, cursor))
-  if (t.isStale() && t.draw()) {
-    t.label.showBytes(t.shown.text)
-  }
+  t.refresh()
   t.isRevealing = t.isFocused
   t.isShowing = t.isFocused
   t.due()
@@ -1674,7 +1712,9 @@ const press = (hand: Hand): void => {
 
 const pick = (hand: Hand): void => {
   const t = hand.field
-  const { event } = t.ui
+  const { event, routing } = t.ui
+  // The release never comes when the window loses the focus in between.
+  hand.isPicking = hand.isPicking && holds(t.node, routing.held)
   if (hand.isPicking) {
     t.moveTo(t.under(event.x, event.y), true)
   }
@@ -1732,6 +1772,8 @@ class Desk {
   isLost: boolean = true
   /** Whether the selection is longer than the box. */
   isCut: boolean = false
+  /** The field that asked for a paste in this frame. */
+  asker: TextInput | null = null
 
   constructor(ui: Ui, before: Desk | null) {
     this.ui = ui
@@ -1749,6 +1791,10 @@ class Desk {
 
   /** Starts again with the host when it writes in this field. */
   lose(field: TextInput): void {
+    const { asker } = this
+    if (asker !== null && asker === field) {
+      this.asker = null
+    }
     const now = this.now()
     if (now !== null && now === field) {
       this.isLost = true
@@ -1789,6 +1835,7 @@ class Desk {
     GFX_TEXT[GFX_TEXT_TOUCHED] = (held?.input?.text ?? null) === null ? NONE : ONE
     const field = this.now()
     if (field === null) {
+      this.asker = null
       if (GFX_TEXT[GFX_TEXT_ON] !== 0) {
         gfxListenText(false, false, false)
         this.isLost = true
@@ -1809,10 +1856,11 @@ class Desk {
       // The host gives up what it was composing in its box, and does not say so.
       field.endComposing()
     }
+    this.ask(field)
     const { text } = field.shown
     const cursor = field.shownCursor()
     const anchor = field.composedSize() > 0 ? cursor : field.toShown(field.anchor.peek())
-    const isLong = most(less(cursor, anchor), less(anchor, cursor)) > BOX_FILL
+    const isLong = most(less(cursor, anchor), less(anchor, cursor)) > less(BOX_FILL, 2 * BOX_EDGE)
     const edge = field.isComposing ? NONE : BOX_EDGE
     const isHeld = this.holds(text, cursor, edge) && (isLong || this.holds(text, anchor, 0))
     if (isNew || !isHeld || !this.fits(text)) {
@@ -1820,6 +1868,17 @@ class Desk {
     }
     this.aim(anchor, cursor)
     this.area(field.caret)
+  }
+
+  // Asks for the clipboard once the field is open. A key after the paste may have taken the
+  // focus elsewhere, and what was asked for one field is not for the next.
+  private ask(field: TextInput): void {
+    const { asker } = this
+    if (asker !== null && asker === field) {
+      GFX_TEXT[GFX_TEXT_ASKER] = GFX_TEXT[GFX_TEXT_ON]
+      GFX_TEXT[GFX_TEXT_ASKS] = gfxNextCount(GFX_TEXT[GFX_TEXT_ASKS])
+    }
+    this.asker = null
   }
 
   // Gives the box the text around the selection.
@@ -1916,9 +1975,14 @@ class Desk {
     if (from > to || to > had) {
       return
     }
+    field.sync()
     // A selection that the box has only the end of goes as a whole.
     const low = this.isCut ? field.low() : this.valueAt(field, from)
     const top = this.isCut ? field.top() : this.valueAt(field, to)
+    if (this.isCut) {
+      // The box now starts where the selection did.
+      this.from = least(this.from, field.toShown(low))
+    }
     if (!keep(from, to, raw)) {
       this.isLost = true
     }
@@ -1946,6 +2010,7 @@ class Desk {
       if (!field.isComposing) {
         field.how = Edit.Other
       }
+      field.goalAt = -1
       field.put(from, to)
     }
   }

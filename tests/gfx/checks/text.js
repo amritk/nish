@@ -25,9 +25,12 @@ const WANT = {
     "h\u00e9llo\n! 7-7",
     "h\u00e9llo\n\u{1f600}! 11-11",
   ],
-  // Enter adds nothing, the box has only the mask, and nothing offers to complete or to keep the text.
-  masked: ["pass 4-4", "INPUT,password,off,false,off", "****"],
+  // Enter adds nothing, the box has only the mask, and nothing once it is left, and nothing offers to complete or to keep the text.
+  masked: ["pass 4-4", "INPUT,password,off,false,off", "****", "", "pass! 5-5", "*****"],
   selecting: ["one two 0-7", "0,7", "one two 7-6", "6,7,backward", "one twO 7-7"],
+  striking: ["\u{1d538} 4-4", "\u{1d538}! 5-5"],
+  layout: ["one 0-3", "one 0-3", "two 3-3"],
+  shadowed: ["one 3-3", "TEXTAREA", "new! 4-4", "TEXTAREA"],
   // A line feed is a space in a field of one line, a NUL is left out, half a
   // character is U+FFFD, and a text over 65,536 bytes is refused whole.
   pasting: ["[]one two\ufffd 12-12", " 0-0", " 0-0", " 65536-65536"],
@@ -78,7 +81,15 @@ const MUTANTS = [
   [
     "the focus of the rest of the page",
     "leaving",
-    ["    if (isOwn(page.activeElement)) {\n      focusBox();\n    }", "    focusBox();"],
+    ["    if (isOwn(focused())) {\n      focusBox();\n    }", "    focusBox();"],
+  ],
+  ["the end of a password's box", "masked", ['boxes.masked.value = "";', ""]],
+  ["the text a key has in two units", "striking", ["[...e.key].length > 1", "e.key.length > 1"]],
+  ["the place of a key that is not Latin", "layout", ["isCommand ? latin(e) : e", "e"]],
+  [
+    "the focus inside a shadow root",
+    "shadowed",
+    ["canvas.getRootNode().activeElement", "page.activeElement"],
   ],
   ["the box's end", "leaving", ["boxes.text?.remove();", ""]],
   [
@@ -141,7 +152,7 @@ const pageChecks = (helpers) => {
   const read = answer?.value ?? []
   check(
     `gfx text: the page answers all ${asked.length} cases`,
-    read.length === asked.length && names.length === 12,
+    read.length === asked.length && names.length === 15,
     `${answer?.error ?? ""}\n${why}`
   )
   names.forEach((name, i) => {

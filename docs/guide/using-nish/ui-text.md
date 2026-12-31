@@ -176,7 +176,8 @@ write nothing for that.
 
 | Key | What it does |
 | --- | --- |
-| arrows, Home, End, Page Up, Page Down | move the cursor. With Shift they select |
+| Left, Right, Home, End | move the cursor. With Shift they select |
+| Up, Down, Page Up, Page Down | the same, in a `multiline` field |
 | Ctrl or Alt with Left or Right | goes by words |
 | Super with Left or Right | goes to the end of the line |
 | Backspace, Delete | erase. With Ctrl or Alt, a word |
@@ -186,9 +187,10 @@ write nothing for that.
 A drag with the mouse selects. A finger that taps puts the cursor there, and one that drags
 scrolls the text of the field, or what the field is in when there is no more text that way.
 
-The field passes on what it has no use for, such as Tab, Escape, and Enter on one line.
-Set `onKey` on `field.node` to get each key before the field does, and call `pass()` for
-those you leave to it. This one sends its text on Enter:
+The field passes on what it has no use for: Tab and Escape, and on one line also Enter, Up,
+Down, Page Up and Page Down. Set `onKey` on `field.node` to get each key before the field
+does, and call `pass()` for those you leave to it. A typed character comes as text and not
+as a key, so `onKey` does not hear of it. This field sends its text on Enter:
 
 <!-- nish:ok -->
 ```ts send.ts
@@ -259,14 +261,16 @@ button.
   or cut: the field then keeps its text.
 - **What comes in is cleaned**, whether it is typed or pasted. Control characters other than
   the tab are dropped. A line feed stays in a `multiline` field and is a space in the others.
-- **A browser may refuse.** It gives a page the clipboard only while the person presses a
-  key or a button, and can say no even then. The clipboard then keeps what it had. A cut has
-  taken the text out by that time. Undo brings it back, if `undoBytes` has room for it.
+- **The clipboard may refuse.** A browser gives it to a page only while the person presses a
+  key or a button, and can say no even then. The system of a native window can say no too.
+  The clipboard then keeps what it had, and a cut has taken the text out all the same. Undo
+  brings it back, if `undoBytes` has room for it.
 
 `password()` hides the text from someone who looks at the screen, and keeps copy and cut
 from putting it on the clipboard. It does no more than that: the `Text` holds the password
-as it is, and so does what can be undone. In a browser the page asks that nothing be
-corrected or filled in, but the browser decides.
+as it is, and so does what can be undone. In a browser each new character is in the text box
+of the page as it is, until the next frame masks it, so a script on that page can read the
+password. The page asks that nothing be corrected or filled in, but the browser decides.
 
 ### Japanese, Chinese and accents
 

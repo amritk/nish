@@ -243,7 +243,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     resting = 0;
     if (isComposing) {
       isComposing = false;
-      if (page.activeElement === box) {
+      if (focused() === box) {
         refocus();
       }
     }
@@ -255,6 +255,17 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     input.keyUp(e);
   };
 
+  // The key as a Latin keyboard has it: a Russian one says "ф" for Control and A.
+  const latin = (e) => {
+    const [, letter] = /^Key([AYZ])$/.exec(e.code) ?? [];
+    if (letter === undefined || e.key.charCodeAt(0) < 128) {
+      return e;
+    }
+    const { code, repeat, shiftKey, ctrlKey, metaKey, timeStamp } = e;
+    const key = letter.toLowerCase();
+    return { key, code, repeat, shiftKey, ctrlKey, metaKey, timeStamp, preventDefault: () => e.preventDefault() };
+  };
+
   const keyDown = (e) => {
     unlock();
     isShift = e.shiftKey === true;
@@ -264,13 +275,14 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     }
     const isCommand = (e.ctrlKey === true || e.metaKey === true) && e.altKey !== true;
     const isPlain = !isCommand && e.altKey !== true;
+    const said = isCommand ? latin(e) : e;
+    // A character past U+FFFF has two units, and is text, not a key's name.
+    const isNamed = [...e.key].length > 1;
     const isOurs =
-      MOVES.test(e.key) ||
-      (isCommand && COMMANDS.test(e.key)) ||
-      (isPlain && e.key.length > 1 && !EDITS.test(e.key));
+      MOVES.test(e.key) || (isCommand && COMMANDS.test(said.key)) || (isPlain && isNamed && !EDITS.test(e.key));
     if (isOurs) {
       settle();
-      input.keyDown(e, true);
+      input.keyDown(said, true);
       if (e.metaKey === true) {
         // A Mac tells of no release while Command is down.
         input.keyUp(e);
@@ -333,6 +345,9 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
       }
     }
   };
+
+  // The box or the canvas that has the focus. For a canvas in a shadow root, the page names only its host.
+  const focused = () => canvas.getRootNode().activeElement;
 
   const isOwn = (target) => target === canvas || (target !== null && (target === boxes.text || target === boxes.masked));
 
@@ -401,12 +416,19 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     drop();
     on = words[TEXT_ON];
     isTold = false;
+    if (boxes.masked !== undefined) {
+      // A password does not stay in the page. The next field fills its box again.
+      boxes.masked.value = "";
+      was = "";
+      start = 0;
+      end = 0;
+    }
     if (on === 0) {
       return;
     }
     box = boxFor(words[TEXT_MASKED] !== 0);
     // Never from another part of the page: the viewer is there.
-    if (isOwn(page.activeElement)) {
+    if (isOwn(focused())) {
       focusBox();
     }
   };
@@ -470,7 +492,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
       }
       if (on !== 0) {
         follow(words, GFX_TEXT_BOX);
-      } else if (page.activeElement !== canvas && isOwn(page.activeElement) && words[TEXT_TOUCHED] === 0) {
+      } else if (focused() !== canvas && isOwn(focused()) && words[TEXT_TOUCHED] === 0) {
         // The browser gives a box the focus again with the window.
         canvas.focus({ preventScroll: true });
       }
@@ -505,7 +527,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
           box ??= boxFor(false);
           const view = globalThis.visualViewport;
           const shown = view === null || view === undefined ? 0 : view.height * view.scale;
-          if (page.activeElement === box && globalThis.innerHeight - shown < KEYBOARD_MIN) {
+          if (focused() === box && globalThis.innerHeight - shown < KEYBOARD_MIN) {
             // It has the focus and no keyboard: the viewer sent that away.
             refocus();
           } else {
@@ -515,7 +537,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
         { passive: false },
       );
       listener(page, "selectionchange", () => {
-        if (box !== null && page.activeElement === box) {
+        if (box !== null && focused() === box) {
           sync();
         }
       });

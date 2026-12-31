@@ -280,6 +280,7 @@ import gfxPointerLocked from "nish/gfx/input" -> function @nish.gfxPointerLocked
 import gfxPushMotion from "nish/gfx/input" -> function @nish.gfxPushMotion
 import gfxPushWindowEvent from "nish/gfx/input" -> function @nish.gfxPushWindowEvent
 import GFX_TEXT from "nish/gfx/text" -> const GFX_TEXT
+import GFX_TEXT_ASKER from "nish/gfx/text" -> const GFX_TEXT_ASKER
 import GFX_TEXT_ASKS from "nish/gfx/text" -> const GFX_TEXT_ASKS
 import GFX_TEXT_CLIP from "nish/gfx/text" -> const GFX_TEXT_CLIP
 import GFX_TEXT_COPIED from "nish/gfx/text" -> const GFX_TEXT_COPIED
@@ -3147,10 +3148,10 @@ function playText(): boolean -> @nish.playText
   local +15:9 copies: i32 (const)
   callee +18:5 copyFrom -> @nish.copyFrom
   local +20:9 asks: i32 (const)
-  local +24:9 length: i32 (const)
-  callee +24:18 clipboardIn -> @nish.clipboardIn
-  callee +28:9 gfxPushText -> @nish.gfxPushText
-  callee +29:9 gfxPushText -> @nish.gfxPushText
+  local +29:9 length: i32 (const)
+  callee +29:18 clipboardIn -> @nish.clipboardIn
+  callee +33:9 gfxPushText -> @nish.gfxPushText
+  callee +34:9 gfxPushText -> @nish.gfxPushText
 function gfxPlayRumble(): void -> @nish.gfxPlayRumble
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3446,6 +3447,8 @@ const NISHGFX_EVENT_PAD_AXIS: i32 = 14 [exported]
 const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15 [exported]
 const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16 [exported]
 const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 25 [exported]
+const NISHGFX_EVENT_TEXT: i32 = 26 [exported]
+const NISHGFX_EVENT_TEXT_EDITING: i32 = 27 [exported]
 const NISHGFX_EVENT_RING: i32 = 64 [exported]
 const NISHGFX_EVENT_WORDS: i32 = 11 [exported]
 const NISHGFX_PADS: i32 = 4 [exported]
@@ -9134,7 +9137,8 @@ const GFX_TEXT_COPIED: i32 = 13 [exported]
 const GFX_TEXT_ASKS: i32 = 14 [exported]
 const GFX_TEXT_TURNS: i32 = 15 [exported]
 const GFX_TEXT_TOUCHED: i32 = 16 [exported]
-const GFX_TEXT: i32[] = new Array<i32>(17) [exported]
+const GFX_TEXT_ASKER: i32 = 17 [exported]
+const GFX_TEXT: i32[] = new Array<i32>(18) [exported]
 const GFX_TEXT_BOX: u8[] = new Array<u8>(2048) [exported]
 const GFX_TEXT_CLIP: u8[] = new Array<u8>(65536) [exported]
 const HEAD: i32 = 16

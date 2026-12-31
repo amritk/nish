@@ -5,4 +5,5 @@ PASS  and can be taken back
 PASS  a change that undo has no room for is not copied
 PASS  though it is made
 PASS  nor with a font and wrapped lines
-ui_text_input_memory: 7 passed, 0 failed, 0 skipped
+PASS  which are of a text that was taken
+ui_text_input_memory: 8 passed, 0 failed, 0 skipped

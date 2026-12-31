@@ -11,13 +11,17 @@ PASS  typeText types
 PASS  as the keyboard does
 PASS  Home goes to the start
 PASS  Ctrl+Right goes over a word
-PASS  and over marks, with Alt too
+PASS  and so does Alt+Right
+PASS  and over marks
 PASS  and over a word with other letters
 PASS  Ctrl+Left goes to the start of a word
 PASS  and over blanks and a mark
 PASS  Ctrl+Backspace erases a word
 PASS  and Ctrl+Delete the one after
 PASS  Super+Left goes to the start of the line
+PASS  Alt+Delete erases a word
+PASS  and so does Alt+Backspace
+PASS  and Alt+Left goes over one
 PASS  Shift selects
 PASS  Right goes to the end of a selection
 PASS  and Left to its start
@@ -45,6 +49,8 @@ PASS  undo within its bytes has the last changes
 PASS  from the newest back
 PASS  and has forgotten the oldest
 PASS  a change that is larger than all of it is not kept
+PASS  one that fits is kept, however large
+PASS  without what was before it
 PASS  and with no bytes nothing is
 PASS  then or later
 PASS  four words are taken back
@@ -55,6 +61,18 @@ PASS  and is all there is
 PASS  a cursor that is now inside a character moves out of it
 PASS  to its start
 PASS  the text that is gone has nothing to undo
+PASS  a cursor that was set past the end
+PASS  is at the end for what comes next
+PASS  and leaves what can be undone
+PASS  which is all of it
+PASS  and one inside a character
+PASS  is before it
+PASS  what was just typed can be copied
+PASS  and End goes to where it ends now
+PASS  also when nothing looked at the text before
+PASS  a Space that writes one is of the field
+PASS  and one that does not goes to what it is in
+PASS  which leaves the text
 PASS  undo does not show where the words of a password are
 PASS  a selection is as high as its text, however high that is
 PASS  an empty last line has room in the field
@@ -67,6 +85,14 @@ PASS  Home goes to the start of the line
 PASS  Enter breaks the line
 PASS  Ctrl+Home goes to the start of the text
 PASS  Shift+Down selects a line
+PASS  Down twice keeps the column
+PASS  and one after a move is from where that went
+PASS  Left and Right
+PASS  an edit
+PASS  a move of the host
+PASS  an undo
+PASS  and a redo
+PASS  Up from what the same frame put there is from its line
 PASS  a click puts the cursor there
 PASS  and gives the field the focus
 PASS  Shift and a click select
@@ -74,7 +100,24 @@ PASS  a drag selects
 PASS  until the button is up
 PASS  a double click selects a word
 PASS  and a third the line
+PASS  a press that the window left does not go on when the pointer is back
+PASS  nor with another button
+PASS  though that is the next thing it hears of
 PASS  Tab goes to the next field
 PASS  which is typed in
 PASS  and the other is not
-ui_text_input_edit: 79 passed, 0 failed, 0 skipped
+PASS  on one line the keys up and down leave the cursor
+PASS  and go on to the node it is in
+PASS  Page Down goes by what the field shows
+PASS  with Shift it selects, and stops at the last line
+PASS  Page Up goes as far back
+PASS  Up in the first line goes to the start
+PASS  which the field keeps for itself
+PASS  and from there Up goes on
+PASS  Down in the last line goes to the end
+PASS  and from there Down goes on
+PASS  a long run of typing can be taken back
+PASS  and one undo leaves the first 256 bytes of it
+PASS  which the next one takes
+PASS  and nothing is left
+ui_text_input_edit: 122 passed, 0 failed, 0 skipped

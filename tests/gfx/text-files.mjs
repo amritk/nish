@@ -12,9 +12,10 @@ const { startGfx } = await import(pageUrl)
 const { device, gpu, canvas, runFrame } = fakePage()
 const module = gfxModule()
 canvas.ownerDocument = { addEventListener: () => {}, removeEventListener: () => {}, activeElement: null }
+canvas.getRootNode = () => canvas.ownerDocument
 // biome-ignore-start lint/style/useNamingConvention: the module's storage names
 module.storage.GFX_SPRITES_USED = new Int32Array([0])
-module.storage.GFX_TEXT = new Int32Array(17)
+module.storage.GFX_TEXT = new Int32Array(18)
 module.storage.GFX_TEXT_BOX = new Uint8Array(2048)
 module.storage.GFX_TEXT_CLIP = new Uint8Array(65536)
 module.layout.GFX_TEXT_RING = { at: 2048, length: 4096 }

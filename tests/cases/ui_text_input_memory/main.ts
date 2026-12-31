@@ -151,5 +151,6 @@ export const main = (): i32 => {
   const writer = new Typist(laid, wrapped)
   writer.rounds(1000)
   t.eqF64('nor with a font and wrapped lines', kept(writer, 200), 0)
+  t.ok('which are of a text that was taken', writer.refused === 0 && wrapped.undo())
   return t.done()
 }

@@ -4,6 +4,7 @@ import { Rt, Scope, Signal, Store, signal } from 'nish/signals'
 import {
   ACTION_PRESS,
   KEY_BACKSPACE,
+  KEY_CHAR,
   KEY_ENTER,
   KEY_ESCAPE,
   KEY_HOME,
@@ -16,8 +17,13 @@ import { Suite } from 'nish/testing'
 import {
   GFX_CLIPBOARD_BYTES,
   GFX_TEXT,
+  GFX_TEXT_ANCHOR,
+  GFX_TEXT_ASKER,
   GFX_TEXT_ASKS,
+  GFX_TEXT_COPIED,
   GFX_TEXT_COPIES,
+  GFX_TEXT_CURSOR,
+  GFX_TEXT_FILL,
   GFX_TEXT_LENGTH,
   GFX_TEXT_LINE,
   GFX_TEXT_MASKED,
@@ -31,6 +37,7 @@ import {
   gfxListenText,
   gfxPushComposed,
   gfxPushText,
+  gfxSetClipboard,
 } from 'nish/gfx/text'
 import { Ui, makeUi } from 'nish/ui/node'
 import { TextInput, typeText } from 'nish/ui/text-input'
@@ -70,6 +77,33 @@ const composing = (w: World): void => {
   w.is('a composition can be given up', f, 'a|b')
   w.ctrl('y')
   w.is('which leaves redo as it was', f, 'a日本|b')
+}
+
+// A selection, or a change from the program, ends a composition, whose text stays.
+const composedAndChanged = (w: World): void => {
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  w.compose('に', 3)
+  f.select(0, 1)
+  w.draw()
+  w.is('a selection by the program keeps what was composed', f, '^a|bに')
+  f.select(5, 5)
+  w.compose('ほ', 3)
+  w.t.ok('undo while something is composed', f.undo())
+  w.is('takes back what was composed, and no more', f, 'abに|')
+  w.t.ok('and redo', f.redo())
+  w.is('brings it back', f, 'abにほ|')
+}
+
+// The click ends the composition, and is a place in the text that the end of it leaves.
+const clickedAway = (w: World): void => {
+  const f = w.field('hello world', 0, 300)
+  w.focus(f)
+  w.key(KEY_HOME, 0)
+  w.compose('abc', 3)
+  const each = toI32((f.label.fontPx * 6) / 8)
+  w.click(toI32(f.label.x()) + each * 9 + 1, toI32(f.label.y()) + 4)
+  w.is('a click while something is composed goes where it points', f, 'abchello |world')
 }
 
 const composedOver = (w: World): void => {
@@ -270,6 +304,32 @@ const pasting = (w: World): void => {
   w.is('a field of several lines keeps them', g, 'X\nY\nZ\nW|')
 }
 
+// A slow frame has the keys of a second in it, and the text comes after all of them.
+const pastedAway = (w: World): void => {
+  const { t } = w
+  const f = w.field('', 0, 200)
+  const g = w.field('', 100, 200)
+  w.focus(f)
+  const asks = GFX_TEXT[GFX_TEXT_ASKS]
+  w.input.key(KEY_CHAR, 118, MOD_CTRL, ACTION_PRESS)
+  w.key(KEY_TAB, 0)
+  t.ok('Tab goes on', g.node.states().focused.get())
+  t.eqI32('and what the first field asked for does not come to the next', GFX_TEXT[GFX_TEXT_ASKS], asks)
+  w.draw()
+  t.eqI32('or later', GFX_TEXT[GFX_TEXT_ASKS], asks)
+  w.input.key(KEY_TAB, 0, MOD_SHIFT, ACTION_PRESS)
+  w.ctrl('v')
+  t.ok('a paste after a Tab is asked for', GFX_TEXT[GFX_TEXT_ASKS] !== asks)
+  t.eqI32('by the field that has the focus', GFX_TEXT[GFX_TEXT_ASKER], GFX_TEXT[GFX_TEXT_ON])
+  t.ok('which is the first', f.node.states().focused.get())
+  const again = GFX_TEXT[GFX_TEXT_ASKS]
+  w.input.key(KEY_CHAR, 118, MOD_CTRL, ACTION_PRESS)
+  w.input.focus.blur()
+  w.draw()
+  w.focus(f)
+  t.eqI32('a field that lost the focus asks for nothing when it has it again', GFX_TEXT[GFX_TEXT_ASKS], again)
+}
+
 const filled = (count: i32): u8[] => {
   const bytes: u8[] = []
   for (let i: i32 = 0; i < count; i++) {
@@ -322,6 +382,20 @@ const copying = (w: World): void => {
   w.ctrl('x')
   w.t.eqStr('Ctrl+X copies it', w.copied(), 'two')
   w.is('and erases it', f, 'one |')
+}
+
+// What a program puts on the clipboard itself, without a field.
+const programCopies = (w: World): void => {
+  const { t } = w
+  t.ok('a program can copy a text', gfxSetClipboard('né'))
+  t.eqStr('which is on the clipboard', w.copied(), 'né')
+  const bytes = filled(GFX_CLIPBOARD_BYTES)
+  t.ok('and one of 64 KiB', gfxSetClipboard(String.fromBytes(bytes, 0, GFX_CLIPBOARD_BYTES)))
+  t.eqI32('whole', GFX_TEXT[GFX_TEXT_COPIED], GFX_CLIPBOARD_BYTES)
+  bytes.push(120)
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  t.ok('but not one of a byte more', !gfxSetClipboard(String.fromBytes(bytes, 0, toI32(bytes.length))))
+  t.eqI32('which the host is not told of', GFX_TEXT[GFX_TEXT_COPIES], copies)
 }
 
 const secret = (w: World): void => {
@@ -431,6 +505,34 @@ const windowed = (w: World): void => {
   w.draw()
   w.type('Y')
   t.eqI32('a selection longer than the box goes whole', f.value.get().length, LEFT)
+  const g = w.field('', 100, 200)
+  g.value.set(String.fromBytes(filled(5000), 0, 5000))
+  w.focus(g)
+  g.select(1000, 2750)
+  w.draw()
+  const fills = GFX_TEXT[GFX_TEXT_FILL]
+  w.draw()
+  w.draw()
+  t.eqI32('a selection almost as long as the box does not fill it again and again', GFX_TEXT[GFX_TEXT_FILL], fills)
+  g.select(100, 4900)
+  w.draw()
+  t.eqI32('the box has the end of a longer one', GFX_TEXT[GFX_TEXT_ANCHOR], 0)
+  gfxPushText(GFX_WROTE_EDITED, 0, GFX_TEXT[GFX_TEXT_CURSOR], bytesOf('Y'), 1)
+  w.ui.routing.written?.fire() ?? false
+  w.edit(1, 1, 'Z')
+  t.eqI32('an edit of it and one after it in the same frame', g.value.get().length, LEFT)
+  t.eqI32('are both', toI32(g.value.get().byte(101)), 90)
+  g.value.set(String.fromBytes(filled(5000), 0, 5000))
+  g.select(100, 4900)
+  w.draw()
+  const { rt } = w.ui
+  rt.begin()
+  g.cursor.set(90000)
+  gfxPushText(GFX_WROTE_EDITED, 0, GFX_TEXT[GFX_TEXT_CURSOR], bytesOf('Y'), 1)
+  w.ui.routing.written?.fire() ?? false
+  rt.end()
+  w.draw()
+  t.eqI32('and so is one after the program set the cursor past the end', g.value.get().length, 101)
 }
 
 // SDL counts in characters, and a record in bytes.
@@ -450,6 +552,8 @@ const counted = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite('ui_text_input_outside')
   composing(new World(t, makeUi(new Rt())))
+  composedAndChanged(new World(t, makeUi(new Rt())))
+  clickedAway(new World(t, makeUi(new Rt())))
   composedOver(new World(t, makeUi(new Rt())))
   typedAtOnce(new World(t, makeUi(new Rt())))
   composedAway(new World(t, makeUi(new Rt())))
@@ -457,8 +561,10 @@ export const main = (): i32 => {
   composedTooLong(new World(t, makeUi(new Rt())))
   pageComposing(new World(t, makeUi(new Rt())))
   pasting(new World(t, makeUi(new Rt())))
+  pastedAway(new World(t, makeUi(new Rt())))
   capped(new World(t, makeUi(new Rt())))
   copying(new World(t, makeUi(new Rt())))
+  programCopies(new World(t, makeUi(new Rt())))
   secret(new World(t, makeUi(new Rt())))
   reopened(new World(t, makeUi(new Rt())))
   boxed(new World(t, makeUi(new Rt())))

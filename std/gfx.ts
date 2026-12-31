@@ -340,6 +340,7 @@ import {
 } from "nish/gfx/input"
 import {
   GFX_TEXT,
+  GFX_TEXT_ASKER,
   GFX_TEXT_ASKS,
   GFX_TEXT_CLIP,
   GFX_TEXT_COPIED,
@@ -6112,6 +6113,11 @@ const playText = (): boolean => {
   }
   const asks = GFX_TEXT[GFX_TEXT_ASKS]
   if (GFX_NATIVE_TEXT_DONE[3] === asks) {
+    return false
+  }
+  // A full ring can put the answer off until another field takes text, which did not ask.
+  if (GFX_TEXT[GFX_TEXT_ASKER] !== GFX_TEXT[GFX_TEXT_ON]) {
+    GFX_NATIVE_TEXT_DONE[3] = asks
     return false
   }
   const length = clipboardIn(GFX_NATIVE_TEXT)

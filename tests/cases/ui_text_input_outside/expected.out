@@ -9,6 +9,12 @@ PASS  and nothing is composed
 PASS  one undo takes it back
 PASS  a composition can be given up
 PASS  which leaves redo as it was
+PASS  a selection by the program keeps what was composed
+PASS  undo while something is composed
+PASS  takes back what was composed, and no more
+PASS  and redo
+PASS  brings it back
+PASS  a click while something is composed goes where it points
 PASS  a composition erases the selection
 PASS  and goes in its place
 PASS  one undo takes both back
@@ -53,6 +59,13 @@ PASS  or one past the last
 PASS  or one that is cut off
 PASS  or a byte that starts none
 PASS  a field of several lines keeps them
+PASS  Tab goes on
+PASS  and what the first field asked for does not come to the next
+PASS  or later
+PASS  a paste after a Tab is asked for
+PASS  by the field that has the focus
+PASS  which is the first
+PASS  a field that lost the focus asks for nothing when it has it again
 PASS  a paste of 64 KiB is taken
 PASS  whole
 PASS  and one of a byte more is not
@@ -67,6 +80,12 @@ PASS  the program can put nothing in its place
 PASS  which erases it
 PASS  Ctrl+X copies it
 PASS  and erases it
+PASS  a program can copy a text
+PASS  which is on the clipboard
+PASS  and one of 64 KiB
+PASS  whole
+PASS  but not one of a byte more
+PASS  which the host is not told of
 PASS  the host is told that it is a password
 PASS  it shows a star for each character
 PASS  and the box of the host has no more
@@ -100,7 +119,12 @@ PASS  and starts at a character
 PASS  an edit goes where the box is
 PASS  in the text
 PASS  a selection longer than the box goes whole
+PASS  a selection almost as long as the box does not fill it again and again
+PASS  the box has the end of a longer one
+PASS  an edit of it and one after it in the same frame
+PASS  are both
+PASS  and so is one after the program set the cursor past the end
 PASS  the cursor after two characters
 PASS  without one it is at the end
 PASS  and never past it
-ui_text_input_outside: 105 passed, 0 failed, 0 skipped
+ui_text_input_outside: 129 passed, 0 failed, 0 skipped

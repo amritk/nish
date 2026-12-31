@@ -17,10 +17,11 @@ const SHIFT = 8
 const page = `<!doctype html>
 <meta charset="utf-8">
 <style>body { margin: 0 } canvas { display: block; width: 200px; height: 180px }</style>
-<canvas width="200" height="180"></canvas><button style="position:absolute;top:300px">other</button>
+CANVAS<button style="position:absolute;top:300px">other</button>
 <script type="module">
 import { startGfx } from "PAGE/page-gfx.mjs"
 import * as main from "/app/main.mjs"
+const canvas = document.querySelector("canvas") ?? document.querySelector("#host").shadowRoot.querySelector("canvas")
 const stub = new Proxy(function () {}, {
   get: (_, name) => {
     if (name === "then" || name === Symbol.iterator) return undefined
@@ -34,10 +35,10 @@ const stub = new Proxy(function () {}, {
   construct: () => stub,
 })
 const gpu = { requestAdapter: async () => stub, getPreferredCanvasFormat: () => "bgra8unorm" }
-document.querySelector("canvas").getContext = () => stub
+canvas.getContext = () => stub
 window.failures = []
 const loader = { load: async (...given) => (window.game = await main.load(...given)) }
-window.ready = startGfx(document.querySelector("canvas"), "/app/main.wasm", { loader, gpu, onError: (e) => failures.push(String(e?.stack ?? e)) })
+window.ready = startGfx(canvas, "/app/main.wasm", { loader, gpu, onError: (e) => failures.push(String(e?.stack ?? e)) })
   .then((run) => { window.run = run; return "ready" }, (e) => String(e?.stack ?? e))
 window.words = (name) => {
   const { at, length } = game.layout[name]
@@ -47,8 +48,14 @@ window.tell = (i) => game.valueOf(i) + " " + game.anchorOf(i) + "-" + game.curso
 window.frames = async (count) => {
   for (let i = 0; i < count; i++) await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 12)))
 }
-window.box = () => document.activeElement
+window.box = () => canvas.getRootNode().activeElement
 </script>`
+
+const CANVAS = '<canvas width="200" height="180"></canvas>'
+const canvasOf = (name) =>
+  name === "shadowed"
+    ? `<div id="host"><template shadowrootmode="open"><style>canvas { display: block; width: 200px; height: 180px }</style>${CANVAS}</template></div>`
+    : CANVAS
 
 /** What a case has: the browser's input, and the program's answers once it has drawn. */
 const handsOn = ({ send, evaluate }) => {
@@ -121,7 +128,17 @@ const cases = {
       `[box().tagName, box().type, box().autocomplete, box().spellcheck, box().getAttribute("autocorrect")].join()`
     )
     // The box has the mask, never the password.
-    return [await tell(2), box, await evaluate("box().value")]
+    const got = [await tell(2), box, await evaluate("box().value")]
+    // What a box still has once another field is typed into.
+    await click(1)
+    got.push(await evaluate("document.querySelector('input').value"))
+    // The box is filled again, and an edit of it is one of the whole password.
+    await click(2)
+    // Clicks this quick are a double click, which selects.
+    await key("ArrowRight", 39)
+    await type("!")
+    got.push(await tell(2), await evaluate("box().value"))
+    return got
   },
   selecting: async ({ click, type, key, tell, evaluate }) => {
     const got = []
@@ -134,6 +151,45 @@ const cases = {
     got.push(await tell(1), await evaluate("[box().selectionStart, box().selectionEnd, box().selectionDirection].join()"))
     await type("O")
     got.push(await tell(1))
+    return got
+  },
+  // A character past U+FFFF from a key of its own, and Enter where a line cannot end.
+  striking: async ({ click, type, key, tell }) => {
+    await click(1)
+    await key("\u{1d538}", 65, 0, { text: "\u{1d538}" })
+    const got = [await tell(1)]
+    await key("Enter", 13, 0, { text: "\r" })
+    await type("!")
+    got.push(await tell(1))
+    return got
+  },
+  // The keys a Russian keyboard has where a Latin one has A, Z and Y.
+  layout: async ({ click, type, key, tell }) => {
+    const got = []
+    const command = (letter, code) => key(letter, code.charCodeAt(3), CONTROL, { code })
+    await click(1)
+    await type("one")
+    await command("\u0444", "KeyA")
+    got.push(await tell(1))
+    await type("two")
+    await command("\u044f", "KeyZ")
+    got.push(await tell(1))
+    await command("\u043d", "KeyY")
+    got.push(await tell(1))
+    return got
+  },
+  // The canvas is in a shadow root, where the page has only the host as its focus.
+  shadowed: async ({ click, type, compose, tell, evaluate, settle }) => {
+    await click(1)
+    await type("one")
+    const got = [await tell(1), await evaluate("box().tagName")]
+    await click(0)
+    await compose("に")
+    // The program takes the composition back, and the box still has the focus.
+    await evaluate("(game.writeTo(0, 'new'), run.request(), 0)")
+    await settle()
+    await type("!")
+    got.push(await tell(0), await evaluate("box().tagName"))
     return got
   },
   pasting: async ({ click, type, paste, tell }) => {
@@ -312,7 +368,7 @@ const answersOf = (share) =>
     route: (pathname) => {
       const [, at, name] = pathname.split("/")
       if (at === "at" && asked[Number(name)] !== undefined) {
-        return { html: page.replace("PAGE", `/page-${name}`) }
+        return { html: page.replace("PAGE", `/page-${name}`).replace("CANVAS", canvasOf(asked[Number(name)].split("=")[0])) }
       }
       const found = /^page-(\d+)$/.exec(at)
       if (found !== null) {

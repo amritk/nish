@@ -384,13 +384,6 @@ void nishgfx_window_release(NishGfxWindow *w) {
 #define NISHGFX_EVENT_FOCUS_GAINED 18
 #endif
 
-/* What was typed, and what an input method is making: std/gfx.ts's
- * GFX_WINDOW_TYPED and GFX_WINDOW_COMPOSED. `key` is the bytes of the text,
- * which nishgfx_event_text() copies; `x` and `y` are the characters before the
- * composition's cursor and those it marks, or below 0 for what is not known. */
-#define NISHGFX_EVENT_TEXT 26
-#define NISHGFX_EVENT_TEXT_EDITING 27
-
 /* The longest text copied or pasted: std/gfx/text.ts's GFX_CLIPBOARD_BYTES. */
 #define NISHGFX_CLIPBOARD_BYTES 65536
 
