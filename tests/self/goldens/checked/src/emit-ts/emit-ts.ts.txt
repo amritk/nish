@@ -106,16 +106,16 @@ function some<FunctionFacts | null, (g) => ...>(xs: readonly FunctionFacts | nul
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (g) => ... -> @answersAnyOlder$arrow0
-function map<i32, string, (type) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.24.foreignParamTypes$arrow0 [exported instance]
+function map<i32, string, (type) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.26.foreignVariadicType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via foreignParamTypes$arrow0
-  calls: foreignParamTypes$arrow0 nish_array_grow
+  sharedWrite: via foreignVariadicType$arrow0
+  calls: foreignVariadicType$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (type) => ... -> @foreignParamTypes$arrow0
+  callee +3:14 (type) => ... -> @foreignVariadicType$arrow0
 function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Emitter.exportTakesRange$arrow0
@@ -420,24 +420,6 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @calledParamType$arrow0
-function some<FunctionSig, isForeignVariadic>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.17.isForeignVariadic [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isForeignVariadic$
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 isForeignVariadic -> @isForeignVariadic$
-function filter<CheckContext, (ctx) => ...>(xs: readonly CheckContext[], pred: void): CheckContext[] -> @nish.filter$$CheckContext$fn.22.refuseVariadics$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow refuseVariadics$arrow0
-  pointer xs: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: CheckContext[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  local +3:11 x: CheckContext (const)
-  callee +4:9 (ctx) => ... -> @refuseVariadics$arrow0
 function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void): boolean -> @nish.some$$Diagnostic$fn.19.arrowRefused$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: arrowRefused$arrow0
