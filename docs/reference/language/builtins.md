@@ -4099,7 +4099,7 @@ These are all of them; any other name is refused
   `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
   `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `includes`, `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -4345,6 +4345,30 @@ refused under NL2955, whose message gives the test to write,
 
 - *Lowering:* `nish_str_at`.
 - *Tests:* `str_search`.
+
+**`s.toUpperCase()`, `s.toLowerCase()`** answer `s` with every character
+mapped by Unicode 17.0.0's default case mapping, special casings included:
+`"ß".toUpperCase()` is `"SS"`, and `"ΟΔΟΣ".toLowerCase()` is `"οδος"`, whose
+last letter is the final sigma. The result may be longer or shorter than `s` in
+bytes. Bytes that are not UTF-8 are copied as they are. When nothing changes
+the answer is `s` itself, and nothing is allocated.
+
+Neither takes an argument, and there is no locale: `toLocaleUpperCase` and
+`toLocaleLowerCase` are refused, and the message names the method to write. The
+answers are Node's where Node carries the same Unicode version. Under Node, and
+in the output of `--emit-ts`, a method call is JavaScript's own and follows that
+Node's version; `toUpperCase` and `toLowerCase` imported from `nish/case` keep
+the module's tables there too.
+
+- *Lowering:* a call of `toUpperCase` or `toLowerCase` of `nish/case`
+  (`std/case.ts`), a module the checker adds to a program that calls one of the
+  methods. A program that neither calls one nor imports the module links none of
+  it.
+- *Tests:* `tests/link/str_case`; `reject_str_case_arity`,
+  `reject_str_case_locale`, `reject_str_case_locale_upper`; the `case mapping`
+  checks of `tests/run.js`, which compare with Node every scalar value, a
+  capital sigma with each of them beside it, and a capital sigma between up to
+  two characters on either side from a list of each kind.
 
 **`String.fromCharCode(c)`** keeps the low byte, `c & 0xFF`, and nothing
 validates it as UTF-8.
@@ -4802,7 +4826,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `` `process.argv` is read-only ``.
 
 There are no other array or string methods (`shift`, `unshift`,
-`toUpperCase`, `charAt`, ...) and no
+`charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare
 `Number(s)` / `parseInt(s)` / `parseFloat(s)` under

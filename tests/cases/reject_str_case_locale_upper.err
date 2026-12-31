@@ -1,0 +1,1 @@
+Unknown method `toLocaleUpperCase` on string: Nish has no locale data (write `toUpperCase()`, which maps every string the same way in every locale)

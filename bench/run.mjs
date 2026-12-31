@@ -1206,6 +1206,7 @@ const STD_COUNTED = [
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
+  { name: "std-case", what: "toUpperCase and toLowerCase of ASCII, mapped, growing and sigma-ending words" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   {

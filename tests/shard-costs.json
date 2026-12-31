@@ -34,6 +34,7 @@
   "jsonViews": 1,
   "abiConformance": 9,
   "stdProperty": 3,
+  "caseMapping": 30,
   "sqliteObjects": 189,
   "crossLink": 46,
   "android": 90,

@@ -281,7 +281,7 @@ const packagesIn = (paths) =>
   ].sort()
 
 /** Library modules that carry their data's licence in their own header, and ship whole. */
-const SELF_LICENSED = ["std/collate.ts", "std/regex.ts"]
+const SELF_LICENSED = ["std/case.ts", "std/collate.ts", "std/regex.ts"]
 
 /**
  * `licenses/`: the text of every licence the site's files are under, and a

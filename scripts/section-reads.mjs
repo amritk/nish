@@ -146,6 +146,7 @@ export const BY_HAND = {
       "src/**",
       "std/array.ts",
       "std/async.ts",
+      "std/case.ts",
       "std/cli.ts",
       "std/collections.ts",
       "std/crypto/pki-roots-host.darwin.ts",
