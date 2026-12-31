@@ -489,7 +489,9 @@ export class TextLines {
       const isLast = next >= count && !isOpen
       if (byte >= 0 ? byte < to || isLast : row <= line || isLast) {
         this.atRow = line
-        this.place(at, isLast ? next : next - 1, from, byte, x)
+        // The character that breaks the row stays on it, and the cursor goes before that one.
+        const end = !isLast && next > 0 ? next - 1 : next
+        this.place(at, end, from, byte, x)
         return
       }
       at = next

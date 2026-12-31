@@ -117,12 +117,15 @@ export const GFX_TEXT_ASKS: i32 = 14
 /** Counts the changes to where the cursor is and to the three words that say which field it is. @internal */
 export const GFX_TEXT_TURNS: i32 = 15
 
+/** 1 while a press is on a field, which a phone's keyboard may open for as it ends. @internal */
+export const GFX_TEXT_TOUCHED: i32 = 16
+
 /**
  * What the program tells the host, by the words named above.
  *
  * @internal
  */
-export const GFX_TEXT = new Int32Array(16)
+export const GFX_TEXT = new Int32Array(17)
 
 /**
  * The part of the field's text that a page's text box holds, in UTF-8.

@@ -57,6 +57,7 @@ import {
   GFX_TEXT_LENGTH,
   GFX_TEXT_MOVES,
   GFX_TEXT_ON,
+  GFX_TEXT_TOUCHED,
   GFX_TEXT_TURNS,
   GFX_TEXT_WIDTH,
   GFX_TEXT_X,
@@ -489,6 +490,9 @@ class Log {
 
 // ---- the field ----
 
+// One stretch of the tint behind a selection, which has a first row, a last one and those between.
+const markOf = (ui: Ui): UiNode => ui.row().absolute().left(0).top(0).opacity(0).pointerEvents(false)
+
 /** A field that text is typed into. */
 export class TextInput {
   /**
@@ -519,7 +523,9 @@ export class TextInput {
   /** @internal */
   readonly caret: UiNode
   /** The first line of the selection, the whole lines in it and the last one. @internal */
-  readonly marks: UiNode[] = []
+  readonly first: UiNode
+  readonly middle: UiNode
+  readonly last: UiNode
   /** What the field shows, which is not the text itself for a password. @internal */
   readonly shown: Draft = new Draft()
   /** @internal */
@@ -605,11 +611,10 @@ export class TextInput {
     this.label = ui.text("").shrink(0).pointerEvents(false)
     this.caret = ui.row().absolute().left(0).top(0).opacity(0).pointerEvents(false)
     this.body = ui.row().absolute().left(0).top(0).shrink(0)
-    for (let i: i32 = 0; i < 3; i++) {
-      const mark = ui.row().absolute().left(0).top(0).opacity(0).pointerEvents(false)
-      this.marks.push(mark)
-      this.body.child(mark)
-    }
+    this.first = markOf(ui)
+    this.middle = markOf(ui)
+    this.last = markOf(ui)
+    this.body.child(this.first).child(this.middle).child(this.last)
     this.body.child(this.label).child(this.caret)
     this.view = ui.row().clip(true).minWidth(0).shrink(0).child(this.body)
     this.node = ui.column().minWidth(0).justifyCenter().border(1).tabIndex(0).child(this.view)
@@ -1111,7 +1116,7 @@ export class TextInput {
 
   /** Puts the cursor and the selection where they are, and says whether something moved. @internal */
   place(): boolean {
-    const { body, caret, label, marks, view } = this
+    const { body, caret, first, middle, last, label, view } = this
     const { shiftX, shiftY } = caret
     const { shiftX: wasX, shiftY: wasY } = body
     const thick: i32 = label.fontPx < 32 ? 1 : 2
@@ -1128,7 +1133,6 @@ export class TextInput {
     this.find(top, 0, 0)
     const { atX: toX, atRow: toRow } = this
     const across = this.room - toF64(thick)
-    const [first, middle, last] = marks
     const isOn = this.isFocused && low !== top
     const isLong = isOn && toRow > fromRow
     const y = toF64(fromRow) * line
@@ -1246,13 +1250,13 @@ export class TextInput {
         this.moveTo(isCtrl ? text.length : this.lineEnd(at, true), isShift)
         return true
       case KEY_UP:
-        return this.isMulti && this.vertical(at, -1, isShift)
+        return this.isMulti && this.vertical(at, true, 1, isShift)
       case KEY_DOWN:
-        return this.isMulti && this.vertical(at, 1, isShift)
+        return this.isMulti && this.vertical(at, false, 1, isShift)
       case KEY_PAGE_UP:
-        return this.isMulti && this.vertical(at, -this.page(), isShift)
+        return this.isMulti && this.vertical(at, true, this.page(), isShift)
       case KEY_PAGE_DOWN:
-        return this.isMulti && this.vertical(at, this.page(), isShift)
+        return this.isMulti && this.vertical(at, false, this.page(), isShift)
       case KEY_BACKSPACE:
         this.erase(this.nextTo(text, at, false, isCtrl || isAlt))
         return true
@@ -1372,17 +1376,17 @@ export class TextInput {
   }
 
   // Up from the first line goes to the start of the text, and down from the last to its end.
-  private vertical(at: i32, by: i32, isShift: boolean): boolean {
+  private vertical(at: i32, isUp: boolean, by: i32, isShift: boolean): boolean {
     this.find(this.toShown(at), 0, 0)
     const goal = this.goalAt === at ? this.goal : this.atX
     const { atRow: row, rows } = this
     let to: i32 = 0
-    if (by < 0 ? row > 0 : row < less(rows, 1)) {
-      const next = by < 0 ? less(row, -most(by, -FEW_ROWS)) : least(sum(row, by), less(rows, 1))
+    if (isUp ? row > 0 : row < less(rows, 1)) {
+      const next = isUp ? less(row, by) : least(sum(row, by), less(rows, 1))
       this.find(-1, next, goal)
       to = this.toValue(this.atByte)
     } else {
-      to = by < 0 ? 0 : this.value.ref.peek().length
+      to = isUp ? 0 : this.value.ref.peek().length
       if (to === at && (isShift || this.low() === this.top())) {
         return false
       }
@@ -1427,8 +1431,6 @@ export class TextInput {
   }
 }
 
-const FEW_ROWS: i32 = 1000000
-
 const tint = (mark: UiNode, isOn: boolean, x: f64, y: f64, w: f64, h: f64): void => {
   if (!isOn || !(w > 0) || !(h > 0)) {
     mark.opacity(0)
@@ -1458,9 +1460,9 @@ const dress = (t: TextInput): void => {
     .paddingBottom(down)
   t.label.color(onSurface).fontSize(theme.fontSizeMd)
   t.caret.background(onSurface)
-  for (const mark of t.marks) {
-    mark.background(primary)
-  }
+  t.first.background(primary)
+  t.middle.background(primary)
+  t.last.background(primary)
 }
 
 const follow = (t: TextInput): void => {
@@ -1564,8 +1566,8 @@ const press = (hand: Hand): void => {
   t.commit()
   const passed = routing.now - hand.at
   const isNear = Math.abs(x - hand.x) <= TWICE_PX && Math.abs(y - hand.y) <= TWICE_PX
-  hand.clicks =
-    hand.clicks > 0 && hand.clicks < 3 && passed >= 0 && passed <= TWICE_MS && isNear ? hand.clicks + 1 : ONE
+  const { clicks } = hand
+  hand.clicks = clicks > 0 && clicks < 3 && passed >= 0 && passed <= TWICE_MS && isNear ? clicks + 1 : ONE
   hand.at = routing.now
   hand.x = x
   hand.y = y
@@ -1674,7 +1676,7 @@ class Desk {
       return false
     }
     for (let i: i32 = 0; i < count; i++) {
-      if (i >= toI32(GFX_TEXT_BOX.length) || GFX_TEXT_BOX[i] !== text.byte(sum(this.from, i))) {
+      if (byteIn(GFX_TEXT_BOX, i) !== text.byte(sum(this.from, i))) {
         return false
       }
     }
@@ -1690,6 +1692,8 @@ class Desk {
 
   /** Tells the host what the field is, what it shows and where its cursor is. */
   listen(): void {
+    const { held } = this.ui.routing
+    GFX_TEXT[GFX_TEXT_TOUCHED] = (held?.input?.text ?? null) === null ? NONE : ONE
     const field = this.now()
     if (field === null) {
       if (GFX_TEXT[GFX_TEXT_ON] !== 0) {
@@ -1730,9 +1734,7 @@ class Desk {
     this.from = from
     const count = less(end, from)
     for (let i: i32 = 0; i < count; i++) {
-      if (i < toI32(GFX_TEXT_BOX.length)) {
-        GFX_TEXT_BOX[i] = text.byte(sum(from, i))
-      }
+      putByte(GFX_TEXT_BOX, i, text.byte(sum(from, i)))
     }
     GFX_TEXT[GFX_TEXT_LENGTH] = count
     GFX_TEXT[GFX_TEXT_FILL] = gfxNextCount(GFX_TEXT[GFX_TEXT_FILL])
@@ -1869,27 +1871,26 @@ const keep = (from: i32, to: i32, text: TextBuf): boolean => {
   const end = sum(from, text.length)
   if (end > to) {
     for (let i = less(had, 1); i >= to && i >= 0; i--) {
-      shiftByte(i, sum(end, less(i, to)))
+      putByte(GFX_TEXT_BOX, sum(end, less(i, to)), byteIn(GFX_TEXT_BOX, i))
     }
   } else {
     for (let i = to; i < had; i++) {
-      shiftByte(i, sum(end, less(i, to)))
+      putByte(GFX_TEXT_BOX, sum(end, less(i, to)), byteIn(GFX_TEXT_BOX, i))
     }
   }
   for (let i: i32 = 0; i < text.length; i++) {
-    const k = sum(from, i)
-    if (k >= 0 && k < toI32(GFX_TEXT_BOX.length)) {
-      GFX_TEXT_BOX[k] = text.byte(i)
-    }
+    putByte(GFX_TEXT_BOX, sum(from, i), text.byte(i))
   }
   GFX_TEXT[GFX_TEXT_LENGTH] = count
   return true
 }
 
-const shiftByte = (from: i32, to: i32): void => {
-  const size = toI32(GFX_TEXT_BOX.length)
-  if (from >= 0 && from < size && to >= 0 && to < size) {
-    GFX_TEXT_BOX[to] = GFX_TEXT_BOX[from]
+// The box is lent to these two, because an index into another module's storage is only proven through a parameter.
+const byteIn = (box: readonly u8[], i: i32): u8 => (i >= 0 && i < toI32(box.length) ? box[i] : 0)
+
+const putByte = (box: u8[], i: i32, b: u8): void => {
+  if (i >= 0 && i < toI32(box.length)) {
+    box[i] = b
   }
 }
 

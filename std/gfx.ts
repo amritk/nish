@@ -6054,19 +6054,28 @@ const GFX_NATIVE_TEXT = new Array<u8>(65536)
 /** What was done of what `GFX_TEXT` asks: its turn, its field, its copies and its asks. */
 const GFX_NATIVE_TEXT_DONE = new Int32Array(4)
 
+// The rooms are module storage, whose length the compiler proves only through a parameter.
+const heardIn = (room: u8[]): i32 => nishgfx_event_text(room, toU64(room.length))
+
+const clipboardIn = (room: u8[]): i32 => nishgfx_clipboard_get(room, toU64(room.length))
+
+const copyFrom = (room: u8[], length: i32): void => {
+  nishgfx_clipboard_set(room, toU64(room.length), length)
+}
+
 /** Puts the text a window event brought among the keys, for the field that takes text. */
 const hearText = (event: readonly i32[]): void => {
-  if (toI32(event.length) < GFX_WINDOW_EVENT_WORDS || GFX_TEXT[GFX_TEXT_ON] === 0) {
+  if (toI32(event.length) === 0 || GFX_TEXT[GFX_TEXT_ON] === 0) {
     return
   }
   const kind = event[0]
   if (kind !== GFX_WINDOW_TYPED && kind !== GFX_WINDOW_COMPOSED) {
     return
   }
-  const length = nishgfx_event_text(GFX_NATIVE_TEXT, toU64(GFX_NATIVE_TEXT.length))
+  const length = heardIn(GFX_NATIVE_TEXT)
   if (kind === GFX_WINDOW_TYPED) {
     gfxPushText(GFX_WROTE_TYPED, 0, 0, GFX_NATIVE_TEXT, length)
-  } else {
+  } else if (toI32(event.length) > 5) {
     gfxPushComposed(GFX_NATIVE_TEXT, length, event[4], event[5])
   }
 }
@@ -6096,13 +6105,13 @@ const playText = (): boolean => {
   const copies = GFX_TEXT[GFX_TEXT_COPIES]
   if (GFX_NATIVE_TEXT_DONE[2] !== copies) {
     GFX_NATIVE_TEXT_DONE[2] = copies
-    nishgfx_clipboard_set(GFX_TEXT_CLIP, toU64(GFX_TEXT_CLIP.length), GFX_TEXT[GFX_TEXT_COPIED])
+    copyFrom(GFX_TEXT_CLIP, GFX_TEXT[GFX_TEXT_COPIED])
   }
   const asks = GFX_TEXT[GFX_TEXT_ASKS]
   if (GFX_NATIVE_TEXT_DONE[3] === asks) {
     return false
   }
-  const length = nishgfx_clipboard_get(GFX_NATIVE_TEXT, toU64(GFX_NATIVE_TEXT.length))
+  const length = clipboardIn(GFX_NATIVE_TEXT)
   // With no room for the answer, the next turn asks again.
   if (
     length > 0
