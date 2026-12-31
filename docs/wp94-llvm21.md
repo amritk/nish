@@ -9,4 +9,159 @@ Ubuntu 26.04 with that release's own LLVM 21, weekly and on demand. It blocks
 nothing. `node scripts/llvm-probe.mjs --clang clang-21` prints what one clang
 disagrees with in the compiler.
 
-The first run's results are not in yet.
+## What to know first
+
+**Under LLVM 21, arm64 code from nish has no BTI landing pads and no signed
+return addresses, and nothing says so.** `src/codegen/target.ts` asks for both
+with the module flags `branch-target-enforcement` and `sign-return-address`.
+LLVM 18 reads those flags; LLVM 21 reads attributes on each function instead,
+which clang 21 writes and nish does not. The same nish IR through `llc` gives
+four hint instructions under 18 and none under 21, on Linux, macOS and Android
+arm64. The linked file still says it has BTI, so on a machine that enforces it
+the first indirect call into nish code dies with SIGILL: this is why the
+`cross_link` programs fail. x86-64's `endbr64` is not affected.
+
+`docs/INSTALL.md` recommends LLVM 18 but takes any clang, so a person who links
+arm64 programs with clang 21 today already gets this.
+
+The spelling to use is `"branch-target-enforcement"="true"`: with it 18 and 21
+both give the four instructions. The bare `"branch-target-enforcement"` that
+clang 21 prints is refused by LLVM 18's verifier. A program linked with the
+attributes has not been run yet.
+
+## The run
+
+| | |
+| --- | --- |
+| Lane and probe | [run 53027306998](https://github.com/amritk/nish/actions/runs/53027306998), at `a08e55c24bd29277f1b0aa1adf4c896b07b16844` |
+| Based on `main` at | `118895ce6b51eab3ecd8b090f8d59e190bfb583a` |
+| x64 images | `ubuntu26 20261214.36.1` (three shards and the probe) and `20261220.41.1` (six shards) |
+| arm64 image (probe only) | `ubuntu26-arm64 20261213.214.1` |
+| clang-21 | `1:21.1.8-6ubuntu1` on both, from Ubuntu's `resolute/universe` |
+| clang-18, for the probe's comparison | 18.1.8 (20ubuntu8), from the same archive |
+| Result | 147 checks fail, one of them only because the lane had no `llvm-readelf` |
+
+GitHub offers both `ubuntu-26.04` and `ubuntu-26.04-arm`. The nine shards ran on
+x64 only, so an arm64 host's own suite has not been run on LLVM 21.
+
+## The failing checks
+
+A *pinned* check compares a measurement with a recorded number, and S3 records
+the new one. A *code* check needs a change that passes under 18 and 21, in S2.
+Each section name is the one `node tests/run.js <section>` takes, or the words
+the check's name starts with.
+
+| Section | Failing | Kind | Cause | File to change |
+| --- | --: | --- | --- | --- |
+| `cross_link` | 3 | code | arm64 functions lose BTI and return-address signing ([above](#what-to-know-first)) | `src/codegen/target.ts`, and where codegen writes function attributes |
+| `runtime-region.c`, compact-class range, compact header, debug arena, `runtime-parallel`, `layout`, `-Werror` and `-pedantic` C drivers, `nish_f64_format`, runtime compiled warning-free, `-DNISH_THREADS` | 77 | code | One line: clang 21 warns that a 200-byte array is initialised with a 201-byte string (`-Wunterminated-string-initialization`), and these compile with `-Werror` | `runtime/runtime-text.c` (line 975) |
+| `arrays.ts` at its edges, `arrays.ts` refuses | 2 | code | They run the program one of those C drivers failed to build | the same line |
+| `abi-conformance` | 6 | code | On arm64, clang 21 passes a pointer-sized struct that holds a pointer as `ptr`; nish writes `i64` | `src/codegen/c-abi.ts` |
+| `ffi_c_layout_registers` | 1 | code | With the SSE registers full, clang 21 passes a struct whose one SSE half follows eight bytes of padding whole, on the stack (`byval`); 18 passed a plain `double` or `float`. nish follows 18, so it reads wrong values | `src/codegen/c-abi.ts` (`classifySysvArgument`), and the case's `.ll` and `.out` |
+| `c-symbols` | 5 | code | LLVM 21 knows two more library functions, `reallocarray` and `sincosl`, on all five triples | `src/capabilities/c-symbols.ts` |
+| `ct_asm`, `p256NonceKeyExposed$` | 2 | code | The reader, not a leak: the branch tests lengths and offsets only. 21 computes the test in one-byte registers, and the reader keeps the old secret taint of the rest of the register | `tests/ct-asm.js` |
+| `ct_asm`, `nish_chacha20_xor` | 2 | code | The reader, not a leak: the branch and the addresses use the length, the pointers and the byte counter. 21 keeps them on a stack frame aligned with `andq $-32, %rsp`, after which the reader takes any reload for a secret | `tests/ct-asm.js` |
+| `const_table_load` | 1 | code | Still one load; the `getelementptr` now says `nuw` and the pattern does not allow it | `tests/suite/runtime.js` |
+| `c-import` | 1 | code | clang 21's AST dump leaves `btf_type_tag` out of a type, so the importer refuses the header for its raw pointer instead | `tests/c-import/cxx-hostile.ts.expected`, or a spelling in `cxx-hostile.hpp` that 21 still prints |
+| `page-jolt` | 1 | code | The page's own `std::lock_guard` and `std::unique_lock` clash with the ones libc++ 21 declares | `examples/jolt-page/one-thread/mutex` |
+| `tls`, `quic`: the wipes survive `opt -O2` | 3 | pinned | 21 joins two paths that make the same calls, so a path is counted once ([below](#the-wipes)) | `tests/wipes/` |
+| `runtime*.c`: `.text*` at `-Oz` | 9 | pinned | Sizes ([below](#the-sizes)) | `tests/runtime-budgets.js`, `docs/wp7-runtime.md` |
+| `wasm-size` | 17 | pinned | Sizes and digests | `tests/runtime-budgets.js` |
+| `host-import` | 3 | pinned | The same digests | `tests/runtime-budgets.js` |
+| `gfx-demos` | 12 | pinned | The six demos build smaller | `demos/`, by `node examples/gfx/demos/build.mjs` |
+| `instructions` | 1 | pinned | Counts ([below](#the-instruction-counts)) | `bench/instructions.json` |
+
+Both `ct_asm` causes were tested by editing 21's assembly. Clearing the three
+registers before their one-byte writes makes `p256.ts` pass, and removing the
+`andq` makes `nish_chacha20_xor` pass. A fix to the reader needs a hand-written leak of
+each shape that it must still refuse.
+
+### The wipes
+
+No wipe is lost. Where the two arms of an `if` make the same calls on different
+fields (`readTraffic384` or `readTraffic256`), 21 makes one path that selects the
+field, so a count that added both arms falls. This is read from the IR of
+`keepRead` and `updateWriteKeys`; for `afterTls` it is inferred from its counts.
+
+| Function | 18 | 21 |
+| --- | --: | --: |
+| `TlsTcpServer.close` | 717 | 685 |
+| `TlsRecordServer.advance` | 775 | 711 |
+| `TlsRecordClient.advance` | 1196 | 1132 |
+| `QuicConnection.updateWriteKeys` | 24 | 14 |
+| `QuicConnection.afterTls` | 242 | 220 |
+| `QuicConnection.applyPhase` | 26 | 16 |
+| `QuicConnection.openPacket` | 406 | 374 |
+
+### The sizes
+
+| Unit, `.text*` at `-Oz` | Budget | 21 |
+| --- | --: | --: |
+| `runtime-chacha20.c` | 3840 | 4331 |
+| `runtime.c` | 2980 | 3007 |
+| `runtime.c -DNISH_THREADS=1` | 3185 | 3191 |
+| `runtime.c -DNISH_ARENA_RANGE=1` | 3581 | 3619 |
+| `runtime.c -DNISH_ARENA_RANGE=1 -DNISH_THREADS=1` | 3802 | 3812 |
+| `runtime-text.c` | 2304 | 2325 |
+| `runtime-text.c -DNISH_THREADS=1` | 2304 | 2339 |
+| `runtime-os.c` | 6144 | 6167 |
+| `runtime-bytes.c` | 5504 | 5512 |
+
+`runtime-chacha20.c` grows by 491 bytes; the other eight by 6 to 38.
+
+### The instruction counts
+
+45 rows rise past their tolerance and fail. The largest are `std-ui-app` (+11.6%), `std-router`
+(+10.9%), `std-ui-layout` (+9.2%), `std-case` (+8.0%), `std-ui-node` (+6.9%),
+`std-net-protobuf` (+5.1%), `std-signals` (+4.4%) and `std-yaml-json` (+4.2%).
+Others fall: `sieve` by 27.3%, `result` by 17.6%, `fib` by 17.3%. These rises
+are the compiler's, not a change in `std/`, but each still needs a `raises`
+entry with a reason.
+
+### The checked array loop
+
+WP4's `arr_sum` checks all pass under 21, and its answer is 18's: `opt -O2`
+vectorises the loop only once it is inlined into `main` and the bounds check
+folds away. 21 does not vectorise `cf_sum_loop_checked` either.
+
+## What did not run
+
+This run had no `llvm-size`, `llvm-profdata`, `llvm-dwarfdump` or `llvm-readelf`, so five checks were skipped and one `hardening` check failed.
+
+These files look a tool up as `-18` and then by its plain name, or the other way
+round. S2 replaces each: `scripts/check-hardening.mjs`, `tests/gfx.js`, and
+`bench.js`, `cli.js`, `link.js`, `net.js`, `runtime.js`, `simd.js` and
+`sqlite.js` in `tests/suite/`. `scripts/check-hardening.mjs` can also fall back to
+GNU `readelf`, whose output it misreads: it takes the `(4)` in
+`__stack_chk_fail@GLIBC_2.4 (4)` for the name and reports the import missing.
+
+## The probe
+
+The x64 and arm64 reports are the same. Under LLVM 18 every layout matches, no
+module is refused, no library name is unreserved and the wasm default features
+are `+mutable-globals` and `+sign-ext`.
+
+Under LLVM 21:
+
+- **Layouts.** All x86-64 layouts match. The differing ones are:
+
+  | Triple | nish | clang 21 |
+  | --- | --- | --- |
+  | `aarch64-unknown-linux-gnu`, `aarch64-linux-android` | `e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128` | `e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32` |
+  | `aarch64-apple-darwin` | `e-m:o-i64:64-i128:128-n32:64-S128` | `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32` |
+  | `wasm32-unknown-unknown`, `wasm32-wasi` | `e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20` | `e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20` |
+
+- **Module flags.** nish writes no flag that clang 21 gives another value. On
+  every arm64 triple clang now also writes `branch-target-enforcement` and
+  `sign-return-address` on each function, which is the change at the top of this
+  page. On Windows clang now writes `Debug Info Version`, and on x86-64 Android
+  its `frame-pointer` goes from 2 to 1; nish writes neither flag.
+- **IR.** `llvm-as` 21 reads every module of the sample: 118 programs from the
+  seed and 120 from `build/nish`. The seed does not compile `ffi_errno` and
+  `ffi_variadic`, under either LLVM.
+- **Library functions.** `reallocarray` and `sincosl` are not reserved, on all
+  five triples.
+- **wasm.** clang 21 warns about none of `wasm32-wasi`, `wasm32-wasip1` and
+  `wasm32-unknown-unknown`. Its default features gain `+bulk-memory`,
+  `+bulk-memory-opt`, `+call-indirect-overlong`, `+multivalue`,
+  `+nontrapping-fptoint` and `+reference-types`.

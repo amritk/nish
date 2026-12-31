@@ -7,7 +7,7 @@
 #
 # The LLVM is Ubuntu 26.04's own package, not apt.llvm.org's. ci.yml's `test`
 # job runs on the same Ubuntu with LLVM 18, so a check that is green there and
-# red here is red because of the LLVM.
+# red here is red because of the LLVM, or of a tool looked up as `-18`.
 name: LLVM next
 
 on:
@@ -85,7 +85,8 @@ jobs:
         run: sh scripts/fetch-android.sh --accept-licenses
 
       # The runner image brings LLVMs of its own. With those gone, a check that
-      # still asks for a `-18` name fails or skips instead of passing on 18.
+      # still asks for a `-18` name fails or skips instead of passing on 18. The
+      # second line is the tools ci.yml's checks find as `-18` or by a plain name.
       - name: Leave one LLVM, under its plain names
         run: |
           for dir in /usr/lib/llvm-*; do
@@ -93,7 +94,8 @@ jobs:
           done
           bin="$RUNNER_TEMP/llvm-bin"
           mkdir -p "$bin"
-          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb; do
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb \
+            llvm-size llvm-profdata llvm-dwarfdump llvm-readelf llvm-objdump; do
             ln -sf "/usr/bin/$tool-$LLVM" "$bin/$tool"
           done
           echo "$bin" >> "$GITHUB_PATH"

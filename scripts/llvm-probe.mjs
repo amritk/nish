@@ -9,7 +9,8 @@
 // The report is Markdown on stdout, in four parts:
 //
 //   1. for every target `src/codegen/target.ts` supports, the `datalayout` and
-//      the module flags `nish` writes against what that clang writes;
+//      the module flags `nish` writes against what that clang writes, and which
+//      of those flags clang now writes on each function as well;
 //   2. whether that release's `llvm-as` reads the IR the seed and `build/nish`
 //      emit for `examples/` and a sample of `tests/cases/`;
 //   3. the library functions its `llvm-tli-checker` lists that
@@ -34,7 +35,7 @@ const fail = (message) => {
 
 const option = (name, fallback) => {
   const at = process.argv.indexOf(name)
-  return at >= 0 ? process.argv[at + 1] : fallback
+  return at < 0 ? fallback : (process.argv[at + 1] ?? fail(`${name} takes a value`))
 }
 
 const run = (tool, args) => {
@@ -90,7 +91,10 @@ const cFile = path.join(scratch, "empty.c")
 fs.writeFileSync(program, "export const main = (): i32 => 0;\n")
 fs.writeFileSync(cFile, "void empty(void) {}\n")
 
-/** The layout and the module flags of a module, each flag as `name = behavior, value`. */
+/**
+ * The layout and the module flags of a module, each flag as `name = behavior, value`,
+ * with the names of the string attributes its functions carry.
+ */
 const headerOf = (ir, from) => {
   const layout = /^target datalayout = "([^"]*)"$/m.exec(ir)?.[1]
   if (layout === undefined) {
@@ -99,7 +103,10 @@ const headerOf = (ir, from) => {
   const flags = [...ir.matchAll(/^!\d+ = !\{i32 (\d+), !"([^"]+)", (.+)\}$/gm)].map(
     ([, behavior, name, value]) => `${name} = ${behavior}, ${value}`
   )
-  return { layout, flags }
+  const attributes = [...ir.matchAll(/^attributes #\d+ = \{(.*)\}$/gm)].flatMap(([, group]) =>
+    [...group.matchAll(/ "([^"]+)"/g)].map((m) => m[1])
+  )
+  return { layout, flags, attributes }
 }
 
 /** The hardening flags `hardeningModuleFlags` in target.ts says it writes the module flags of. */
@@ -141,6 +148,11 @@ for (const triple of targets) {
   }
   say(`  - flags only nish writes: ${code(ours.flags.filter((f) => !theirs.flags.includes(f)))}`)
   say(`  - flags only clang writes: ${code(theirs.flags.filter((f) => !ours.flags.includes(f)))}`)
+  // LLVM may stop reading a flag it moved to the functions, and says nothing then.
+  const moved = ours.flags
+    .map((f) => f.split(" = ")[0])
+    .filter((f) => theirs.attributes.includes(f) && !ours.attributes.includes(f))
+  say(`  - flags nish writes that clang also writes on each function: ${code(moved)}`)
 }
 
 const sources = (dir) =>
