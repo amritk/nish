@@ -33,12 +33,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 198,
-      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 199,
-      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -53,12 +53,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 209,
-      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 210,
-      "reason": "Equivalent: both callers, the parser and rsaSignKeyBits, pass a span inside the array, at most 512 octets long, whose first octet is not 0, and that holds for a first-form key of n, d and e too. The bound is for the compiler's prover."
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -203,12 +203,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 384,
-      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned. Where this ties the odd test on line 386 to the size test, an even n is refused because p q, both odd, is not n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 385,
-      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned. Where this ties the odd test on line 386 to the size test, an even n is refused because p q, both odd, is not n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -408,12 +408,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 950,
-      "reason": "Not equivalent, and only for a d of n - 1, which is even and so refused with or without it, or of n, which the trial signature refuses unless e n is 1 mod lcm(p - 1, q - 1)."
+      "reason": "Not equivalent, and only for d = n - 1, which -1 refuses and the module takes when 2 happens to open. Such a d is even, so e d is not 1 modulo the even p - 1: no key of RFC 8017 has it, and no row claims it either way."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 951,
-      "reason": "Not equivalent, and only for a d that agrees with n in every octet but the last, or in all of them. No key of these rows has one."
+      "reason": "Not equivalent, and only for a d below n that differs from n in its last octet alone, which this refuses. No key of RFC 8017 of these sizes has one: with an e of at most 32 bits, d = n - j for so small a j needs a prime far shorter than 1024 bits."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -427,18 +427,8 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 960,
-      "reason": "Equivalent for any key not made to pass for this one number: the check signs and opens 2, and this makes it another number below n."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 961,
       "reason": "Equivalent: only the parser calls this, on a key it made, so both indexes are inside it. The bound is for the compiler's prover."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 962,
-      "reason": "Equivalent for any key not made to pass for this one number: the check signs and opens 2, and this makes it another number below n."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -752,11 +742,6 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1476,
-      "reason": "Equivalent for an answer, which is reduced below n and so is never n. For a key it accepts dP = p, dQ = q or qInv = p here, and a later check refuses each: the trial signature of 2, or q qInv, which is then 0 mod p."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1479,
       "reason": "Equivalent: a difference that borrowed has all of its upper 32 bits set."
     },
@@ -902,38 +887,13 @@
     },
     {
       "file": "std/crypto/rsa-sign.ts",
-      "line": 1592,
-      "reason": "Not equivalent, and out of a vector's reach: it lets a key past this check that the trial signature of 2 in rsaSignKeySound refuses all the same, unless the key was made to pass for that one number."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1593,
-      "reason": "Not equivalent, and out of a vector's reach: it lets a key past this check that the trial signature of 2 in rsaSignKeySound refuses all the same, unless the key was made to pass for that one number."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
       "line": 1594,
-      "reason": "Not equivalent, and only weaker: p q is still compared, and what gets past is refused by the trial signature of 2. The limb at count is 0 in n."
+      "reason": "Equivalent: n's limb at count is 0, the same 0 that stands for every limb past it."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 1596,
       "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1600,
-      "reason": "Not equivalent, and out of a vector's reach: it lets a key past this check that the trial signature of 2 in rsaSignKeySound refuses all the same, unless the key was made to pass for that one number."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1601,
-      "reason": "Not equivalent, and out of a vector's reach: it lets a key past this check that the trial signature of 2 in rsaSignKeySound refuses all the same, unless the key was made to pass for that one number."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1602,
-      "reason": "Not equivalent, and out of a vector's reach: it lets a key past this check that the trial signature of 2 in rsaSignKeySound refuses all the same, unless the key was made to pass for that one number."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
@@ -1099,11 +1059,6 @@
       "file": "std/crypto/rsa-sign.ts",
       "line": 1738,
       "reason": "Equivalent: no call reaches this return, and any value but 0 refuses."
-    },
-    {
-      "file": "std/crypto/rsa-sign.ts",
-      "line": 1745,
-      "reason": "Not equivalent, and only for an e whose top bit in its last limb is set. The parser refuses an e over 32 bits, and no key of these rows has one."
     },
     {
       "file": "std/crypto/rsa-sign.ts",

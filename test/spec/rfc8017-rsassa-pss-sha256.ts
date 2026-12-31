@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: fedb3a8054d1a759c7f638811c886660602c55c0f193ddd5f9624c0a60005653
+// vector-contract-sha256: 0986da8069ae4d38cd4d6336b58a25faef3ffa658ca458d253bc404c47da49d4
 
 import { Suite } from "nish/testing";
 import { rsaParsePrivateKey, rsaPrivateKeyBits, rsaPrivateKeyExponent, rsaPrivateKeyModulus, rsaSignPssSha256, rsaSignPssSha256Salted, rsaSignRaw } from "nish/crypto/rsa-sign";
@@ -677,6 +677,30 @@ const clause_P_FIRST_EVEN_N = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-FIRST-EVEN-N] the 2048-bit key with n - 1 in place of n, an even number and so no product of odd primes, signs neither 0 nor 2 (R-PRIV-N) — 1 samples");
+};
+
+/**
+ * n, d and e of a key with the 2048-bit key's p and q and an e of 2048 bits give s = m^d mod n
+ *
+ * R-RSASP1-FIRST — RFC 8017 §5.2.1, DEFINITION:
+ *   If the first form (n, d) of K is used, let s = m^d mod n.
+ */
+const clause_P_FIRST_E_TOP = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const holds: boolean = bytesEq(u.get(plain_rsaSignRaw(unhex("effa362abb6255975ec058513e05a2d821a892d96cae0d167cc8236400fed07e2c1b96bc61e69463cee376659baef39264581c19ddb7546c5b1ee706875c0e0f058c5b9395fc3634ea2cbf58e24b4a77c9bd4ce2a9d74fa98e26b8e66fdaebfc7137bb92e9790a16cc846597add30c799f434d3b6f62483813552f40b67715ec0aa6d3b0f9e54d2e2e5b7a18e50f37c4fec440ed6e9ee23f3b2cb9f1fae7a39c33234b07827b05eb00d72c4b833e4c6fa3a306cb28dcfcabfd46cc7efe34f573c1da09f970c2060fd32dde85e944e2c0876672fbc7050e8c5df9f695ed5f8e3957ce1c994a8e622aaa2aba9741981eeadcbb2c7cedb5d55f233e30160b44af1b2be592a02aef7d4497963e7a9a1ee97406e4196a5ae9fc3860ed8f79ac1a82d4be6ee9f3f17190a091746cb31de0c0937fc6750b4d431fd29ef3a26c62bf779f6f117b894fc305b3ce30ed7cd5b80d2e8a3594f619e23f6b81f57aab129684f5340631438bf5f63da856ffaf74f29d5d261b077925e44b59a23dcc4893165273239605af0b75e6454776055a74f026a52dbd9802fc83fef3ee266635bd0bac1016ed839cb477bde1c448763331d5598a95ae1c0e789581b222507f5e74232c130d3459bea5378a791db7ba44a96a4a03d1e061518a5f792c662b4d723cc8206741e79a98e31cf626458fd308a45dd1fbdfd9eed6718c3eff409265c76769c87984e4f0d7940fc8ec0df90c13b9d6e0caabf66db336ba360ec867332a87c8a7ef9edf81ead1f137b7c26b7e41b63b29810e73f705064cb96d6825d44d2e01d26f2f1f1437a405b0ac8e2c04f36ac111705ab0ec58f08cbe72310067e3cf3dbf073f5a838147bfc839273f57172564ad7be87997b31c4295a94d14d9a008eee5ed4376c9a79cde1b8e33927fc3defe8d3e54d2f47fa1cc11abf2a5e5dc408a89020f93f021e96cc2e6eb892bfd9855ac5bdfef331b1d2a21bc01ecf318ed8690bc943762775e9d9d928761e868691d18c80ef57d495198bb7da1de7032c02c4fb0abc7ef97077ad76e55492fd1e51843b4cbcb8a25d345306db3d682ff49de0829"), unhex("8cabdf446b8b94175a417426d19657c6a7af7978b4e3cf59e9db02c56a7340e1a3c09d334ebca996c177b03a44b0c62988c531690136ac7ef69f94ccc2403447d4fc9b82a19bc8b82ff3a20d91b9a90f986bec6cdac2bff8081b684a45a02091e7d9e4c5ded061d01a2d19e088a34aa7713ecf56007df58137a2063597cdd692d47ced8aa0ecb5d8ccc634338fc006205b50984fb8f882a8e3f1a8980c5f15c82896b0589b767b926b873f97bdb748ac1deec6ef4659fb901409edbebe55fa0249b99b2b11570ec901b0eca948e8d7afebbe9aad98b4faa18afbe23a2fdfac1effa1c7bdd7d79fa51a8465baffad3780073f2f43f6bac163caa09fb4d2269b28"))), unhex("87c542c9288e8de7f1d21a758c87fbdbb5b5ea975660812470c21934c1840d63aaded1e9a59c7a29ac8a3ae1e264dfc861c4cd312398b3b8ac4e2adbefdb627702e317461848e168b18da0747376096d518074a95da4d4493e5e62196fa906b1970d649b297ad96cd547d51a3ba765b7a1e28a9e0985cc3d121000187048f0802d7fb7bc6895031ab83a02fa4720dd0c5495a2af50d2f3755550e8c5b4f4926af3113120afbff541e22ed957107250228e538f5050eed6dce4facbfa06aac30d783e14ae29046ed621ff4158e1c974cd1e9745cb422e05169cb2e4a7cb8484e11c30677dbe9d217cf58fef67969b9ff8d72a7533412176358be016e467ea608e"));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-FIRST-E-TOP] n, d and e of a key with the 2048-bit key's p and q and an e of 2048 bits give s = m^d mod n (R-RSASP1-FIRST)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-FIRST-E-TOP] n, d and e of a key with the 2048-bit key's p and q and an e of 2048 bits give s = m^d mod n (R-RSASP1-FIRST) — 1 samples");
 };
 
 /**
@@ -1406,6 +1430,129 @@ const clause_P_KEY_E_EVEN = (t: Suite): boolean => {
 };
 
 /**
+ * a key under which 2 is its own signature is read and gives s = m^d mod n; with dP = p, dQ = q or dP 571 too large in place of its own, it is refused
+ *
+ * R-PRIV-CRT — RFC 8017 §3.2, DEFINITION:
+ *   In a valid RSA private key with the second representation, the two
+ *   factors p and q are the first two prime factors of the RSA modulus n
+ *   (i.e., r_1 and r_2); the CRT exponents dP and dQ are positive integers
+ *   less than p and q, respectively, satisfying
+ */
+const clause_P_KEY_DP_IS_P = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const v_der: u8[] = unhex("30820501020100028201150ba3ee0d5489a1d31e615e3069c25b6eaaf452ecbc53f70978824910324c39667dcea5c5ae53323bc3bedbf7a9b6d782cbff1de35c842a5f7e928bf22aead6cf78d1daf48a3404e23b65a88dc05910f22330814476b18d63fa600ce68598f62a5e3472d983e61222fb363cb9efa91e37cbed1ac42c0890d518d5944ccbf5565c9b37efe0ff817f1fea9c998c5f54c4ef1523eed5ee1cc928880b994fc9e8816cf6a85365b152a9ec985a0e177107b99c4f498512ac1e288e2da1c0907ed271221f3406bfafc33dca5f05ddb414c0b396c9d1c026ca7a70c161e70f544e2b93e471e37fb6b1c24ce3408e5a956cf024e4f5a647144ecb98f50b69faa1711e1e2fa040fbb08e1edf14bdade9a95be7fa134315d8ef0f020401b4c567028201141c8535fa28ae7b0eab6e3188cf698b3e24e0ad3e386f55642eadcfe6d8ceeb93fb17ce4db9f67ccc3dc8a4928bc9ef7e0deb58b64eba3d060fe58ef602fb1b96783ca2aff395be5a40badd002bbe00d4f6a16a8e0b25b8a651d7b2b2802473acdb6f9436b7b0f48c82b75e256eb8dbcb7491d2e2fee1890d20c6c4f205c8452df946344deffb47856b60b913e069b5664619879928ca94b9fdb3db7b14adc711bf14b1dbcbb94c6647da0212208416d91b0afb04336d39174d12cd42f0bfcfbb32a2d0a8f3ea0b6f6f3e8269f07c72d9a9fba41b1658f77190e126bac5bfa6978a7a8732148db66d0c6a776914b90c1822a3ef8318c5cffd0a40368a4739a8b83c70701a86ba90cb780074257d84732ab747c71702818c14c6b83e375bc1fed448a9f0b9779798d3ad22350cf7fe5b9da0cc1fa24217f06c3a7255474f7a97f7357ad437a03a01f211c96cc2ebde301ee5d8bbbcb55464e0c55144f8de47e4b7318c3c6731e5ef5a2482704171f472f924812e8c651111c8549b4f773da599f08538e1ca5ff825207ea64504873e50a913f7792b84ddd47665ae614b6aefc72163784102818a008f6dfce422324020402b2d0bf06c8b406db550ff3f680facab150664b1d6064337ea40043cafc87d429c04f3e54684aa4a34dd173dab348a4f82f689cdcf005980e28f5c56dfff8ff2126dc548bde6cdde44ceac2b3335aa4a58b89676b3c11a5793015510cb1b7c50fdfcb096ab5e23f61c2174e0e85af606b345d7d23ef3f1e1af64573647ba134f02818c087c4103268c2d4c9d9667275bfa6b6dcba75193c7f48fecc23d71266f8291d8adbda87577a2f6045002ad8c1899f726e9edf334dda32f7d15b2f6e2e91ea14cabfb098de4e9e7bf27c46609623251cc7abb02e5315c15befad63ebbfd1c383399a0b9161567cc754835f682369895d395c6016e87f8a5a8f52227c5c75932ae62d465e4a479412302d43cd702818a008967b22dcd426c4429d1591712ddc4be1c8e142ab026ef83228ad995383878f69a0f17fa6819fc46b1e0be69150eeb1708d48039e7ad4abb3b7f9129a4f37fdf6e729a93555ed81b04a1214692131ecaf2c15f3d9c0e99b96207f65516391ba53731c1b078c376d76be4c83dbbb8bc2fdfbda11d46e81504b9e66188bb9073fc1c257f375fe60f627d02818c13bbab7daefd265dee25c298267b59c81effc75212b2f77575d1df0d2cba7f482947857423aea1f8b74c8b30e9cbee9f6a5e1c7bb31f68118dbf629095d361551f1ddc66eb117d594b5aee613256ae144ff4ccad6221b3899f2d29a5487a137f91ac26253dab7ed0708b680b0e485c550ecff50cc818e9676a8af644dd5f58878c481e46f64d836f28a3dfe0");
+    const holds: boolean = (bytesEq(u.get(plain_rsaSignRaw(u.get(plain_rsaParsePrivateKey(v_der, 0, 1285)), unhex("09469e096f45e7db676cf175364bcff34bb2726dd004be45a301a495936b4eddb6519d7164c1c1cfae162a3ee0f01912aafd3688dbdf3509fdf4fbec6271dd0afa560caa5d591ce4d85e763a6c38edb02804482cd3a996a2f221f162c03b701fd3d6aee3f9231c99377f3d6df25a84fde20dc341277c47ea84be712ce50489cf8d31e78a714ee5e26f5cd516025053385933d886faf4ddd5499efe91821636ed50020928f482c4c70ab0d2df1432ceac50c3b9e47d4540a32303d075a0187404667491138bf002fa78a312405635f9ab18daf1d131950bc970ab2f5b64a6487d53313c638c812ada09e9fe8d76838de198632c4d8e0ff098a016e42fbab72dac0b32cedee6c3c1c9693ff64b4f8bb5a24381c5037b"))), unhex("0a2623dc278a5eb584714b728e875960708dd4efeb5bb36895ac8a006c219e83c373f41840ae2a186fb6ea5bd23a87a36bcc8d66deec445cf3c4dfb106195cac61bbb5e744a5740ddb804368d6446911010eb33ea9eb8fcc6128cd0ee56adfc231059ba002749ca4d5cf433e267413160daf10740d73ed120749e22f2f94cf1b864e4dc54ba5de6748eb383dc2dccab73c26dc56c6419521a45b32e7e66198555ac0ef44c6c6c1ebf9a60959f27f7b64c2ee03400500f47c22b88807b2313ef6ed41da89b5795dfe450976f847e1df1e9239a93cff28da5ed2463cd837e92a104b561ebd94e073a0275c0e989473473b98153efc19c4ae64536ca694ab1787bc9fd3d533a72f606b70ae51674c34fb7636b9394cda")) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 858), unhex("02818c14c6b83e375bc1fed448a9f0b9779798d3ad22350cf7fe5b9da0cc1fa24217f06c3a7255474f7a97f7357ad437a03a01f211c96cc2ebde301ee5d8bbbcb55464e0c55144f8de47e4b7318c3c6731e5ef5a2482704171f472f924812e8c651111c8549b4f773da599f08538e1ca5ff825207ea64504873e50a913f7792b84ddd47665ae614b6aefc721637841")), sliceBytes(v_der, 1001, 1285)), 0, 1285)) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 1001), unhex("02818a008f6dfce422324020402b2d0bf06c8b406db550ff3f680facab150664b1d6064337ea40043cafc87d429c04f3e54684aa4a34dd173dab348a4f82f689cdcf005980e28f5c56dfff8ff2126dc548bde6cdde44ceac2b3335aa4a58b89676b3c11a5793015510cb1b7c50fdfcb096ab5e23f61c2174e0e85af606b345d7d23ef3f1e1af64573647ba134f")), sliceBytes(v_der, 1142, 1285)), 0, 1285)) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 858), unhex("02818c087c4103268c2d4c9d9667275bfa6b6dcba75193c7f48fecc23d71266f8291d8adbda87577a2f6045002ad8c1899f726e9edf334dda32f7d15b2f6e2e91ea14cabfb098de4e9e7bf27c46609623251cc7abb02e5315c15befad63ebbfd1c383399a0b9161567cc754835f682369895d395c6016e87f8a5a8f52227c5c75932ae62d465e4a479412302d43f12")), sliceBytes(v_der, 1001, 1285)), 0, 1285)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-KEY-DP-IS-P] a key under which 2 is its own signature is read and gives s = m^d mod n; with dP = p, dQ = q or dP 571 too large in place of its own, it is refused (R-PRIV-CRT)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-KEY-DP-IS-P] a key under which 2 is its own signature is read and gives s = m^d mod n; with dP = p, dQ = q or dP 571 too large in place of its own, it is refused (R-PRIV-CRT) — 1 samples");
+};
+
+/**
+ * the same key with a qInv for which q qInv is 5 modulo p, or 1 more than a multiple of 2^32, is refused
+ *
+ * R-PRIV-QINV — RFC 8017 §3.2, DEFINITION:
+ *   and the CRT coefficient qInv is a positive integer less than p
+ *   satisfying
+ */
+const clause_P_KEY_QINV_LIMBS = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const v_der: u8[] = unhex("30820501020100028201150ba3ee0d5489a1d31e615e3069c25b6eaaf452ecbc53f70978824910324c39667dcea5c5ae53323bc3bedbf7a9b6d782cbff1de35c842a5f7e928bf22aead6cf78d1daf48a3404e23b65a88dc05910f22330814476b18d63fa600ce68598f62a5e3472d983e61222fb363cb9efa91e37cbed1ac42c0890d518d5944ccbf5565c9b37efe0ff817f1fea9c998c5f54c4ef1523eed5ee1cc928880b994fc9e8816cf6a85365b152a9ec985a0e177107b99c4f498512ac1e288e2da1c0907ed271221f3406bfafc33dca5f05ddb414c0b396c9d1c026ca7a70c161e70f544e2b93e471e37fb6b1c24ce3408e5a956cf024e4f5a647144ecb98f50b69faa1711e1e2fa040fbb08e1edf14bdade9a95be7fa134315d8ef0f020401b4c567028201141c8535fa28ae7b0eab6e3188cf698b3e24e0ad3e386f55642eadcfe6d8ceeb93fb17ce4db9f67ccc3dc8a4928bc9ef7e0deb58b64eba3d060fe58ef602fb1b96783ca2aff395be5a40badd002bbe00d4f6a16a8e0b25b8a651d7b2b2802473acdb6f9436b7b0f48c82b75e256eb8dbcb7491d2e2fee1890d20c6c4f205c8452df946344deffb47856b60b913e069b5664619879928ca94b9fdb3db7b14adc711bf14b1dbcbb94c6647da0212208416d91b0afb04336d39174d12cd42f0bfcfbb32a2d0a8f3ea0b6f6f3e8269f07c72d9a9fba41b1658f77190e126bac5bfa6978a7a8732148db66d0c6a776914b90c1822a3ef8318c5cffd0a40368a4739a8b83c70701a86ba90cb780074257d84732ab747c71702818c14c6b83e375bc1fed448a9f0b9779798d3ad22350cf7fe5b9da0cc1fa24217f06c3a7255474f7a97f7357ad437a03a01f211c96cc2ebde301ee5d8bbbcb55464e0c55144f8de47e4b7318c3c6731e5ef5a2482704171f472f924812e8c651111c8549b4f773da599f08538e1ca5ff825207ea64504873e50a913f7792b84ddd47665ae614b6aefc72163784102818a008f6dfce422324020402b2d0bf06c8b406db550ff3f680facab150664b1d6064337ea40043cafc87d429c04f3e54684aa4a34dd173dab348a4f82f689cdcf005980e28f5c56dfff8ff2126dc548bde6cdde44ceac2b3335aa4a58b89676b3c11a5793015510cb1b7c50fdfcb096ab5e23f61c2174e0e85af606b345d7d23ef3f1e1af64573647ba134f02818c087c4103268c2d4c9d9667275bfa6b6dcba75193c7f48fecc23d71266f8291d8adbda87577a2f6045002ad8c1899f726e9edf334dda32f7d15b2f6e2e91ea14cabfb098de4e9e7bf27c46609623251cc7abb02e5315c15befad63ebbfd1c383399a0b9161567cc754835f682369895d395c6016e87f8a5a8f52227c5c75932ae62d465e4a479412302d43cd702818a008967b22dcd426c4429d1591712ddc4be1c8e142ab026ef83228ad995383878f69a0f17fa6819fc46b1e0be69150eeb1708d48039e7ad4abb3b7f9129a4f37fdf6e729a93555ed81b04a1214692131ecaf2c15f3d9c0e99b96207f65516391ba53731c1b078c376d76be4c83dbbb8bc2fdfbda11d46e81504b9e66188bb9073fc1c257f375fe60f627d02818c13bbab7daefd265dee25c298267b59c81effc75212b2f77575d1df0d2cba7f482947857423aea1f8b74c8b30e9cbee9f6a5e1c7bb31f68118dbf629095d361551f1ddc66eb117d594b5aee613256ae144ff4ccad6221b3899f2d29a5487a137f91ac26253dab7ed0708b680b0e485c550ecff50cc818e9676a8af644dd5f58878c481e46f64d836f28a3dfe0");
+    const holds: boolean = (isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 1142), unhex("02818c0f8f787b8d82b7da559a2535da8a62854c4a5bc6299edbdcd6962ac3569c1ca71d7bd1ef952b3f7bb7a8cca3b27ac1154b8f68b773ed8f97492589e3fa4b9516188008eeb3de532b9c0076f45ee9cea82735f5a1e4e0afe4374fcb8038ce1d36b70a517c5762e3aa70a424b01de9ed14c815302bd65f95c27066f173a4c94353e3d1dddda1d7d20f45a57e5c")), sliceBytes(v_der, 1285, 1285)), 0, 1285)) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 1142), unhex("02818c1466d02a8023c3b77c4391585250b55b57a4f0558f9f6426301c59e5ed17bea77eb3aae82af20975f5340a2a57c3636b21c9424e38238edd131a012f17de80cfb6f5ee682c9333f7c767517eaddcd2ef4fd9edf40f85cb9a195e18f9262f5a8cffd3360942b4d6dcf42bb4ac1f5eee2d4d179e3c336f299449ae38be37f2d74c51de5dc1926d91fd3d79249a")), sliceBytes(v_der, 1285, 1285)), 0, 1285)));
+    if (!holds) {
+      return t.fail("[P-KEY-QINV-LIMBS] the same key with a qInv for which q qInv is 5 modulo p, or 1 more than a multiple of 2^32, is refused (R-PRIV-QINV)", `sample ${i + 1} of 1 (i = ${v_i}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-KEY-QINV-LIMBS] the same key with a qInv for which q qInv is 5 modulo p, or 1 more than a multiple of 2^32, is refused (R-PRIV-QINV) — 1 samples");
+};
+
+/**
+ * a key is read and gives s = m^d mod n; with d = n, which gives 2 a signature that e opens, it is refused
+ *
+ * R-PRIV-D — RFC 8017 §3.2, DEFINITION:
+ *   The RSA private exponent d is a positive integer less than n satisfying
+ */
+const clause_P_KEY_D_IS_N = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const v_der: u8[] = unhex("30820500020100028201150ba3ee0d5489a1d31e615e3069c25b6eaaf452ecbc53f70978824910324c39667dcea5c5ae53323bc3bedbf7a9b6d782cbff1de35c842a5f7e928bf22aead6cf78d1daf48a3404e23b65a88dc05910f22330814476b18d63fa600ce68598f62a5e3472d983e61222fb363cb9efa91e37cbed1ac42c0890d518d5944ccbf5565c9b37efe0ff817f1fea9c998c5f54c4ef1523eed5ee1cc928880b994fc9e8816cf6a85365b152a9ec985a0e177107b99c4f498512ac1e288e2da1c0907ed271221f3406bfafc33dca5f05ddb414c0b396c9d1c026ca7a70c161e70f544e2b93e471e37fb6b1c24ce3408e5a956cf024e4f5a647144ecb98f50b69faa1711e1e2fa040fbb08e1edf14bdade9a95be7fa134315d8ef0f0203092665028201150b8a3000b9f59e5d13004eccaeaad09a9aacf6ae43cd877e3e92d04fc4ece814c8e311b94c051c1493d09c119464667079249b6208b5816f339af6ae81bf6079907b63413adf8a202cf366ab239b865109621e80fcee804080b79eab9848b176f21df36692a195777d37c61ba87aa9fb1d84942bceb260508c4fbc2f33f8442a2d56e6cdbecda64589fd31924e1c954da06306e8c7a5dbcf60b8c51590ff7279d99def231dc4227200931f2141295037ce2ee511f58fb9ff0e53d49c8cfe7881173564298617ef0d828d339936f7ee1f2a5a630ddaa1f966ac5d2ff5ecea2ee03560352b4e728a936a130d7fad5fa61a3ed835564141bc559b7f5352a73f4b5327dd2c0c30df52c8f3882b744232631e0479f6aded02818c14c6b83e375bc1fed448a9f0b9779798d3ad22350cf7fe5b9da0cc1fa24217f06c3a7255474f7a97f7357ad437a03a01f211c96cc2ebde301ee5d8bbbcb55464e0c55144f8de47e4b7318c3c6731e5ef5a2482704171f472f924812e8c651111c8549b4f773da599f08538e1ca5ff825207ea64504873e50a913f7792b84ddd47665ae614b6aefc72163784102818a008f6dfce422324020402b2d0bf06c8b406db550ff3f680facab150664b1d6064337ea40043cafc87d429c04f3e54684aa4a34dd173dab348a4f82f689cdcf005980e28f5c56dfff8ff2126dc548bde6cdde44ceac2b3335aa4a58b89676b3c11a5793015510cb1b7c50fdfcb096ab5e23f61c2174e0e85af606b345d7d23ef3f1e1af64573647ba134f02818c0d3259160c0ff3a5076e1a038a7eda71ba703a50e37d738fde9112d01307937035ce540f97d4b4b66b407b6cd4853903248fdd603b2353e9cc0f7bb56712e4357752d2f36d4761107e1839b1ffe8622929ca4a4ada8b07e4738b38f9c2283742fe7e263b16029fcbf40808989bbe7f5d6f308e27b0a0fab4992194feac00657d4b0bcbc15ab66f634174196d02818921b4f1b7ff30d080486e0c3c5eb49f550882accd5e88cc545dd90d05620acf28d85392ee94b06a20e0f00ffd61b47df80fed7d36509348d6bb235a69b0386f2e696660792f182a1d1f9c4124ff33cf219ea5baa2d79f8a23a08e115bdc4f3b2a71211cf36d272a585f93d8b6e8233d6eef81fe244445e59c58dcf19b2dba1643ad4d47e38f90c28d2902818c13bbab7daefd265dee25c298267b59c81effc75212b2f77575d1df0d2cba7f482947857423aea1f8b74c8b30e9cbee9f6a5e1c7bb31f68118dbf629095d361551f1ddc66eb117d594b5aee613256ae144ff4ccad6221b3899f2d29a5487a137f91ac26253dab7ed0708b680b0e485c550ecff50cc818e9676a8af644dd5f58878c481e46f64d836f28a3dfe0");
+    const holds: boolean = (bytesEq(u.get(plain_rsaSignRaw(u.get(plain_rsaParsePrivateKey(v_der, 0, 1284)), unhex("076567c9e134938dafc659857bace06aa93a316e225cb9ede49e7cf7d82a3523a644ced20b378b73483b7a6d6e0693b60f1e89cd0fee41e4aacbc7a5f0d3b8d3a5d3c04c70ed887cedd3eae2828ea7d6b227220f2454986871790f0028692a679028ced97afaa0aeb766ca70d23e775584f270502b93316780471c8d7d83d024780e7a672be2fcaa6e548bdc2d92be9aa07bf864b9af8039b736d4cc030535d7fc82e79a1cb540638d1b3a3122a70804bff39cdcaba1f5f16dbbb52e2cf76cc236612fe7c56f3a96be8c814c283f8975db87caf62065b65d1770f1e454a87d91bac6e2b081b92cad281b7c29607e32488c8ef904b99f856f2b51cb993a1c803a91c55c22b68d117965b94f004f925934e44ded94ab"))), unhex("059ee7139e5310c24342c43f3f8113c752bdb63da4def48558baa27ab325060c8b90047cfbb8cfeea91039a4bbdc312997ccb4632afe0fe479a72c511c2a22c4f8f4aabad6db7532cd20ce24b563169c99566de4b50755a6ad31fcff9758a12afad856c1187320a40a3922938306008ccebce90b1f20f91124c7eb9d057c04e097e83a564eb1a9354b23d13b6f8ac61da0da55d7b79f51fdc262e32b86fb3d95b7be45ff953370c55d9b547157f264539846325ff8e116f037e028282daefdd649627b02ad0d95e5ae05337d091d1c465564f419ac3299443f39107d294a3f705aefe2da6ada7dfbc1f6274e849b0e22836e71448ad472686d6691d49cc65035a242e6a54ce6ba90609ee9c915dbd677a07f5980dc")) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 293), unhex("028201150ba3ee0d5489a1d31e615e3069c25b6eaaf452ecbc53f70978824910324c39667dcea5c5ae53323bc3bedbf7a9b6d782cbff1de35c842a5f7e928bf22aead6cf78d1daf48a3404e23b65a88dc05910f22330814476b18d63fa600ce68598f62a5e3472d983e61222fb363cb9efa91e37cbed1ac42c0890d518d5944ccbf5565c9b37efe0ff817f1fea9c998c5f54c4ef1523eed5ee1cc928880b994fc9e8816cf6a85365b152a9ec985a0e177107b99c4f498512ac1e288e2da1c0907ed271221f3406bfafc33dca5f05ddb414c0b396c9d1c026ca7a70c161e70f544e2b93e471e37fb6b1c24ce3408e5a956cf024e4f5a647144ecb98f50b69faa1711e1e2fa040fbb08e1edf14bdade9a95be7fa134315d8ef0f")), sliceBytes(v_der, 574, 1284)), 0, 1284)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-KEY-D-IS-N] a key is read and gives s = m^d mod n; with d = n, which gives 2 a signature that e opens, it is refused (R-PRIV-D)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-KEY-D-IS-N] a key is read and gives s = m^d mod n; with d = n, which gives 2 a signature that e opens, it is refused (R-PRIV-D) — 1 samples");
+};
+
+/**
+ * a key whose p divides 3^1426 - 1 is read and gives s = m^d mod n; with dP 1426 too large, which still signs 3, it is refused
+ *
+ * R-PRIV-CRT — RFC 8017 §3.2, DEFINITION:
+ *   In a valid RSA private key with the second representation, the two
+ *   factors p and q are the first two prime factors of the RSA modulus n
+ *   (i.e., r_1 and r_2); the CRT exponents dP and dQ are positive integers
+ *   less than p and q, respectively, satisfying
+ */
+const clause_P_KEY_DP_THREE = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const u: Unwrap = new Unwrap();
+    const v_der: u8[] = unhex("308204b90201000282010614879753ff15e39185817b75681e680ec7a4df57d6ecba3e0d41aa5a08742d6fb15841c7932ebebee114ac3cb9350a79428207796c5fbd940b53507950a767a16daef8016acdfab628d347761369e53160e909820438fc1eac48de3e327553dcf7a057f960e2b424c34563a04636bf5559d9a73c05401e5fb02e6613c8370fa77696eac902c81a7913a9b073043e011e617ad8dcc18a885ac120afddfc6d2919f19f249d5e61c9d08a7dd690e55e21756769025eb3bbf82b23f1fa7b72fe242007a665880006d87587ae9909f413b30444fc6ab96989e4e65643d7383d2e53e746f5650cab4edcaa58011688b4072334cc112a3a93fd147d381374b478bd891b64d89c87d191020301000102820105482e1dcc75fc6a8cd044308edb44b7c294adaf95bca9c07d409eb51402cfcbf0a8d865c40c4de383bbb108e2cca0709d674e9b238ffb63d0e0564d8591785a23ce40758e860bdb3170d8bd52fe19947b1daae5d8512b09f078f8ba6c7426e5ca432f6a20a34470f125f46768b2204b17b690f62bfbf489811086123550a79c4d193cad629a50f3457e52c31f47f17f0613df48b498f36fced65f5e872dbfdf32628c306101626a045c0952cff082a20bf7626c540fcd3171b2a1af5426464c5e0c6809bcb2fab1a42d1019f3ad6ad6da5f6c4295abe0cd948cd82864dc5f791072a0dae7c75344b1d298c8609289d7f06acd00dd07bdfaaf80f4bd124bf0ea9b5d478d9e3102818359e704b58fb12c92e09f2937c26765727450d68ed480daa9b27aef7474f2c66b82c370504820b5b35af3c097712eb86de3dc87ba8aad0a4ba0e0ceaf1723c8e0c91e1b1fa2834f13ac8e2ab0c575328eb7ac5450891a3443773403a013ef8abad61787828084de149ed7e15bc4d78602c768839790a48dad090afea815f0cdd26fa7a90281833a7576ae56738cf24ef3a69d3c8716fae036c78adc0b2d9fb6806497636f68189e425dee9954511488fd7e2f63afc3132ccbbe34b14cc411bf6eb8e4b31639688c24270193cb7483404ee2c5416dfd1c975ccd58fae432743bfe72ebbb4886554e07055d9e3e905c270d11593b4fa7b08a44ec76184f757fcc81886654222f8cdaeba90281831d5c380a7f79f23fa981f139179122ed65153d6cf9f376f5f2a6f96ac402c1503d2d4c91bb6c8b4a9eca7a3c3b2771edd97b9d0c0bdc053fbbb38f6c591743b43d9a4a6b636c94b7ad23e4c74445491498e17bcbad6ad464b01a5990bed1fd319557abd6afd8349af1613964f9fd14f3f561a9902719c6771b3beefcbfe59ba23cfab90281831e73ea6b4f25ca9abf7e35a15b52942a047b04dfd5590d5f51d6f88fd480c89d6a73f032c7352137ad554052b77f6c03a5264de36d292c4a828acf4e73ec73e37e7da6c42f95a1106e83a9a6503b57cb791e22eae367d4d0b0201105b3fe47dc50555ffa30e12e9a92cd3fe857f95ac5a081df1c75f58ea41088b9e1749a8a62b9f861028183329d87ceb34887ff00c2b1cd6165d3661d66cc5824198454015d512a5bd2411338c7e35a6279b14ec2e0b26e22b0a0288b9c12dd71871cd642f8b4ba0100300e499f4f21c34a263015e29dab5570b69300c91611e570a9df43cd756651580ac9ada2eef658d4221435b53a89b5ed47f6be16dd57f39477d88c0c4a1b5726bd1ee78841");
+    const holds: boolean = (bytesEq(u.get(plain_rsaSignRaw(u.get(plain_rsaParsePrivateKey(v_der, 0, 1213)), unhex("10da1ee662637272603720b861debe039afdaf447b231b9b55f98edbf749ba6431db62369e4582bbba7690c22f77cc8690417c0d453a0091288731d34f727b603202fc8e9b88b0278039dcca6def5d4df58aab65707dcf77c0c752d2f2ffcabd0911c6005c9c4b3323df378f174f8dbe7f8ef0924ba72ffa1e926887b818c945b9301c6e9c0a13f6690cd0f75646157bfbca6f77213ebe264fc1c5a90da1eec8e251b6bd4da08d359c8ee0fd18239428ac52c93207590a3a3c9051b3a7683d5d90e14fa017485e57c1624e735c40e6324306a661abb9e1fcf41e06e16938e69544c81aa329dd8953b6daac649fd211cd0fe16077a111e498f96b3872c6bca4aac725ec477fe7"))), unhex("085daf5060a23dc62e8fd4cf3ce518df179ee531daf318e8eaec40909d99df3e184d2cf714110a95b7d7bf7e440790d007fb061228c133ec368c7b672058d3413080d1da9aca4b13f63f6b198e9577b9b7d27cf28d770222a3a4a71ecf8467e1c960d825145e69fe7055315cae3653f9c7a06145487743b8502bf4b385c2da255f51d0aa3ef4fbe5ba3cd45ac8bb44b6bc127d839d202c4662ce4d4f0e76515cb8655783e4ac7fe937e8c0ae9bfe7454ba9c503fd04e33669aaa9eb1de12ec2e9e4cb9585c2935b5798b7a0614be7e0e37f907bfb2ec249619f7253ba62f04c9a693d23e87d6735faab5dc02a61dc92580746b21ff4edf75f6ef2319610bc95d5e9382fc2ca6")) && isNullBytes(plain_rsaParsePrivateKey(concatBytes(concatBytes(sliceBytes(v_der, 0, 811), unhex("0281831d5c380a7f79f23fa981f139179122ed65153d6cf9f376f5f2a6f96ac402c1503d2d4c91bb6c8b4a9eca7a3c3b2771edd97b9d0c0bdc053fbbb38f6c591743b43d9a4a6b636c94b7ad23e4c74445491498e17bcbad6ad464b01a5990bed1fd319557abd6afd8349af1613964f9fd14f3f561a9902719c6771b3beefcbfe59ba23d004b")), sliceBytes(v_der, 945, 1213)), 0, 1213)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-KEY-DP-THREE] a key whose p divides 3^1426 - 1 is read and gives s = m^d mod n; with dP 1426 too large, which still signs 3, it is refused (R-PRIV-CRT)", `sample ${i + 1} of 1 (i = ${v_i}): ${why}`);
+    }
+  }
+  return t.pass("[P-KEY-DP-THREE] a key whose p divides 3^1426 - 1 is read and gives s = m^d mod n; with dP 1426 too large, which still signs 3, it is refused (R-PRIV-CRT) — 1 samples");
+};
+
+/**
+ * numbers whose p q is 8 less than n, or is n in its low 1200 bits only, are no key and are refused, though with d = dP = dQ = 1 they sign and open 2
+ *
+ * R-PRIV-N — RFC 8017 §3.2, DEFINITION:
+ *   In a valid RSA private key with the first representation, the RSA
+ *   modulus n is the same as in the corresponding RSA public key and is the
+ *   product of u distinct odd primes r_i, i = 1, 2, ..., u, where u >= 2.
+ */
+const clause_P_KEY_NOT_PQ = (t: Suite): boolean => {
+  const table_i: i32[] = [0];
+  for (let i: i32 = 0; i < 1 && i < table_i.length; i += 1) {
+    const r_i: i32 = table_i[i];
+    const v_i: i32 = r_i;
+    const holds: boolean = (isNullBytes(plain_rsaParsePrivateKey(unhex("308202a20201000282010103ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff020301004102010102818102000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000302818101fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd02010102010102818101aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad"), 0, 678)) && isNullBytes(plain_rsaParsePrivateKey(unhex("308202a10201000282010100ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff020301000102010102818100ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000102818100fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0201010201010281807fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 677)));
+    if (!holds) {
+      return t.fail("[P-KEY-NOT-PQ] numbers whose p q is 8 less than n, or is n in its low 1200 bits only, are no key and are refused, though with d = dP = dQ = 1 they sign and open 2 (R-PRIV-N)", `sample ${i + 1} of 1 (i = ${v_i}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-KEY-NOT-PQ] numbers whose p q is 8 less than n, or is n in its low 1200 bits only, are no key and are refused, though with d = dP = dQ = 1 they sign and open 2 (R-PRIV-N) — 1 samples");
+};
+
+/**
  * a key in the last 1192 octets of a 4096-octet array is read
  *
  * R-PRIV-SYNTAX — RFC 8017 §A.1.2, DEFINITION:
@@ -1433,7 +1580,7 @@ const clause_P_KEY_END = (t: Suite): boolean => {
 };
 
 /**
- * a window that is not inside the array, or that is too short for the first tag and length, is refused
+ * a window that is not inside the array, that ends before it starts, or that holds only one or two octets, is refused
  *
  * R-PRIV-SYNTAX — RFC 8017 §A.1.2, DEFINITION:
  *   An RSA private key should be represented with the ASN.1 type
@@ -1447,10 +1594,10 @@ const clause_P_KEY_BOUNDS = (t: Suite): boolean => {
     const v_der: u8[] = unhex("308204a40201000282010100effa362abb6255975ec058513e05a2d821a892d96cae0d167cc8236400fed07e2c1b96bc61e69463cee376659baef39264581c19ddb7546c5b1ee706875c0e0f058c5b9395fc3634ea2cbf58e24b4a77c9bd4ce2a9d74fa98e26b8e66fdaebfc7137bb92e9790a16cc846597add30c799f434d3b6f62483813552f40b67715ec0aa6d3b0f9e54d2e2e5b7a18e50f37c4fec440ed6e9ee23f3b2cb9f1fae7a39c33234b07827b05eb00d72c4b833e4c6fa3a306cb28dcfcabfd46cc7efe34f573c1da09f970c2060fd32dde85e944e2c0876672fbc7050e8c5df9f695ed5f8e3957ce1c994a8e622aaa2aba9741981eeadcbb2c7cedb5d55f233e30160b44af1b0203010001028201006da0bd6c0a0c6313728aa60dff2a6df9146f411ea8825ea23e40e3c2049e63bab005ae77c2b5a6666e1605796784a5eae38248dc1c286b1dd106adfd928aa0358690572975e431133d4351ea95fe5537a1e6a3a00c7cbafcb75ec32b2a40357c2e708a7513c962ad85a29a128fab1150e24bc995744dceb62746cbfe611cc7db197e5152f78fa24873ea418d5f8b2a948fb3bd4884d2062ed5fee4a230243366c03ff192aca61ecf4cf7ebf72a62197aab06e56d7218acb2add23fa0c7595ecb2b5764f0613139eccb54edbd76732f4707dbb96fd9e1c154133b8e158871a5791a82072e2784af167f767ead39c18376e5b5f3eb26d8e02f100b34e50ea4e24102818100fe2e9c445b671dd3ffbc200b50b73ba40d7bf0d443a21f074f5a1d0a845dc227d2c13de34c40c97413c369fcd540cabf3bcf8a79363ed9c11180ef872e674e185cc980881fc4b4cb81cf332680f0fceae59a56c4fdf9194655220c601b331bc9a27fab08dc33c77a837eea2cfe11a78498b3ef5a39d39c5ad93426e7c552a1e102818100f1b197e87e8f33c5b27a2061b12c0f0b92647f05bf93be1b3702f1dad81726aa1ee9aad1eaf50e93ea3826c4dd5e169151c2abc84041d9a91e66ff649a4cda5fe1fc5d03d9535861820007899cbcf44abba3c1c042d685d9c081eae6efa34b4f76b039482326d7707c7a4983455b7ae4a935d158235bf35433c9b5962f7de87b02818100c551f1c5af1f31acadcea121a79b571557d26b769cba7253fe69fa397be03d25251b16ac2939f229c65de11d817f36e595ccdbb69541dd51600133f14138b90b789c84c727c25087db51ba679d9976fdf318095c0bbd20bdd4c105d265cb1b3b4086d383a14e21011eab9ba729e512a280d8ce6ac09161c3b4f22371b161208102818077150b458fe5ba9a737f5ca9058431bd7fd968044b09de26c689fae3da883d92a03c7cdf84a64d126fda4eafbc69f9308c5a200d402bb1b473b847a927a52a0b07eb31610e18d478e67661405a2b7729c31dc1fe9a6fdbef17bc6b22717bc1455bb323e5f8fbd03629fe8e6dd1246b7e72288406ab1548e479c7ae625aefec3502818100d622d2914b1a8871b5bbb30a3b1e0c16ed11fa830c49d570d10d8a4b3f4bcbf26abd0dcdbeaf5596b5ae55e798f8af7353025c0efaf335f8e2e7026fbfdc8e5e3df7d8993278847c283854e7da9d93652bbc44834fb3e296ec704a497938fcfa78c94129bdab0d74b8091a1a734ed6597b3b06b97800fda8a45bb76cef69ff2c");
     const holds: boolean = (isNullBytes(plain_rsaParsePrivateKey(v_der, (-1), 1192)) && isNullBytes(plain_rsaParsePrivateKey(v_der, 0, 1193)) && isNullBytes(plain_rsaParsePrivateKey(v_der, 2147483647, 2147483647)) && isNullBytes(plain_rsaParsePrivateKey(v_der, 2147483647, (-2147483648))) && isNullBytes(plain_rsaParsePrivateKey(v_der, 1191, 1192)) && isNullBytes(plain_rsaParsePrivateKey(v_der, 1190, 1192)) && isNullBytes(plain_rsaParsePrivateKey(v_der, 5, 3)));
     if (!holds) {
-      return t.fail("[P-KEY-BOUNDS] a window that is not inside the array, or that is too short for the first tag and length, is refused (R-PRIV-SYNTAX)", `sample ${i + 1} of 1 (i = ${v_i}): the assertion is false`);
+      return t.fail("[P-KEY-BOUNDS] a window that is not inside the array, that ends before it starts, or that holds only one or two octets, is refused (R-PRIV-SYNTAX)", `sample ${i + 1} of 1 (i = ${v_i}): the assertion is false`);
     }
   }
-  return t.pass("[P-KEY-BOUNDS] a window that is not inside the array, or that is too short for the first tag and length, is refused (R-PRIV-SYNTAX) — 1 samples");
+  return t.pass("[P-KEY-BOUNDS] a window that is not inside the array, that ends before it starts, or that holds only one or two octets, is refused (R-PRIV-SYNTAX) — 1 samples");
 };
 
 /**
@@ -2071,6 +2218,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_FIRST_4096(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_4097(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_EVEN_N(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_FIRST_E_TOP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_SHORT_N(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FIRST_MODULI(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PSS_KNOWN(t) ? "1" : "0"}`;
@@ -2089,6 +2237,11 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_KEY_D_TOP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_DP_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_E_EVEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_DP_IS_P(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_QINV_LIMBS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_D_IS_N(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_DP_THREE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_KEY_NOT_PQ(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_BOUNDS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_KEY_TRAILING(t) ? "1" : "0"}`;
