@@ -1588,6 +1588,26 @@ const flowValuesOf = (ctx: CheckContext, type: i32): i32[] => {
   return enumMembersOf(ctx, type).map((member) => ctx.table.memberValue(member))
 }
 
+/**
+ * Where in `domain` the tag of each of `union`'s variants is, -1 for one that
+ * is not there. A union usually lists its variants in the enum's order, so a
+ * variant's own position is tried before the search: without that, every loop
+ * over a union of n variants costs n * n.
+ */
+const flowTagsAt = (ctx: CheckContext, union: i32, domain: i32[]): i32[] => {
+  const at = ctx.table.tagsOf(union).map((tag) => ctx.table.memberValue(tag))
+  let i = 0
+  while (i < at.length) {
+    const value = at[i]
+    const found = i < domain.length && domain[i] === value ? i : domain.indexOf(value)
+    if (i < at.length) {
+      at[i] = found
+    }
+    i = i + 1
+  }
+  return at
+}
+
 /** Track `local`, a variable or a path of an enum type. */
 const flowTrackEnum = (ctx: CheckContext, f: LoopFlow, local: Local): void => {
   const members = enumMembersOf(ctx, local.type)
@@ -1623,7 +1643,7 @@ export const flowBegin = (ctx: CheckContext, stmt: Node, scope: Scope, kind: str
     if (ctx.table.isUnion(base)) {
       const variants = ctx.table.variantsOf(base)
       const domain = flowValuesOf(ctx, ctx.table.tagEnumOf(base))
-      const tagAt = ctx.table.tagsOf(base).map((tag) => domain.indexOf(ctx.table.memberValue(tag)))
+      const tagAt = flowTagsAt(ctx, base, domain)
       if (variants.length > 0 && variants.length === tagAt.length) {
         flowTrack(f, local, variants, domain, tagAt, ctx.table.isNullable(local.type))
       }
