@@ -1303,3 +1303,67 @@ value, and fails when the atom's operator is changed.
 
 ### The step alone
 
+```sh
+build/nish bench/wp68-fnv.ts --link build/wp68-fnv --profile speed --allow-panics
+taskset -c 2 build/wp68-fnv
+```
+
+Each side hashes the same 4,096 keys, nine rounds with the sides interleaved and
+rotated, on an Intel(R) Xeon(R) Processor @ 2.80GHz with nothing else running.
+The times are microseconds a round, the median and then the least and greatest,
+and `twin` is a second copy of `loop`, so its ratio is the band. The checksums
+of all five sides agree.
+
+| Side | names, 4 to 19 bytes | of loop | paths, 64 to 127 bytes | of loop |
+| --- | --- | --- | --- | --- |
+| `loop`, the `u32` step written out | 15,393 (15,294-15,456) | 1 | 29,930 (29,799-30,160) | 1 |
+| `twin`, the same again | 15,378 (15,299-15,608) | 0.999 | 30,055 (29,930-30,253) | 1.004 |
+| `compiler`, `fnv1a` of `src/support/map.ts` | 15,395 (15,336-15,485) | 1.000 | 30,032 (29,869-30,303) | 1.003 |
+| `masked`, the `u64` step tickets had | 15,288 (15,256-15,469) | 0.993 | 30,042 (29,824-30,216) | 1.004 |
+| `atom`, `fnv1aStep` | 15,326 (15,278-15,441) | 0.996 | 29,920 (29,785-30,190) | 1.000 |
+
+A second run put the atom at 0.992 and 0.998 of the loop. Every side's spread
+overlaps every other's, so the atom costs nothing here and gains nothing.
+
+### The callers
+
+This branch's `std/` against `118895ce`'s, each program built by its own
+compiler with `--profile speed` and run under `taskset -c 2` on the same
+machine, one binary after another in each round. The twin is a byte-identical
+copy of the base binary. Median ns, with the least and greatest:
+
+| Caller | Rounds | Base | Twin | New | New against base |
+| --- | ---: | --- | --- | --- | ---: |
+| `bench/router.ts`, a routed path | 5 | 172.4 (171.5-172.9) | 171.6 (170.6-275.1) | 159.0 (158.3-161.0) | -7.8% |
+| `bench/router.ts`, a static path | 5 | 42.0 (41.8-42.1) | 41.9 (41.9-63.4) | 40.9 (40.6-41.3) | -2.6% |
+| `home` of a 12-byte ticket id | 15 | 7.414 (7.331-10.653) | 7.429 (7.343-7.607) | 7.403 (7.353-7.700) | -0.1% |
+| `PgBatcher.addText`, a 64-byte key, reverted | 15 | 171.95 | 171.31 | 173.28 | **+0.8%** |
+
+The last two are scratch loops over the class: 2 million and 400,000 calls a
+run. The router's lower time has no cause established. The step compiles to the
+same arithmetic and `std-router` counts 0.1% fewer instructions (below), so where
+the code lands is the likely one, and no gain is claimed.
+
+`addText` is past its 0.4% band. A second run of 12 rounds agreed (170.99 base,
+170.72 twin, 173.11 new), and so did the step taken before the escape count
+instead of after it (174.74). Callgrind counts two more instructions a call
+with both spellings, so the inline step was put back.
+
+Instructions a run under `bench/run.mjs --instructions`, base and new compiler
+in one container, for the counted programs that reach the atom:
+
+| Row | Base | New |
+| --- | ---: | ---: |
+| `std-router` | 148,158,816 | 147,983,569 |
+| `std-http1` | 112,974,825 | 112,974,799 |
+| `std-net-static` | 14,335,505 | 14,338,472 |
+| `std-release` | 176,388,022 | 176,387,996 |
+
+**What a new atom renumbers.** `std/atoms/hash.ts` has no storage, and the
+storage and constant symbols of the modules after it in a link are still
+numbered one higher, in every program that reaches the router or the TLS server.
+`tests/nish-cmp/fnv-atom.js` declares those files beside the two callers'.
+
+**Sizes.** `build/nish` stays at 9,452,976 bytes, and
+`bench/web-frameworks/nish/http-server` at `--profile speed` goes from
+824,072 to 824,104.
