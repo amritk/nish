@@ -13977,7 +13977,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:978:15", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:976:15", "proven": true }
               ]
             },
             {
@@ -13986,11 +13986,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:746:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:748:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:749:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:750:17", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:751:18", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:744:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:746:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:747:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:748:17", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:749:18", "allowed": true }
               ]
             },
             {
@@ -14013,7 +14013,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:840:51", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:838:51", "proven": true }
               ]
             },
             {
@@ -14022,10 +14022,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:937:22", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:940:33", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:940:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:940:59", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:935:22", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:938:33", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:938:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:938:59", "proven": true }
               ]
             },
             {
@@ -14034,11 +14034,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:950:22", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:953:33", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:953:44", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:953:52", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:953:63", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:948:22", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:951:33", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:951:44", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:951:52", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:951:63", "proven": true }
               ]
             },
             {
@@ -14054,8 +14054,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:762:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:763:19", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:760:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:761:19", "allowed": true }
               ]
             },
             {
@@ -14071,16 +14071,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:911:63", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:911:88", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:912:31", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:912:37", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:913:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:913:35", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:914:46", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:914:56", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:914:62", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:917:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:909:63", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:909:88", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:910:31", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:910:37", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:911:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:911:35", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:912:46", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:912:56", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:912:62", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:915:7", "proven": true }
               ]
             },
             {
@@ -14117,11 +14117,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:992:14", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:994:24", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:996:14", "allowed": true },
-                { "kind": "array-length", "at": "std/net/http1-client-codec.ts:998:23", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:998:23", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:990:14", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:992:24", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:994:14", "allowed": true },
+                { "kind": "array-length", "at": "std/net/http1-client-codec.ts:996:23", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:996:23", "allowed": true }
               ]
             },
             {
@@ -14144,7 +14144,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:455:30", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:456:30", "proven": true }
               ]
             }
           ]
