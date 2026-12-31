@@ -128,6 +128,12 @@ export class LoopFlow {
   conts: i32[]
   /** What the checker's own widening left each local at the head, before the pre-pass narrowed it. */
   widened: i32[]
+  /**
+   * Every bit of each path a store the checker's widening could not place may
+   * have written, and none of the rest: that widening reads names before the
+   * loop, where the `i` of `xs[i].k` is not declared yet.
+   */
+  loose: i32[]
   /** What the head was narrowed to: `entry` within `widened`. */
   imposed: i32[]
   /** What the checker found at the end of the body and at each `continue`. */
@@ -164,6 +170,7 @@ export class LoopFlow {
     this.breaks = []
     this.conts = []
     this.widened = []
+    this.loose = []
     this.imposed = []
     this.realBack = []
     this.realBreaks = []
@@ -775,7 +782,11 @@ export class CheckContext {
    * one did rather than carrying on over a node whose type it never recorded.
    */
   errorOnce(node: Node, start: i32, message: string): void {
-    const key = `${node.id}`
+    this.errorOnceAs(node, start, message, `${node.id}`)
+  }
+
+  /** `errorOnce` where one node may be refused for more than one reason: once for each `key`. */
+  errorOnceAs(node: Node, start: i32, message: string, key: string): void {
     if (this.reportedOnce.has(key)) {
       this.errored = true
     } else {

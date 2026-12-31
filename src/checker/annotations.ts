@@ -1182,12 +1182,14 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
 /**
  * Refuses the variant spelled at `at`, once however often its union is named:
  * an alias that failed is resolved again at each reference (`aliasType`), and
- * every one of them would point at this same variant. A statement that has
- * already reported says nothing here, so the next reference still can.
+ * every one of them would point at this same variant. A type parameter spelled
+ * at `at` is another variant in each instance, so what is said counts too. A
+ * statement that has already reported says nothing here, so the next reference
+ * still can.
  */
 const refuseVariant = (ctx: CheckContext, at: Node, message: string): i32 => {
   if (!ctx.errored) {
-    ctx.errorOnce(at, at.start, message)
+    ctx.errorOnceAs(at, at.start, message, `${at.id} ${message}`)
   }
   return T_ERROR
 }
