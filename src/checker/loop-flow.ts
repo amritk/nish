@@ -41,13 +41,7 @@ import { enumMembersOf, heldMembers, holdKept, narrowToVariants, writesLeft } fr
 import { internalErrorFor } from "../support/ice"
 import { FLAG_CONST, Node, NodeKind } from "../syntax/nodes"
 import { StructInfo } from "./program"
-import { Scope } from "./symbols"
-
-/** The bit a nullable union variable's `null` takes, above every variant's. */
-const FLOW_NULL: i32 = 1073741824
-
-/** The most variants or members a variable may have and be tracked. */
-const FLOW_BITS: i32 = 29
+import { Local, Scope } from "./symbols"
 
 /** The most rounds of the fixpoint before the pass gives the loop up. */
 const FLOW_ROUNDS: i32 = 1000
@@ -185,7 +179,9 @@ const flowScanNode = (node: Node, top: boolean, scan: FlowScan): void => {
 
 // ---- states -------------------------------------------------------------------------------
 //
-// A state is one set per tracked variable, a bit per variant or member; the
+// A state is one set per tracked variable, laid end to end in one array of
+// words: variable `k`'s set is the `f.words[k]` words from `f.at[k]`, a bit
+// per variant or member and, past a union's last variant, one for `null`. The
 // empty array is a point no path reaches. A variable whose set is empty holds
 // nothing there, as TypeScript's `never`, which does not make the point
 // unreachable.
@@ -200,12 +196,75 @@ const flowCopy = (s: i32[]): i32[] => {
   return out
 }
 
-/** A nullable union's set that holds `null` is every value: what the checker narrows `null` with no variant to. */
-const flowNormal = (f: LoopFlow, k: i32, bits: i32): i32 => {
-  if (!f.enums[k] && (bits & FLOW_NULL) !== 0) {
-    return f.full[k]
+/** Whether bit `i` of the set that starts at word `at` of `s` is set. */
+const flowHas = (s: i32[], at: i32, i: i32): boolean => {
+  const w = at + (i >> 5)
+  return i >= 0 && w >= 0 && w < s.length && (s[w] & (1 << (i & 31))) !== 0
+}
+
+const flowAdd = (s: i32[], at: i32, i: i32): void => {
+  const w = at + (i >> 5)
+  if (i >= 0 && w >= 0 && w < s.length) {
+    s[w] = s[w] | (1 << (i & 31))
   }
-  return bits
+}
+
+const flowRemove = (s: i32[], at: i32, i: i32): void => {
+  const w = at + (i >> 5)
+  if (i >= 0 && w >= 0 && w < s.length) {
+    s[w] = s[w] & ~(1 << (i & 31))
+  }
+}
+
+/** Write variable `k`'s set in `from` over its set in `s`. */
+const flowFill = (f: LoopFlow, s: i32[], from: i32[], k: i32): void => {
+  let w = f.at[k]
+  const end = w + f.words[k]
+  while (w >= 0 && w < end && w < s.length && w < from.length) {
+    s[w] = from[w]
+    w = w + 1
+  }
+}
+
+/** Whether variable `k`'s set is the same in `a` and in `b`. */
+const flowSame = (f: LoopFlow, a: i32[], b: i32[], k: i32): boolean => {
+  let w = f.at[k]
+  const end = w + f.words[k]
+  while (w < end) {
+    if (w < 0 || w >= a.length || w >= b.length || a[w] !== b[w]) {
+      return false
+    }
+    w = w + 1
+  }
+  return true
+}
+
+/** Whether variable `k` holds nothing in `s`. */
+const flowEmpty = (f: LoopFlow, s: i32[], k: i32): boolean => {
+  let w = f.at[k]
+  const end = w + f.words[k]
+  while (w >= 0 && w < end && w < s.length) {
+    if (s[w] !== 0) {
+      return false
+    }
+    w = w + 1
+  }
+  return true
+}
+
+/** Whether the union variable `k` may be `null` in `s`. */
+const flowNull = (f: LoopFlow, s: i32[], k: i32): boolean =>
+  !f.enums[k] && flowHas(s, f.at[k], f.members[k].length)
+
+/** A nullable union's set that holds `null` is every value: what the checker narrows `null` with no variant to. */
+const flowNormal = (f: LoopFlow, s: i32[]): void => {
+  let k = 0
+  while (k < f.locals.length) {
+    if (flowNull(f, s, k)) {
+      flowFill(f, s, f.full, k)
+    }
+    k = k + 1
+  }
 }
 
 const flowJoin = (f: LoopFlow, a: i32[], b: i32[]): i32[] => {
@@ -216,11 +275,12 @@ const flowJoin = (f: LoopFlow, a: i32[], b: i32[]): i32[] => {
     return flowCopy(a)
   }
   const out: i32[] = []
-  let k = 0
-  while (k < a.length && k < b.length) {
-    out.push(flowNormal(f, k, a[k] | b[k]))
-    k = k + 1
+  let w = 0
+  while (w < a.length && w < b.length) {
+    out.push(a[w] | b[w])
+    w = w + 1
   }
+  flowNormal(f, out)
   return out
 }
 
@@ -255,12 +315,10 @@ const flowWithin = (a: i32[], b: i32[]): boolean => {
   return true
 }
 
-const flowSet = (s: i32[], k: i32, bits: i32): i32[] => {
-  if (flowDead(s)) {
-    return s
-  }
+/** `s` where variable `k` may hold anything it is declared to. */
+const flowOpen = (f: LoopFlow, s: i32[], k: i32): i32[] => {
   const out = flowCopy(s)
-  out[k] = bits
+  flowFill(f, out, f.full, k)
   return out
 }
 
@@ -278,54 +336,69 @@ const flowIndex = (f: LoopFlow, name: string): i32 => {
 
 // ---- reading and imposing -----------------------------------------------------------------
 
-/** The bit `type`, a variant or a member, takes in variable `k`'s set, or 0. */
-const flowBitOf = (ctx: CheckContext, f: LoopFlow, k: i32, type: i32): i32 => {
-  const members = f.members[k]
-  const values = f.values[k]
-  let i = 0
-  while (i < members.length && i < values.length) {
-    if (f.enums[k] ? ctx.table.memberValue(type) === values[i] : members[i] === type) {
-      return 1 << i
+/**
+ * Add `type`, a variant or a member, to variable `k`'s set in `s`, and answer
+ * where to look for the one after it. The search starts at `from`, so a list in
+ * the order of the variable's own, which every one the checker keeps is, is
+ * added in one pass over it.
+ */
+const flowAddType = (ctx: CheckContext, f: LoopFlow, k: i32, type: i32, s: i32[], from: i32): i32 => {
+  const keys = f.enums[k] ? f.domain[k] : f.members[k]
+  const key = f.enums[k] ? ctx.table.memberValue(type) : type
+  let i = from
+  let left = keys.length
+  while (left > 0) {
+    if (i < 0 || i >= keys.length) {
+      i = 0
+    }
+    if (i < keys.length && keys[i] === key) {
+      flowAdd(s, f.at[k], i)
+      return i + 1
     }
     i = i + 1
+    left = left - 1
   }
-  return 0
+  return from
 }
 
 /** What the checker leaves each tracked variable in `scope`. */
 const flowRead = (ctx: CheckContext, f: LoopFlow, scope: Scope): i32[] => {
   const out: i32[] = []
+  for (const _word of f.full) {
+    out.push(0)
+  }
   let k = 0
   while (k < f.locals.length) {
     const local = f.locals[k]
-    let bits = 0
+    let next = 0
     if (f.enums[k]) {
-      for (const member of heldMembers(ctx, scope, local)) {
-        bits = bits | flowBitOf(ctx, f, k, member)
+      if (scope.heldBy(local) === -1) {
+        flowFill(f, out, f.full, k)
+      } else {
+        for (const member of heldMembers(ctx, scope, local)) {
+          next = flowAddType(ctx, f, k, member, out, next)
+        }
       }
     } else if (!scope.exhausted(local)) {
       const type = scope.typeOf(local)
-      const nul = ctx.table.isNullable(type) ? FLOW_NULL : 0
       const bare = ctx.table.stripNull(type)
       const base = ctx.table.stripNull(local.type)
       if (bare === base) {
-        bits = f.allv[k] | nul
-      } else {
+        flowFill(f, out, f.allv, k)
+      } else if (ctx.table.isUnion(bare)) {
         // The variants `variantsIn` would list, read in place so a pass allocates nothing.
-        if (ctx.table.isUnion(bare)) {
-          for (const variant of ctx.table.variantsOf(bare)) {
-            bits = bits | flowBitOf(ctx, f, k, variant)
-          }
-        } else if (ctx.table.hasVariant(base, bare)) {
-          bits = flowBitOf(ctx, f, k, bare)
-        } else {
-          bits = f.full[k]
+        for (const variant of ctx.table.variantsOf(bare)) {
+          next = flowAddType(ctx, f, k, variant, out, next)
         }
-        bits = bits | nul
+      } else if (ctx.table.hasVariant(base, bare)) {
+        flowAddType(ctx, f, k, bare, out, 0)
+      } else {
+        flowFill(f, out, f.full, k)
       }
-      bits = flowNormal(f, k, bits)
+      if (ctx.table.isNullable(type)) {
+        flowFill(f, out, f.full, k)
+      }
     }
-    out.push(bits)
     k = k + 1
   }
   return out
@@ -338,12 +411,11 @@ const flowImpose = (ctx: CheckContext, f: LoopFlow, scope: Scope, s: i32[]): voi
   }
   const current = flowRead(ctx, f, scope)
   let k = 0
-  while (k < f.locals.length && k < s.length && k < current.length) {
-    const bits = s[k]
-    if (bits !== current[k]) {
+  while (k < f.locals.length) {
+    if (!flowSame(f, s, current, k)) {
       const local = f.locals[k]
       const members = f.members[k]
-      if (bits === f.full[k]) {
+      if (flowSame(f, s, f.full, k)) {
         scope.narrow(local, local.type)
         if (f.enums[k]) {
           scope.hold(local, -1)
@@ -352,13 +424,13 @@ const flowImpose = (ctx: CheckContext, f: LoopFlow, scope: Scope, s: i32[]): voi
         const kept: i32[] = []
         let i = 0
         while (i < members.length) {
-          if ((bits & (1 << i)) !== 0) {
+          if (flowHas(s, f.at[k], i)) {
             kept.push(members[i])
           }
           i = i + 1
         }
         holdKept(ctx, scope, local, kept)
-      } else if (bits === f.allv[k]) {
+      } else if (flowSame(f, s, f.allv, k)) {
         scope.narrow(local, ctx.table.stripNull(local.type))
       } else {
         const base = ctx.table.stripNull(local.type)
@@ -367,7 +439,7 @@ const flowImpose = (ctx: CheckContext, f: LoopFlow, scope: Scope, s: i32[]): voi
         const keptTags: i32[] = []
         let i = 0
         while (i < members.length && i < tags.length) {
-          if ((bits & (1 << i)) !== 0) {
+          if (flowHas(s, f.at[k], i)) {
             const tag = tags[i]
             keptVariants.push(members[i])
             keptTags.push(tag)
@@ -410,73 +482,97 @@ const flowConstValue = (ctx: CheckContext, node: Node): i32 => {
   return info === null ? 0 : info.memberValue(bare.text)
 }
 
-/** The bits of variable `k` whose tag or value is `value`. */
-const flowBitsValued = (f: LoopFlow, k: i32, value: i32): i32 => {
-  const values = f.values[k]
-  let bits = 0
-  let i = 0
-  while (i < values.length) {
-    if (values[i] === value) {
-      bits = bits | (1 << i)
-    }
-    i = i + 1
-  }
-  return bits
-}
-
 /** The enum whose members variable `k`'s domain lists: its own, or a union's tag enum. */
 const flowWant = (ctx: CheckContext, f: LoopFlow, k: i32): i32 =>
   f.enums[k] ? f.locals[k].type : ctx.table.tagEnumOf(ctx.table.stripNull(f.locals[k].type))
 
-/** The bit of variable `k`'s domain whose member's value is `value`, or 0. */
-const flowDomainBit = (f: LoopFlow, k: i32, value: i32): i32 => {
-  const domain = f.domain[k]
-  let i = 0
-  while (i < domain.length) {
-    if (domain[i] === value) {
-      return 1 << i
-    }
-    i = i + 1
-  }
-  return 0
-}
-
-/** The domain bits of what tracked variable `j`'s set `bits` holds, the values of its members or tags. */
-const flowDomainOf = (f: LoopFlow, k: i32, j: i32, bits: i32): i32 => {
-  let out = 0
-  let i = 0
-  while (i < f.values[j].length) {
-    if ((bits & (1 << i)) !== 0) {
-      out = out | flowDomainBit(f, k, f.values[j][i])
-    }
-    i = i + 1
+/** An empty set of the members variable `k`'s domain lists, for `flowKnown` to add to; one word where `k` is -1. */
+const flowDomainSet = (f: LoopFlow, k: i32): i32[] => {
+  const out: i32[] = [0]
+  let left = k >= 0 ? f.domain[k].length >> 5 : 0
+  while (left > 0) {
+    out.push(0)
+    left = left - 1
   }
   return out
 }
 
-/** Variable `k`'s bits for the domain bits `known`. */
-const flowToSpace = (f: LoopFlow, k: i32, known: i32): i32 => {
-  let bits = 0
+/** Add the member of variable `k`'s domain whose value is `value` to `into`; false where there is none. */
+const flowAddValue = (f: LoopFlow, k: i32, value: i32, into: i32[]): boolean => {
+  const at = f.domain[k].indexOf(value)
+  flowAdd(into, 0, at)
+  return at >= 0
+}
+
+/** Where in variable `k`'s domain its member, or its variant's tag, `i` is, or -1. */
+const flowValueAt = (f: LoopFlow, k: i32, i: i32): i32 => {
+  if (f.enums[k]) {
+    return i
+  }
+  const tagAt = f.tagAt[k]
+  return i >= 0 && i < tagAt.length ? tagAt[i] : -1
+}
+
+/**
+ * Add what tracked variable `j` holds in `s`, its members or its variants'
+ * tags, to `into`, a set over the enum `j` reads; false where that is nothing,
+ * or anything it is declared to hold.
+ */
+const flowAddHeld = (f: LoopFlow, j: i32, s: i32[], into: i32[]): boolean => {
+  if (flowNull(f, s, j) || flowEmpty(f, s, j) || flowSame(f, s, f.full, j)) {
+    return false
+  }
   let i = 0
-  while (i < f.domain[k].length) {
-    if ((known & (1 << i)) !== 0) {
-      bits = bits | flowBitsValued(f, k, f.domain[k][i])
+  while (i < f.members[j].length) {
+    if (flowHas(s, f.at[j], i)) {
+      const at = flowValueAt(f, j, i)
+      if (at < 0) {
+        return false
+      }
+      flowAdd(into, 0, at)
     }
     i = i + 1
   }
-  return bits
+  return true
 }
 
-const flowCount = (bits: i32): i32 => {
+/** Leave variable `k` only the members, or the variants tagged with one, that `known` has. */
+const flowKeep = (f: LoopFlow, s: i32[], k: i32, known: i32[]): void => {
+  let i = 0
+  while (i < f.members[k].length) {
+    if (!flowHas(known, 0, flowValueAt(f, k, i))) {
+      flowRemove(s, f.at[k], i)
+    }
+    i = i + 1
+  }
+  if (!f.enums[k]) {
+    flowRemove(s, f.at[k], f.members[k].length)
+  }
+}
+
+/** Take from variable `k` the members, or the variants tagged with one, that `known` has and `except` has not. */
+const flowDrop = (f: LoopFlow, s: i32[], k: i32, known: i32[], except: i32[]): void => {
+  let i = 0
+  while (i < f.members[k].length) {
+    const at = flowValueAt(f, k, i)
+    if (flowHas(known, 0, at) && !flowHas(except, 0, at)) {
+      flowRemove(s, f.at[k], i)
+    }
+    i = i + 1
+  }
+}
+
+/** Whether `known`, a set over variable `k`'s domain, has one member. */
+const flowIsOne = (f: LoopFlow, k: i32, known: i32[]): boolean => {
   let n = 0
   let i = 0
-  while (i < FLOW_BITS) {
-    if ((bits & (1 << i)) !== 0) {
+  while (i < f.domain[k].length && n < 2) {
+    if (flowHas(known, 0, i)) {
       n = n + 1
     }
     i = i + 1
   }
-  return n
+  return n === 1
 }
 
 /** The one `const` in the loop that declares `name` with an initializer, or `null`. */
@@ -501,13 +597,11 @@ const flowTestedRead = (node: Node): Node => {
   return read
 }
 
-/** The bit of variable `k`'s domain for `type` when it is a member of the enum `k` reads, or 0. */
-const flowMemberBit = (ctx: CheckContext, f: LoopFlow, k: i32, type: i32): i32 => {
-  if (!ctx.table.isEnumMemberType(type) || ctx.table.enumBase(type) !== flowWant(ctx, f, k)) {
-    return 0
-  }
-  return flowDomainBit(f, k, ctx.table.memberValue(type))
-}
+/** Add `type` to `into` when it is a member of the enum variable `k` reads; false when it is not. */
+const flowAddMember = (ctx: CheckContext, f: LoopFlow, k: i32, type: i32, into: i32[]): boolean =>
+  ctx.table.isEnumMemberType(type) &&
+  ctx.table.enumBase(type) === flowWant(ctx, f, k) &&
+  flowAddValue(f, k, ctx.table.memberValue(type), into)
 
 /**
  * The class or interface `node` is declared as, whatever the loop does, or
@@ -542,70 +636,67 @@ const flowStructOf = (ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
 }
 
 /**
- * The members `node` holds in state `s`, as bits of variable `k`'s domain,
- * where the pass can read before the body is checked what the checker's
- * `memberSetOf` will answer: a member; a ternary of two known arms, each read
- * on its side of the condition; a chained `=`'s right side; a local, a
- * function, a field or a method of a member type; a `const` the loop
+ * Add to `into` the members `node` holds in state `s`, as a set over variable
+ * `k`'s domain, where the pass can read before the body is checked what the
+ * checker's `memberSetOf` will answer: a member; a ternary of two known arms,
+ * each read on its side of the condition; a chained `=`'s right side; a local,
+ * a function, a field or a method of a member type; a `const` the loop
  * declares once, by its initializer; what a tracked enum variable or a
- * tracked union's tag holds in `s`, which the checker reads no wider. 0 is
- * unknown: a `let` declared in the loop, a tracked variable that may hold
- * anything, whose read the checker records no members for.
+ * tracked union's tag holds in `s`, which the checker reads no wider. False is
+ * unknown, whatever `into` then has: a `let` declared in the loop, a tracked
+ * variable that may hold anything, whose read the checker records no members
+ * for.
  */
-const flowKnown = (ctx: CheckContext, f: LoopFlow, k: i32, node: Node, s: i32[], depth: i32): i32 => {
+const flowKnown = (
+  ctx: CheckContext,
+  f: LoopFlow,
+  k: i32,
+  node: Node,
+  s: i32[],
+  depth: i32,
+  into: i32[]
+): boolean => {
   const bare = unwrapParens(node)
   const want = flowWant(ctx, f, k)
   if (depth > 8 || want < 0) {
-    return 0
+    return false
   }
   if (flowConstEnum(ctx, f, bare) === want) {
-    return flowDomainBit(f, k, flowConstValue(ctx, bare))
+    return flowAddValue(f, k, flowConstValue(ctx, bare), into)
   }
   if (bare.kind === NodeKind.Conditional) {
     const cond = bare.children[0]
-    const whenTrue = flowKnown(ctx, f, k, bare.children[1], flowCond(ctx, f, cond, s, true), depth + 1)
-    const whenFalse = flowKnown(ctx, f, k, bare.children[2], flowCond(ctx, f, cond, s, false), depth + 1)
-    return whenTrue !== 0 && whenFalse !== 0 ? whenTrue | whenFalse : 0
+    return (
+      flowKnown(ctx, f, k, bare.children[1], flowCond(ctx, f, cond, s, true), depth + 1, into) &&
+      flowKnown(ctx, f, k, bare.children[2], flowCond(ctx, f, cond, s, false), depth + 1, into)
+    )
   }
   if (bare.kind === NodeKind.Binary && bare.text === "=") {
-    return flowKnown(ctx, f, k, bare.children[1], s, depth + 1)
+    return flowKnown(ctx, f, k, bare.children[1], s, depth + 1, into)
   }
   if (bare.kind === NodeKind.Ident) {
     const name = bare.text
     const j = flowIndex(f, name)
     if (j >= 0) {
-      if (j >= s.length || !f.enums[j] || f.locals[j].type !== want || s[j] === f.full[j]) {
-        return 0
-      }
-      return flowDomainOf(f, k, j, s[j])
+      return f.enums[j] && f.locals[j].type === want && flowAddHeld(f, j, s, into)
     }
     if (f.declared.indexOf(name) >= 0) {
       const decl = flowConstDecl(f, name)
       if (decl === null || f.scope.lookup(name) !== null) {
-        return 0
+        return false
       }
-      return flowKnown(ctx, f, k, decl.children[2], f.full, depth + 1)
+      return flowKnown(ctx, f, k, decl.children[2], f.full, depth + 1, into)
     }
     const local = f.scope.lookup(name)
-    if (local !== null && ctx.table.isEnumMemberType(local.type) && ctx.table.enumBase(local.type) === want) {
-      return flowDomainBit(f, k, ctx.table.memberValue(local.type))
-    }
-    return 0
+    return local !== null && flowAddMember(ctx, f, k, local.type, into)
   }
   if (bare.kind === NodeKind.Call && bare.children[0].kind === NodeKind.Ident) {
     const name = bare.children[0].text
     if (f.scope.lookup(name) !== null || f.declared.indexOf(name) >= 0) {
-      return 0
+      return false
     }
     const sig = ctx.signature(name)
-    if (
-      sig !== null &&
-      ctx.table.isEnumMemberType(sig.returnType) &&
-      ctx.table.enumBase(sig.returnType) === want
-    ) {
-      return flowDomainBit(f, k, ctx.table.memberValue(sig.returnType))
-    }
-    return 0
+    return sig !== null && flowAddMember(ctx, f, k, sig.returnType, into)
   }
   if (
     bare.kind === NodeKind.Call &&
@@ -615,29 +706,33 @@ const flowKnown = (ctx: CheckContext, f: LoopFlow, k: i32, node: Node, s: i32[],
     const access = bare.children[0]
     const info = flowStructOf(ctx, f, access.children[0], 0)
     if (info === null) {
-      return 0
+      return false
     }
     const method = info.method(access.text)
-    return method === null ? 0 : flowMemberBit(ctx, f, k, method.returnType)
+    return method !== null && flowAddMember(ctx, f, k, method.returnType, into)
   }
   if (bare.kind !== NodeKind.Member || isOptionalChain(bare)) {
-    return 0
+    return false
   }
   if (bare.children[0].kind === NodeKind.Ident) {
     const j = flowIndex(f, bare.children[0].text)
-    if (j >= 0 && j < s.length && !f.enums[j] && (s[j] & FLOW_NULL) === 0 && s[j] !== f.full[j]) {
+    if (j >= 0 && !f.enums[j]) {
       const base = ctx.table.stripNull(f.locals[j].type)
-      if (bare.text === ctx.table.tagNameOf(base) && ctx.table.tagEnumOf(base) === want) {
-        return flowDomainOf(f, k, j, s[j])
+      if (
+        bare.text === ctx.table.tagNameOf(base) &&
+        ctx.table.tagEnumOf(base) === want &&
+        flowAddHeld(f, j, s, into)
+      ) {
+        return true
       }
     }
   }
   const info = flowStructOf(ctx, f, bare.children[0], 0)
   if (info === null) {
-    return 0
+    return false
   }
   const field = info.field(bare.text)
-  return field === null ? 0 : flowMemberBit(ctx, f, k, field.type)
+  return field !== null && flowAddMember(ctx, f, k, field.type, into)
 }
 
 /**
@@ -656,16 +751,17 @@ const flowNarrowTo = (
   s: i32[],
   same: boolean
 ): i32[] => {
-  const known = flowKnown(ctx, f, k, other, s, 0)
-  if (known === 0) {
+  const known = flowDomainSet(f, k)
+  if (!flowKnown(ctx, f, k, other, s, 0, known) || (!same && !flowIsOne(f, k, known))) {
     return s
   }
-  const bits = flowToSpace(f, k, known)
-  const held = s[k]
-  if (flowCount(known) === 1) {
-    return flowSet(s, k, same ? held & bits : held & ~bits)
+  const out = flowCopy(s)
+  if (same) {
+    flowKeep(f, out, k, known)
+  } else {
+    flowDrop(f, out, k, known, [])
   }
-  return same ? flowSet(s, k, held & bits) : s
+  return out
 }
 
 /**
@@ -683,9 +779,14 @@ const flowEquality = (ctx: CheckContext, f: LoopFlow, test: Node, s: i32[], when
     const other = unwrapParens(test.children[1 - side])
     if (read.kind === NodeKind.Ident && other.kind === NodeKind.Null) {
       const k = flowIndex(f, read.text)
-      if (k >= 0 && k < s.length && !f.enums[k]) {
+      if (k >= 0 && !f.enums[k]) {
         // `u !== null` leaves the variants; `u === null` leaves what held.
-        return same ? s : flowSet(s, k, s[k] & ~FLOW_NULL)
+        if (same) {
+          return s
+        }
+        const out = flowCopy(s)
+        flowRemove(out, f.at[k], f.members[k].length)
+        return out
       }
     }
     side = side + 1
@@ -704,7 +805,7 @@ const flowEquality = (ctx: CheckContext, f: LoopFlow, test: Node, s: i32[], when
           const union = ctx.table.stripNull(local.type)
           if (ctx.table.isUnion(union) && read.text === ctx.table.tagNameOf(union)) {
             const k = flowIndex(f, receiver.text)
-            if (k < 0 || k >= s.length || f.enums[k] || s[k] === 0 || (s[k] & FLOW_NULL) !== 0) {
+            if (k < 0 || f.enums[k] || flowEmpty(f, s, k) || flowNull(f, s, k)) {
               return s
             }
             return flowNarrowTo(ctx, f, k, test.children[1 - side], s, same)
@@ -724,7 +825,7 @@ const flowEquality = (ctx: CheckContext, f: LoopFlow, test: Node, s: i32[], when
       const local = f.scope.lookup(read.text)
       if (local !== null && ctx.table.isEnum(local.type)) {
         const k = flowIndex(f, read.text)
-        if (k < 0 || k >= s.length || !f.enums[k]) {
+        if (k < 0 || !f.enums[k]) {
           return s
         }
         return flowNarrowTo(ctx, f, k, test.children[1 - side], s, same)
@@ -783,13 +884,17 @@ const flowCond = (ctx: CheckContext, f: LoopFlow, cond: Node, s: i32[], whenTrue
 // ---- statements ---------------------------------------------------------------------------
 
 /**
- * The bits a store of `value` leaves enum variable `k` in state `s`: what
- * `flowKnown` reads it to hold, or every member where it reads nothing,
- * which is also what a copy of a variable that holds nothing leaves.
+ * `s` after a store of `value` in enum variable `k`: what `flowKnown` reads it
+ * to hold, or every member where it reads nothing, which is also what a copy
+ * of a variable that holds nothing leaves.
  */
-const flowValueBits = (ctx: CheckContext, f: LoopFlow, k: i32, value: Node, s: i32[]): i32 => {
-  const known = flowKnown(ctx, f, k, value, s, 0)
-  return known === 0 ? f.full[k] : flowToSpace(f, k, known)
+const flowStore = (ctx: CheckContext, f: LoopFlow, k: i32, value: Node, s: i32[]): i32[] => {
+  const known = flowDomainSet(f, k)
+  const out = flowOpen(f, s, k)
+  if (flowKnown(ctx, f, k, value, s, 0, known)) {
+    flowKeep(f, out, k, known)
+  }
+  return out
 }
 
 const flowExec = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] => {
@@ -824,8 +929,7 @@ const flowExec = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] =
     if (expr.kind === NodeKind.Binary && expr.text === "=" && expr.children[0].kind === NodeKind.Ident) {
       const k = flowIndex(f, expr.children[0].text)
       if (k >= 0) {
-        const bits = f.enums[k] ? flowValueBits(ctx, f, k, expr.children[1], s) : f.full[k]
-        return flowSet(s, k, bits)
+        return f.enums[k] ? flowStore(ctx, f, k, expr.children[1], s) : flowOpen(f, s, k)
       }
     }
     return s
@@ -885,20 +989,21 @@ const flowSubject = (ctx: CheckContext, f: LoopFlow, subject: Node, s: i32[]): i
   }
   if (bare.kind === NodeKind.Member && !isOptionalChain(bare) && bare.children[0].kind === NodeKind.Ident) {
     const k = flowIndex(f, bare.children[0].text)
-    if (k >= 0 && k < s.length && !f.enums[k] && (s[k] & FLOW_NULL) === 0) {
+    if (k >= 0 && !f.enums[k] && !flowNull(f, s, k)) {
       return bare.text === ctx.table.tagNameOf(ctx.table.stripNull(f.locals[k].type)) ? k : -1
     }
   }
   return -1
 }
 
-/** The bits of variable `k` a `case` label names, or -1 when the label is not a member the pass reads. */
-const flowLabelBits = (ctx: CheckContext, f: LoopFlow, k: i32, label: Node): i32 => {
-  const type = f.enums[k] ? f.locals[k].type : ctx.table.tagEnumOf(ctx.table.stripNull(f.locals[k].type))
-  if (flowConstEnum(ctx, f, label) !== type) {
-    return -1
+/** Add the member a `case` label names to `into`; false when the label is not a member the pass reads. */
+const flowAddLabel = (ctx: CheckContext, f: LoopFlow, k: i32, label: Node, into: i32[]): boolean => {
+  if (flowConstEnum(ctx, f, label) !== flowWant(ctx, f, k)) {
+    return false
   }
-  return flowBitsValued(f, k, flowConstValue(ctx, label))
+  // A member no variant is tagged with is read all the same: it keeps none.
+  flowAddValue(f, k, flowConstValue(ctx, label), into)
+  return true
 }
 
 /**
@@ -919,20 +1024,17 @@ const flowSwitch = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   f.breaks = []
   const k = flowSubject(ctx, f, node.children[0], s)
   const clauses = node.children[1].children
-  let labelled = 0
+  const labelled = flowDomainSet(f, k)
   if (k >= 0) {
     for (const clause of clauses) {
       if (clause.kind !== NodeKind.Default) {
-        const bits = flowLabelBits(ctx, f, k, clause.children[0])
-        if (bits >= 0) {
-          labelled = labelled | bits
-        }
+        flowAddLabel(ctx, f, k, clause.children[0], labelled)
       }
     }
   }
   let out: i32[] = []
   let hasDefault = false
-  let group = 0
+  const group = flowDomainSet(f, k)
   let groupKnown = true
   let groupDefault = false
   let i = 0
@@ -942,20 +1044,17 @@ const flowSwitch = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
       hasDefault = true
       groupDefault = true
     } else if (k >= 0) {
-      const bits = flowLabelBits(ctx, f, k, clause.children[0])
-      if (bits >= 0) {
-        group = group | bits
-      } else {
-        groupKnown = false
-      }
+      groupKnown = flowAddLabel(ctx, f, k, clause.children[0], group) && groupKnown
     }
     const body = clause.kind === NodeKind.Default ? clause.children[0] : clause.children[1]
     if (body.children.length > 0 || i === clauses.length - 1) {
       let state = s
-      if (k >= 0 && k < s.length && groupDefault) {
-        state = flowSet(s, k, s[k] & ~(labelled & ~group))
-      } else if (k >= 0 && k < s.length && groupKnown) {
-        state = flowSet(s, k, s[k] & group)
+      if (k >= 0 && groupDefault) {
+        state = flowCopy(s)
+        flowDrop(f, state, k, labelled, group)
+      } else if (k >= 0 && groupKnown) {
+        state = flowCopy(s)
+        flowKeep(f, state, k, group)
       }
       for (const statement of body.children) {
         if (flowDead(state)) {
@@ -965,14 +1064,18 @@ const flowSwitch = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
         }
       }
       out = flowJoin(f, out, state)
-      group = 0
+      group.fill(0)
       groupKnown = true
       groupDefault = false
     }
     i = i + 1
   }
   if (!hasDefault) {
-    out = flowJoin(f, out, k >= 0 && k < s.length ? flowSet(s, k, s[k] & ~labelled) : s)
+    const rest = flowCopy(s)
+    if (k >= 0) {
+      flowDrop(f, rest, k, labelled, [])
+    }
+    out = flowJoin(f, out, rest)
   }
   out = flowJoin(f, out, f.breaks)
   f.breaks = breaks
@@ -1103,6 +1206,54 @@ const flowStatementOf = (expr: Node): Node => {
 
 // ---- the hooks the checker calls ----------------------------------------------------------
 
+/** Track `local`, a union variable or an enum one, over `members`, with `tagAt` for a union. */
+const flowTrack = (
+  f: LoopFlow,
+  local: Local,
+  members: i32[],
+  domain: i32[],
+  tagAt: i32[],
+  nullable: boolean
+): void => {
+  const isEnum = tagAt.length === 0
+  const at = f.full.length
+  f.locals.push(local)
+  f.enums.push(isEnum)
+  f.members.push(members)
+  f.domain.push(domain)
+  f.tagAt.push(tagAt)
+  f.at.push(at)
+  // A bit past the last member, for a union's `null`.
+  const words = (members.length >> 5) + 1
+  f.words.push(words)
+  let w = 0
+  while (w < words) {
+    f.full.push(0)
+    f.allv.push(0)
+    w = w + 1
+  }
+  let i = 0
+  while (i < members.length) {
+    flowAdd(f.full, at, i)
+    flowAdd(f.allv, at, i)
+    i = i + 1
+  }
+  if (nullable) {
+    flowAdd(f.full, at, members.length)
+  }
+}
+
+/** The value of each member of the enum `type`. */
+const flowValuesOf = (ctx: CheckContext, type: i32): i32[] => {
+  const values: i32[] = []
+  if (type >= 0) {
+    for (const member of enumMembersOf(ctx, type)) {
+      values.push(ctx.table.memberValue(member))
+    }
+  }
+  return values
+}
+
 /**
  * Before the checker widens a loop: choose the variables the pass tracks and
  * run it, from what they hold in `scope`. The frame is pushed by `flowHead`.
@@ -1129,44 +1280,18 @@ export const flowBegin = (ctx: CheckContext, stmt: Node, scope: Scope, kind: str
     const base = ctx.table.stripNull(local.type)
     if (ctx.table.isUnion(base)) {
       const variants = ctx.table.variantsOf(base)
-      const tags = ctx.table.tagsOf(base)
-      if (variants.length <= FLOW_BITS && variants.length === tags.length) {
-        const values: i32[] = []
-        for (const tag of tags) {
-          values.push(ctx.table.memberValue(tag))
-        }
-        const allv = (1 << variants.length) - 1
-        f.locals.push(local)
-        f.enums.push(false)
-        f.values.push(values)
-        f.members.push(variants)
-        f.allv.push(allv)
-        f.full.push(ctx.table.isNullable(local.type) ? allv | FLOW_NULL : allv)
-        const domain: i32[] = []
-        const tagEnum = ctx.table.tagEnumOf(base)
-        const tagMembers = tagEnum >= 0 ? enumMembersOf(ctx, tagEnum) : domain
-        if (tagMembers.length <= FLOW_BITS) {
-          for (const member of tagMembers) {
-            domain.push(ctx.table.memberValue(member))
-          }
-        }
-        f.domain.push(domain)
+      const domain = flowValuesOf(ctx, ctx.table.tagEnumOf(base))
+      const tagAt: i32[] = []
+      for (const tag of ctx.table.tagsOf(base)) {
+        tagAt.push(domain.indexOf(ctx.table.memberValue(tag)))
+      }
+      if (variants.length > 0 && variants.length === tagAt.length) {
+        flowTrack(f, local, variants, domain, tagAt, ctx.table.isNullable(local.type))
       }
     } else if (ctx.table.isEnum(local.type)) {
       const members = enumMembersOf(ctx, local.type)
-      if (members.length > 0 && members.length <= FLOW_BITS) {
-        const values: i32[] = []
-        for (const member of members) {
-          values.push(ctx.table.memberValue(member))
-        }
-        const allv = (1 << members.length) - 1
-        f.locals.push(local)
-        f.enums.push(true)
-        f.values.push(values)
-        f.members.push(members)
-        f.allv.push(allv)
-        f.full.push(allv)
-        f.domain.push(values)
+      if (members.length > 0) {
+        flowTrack(f, local, members, flowValuesOf(ctx, local.type), [], false)
       }
     }
   }
