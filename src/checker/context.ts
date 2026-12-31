@@ -93,8 +93,9 @@ export class FlowKey {
 
 /**
  * One loop's dataflow pre-pass (`src/checker/loop-flow.ts`): the union and enum
- * variables the loop assigns, and what each may hold at the loop's head, at
- * a `do`'s condition and after the loop, as bit sets as wide as the type — a
+ * variables the loop names and the enum paths it may test or change, and what
+ * each may hold at the loop's head, at a `do`'s condition and after the loop,
+ * as bit sets as wide as the type — a
  * union's variants in its order and then `null`, an enum's members in
  * declaration order — laid end to end in one array. An empty array is a point
  * no path reaches. The checker records
@@ -148,7 +149,8 @@ export class LoopFlow {
   /**
    * Every bit of each path a store the checker's widening could not place may
    * have written, and none of the rest: that widening reads names before the
-   * loop, where the `i` of `xs[i].k` is not declared yet.
+   * loop, where the `i` of `xs[i].k` is not declared yet. Empty when the loop
+   * tracks no path.
    */
   loose: i32[]
   /** What the head was narrowed to: `entry` within `widened`. */
