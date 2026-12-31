@@ -408,7 +408,7 @@ Two findings change:
   `sha384`, `hmacSha256`, `hmacSha384` and `hmacSha512`, and HMAC's long-key
   path, no longer panic on an array longer than 2^31 − 1 bytes. They hash it
   whole through `Sha256.updateAll` and `Sha512Engine.absorbAll`, which walk
-  an array that long a block at a time with a `number` offset. No
+  an array that long with `for...of`, a byte at a time. No
   prefix is ever hashed as the whole, so the collision K1-1 found stays
   closed. Tests: `crypto_sha256_long_f64`, `crypto_sha512_long_f64`,
   `crypto_sha384_long_f64`, `crypto_hmac_sha256_long_f64`,

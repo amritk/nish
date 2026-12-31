@@ -1818,7 +1818,8 @@ export const diagnosticsSections = async () => {
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/array.ts:122, which
       // the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
-      // The same gap: under f64 the relay reaches std/net/quic-packet.ts:2174. Its f64 warnings are still read, by the `relay` check after the loop below.
+      // The same gap: under f64 the relay reaches std/net/quic-packet.ts:2174. Its f64 warnings
+      // are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
       // The same gap (#3307): under f64 the chat reaches std/net/http-server.ts:2417. Its default build is strict, and
       // its f64 warnings are still read, by the `game-net-chat` check after the loop below.

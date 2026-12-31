@@ -1162,7 +1162,9 @@ export class QpackDecoder {
         }
         const name: string = qpackStaticName(toI32(index))
         const value: string = qpackStaticValue(toI32(index))
-        if (!this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(toI32(name.length)) + toI64(toI32(value.length)))) {
+        if (
+          !this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(toI32(name.length)) + toI64(toI32(value.length)))
+        ) {
           return QPACK_SECTION_TOO_LARGE
         }
         qpackPushText(this.bytes, name)
