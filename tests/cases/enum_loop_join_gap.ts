@@ -125,6 +125,18 @@ const nameUsedTwice = (h: H, n: i32): boolean => {
   return h.k === Kind.B;
 };
 
+const indexDeclaredInLoop = (hs: H[], n: i32): boolean => {
+  hs[0].k = Kind.A;
+  let i = 0;
+  while (i < n) {
+    const first = 0;
+    hs[first].k = Kind.B;
+    i++;
+  }
+  // @ts-expect-error TS2367: `hs[0].k` is `Kind.A | Kind.B`, a store through an index the loop declares is not followed
+  return hs[0].k === Kind.C;
+};
+
 export const main = (): void => {
   console.log(elementFieldStore([new G()], 2));
   console.log(elementMethodStore([new G()], 2));
@@ -134,4 +146,5 @@ export const main = (): void => {
   console.log(selfTernaryStore(2));
   console.log(bodyLetStore(2));
   console.log(nameUsedTwice(new H(), 2));
+  console.log(indexDeclaredInLoop([new H()], 2));
 };

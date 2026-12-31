@@ -2646,7 +2646,7 @@ const pathKey = (ctx: CheckContext, node: Node, scope: Scope): string => {
  * and otherwise by the constant itself. `""` for anything else: a `let` that
  * is assigned, a name in parentheses, any other expression.
  */
-const indexKey = (ctx: CheckContext, index: Node, scope: Scope): string => {
+export const indexKey = (ctx: CheckContext, index: Node, scope: Scope): string => {
   if (index.kind === NodeKind.Number) {
     return numberKey(index.text)
   }
@@ -2759,7 +2759,7 @@ const bindsName = (node: Node, name: string): boolean => {
 }
 
 /** The variable a property path starts at: a local, a parameter, `this` as `ctx.thisRoot`, or `null`. */
-const pathRoot = (ctx: CheckContext, node: Node, scope: Scope): Local | null => {
+export const pathRoot = (ctx: CheckContext, node: Node, scope: Scope): Local | null => {
   let read = unwrapParens(node)
   while (read.kind === NodeKind.Member || read.kind === NodeKind.Index) {
     read = unwrapParens(read.children[0])
@@ -2888,6 +2888,10 @@ const clearPaths = (ctx: CheckContext, target: Node, scope: Scope): void => {
   }
 }
 
+/** Whether a store to the path keyed `prefix` overwrites the one keyed `key`: itself, or a path through it. */
+export const keyCovers = (prefix: string, key: string): boolean =>
+  prefix === "@" || key === prefix || key.startsWith(`${prefix}.`) || key.startsWith(`${prefix}[`)
+
 /**
  * Append to `into` every path a store to `target` overwrites: the path itself,
  * any path through it, and, for a store to the root, every path from that
@@ -2912,9 +2916,10 @@ export const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into
   let i = 0
   while (i < ctx.pathLocals.length) {
     const key = ctx.pathKeys[i]
-    const covered =
-      prefix === "@" || key === prefix || key.startsWith(`${prefix}.`) || key.startsWith(`${prefix}[`)
-    if ((ctx.pathRoots[i] === root && covered) || (through !== "" && key.indexOf(through) >= 0)) {
+    if (
+      (ctx.pathRoots[i] === root && keyCovers(prefix, key)) ||
+      (through !== "" && key.indexOf(through) >= 0)
+    ) {
       addLocals(into, [ctx.pathLocals[i]])
     }
     i = i + 1

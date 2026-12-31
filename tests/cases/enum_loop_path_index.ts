@@ -12,6 +12,10 @@ class H {
   k: Kind = Kind.A;
 }
 
+class Row {
+  cells: H[] = [new H()];
+}
+
 const at: i32 = 1;
 
 const declaredIndex = (xs: H[]): boolean => {
@@ -82,6 +86,40 @@ const copiedIndex = (xs: H[]): boolean => {
     n++;
   }
   return xs[0].k === Kind.B;
+};
+
+// Two blocks each declare an `i`, and the second one's is 0.
+const twoBlocks = (xs: H[]): boolean => {
+  if (xs[0].k !== Kind.A) {
+    return false;
+  }
+  let n: i32 = 0;
+  while (n < 1) {
+    {
+      const i = 1;
+      xs[i].k = Kind.C;
+    }
+    {
+      const i = 0;
+      xs[i].k = Kind.B;
+    }
+    n++;
+  }
+  return xs[0].k === Kind.B;
+};
+
+// One index is the function's and the other the loop's.
+const mixedIndexes = (rows: Row[], r: i32): boolean => {
+  if (rows[r].cells[0].k !== Kind.A) {
+    return false;
+  }
+  let n: i32 = 0;
+  while (n < 1) {
+    const i = 0;
+    rows[r].cells[i].k = Kind.B;
+    n++;
+  }
+  return rows[r].cells[0].k === Kind.B;
 };
 
 // The body tests `xs[0]`, which says nothing of `xs[1]`.
@@ -181,6 +219,8 @@ export const main = (): void => {
   console.log(shadowedIndex([fresh(Kind.A), fresh(Kind.C)]) && at === 1);
   console.log(outerIndex([fresh(Kind.A)]));
   console.log(copiedIndex([fresh(Kind.A)]));
+  console.log(twoBlocks([fresh(Kind.A), fresh(Kind.A)]));
+  console.log(mixedIndexes([new Row()], 0));
   console.log(shadowedTest([fresh(Kind.B), fresh(Kind.A)]));
   console.log(outerThenShadowed([fresh(Kind.A)], 0));
   console.log(storeThenBreak([fresh(Kind.A)], true));

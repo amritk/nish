@@ -1369,8 +1369,10 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
   the whole type, as the checker reads a variable narrowed to `never`, so
   the store holds every member from then on.
 - **A name used twice.** A variable, or a path from one, whose name the loop
-  declares again, as a `const h` in the body does for the `h.k` around it, or
-  a path with an index the loop declares again.
+  declares again, as a `const h` in the body does for the `h.k` around it.
+- **An index the loop declares.** A store through one, as `hs[first].k = …`
+  after `const first = 0` in the body, leaves every path it may be, here
+  `hs[0].k`, holding the whole declared type.
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring

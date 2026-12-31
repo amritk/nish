@@ -76,6 +76,21 @@ export class ExportedLayoutUse {
   }
 }
 
+/** A number that a `const` a loop declares may key an index by (`LoopFlow.keys`). */
+export class FlowKey {
+  name: string
+  /** The number, as `indexKey` spells it. */
+  key: string
+  /** Whether the `const` has no annotation, so that a copy of it is keyed by the number too. */
+  literal: boolean
+
+  constructor(name: string, key: string, literal: boolean) {
+    this.name = name
+    this.key = key
+    this.literal = literal
+  }
+}
+
 /**
  * One loop's dataflow pre-pass (`src/checker/loop-flow.ts`): the union and enum
  * variables the loop assigns, and what each may hold at the loop's head, at
@@ -119,6 +134,8 @@ export class LoopFlow {
   redeclared: string[]
   /** The `const` declarations in the loop that have an initializer. */
   consts: Node[]
+  /** The numbers those may key an index by, listed when the loop tracks a path. */
+  keys: FlowKey[]
   /** The head of a `while`, `for` or `for...of`, and the entry of a `do`'s body, once the pass is done. */
   entry: i32[]
   /** The body's end and continues: what a `do`'s condition and a `for`'s update read. */
@@ -171,6 +188,7 @@ export class LoopFlow {
     this.conts = []
     this.widened = []
     this.loose = []
+    this.keys = []
     this.imposed = []
     this.realBack = []
     this.realBreaks = []
