@@ -9507,5 +9507,1472 @@
       "name": "RSA_PSS_SHA256_SALT_SIZE",
       "reason": "an i32 constant a vector or property cannot call (amritk/vector#291); P-TLS-SALT holds the 32-octet salt"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 135,
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 142,
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 151,
+      "reason": "Equivalent: an element whose tag or length runs past the window is refused by the length test after it, and one this refuses too early has no contents, which no element of a key may have."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 162,
+      "reason": "Equivalent: a length past the window gives an end past it, which the end test of the next element or of the SEQUENCE refuses."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 180,
+      "reason": "Equivalent but for an empty INTEGER, which `>` and `&&` let pass here: it is then read as 0, and n or e is refused by its own test, d, dP or dQ by the trial signature of 2, and p, q or qInv by the CRT checks. The other bounds hold because start and stop lie inside the array, before octet 4096."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 187,
+      "reason": "Equivalent for any INTEGER but the one octet 00: it is refused by the next test, since the octet after it is 02, or, for a qInv before an octet of 80 or more, read as an empty qInv, 0, which the CRT check refuses."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 198,
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 199,
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 202,
+      "reason": "Equivalent: this start value is overwritten, because both callers pass a span whose first octet is not 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 203,
+      "reason": "Equivalent: the extra pass shifts an octet by 8, which gives 0, or by a negative count, which another pass then overwrites."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 209,
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 210,
+      "reason": "Equivalent: both callers pass a span inside the array and before octet 4096, whose first octet is not 0: rsaSignInteger strips the sign octet and refuses another 00, and rsaSignKeyBits returns before the call for a first octet of 0, in a first-form key too. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 217,
+      "reason": "Equivalent: the parser alone calls this, for n and e, whose spans end after the first octet and, with d and the primes behind them, before octet 4096."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 221,
+      "reason": "Equivalent: the last octet of n or e is always inside the DER, so `last < length` holds, and `<=` with it. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 229,
+      "reason": "Equivalent: every k tested here is 256 to 512, or 0 for a key of a wrong length, whose caller's own test of k refuses it whatever half width this gives."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 230,
+      "reason": "Equivalent: every k tested here is 256 to 512, or 0 for a key of a wrong length, whose caller's own test of k refuses it whatever half width this gives."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 247,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 253,
+      "reason": "Equivalent: for i = 3, i k and 3 k + (i - 3) w are the same place."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 267,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 268,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 269,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 270,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 271,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 272,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 273,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 274,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 275,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 280,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 288,
+      "reason": "Equivalent: only the parser calls this, after its own tests of n, so k is 256 to 512 and the spans lie in order inside the DER, before octet 4096. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 324,
+      "reason": "Equivalent: a SEQUENCE that ends at octet 4097 or later is refused where its last INTEGER, which ends there too, is read."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 332,
+      "reason": "Equivalent: a version INTEGER starts at the third octet or later and inside the DER. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 369,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 370,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 371,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 372,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 373,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 374,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 375,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 376,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 377,
+      "reason": "Equivalent: the three spans come from INTEGERs already read, one after the other and each inside the DER, so no DER field reaches this with a span out of order. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 384,
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 385,
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 390,
+      "reason": "Equivalent: for a d longer than n, rsaSignPlace copies nothing, so d is 0 in the key, and the trial signature of 2 in rsaSignKeySound refuses it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 395,
+      "reason": "Equivalent: starting at 2 only checks e's length again, and starting at 4 skips p's, where rsaSignPlace leaves a p that is too long zero and rsaSignCrtSound then refuses p q for n."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 398,
+      "reason": "Equivalent: a DER field can be wider than its place, but rsaSignPlace then copies nothing and leaves it 0. The trial signature of 2, or for p, q and qInv the CRT checks, refuses that key."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 522,
+      "reason": "Equivalent for every counter this module passes, which is at most 14. RsaSignScratch.hashInto is public, and a caller's counter of 2^8 or more tells it apart; a method is outside this contract's interface."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 540,
+      "reason": "Equivalent through every function of this contract, which passes two arrays of 32 octets. RsaSignScratch.saltInto is public, and an mHash of 31 octets tells it apart; a method is outside this contract's interface."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 553,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 554,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 555,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 556,
+      "reason": "Equivalent: the next hash starts by copying the fresh state over this one."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 557,
+      "reason": "Equivalent: the next hash starts by copying the fresh state over this one."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 695,
+      "reason": "Equivalent: hashInto takes any negative counter as none."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 774,
+      "reason": "Equivalent: d is empty for a `Secret` of a wrong length, and the caller then refuses that key, whatever salt it gave."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 778,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 785,
+      "reason": "Equivalent: k is 256 to 512, or 0 for a key of a wrong length, whose d is as empty as the array returned here."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 789,
+      "reason": "Equivalent: d is k octets, at most 512, and k + i is below 2 k, inside a key of either form. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 791,
+      "reason": "Equivalent: d is k octets, at most 512, and k + i is below 2 k, inside a key of either form. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 817,
+      "reason": "Equivalent: a key has 0 bits or 2048 to 4096. For 0, emLen is 0 and the test of the salt's length refuses it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 822,
+      "reason": "Not equivalent: it differs only for a modulus of 8i + 2 bits, and tests/link/crypto_rsa_sign_interop, which signs with a 2050-bit key, fails with it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 824,
+      "reason": "Equivalent: a length is never negative, and emLen is at most 512, so a salt over 478 octets is over emLen - 34 too."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 829,
+      "reason": "Equivalent: hashInto takes any negative counter as none."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 832,
+      "reason": "Equivalent: the extra pass is stopped by the bound on line 834."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 834,
+      "reason": "Equivalent: the array was made 40 + sLen octets long, and p is below that. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 842,
+      "reason": "Equivalent: hashInto takes any negative counter as none, and from is 0 or 1 for every key, so the tests of it are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 847,
+      "reason": "Equivalent: this makes the array longer, and hashInto writes and the loop reads its first 32 octets."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 848,
+      "reason": "Equivalent: the extra pass, for a dbLen that is a multiple of 32, is stopped by `done + i < dbLen`."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 849,
+      "reason": "Equivalent: done is a multiple of 32 up to 448, for which dividing by 31 gives the same whole number, and any other change here is to a bound every caller meets."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 852,
+      "reason": "Equivalent: the extra pass is stopped by `i < block.length`."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 854,
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 860,
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 865,
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 870,
+      "reason": "Equivalent: out has k octets, 256 to 512 for either form of key, and the salt already fits in emLen - 34, so every place written here is inside it. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 889,
+      "reason": "Equivalent: 513 is tried last, and every reader refuses it, because an n of 513 octets that does not start with 00 has more than 4096 bits."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 894,
+      "reason": "Equivalent: 1 and -1 are outside 256 to 512, as 0 is, and every reader of k refuses them."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 901,
+      "reason": "Equivalent: k is 0 for every key shorter than 768 octets, and a k of 0 gives 0 bits."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 908,
+      "reason": "Equivalent: k is at most 512, so an n of either form has at most 4096 bits."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 917,
+      "reason": "Equivalent: k is 256 to 512, or 0 for a key of a wrong length, whose part is empty with or without this test, and both callers pass a part of 0 or 2."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 921,
+      "reason": "Equivalent: the extra pass is stopped by the bound on line 923."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 923,
+      "reason": "Equivalent: part is at most 2, so (part + 1) k is inside a key of either form. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 946,
+      "reason": "Equivalent: only the parser calls this, on a key it made, whose k is 256 to 512 and whose n has 2048 bits or more. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 950,
+      "reason": "Not equivalent, and only for d = n - 1, which -1 refuses and the module takes when 2 happens to open. Such a d is even, so e d is not 1 modulo the even p - 1: no key of RFC 8017 has it, and no row claims it either way."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 951,
+      "reason": "Not equivalent, and only for a d below n that differs from n in its last octet alone, which this refuses. No key of RFC 8017 of these sizes has one: with an e of at most 32 bits, d = n - j for so small a j needs a prime far shorter than 1024 bits."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 953,
+      "reason": "Equivalent: only the parser calls this, on a key it made, so both indexes are inside it. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 955,
+      "reason": "Equivalent: the difference is from -256 to 255, where bit 9 is the sign bit too."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 961,
+      "reason": "Equivalent: only the parser calls this, on a key it made, so both indexes are inside it. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 983,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 986,
+      "reason": "Equivalent: the extra limb has no octet left to read, so it is 0, or is outside the array."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 991,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 995,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1003,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1007,
+      "reason": "Equivalent: the extra pass, at either end, is stopped by the bound on the place it writes."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1009,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1019,
+      "reason": "Equivalent: one more Newton step keeps an exact inverse exact."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1032,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1039,
+      "reason": "Equivalent: a difference that borrowed has all of its upper 32 bits set."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1082,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1083,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1084,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1085,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1086,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1087,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1088,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1128,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1130,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1149,
+      "reason": "Equivalent: the extra pass multiplies by the two limbs past the value in t, which are 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1176,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1177,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1178,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1179,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1180,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1181,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1219,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1221,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1240,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1242,
+      "reason": "For `>> 33`, equivalent: columnCarry takes the high halves from the sum again, so what the shift drops comes back. Without the line, not equivalent, and only when the high half of a term is within about 130 of 2^32, by chance; the check of the answer under e then refuses it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1276,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1278,
+      "reason": "Equivalent: columnCarry takes the high halves from the sum again, so what this shift drops comes back."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1280,
+      "reason": "Equivalent: the extra pass multiplies by the two limbs past the value in t, which are 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1309,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1310,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1311,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1312,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1313,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1314,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1315,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1319,
+      "reason": "Equivalent: it takes the 32-bit loop at every size, as wasm32 does, and gets the same answer."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1336,
+      "reason": "Not equivalent, and out of a vector's reach: this limb is not 0 only when a row's carry out is at its largest, far less than once in 2^32 rows, and the check of the answer under e then refuses it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1346,
+      "reason": "Not equivalent, and out of a vector's reach: the limb at count + 2 differs from the one at count + 1 only as rarely as line 1336's limb is not 0, far less than once in 2^32 rows, and the check of the answer under e then refuses it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1353,
+      "reason": "Equivalent: it takes the 32-bit loop at every size, as wasm32 does, and gets the same answer."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1376,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1385,
+      "reason": "Equivalent: a 4-bit digit is never 16, so the extra row is masked to 0, or is outside the table."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1390,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1403,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1406,
+      "reason": "Equivalent: r[0] is set just after, and the last limb of the new array is already 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1427,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1446,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1447,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1448,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1449,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1450,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1451,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1452,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1457,
+      "reason": "Equivalent: the extra limb is 0 in both operands, so the borrow stays as it was, and nothing reads what is written there."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1460,
+      "reason": "Equivalent: a difference that borrowed has all of its upper 32 bits set."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1464,
+      "reason": "Equivalent: nothing reads the extra limb this writes."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1473,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1474,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1479,
+      "reason": "Equivalent: a difference that borrowed has all of its upper 32 bits set."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1490,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1493,
+      "reason": "Equivalent: out is a new array at both callers, so it is already 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1494,
+      "reason": "Equivalent: out is a new array at both callers, so it is already 0."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1495,
+      "reason": "Equivalent: each limb this leaves alone is already 0, or is written by an earlier row before a later one reads it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1511,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1514,
+      "reason": "Equivalent: the extra pass writes the octet after the region, which the next store writes again or the bound at the end stops."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1516,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1534,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1539,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1540,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1541,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1542,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1543,
+      "reason": "Equivalent: a third pass writes only where line 1552 then writes R^2 mod n."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1553,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1554,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1555,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1556,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1568,
+      "reason": "Equivalent: only the parser's check calls this, on a key it made, which has these sizes. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1569,
+      "reason": "Equivalent: no call reaches this return, and any value but 0 refuses."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1574,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1576,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1578,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1580,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1582,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1584,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1586,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1588,
+      "reason": "Equivalent: n is odd, so the product check refuses an even p or q."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1590,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1594,
+      "reason": "Equivalent: n's limb at count is 0, the same 0 that stands for every limb past it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1596,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1604,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1605,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1606,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1607,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1608,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1609,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1610,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1611,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1636,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1637,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1638,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1639,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1640,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1641,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1646,
+      "reason": "Equivalent: the extra power is written past the 16 that the window reads, or is outside the table, and nothing reads it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1650,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1689,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1690,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1691,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1692,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1693,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1694,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1695,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1696,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1701,
+      "reason": "Equivalent: no c-limb product reads the extra limb, and both arrays are written again before their next use."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1704,
+      "reason": "Equivalent: the limb at count is 0 in m."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1731,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1732,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1733,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1734,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1735,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1736,
+      "reason": "Equivalent: only this file calls this helper, after a test of k, and a key of either form then gives the 32 to 128 limbs and the array lengths this asks for. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1738,
+      "reason": "Equivalent: no call reaches this return, and any value but 0 refuses."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1757,
+      "reason": "Equivalent: any value but 0 refuses."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1780,
+      "reason": "Equivalent: rsaSignKeySize gives a k of 256 to 512, or 0, and nothing between."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1785,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1786,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1787,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1788,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1790,
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1791,
+      "reason": "Equivalent: only a key of the parser's length reaches this, and the parser refuses an even n."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1798,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1800,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1803,
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1806,
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1812,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1814,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1816,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1818,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1820,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1822,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1824,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1826,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1828,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1830,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1832,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1834,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1836,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1837,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1838,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1839,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1840,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1841,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1852,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1866,
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1867,
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1868,
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1869,
+      "reason": "Not equivalent, and out of a vector's reach: this is a check against a fault. s2 + q h is at most p q - 1, so without a fault s is below n and the limbs past n's are 0, and the check under e still runs."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1871,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1876,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1877,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1878,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1879,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1880,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1881,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1882,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1883,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1884,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1885,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1886,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1887,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1888,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1889,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1890,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1891,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1892,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1914,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1915,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1916,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1917,
+      "reason": "Equivalent for both forms of key: k is 256 to 512 with a w of 128 to 256, or both are 0 for a wrong length, and each test left refuses that."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1919,
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1920,
+      "reason": "Equivalent: a key of either form is at least 3 k octets. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1926,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1928,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1931,
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1934,
+      "reason": "Equivalent: a representative of n or more that gets past this compare is still refused, because the check at the end compares s^e mod n, which is below n, with it. That holds for both forms of key."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1940,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1942,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1944,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1945,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1951,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1954,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1955,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1956,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1957,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1958,
+      "reason": "Equivalent: this makes the array one element longer, and nothing reads the extra element."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1966,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1967,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1968,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1969,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1970,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1971,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1972,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    },
+    {
+      "file": "std/crypto/rsa-sign.ts",
+      "line": 1989,
+      "reason": "The wipe clears a buffer no output reads. The \"wipes survive opt -O2\" check in tests/suite/crypto.js counts it."
+    }
   ]
 }
