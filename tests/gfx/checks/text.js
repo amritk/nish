@@ -64,10 +64,7 @@ const MUTANTS = [
   [
     "the change that waits for room",
     "full",
-    [
-      "was.slice(edit.from, edit.to)).length, bytes)) {",
-      "was.slice(edit.from, edit.to)).length, bytes) && false) {",
-    ],
+    ["byteAt(was, edit.to), bytes)) {", "byteAt(was, edit.to), bytes) && false) {"],
   ],
   ["the carriage return", "writing", ['replaceAll("\\r", " ")', 'replaceAll("\\r", "\\r")']],
   ["a password's own box", "masked", ['made.type = "password";', ""]],
@@ -90,7 +87,11 @@ const MUTANTS = [
     ["waiting?.no();\n    } else {", 'waiting?.yes(new Blob([""], { type: "text/plain" }));\n    } else {'],
   ],
   ["the side a selection grows from", "selecting", ["isBack = cursor < anchor;", "isBack = false;"]],
-  ["the tap that opens the keyboard", "tapping", ["          focusBox();\n        },", "        },"]],
+  [
+    "the tap that opens the keyboard",
+    "tapping",
+    ["          } else {\n            focusBox();\n          }", "          }"],
+  ],
 ]
 
 // The edits that a wrong one would still make the right text of: `was`, `now`,

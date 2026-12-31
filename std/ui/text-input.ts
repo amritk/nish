@@ -408,17 +408,20 @@ class Log {
     this.bytes.length = 0
   }
 
+  // Where the number `i` of a step is.
+  private place(step: i32, i: i32): i32 {
+    return sum(step >= 0 && step < MOST_STEPS ? step * STEP_WORDS : NONE, i)
+  }
+
   word(step: i32, i: i32): i32 {
-    const at = step >= 0 && step < MOST_STEPS ? step * STEP_WORDS : NONE
     const { words } = this
-    const k = sum(at, i)
+    const k = this.place(step, i)
     return k >= 0 && k < toI32(words.length) ? words[k] : 0
   }
 
   private write(step: i32, i: i32, v: i32): void {
-    const at = step >= 0 && step < MOST_STEPS ? step * STEP_WORDS : NONE
     const { words } = this
-    const k = sum(at, i)
+    const k = this.place(step, i)
     if (k >= 0 && k < toI32(words.length)) {
       words[k] = v
     } else {
@@ -469,9 +472,7 @@ class Log {
     for (let i = from; i < to; i++) {
       bytes.put(now.byte(i))
     }
-    for (let i: i32 = 0; i < text.length; i++) {
-      bytes.put(text.byte(i))
-    }
+    bytes.text(text)
     this.at = bytes.length
     this.cost = sum(this.cost, size)
     this.trim()
@@ -573,8 +574,6 @@ export class TextInput {
   goal: f64 = 0
   /** How many pixels into its row what `find` found is. @internal */
   atX: f64 = 0
-  /** @internal */
-  lineHeight: f64 = 0
   /** What the last placement went by. @internal */
   room: f64 = 0
   /** @internal */
@@ -585,6 +584,10 @@ export class TextInput {
   dot: i32 = 1
   /** `Text.edits` after the last change of its own. @internal */
   seen: u32
+  /** `Text.edits` and `again` of the text that `draw` drew last. @internal */
+  drawn: u32 = 0
+  /** -1 before the first, as `again` never is. @internal */
+  turned: i32 = -1
   /** @internal */
   how: Edit = Edit.Other
   /** How many bytes the last undo step has. @internal */
@@ -817,8 +820,12 @@ export class TextInput {
 
   // Runs again what depends on how the field is set up.
   private turn(): void {
-    this.again.set(gfxNextCount(this.again.peek()))
+    this.redraw()
     this.desk.lose(this)
+  }
+
+  private redraw(): void {
+    this.again.set(gfxNextCount(this.again.peek()))
   }
 
   // A write of the program's own leaves nothing that an undo would fit, and may leave the
@@ -965,7 +972,7 @@ export class TextInput {
       this.isSwap = this.log.done > 0
     }
     this.composedAt = cutOf(composing, to)
-    this.again.set(gfxNextCount(this.again.peek()))
+    this.redraw()
   }
 
   /** Makes what is being composed part of the text, as when the field loses the focus. @internal */
@@ -974,11 +981,10 @@ export class TextInput {
     this.sync()
     this.endComposing()
     if (composing.length > 0) {
-      const { clean, spare } = this.desk
-      spare.clear()
-      spare.text(composing)
+      const { clean } = this.desk
+      clean.clear()
+      clean.text(composing)
       this.stop()
-      cleanText(spare, clean, true)
       this.change(this.low(), this.top(), clean, Edit.Other)
       // The host still composes it, and would write it a second time.
       this.desk.isLost = true
@@ -1008,18 +1014,25 @@ export class TextInput {
     if (this.composing.length > 0) {
       this.composing.clear()
       this.composedAt = 0
-      this.again.set(gfxNextCount(this.again.peek()))
+      this.redraw()
     }
     this.holdKeys()
   }
 
   // ---- what it shows ----
 
+  /** Whether more has changed since it was drawn than where the cursor is. @internal */
+  isStale(): boolean {
+    return this.drawn !== this.value.edits || this.turned !== this.again.peek() || this.composing.length > 0
+  }
+
   /** Writes what the field shows, and says whether that is another text. @internal */
   draw(): boolean {
     const { composing, shown } = this
     const text = this.value.ref.peek()
     const cursor = this.cursor.peek()
+    this.drawn = this.value.edits
+    this.turned = this.again.peek()
     this.hadFont = this.label.face !== null
     this.dot = this.hadFont ? 3 : 1
     this.isSame = !this.isMasked
@@ -1092,6 +1105,11 @@ export class TextInput {
     return isWhole(text, i, end) ? less(end, i) : 3
   }
 
+  /** How many bytes of what the field shows are being composed. @internal */
+  composedSize(): i32 {
+    return less(this.composeTo, this.composeFrom)
+  }
+
   /** Where a byte of the text is in what the field shows. @internal */
   toShown(v: i32): i32 {
     const text = this.value.ref.peek()
@@ -1106,16 +1124,16 @@ export class TextInput {
         i = end
       }
     }
-    const isAfter = this.composeTo > this.composeFrom && v > this.cursor.peek()
-    return isAfter ? sum(at, less(this.composeTo, this.composeFrom)) : at
+    return v > this.cursor.peek() ? sum(at, this.composedSize()) : at
   }
 
   /** Where in the text a byte is that the field shows. @internal */
   toValue(s: i32): i32 {
     const text = this.value.ref.peek()
     let to = most(s, 0)
-    if (this.composeTo > this.composeFrom && to > this.composeFrom) {
-      to = to >= this.composeTo ? less(to, less(this.composeTo, this.composeFrom)) : this.composeFrom
+    const size = this.composedSize()
+    if (size > 0 && to > this.composeFrom) {
+      to = to >= this.composeTo ? less(to, size) : this.composeFrom
     }
     if (this.isSame) {
       return cutOf(text, to)
@@ -1135,7 +1153,7 @@ export class TextInput {
 
   /** Where the cursor is in what the field shows. @internal */
   shownCursor(): i32 {
-    return this.composeTo > this.composeFrom ? this.composeCursor : this.toShown(this.cursor.peek())
+    return this.composedSize() > 0 ? this.composeCursor : this.toShown(this.cursor.peek())
   }
 
   // ---- where it is ----
@@ -1158,7 +1176,6 @@ export class TextInput {
       this.rowFrom = 0
       this.rowTo = count
       this.rows = 1
-      this.lineHeight = toF64(fontPx)
       return
     }
     lines.seek(room, byte, row, x)
@@ -1168,14 +1185,17 @@ export class TextInput {
     this.rowFrom = lines.rowFrom
     this.rowTo = lines.rowTo
     this.rows = lines.rows
-    const { face } = label
-    this.lineHeight = face === null ? toF64(fontPx) : lineHeightOf(face.font, toF64(fontPx))
+  }
+
+  /** How high a line is. @internal */
+  lineHigh(): f64 {
+    const { face, fontPx } = this.label
+    return face === null ? toF64(fontPx) : lineHeightOf(face.font, toF64(fontPx))
   }
 
   /** The byte of the text that is nearest to the pointer. @internal */
   under(x: f64, y: f64): i32 {
-    this.find(0, 0, 0)
-    const high = this.lineHeight
+    const high = this.lineHigh()
     const row = high > 0 ? px((y - this.label.y()) / high) : NONE
     this.find(-1, this.isMulti ? row : 0, x - this.label.x())
     return this.toValue(this.atByte)
@@ -1191,14 +1211,23 @@ export class TextInput {
     this.high = view.h()
     this.sized = label.fontPx
     body.paddingRight(thick)
-    const isComposed = this.composeTo > this.composeFrom
+    const isComposed = this.composedSize() > 0
     const low = isComposed ? this.composeFrom : this.toShown(this.low())
     const top = isComposed ? this.composeTo : this.toShown(this.top())
     this.find(low, 0, 0)
-    const line = this.lineHeight
+    const line = this.lineHigh()
     const { atX: fromX, atRow: fromRow } = this
-    this.find(top, 0, 0)
+    // Each search goes through the whole text, and mostly nothing is selected.
+    if (top !== low) {
+      this.find(top, 0, 0)
+    }
     const { atX: toX, atRow: toRow } = this
+    const at = this.shownCursor()
+    // The cursor is at one end of what is selected, but not always of what is being composed.
+    if (at !== top) {
+      this.find(at, 0, 0)
+    }
+    const { atX: cursorX, atRow: cursorRow } = this
     const across = this.room - toF64(thick)
     const isOn = this.isFocused && low !== top
     const isLong = isOn && toRow > fromRow
@@ -1215,17 +1244,16 @@ export class TextInput {
     if (this.isMulti) {
       body.minHeight(px(Math.ceil(size)))
     }
-    this.find(this.shownCursor(), 0, 0)
-    const down = toF64(this.atRow) * line
+    const down = toF64(cursorRow) * line
     caret
       .width(thick)
       .height(tall)
       .opacity(this.isFocused ? 1 : 0)
-      .shift(this.atX, down)
+      .shift(cursorX, down)
     this.end = Math.max(0, size - (this.isMulti ? this.high : this.room))
     if (this.isMulti ? this.high > 0 : this.room > 0) {
       const now = this.near(this.scroll.peek())
-      this.scroll.set(this.isRevealing ? this.reach(now, this.isMulti ? down : this.atX, line, thick) : now)
+      this.scroll.set(this.isRevealing ? this.reach(now, this.isMulti ? down : cursorX, line, thick) : now)
       this.isRevealing = false
     }
     this.slide()
@@ -1349,8 +1377,7 @@ export class TextInput {
     switch (code) {
       // a
       case 97:
-        this.moveTo(0, false)
-        this.moveTo(this.value.ref.peek().length, true)
+        this.select(0, this.value.ref.peek().length)
         return true
       // c
       case 99:
@@ -1435,8 +1462,8 @@ export class TextInput {
   }
 
   private page(): i32 {
-    this.find(0, 0, 0)
-    return this.lineHeight > 0 ? most(1, px((this.high * PAGE) / this.lineHeight)) : ONE
+    const line = this.lineHigh()
+    return line > 0 ? most(1, px((this.high * PAGE) / line)) : ONE
   }
 
   // Up from the first line goes to the start of the text, and down from the last to its end.
@@ -1536,7 +1563,7 @@ const follow = (t: TextInput): void => {
   const anchor = t.anchor.get()
   t.sync()
   t.put(cutOf(text, anchor), cutOf(text, cursor))
-  if (t.draw()) {
+  if (t.isStale() && t.draw()) {
     t.label.showBytes(t.shown.text)
   }
   t.isRevealing = t.isFocused
@@ -1699,7 +1726,6 @@ class Desk {
   /** What came from outside, and what it is once cleaned. */
   readonly raw: TextBuf = new TextBuf()
   readonly clean: TextBuf = new TextBuf()
-  readonly spare: TextBuf = new TextBuf()
   /** The part of what the field shows that the host's box has. */
   from: i32 = 0
   /** Whether the host has to start again, as after a composition it must forget. */
@@ -1785,7 +1811,7 @@ class Desk {
     }
     const { text } = field.shown
     const cursor = field.shownCursor()
-    const anchor = field.composeTo > field.composeFrom ? cursor : field.toShown(field.anchor.peek())
+    const anchor = field.composedSize() > 0 ? cursor : field.toShown(field.anchor.peek())
     const isLong = most(less(cursor, anchor), less(anchor, cursor)) > BOX_FILL
     const edge = field.isComposing ? NONE : BOX_EDGE
     const isHeld = this.holds(text, cursor, edge) && (isLong || this.holds(text, anchor, 0))

@@ -167,7 +167,7 @@ const lines = (t: Suite): void => {
   const ended = w.field('a\n', 200, 200).multiline()
   w.draw()
   w.draw()
-  t.ok('an empty last line has room in the field', ended.node.h() >= 2 * ended.lineHeight)
+  t.ok('an empty last line has room in the field', ended.node.h() >= 2 * ended.lineHigh())
   t.eqF64('so there is nothing to scroll', ended.end, 0)
   w.focus(f)
   f.select(9, 9)
