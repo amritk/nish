@@ -87,6 +87,7 @@ import {
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
 } from "./suite/link.js"
+import { androidSections } from "./suite/android.js"
 import { linkGroupsSections } from "./suite/link-groups.js"
 import {
   termSections,
@@ -258,6 +259,7 @@ stdPropertySections()
 caseMappingSections()
 sqliteObjectsSections()
 await crossLinkSections()
+await androidSections()
 await fileServerSections()
 breakWebSections()
 gfxDemosSections()

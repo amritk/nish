@@ -4509,8 +4509,9 @@ import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import dottedName from "../codegen/util" -> function @dottedName
 import isTemporalStaticCall from "../codegen/util" -> function @isTemporalStaticCall
 import receiverIsValue from "../codegen/util" -> function @receiverIsValue
-import WINDOWS_TRIPLE from "../codegen/target" -> const WINDOWS_TRIPLE
+import isAndroidTriple from "../codegen/target" -> function @isAndroidTriple
 import resolveTarget from "../codegen/target" -> function @resolveTarget
+import WINDOWS_TRIPLE from "../codegen/target" -> const WINDOWS_TRIPLE
 import Options from "./options" -> struct Options
 import layoutInlineArrays from "../analysis/inline-arrays" -> function @layoutInlineArrays
 import proveCallSiteRanges from "../analysis/ranges" -> function @proveCallSiteRanges
@@ -4537,8 +4538,9 @@ import freestandingWasmRefusal from "../capabilities/capabilities" -> function @
 import hostlessOnFreestandingWasm from "../capabilities/capabilities" -> function @hostlessOnFreestandingWasm
 import everyCapabilityName from "../capabilities/capabilities" -> function @everyCapabilityName
 import optInCapabilities from "../capabilities/capabilities" -> function @optInCapabilities
-import windowsRefusal from "../capabilities/capabilities" -> function @windowsRefusal
-import windowsRefusedModule from "../capabilities/capabilities" -> function @windowsRefusedModule
+import targetRefusal from "../capabilities/capabilities" -> function @targetRefusal
+import targetRefusesBuiltins from "../capabilities/capabilities" -> function @targetRefusesBuiltins
+import targetRefusedModule from "../capabilities/capabilities" -> function @targetRefusedModule
 import DependencyReach from "../capabilities/report" -> struct DependencyReach
 import dependencyMasks from "../capabilities/report" -> function @dependencyMasks
 import dependencyPackages from "../capabilities/report" -> function @dependencyPackages
@@ -4880,8 +4882,8 @@ struct Compilation (class) size=344 align=8 exported
   method refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
   method hostEntries -> @Compilation.hostEntries
   method refuseTargetlessModules -> @Compilation.refuseTargetlessModules
-  method refuseWindowsBuiltins -> @Compilation.refuseWindowsBuiltins
-  method reportWindows -> @Compilation.reportWindows
+  method refuseTargetBuiltins -> @Compilation.refuseTargetBuiltins
+  method reportTargetless -> @Compilation.reportTargetless
   method reportHostless -> @Compilation.reportHostless
   method refuseHostTzdata -> @Compilation.refuseHostTzdata
   method reportDependencyRefusal -> @Compilation.reportDependencyRefusal
@@ -5832,8 +5834,8 @@ function Compilation.markHostDescribed(this: Compilation): void -> @Compilation.
 function Compilation.check(this: Compilation): boolean -> @Compilation.check [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: Checker.bindImports Checker.checkBodies Checker.checkCPtrParams Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.dropUnusedCase Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseWindowsBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnBareNumbers Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
-  pointer this: size=344 writesThrough=true captured=true passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.warnUnsafeImports#0 Compilation.warnBareNumbers#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.dropUnusedCase#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseWindowsBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
+  calls: Checker.bindImports Checker.checkBodies Checker.checkCPtrParams Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.dropUnusedCase Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseTargetBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnBareNumbers Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
+  pointer this: size=344 writesThrough=true captured=true passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.warnUnsafeImports#0 Compilation.warnBareNumbers#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.dropUnusedCase#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseTargetBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
   stackSites=6 stackLocals=6
   callee -27:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
   callee -24:5 Compilation.reportHostRefusals -> @Compilation.reportHostRefusals
@@ -5993,7 +5995,7 @@ function Compilation.check(this: Compilation): boolean -> @Compilation.check [ex
   callee +312:5 Compilation.refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
   callee +313:5 Compilation.refuseNarrowGrants -> @Compilation.refuseNarrowGrants
   callee +314:5 Compilation.refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
-  callee +315:5 Compilation.refuseWindowsBuiltins -> @Compilation.refuseWindowsBuiltins
+  callee +315:5 Compilation.refuseTargetBuiltins -> @Compilation.refuseTargetBuiltins
   callee +316:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
   callee +319:5 Compilation.checkCapabilityLock -> @Compilation.checkCapabilityLock
   callee +320:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
@@ -6416,7 +6418,7 @@ function Compilation.hostEntries(this: Compilation): FunctionSig[] -> @Compilati
 function Compilation.refuseTargetlessModules(this: Compilation, wasm: boolean): void -> @Compilation.refuseTargetlessModules [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: Compilation.libraryRoot DiagnosticSink.report StringMap.get freestandingWasmRefusal isBuiltinSpecifier isStdModule nish_panic_index nish_str_concat windowsRefusedModule
+  calls: Compilation.libraryRoot DiagnosticSink.report StringMap.get freestandingWasmRefusal isBuiltinSpecifier isStdModule nish_panic_index nish_str_concat targetRefusedModule
   pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
@@ -6428,55 +6430,58 @@ function Compilation.refuseTargetlessModules(this: Compilation, wasm: boolean): 
   callee +5:61 StringMap.get -> @StringMap.get
   local +6:15 name: string (const)
   local +7:15 what: string (const)
-  callee +7:29 freestandingWasmRefusal -> @freestandingWasmRefusal
-  callee +7:79 windowsRefusedModule -> @windowsRefusedModule
-  callee +9:11 DiagnosticSink.report -> @DiagnosticSink.report
-function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilation.refuseWindowsBuiltins [exported method]
+  callee +8:13 freestandingWasmRefusal -> @freestandingWasmRefusal
+  callee +9:13 targetRefusedModule -> @targetRefusedModule
+  callee +11:11 DiagnosticSink.report -> @DiagnosticSink.report
+function Compilation.refuseTargetBuiltins(this: Compilation): void -> @Compilation.refuseTargetBuiltins [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseTargetlessModules
-  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportWindows FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex nish_array_grow nish_panic_index nish_str_eq windowsBuiltinName windowsCallSites windowsRefusal
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.refuseTargetlessModules#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
+  calls: Compilation.analyze Compilation.hostEntries Compilation.refuseTargetlessModules Compilation.reportTargetless FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isAndroidTriple nish_array_grow nish_panic_index nish_str_eq targetBuiltinName targetCallSites targetRefusal targetRefusesBuiltins
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.refuseTargetlessModules#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportTargetless#0
   stackSites=6 stackLocals=6
-  callee +0:5 Compilation.refuseTargetlessModules -> @Compilation.refuseTargetlessModules
-  local +1:11 facts: FactsTable (const)
-  callee +1:19 Compilation.analyze -> @Compilation.analyze
-  local +2:11 index: FunctionIndex (const)
-  callee +2:19 functionIndex -> @functionIndex
-  local +5:11 order: i32[] (const)
-  local +6:11 via: i32[] (const)
-  local +7:11 viaSite: Node[] (const)
-  local +8:11 seen: StringMap (const)
-  callee +8:18 new StringMap -> @StringMap.constructor
-  local +9:16 sig: FunctionSig (const)
-  callee +9:23 Compilation.hostEntries -> @Compilation.hostEntries
-  local +10:13 i: i32 (const)
-  callee +10:17 StringMap.get -> @StringMap.get
-  callee +11:21 StringMap.get -> @StringMap.get
-  callee +12:9 StringMap.set -> @StringMap.set
-  local +18:9 q: i32 (let)
-  local +20:13 f: FunctionFacts | null (const)
-  callee +20:17 FactsTable.get -> @FactsTable.get
-  local +22:13 e: i32 (let)
-  local +24:17 callee: string (const)
-  local +25:17 i: i32 (const)
-  callee +25:21 StringMap.get -> @StringMap.get
-  callee +26:25 StringMap.get -> @StringMap.get
-  callee +27:13 StringMap.set -> @StringMap.set
-  local +37:11 reported: StringMap (const)
-  callee +37:22 new StringMap -> @StringMap.constructor
-  local +40:13 sig: FunctionSig (const)
-  local +41:13 unit: ModuleUnit (const)
-  local +42:13 calls: Node[] (const)
-  callee +43:7 windowsCallSites -> @windowsCallSites
-  local +44:18 call: Node (const)
-  local +45:15 name: string (const)
-  callee +45:22 windowsBuiltinName -> @windowsBuiltinName
-  local +46:15 refused: string (const)
-  callee +46:25 windowsRefusal -> @windowsRefusal
-  callee +47:35 StringMap.get -> @StringMap.get
-  callee +48:11 StringMap.set -> @StringMap.set
-  callee +49:11 Compilation.reportWindows -> @Compilation.reportWindows
-function Compilation.reportWindows(this: Compilation, index: FunctionIndex, order: i32[], via: i32[], viaSite: Node[], q: i32, call: Node, name: string, refused: string): void -> @Compilation.reportWindows [exported method]
+  local +0:11 target: string (const)
+  callee +1:40 isAndroidTriple -> @isAndroidTriple
+  callee +4:5 Compilation.refuseTargetlessModules -> @Compilation.refuseTargetlessModules
+  callee +6:10 targetRefusesBuiltins -> @targetRefusesBuiltins
+  local +9:11 facts: FactsTable (const)
+  callee +9:19 Compilation.analyze -> @Compilation.analyze
+  local +10:11 index: FunctionIndex (const)
+  callee +10:19 functionIndex -> @functionIndex
+  local +13:11 order: i32[] (const)
+  local +14:11 via: i32[] (const)
+  local +15:11 viaSite: Node[] (const)
+  local +16:11 seen: StringMap (const)
+  callee +16:18 new StringMap -> @StringMap.constructor
+  local +17:16 sig: FunctionSig (const)
+  callee +17:23 Compilation.hostEntries -> @Compilation.hostEntries
+  local +18:13 i: i32 (const)
+  callee +18:17 StringMap.get -> @StringMap.get
+  callee +19:21 StringMap.get -> @StringMap.get
+  callee +20:9 StringMap.set -> @StringMap.set
+  local +26:9 q: i32 (let)
+  local +28:13 f: FunctionFacts | null (const)
+  callee +28:17 FactsTable.get -> @FactsTable.get
+  local +30:13 e: i32 (let)
+  local +32:17 callee: string (const)
+  local +33:17 i: i32 (const)
+  callee +33:21 StringMap.get -> @StringMap.get
+  callee +34:25 StringMap.get -> @StringMap.get
+  callee +35:13 StringMap.set -> @StringMap.set
+  local +45:11 reported: StringMap (const)
+  callee +45:22 new StringMap -> @StringMap.constructor
+  local +48:13 sig: FunctionSig (const)
+  local +49:13 unit: ModuleUnit (const)
+  local +50:13 calls: Node[] (const)
+  callee +51:7 targetCallSites -> @targetCallSites
+  local +52:18 call: Node (const)
+  local +53:15 name: string (const)
+  callee +53:22 targetBuiltinName -> @targetBuiltinName
+  local +54:15 refused: string (const)
+  callee +54:25 targetRefusal -> @targetRefusal
+  callee +55:35 StringMap.get -> @StringMap.get
+  callee +56:11 StringMap.set -> @StringMap.set
+  callee +57:11 Compilation.reportTargetless -> @Compilation.reportTargetless
+function Compilation.reportTargetless(this: Compilation, index: FunctionIndex, order: i32[], via: i32[], viaSite: Node[], q: i32, call: Node, name: string, refused: string): void -> @Compilation.reportTargetless [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   escaping: call name q
@@ -8112,18 +8117,18 @@ function exportsAllOf(specifier: string, imports: ImportBinding[], decl: Node): 
 function isQuote(byte: i32): boolean -> @isQuote
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function windowsCallSites(program: CheckedProgram, node: Node, out: Node[]): void -> @windowsCallSites
+function targetCallSites(program: CheckedProgram, node: Node, out: Node[]): void -> @targetCallSites
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: node
-  calls: nish_array_grow windowsCallSites
-  pointer program: size=1168 writesThrough=false captured=false passedTo=windowsCallSites#0
+  calls: nish_array_grow targetCallSites
+  pointer program: size=1168 writesThrough=false captured=false passedTo=targetCallSites#0
   pointer node: size=40 writesThrough=true captured=true
-  pointer out: size=0 writesThrough=true captured=false passedTo=windowsCallSites#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=targetCallSites#2
   stackSites=0 stackLocals=0
   local +2:14 child: Node (const)
-  callee +3:5 windowsCallSites -> @windowsCallSites
-function windowsBuiltinName(program: CheckedProgram, call: Node): string -> @windowsBuiltinName
+  callee +3:5 targetCallSites -> @targetCallSites
+function targetBuiltinName(program: CheckedProgram, call: Node): string -> @targetBuiltinName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: builtinNameOf dottedName isTemporalStaticCall nish_panic_index receiverIsValue
   pointer program: size=1168 writesThrough=false captured=false passedTo=receiverIsValue#0 isTemporalStaticCall#0 builtinNameOf#0

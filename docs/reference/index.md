@@ -281,7 +281,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
-| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. |
+| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, Android, macOS and Windows. |
 | [`nish/host/save`](host/save.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/save.wasm32`](host/save.wasm32.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |

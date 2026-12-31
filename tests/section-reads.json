@@ -2520,6 +2520,60 @@
         "tests/speed-link.txt"
       ]
     },
+    "android": {
+      "files": [
+        "examples/gfx/clear.ts",
+        "package.json",
+        "runtime/nish.h",
+        "runtime/runtime-aes.c",
+        "runtime/runtime-async.c",
+        "runtime/runtime-bytes.c",
+        "runtime/runtime-chacha20.c",
+        "runtime/runtime-checksum.c",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-host.c",
+        "runtime/runtime-keychain.c",
+        "runtime/runtime-net.c",
+        "runtime/runtime-os.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-region.c",
+        "runtime/runtime-sandbox.c",
+        "runtime/runtime-sha256.c",
+        "runtime/runtime-shm.c",
+        "runtime/runtime-simd.c",
+        "runtime/runtime-term.c",
+        "runtime/runtime-text.c",
+        "runtime/runtime-uring.c",
+        "runtime/runtime.c",
+        "runtime/sqlite/*.c",
+        "runtime/sqlite/sqlite3.h",
+        "scripts/build.sh",
+        "scripts/fetch-android.sh",
+        "std/array.ts",
+        "std/collections.ts",
+        "std/credential.ts",
+        "std/crypto/base64url.ts",
+        "std/crypto/ct.ts",
+        "std/failure.ts",
+        "std/gpu/sys.ts",
+        "std/host/save-place.ts",
+        "std/secret.ts",
+        "std/sqlite.ts",
+        "std/text.ts",
+        "std/threads.ts",
+        "tests/link/android_programs/**",
+        "tests/runtime/range-test.c",
+        "tests/speed-link.txt",
+        "tools/gdb/ref32.py",
+        "tools/lldb/ref32.py"
+      ],
+      "lists": [
+        "runtime/sqlite"
+      ],
+      "resolves": [
+        "docs/AI.md"
+      ]
+    },
     "arenaRemoved": {
       "files": [
         "package.json",

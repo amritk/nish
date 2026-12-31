@@ -23,14 +23,15 @@ export const CHAR_SIGN_LINE: string = "// Plain char: "
 export const dataModelOf = (triple: string): string => (triple.startsWith("wasm32") ? "ILP32" : "LP64")
 
 /**
- * How a triple's C ABI reads a plain `char`: `unsigned` on aarch64 Linux, and
- * `signed` on every other target the compiler has, Apple's arm64 included.
+ * How a triple's C ABI reads a plain `char`: `unsigned` on aarch64 Linux and
+ * ARM64 Android, and `signed` on every other target the compiler has, Apple's
+ * arm64 and the x86-64 Android of the emulator included.
  *
  * @param triple a canonical target triple.
  * @returns `signed` or `unsigned`.
  */
 export const charSignOf = (triple: string): string =>
-  triple === "aarch64-unknown-linux-gnu" ? "unsigned" : "signed"
+  triple === "aarch64-unknown-linux-gnu" || triple === "aarch64-linux-android" ? "unsigned" : "signed"
 
 /** Why a build refuses a generated module (D3): the span and the message. */
 export class DataModelRefusal {

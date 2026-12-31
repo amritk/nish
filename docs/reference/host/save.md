@@ -69,7 +69,7 @@ answer `false` and `""`, and `saveState()` says why.
 
 | System | The file |
 | --- | --- |
-| Linux | `$XDG_DATA_HOME/nish/<name>/save.txt` when that is an absolute path, else `$HOME/.local/share/nish/<name>/save.txt` |
+| Linux, Android | `$XDG_DATA_HOME/nish/<name>/save.txt` when that is an absolute path, else `$HOME/.local/share/nish/<name>/save.txt` |
 | macOS | `$HOME/Library/Application Support/nish/<name>/save.txt` |
 | Windows | `%APPDATA%\nish\<name>\save.txt` |
 

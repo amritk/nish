@@ -14,9 +14,9 @@
 #
 # The decode depends on the target the program was built for, as the compiler
 # chooses it (`zeroBasedLinks` in src/codegen/target.ts): on `*-linux-gnu` a link is
-# zero-based, the address being `offset << 2`; everywhere else (macOS) it is
-# based, `nish_ref_base + (offset << 2)`. The formatter reads the target's
-# triple; `NISH_REF32_SHAPE=zero|based` in lldb's environment overrides it.
+# zero-based, the address being `offset << 2`; everywhere else (macOS, Windows,
+# Android) it is based, `nish_ref_base + (offset << 2)`. The formatter reads the
+# target's triple; `NISH_REF32_SHAPE=zero|based` in lldb's environment overrides it.
 
 import os
 
@@ -30,7 +30,10 @@ def zero_based(target):
     shape = os.environ.get("NISH_REF32_SHAPE", "auto")
     if shape != "auto":
         return shape == "zero"
-    return "linux" in (target.GetTriple() or "")
+    # lldb names no `gnu` for a Linux file that is not running yet
+    # (`x86_64--linux`), and `linux-android` for one with Android's note.
+    triple = target.GetTriple() or ""
+    return "linux" in triple and "android" not in triple
 
 
 def offset_of(valobj):
