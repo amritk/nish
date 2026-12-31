@@ -2,7 +2,7 @@
 // `--number-mode f64` a length is exact but `toI32` of it saturates at
 // 2^31 - 1, so a hasher that took its length through `toI32` would answer the
 // digest of a prefix: one answer for every message sharing it, which is a
-// collision. `sha512` walks a longer array with a `number` offset instead. The
+// collision. `sha512` walks a longer array with `for...of` instead. The
 // expected digest of 2^31 zero bytes is Python's `hashlib.sha512`.
 // docs/security/crypto-k1.md, finding K1-1.
 import { sha512 } from "nish/crypto/sha512";

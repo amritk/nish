@@ -548,8 +548,8 @@ export class Sha256 {
   /**
    * Absorbs all of `data`. An array of up to 2^31 - 1 bytes goes through
    * `update`. A longer one (possible under `--number-mode f64`, where `toI32`
-   * of its length would saturate and leave a prefix) is walked with a `number`
-   * offset instead, a block at a time through `block`, so it is absorbed
+   * of its length would saturate and leave a prefix) is walked with
+   * `for...of` instead, a byte at a time into `block`, so it is absorbed
    * whole. After `digest` it answers `false` and absorbs nothing, as
    * `update` does.
    *
