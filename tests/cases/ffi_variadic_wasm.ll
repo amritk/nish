@@ -10,7 +10,10 @@ target triple = "wasm32-unknown-unknown"
 @.str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"%zd\0A\00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"iid\00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"five\00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"%ld %zu %lu %td %zd %ld\0A\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"%lx %ld %zd %ld\0A\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"five\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"%lu %ld\0A\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i32 @printf(i8*, ...)
@@ -122,13 +125,60 @@ ovf.fail:
   unreachable
 }
 
+define internal void @literals(i1 noundef zeroext %yes) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [25 x i8] }* @.str.6 to i8*), i64 8
+  br i1 %yes, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %1 = phi i32 [ 9, %cond.true ], [ -10, %cond.false ]
+  %2 = xor i32 11, -1
+  %3 = call i32 (i8*, ...) @printf(i8* %0, i32 5, i32 6, i32 7, i32 -8, i32 %1, i32 %2)
+  %4 = getelementptr inbounds i8, i8* bitcast ({ i64, [17 x i8] }* @.str.7 to i8*), i64 8
+  %5 = call i32 (i8*, ...) @printf(i8* %4, i32 4294967295, i32 -2147483648, i32 -3, i32 1000)
+  ret void
+}
+
 define noundef i32 @nish_main() #0 {
 entry:
   %Pair.obj = alloca %struct.Pair, align 8
-  %0 = bitcast %struct.Pair* %Pair.obj to i8*
-  call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 16, i1 false)
-  %1 = call i32 @each(%struct.Pair* %Pair.obj, i8 3, i1 true, i32 4, i32 50, double 0x3FE0000000000000, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*))
-  ret i32 %1
+  %0 = call i1 @tagged$bool(i1 true)
+  call void @literals(i1 %0)
+  %1 = bitcast %struct.Pair* %Pair.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %1, i8 0, i64 16, i1 false)
+  %2 = call i32 @each(%struct.Pair* %Pair.obj, i8 3, i1 true, i32 4, i32 50, double 0x3FE0000000000000, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
+  %3 = call i32 @tagged$i32(i32 0)
+  %4 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %2, i32 %3)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %5
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define internal noundef zeroext i1 @tagged$bool(i1 noundef zeroext %value) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [9 x i8] }* @.str.9 to i8*), i64 8
+  %1 = call i32 (i8*, ...) @printf(i8* %0, i32 12, i32 -13)
+  ret i1 %value
+}
+
+define internal noundef i32 @tagged$i32(i32 noundef %value) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [9 x i8] }* @.str.9 to i8*), i64 8
+  %1 = call i32 (i8*, ...) @printf(i8* %0, i32 12, i32 -13)
+  ret i32 %value
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

@@ -11,11 +11,12 @@
 @.str.10 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"text\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"%d %s\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"in parentheses\00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"read \00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"filled \00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x=91\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x=%d\00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"%0*d|%0#10x|%0-5d|%0+d|%0 d|%-0*d|%00005d|%0*.*f\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"read \00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"filled \00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x=91\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"x=%d\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 
 declare i32 @show(i8*, ...)
 declare i32 @logged(i32, i8*, ...)
@@ -108,6 +109,8 @@ entry:
   %9 = getelementptr inbounds i8, i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*), i64 8
   %10 = getelementptr inbounds i8, i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i64 8
   %11 = call i32 (i32, i8*, ...) @logged(i32 8, i8* %9, i32 1, i8* %10)
+  %12 = getelementptr inbounds i8, i8* bitcast ({ i64, [49 x i8] }* @.str.13 to i8*), i64 8
+  %13 = call i32 (i32, i8*, ...) @logged(i32 9, i8* %12, i32 5, i32 42, i32 255, i32 3, i32 4, i32 5, i32 4, i32 6, i32 7, i32 8, i32 2, double %x)
   ret void
 }
 
@@ -116,17 +119,17 @@ entry:
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @literals(i1 true, double 0x3FE0000000000000)
   %1 = call i8* @nish_str_from_i32(i32 %0)
-  %2 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.13 to i8*), i8* %1)
+  %2 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.14 to i8*), i8* %1)
   call void @nish_print(i8* %2)
   call void @narrow(i32 40, i8 250, i16 65000, i1 true)
   call void @letters(i32 3000000000, double 0x3FE0000000000000)
-  %3 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.15 to i8*), i64 8
-  %4 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.16 to i8*), i64 8
+  %3 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.16 to i8*), i64 8
+  %4 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*), i64 8
   %5 = call i8* @cell()
   %6 = call i32 (i8*, i8*, ...) @filled(i8* %3, i8* %4, i8* %5)
   %7 = call i8* @nish_str_from_i32(i32 %6)
-  %8 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.14 to i8*), i8* %7)
-  %9 = call i8* @nish_str_concat(i8* %8, i8* bitcast ({ i64, [2 x i8] }* @.str.17 to i8*))
+  %8 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.15 to i8*), i8* %7)
+  %9 = call i8* @nish_str_concat(i8* %8, i8* bitcast ({ i64, [2 x i8] }* @.str.18 to i8*))
   %10 = call i32 @cell_value()
   %11 = call i8* @nish_str_from_i32(i32 %10)
   %12 = call i8* @nish_str_concat(i8* %9, i8* %11)
