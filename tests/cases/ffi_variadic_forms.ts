@@ -30,6 +30,8 @@ const letters = (n: u32, x: f64): void => {
   logged(6, "%F|%e|%E|%g|%G|%a|%A", x, x, x, x, x, x, x)
   logged(7, "%s %f %c %%", "text", 2, 65)
   logged(8, ("%d %s"), 1, "in parentheses")
+  // The flag `0` comes before another flag, a `*` and a width alike.
+  logged(9, "%0*d|%0#10x|%0-5d|%0+d|%0 d|%-0*d|%00005d|%0*.*f", 5, 42, 255, 3, 4, 5, 4, 6, 7, 8, 2, x)
 }
 
 export const run = (): i32 => {

@@ -17,4 +17,19 @@ const each = (pair: Pair, narrow: u8, flag: boolean, wide: i32, part: integer<0,
   return show("none") + show("iid", narrow, flag, x) + take(pair, wide) + toI32(made.a)
 }
 
-export const main = (): i32 => each(new Pair(), 3, true, 4, 50, 0.5, "five")
+// A literal takes the width the target reads, in each form one is written.
+const literals = (yes: boolean): void => {
+  printf("%ld %zu %lu %td %zd %ld\n", 5, 6, (7), -8, yes ? 9 : (-10), ~11)
+  printf("%lx %ld %zd %ld\n", 4294967295, -2147483648, -(3), 1e3)
+}
+
+// Every instance of a generic has types of its own.
+const tagged = <T>(value: T): T => {
+  printf("%lu %ld\n", 12, -13)
+  return value
+}
+
+export const main = (): i32 => {
+  literals(tagged(true))
+  return each(new Pair(), 3, true, 4, 50, 0.5, "five") + tagged(0)
+}

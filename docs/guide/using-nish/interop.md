@@ -2476,7 +2476,8 @@ declare function printf(format: string, ...args: CVarArg[]): i32;
 export const show = (n: i64): i32 => printf("%d\n", n); // error: `%d` reads an `i32`; write `%lld`
 ```
 
-It knows the `printf` and `scanf` families of the C library. For a function of
+It knows the `printf` and `scanf` families of the C library, but not the wide
+ones such as `wprintf`, whose calls it does not check. For a function of
 your own that takes a format, write `CFormat<"printf">` in place of `string`,
 which is what [`nish c-import`](c-import.md) does for one the header marks.
 `scanf` writes through its arguments, so each has to be a `CPtr`; how many you
@@ -2485,12 +2486,15 @@ such as `fcntl`, takes any argument of the types above, and nothing checks that
 it is the one C reads. `execl`, `execlp` and `execle` end their arguments with a
 `NULL`, which you cannot pass here, so do not call them.
 
-Declaring one of the C library's variadic functions without the `...` is an
-error, `declare function open(path: string, flags: i32): i32` included. Such a
-call works on some processors and passes garbage on others, Apple's arm64 among
-them. For a library of your own, let `nish c-import` write the declaration: a
-fixed one written by hand is refused only when another module of the program
-declares the function variadic. The rules are in
+Declaring one of the C library's variadic functions the compiler lists without
+the `...` is an error, `declare function open(path: string, flags: i32): i32`
+included. `ptrace` and `shm_open` are not on that list, because each is variadic
+on one system and fixed on another: declare them as your target's header does.
+
+A fixed declaration of a variadic function works on some processors and passes
+garbage on others, Apple's arm64 among them. For a library of your own, let
+`nish c-import` write the declaration: a fixed one written by hand is refused
+only when another module of the program declares the function variadic. The rules are in
 [A variadic C function](../../reference/language/declarations.md#a-variadic-c-function).
 
 ### C variables: `declare const` and `declare let`

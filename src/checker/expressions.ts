@@ -1192,7 +1192,7 @@ const checkRangedLiteral = (ctx: CheckContext, expr: Node, want: i32, negated: b
 }
 
 /** `-2147483648` parses as minus applied to 2147483648; that exact form is allowed. */
-const fitsInI32 = (text: string, negated: boolean): boolean => {
+export const fitsInI32 = (text: string, negated: boolean): boolean => {
   const limit: f64 = negated ? 2147483648.0 : 2147483647.0
   return numericLiteralValue(text) <= limit
 }

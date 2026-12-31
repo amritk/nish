@@ -27,6 +27,7 @@ import { StringMap } from "../support/map"
 import { isDigit } from "../syntax/lexer"
 import { FLAG_FOREIGN, FLAG_REST, Node, NodeKind } from "../syntax/nodes"
 import { C_FORMAT, C_VAR_ARG, declaresType, variadicMarkerPlaceMessage } from "./annotations"
+import { numericLiteralValue } from "./constants"
 import { CheckContext } from "./context"
 import { parameterFormHereMessage } from "./declarations"
 import { FormatUse, FunctionSig } from "./program"
@@ -45,7 +46,7 @@ import {
   T_U64,
   T_U8,
 } from "./types"
-import { checkExpression } from "./expressions"
+import { checkExpression, fitsInI32 } from "./expressions"
 import { Scope } from "./symbols"
 import { BuildMode } from "./visibility"
 
@@ -303,7 +304,7 @@ const checkVariadicArgument = (
         conversionMismatchMessage(position, sig.name, conversion, name, readsWhat(ctx, conversion, type))
       )
     } else if (isTargetWidth(lengthModifier(conversion))) {
-      ctx.program.formatUses.push(new FormatUse(arg, position, type, conversion, sig.name))
+      ctx.program.formatUses.push(new FormatUse(arg, position, type, conversion, sig.name, ctx.program.nodeTypes))
     }
     return
   }
@@ -413,8 +414,9 @@ const isTargetWidth = (length: string): boolean => length === "l" || length === 
 const formatByte = (text: string, index: i32): i32 =>
   index >= 0 && index < text.length ? text.charCodeAt(index) : -1
 
-/** Whether `code` is one of the flags `-+ #'`; the flag `0` reads as a digit of the width. */
-const isFlag = (code: i32): boolean => code === 45 || code === 43 || code === 32 || code === 35 || code === 39
+/** Whether `code` is one of the flags `-+ #'0`. A width starts after them, so it never starts with a `0`. */
+const isFlag = (code: i32): boolean =>
+  code === 45 || code === 43 || code === 32 || code === 35 || code === 39 || code === 48
 
 const PERCENT: i32 = 37
 const STAR: i32 = 42
@@ -580,11 +582,57 @@ export const refuseVariadics = (contexts: CheckContext[], mode: BuildMode): void
   }
 }
 
-/** Refuses the argument `use` when its conversion reads another width under `cAbi`. */
+/**
+ * Whether `expr` is written as a literal, or a choice of two, whose every value
+ * fits `narrow`, an `i32` or a `u32`. `negated` is for the literal a minus is on.
+ */
+const literalFits = (expr: Node, narrow: i32, negated: boolean): boolean => {
+  const parts = expr.children
+  if (expr.kind === NodeKind.Number) {
+    return narrow === T_U32
+      ? numericLiteralValue(expr.text) <= Math.pow(2.0, 32.0) - 1.0
+      : fitsInI32(expr.text, negated)
+  }
+  if (expr.kind === NodeKind.Conditional) {
+    return literalFits(parts[1], narrow, false) && literalFits(parts[2], narrow, false)
+  }
+  if (expr.kind === NodeKind.Unary && expr.text === "-") {
+    // On a number alone: a second minus would take -2147483648 past an `i32`.
+    let number = parts[0]
+    while (number.kind === NodeKind.Paren) {
+      number = number.children[0]
+    }
+    return number.kind === NodeKind.Number && literalFits(number, narrow, number === parts[0])
+  }
+  const through = expr.kind === NodeKind.Paren || (expr.kind === NodeKind.Unary && expr.text === "~")
+  return through && literalFits(parts[0], narrow, false)
+}
+
+/** Gives the literal `expr`, one `literalFits` accepts, the type `narrow`. */
+const narrowLiteral = (expr: Node, narrow: i32, nodeTypes: i32[]): void => {
+  if (expr.id >= 0 && expr.id < nodeTypes.length) {
+    nodeTypes[expr.id] = narrow
+  }
+  // A conditional's first child is its condition, which has a type of its own.
+  for (let i = expr.kind === NodeKind.Conditional ? 1 : 0; i < expr.children.length; i++) {
+    narrowLiteral(expr.children[i], narrow, nodeTypes)
+  }
+}
+
+/**
+ * Refuses the argument `use` when its conversion reads another width under
+ * `cAbi`. A literal was checked as 64 bits before the target was known, so one
+ * that fits the narrower type takes it instead.
+ */
 const refuseWidth = (ctx: CheckContext, use: FormatUse, cAbi: i32): void => {
   const wide = use.type === T_I64 || use.type === T_U64
   const bits = lengthModifierBits(lengthModifier(use.conversion), cAbi)
   if (wide !== (bits === 64)) {
+    const narrow = use.type === T_U64 ? T_U32 : T_I32
+    if (wide && literalFits(use.arg, narrow, false)) {
+      narrowLiteral(use.arg, narrow, use.nodeTypes)
+      return
+    }
     ctx.errored = false
     ctx.error(use.arg, widthMessage(use, bits, ctx.table.typeName(use.type)))
   }

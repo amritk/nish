@@ -10019,9 +10019,13 @@ export const report = (name: string, done: i32, share: f64): void => {
   `u16` widens to an `i32`, as C's default argument promotions do. A `string`
   is lent NUL-terminated, checked for an inner NUL as a fixed one is. An
   `f32` is refused, so that the conversion C would make is written, `toF64(x)`
-  (NL2992); anything else, `null` and a nullable pointer included, is refused
-  by its type (NL2991, `tests/link/ffi_variadic_type`). An integer literal is
-  an `i32` in both number modes, unless its conversion reads another type.
+  (NL2992); anything else, a nullable pointer included, is refused by its type
+  (NL2991, `tests/link/ffi_variadic_type`). A literal `null` is refused too:
+  NL2024 where the conversion reads a `string` or a `CPtr`, and NL2145 where
+  nothing gives it a type. An integer literal is
+  an `i32` in both number modes, unless its conversion reads another type: under
+  `%ld`, `%zu` or `%td` one that fits the target's width takes it, so
+  `printf("%zu", 6)` compiles for every target.
 - **At least one fixed parameter comes first** (NL2989), no fixed parameter has
   a default, and a call gives each of them. `CVarArg` is the element type of
   that rest parameter and nothing else (NL2987, `tests/link/ffi_variadic_place`):
@@ -10045,7 +10049,8 @@ export const report = (name: string, done: i32, share: f64): void => {
 **A `printf` format is read at compile time.** Where C's header says
 `__attribute__((format(printf, m, n)))` the `m`th parameter is declared
 `CFormat<"printf">` instead of `string`, which `c-import` writes; the C
-library's own `printf` and `scanf` families need no mark. The mark is on one
+library's own `printf` and `scanf` families need no mark, and its wide ones
+(`wprintf`, `wscanf` and their siblings) are not checked at all. The mark is on one
 parameter of a variadic `declare function` (NL2988, NL2990). The format is
 then a string literal, or a template with no `${}` (NL2997), and each argument
 is what its conversion reads (NL2994):
@@ -10078,10 +10083,11 @@ is what its conversion reads (NL2994):
 
 #### What a declaration cannot say
 
-Each of these is refused, and each refusal is pinned by a case:
+Each of these but the first is refused, and each refusal is pinned by a case:
 
-- **A `va_list`.** No type names one, so `vprintf` is not declared; its
-  [variadic](#a-variadic-c-function) sibling is.
+- **A `va_list`.** No type names one, so there is no value to pass `vprintf`;
+  call its [variadic](#a-variadic-c-function) sibling. A declaration that
+  writes a `CPtr` in its place compiles, and the call is wrong.
 - **`syscall`, by name**: `` `declare function syscall` is refused ``
   (`reject_ffi_syscall`). It bypasses libc; declare the libc
   function that wraps the system call.

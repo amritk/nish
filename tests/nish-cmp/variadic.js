@@ -35,31 +35,4 @@ const variadics = [
   "tests/link/std_postgres_batch_sizing/main.ts",
 ]
 
-// The modules new in this change export functions that take a string, so their
-// sidecars move where their siblings' do.
-const sidecars = ["src/checker/variadic", "src/tools/c-import/format"].flatMap((module) =>
-  ["d.ts", "mjs"].map((sidecar) => ({
-    program: `${module}.ts`,
-    file: `${module.slice(module.lastIndexOf("/") + 1)}.${sidecar}`,
-    changelog: "page passes a string to a wasm export",
-    why: "an export that takes a string is declared in the `.d.ts` and wrapped in the `.mjs`, where the reference lists it as a comment",
-  }))
-)
-
-export const declared = [
-  ...variadics.map((program) => ({ program, file: "exit", changelog, why })),
-  ...sidecars,
-  // `src/checker/variadic.ts` also imports these two modules, which moved earlier.
-  {
-    program: "src/checker/variadic.ts",
-    file: "parallel.ll",
-    changelog: "Keep an array grown through a helper's answer",
-    why: "`isFreshValue` pushes to an array it may have been handed, so it opens no arena scope, and the numbering after its mark moves",
-  },
-  {
-    program: "src/checker/variadic.ts",
-    file: "json-format.ll",
-    changelog: "refuse a host name whose last label is all digits in std/json-format",
-    why: "`isHostname` in `nish/json-format` reads back over the digits at the end of the name and refuses a last label that is only digits",
-  },
-]
+export const declared = variadics.map((program) => ({ program, file: "exit", changelog, why }))

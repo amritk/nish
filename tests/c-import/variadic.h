@@ -32,6 +32,9 @@ int va_gnu(const char *format, ...) __attribute__((format(gnu_printf, 1, 2)));
 int va_late(const char *format, ...);
 int va_late(const char *format, ...) PRINTF_LIKE(1, 2);
 
+/* The message comes before the format and has more than one line, one of them like a line of clang's dump. */
+int va_old(const char *format, ...) __attribute__((deprecated("Old.\n  Removed soon.\n| Use va_log"), format(printf, 1, 2)));
+
 /* A kind nish does not know, one with no arguments to check, and a format that is not a string. */
 size_t va_date(char *out, size_t n, const char *format, const struct tm *at) __attribute__((format(strftime, 3, 0)));
 int va_unchecked(const char *format, ...) PRINTF_LIKE(1, 0);
@@ -77,7 +80,7 @@ long syscall(long number, ...);
 
 /* An owner or a freer that is variadic is no handle's constructor or method. */
 struct va_buf { int n; };
-void va_buf_free(struct va_buf *b) __attribute__((ownership_takes(va_buf, 1)));
+void va_buf_free(struct va_buf *b) __attribute__((deprecated("Old.\n  Removed soon."), ownership_takes(va_buf, 1)));
 struct va_buf *va_buf_new(int n) __attribute__((ownership_returns(va_buf)));
 struct va_buf *va_buf_format(const char *format, ...) __attribute__((ownership_returns(va_buf))) PRINTF_LIKE(1, 2);
 int va_buf_add(struct va_buf *b, const char *format, ...) PRINTF_LIKE(2, 3);
