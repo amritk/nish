@@ -239,9 +239,10 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
 
 /**
  * WP32: the `MapCall` role of an instantiation of `template`: `hashKey`,
- * `sameKey` and `storedKey` in `std/collections.ts`, and `reserve` and
- * `getOrInsert` in `std/map.ts`, are lowered in place by the emitter
- * (`src/features/collections/emit.ts`), and every other template is what it says.
+ * `sameKey` and `storedKey` in `std/collections.ts`, `reserve` and
+ * `getOrInsert` in `std/map.ts`, and the `hashKey` of `std/json-typed.ts`, are
+ * lowered in place by the emitter (`src/features/collections/emit.ts`), and
+ * every other template is what it says.
  */
 const mapIntrinsicRole = (template: TemplateInfo): MapCall => {
   if (template.owner === null && template.home.program.isMapExtras()) {
@@ -250,6 +251,10 @@ const mapIntrinsicRole = (template: TemplateInfo): MapCall => {
       return MapCall.Reserve
     }
     return template.sourceName === "getOrInsert" ? MapCall.GetOrInsert : MapCall.None
+  }
+  if (template.owner === null && template.home.program.isJsonTyped()) {
+    // The table decoder asks for the string hash by the same name, to derive a table's own map key.
+    return template.sourceName === "hashKey" ? MapCall.HashKey : MapCall.None
   }
   if (template.owner !== null || !template.home.program.isCollections()) {
     return MapCall.None

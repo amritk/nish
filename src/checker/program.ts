@@ -568,7 +568,7 @@ export const PAR_FROM: i32 = 7
 export enum MapCall {
   /** An ordinary instantiation. */
   None = 0,
-  /** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
+  /** `hashKey<K>` from `std/collections.ts` and `std/json-typed.ts`: every call is the key's hash, lowered in place. */
   HashKey = 1,
   /** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
   SameKey = 2,

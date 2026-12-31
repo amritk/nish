@@ -429,6 +429,8 @@
  *                                     string, or no variant's         the object's `{`
  *     JSON_DECODE_CONSTRAINT    -27   a value one of its field's      the value: an array's
  *                                     `constraints` refuses           `[`, a map's `{`
+ *     JSON_DECODE_TABLE_LIMIT   -28   a table past its `maxWords`,    the decoder's own
+ *                                     or a string of 512 MiB in it
  *     JSON_TOK_ERR_*        -1 to -13 text that is not JSON, or past  the tokenizer's
  *                                     a JsonLimits limit
  *
@@ -477,6 +479,16 @@
  * presence field is left out. The keys come back in the order they were
  * written when the object is decoded from text whose keys are in that order.
  *
+ * **A table instead of objects.** `jsonDecodeTable(d, out)` reads what
+ * `jsonDecode` reads, through the same readers and with the same answer, and
+ * writes it to a `JsonTable<T>`: `i32` words in which a record is a row, a
+ * field is a slot at a place fixed by the class, and a string is where its
+ * text lies in the input. Nothing is made per object or per string, and the
+ * JavaScript views of docs/json-views.md read the words in place. A `coerce`
+ * class is read with `jsonDecodeTableCoerce(c, out)`, and its repairs are in
+ * the table. A field with `constraints` that read its string or its items
+ * still makes that one value, to check it.
+ *
  * **Under Node** the types are erased, so there is no layout to generate the
  * code from: `jsonDecode` and `jsonEncode` end the program with a panic
  * naming this, rather than guessing a type from whatever value a field holds
@@ -511,6 +523,7 @@ import {
   JsonTokenizer,
 } from "nish/json-tokenizer"
 import { jsonNumberCanonical } from "nish/json-number"
+import { bitmask, ge, loadU8x16, splatU8x16 } from "nish:simd"
 
 /** Nothing has failed. */
 export const JSON_DECODE_OK: i32 = 0
@@ -558,6 +571,12 @@ export const JSON_DECODE_TAG: i32 = -26
  * byte, an array's `[` or a map's `{`.
  */
 export const JSON_DECODE_CONSTRAINT: i32 = -27
+/**
+ * A table that does not fit its `maxWords`, or a string, key or raw text of
+ * 512 MiB or more in it: only `jsonDecodeTable` and `jsonDecodeTableCoerce`
+ * answer it, whatever else the input holds.
+ */
+export const JSON_DECODE_TABLE_LIMIT: i32 = -28
 /** `failedKeyword` for `minimum`. */
 export const JSON_KEYWORD_MINIMUM: i32 = 1
 /** `failedKeyword` for `maximum`. */
@@ -627,7 +646,7 @@ export const JSON_REPAIR_LOG_CAP: i32 = 65536
 
 /** What a program running under Node is told, where the compiler would have written the code. */
 const JSON_TYPED_ERASED: string =
-  "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
+  "nish/json-typed: jsonDecode, jsonDecodeUnion, jsonDecodeTable and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
 
 /**
  * `n` zeroed bytes, `n` at least `0`. A length that fits a `u16`, a number's
@@ -1478,8 +1497,7 @@ export class JsonDecoder {
     if (n < 0) {
       return ""
     }
-    const start: i32 = tok.tokStart
-    const end: i32 = tok.tokEnd
+    const { tokStart: start, tokEnd: end } = tok
     const src: u8[] = tok.src
     // In `i64`, where the width between the quotes cannot wrap. A string
     // token starts at a byte of the input and spans `n + 2` bytes, so the
@@ -2465,6 +2483,89 @@ export class JsonDecoder {
     }
     const fresh: string[] = []
     return this.stringArray(fresh)
+  }
+
+  // Readers of the table decoder: where a value's text lies, not a copy of it.
+
+  /**
+   * The next value's string as a place in the input, into `w.spanAt` and
+   * `w.spanWord`: what `string` reads, with nothing copied.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  stringSpan(w: JsonTableWriter): void {
+    const k: i32 = this.take()
+    if (k === JSON_TOK_STRING) {
+      this.textSpan(w)
+    } else if (k >= 0) {
+      this.wrongType()
+    }
+  }
+
+  /**
+   * The current key or string as a place in the input: the bytes between its
+   * quotes, marked when they hold an escape.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  textSpan(w: JsonTableWriter): void {
+    const tok: JsonTokenizer = this.tok
+    const start: i32 = tok.tokStart
+    const end: i32 = tok.tokEnd
+    if (start >= 0 && end > 0 && start < end) {
+      const from: i32 = start + 1
+      const to: i32 = end - 1
+      // Every escape decodes to fewer bytes than it is written with, so a
+      // string whose decoded length is its raw length has none.
+      w.span(from, to, toI64(tok.stringLength()) !== toI64(to) - toI64(from))
+    }
+  }
+
+  /**
+   * The next value's text, whatever it is, as a place in the input: what
+   * `raw` reads, with nothing copied.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  rawSpan(w: JsonTableWriter): void {
+    if (this.take() < 0) {
+      return
+    }
+    const tok: JsonTokenizer = this.tok
+    const start: i32 = tok.tokStart
+    const last: i32 = tok.skipValue()
+    if (last < 0) {
+      this.fail(last, tok.errorAt)
+      return
+    }
+    w.span(start, tok.tokEnd, false)
+  }
+
+  /**
+   * The next value's number text as a place in the input: what `number`
+   * reads, with nothing copied.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  numberSpan(w: JsonTableWriter): void {
+    const k: i32 = this.take()
+    if (k === JSON_TOK_NUMBER) {
+      w.span(this.tok.tokStart, this.tok.tokEnd, false)
+    } else if (k >= 0) {
+      this.wrongType()
+    }
   }
 }
 
@@ -3641,6 +3742,1342 @@ export class JsonCoerceDecoder {
     const fresh: string[] = []
     return this.stringArray(fresh)
   }
+
+  /**
+   * The next value's string as a place in the input: what `string` reads,
+   * with nothing copied. A number or a boolean is its token's own text.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTableCoerce`, src/features/json/table.ts.
+   */
+  stringSpan(w: JsonTableWriter): void {
+    const d: JsonDecoder = this.d
+    const k: i32 = d.take()
+    if (k === JSON_TOK_STRING) {
+      d.textSpan(w)
+    } else if (k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE) {
+      this.repair(JSON_DECODE_TYPE, d.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
+      w.span(d.tok.tokStart, d.tok.tokEnd, false)
+    } else if (k >= 0) {
+      d.wrongType()
+    }
+  }
+
+  /**
+   * The next value's number text as a place in the input: what `number`
+   * reads, with nothing copied. A numeric string is the text in its quotes.
+   *
+   * @param w The table's writer, which takes the span.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTableCoerce`, src/features/json/table.ts.
+   */
+  numberSpan(w: JsonTableWriter): void {
+    const d: JsonDecoder = this.d
+    const k: i32 = d.take()
+    if (k === JSON_TOK_NUMBER) {
+      w.span(d.tok.tokStart, d.tok.tokEnd, false)
+    } else if (k === JSON_TOK_STRING && this.stringShape() !== JSON_NUMERIC_NONE) {
+      this.repair(JSON_DECODE_TYPE, d.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
+      w.span(this.stringFrom(), this.stringEnd(), false)
+    } else if (k >= 0) {
+      d.wrongType()
+    }
+  }
+
+  /**
+   * How many repairs the log holds: `repairCount`, or `maxRepairs` past it.
+   *
+   * @returns The count.
+   *
+   * @internal Called by `JsonTableWriter`, which copies the log.
+   */
+  repairsKept(): i32 {
+    return this.logged
+  }
+}
+
+/** How many words the table's header takes; the first row is after them. */
+const JSON_TABLE_HEADER: i32 = 14
+/** The most words a table can have, whatever `maxWords` asks: 1 GiB of them. */
+const JSON_TABLE_MAX_WORDS: i32 = 268435456
+/** The most keys the second run's set has places for: four words each. */
+const JSON_TABLE_MAX_KEYS: i32 = 67108864
+/** The length of a string slot's word; the bits above are its marks. */
+const JSON_TABLE_LENGTH: i32 = 0x1fffffff
+/** The mark of a string that holds an escape. */
+const JSON_TABLE_ESCAPED: i32 = 0x20000000
+/** The mark of a string that holds a byte past ASCII. */
+const JSON_TABLE_NON_ASCII: i32 = 0x40000000
+/** A map with more entries than this has a hash index after them. */
+const JSON_TABLE_SCAN_ENTRIES: i32 = 8
+
+/**
+ * A hash of `key` under the program's own random key. The body is never
+ * emitted: each call is lowered in place as `std/collections.ts`'s is
+ * (src/checker/generics.ts `mapIntrinsicRole`), so a program that makes a
+ * table draws a random key even when it has no `Map`.
+ */
+const hashKey = <K>(_key: K): u32 => 1
+
+/**
+ * What `jsonDecodeTable` writes a table with: the words, the stack an open
+ * list or map keeps its rows on, and what finds a key given twice. The code
+ * the compiler writes is its only caller; read the table from `JsonTable`.
+ *
+ * Every write is checked and none panics. A table that does not fit sets
+ * `full`, which stays set and makes the answer `JSON_DECODE_TABLE_LIMIT`.
+ *
+ * A key given twice is found when its map closes, not when it is read, so a
+ * map costs one hash a key. What decides the answer is then the order the
+ * problems come in, so the decoding runs once more with `exact` set, where
+ * every key is looked up as it is read. There is never a third run: the
+ * second one finds each problem where `jsonDecode` does.
+ */
+export class JsonTableWriter {
+  /** The table's words; those from `used` on are room. */
+  words: i32[] = []
+  /** How many of `words` the table takes. */
+  used: i32 = 0
+  /** Whether the table, or one string in it, did not fit. */
+  full: boolean = false
+  /** The most words the table, or the stack beside it, may take. */
+  maxWords: i32 = JSON_TABLE_MAX_WORDS
+  /** The input the string slots point into. */
+  source: u8[] = []
+  /** Where the string `span` was last given starts. */
+  spanAt: i32 = 0
+  /** Its length and marks: the second word of its slot. */
+  spanWord: i32 = 0
+  /** Where the input starts in `source`. */
+  private from: i32 = 0
+  /** Where it ends. */
+  private to: i32 = 0
+  /** The rows of every open list and map. */
+  private stack: i32[] = []
+  /** How many words of `stack` are taken. */
+  private top: i32 = 0
+  /** The first byte past ASCII at or after the last string asked about; `-1` before one was. */
+  private high: i32 = -1
+  /** Whether this is the second run, which looks every key up. */
+  private exact: boolean = false
+  /** Whether a map that closed held a key twice. */
+  private recheck: boolean = false
+  /** How many maps opened and did not close. */
+  private openMaps: i32 = 0
+  /** How many maps opened in this run; a map's number is what this was then. */
+  private maps: i32 = 0
+  /** The second run's keys, a hash table of four words a place: map, key slot, hash. */
+  private seen: i32[] = []
+  /** How many of its places are taken. */
+  private seenCount: i32 = 0
+  /** The low half of the hash key. */
+  private key0: u64
+  /** The high half. */
+  private key1: u64
+  /** Unescapes a key that holds an escape; made for the first one. */
+  private unescaper: JsonTokenizer | null = null
+  /** A key's unescaped bytes. */
+  private keyA: u8[] = []
+  /** The bytes of the key it is compared with. */
+  private keyB: u8[] = []
+
+  /**
+   * A writer whose maps are indexed under the 128-bit key `key0`, `key1`.
+   *
+   * @param key0 The low half of the hash key.
+   * @param key1 The high half.
+   */
+  constructor(key0: u64, key1: u64) {
+    this.key0 = key0
+    this.key1 = key1
+  }
+
+  // The words.
+
+  /**
+   * `xs`, or a longer copy of it, with at least `need` words; `xs` with
+   * `full` set when that is past `maxWords`.
+   *
+   * @param xs The array to grow.
+   * @param need How many words it must have.
+   * @returns An array of at least `need` words unless `full` is set.
+   */
+  private room(xs: i32[], need: i64): i32[] {
+    const have: i64 = toI64(xs.length)
+    if (need <= have) {
+      return xs
+    }
+    const most: i32 = this.maxWords < JSON_TABLE_MAX_WORDS ? this.maxWords : JSON_TABLE_MAX_WORDS
+    if (need > toI64(most)) {
+      this.full = true
+      return xs
+    }
+    // Twice the length it has, so that growing costs a constant a word.
+    const words: i32 = toI32(xs.length)
+    let size: i64 = need
+    if (words >= 0 && words < JSON_TABLE_MAX_WORDS) {
+      const twice: i64 = toI64(words) + toI64(words)
+      if (twice > need) {
+        size = twice
+      }
+    }
+    if (size > toI64(most)) {
+      size = toI64(most)
+    }
+    if (size < toI64(0) || size > toI64(JSON_TABLE_MAX_WORDS)) {
+      return xs
+    }
+    const length: i32 = toI32(size)
+    if (length < 0) {
+      return xs
+    }
+    const next: i32[] = new Array<i32>(length)
+    for (let i: i32 = 0; i < toI32(xs.length) && i < toI32(next.length); i += 1) {
+      next[i] = xs[i]
+    }
+    return next
+  }
+
+  /**
+   * Writes one word; past the table it does nothing.
+   *
+   * @param at The word's index.
+   * @param v The word.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  set(at: i32, v: i32): void {
+    const words: i32[] = this.words
+    if (at >= 0 && at < toI32(words.length)) {
+      words[at] = v
+    }
+  }
+
+  /**
+   * One word; past the table, 0.
+   *
+   * @param at The word's index.
+   * @returns The word.
+   */
+  get(at: i32): i32 {
+    const words: i32[] = this.words
+    return at >= 0 && at < toI32(words.length) ? words[at] : 0
+  }
+
+  /**
+   * Sets the bits of `mask` in one word, which start clear.
+   *
+   * @param at The word's index.
+   * @param mask The bits.
+   * @param on Whether to set them.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  flag(at: i32, mask: i32, on: boolean): void {
+    if (on) {
+      this.set(at, this.get(at) | mask)
+    }
+  }
+
+  /**
+   * A new row of `n` zero words, at an even index. A row of no words still
+   * takes a place, so it is not another record's row, or a null one.
+   *
+   * @param n How many words.
+   * @returns The row, or 0 with `full` set.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  alloc(n: i32): i32 {
+    const at: i32 = this.used
+    const wide: i64 = n < 1 ? toI64(1) : toI64(n)
+    const end: i64 = toI64(at) + wide + (wide & toI64(1))
+    if (this.full || at < 0) {
+      return 0
+    }
+    const words: i32[] = this.room(this.words, end)
+    if (end > toI64(words.length)) {
+      this.full = true
+      return 0
+    }
+    this.words = words
+    // The array may be an earlier decoding's, whose words are still there.
+    for (let i: i32 = at; toI64(i) < end && i >= 0 && i < toI32(words.length); i += 1) {
+      words[i] = 0
+    }
+    this.used = toI32(end)
+    return at
+  }
+
+  // The stack of open lists and maps.
+
+  /**
+   * Where the stack is now: the start of the list or map that opens here.
+   *
+   * @returns The place, for `closeList`, `closeMap` or `drop`.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  mark(): i32 {
+    return this.top
+  }
+
+  /**
+   * Forgets what was pushed since `base`: a list or map that failed.
+   *
+   * @param base What `mark` answered.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  drop(base: i32): void {
+    this.top = base
+  }
+
+  /**
+   * Adds one word to the innermost open list or map.
+   *
+   * @param v The word.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  push(v: i32): void {
+    const at: i32 = this.top
+    if (this.full || at < 0 || at >= JSON_TABLE_MAX_WORDS) {
+      return
+    }
+    const stack: i32[] = this.room(this.stack, toI64(at) + toI64(1))
+    if (at < toI32(stack.length)) {
+      stack[at] = v
+      this.stack = stack
+      this.top = at + 1
+    }
+  }
+
+  /**
+   * Copies what was pushed since `base` to the row at `to`, and drops it.
+   *
+   * @param base What `mark` answered.
+   * @param to The first word to write.
+   */
+  private unload(base: i32, to: i32): void {
+    const { stack, words } = this
+    const end: i32 = this.top
+    let o: i32 = to
+    for (
+      let i: i32 = base;
+      i >= 0 && i < end && i < toI32(stack.length) && o >= 0 && o < toI32(words.length);
+      i += 1
+    ) {
+      words[o] = stack[i]
+      o += 1
+    }
+    this.top = base
+  }
+
+  /**
+   * How many words were pushed since `base`.
+   *
+   * @param base What `mark` answered.
+   * @returns The count, at least 0.
+   */
+  private pushed(base: i32): i32 {
+    const end: i32 = this.top
+    return base >= 0 && end > base ? end - base : 0
+  }
+
+  /**
+   * Closes a list: writes the items pushed since `base` as one row.
+   *
+   * @param base What `mark` answered.
+   * @param pairs Whether an item is two words, which start at an even index.
+   * @param nullable Whether an empty list needs a row, because 0 is `null`.
+   * @returns The list's row; 0 for an empty one that is not `nullable`.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  closeList(base: i32, pairs: boolean, nullable: boolean): i32 {
+    const n: i32 = this.pushed(base)
+    if (n === 0 && !nullable) {
+      return 0
+    }
+    const head: i32 = pairs ? 2 : 1
+    const row: i32 = n > JSON_TABLE_MAX_WORDS ? 0 : this.alloc(n + head)
+    if (row <= 0 || row > JSON_TABLE_MAX_WORDS) {
+      this.top = base
+      return 0
+    }
+    this.set(row, pairs ? n >> 1 : n)
+    this.unload(base, row + head)
+    return row
+  }
+
+  // Maps.
+
+  /**
+   * Opens a map.
+   *
+   * @returns The map's number, for `hasKey` and `entry`.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  openMap(): i32 {
+    // The input is under 2^31 bytes and a map takes two, so neither count
+    // reaches its end; the tests are what proves the additions fit.
+    const open: i32 = this.openMaps
+    this.openMaps = open < 2147483647 ? open + 1 : open
+    const maps: i32 = this.maps
+    const map: i32 = maps < 2147483647 ? maps + 1 : maps
+    this.maps = map
+    return map
+  }
+
+  /**
+   * Whether map `map` has the key already. The first run answers `false`
+   * for every key: `closeMap` finds one given twice.
+   *
+   * @param map What `openMap` answered.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   * @returns Whether an `entry` of this map had the same key.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  hasKey(map: i32, at: i32, word: i32): boolean {
+    if (!this.exact) {
+      return false
+    }
+    const place: i64 = this.seenPlace(map, at, word, this.hash(map, at, word))
+    return place >= toI64(0) && this.seenGet(place) !== 0
+  }
+
+  /**
+   * Starts an entry of the innermost open map; its value is pushed next.
+   *
+   * @param map What `openMap` answered.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  entry(map: i32, at: i32, word: i32): void {
+    this.push(at)
+    this.push(word)
+    if (this.exact) {
+      this.remember(map, at, word)
+    }
+  }
+
+  /**
+   * Closes a map: writes the entries pushed since `base` as one row, then an
+   * index of their hashes when there are more than eight.
+   *
+   * @param base What `mark` answered.
+   * @param width How many words an entry is: 3, or 4 with a two-word value.
+   * @returns The map's row; 1 for an empty one.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  closeMap(base: i32, width: i32): i32 {
+    const open: i32 = this.openMaps
+    this.openMaps = open > 0 ? open - 1 : 0
+    const words: i32 = this.pushed(base)
+    if (words === 0) {
+      return 1
+    }
+    const count: i32 = width === 4 ? words >> 2 : toI32(toI64(words) / toI64(3))
+    let size: i32 = 0
+    if (count > JSON_TABLE_SCAN_ENTRIES) {
+      size = 16
+      while (size < JSON_TABLE_MAX_WORDS && size >> 1 < count) {
+        size <<= 1
+      }
+    }
+    const row: i32 =
+      words > JSON_TABLE_MAX_WORDS || size < 0 || size > JSON_TABLE_MAX_WORDS
+        ? 0
+        : this.alloc(2 + words + size)
+    if (row <= 0 || row > JSON_TABLE_MAX_WORDS) {
+      this.top = base
+      return 1
+    }
+    this.set(row, count)
+    this.set(row + 1, size)
+    this.unload(base, row + 2)
+    if (size === 0) {
+      this.scan(row + 2, count, width)
+    } else {
+      this.index(row + 2, count, width, size)
+    }
+    return row
+  }
+
+  /**
+   * Looks for a key given twice in a map of eight entries or fewer.
+   *
+   * @param at The first entry.
+   * @param count How many entries.
+   * @param width How many words each is.
+   */
+  private scan(at: i32, count: i32, width: i32): void {
+    const step: i64 = toI64(width)
+    for (let i: i32 = 1; i < count && i < JSON_TABLE_MAX_WORDS; i += 1) {
+      const a: i64 = toI64(at) + toI64(i) * step
+      const place: i32 = this.at(a)
+      const word: i32 = this.at(a + toI64(1))
+      for (let j: i32 = 0; j < i; j += 1) {
+        const b: i64 = toI64(at) + toI64(j) * step
+        if (this.same(place, word, this.at(b), this.at(b + toI64(1)))) {
+          this.recheck = true
+          return
+        }
+      }
+    }
+  }
+
+  /**
+   * Writes a map's hash index after its entries, looking for a key given twice.
+   *
+   * @param at The first entry.
+   * @param count How many entries.
+   * @param width How many words each is.
+   * @param size How many places the index has, a power of two above `count`.
+   */
+  private index(at: i32, count: i32, width: i32, size: i32): void {
+    const step: i64 = toI64(width)
+    const base: i64 = toI64(at) + toI64(count) * step
+    const mask: i32 = size > 0 ? size - 1 : 0
+    for (let i: i32 = 0; i < count && i < JSON_TABLE_MAX_WORDS; i += 1) {
+      const a: i64 = toI64(at) + toI64(i) * step
+      const key: i32 = this.at(a)
+      const word: i32 = this.at(a + toI64(1))
+      let place: i32 = this.hash(0, key, word) & mask
+      // More places than entries, so a free one ends the walk.
+      for (let tries: i32 = 0; tries < size; tries += 1) {
+        const taken: i32 = this.at(base + toI64(place))
+        if (taken <= 0) {
+          break
+        }
+        const b: i64 = toI64(at) + toI64(taken - 1) * step
+        if (this.same(key, word, this.at(b), this.at(b + toI64(1)))) {
+          this.recheck = true
+        }
+        place = place < mask ? place + 1 : 0
+      }
+      const free: i64 = base + toI64(place)
+      if (free >= toI64(0) && free < toI64(JSON_TABLE_MAX_WORDS)) {
+        this.set(toI32(free), i + 1)
+      }
+    }
+  }
+
+  /**
+   * One word at a place computed in `i64`, where a sum of indexes cannot wrap.
+   *
+   * @param at The word's index.
+   * @returns The word; past the table, 0.
+   */
+  private at(at: i64): i32 {
+    if (at < toI64(0) || at > toI64(2147483647)) {
+      return 0
+    }
+    return this.get(toI32(at))
+  }
+
+  // The second run's set of keys, one for every map.
+
+  /**
+   * One word of `seen`.
+   *
+   * @param at The word's index.
+   * @returns The word; past the set, 0.
+   */
+  private seenGet(at: i64): i32 {
+    const seen: i32[] = this.seen
+    if (at < toI64(0) || at > toI64(2147483647)) {
+      return 0
+    }
+    const i: i32 = toI32(at)
+    return i >= 0 && i < toI32(seen.length) ? seen[i] : 0
+  }
+
+  /**
+   * Where map `map` has the key in `seen`, or the free place it would take.
+   *
+   * @param map The map's number.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   * @param hash Its hash under `map`.
+   * @returns The place's first word; `-1` when `seen` has no free place.
+   */
+  private seenPlace(map: i32, at: i32, word: i32, hash: i32): i64 {
+    const places: i32 = toI32(toI64(this.seen.length) >> toI64(2))
+    if (places <= 0) {
+      return toI64(-1)
+    }
+    const mask: i32 = places - 1
+    let place: i32 = hash & mask
+    for (let tries: i32 = 0; tries < places; tries += 1) {
+      const p: i64 = toI64(place) * toI64(4)
+      const owner: i32 = this.seenGet(p)
+      if (owner === 0) {
+        return p
+      }
+      if (
+        owner === map &&
+        this.seenGet(p + toI64(3)) === hash &&
+        this.same(at, word, this.seenGet(p + toI64(1)), this.seenGet(p + toI64(2)))
+      ) {
+        return p
+      }
+      place = place < mask ? place + 1 : 0
+    }
+    return toI64(-1)
+  }
+
+  /**
+   * Adds a key to `seen`, which keeps at least half its places free.
+   *
+   * @param map The map's number.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   */
+  private remember(map: i32, at: i32, word: i32): void {
+    const places: i64 = toI64(this.seen.length) >> toI64(2)
+    if (toI64(this.seenCount) * toI64(2) >= places) {
+      this.widen(places)
+    }
+    const hash: i32 = this.hash(map, at, word)
+    const p: i64 = this.seenPlace(map, at, word, hash)
+    const seen: i32[] = this.seen
+    if (p < toI64(0)) {
+      this.full = true
+      return
+    }
+    this.seenPut(seen, p, map, at, word, hash)
+    const count: i32 = this.seenCount
+    this.seenCount = count < 2147483647 ? count + 1 : count
+  }
+
+  /**
+   * Writes one place of a set of keys.
+   *
+   * @param seen The set.
+   * @param p The place's first word.
+   * @param map The map's number.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   * @param hash Its hash under `map`.
+   */
+  private seenPut(seen: i32[], p: i64, map: i32, at: i32, word: i32, hash: i32): void {
+    if (p < toI64(0) || p > toI64(JSON_TABLE_MAX_WORDS)) {
+      return
+    }
+    const i: i32 = toI32(p)
+    if (i >= 0 && i < toI32(seen.length) - 3) {
+      seen[i] = map
+      seen[i + 1] = at
+      seen[i + 2] = word
+      seen[i + 3] = hash
+    }
+  }
+
+  /**
+   * Doubles `seen`, moving every key by the hash it is stored with.
+   *
+   * @param places How many places it has.
+   */
+  private widen(places: i64): void {
+    const next: i64 = places < toI64(64) ? toI64(64) : places << toI64(1)
+    if (next > toI64(JSON_TABLE_MAX_KEYS) || next > toI64(this.maxWords)) {
+      this.full = true
+      return
+    }
+    const old: i32[] = this.seen
+    const size: i32 = toI32(next)
+    if (size < 1 || size > JSON_TABLE_MAX_KEYS) {
+      return
+    }
+    const length: i32 = size * 4
+    if (length < 0) {
+      return
+    }
+    const fresh: i32[] = new Array<i32>(length)
+    const mask: i32 = size - 1
+    for (let i: i32 = 0; i >= 0 && i < toI32(old.length) - 3; i += 4) {
+      if (old[i] === 0) {
+        continue
+      }
+      let place: i32 = old[i + 3] & mask
+      for (let tries: i32 = 0; tries < mask; tries += 1) {
+        const p: i32 = place << 2
+        if (p >= 0 && p < toI32(fresh.length) && fresh[p] === 0) {
+          break
+        }
+        place = place < mask ? place + 1 : 0
+      }
+      this.seenPut(fresh, toI64(place) * toI64(4), old[i], old[i + 1], old[i + 2], old[i + 3])
+    }
+    this.seen = fresh
+  }
+
+  // Keys: their bytes, whether two are one key, and their hash.
+
+  /**
+   * Writes the unescaped bytes of a string slot that holds an escape to `out`.
+   *
+   * @param out The buffer, grown when it is short.
+   * @param at Where the string starts.
+   * @param word Its length and marks.
+   * @returns How many bytes it is.
+   */
+  private unescape(out: u8[], at: i32, word: i32): i32 {
+    const n: i32 = word & JSON_TABLE_LENGTH
+    while (toI32(out.length) < n) {
+      out.push(0)
+    }
+    if (at < 1) {
+      return 0
+    }
+    const made: JsonTokenizer | null = this.unescaper
+    if (made !== null) {
+      made.reset(this.source, at - 1, n + 2)
+      made.next()
+      const again: i32 = made.stringInto(out, 0)
+      return again < 0 ? 0 : again
+    }
+    // The first run read the string under the caller's own limits.
+    const limits: JsonLimits = new JsonLimits()
+    limits.maxStringBytes = 2147483647
+    limits.maxTotalBytes = 2147483647
+    const tok: JsonTokenizer = new JsonTokenizer(this.source, at - 1, n + 2, limits)
+    this.unescaper = tok
+    tok.next()
+    const wrote: i32 = tok.stringInto(out, 0)
+    return wrote < 0 ? 0 : wrote
+  }
+
+  /**
+   * Whether two string slots are one string, once unescaped.
+   *
+   * @param a Where the first starts.
+   * @param aWord Its length and marks.
+   * @param b Where the second starts.
+   * @param bWord Its length and marks.
+   * @returns Whether their bytes are the same.
+   */
+  private same(a: i32, aWord: i32, b: i32, bWord: i32): boolean {
+    let n: i32 = aWord & JSON_TABLE_LENGTH
+    let m: i32 = bWord & JSON_TABLE_LENGTH
+    if (((aWord | bWord) & JSON_TABLE_ESCAPED) === 0) {
+      return n === m && sameBytes(this.source, a, this.source, b, n)
+    }
+    let x: u8[] = this.source
+    let y: u8[] = this.source
+    let i: i32 = a
+    let j: i32 = b
+    if ((aWord & JSON_TABLE_ESCAPED) !== 0) {
+      n = this.unescape(this.keyA, a, aWord)
+      x = this.keyA
+      i = 0
+    }
+    if ((bWord & JSON_TABLE_ESCAPED) !== 0) {
+      m = this.unescape(this.keyB, b, bWord)
+      y = this.keyB
+      j = 0
+    }
+    return n === m && sameBytes(x, i, y, j, n)
+  }
+
+  /**
+   * The hash of a key: SipHash-1-3 of its unescaped bytes under the table's
+   * key, its halves XORed to 32 bits, never 0.
+   *
+   * @param map 0 for a map's own index, otherwise a map's number, hashed
+   *   first so that one key in many maps takes unrelated places in `seen`.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   * @returns The hash.
+   */
+  private hash(map: i32, at: i32, word: i32): i32 {
+    let bytes: u8[] = this.source
+    let from: i32 = at
+    let n: i32 = word & JSON_TABLE_LENGTH
+    if ((word & JSON_TABLE_ESCAPED) !== 0) {
+      n = this.unescape(this.keyA, at, word)
+      bytes = this.keyA
+      from = 0
+    }
+    return hashBytes(this.key0, this.key1, map, bytes, from, n)
+  }
+
+  // Strings.
+
+  /**
+   * Sets `spanAt` and `spanWord` to the string slot of `source[from, to)`.
+   *
+   * @param from Its first byte.
+   * @param to The byte past its last.
+   * @param escaped Whether it is a JSON string's contents and holds an escape.
+   */
+  span(from: i32, to: i32, escaped: boolean): void {
+    const n: i64 = toI64(to) - toI64(from)
+    this.spanAt = 0
+    this.spanWord = 0
+    if (n < toI64(0) || n > toI64(JSON_TABLE_LENGTH)) {
+      this.full = true
+      return
+    }
+    // The input is read forward, so one search for the next byte past ASCII
+    // answers every string before it.
+    if (this.high < from) {
+      this.high = this.nextHigh(from)
+    }
+    this.spanAt = from
+    this.spanWord =
+      toI32(n) | (escaped ? JSON_TABLE_ESCAPED : 0) | (this.high < to ? JSON_TABLE_NON_ASCII : 0)
+  }
+
+  /**
+   * The first byte of `source` past ASCII at or after `from`.
+   *
+   * @param from Where to look from.
+   * @returns Its index; the length of `source` when there is none.
+   */
+  private nextHigh(from: i32): i32 {
+    const src: u8[] = this.source
+    let i: i32 = from
+    while (i >= 0 && i <= toI32(src.length) - 16) {
+      if (bitmask(ge(loadU8x16(src, i), splatU8x16(0x80))) !== 0) {
+        break
+      }
+      i += 16
+    }
+    while (i >= 0 && i < toI32(src.length) && src[i] < 0x80) {
+      i += 1
+    }
+    return i
+  }
+
+  /**
+   * The string of a slot, for a constraint that reads one.
+   *
+   * @param at Where it starts.
+   * @param word Its length and marks.
+   * @returns A new string.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  text(at: i32, word: i32): string {
+    if ((word & JSON_TABLE_ESCAPED) !== 0) {
+      const n: i32 = this.unescape(this.keyA, at, word)
+      return n >= 0 && n <= toI32(this.keyA.length) ? String.fromBytes(this.keyA, 0, n) : ""
+    }
+    const src: u8[] = this.source
+    const end: i64 = toI64(at) + toI64(word & JSON_TABLE_LENGTH)
+    if (at < 0 || end > toI64(src.length)) {
+      return ""
+    }
+    const to: i32 = toI32(end)
+    return at <= to && to <= toI32(src.length) ? String.fromBytes(src, at, to) : ""
+  }
+
+  /**
+   * The number of a slot, for a constraint that reads one.
+   *
+   * @param at Where its text starts.
+   * @param word The text's length.
+   * @returns A new number.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  numberAt(at: i32, word: i32): JsonNumber {
+    const n: JsonNumber = new JsonNumber()
+    n.setText(this.text(at, word))
+    return n
+  }
+
+  // Lists read back for `uniqueItems`.
+
+  /**
+   * How many items the list at `row` has.
+   *
+   * @param row The list's row.
+   * @returns The count.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  count(row: i32): i32 {
+    return this.get(row)
+  }
+
+  /**
+   * A list of `i32`s.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listI32(row: i32): i32[] {
+    const xs: i32[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      xs.push(this.at(toI64(row) + toI64(1) + toI64(i)))
+    }
+    return xs
+  }
+
+  /**
+   * A list of `u32`s.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listU32(row: i32): u32[] {
+    const xs: u32[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      xs.push(toU32(this.at(toI64(row) + toI64(1) + toI64(i))))
+    }
+    return xs
+  }
+
+  /**
+   * A list of `boolean`s.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listBoolean(row: i32): boolean[] {
+    const xs: boolean[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      xs.push(this.at(toI64(row) + toI64(1) + toI64(i)) !== 0)
+    }
+    return xs
+  }
+
+  /**
+   * The two words of item `i` of a list of pairs, as 64 bits.
+   *
+   * @param row The list's row.
+   * @param i The item.
+   * @returns The first word below the second.
+   */
+  private pair(row: i32, i: i32): u64 {
+    const p: i64 = toI64(row) + toI64(2) + toI64(i) * toI64(2)
+    return toU64(toU32(this.at(p))) | (toU64(toU32(this.at(p + toI64(1)))) << toU64(32))
+  }
+
+  /**
+   * A list of `i64`s.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listI64(row: i32): i64[] {
+    const xs: i64[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      xs.push(toI64(this.pair(row, i)))
+    }
+    return xs
+  }
+
+  /**
+   * A list of `u64`s.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listU64(row: i32): u64[] {
+    const xs: u64[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      xs.push(this.pair(row, i))
+    }
+    return xs
+  }
+
+  /**
+   * A list of strings.
+   *
+   * @param row The list's row.
+   * @returns A new array of its items.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/table.ts.
+   */
+  listString(row: i32): string[] {
+    const xs: string[] = []
+    for (let i: i32 = 0; i < this.get(row); i += 1) {
+      const p: i64 = toI64(row) + toI64(2) + toI64(i) * toI64(2)
+      xs.push(this.text(this.at(p), this.at(p + toI64(1))))
+    }
+    return xs
+  }
+
+  // The runs.
+
+  /**
+   * Starts a table for the input `d` is at the start of.
+   *
+   * @param d The decoder, new or just `reset`.
+   * @param to Where its input ends.
+   * @param maxWords The most words the table may take.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  begin(d: JsonDecoder, to: i32, maxWords: i32): void {
+    this.source = d.tok.src
+    this.from = d.tok.tokStart
+    this.to = to
+    this.maxWords = maxWords
+    this.exact = false
+    this.full = false
+    // A table is near half its input's size, so this seldom grows twice.
+    const bytes: i64 = toI64(to) - toI64(this.from)
+    const first: i64 = bytes / toI64(4) + toI64(64)
+    const most: i64 = toI64(maxWords)
+    this.words = this.room(this.words, first < most ? first : most)
+    this.full = false
+    this.start()
+  }
+
+  /** Starts a run: an empty table with its header. */
+  private start(): void {
+    this.used = 0
+    this.top = 0
+    this.high = -1
+    this.recheck = false
+    this.openMaps = 0
+    this.maps = 0
+    this.seenCount = 0
+    this.alloc(JSON_TABLE_HEADER)
+  }
+
+  /**
+   * Whether a run has to be done again to tell which problem came first: a
+   * map held a key twice, or one was cut short before it was looked at.
+   *
+   * @returns Whether to run again, with every key looked up as it is read.
+   */
+  private twice(): boolean {
+    if (this.exact || this.full || (!this.recheck && this.openMaps === 0)) {
+      return false
+    }
+    this.exact = true
+    this.seen = []
+    this.start()
+    return true
+  }
+
+  /**
+   * Ends a run of a strict decoding.
+   *
+   * @param d The decoder, reset to the start when the answer is `true`.
+   * @returns Whether to run again.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  again(d: JsonDecoder): boolean {
+    d.finish()
+    if (!this.twice()) {
+      return false
+    }
+    d.reset(this.source, this.from, this.size())
+    return true
+  }
+
+  /**
+   * Ends a run of a `coerce` decoding.
+   *
+   * @param c The decoder, reset to the start when the answer is `true`.
+   * @returns Whether to run again.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTableCoerce`, src/features/json/table.ts.
+   */
+  againCoerce(c: JsonCoerceDecoder): boolean {
+    c.coerceFinish()
+    if (!this.twice()) {
+      return false
+    }
+    c.reset(this.source, this.from, this.size())
+    c.coerceBegin()
+    return true
+  }
+
+  /**
+   * How many bytes the input is.
+   *
+   * @returns The count, at least 0.
+   */
+  private size(): i32 {
+    const { from, to } = this
+    return from >= 0 && to > from ? to - from : 0
+  }
+
+  /**
+   * Writes the header of a strict decoding's table.
+   *
+   * @param d The decoder.
+   * @param layout The hash of the class's layout.
+   * @param root The root record's row.
+   * @returns The code `jsonDecodeTable` answers.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  seal(d: JsonDecoder, layout: i32, root: i32): i32 {
+    return this.head(layout, root, d.failed, d.errorAt)
+  }
+
+  /**
+   * Writes the header of a `coerce` decoding's table, and its repair log.
+   *
+   * @param c The decoder.
+   * @param layout The hash of the class's layout.
+   * @param root The root record's row.
+   * @returns The code `jsonDecodeTableCoerce` answers.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTableCoerce`, src/features/json/table.ts.
+   */
+  sealCoerce(c: JsonCoerceDecoder, layout: i32, root: i32): i32 {
+    const kept: i32 = c.repairsKept()
+    const base: i32 = this.top
+    for (let i: i32 = 0; i < kept; i += 1) {
+      this.push(c.repairAt(i))
+      this.push(c.repairCode(i))
+      this.push(c.repairKeyword(i))
+      this.push(c.repairAction(i))
+    }
+    const log: i32 = this.closeList(base, false, false)
+    if (log !== 0) {
+      this.set(log, kept)
+    }
+    this.set(11, c.stopped)
+    this.set(12, c.repairCount)
+    this.set(13, log)
+    return this.head(layout, root, JSON_DECODE_OK, c.errorAt)
+  }
+
+  /**
+   * Writes the header words every table has.
+   *
+   * @param layout The hash of the class's layout.
+   * @param root The root record's row.
+   * @param failed What the decoder answered.
+   * @param errorAt Where.
+   * @returns `failed`, or `JSON_DECODE_TABLE_LIMIT` when the table did not fit.
+   */
+  private head(layout: i32, root: i32, failed: i32, errorAt: i32): i32 {
+    const code: i32 = this.full ? JSON_DECODE_TABLE_LIMIT : failed
+    this.set(3, layout)
+    this.set(4, lowWord(this.key0))
+    this.set(5, lowWord(this.key0 >> toU64(32)))
+    this.set(6, lowWord(this.key1))
+    this.set(7, lowWord(this.key1 >> toU64(32)))
+    this.set(8, code === JSON_DECODE_OK ? root : 0)
+    this.set(9, code)
+    this.set(10, errorAt)
+    return code
+  }
+}
+
+/**
+ * The low 32 bits of `v`, as the `i32` with the same bits.
+ *
+ * @param v The value.
+ * @returns The word.
+ */
+const lowWord = (v: u64): i32 => toI32(toU32((v << toU64(32)) >> toU64(32)))
+
+/**
+ * Whether two windows of `n` bytes are the same.
+ *
+ * @param x The first array.
+ * @param from Where its window starts.
+ * @param y The second array.
+ * @param start Where its window starts.
+ * @param n How many bytes.
+ * @returns Whether every byte is the same; `false` for a window past its array.
+ */
+const sameBytes = (x: u8[], from: i32, y: u8[], start: i32, n: i32): boolean => {
+  let i: i32 = from
+  let j: i32 = start
+  for (let k: i32 = 0; k < n; k += 1) {
+    if (i < 0 || i >= toI32(x.length) || j < 0 || j >= toI32(y.length) || x[i] !== y[j]) {
+      return false
+    }
+    i += 1
+    j += 1
+  }
+  return true
+}
+
+/**
+ * SipHash-1-3 of `bytes[from, from + n)` under the key `key0`, `key1`, with
+ * its halves XORed to 32 bits and 0 moved to 1. With `map` set, the message
+ * is those 8 bytes and then the key's; the length counted is the key's.
+ *
+ * @param key0 The low half of the key.
+ * @param key1 The high half.
+ * @param map 0, or the number to hash before the bytes.
+ * @param bytes The array.
+ * @param from Where the message starts.
+ * @param n How many bytes it is.
+ * @returns The hash.
+ */
+const hashBytes = (key0: u64, key1: u64, map: i32, bytes: u8[], from: i32, n: i32): i32 => {
+  let v0: u64 = key0 ^ ((toU64(0x736f6d65) << toU64(32)) | toU64(0x70736575))
+  let v1: u64 = key1 ^ ((toU64(0x646f7261) << toU64(32)) | toU64(0x6e646f6d))
+  let v2: u64 = key0 ^ ((toU64(0x6c796765) << toU64(32)) | toU64(0x6e657261))
+  let v3: u64 = key1 ^ ((toU64(0x74656462) << toU64(32)) | toU64(0x79746573))
+  let at: i32 = from
+  let left: i32 = n
+  // 0 while the message lasts, then one for each finishing round.
+  let after: i32 = 0
+  let salted: boolean = map === 0
+  while (after < 4) {
+    let m: u64 = 0
+    if (!salted) {
+      m = toU64(toU32(map))
+      salted = true
+    } else if (left >= 0) {
+      const take: i32 = left < 8 ? left : 8
+      for (let k: i32 = 0; k < take; k += 1) {
+        if (at >= 0 && at < toI32(bytes.length)) {
+          m |= toU64(bytes[at]) << toU64(toU32(k) << 3)
+          at += 1
+        }
+      }
+      if (left < 8) {
+        m |= toU64(toU32(n)) << toU64(56)
+        left = -1
+      } else {
+        left -= 8
+      }
+    } else {
+      after += 1
+      if (after === 1) {
+        v2 ^= toU64(255)
+      }
+    }
+    if (after === 4) {
+      break
+    }
+    v3 ^= m
+    v0 += v1
+    v2 += v3
+    v1 = ((v1 << toU64(13)) | (v1 >> toU64(51))) ^ v0
+    v3 = ((v3 << toU64(16)) | (v3 >> toU64(48))) ^ v2
+    v0 = (v0 << toU64(32)) | (v0 >> toU64(32))
+    v2 += v1
+    v0 += v3
+    v1 = ((v1 << toU64(17)) | (v1 >> toU64(47))) ^ v2
+    v3 = ((v3 << toU64(21)) | (v3 >> toU64(43))) ^ v0
+    v2 = (v2 << toU64(32)) | (v2 >> toU64(32))
+    v0 ^= m
+  }
+  const h: u64 = v0 ^ v1 ^ v2 ^ v3
+  const folded: i32 = lowWord(h ^ (h >> toU64(32)))
+  return folded === 0 ? 1 : folded
+}
+
+/**
+ * A JSON object of class `T` decoded to words by `jsonDecodeTable`, laid out
+ * as docs/json-views.md says. It holds `words`, `used` and the JSON the
+ * strings are read from, and is read from JavaScript, not from Nish code.
+ *
+ * Decoding into one again reuses its words, so a table that is still being
+ * read must not be decoded into.
+ */
+export class JsonTable<T> {
+  /** Always null: it ties a table to its class, so a `JsonTable<A>` is not a `JsonTable<B>`. */
+  readonly of: T | null = null
+  /** The table's words, `words[0, used)`; the rest is room. */
+  words: i32[] = []
+  /** How many of `words` the table takes. */
+  used: i32 = 0
+  /** The JSON it was decoded from, which its strings point into. */
+  source: u8[] = []
+  /**
+   * The most words the table may take, 268435456 (1 GiB) unless set lower;
+   * past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps
+   * as many again beside it for the lists and maps that are open.
+   */
+  maxWords: i32 = JSON_TABLE_MAX_WORDS
+  /** What the decoder writes the table with. */
+  private writer: JsonTableWriter
+
+  /**
+   * An empty table. Its maps are indexed under a key derived from the
+   * program's random key, so the key the table carries does not tell what
+   * the program's own maps are keyed with.
+   */
+  constructor() {
+    const a: u64 = toU64(hashKey("nish/json-typed table key 0"))
+    const b: u64 = toU64(hashKey("nish/json-typed table key 1"))
+    const c: u64 = toU64(hashKey("nish/json-typed table key 2"))
+    const d: u64 = toU64(hashKey("nish/json-typed table key 3"))
+    this.writer = new JsonTableWriter(a | (b << toU64(32)), c | (d << toU64(32)))
+  }
+
+  /**
+   * Starts a decoding.
+   *
+   * @param d The decoder.
+   * @param to Where its input ends.
+   * @returns The writer to decode with.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  begin(d: JsonDecoder, to: i32): JsonTableWriter {
+    this.writer.begin(d, to, this.maxWords)
+    return this.writer
+  }
+
+  /**
+   * Takes what the writer wrote.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  take(): void {
+    this.words = this.writer.words
+    this.used = this.writer.used
+    this.source = this.writer.source
+  }
 }
 
 /**
@@ -3703,6 +5140,43 @@ export const jsonDecode = <T>(_d: JsonDecoder, _out: T): i32 => {
  *   `JSON_DECODE_TAG`.
  */
 export const jsonDecodeUnion = <T>(_d: JsonDecoder, _prev: T): T => {
+  panic(JSON_TYPED_ERASED)
+}
+
+/**
+ * Decodes the JSON object `d` holds, the whole input, into a table instead of
+ * objects: the checks and the answer are `jsonDecode`'s, but each field
+ * is written to `out.words` and each string stays where it is in the input,
+ * so nothing is made per object or per string. The JavaScript views
+ * docs/json-views.md describes read the table. The compiler writes the code
+ * from `T`'s fields at every call, as for `jsonDecode`; under Node this body
+ * ends the program with a panic. A call inside a `using a = arena()` block is
+ * refused (NL2424).
+ *
+ * @param _d The decoder over the input, new or just `reset`; its `failed` and
+ *   `errorAt` say what went wrong.
+ * @param _out The table to write, whose words are reused. It names `T`: a
+ *   class `jsonDecode` accepts, without `coerce`.
+ * @returns `d.failed`: `JSON_DECODE_OK`, or the first error's code; or
+ *   `JSON_DECODE_TABLE_LIMIT` when the table did not fit, whatever `d` found.
+ */
+export const jsonDecodeTable = <T>(_d: JsonDecoder, _out: JsonTable<T>): i32 => {
+  panic(JSON_TYPED_ERASED)
+}
+
+/**
+ * `jsonDecodeTable` for a class whose `static json` header declares
+ * `coerce: true`: it repairs what `jsonDecodeCoerce` repairs, and the table's
+ * header and repair log say what that was. A call inside a `using a = arena()`
+ * block is refused (NL2424).
+ *
+ * @param _c The coerce decoder over the input, new or just `reset`.
+ * @param _out The table to write, whose words are reused. It names `T`: a
+ *   class `jsonDecodeCoerce` accepts.
+ * @returns `JSON_DECODE_OK`, with `c.stopped` saying whether it read the whole
+ *   input; or `JSON_DECODE_TABLE_LIMIT` when the table did not fit.
+ */
+export const jsonDecodeTableCoerce = <T>(_c: JsonCoerceDecoder, _out: JsonTable<T>): i32 => {
   panic(JSON_TYPED_ERASED)
 }
 
