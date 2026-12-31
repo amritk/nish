@@ -128,6 +128,7 @@
     "std-ui-paint": { "n": 1000, "instructions": 232250205, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
     "std-ui-controls": { "n": 4000, "instructions": 312291847, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
     "std-ui-scroll": { "n": 2500, "instructions": 353350391, "commit": "bbb59b235", "valgrind": "valgrind-3.22.0" },
+    "std-ui-text-input": { "n": 2500, "instructions": 268988728, "commit": "c9da8f138", "valgrind": "valgrind-3.22.0" },
     "std-ui-tokens": { "n": 400, "instructions": 443568533, "commit": "a32888445", "valgrind": "valgrind-3.22.0" },
     "std-font": { "n": 3000, "instructions": 202900390, "commit": "665a67406", "valgrind": "valgrind-3.22.0" },
     "std-png": { "n": 150, "instructions": 148462608, "commit": "00e0e7d48", "valgrind": "valgrind-3.22.0" },
