@@ -1171,6 +1171,10 @@ const STD_COUNTED = [
     what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
   },
   {
+    name: "sound-compose",
+    what: "nish/sound/compose: 4000 bars written in six moods while the tension goes up and down",
+  },
+  {
     name: "std-temporal-arith",
     what: "PlainDate, PlainDateTime, Duration and Instant add, until and since over 256 values",
   },

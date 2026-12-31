@@ -1022,6 +1022,60 @@ export const gfxMat4AllocSections = () => {
         : shown(built)
     )
   }
+
+  // --- nish/sound/compose: only set-up allocates ---
+  // The bars are written while the game plays, so what is said of `Music` above holds
+  // for a composer and its player too. This follows their calls in the same way.
+  // It stops at `Bar.add`, which allocates only for a note past the room a bar has:
+  // tests/link/sound_compose/bars.ts checks that no bar goes past its room, when the
+  // score is made for as many beats as the composer.
+  if (!only || "sound_compose_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_compose_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_compose", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["compose.ll", "music.ll", "instruments.ll", "mixer.ll", "ears.ll", "parts.ll"].map(
+      (name) => path.join(dir, name)
+    )
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const starts = [
+      ...["write", "setTension", "setMood", "tension", "mood", "tempo", "inKey"].map(
+        (name) => `Composer.${name}`
+      ),
+      ...["update", "play", "stop", "playing", "beat", "fade"].map((name) => `EndlessMusic.${name}`),
+    ].map((name) => `nish.${name}`)
+    const reached = new Set(starts)
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (
+          to.startsWith("llvm.") ||
+          ["nish_floor", "nish_round_init", "nish_str_eq", "nish.Bar.add"].includes(to)
+        ) {
+          continue
+        }
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/compose: only set-up allocates",
+      read && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read; not defined in compose.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {
