@@ -1,8 +1,8 @@
-// `nish/atoms/hash` beside the steps its callers each carried before it, kept
-// here as they stood: `std/net/postgres.ts`'s and the compiler's own in `u32`,
-// `std/net/tls/ticket.ts`'s in a masked `u64`, and `std/net/router.ts`'s,
-// which takes a whole word. The published FNV-1a answers pin the constants, so
-// a change to every copy at once is caught too.
+// `nish/atoms/hash` beside the steps it was written from, kept here as they
+// stood: the byte step in `u32`, which `std/net/postgres.ts` and the compiler
+// still carry, `std/net/tls/ticket.ts`'s old one in a masked `u64`, and
+// `std/net/router.ts`'s, which takes a whole word. The published FNV-1a answers
+// pin the constants, so a change to every copy at once is caught too.
 import { fnv1aStep } from "nish/atoms/hash";
 import { Suite } from "nish/testing";
 
