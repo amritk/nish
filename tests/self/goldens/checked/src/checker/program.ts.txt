@@ -4924,12 +4924,13 @@ struct StructRegistry (class) size=16 align=8 exported
   constructor -> @StructRegistry.constructor
   method add -> @StructRegistry.add
   method byType -> @StructRegistry.byType
-struct FormatUse (class) size=32 align=8 exported
+struct FormatUse (class) size=40 align=8 exported
   field arg: Node index=0 offset=0
   field position: i32 index=1 offset=8
   field type: i32 index=2 offset=12
   field conversion: string index=3 offset=16
   field callee: string index=4 offset=24
+  field nodeTypes: i32[] index=5 offset=32
   constructor -> @FormatUse.constructor
 struct NestedLoan (class) size=24 align=8 exported
   field arg: Node index=0 offset=0
@@ -5655,11 +5656,12 @@ function StructRegistry.byType(this: StructRegistry, type: i32): StructInfo | nu
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
-function FormatUse.constructor(this: FormatUse, arg: Node, position: i32, type: i32, conversion: string, callee: string): void -> @FormatUse.constructor [exported constructor]
+function FormatUse.constructor(this: FormatUse, arg: Node, position: i32, type: i32, conversion: string, callee: string, nodeTypes: i32[]): void -> @FormatUse.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: arg callee conversion position type
-  pointer this: size=32 writesThrough=true captured=false
+  escaping: arg callee conversion nodeTypes position type
+  pointer this: size=40 writesThrough=true captured=false
   pointer arg: size=40 writesThrough=true captured=true
+  pointer nodeTypes: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function NestedLoan.constructor(this: NestedLoan, arg: Node, type: i32, nodeTypes: i32[]): void -> @NestedLoan.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false

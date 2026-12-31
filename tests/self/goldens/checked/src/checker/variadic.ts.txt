@@ -4482,6 +4482,7 @@ import C_FORMAT from "./annotations" -> const C_FORMAT
 import C_VAR_ARG from "./annotations" -> const C_VAR_ARG
 import declaresType from "./annotations" -> function @declaresType
 import variadicMarkerPlaceMessage from "./annotations" -> function @variadicMarkerPlaceMessage
+import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import CheckContext from "./context" -> struct CheckContext
 import parameterFormHereMessage from "./declarations" -> function @parameterFormHereMessage
 import FormatUse from "./program" -> struct FormatUse
@@ -4500,6 +4501,7 @@ import T_U32 from "./types" -> const T_U32
 import T_U64 from "./types" -> const T_U64
 import T_U8 from "./types" -> const T_U8
 import checkExpression from "./expressions" -> function @checkExpression
+import fitsInI32 from "./expressions" -> function @fitsInI32
 import Scope from "./symbols" -> struct Scope
 import BuildMode from "./visibility" -> struct BuildMode
 const PERCENT: i32 = 37
@@ -4858,7 +4860,7 @@ function lengthModifierBits(length: string, cAbi: i32): i32 -> @lengthModifierBi
 function widthMessage(use: FormatUse, bits: i32, type: string): string -> @widthMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
-  pointer use: size=32 writesThrough=false captured=false
+  pointer use: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function refuseVariadics(contexts: CheckContext[], mode: BuildMode): void -> @refuseVariadics [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4877,18 +4879,46 @@ function refuseVariadics(contexts: CheckContext[], mode: BuildMode): void -> @re
   callee +9:5 refuseFixedTwins -> @refuseFixedTwins
   local +10:16 use: FormatUse (const)
   callee +11:7 refuseWidth -> @refuseWidth
+function literalFits(expr: Node, narrow: i32, negated: boolean): boolean -> @literalFits
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: narrow negated
+  calls: fitsInI32 literalFits llvm.fabs.f64 llvm.pow.f64 nish_panic_index nish_str_eq numericLiteralValue
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 parts: Node[] (const)
+  callee +3:9 numericLiteralValue -> @numericLiteralValue
+  callee +4:9 fitsInI32 -> @fitsInI32
+  callee +7:12 literalFits -> @literalFits
+  callee +7:52 literalFits -> @literalFits
+  local +11:9 number: Node (let)
+  callee +15:47 literalFits -> @literalFits
+  local +17:9 through: boolean (const)
+  callee +18:21 literalFits -> @literalFits
+function narrowLiteral(expr: Node, narrow: i32, nodeTypes: i32[]): void -> @narrowLiteral
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: narrow
+  calls: narrowLiteral nish_panic_index
+  pointer expr: size=40 writesThrough=false captured=false
+  pointer nodeTypes: size=0 writesThrough=true captured=false passedTo=narrowLiteral#2
+  stackSites=0 stackLocals=0
+  local +3:12 i: i32 (let)
+  callee +4:5 narrowLiteral -> @narrowLiteral
 function refuseWidth(ctx: CheckContext, use: FormatUse, cAbi: i32): void -> @refuseWidth
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: cAbi
-  calls: CheckContext.error TypeTable.typeName lengthModifier lengthModifierBits widthMessage
+  calls: CheckContext.error TypeTable.typeName lengthModifier lengthModifierBits literalFits narrowLiteral widthMessage
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
-  pointer use: size=32 writesThrough=false captured=false passedTo=widthMessage#0
+  pointer use: size=40 writesThrough=false captured=false passedTo=widthMessage#0
   stackSites=0 stackLocals=0
-  local -3:9 wide: boolean (const)
-  local -2:9 bits: i32 (const)
-  callee -2:16 lengthModifierBits -> @lengthModifierBits
-  callee -2:35 lengthModifier -> @lengthModifier
+  local -8:9 wide: boolean (const)
+  local -7:9 bits: i32 (const)
+  callee -7:16 lengthModifierBits -> @lengthModifierBits
+  callee -7:35 lengthModifier -> @lengthModifier
+  local -5:11 narrow: i32 (const)
+  callee -4:17 literalFits -> @literalFits
+  callee -3:7 narrowLiteral -> @narrowLiteral
   callee +1:5 CheckContext.error -> @CheckContext.error
   callee +1:24 widthMessage -> @widthMessage
   callee +1:48 TypeTable.typeName -> @TypeTable.typeName

@@ -34,9 +34,33 @@ function each(pair: Pair, narrow: u8, flag: boolean, wide: i64, x: f64, name: st
   callee +2:10 show -> @show
   callee +2:25 show -> @show
   callee +2:56 take -> @take
+function literals(yes: boolean): void -> @literals
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via printf
+  calls: printf
+  stackSites=0 stackLocals=0
+  callee +0:3 printf -> @printf
+  callee +1:3 printf -> @printf
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via each
-  calls: each
+  sharedWrite: via literals
+  calls: each literals nish_panic_overflow tagged$bool tagged$i32
   stackSites=1 stackLocals=0
-  callee +0:32 each -> @each
+  callee +0:3 literals -> @literals
+  callee +0:12 tagged<boolean> -> @tagged$bool
+  callee +1:10 each -> @each
+  callee +1:54 tagged<i32> -> @tagged$i32
+function tagged<boolean>(value: boolean): boolean -> @tagged$bool [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via printf
+  escaping: value
+  calls: printf
+  stackSites=0 stackLocals=0
+  callee +0:3 printf -> @printf
+function tagged<i32>(value: i32): i32 -> @tagged$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via printf
+  escaping: value
+  calls: printf
+  stackSites=0 stackLocals=0
+  callee +0:3 printf -> @printf
