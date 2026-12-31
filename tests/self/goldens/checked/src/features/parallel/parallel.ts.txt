@@ -6856,7 +6856,7 @@ function walkRegion(program: CheckedProgram, table: TypeTable, facts: FactsTable
   sharedWrite: +0:7
   calls: RegionState.addDestination RegionState.isDestination RegionState.live RegionState.owns ScopeFinding.constructor collectDestinations isAssignmentOperator isMemoryTarget isPrivateSlot namedLocal nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq regionCallMessage regionCaptureReads regionLockMessageFor regionReadMessage regionWriteMessage spawnCallee spawnDestination spawnReceiver unwrapParens walkOpenOf walkRegion writesThroughMessage
   pointer program: size=1176 writesThrough=false captured=false passedTo=regionCaptureReads#0 collectDestinations#0 spawnCallee#0 spawnReceiver#0 walkRegion#0 spawnDestination#0 regionLockMessageFor#0 walkRegion#0 isPrivateSlot#0 isPrivateSlot#0 namedLocal#0 namedLocal#0 walkOpenOf#0 walkOpenOf#0 writesThroughMessage#0 regionCallMessage#0 writesThroughMessage#0 regionCaptureReads#0 walkRegion#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=walkRegion#1 regionLockMessageFor#1 walkRegion#1 writesThroughMessage#1 regionCallMessage#1 writesThroughMessage#1 walkRegion#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=walkRegion#1 regionLockMessageFor#1 walkRegion#1 writesThroughMessage#1 regionCallMessage#1 writesThroughMessage#1 walkRegion#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=walkRegion#2 regionLockMessageFor#2 walkRegion#2 writesThroughMessage#2 regionCallMessage#2 writesThroughMessage#2 walkRegion#2
   pointer uses: size=48 writesThrough=false captured=false passedTo=walkRegion#3 walkRegion#3 isPrivateSlot#2 isPrivateSlot#2 regionCallMessage#5 walkRegion#3
   pointer node: size=40 writesThrough=true captured=true passedTo=regionCaptureReads#1 collectDestinations#1 spawnCallee#1 spawnReceiver#1 spawnDestination#1 regionLockMessageFor#3 ScopeFinding.constructor#1 walkOpenOf#1 walkOpenOf#1 writesThroughMessage#3 regionCallMessage#3 writesThroughMessage#3 ScopeFinding.constructor#1
@@ -6946,7 +6946,7 @@ function findRegions(program: CheckedProgram, table: TypeTable, facts: FactsTabl
   escaping: scopeType
   calls: RegionState.constructor checkSiblingScopes collectTaskArgs findRegions holdsSpawnOn nish_array_grow nish_panic_index walkRegion
   pointer program: size=1176 writesThrough=false captured=false passedTo=collectTaskArgs#0 holdsSpawnOn#0 walkRegion#0 checkSiblingScopes#0 findRegions#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=walkRegion#1 checkSiblingScopes#1 findRegions#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=walkRegion#1 checkSiblingScopes#1 findRegions#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=walkRegion#2 checkSiblingScopes#2 findRegions#2
   pointer uses: size=48 writesThrough=false captured=false passedTo=walkRegion#3 checkSiblingScopes#3 findRegions#3
   pointer node: size=40 writesThrough=false captured=false passedTo=checkSiblingScopes#4
@@ -6976,7 +6976,7 @@ function checkSiblingScopes(program: CheckedProgram, table: TypeTable, facts: Fa
   sharedWrite: +0:7
   calls: ScopeFinding.constructor collectSiblingSpawns nish_alloc_struct nish_array_grow nish_panic_overflow siblingShareMessage siblingsShare
   pointer program: size=1176 writesThrough=false captured=false passedTo=collectSiblingSpawns#0 siblingShareMessage#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=collectSiblingSpawns#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=collectSiblingSpawns#1 siblingShareMessage#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=collectSiblingSpawns#2
   pointer uses: size=48 writesThrough=false captured=false passedTo=collectSiblingSpawns#3
   pointer block: size=40 writesThrough=false captured=false
@@ -7118,10 +7118,11 @@ function siblingsShare(earlier: SiblingSpawn, later: SiblingSpawn): boolean -> @
   local +5:14 reach: SiblingReach (const)
   local +6:16 other: SiblingReach (const)
   callee +7:11 SiblingReach.meets -> @SiblingReach.meets
-function siblingShareMessage(program: CheckedProgram, earlier: SiblingSpawn, later: SiblingSpawn): string -> @siblingShareMessage
+function siblingShareMessage(program: CheckedProgram, table: TypeTable, earlier: SiblingSpawn, later: SiblingSpawn): string -> @siblingShareMessage
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: SiblingReach.meets nish_str_concat siblingMessage
-  pointer program: size=1176 writesThrough=false captured=false passedTo=siblingMessage#0 siblingMessage#0
+  calls: SiblingReach.meets atomicNoun nish_str_concat siblingMessage
+  pointer program: size=1176 writesThrough=false captured=false passedTo=siblingMessage#0 atomicNoun#0 siblingMessage#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=atomicNoun#1
   pointer earlier: size=32 writesThrough=false captured=false passedTo=siblingMessage#2 siblingMessage#2
   pointer later: size=32 writesThrough=false captured=false passedTo=siblingMessage#1 siblingMessage#1
   stackSites=0 stackLocals=0
@@ -7132,6 +7133,7 @@ function siblingShareMessage(program: CheckedProgram, earlier: SiblingSpawn, lat
   local +6:16 other: SiblingReach (const)
   callee +7:11 SiblingReach.meets -> @SiblingReach.meets
   local +8:15 what: string (const)
+  callee +8:37 atomicNoun -> @atomicNoun
   callee +9:16 siblingMessage -> @siblingMessage
 function siblingMessage(program: CheckedProgram, later: SiblingSpawn, earlier: SiblingSpawn, what: string): string -> @siblingMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -7148,7 +7150,7 @@ function checkBody(program: CheckedProgram, table: TypeTable, facts: FactsTable,
   escaping: scopeType
   calls: VariableUses.constructor checkDestinations collectUses findRegions
   pointer program: size=1176 writesThrough=false captured=false passedTo=collectUses#0 checkDestinations#0 findRegions#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=findRegions#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=findRegions#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=findRegions#2
   pointer body: size=40 writesThrough=false captured=false passedTo=collectUses#1 checkDestinations#1 findRegions#4
   pointer out: size=0 writesThrough=true captured=false passedTo=checkDestinations#3 findRegions#6
@@ -7289,6 +7291,15 @@ function isAtomicArrayType(program: CheckedProgram, table: TypeTable, type: i32)
   callee +0:16 classLayoutOf -> @classLayoutOf
   callee +1:10 isAtomicClass -> @isAtomicClass
   callee +1:50 StructInfo.field -> @StructInfo.field
+function atomicNoun(program: CheckedProgram, table: TypeTable, type: i32): string -> @atomicNoun
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.typeName isAtomicArrayType nish_str_concat
+  pointer program: size=1176 writesThrough=false captured=false passedTo=isAtomicArrayType#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=isAtomicArrayType#1 TypeTable.typeName#0
+  stackSites=0 stackLocals=0
+  callee +0:3 isAtomicArrayType -> @isAtomicArrayType
+  callee +0:53 TypeTable.typeName -> @TypeTable.typeName
 function isThreadsStruct(info: StructInfo): boolean -> @isThreadsStruct [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isAtomicClass isThreadsLayout
@@ -7341,10 +7352,16 @@ function mutexMemberMessage(name: string): string -> @mutexMemberMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
-function atomicMemberMessage(name: string): string -> @atomicMemberMessage
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
+function atomicMemberMessage(program: CheckedProgram, table: TypeTable, type: i32, name: string): string -> @atomicMemberMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.typeName isAtomicArrayType nish_str_concat
+  pointer program: size=1176 writesThrough=false captured=false passedTo=isAtomicArrayType#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=isAtomicArrayType#1 TypeTable.typeName#0
   stackSites=0 stackLocals=0
+  local +0:9 owner: string (const)
+  callee +0:17 isAtomicArrayType -> @isAtomicArrayType
+  callee +0:64 TypeTable.typeName -> @TypeTable.typeName
 function threadsLiteralMessage(table: TypeTable, type: i32): string -> @threadsLiteralMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -7455,7 +7472,7 @@ function regionLockMessage(state: RegionState, what: string, path: string, call:
   pointer state: size=48 writesThrough=false captured=false passedTo=regionMoveRemedy#0
   stackSites=0 stackLocals=0
   callee +0:3 regionMoveRemedy -> @regionMoveRemedy
-function regionAtomicMessage(state: RegionState, what: string, path: string, call: string): string -> @regionAtomicMessage
+function regionAtomicMessage(state: RegionState, what: string, atomic: string, path: string, call: string): string -> @regionAtomicMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: call
   calls: nish_str_concat regionMoveRemedy
@@ -7622,44 +7639,32 @@ function bodyLockMessageFor(program: CheckedProgram, table: TypeTable, node: Nod
   callee +0:38 bodyLockMessage -> @bodyLockMessage
   callee +0:63 bodyLockRemedy -> @bodyLockRemedy
 function mutexPath(table: TypeTable, program: CheckedProgram, type: i32, want: i32, root: string, seen: StringSet): string -> @mutexPath
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via heldPath
-  escaping: root type want
-  calls: heldPath
-  pointer table: size=256 writesThrough=false captured=false passedTo=heldPath#0
-  pointer program: size=1176 writesThrough=false captured=false passedTo=heldPath#1
-  pointer seen: size=8 writesThrough=false captured=false passedTo=heldPath#6
-  stackSites=0 stackLocals=0
-  callee +0:14 heldPath -> @heldPath
-function heldPath(table: TypeTable, program: CheckedProgram, type: i32, want: i32, atomics: boolean, root: string, seen: StringSet): string -> @heldPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via heldPath
-  escaping: atomics root type want
-  calls: StringSet.add TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf classLayoutOf heldPath isAtomicClass isThreadsClass nish_str_concat
-  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 heldPath#0 TypeTable.refOf#0 heldPath#0 TypeTable.refOf#0 heldPath#0 TypeTable.okOf#0 heldPath#0 TypeTable.errOf#0 classLayoutOf#1 heldPath#0
-  pointer program: size=1176 writesThrough=false captured=false passedTo=heldPath#1 heldPath#1 heldPath#1 heldPath#1 classLayoutOf#0 heldPath#1
-  pointer seen: size=8 writesThrough=false captured=false passedTo=heldPath#6 heldPath#6 heldPath#6 heldPath#6 StringSet.add#0 heldPath#6
+  sharedWrite: via mutexPath
+  escaping: root type want
+  calls: StringSet.add TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf classLayoutOf isThreadsClass mutexPath nish_str_concat
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 mutexPath#0 TypeTable.refOf#0 mutexPath#0 TypeTable.refOf#0 mutexPath#0 TypeTable.okOf#0 mutexPath#0 TypeTable.errOf#0 classLayoutOf#1 mutexPath#0
+  pointer program: size=1176 writesThrough=false captured=false passedTo=mutexPath#1 mutexPath#1 mutexPath#1 mutexPath#1 classLayoutOf#0 mutexPath#1
+  pointer seen: size=8 writesThrough=false captured=false passedTo=mutexPath#5 mutexPath#5 mutexPath#5 mutexPath#5 StringSet.add#0 mutexPath#5
   stackSites=0 stackLocals=0
   local +0:9 kind: i32 (const)
   callee +0:16 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +2:12 heldPath -> @heldPath
-  callee +2:37 TypeTable.refOf -> @TypeTable.refOf
-  callee +5:12 heldPath -> @heldPath
-  callee +5:37 TypeTable.refOf -> @TypeTable.refOf
+  callee +2:12 mutexPath -> @mutexPath
+  callee +2:38 TypeTable.refOf -> @TypeTable.refOf
+  callee +5:12 mutexPath -> @mutexPath
+  callee +5:38 TypeTable.refOf -> @TypeTable.refOf
   local +8:11 ok: string (const)
-  callee +8:16 heldPath -> @heldPath
-  callee +8:41 TypeTable.okOf -> @TypeTable.okOf
-  callee +11:9 heldPath -> @heldPath
-  callee +11:34 TypeTable.errOf -> @TypeTable.errOf
-  local +13:9 info: StructInfo | null (const)
-  callee +13:16 classLayoutOf -> @classLayoutOf
-  local +17:9 held: boolean (const)
-  callee +17:26 isAtomicClass -> @isAtomicClass
-  callee +17:48 isThreadsClass -> @isThreadsClass
-  callee +21:8 StringSet.add -> @StringSet.add
-  local +24:14 field: FieldInfo (const)
-  local +25:11 path: string (const)
-  callee +25:18 heldPath -> @heldPath
+  callee +8:16 mutexPath -> @mutexPath
+  callee +8:42 TypeTable.okOf -> @TypeTable.okOf
+  callee +9:33 mutexPath -> @mutexPath
+  callee +9:59 TypeTable.errOf -> @TypeTable.errOf
+  local +11:9 info: StructInfo | null (const)
+  callee +11:16 classLayoutOf -> @classLayoutOf
+  callee +15:7 isThreadsClass -> @isThreadsClass
+  callee +18:8 StringSet.add -> @StringSet.add
+  local +21:14 field: FieldInfo (const)
+  local +22:11 path: string (const)
+  callee +22:18 mutexPath -> @mutexPath
 function mutexInside(table: TypeTable, program: CheckedProgram, type: i32, root: string): string -> @mutexInside
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via mutexPath
@@ -7749,8 +7754,8 @@ function walkMutexes(program: CheckedProgram, table: TypeTable, node: Node, pare
   sharedWrite: +0:7
   escaping: node
   calls: ScopeFinding.constructor TypeTable.isArray TypeTable.stripNull TypeTable.typeName atomicMemberMessage boundNameOf copiedSlot fixedFinding freshName guardArgumentMessage guardArgumentWhy guardDerivedMessage guardMethodMessage guardSlot guardStoreMessage guardUseIn guardUseMessage isAtomicReadonlyField isAtomicType isFreshValue isGuardType isGuardedAccess isLockCall isMutexType isScalarArgument isStoreTarget isThreadsObjectType isUsingInitialiser lastWordOf lockNotUsingMessage mutexFreshMessage mutexMemberMessage nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq shownSource slotLiteral storeTargetType storedInto threadsLiteralMessage unwrapParens usingEdits walkMutexes
-  pointer program: size=1176 writesThrough=false captured=false passedTo=isMutexType#0 isFreshValue#0 isMutexType#0 isThreadsObjectType#0 isAtomicType#0 isAtomicReadonlyField#0 isLockCall#0 shownSource#0 usingEdits#0 isGuardType#0 guardArgumentWhy#0 guardSlot#0 guardUseIn#0 guardSlot#0 isGuardedAccess#0 shownSource#0 copiedSlot#0 storedInto#0 storeTargetType#0 shownSource#0 copiedSlot#0 storedInto#0 copiedSlot#0 shownSource#0 walkMutexes#0
-  pointer table: size=256 writesThrough=true captured=true passedTo=isMutexType#1 isFreshValue#1 isMutexType#1 isThreadsObjectType#1 threadsLiteralMessage#0 isAtomicType#1 isAtomicReadonlyField#1 isGuardType#1 guardArgumentWhy#1 TypeTable.typeName#0 guardSlot#1 guardUseIn#1 guardSlot#1 isGuardedAccess#1 copiedSlot#1 TypeTable.isArray#0 storeTargetType#1 TypeTable.stripNull#0 isScalarArgument#0 copiedSlot#1 guardStoreMessage#0 isScalarArgument#0 copiedSlot#1 guardDerivedMessage#0 walkMutexes#1
+  pointer program: size=1176 writesThrough=false captured=false passedTo=isMutexType#0 isFreshValue#0 isMutexType#0 isThreadsObjectType#0 isAtomicType#0 isAtomicReadonlyField#0 atomicMemberMessage#0 isLockCall#0 shownSource#0 usingEdits#0 isGuardType#0 guardArgumentWhy#0 guardSlot#0 guardUseIn#0 guardSlot#0 isGuardedAccess#0 shownSource#0 copiedSlot#0 storedInto#0 storeTargetType#0 shownSource#0 copiedSlot#0 storedInto#0 copiedSlot#0 shownSource#0 walkMutexes#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=isMutexType#1 isFreshValue#1 isMutexType#1 isThreadsObjectType#1 threadsLiteralMessage#0 isAtomicType#1 isAtomicReadonlyField#1 atomicMemberMessage#1 isGuardType#1 guardArgumentWhy#1 TypeTable.typeName#0 guardSlot#1 guardUseIn#1 guardSlot#1 isGuardedAccess#1 copiedSlot#1 TypeTable.isArray#0 storeTargetType#1 TypeTable.stripNull#0 isScalarArgument#0 copiedSlot#1 guardStoreMessage#0 isScalarArgument#0 copiedSlot#1 guardDerivedMessage#0 walkMutexes#1
   pointer node: size=40 writesThrough=true captured=true passedTo=ScopeFinding.constructor#1 ScopeFinding.constructor#1 ScopeFinding.constructor#1 isLockCall#1 fixedFinding#0 ScopeFinding.constructor#1 ScopeFinding.constructor#1 isGuardedAccess#2 shownSource#1 boundNameOf#0 ScopeFinding.constructor#1
   pointer parents: size=0 writesThrough=true captured=false passedTo=isUsingInitialiser#1 boundNameOf#1 usingEdits#2 isStoreTarget#1 boundNameOf#1 walkMutexes#3
   pointer out: size=0 writesThrough=true captured=false passedTo=walkMutexes#4
@@ -7773,90 +7778,91 @@ function walkMutexes(program: CheckedProgram, table: TypeTable, node: Node, pare
   callee +11:14 new ScopeFinding -> @ScopeFinding.constructor
   callee +11:37 threadsLiteralMessage -> @threadsLiteralMessage
   callee +15:5 isAtomicType -> @isAtomicType
-  callee +19:8 isAtomicReadonlyField -> @isAtomicReadonlyField
-  callee +21:16 new ScopeFinding -> @ScopeFinding.constructor
-  callee +21:39 atomicMemberMessage -> @atomicMemberMessage
-  callee +24:14 isLockCall -> @isLockCall
-  callee +25:10 isUsingInitialiser -> @isUsingInitialiser
-  local +26:13 callee: Node (const)
-  callee +26:22 unwrapParens -> @unwrapParens
-  local +27:13 mutex: string (const)
-  callee +27:55 shownSource -> @shownSource
-  local +28:13 message: string (const)
-  callee +28:23 lockNotUsingMessage -> @lockNotUsingMessage
-  callee +28:43 boundNameOf -> @boundNameOf
-  callee +29:16 fixedFinding -> @fixedFinding
-  callee +29:44 usingEdits -> @usingEdits
-  callee +31:14 isGuardType -> @isGuardType
-  local +32:11 named: string (const)
-  local +33:11 asValue: boolean (const)
-  local +40:13 call: Node | null (const)
-  local +41:13 passed: boolean (const)
-  local +43:13 why: string (const)
-  callee +43:45 guardArgumentWhy -> @guardArgumentWhy
-  local +44:13 guard: string (const)
-  callee +44:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +47:11 new ScopeFinding -> @ScopeFinding.constructor
-  callee +47:34 guardUseMessage -> @guardUseMessage
-  callee +47:64 guardSlot -> @guardSlot
-  local +52:15 helper: string (const)
-  callee +52:24 freshName -> @freshName
-  local +53:15 used: string (const)
-  callee +53:38 guardUseIn -> @guardUseIn
-  local +54:15 slot: string (const)
-  callee +54:47 guardSlot -> @guardSlot
-  local +55:15 message: string (const)
-  callee +55:25 guardArgumentMessage -> @guardArgumentMessage
-  callee +56:18 new ScopeFinding -> @ScopeFinding.constructor
-  callee +60:14 isGuardedAccess -> @isGuardedAccess
-  local +63:11 base: boolean (const)
-  local +67:11 above: Node | null (const)
-  local +77:13 chain: string (const)
-  callee +77:21 shownSource -> @shownSource
-  local +78:13 slot: CopiedSlot (const)
-  callee +78:20 copiedSlot -> @copiedSlot
-  local +79:13 args: Node[] (const)
-  local +80:13 from: Node | null (const)
-  callee +80:51 unwrapParens -> @unwrapParens
-  local +81:13 value: string (const)
-  callee +81:38 TypeTable.isArray -> @TypeTable.isArray
-  callee +81:60 storedInto -> @storedInto
-  local +82:13 store: string (const)
-  callee +83:79 slotLiteral -> @slotLiteral
-  callee +84:16 new ScopeFinding -> @ScopeFinding.constructor
-  callee +84:40 guardMethodMessage -> @guardMethodMessage
-  callee +87:35 isStoreTarget -> @isStoreTarget
-  local +89:13 stored: i32 (const)
-  callee +90:46 unwrapParens -> @unwrapParens
-  local +91:15 slot: i32 (const)
-  callee +91:22 storeTargetType -> @storeTargetType
-  callee +92:25 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +93:20 new ScopeFinding -> @ScopeFinding.constructor
-  callee +95:34 isScalarArgument -> @isScalarArgument
-  local +96:15 target: string (const)
-  callee +96:24 shownSource -> @shownSource
-  local +97:15 from: Node | null (const)
-  callee +97:69 unwrapParens -> @unwrapParens
-  local +98:15 slot: CopiedSlot (const)
-  callee +98:22 copiedSlot -> @copiedSlot
-  local +99:15 store: string (const)
-  callee +99:64 storedInto -> @storedInto
-  callee +100:18 new ScopeFinding -> @ScopeFinding.constructor
-  callee +100:43 guardStoreMessage -> @guardStoreMessage
-  callee +102:30 isScalarArgument -> @isScalarArgument
-  local +103:13 slot: CopiedSlot (const)
-  callee +103:20 copiedSlot -> @copiedSlot
-  callee +103:47 shownSource -> @shownSource
-  local +104:13 bound: string (const)
-  callee +104:21 boundNameOf -> @boundNameOf
-  local +105:13 read: string (const)
-  callee +107:49 freshName -> @freshName
-  callee +107:80 lastWordOf -> @lastWordOf
-  local +109:13 field: string (const)
-  callee +110:16 new ScopeFinding -> @ScopeFinding.constructor
-  callee +110:39 guardDerivedMessage -> @guardDerivedMessage
-  local +115:14 child: Node (const)
-  callee +116:5 walkMutexes -> @walkMutexes
+  local +17:11 owner: i32 (const)
+  callee +18:21 isAtomicReadonlyField -> @isAtomicReadonlyField
+  callee +19:16 new ScopeFinding -> @ScopeFinding.constructor
+  callee +19:39 atomicMemberMessage -> @atomicMemberMessage
+  callee +22:14 isLockCall -> @isLockCall
+  callee +23:10 isUsingInitialiser -> @isUsingInitialiser
+  local +24:13 callee: Node (const)
+  callee +24:22 unwrapParens -> @unwrapParens
+  local +25:13 mutex: string (const)
+  callee +25:55 shownSource -> @shownSource
+  local +26:13 message: string (const)
+  callee +26:23 lockNotUsingMessage -> @lockNotUsingMessage
+  callee +26:43 boundNameOf -> @boundNameOf
+  callee +27:16 fixedFinding -> @fixedFinding
+  callee +27:44 usingEdits -> @usingEdits
+  callee +29:14 isGuardType -> @isGuardType
+  local +30:11 named: string (const)
+  local +31:11 asValue: boolean (const)
+  local +38:13 call: Node | null (const)
+  local +39:13 passed: boolean (const)
+  local +41:13 why: string (const)
+  callee +41:45 guardArgumentWhy -> @guardArgumentWhy
+  local +42:13 guard: string (const)
+  callee +42:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +45:11 new ScopeFinding -> @ScopeFinding.constructor
+  callee +45:34 guardUseMessage -> @guardUseMessage
+  callee +45:64 guardSlot -> @guardSlot
+  local +50:15 helper: string (const)
+  callee +50:24 freshName -> @freshName
+  local +51:15 used: string (const)
+  callee +51:38 guardUseIn -> @guardUseIn
+  local +52:15 slot: string (const)
+  callee +52:47 guardSlot -> @guardSlot
+  local +53:15 message: string (const)
+  callee +53:25 guardArgumentMessage -> @guardArgumentMessage
+  callee +54:18 new ScopeFinding -> @ScopeFinding.constructor
+  callee +58:14 isGuardedAccess -> @isGuardedAccess
+  local +61:11 base: boolean (const)
+  local +65:11 above: Node | null (const)
+  local +75:13 chain: string (const)
+  callee +75:21 shownSource -> @shownSource
+  local +76:13 slot: CopiedSlot (const)
+  callee +76:20 copiedSlot -> @copiedSlot
+  local +77:13 args: Node[] (const)
+  local +78:13 from: Node | null (const)
+  callee +78:51 unwrapParens -> @unwrapParens
+  local +79:13 value: string (const)
+  callee +79:38 TypeTable.isArray -> @TypeTable.isArray
+  callee +79:60 storedInto -> @storedInto
+  local +80:13 store: string (const)
+  callee +81:79 slotLiteral -> @slotLiteral
+  callee +82:16 new ScopeFinding -> @ScopeFinding.constructor
+  callee +82:40 guardMethodMessage -> @guardMethodMessage
+  callee +85:35 isStoreTarget -> @isStoreTarget
+  local +87:13 stored: i32 (const)
+  callee +88:46 unwrapParens -> @unwrapParens
+  local +89:15 slot: i32 (const)
+  callee +89:22 storeTargetType -> @storeTargetType
+  callee +90:25 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +91:20 new ScopeFinding -> @ScopeFinding.constructor
+  callee +93:34 isScalarArgument -> @isScalarArgument
+  local +94:15 target: string (const)
+  callee +94:24 shownSource -> @shownSource
+  local +95:15 from: Node | null (const)
+  callee +95:69 unwrapParens -> @unwrapParens
+  local +96:15 slot: CopiedSlot (const)
+  callee +96:22 copiedSlot -> @copiedSlot
+  local +97:15 store: string (const)
+  callee +97:64 storedInto -> @storedInto
+  callee +98:18 new ScopeFinding -> @ScopeFinding.constructor
+  callee +98:43 guardStoreMessage -> @guardStoreMessage
+  callee +100:30 isScalarArgument -> @isScalarArgument
+  local +101:13 slot: CopiedSlot (const)
+  callee +101:20 copiedSlot -> @copiedSlot
+  callee +101:47 shownSource -> @shownSource
+  local +102:13 bound: string (const)
+  callee +102:21 boundNameOf -> @boundNameOf
+  local +103:13 read: string (const)
+  callee +105:49 freshName -> @freshName
+  callee +105:80 lastWordOf -> @lastWordOf
+  local +107:13 field: string (const)
+  callee +108:16 new ScopeFinding -> @ScopeFinding.constructor
+  callee +108:39 guardDerivedMessage -> @guardDerivedMessage
+  local +113:14 child: Node (const)
+  callee +114:5 walkMutexes -> @walkMutexes
 function guardArgumentWhy(program: CheckedProgram, table: TypeTable, call: Node, arg: Node, name: string): string -> @guardArgumentWhy
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.isCompileTime TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq unwrapParens
@@ -7960,7 +7966,7 @@ function regionLockMessageFor(program: CheckedProgram, table: TypeTable, facts: 
   sharedWrite: via takesLock
   calls: StringSet.constructor isLockMethod lockCallName mutexPath nish_panic_index oneLine regionAtomicMessageFor regionLockMessage takesLock unwrapParens
   pointer program: size=1176 writesThrough=false captured=false passedTo=regionAtomicMessageFor#0 mutexPath#1 oneLine#0 regionAtomicMessageFor#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=regionAtomicMessageFor#1 mutexPath#0 regionAtomicMessageFor#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=regionAtomicMessageFor#1 mutexPath#0 regionAtomicMessageFor#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=takesLock#0 regionAtomicMessageFor#2 regionAtomicMessageFor#2
   pointer node: size=40 writesThrough=false captured=false passedTo=lockCallName#0 regionAtomicMessageFor#3 oneLine#1 regionAtomicMessageFor#3
   pointer state: size=48 writesThrough=false captured=false passedTo=regionAtomicMessageFor#5 regionLockMessage#0 regionAtomicMessageFor#5
@@ -7983,14 +7989,14 @@ function regionLockMessageFor(program: CheckedProgram, table: TypeTable, facts: 
 function regionAtomicMessageFor(program: CheckedProgram, table: TypeTable, facts: FactsTable, node: Node, callee: FunctionSig, state: RegionState): string -> @regionAtomicMessageFor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reachesAtomic
-  calls: StringSet.constructor heldPath isAtomicMethod lockCallName nish_panic_index nish_str_concat oneLine reachesAtomic regionAtomicMessage unwrapParens
-  pointer program: size=1176 writesThrough=false captured=false passedTo=heldPath#1 oneLine#0
-  pointer table: size=256 writesThrough=false captured=false passedTo=heldPath#0
+  calls: StringSet.constructor atomicNoun heldReaches isAtomicMethod lockCallName nish_panic_index nish_str_concat oneLine reachesAtomic regionAtomicMessage unwrapParens
+  pointer program: size=1176 writesThrough=false captured=false passedTo=heldReaches#0 atomicNoun#0 oneLine#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=heldReaches#1 atomicNoun#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=reachesAtomic#0
   pointer node: size=40 writesThrough=false captured=false passedTo=lockCallName#0 oneLine#1
   pointer callee: size=360 writesThrough=false captured=false passedTo=lockCallName#1 isAtomicMethod#0
   pointer state: size=48 writesThrough=false captured=false passedTo=regionAtomicMessage#0
-  stackSites=2 stackLocals=0
+  stackSites=3 stackLocals=1
   local +0:7 want: i32 (let)
   local +1:7 what: string (let)
   callee +1:14 lockCallName -> @lockCallName
@@ -7999,11 +8005,14 @@ function regionAtomicMessageFor(program: CheckedProgram, table: TypeTable, facts
   callee +5:15 reachesAtomic -> @reachesAtomic
   callee +5:49 new StringSet -> @StringSet.constructor
   local +8:7 k: i32 (let)
-  local +10:11 path: string (const)
-  callee +10:18 heldPath -> @heldPath
-  callee +17:7 new StringSet -> @StringSet.constructor
-  callee +21:14 regionAtomicMessage -> @regionAtomicMessage
-  callee +21:53 oneLine -> @oneLine
+  local +10:11 reaches: SiblingReach[] (const)
+  callee +11:5 heldReaches -> @heldReaches
+  callee +18:7 new StringSet -> @StringSet.constructor
+  local +22:16 reach: SiblingReach (const)
+  local +24:15 atomic: string (const)
+  callee +24:24 atomicNoun -> @atomicNoun
+  callee +25:16 regionAtomicMessage -> @regionAtomicMessage
+  callee +25:69 oneLine -> @oneLine
 function scopeNameOf(site: ScopeSite): string -> @scopeNameOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer site: size=32 writesThrough=false captured=false
