@@ -64,7 +64,12 @@ export const GFX_WROTE_PASTED: i32 = 6
 /** The clipboard was asked for a text and has none, or none it gives. @internal */
 export const GFX_WROTE_REFUSED: i32 = 7
 
-/** 1 while a field takes text. @internal */
+/**
+ * Which field takes text: 0 for none, and else a number that differs from the last
+ * field's, so that the host starts again for each.
+ *
+ * @internal
+ */
 export const GFX_TEXT_ON: i32 = 0
 
 /** 1 for a field of one line. @internal */
@@ -188,6 +193,38 @@ export const gfxPushText = (wrote: i32, from: i32, to: i32, text: readonly u8[],
   return byteRingPush(GFX_TEXT_RING, HELD, 0, length + HEAD) && gfxPushInput(GFX_EVENT_TEXT, 0, 0, 0, 0, 0, 0)
 }
 
+// Where the character `count` characters after the one at `from` starts, or the text's end.
+const afterCharacters = (text: readonly u8[], length: i32, from: i32, count: i32): i32 => {
+  let left = count
+  for (let i: i32 = from; i >= 0 && i < length && i < toI32(text.length); i++) {
+    // The later bytes of a character are 128 to 191.
+    if ((text[i] & 192) !== 128) {
+      if (left <= 0) {
+        return i
+      }
+      left = left - 1
+    }
+  }
+  return length
+}
+
+/**
+ * Puts what an input method is making in the ring, as `gfxPushText` does. A window
+ * counts its cursor in characters, and the record in bytes.
+ *
+ * @param text the bytes of the text
+ * @param length how many of them there are
+ * @param start the characters before the cursor, or a number below 0 for all of them
+ * @param count the characters it marks after the cursor, or a number below 0 for none
+ * @returns false when it is too long or there is no room, which drops it
+ * @internal
+ */
+export const gfxPushComposed = (text: readonly u8[], length: i32, start: i32, count: i32): boolean => {
+  const from = start < 0 ? length : afterCharacters(text, length, 0, start)
+  const to = afterCharacters(text, length, from, count)
+  return gfxPushText(GFX_WROTE_COMPOSED, from, to, text, length)
+}
+
 /**
  * A record that was read from the ring. There is one, which the next read fills again.
  *
@@ -267,10 +304,11 @@ export const gfxListenText = (isOn: boolean, isLine: boolean, isMasked: boolean)
   for (let i: i32 = 0; i < 4; i++) {
     GFX_TEXT_RING[i] = GFX_TEXT_RING[i + 4]
   }
-  GFX_TEXT[GFX_TEXT_ON] = isOn ? 1 : 0
   GFX_TEXT[GFX_TEXT_LINE] = isLine ? 1 : 0
   GFX_TEXT[GFX_TEXT_MASKED] = isMasked ? 1 : 0
-  GFX_TEXT[GFX_TEXT_TURNS] = gfxNextCount(GFX_TEXT[GFX_TEXT_TURNS])
+  const turn = gfxNextCount(GFX_TEXT[GFX_TEXT_TURNS])
+  GFX_TEXT[GFX_TEXT_TURNS] = turn
+  GFX_TEXT[GFX_TEXT_ON] = isOn ? turn : 0
 }
 
 /**
