@@ -247,7 +247,7 @@ const RESERVING =
   /^(?:[\s>*+_#|`\d.)-]|\[[ x]?\])*(?:reserve[sd]?\s+(?:diagnostic\s+)?codes?|(?:diagnostic\s+)?codes?\s+reserved)\b.*(?:NL|:)/i
 
 /** The one form such a line takes: the codes, then the stage that will add them. */
-const RESERVATION = /^\*\*Reserves codes:\*\* (NL\d{4}(?:, NL\d{4})*) \([^()]+\)$/
+const RESERVATION = /^\*\*Reserves codes:\*\* (NL\d{4,}(?:, NL\d{4,})*) \([^()]+\)$/
 
 /** The codes the plans in `dir` reserve, each with its place, and every line that reserves one badly. */
 const reservations = (dir) => {
