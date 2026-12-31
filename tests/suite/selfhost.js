@@ -1818,11 +1818,11 @@ export const diagnosticsSections = async () => {
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/array.ts:122, which
       // the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
-      // The same gap: under f64 the relay reaches std/net/quic-packet.ts:2174. Its f64 warnings
+      // The same gap: under f64 the relay reaches a panic site in std/net/quic-packet.ts. Its f64 warnings
       // are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
-      // The same gap (#3307): under f64 the chat reaches std/net/http-server.ts:2417. Its default build is strict, and
-      // its f64 warnings are still read, by the `game-net-chat` check after the loop below.
+      // The same gap (#3307): under f64 the chat reaches `h1Sniff` in std/net/http-server.ts. Its default build is
+      // strict, and its f64 warnings are still read, by the `game-net-chat` check after the loop below.
       ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
@@ -1973,18 +1973,15 @@ export const diagnosticsSections = async () => {
 
     // No example opts out of the no-panic default: its header, its smoke line,
     // its build script and its README are what a user copies. Every file under
-    // `examples/` is read, but for what the builds leave there (`.gitignore`).
+    // `examples/` that git tracks or would add is read, so no build's output is.
     {
-      const built = new Set(["build", "dist", "node_modules"])
-      const exampleFiles = (dir) =>
-        fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-          const name = `${dir}/${entry.name}`
-          if (entry.isDirectory()) {
-            return built.has(entry.name) ? [] : exampleFiles(name)
-          }
-          return entry.isFile() ? [name] : []
-        })
-      const read = exampleFiles("examples")
+      const read = execFileSync(
+        "git",
+        ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "examples"],
+        { cwd: root, encoding: "utf8" }
+      )
+        .split("\0")
+        .filter((f) => f !== "" && fs.statSync(path.join(root, f), { throwIfNoEntry: false })?.isFile())
       const optOuts = read.flatMap((file) =>
         optOutLines(file, fs.readFileSync(path.join(root, file), "utf8"))
       )
@@ -2001,7 +1998,7 @@ export const diagnosticsSections = async () => {
         encoding: "utf8",
         env: { ...process.env, NO_COLOR: "1" },
       }).stdout
-      const flagged = [
+      const missed = [
         ["x.ts", `// smoke: args ${ALLOW_PANICS}`],
         ["x.ts", `// smoke: args --number-mode f64 ${ALLOW_PANICS}`],
         ["x.ts", ` *     nish examples/x.ts ${ALLOW_PANICS} --link x`],
@@ -2014,7 +2011,7 @@ export const diagnosticsSections = async () => {
         ["x/README.md", `nish examples/x/main.ts ${ALLOW_PANICS} --link x`],
         ["x/README.md", `Build it with \`nish main.ts ${ALLOW_PANICS}\`.`],
       ].filter(([file, line]) => optOutLines(file, `\n${line}\n`).length !== 1)
-      const prose = [
+      const falseAlarms = [
         ["x.ts", ` * \`RING_CORRUPT\`, so the rings need no\n * \`${ALLOW_PANICS}\`; the callers`],
         ["x/README.md", `It needs no \`${ALLOW_PANICS}\`.`],
         ["x/help.ts", help],
@@ -2022,8 +2019,8 @@ export const diagnosticsSections = async () => {
       ].flatMap(([file, text]) => optOutLines(file, text))
       check(
         "performance gate: the opt-out guard flags each form of an opt-out, and neither prose nor the compiler's --help",
-        help.includes(ALLOW_PANICS) && flagged.length === 0 && prose.length === 0,
-        `not flagged:\n${flagged.map((form) => form.join(": ")).join("\n")}\nflagged:\n${prose.join("\n")}`
+        help.includes(ALLOW_PANICS) && missed.length === 0 && falseAlarms.length === 0,
+        `not flagged:\n${missed.map((form) => form.join(": ")).join("\n")}\nflagged:\n${falseAlarms.join("\n")}`
       )
     }
 
