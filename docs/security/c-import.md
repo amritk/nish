@@ -667,11 +667,11 @@ any function another module of the program declares variadic
 
 A `printf` format the compiler checks is read against its arguments, so that
 call cannot make C read an argument that was not passed or take a number for a
-pointer: the format is a
-literal (NL2997), the counts agree (NL2996), each conversion reads the type it
-is given (NL2994, NL2998), and `%n`, `%ls`, `%lc`, `L` and a conversion the
-compiler does not know are refused (NL2995). A `scanf` argument is a `CPtr`
-(NL2993), so C never writes into a `string`. The function's kind comes from the
+pointer: the format is a literal (NL2997), the counts agree (NL2996), each
+conversion reads the type it is given (NL2994, NL2998), and `%n`, `%ls`, `%lc`, `L` and a conversion the
+compiler does not know are refused (NL2995).
+
+A `scanf` argument is a `CPtr` (NL2993), so C never writes into a `string`. The function's kind comes from the
 table for the C library, and from the header's `format` attribute otherwise. A
 header that marks two different formats on one variadic function gets no
 binding for it, because one of the two would go unchecked. What is not checked

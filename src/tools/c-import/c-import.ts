@@ -2406,7 +2406,8 @@ export class Importer {
         const f = this.funcs[at]
         // One call has one format to be checked against, so a function that
         // marks two would have its other one read unchecked.
-        const again = f.formatKind !== FORMAT_NONE && (f.formatKind !== mark.kind || f.formatParam !== mark.at)
+        const again =
+          f.formatKind !== FORMAT_NONE && (f.formatKind !== mark.kind || f.formatParam !== mark.at)
         if (again && f.variadic && f.why.length === 0) {
           f.why = "has two format strings, and a call is checked against one"
         }
