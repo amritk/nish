@@ -10,10 +10,106 @@
 // allocates; every byte each write leaves is folded into the checksum, so the
 // optimiser cannot drop a write nor compute the loop once. The fold is inside
 // the timed loop, and the ns/op it prints is a write and a fold.
+//
+// `string` and `bytes` as the mode time one value written from a `string`
+// (`JsonWriter.string`) or from a window of a `u8[]` (`stringBytes`), of
+// `process.argv[3]` bytes with one byte in `process.argv[4]` escaped, at random
+// (WP68 S5). A fold would cost several times a long copy, so these write
+// and fold every text once before the clock starts, and the timed loop folds
+// the cursor and one byte whose place moves with the iteration.
 import { JsonWriter } from "nish/json"
+
+/** The bytes a random escaped byte is picked from: two of the seven short escapes' kinds and two control bytes. */
+const ESCAPED: readonly u8[] = [34, 92, 10, 1]
+
+/** `texts` texts of `length` lower-case letters, one byte in `every` (a power of two) one of `ESCAPED`. */
+const randomTexts = (texts: i32, length: i32, every: i32): u8[][] => {
+  const all: u8[][] = []
+  let x: u32 = 2463534242
+  const mask: u32 = toU32(every - 1)
+  const letters: u32 = 26
+  const three: u32 = 3
+  for (let t: i32 = 0; t < texts; t += 1) {
+    const text: u8[] = []
+    for (let k: i32 = 0; k < length; k += 1) {
+      x = x ^ (x << 13)
+      x = x ^ (x >>> 17)
+      x = x ^ (x << 5)
+      const roll: u32 = x >>> 8
+      if ((roll & mask) === 0) {
+        text.push(ESCAPED[toI32((x >>> 3) & three)])
+      } else {
+        text.push(toU8(97 + toI32(roll % letters)))
+      }
+    }
+    all.push(text)
+  }
+  return all
+}
+
+/** `bytes`, all of them ASCII, as a string. */
+const asciiText = (bytes: u8[]): string => {
+  const parts: string[] = []
+  for (const b of bytes) {
+    parts.push(String.fromCharCode(toI32(b)))
+  }
+  return parts.join("")
+}
+
+/** The `string` and `bytes` modes: `count` writes of a `length`-byte value, one byte in `every` escaped. */
+const timeTexts = (count: i32, fromBytes: boolean, length: i32, every: i32): i32 => {
+  // Enough short texts that a branch predictor cannot learn where their
+  // escapes are, and few enough long ones that they stay in the cache.
+  const texts: i32 = length > 64 ? 64 : 1024
+  const bytes: u8[][] = randomTexts(texts, length, every)
+  const strings: string[] = []
+  for (const text of bytes) {
+    strings.push(asciiText(text))
+  }
+  const out = new Array<u8>(length * 6 + 16)
+  const w = new JsonWriter(out, 0)
+  const factor: u32 = 31
+  let sum: u32 = 0
+  for (let t: i32 = 0; t < texts; t += 1) {
+    w.reset(out, 0)
+    if (fromBytes) {
+      w.stringBytes(bytes[t], 0, length)
+    } else {
+      w.string(strings[t])
+    }
+    for (let k: i32 = 0; k < w.end && k < toI32(out.length); k += 1) {
+      sum = sum * factor + toU32(out[k])
+    }
+  }
+  const t0: i64 = monotonicNanos()
+  for (let i: i32 = 0; i < count; i += 1) {
+    const pick: i32 = i % texts
+    w.reset(out, 0)
+    if (fromBytes) {
+      w.stringBytes(bytes[pick], 0, length)
+    } else {
+      w.string(strings[pick])
+    }
+    const end: i32 = w.end
+    const at: i32 = end > 0 ? i % end : 0
+    sum = sum * factor + toU32(end) + toU32(out[at])
+  }
+  const elapsed: i64 = monotonicNanos() - t0
+  console.log(`checksum ${sum} failed ${w.failed} count ${count} ns ${elapsed}`)
+  return 0
+}
 
 export const main = (): i32 => {
   const count: i32 = toI32(process.argv.length) > 1 ? toI32(parseInt(process.argv[1])) : 2000000
+  const mode: string = toI32(process.argv.length) > 2 ? process.argv[2] : ""
+  if ((mode === "string" || mode === "bytes") && toI32(process.argv.length) > 4) {
+    return timeTexts(
+      count,
+      mode === "bytes",
+      toI32(parseInt(process.argv[3])),
+      toI32(parseInt(process.argv[4]))
+    )
+  }
   const messages: string[] = []
   for (let k: i32 = 0; k < 64; k += 1) {
     messages.push(`Hello, World! ${k}`)
@@ -41,7 +137,6 @@ export const main = (): i32 => {
       numbers.push(sign * (x + 1.0) * 0.1)
     }
   }
-  const mode: string = toI32(process.argv.length) > 2 ? process.argv[2] : ""
   // The mode is chosen here, before the clock starts: the loop branches on a
   // boolean it never changes, not on a string compare. 256 bytes hold eight
   // doubles of up to 24 bytes each with their commas; the object modes use
