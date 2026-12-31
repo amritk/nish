@@ -96,6 +96,20 @@ export const writeTo = (i: i32, value: string): void => {
 }
 
 /**
+ * Gives a field the focus as a program does, with no press on it.
+ *
+ * @param i which of the fields, from 0
+ */
+export const focusOn = (i: i32): void => {
+  const app = APPS[0]
+  const field: TextInput | null = i >= 0 && i < FIELDS ? INPUTS[i] : null
+  if (app !== null && field !== null) {
+    app.input.focus.focus(field.node)
+    requestRedraw()
+  }
+}
+
+/**
  * Starts the fields: what nish/page/gfx calls.
  *
  * @returns what `runApp` answers

@@ -814,8 +814,13 @@ export interface GfxInput {
   ): boolean;
   /** Pushes one record, or keeps it under `key` until the ring has room. */
   keep(key: string, words: readonly number[]): void;
-  /** A `keydown`. */
-  keyDown(e: KeyboardEvent): void;
+  /**
+   * A `keydown`. One with Control, Alt or Command held is left to the browser.
+   *
+   * @param e - the event
+   * @param isText - whether a text field asks for the key, which has uses for some of those
+   */
+  keyDown(e: KeyboardEvent, isText?: boolean): void;
   /** A `keyup`. */
   keyUp(e: KeyboardEvent): void;
   /** Sends again the releases and the resize a full ring dropped, in order. */

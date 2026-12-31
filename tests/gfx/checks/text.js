@@ -1,0 +1,152 @@
+// nish/gfx/text in a browser: runtime/page-gfx-text.mjs's hidden text box and
+// the clipboard, between a real page and std/ui/text-input.ts's fields. The
+// page is tests/gfx/text-page.mjs, whose cases type, compose, copy and paste
+// with the browser's own input, and the program is tests/gfx/text-page.ts. It
+// draws nothing, so no GPU is needed. What the page itself reports as an error is
+// read at the end of its case, where the wanted answers have nothing. What the window's half does is in
+// tests/gfx.js, with tests/gfx/triangle.c.
+import path from "node:path"
+import { editBetween } from "../../../runtime/page-gfx-text.mjs"
+import { runScript, writePages } from "./audio.js"
+import { pageBuild } from "./passes.js"
+
+// What each case reads: a field as its text, then its anchor and its cursor in
+// bytes. A field reads the same whichever way its text arrived.
+const WANT = {
+  // Enter, a character of four bytes taken back, and an undo.
+  typing: [
+    "h\u00e9llo 6-6",
+    "h\u00e9llo\n\u{1f600}! 12-12",
+    "h\u00e9llo\n! 7-7",
+    "h\u00e9llo\n\u{1f600}! 11-11",
+  ],
+  // Enter adds nothing, the box has only the mask, and nothing offers to complete or to keep the text.
+  masked: ["pass 4-4", "INPUT,password,off,false,off", "****"],
+  selecting: ["one two 0-7", "0,7", "one two 7-6", "6,7,backward", "one twO 7-7"],
+  // A line feed is a space in a field of one line, a NUL is left out, half a
+  // character is U+FFFD, and a text over 65,536 bytes is refused whole.
+  pasting: ["[]one two\ufffd 12-12", " 0-0", " 0-0", " 65536-65536"],
+  // The clipboard after each: an empty selection and a password leave it alone.
+  copying: ["one two 0-7", "one two", "one tw 6-6", "o", "o", "pass 0-4", "o"],
+  // The keys of the candidate window do nothing, and one undo takes it all back.
+  composing: ["a\u306bb 4-4", "a\u306b\u307bb 7-7", "a\u306b\u307bb 7-7", "a\u65e5\u672cb 7-7", "ab 1-1"],
+  // Another field, then another part of the page, which keeps the focus.
+  leaving: ["ab\u306b 5-5", "TEXTAREA", "ab\u306b 5-5", "x 1-1", "BUTTON,1", 0],
+  writing: [
+    "h\u00e9llo w\u00f6rld\r\n 3-3",
+    '["h\u00e9llo w\u00f6rld \\n",2]',
+    "h\u00e9!llo w\u00f6rld\r\n 4-4",
+    900,
+    "xxxxxxxxx 5-5",
+  ],
+  interrupted: ["new text 5-5", "new text", "new t!ext 6-6", "new t!ext", "new text 5-5"],
+  overlong: ["ab 2-2", 2, "abc 3-3"],
+  full: [true, "9! 301-301"],
+  tapping: ["BODY", "TEXTAREA", "tap 3-3"],
+}
+
+// Each guard of the page with the case that fails without it.
+const MUTANTS = [
+  ["the cap on a pasted text", "pasting", ["if (bytes.length <= TEXT_MAX) {", "{"]],
+  ["the cap on an edit", "overlong", ["if (bytes.length > TEXT_MAX) {", "if (false) {"]],
+  [
+    "the change that waits for room",
+    "full",
+    [
+      "was.slice(edit.from, edit.to)).length, bytes)) {",
+      "was.slice(edit.from, edit.to)).length, bytes) && false) {",
+    ],
+  ],
+  ["the carriage return", "writing", ['replaceAll("\\r", " ")', 'replaceAll("\\r", "\\r")']],
+  ["a password's own box", "masked", ['made.type = "password";', ""]],
+  ["autocomplete", "masked", ['made.setAttribute("autocomplete", "off");', ""]],
+  ["the keys of an input method", "composing", ["e.isComposing === true || e.keyCode === 229 || ", ""]],
+  [
+    "the end of a composition the program wrote over",
+    "interrupted",
+    ["    if (words[TEXT_FILL] !== filled || words[TEXT_MOVES] !== moved) {\n      drop();\n    }\n", ""],
+  ],
+  [
+    "the focus of the rest of the page",
+    "leaving",
+    ["    if (isOwn(page.activeElement)) {\n      focusBox();\n    }", "    focusBox();"],
+  ],
+  ["the box's end", "leaving", ["boxes.text?.remove();", ""]],
+  [
+    "a copy that has nothing to give",
+    "copying",
+    ["waiting?.no();\n    } else {", 'waiting?.yes(new Blob([""], { type: "text/plain" }));\n    } else {'],
+  ],
+  ["the side a selection grows from", "selecting", ["isBack = cursor < anchor;", "isBack = false;"]],
+  ["the tap that opens the keyboard", "tapping", ["          focusBox();\n        },", "        },"]],
+]
+
+// The edits that a wrong one would still make the right text of: `was`, `now`,
+// the cursor in `now`, and the edit. Every place is in UTF-16 units.
+const EDITS = [
+  ["what was typed among its like", "aa", "aaa", 2, [1, 1, "a"]],
+  ["the same at the end", "aa", "aaa", 3, [2, 2, "a"]],
+  ["what was taken out", "abcd", "ad", 1, [1, 3, ""]],
+  ["a word put for another", "teh cat", "the cat", 3, [1, 3, "he"]],
+  // U+1F600 and U+1F601 share their first half, U+1F600 and U+1FA00 their last.
+  ["a character whose first half stays", "\u{1f600}", "\u{1f601}", 2, [0, 2, "\u{1f601}"]],
+  ["a character whose last half stays", "\u{1f600}", "\u{1fa00}", 2, [0, 2, "\u{1fa00}"]],
+  ["nothing", "ab", "ab", 1, [1, 1, ""]],
+]
+
+const editChecks = ({ check }) => {
+  for (const [name, was, now, cursor, want] of EDITS) {
+    const { from, to, text } = editBetween(was, now, cursor)
+    const got = JSON.stringify([from, to, text])
+    check(`gfx text: the edit between two texts is ${name}`, got === JSON.stringify(want), got)
+  }
+}
+
+const pageChecks = (helpers) => {
+  const { has, check, skip, root, buildDir } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx text: clang or wasm-ld not on PATH, so the page's fields are not built")
+    return
+  }
+  const app = pageBuild(helpers, "text-page.ts", "gfx-text-page")
+  if (app === null) {
+    return
+  }
+  const names = Object.keys(WANT)
+  const pages = MUTANTS.map(([, , edit], i) =>
+    writePages(buildDir, `gfx-text-mutant-${i}`, [edit], "page-gfx-text.mjs")
+  )
+  const asked = [
+    ...names.map((name) => `${name}=${path.join(root, "runtime")}`),
+    ...pages.flatMap(({ file }, i) => (file === null ? [] : [`${MUTANTS[i][1]}=${path.dirname(file)}`])),
+  ]
+  const { got: answer, why } = runScript(path.join(root, "tests", "gfx", "text-page.mjs"), [app, ...asked])
+  if (answer?.skip !== undefined) {
+    skip(`gfx text: ${answer.skip}, so no page takes text`)
+    return
+  }
+  const read = answer?.value ?? []
+  check(
+    `gfx text: the page answers all ${asked.length} cases`,
+    read.length === asked.length && names.length === 12,
+    `${answer?.error ?? ""}\n${why}`
+  )
+  names.forEach((name, i) => {
+    const want = JSON.stringify(WANT[name])
+    check(`gfx text: a page's field, ${name}`, JSON.stringify(read[i]) === want, JSON.stringify(read[i]))
+  })
+  let at = names.length
+  MUTANTS.forEach(([guard, name], i) => {
+    const isWritten = pages[i].file !== null
+    const got = isWritten ? JSON.stringify(read[at]) : pages[i].why
+    at += isWritten ? 1 : 0
+    const isCaught = isWritten && got !== undefined && got !== JSON.stringify(WANT[name])
+    check(`gfx text: without ${guard}, the case "${name}" fails`, isCaught, got)
+  })
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  editChecks(helpers)
+  pageChecks(helpers)
+}
