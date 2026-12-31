@@ -1,0 +1,6 @@
+PASS  a million keystrokes keep no memory
+PASS  and they were a million
+PASS  the text is what the last of them left
+PASS  and can be taken back
+PASS  nor with a font and wrapped lines
+ui_text_input_memory: 5 passed, 0 failed, 0 skipped

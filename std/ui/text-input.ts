@@ -1931,8 +1931,8 @@ class Fields {
   constructor(rt: Rt) {
     this.rt = rt
     this.made = new Store<TextInput>(rt, rt.addStore(updateFields))
-    this.hands = new Store<Hand>(rt, rt.addStore(updateHands))
-    this.desks = new Store<Desk>(rt, rt.addStore(updateDesks))
+    this.hands = new Store<Hand>(rt, rt.addStore(updateFields))
+    this.desks = new Store<Desk>(rt, rt.addStore(updateFields))
   }
 
   deskOf(ui: Ui): Desk {
@@ -1984,11 +1984,17 @@ const makeFields = (rt: Rt): Fields => {
   return fields
 }
 
-const updateFields = (rt: Rt, n: i32): boolean => fieldsOf(rt)?.made.update(n) ?? false
-
-const updateHands = (rt: Rt, n: i32): boolean => fieldsOf(rt)?.hands.update(n) ?? false
-
-const updateDesks = (rt: Rt, n: i32): boolean => fieldsOf(rt)?.desks.update(n) ?? false
+// One for the three stores, which leave a node of another alone: the compiler stops calling
+// each update directly when a program has more than eight of them. No node here has a value.
+const updateFields = (rt: Rt, n: i32): boolean => {
+  const fields = fieldsOf(rt)
+  if (fields !== null) {
+    fields.made.update(n)
+    fields.hands.update(n)
+    fields.desks.update(n)
+  }
+  return false
+}
 
 /**
  * Makes a field that edits a text. The program and the field share the text: read it, or
