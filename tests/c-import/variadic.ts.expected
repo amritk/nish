@@ -39,6 +39,7 @@ export declare function va_log(level: i32, format: CFormat<"printf">, ...args: C
 export declare function va_scan(text: string, format: CFormat<"scanf">, ...args: CVarArg[]): i32
 export declare function va_maybe(format: CFormat<"printf">, ...args: CVarArg[]): i32
 export declare function va_again(format: CFormat<"printf">, ...args: CVarArg[]): i32
+export declare function va_alloc(n: i32): CPtr | null
 export declare function va_gnu(format: string, ...args: CVarArg[]): i32
 export declare function va_late(format: CFormat<"printf">, ...args: CVarArg[]): i32
 export declare function va_date(out: CPtr, n: u64, format: string, at: CPtr): u64
@@ -60,6 +61,7 @@ declare function va_buf_new(n: i32): CPtr | null
  *   PRINTF_LIKE: a function-like macro
  *   struct va_db: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
  *   va_both: has two format strings, and a call is checked against one
+ *   va_both_free: has two format strings, and a call is checked against one
  *   struct CVarArg: its name `CVarArg` is a word or type Nish reserves
  *   struct CFormat: its name `CFormat` is a word or type Nish reserves
  *   struct va_name: the module gives `va_name` to the function `va_name`
