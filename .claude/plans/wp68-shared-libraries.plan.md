@@ -1,6 +1,6 @@
 ---
 name: WP68 — shared libraries, layered like atomic design
-overview: The survey of duplicated helpers and the tier rule are written (S1). Eight stages remain, one per cluster of duplicated helper, each shared copy benched against the fastest existing copy and every former caller proven to answer the same.
+overview: The survey of duplicated helpers and the tier rule are written (S1), and the hex, decimal and big-endian load clusters are done (S2 to S4). Five stages remain, one per cluster of duplicated helper, each shared copy benched against the fastest existing copy and every former caller proven to answer the same.
 spec: docs/wp68-shared-libraries.md
 priority: 60
 issue: 1868
@@ -9,63 +9,63 @@ stages:
     title: WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
     goal: Each of the ten acceptance criteria of the WP68 proposal run (tracker 1773) is checked against main and recorded MET, PARTIAL or NOT MET, and each of round 3's six blocking findings on PR 1779 is shown fixed on main or filed.
     verification: node docs/check-links.mjs && npm run lint && npm run lint:dead
-    status: pending
+    status: completed
     issue: 2001
     todos:
       - id: s1-acc-criteria
         content: Check criteria 1 to 10 in tracker 1773's Acceptance table against main and record each verdict with its evidence in a new section at the end of docs/wp68-shared-libraries.md and in the PR body — see WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
-        status: pending
+        status: completed
       - id: s1-acc-round3
         content: Read round 3's six blocking findings on PR 1779 (head f22c4224) and check each against the merged head 14b4ed61 and today's main, listing any that still holds in the PR body for the lead to file — see WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
-        status: pending
+        status: completed
       - id: s1-acc-decisions
         content: Record the owner's recorded answers to D1 to D6 in docs/wp68-shared-libraries.md section 9, each with its date and issue, so no later stage edits that section — see WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
-        status: pending
+        status: completed
   - id: s2-hex-atom
     title: WP68 S2 — the hex atom, the tier directories, the biome rule and its fixture
     goal: A hex atom from a 256-entry table exists under std/atoms/, std/molecules/ exists, biome.json enforces the tier import rule with a fixture that breaks it, and every former hex caller gives the same answers.
     verification: node tests/run.js std && node tests/run.js link && node scripts/gen-reference.mjs --check && npm run lint
-    status: pending
+    status: completed
     issue: 1879
     todos:
       - id: s2-atom
         content: Add the table hex atom in std/atoms/ and move manifestHexDigit, http1HexValue, urlHexValue and jsonTokHexDigit onto it where D4 allows; move the other non-crypto copies the survey lists, or keep one with its reason in the note; leave jwtHexValue, pkiHexDigit and tlsHexNibble on their arithmetic copies — see WP68 S2 — the hex atom and the tier rule
-        status: pending
+        status: completed
       - id: s2-biome
         content: Add noRestrictedImports overrides to biome.json for the tiers, matching both the nish/ and the relative spelling and repeating the existing tests/scripts/bench/examples group (a later override replaces an earlier one's options), and a tests/run.js check that lints fixtures at std/atoms/ and std/molecules/ paths in a scratch tree with the repo's biome.json and expects them to fail — see WP68 S2 — the hex atom and the tier rule
-        status: pending
+        status: completed
       - id: s2-tooling
         content: Make scripts/gen-reference.mjs skip nish/atoms/* and nish/molecules/* before areaOf, with a check that no page or route is written, add std/atoms/** and std/molecules/** to the paths of .github/workflows/interop.yml, and widen bench/wp68-survey.mjs's hex marker to the decoders it misses (src/syntax/lexer.ts hexValue, std/json-typed.ts, manifestHexDigit, jsonTokHexDigit) — see WP68 S2 — the hex atom and the tier rule
-        status: pending
+        status: completed
       - id: s2-bench
         content: Add a chunked-body and percent-escape case to bench/http1-parse so the http1 and url hex callers are gated, and record the Measured trailer — see WP68 S2 — the hex atom and the tier rule
-        status: pending
+        status: completed
   - id: s3-decimal
     title: WP68 S3 — the decimal writer, two digits a step
     goal: The remaining decimal copies (http1PutDecimal, http1ClientPutDecimal, pgPutDecimal and their digit counts) move onto nish/bytes putDecimalI32 and putDecimalI64, which already write two digits a step for the JSON writer (#2686), with each caller's bench no slower and no second decimal writer added.
     verification: node tests/run.js std && node tests/run.js performance && npm run lint
-    status: pending
+    status: completed
     issue: 1895
     todos:
       - id: s3-bench-count
         content: Time putDecimalI32 and putDecimalI64 against http1PutDecimal, http1ClientPutDecimal and pgPutDecimal in bench/wp68-decimal.ts, and record the result in docs/wp68-shared-libraries.md — see WP68 S3 — the decimal writer
-        status: pending
+        status: completed
       - id: s3-writer
         content: Move http1PutDecimal, http1ClientPutDecimal and pgPutDecimal onto putDecimalI32 or putDecimalI64, mapping each -1 onto the caller's own error route — see WP68 S3 — the decimal writer
-        status: pending
+        status: completed
   - id: s4-be-load
     title: WP68 S4 — the big-endian load atom in the shift form
     goal: One shift-form big-endian load replaces the copies, getI32BE's postgres callers are timed against it, and every crypto caller's input is recorded as secret or public with a ct-asm spec where a load moves.
     verification: node tests/run.js ct_asm && node tests/run.js std && npm run lint
-    status: pending
+    status: completed
     issue: 1963
     todos:
       - id: s4-bench
         content: Time getI32BE's callers in bench/pg-decode rows against the shift form before deciding what it is worth — see WP68 S4 — the big-endian load atom
-        status: pending
+        status: completed
       - id: s4-atom
         content: Rewrite getU32BE in std/bytes.ts in the shift form, move the public-input loads onto it (std/crypto/sha1.ts's message schedule only if its input is recorded as public), leave every copy that reads secret input on its local form, and record each crypto load that moves as reading public input — see WP68 S4 — the big-endian load atom
-        status: pending
+        status: completed
   - id: s5-json-escape
     title: WP68 S5 — the JSON escape molecule
     goal: One escape molecule built from skipJsonPlain and copyBytes serves the JSON writer, with the density switch and runs for string input benched first and no gain claimed unless measured.
@@ -100,7 +100,7 @@ stages:
     issue: 1969
     todos:
       - id: s7-atom
-        content: Add the digit atom and move jsonTokIsDigit and src/syntax/lexer.ts isDigit onto it, respecting the seed freeze for src — see WP68 S7 — the digit predicate
+        content: Add the digit atom and move every copy `node bench/wp68-survey.mjs digit` lists onto it (18 sites on 118895ce), jsonTokIsDigit and src/syntax/lexer.ts isDigit included, respecting the seed freeze for src — see WP68 S7 — the digit predicate
         status: pending
   - id: s8-grow
     title: WP68 S8 — the byte-buffer grow
@@ -134,21 +134,26 @@ S1 landed: the survey of duplicated helpers, the benches that time each cluster'
 
 ## Run layout
 
-Refined on 2026-12-22 against `main` at `fa3c8013` for the `/feature` run. No stage was added, dropped, merged or split, and no goal changed.
+Refined on 2026-12-31 against `main` at `118895ce` for the second `/feature` run. S1 to S4 are merged (#3669, #3763, #3704, #3762). No stage was added, dropped, merged or split, and no goal changed.
 
 **Order.** Stages that share a file never run at the same time.
 
 | wave | stages | starts after |
 | --- | --- | --- |
-| 1 | S1 acceptance, S3 | nothing |
-| 2 | S2, S4 | S3 (`http1-codec.ts`, `postgres.ts`, `bytes.ts`) |
-| 3 | S5, S8, S9 | S5 after S2; S8 and S9 after S2 and S4 (`websocket.ts`, `postgres.ts`) |
-| 4 | S7 | S5, S8, S9 (`json-tokenizer.ts`, `http1-client-codec.ts`, `yaml.ts`) |
-| 5 | S6 | S7 (`url.ts`, `lexer.ts`, `json-tokenizer.ts`) |
+| done | S1 acceptance, S2, S3, S4 | — |
+| 1 | S5, S8, S9 | nothing: their files are disjoint |
+| 2 | S7 | S5 (`json-tokenizer.ts`) and S8 (`http1-client-codec.ts`) |
+| 3 | S6 | S7 (`url.ts`, `lexer.ts`, `json-tokenizer.ts`), and through it S5 and S8 (`websocket.ts`) |
 
-S3 goes first because it needs neither the new directories nor the rule (it moves copies onto `nish/bytes`).
+**What this refining changed**, from `node bench/wp68-survey.mjs` on `118895ce`:
 
-**Shared (append-only):** `tests/run.js` (new checks, and the `file:line` pins of a file the stage owns), `tests/nish-cmp.js` (`DECLARED` entries), `docs/wp68-shared-libraries.md` (each stage appends one results section at the end; S1 alone edits the rest), `docs/BENCHMARKS.md`, `src/checker/std-modules.ts` (add the stage's own module names to the list), `std/README.md`, `docs/security/*.md` (only the scope rows, citations, line pins and counts of a file the stage owns, and that record's row in `docs/security/README.md`), `docs/wp*.md`, `bench/wp68-be-load.ts` and `docs/wp48-layout-survey.txt` (only `file:line` pins of a file the stage owns), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (only the stage's own lines), `contracts/*.survivors.json` (only line pins of a file the stage owns), `bench/instructions.json` and `bench/instructions-exempt.txt` (only the stage's own rows; a raise needs its recorded reason).
+- S7 owns five more files, because the digit cluster grew from 12 sites to 18: `std/glob.ts`, `std/host/save-place.ts`, `std/json-recover.ts`, `std/json-schema.ts` and `std/ui/editor/tokens.ts`. `isDigitOrGap` in the last one wraps the predicate and is not a copy.
+- S9 no longer owns `std/yaml.ts`, which holds no FNV-1a any more, so S7 no longer waits for S9.
+- S8 benches `withCapacity` and `grow` on arrays as a candidate: #3640 has merged and the 0.78.0 seed ships them.
+- S9's pull request waits for a person if it edits `std/net/tls/ticket.ts`.
+- `tests/nish-cmp/`, `tests/section-reads.json` and `tests/perf-baseline.json` joined the shared files.
+
+**Shared (append-only):** `tests/run.js` (new checks, and the `file:line` pins of a file the stage owns), `tests/nish-cmp.js` (only what registers an entry) and `tests/nish-cmp/` (the stage's `DECLARED` entries, in a file of its own), `tests/section-reads.json` (rows for the modules the stage adds or moves), `tests/perf-baseline.json` (only the rows of a file the stage owns; never a raise), `docs/wp68-shared-libraries.md` (each stage appends one results section at the end; S6, the last stage, also updates the status line and section 11), `docs/BENCHMARKS.md`, `src/checker/std-modules.ts` (add the stage's own module names to the list), `std/README.md`, `docs/security/*.md` (only the scope rows, citations, line pins and counts of a file the stage owns, and that record's row in `docs/security/README.md`), `docs/wp*.md`, `bench/wp68-be-load.ts` and `docs/wp48-layout-survey.txt` (only `file:line` pins of a file the stage owns), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (only the stage's own lines), `contracts/*.survivors.json` (only line pins of a file the stage owns), `bench/instructions.json` and `bench/instructions-exempt.txt` (only the stage's own rows; a raise needs its recorded reason).
 
 **Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`, `tests/link/*/expected.panics`, `tests/link/*/expected.caps.json`, `tests/link/*/*.ll`, `tests/link/*/expected.ir` and `tests/cases/*.ll` (regenerated, then the diff read), `tests/std-panics.json` (`node tests/run.js std-panics --update-std-panics`; it fails on a fall as well as a rise), and the `std/<file>.ts:LINE:COL` pins in `tests/link/*/expected.err`, `tests/link/*/expected.json`, `tests/wordings/**` and `docs/reference/diagnostics/**`.
 
@@ -162,9 +167,9 @@ S3 goes first because it needs neither the new directories nor the rule (it move
 - Atoms and molecules use only what the seed compiles, and are `@internal`.
 - A copy the stage keeps is listed with its reason in the stage's results section, so the survey's remaining sites are all explained.
 - The results section holds the interleaved table (5 rounds or more, medians, spread, A-vs-A band, CPU model, commits `main` can reach). A caller slower than its band blocks the stage.
-- The survey has grown since the note (hex 19 sites, digit 12, grow 11). A stage works from `node bench/wp68-survey.mjs <cluster>` on its own base, not from the note's list.
+- The survey has grown since the note (digit 18 sites, utf8 20, grow 11, json-escape 8, fnv 4). A stage works from `node bench/wp68-survey.mjs <cluster>` on its own base, not from the note's list.
 
-**Sensitive paths.** S2 edits `biome.json` and `.github/workflows/interop.yml`. S4 may edit `std/crypto/sha1.ts`, S6 edits `std/crypto/jwt.ts` and `std/crypto/x509.ts`, and S7 edits `std/crypto/pki-roots.ts`. Those pull requests end reviewed and green, and wait for a person to merge them.
+**Sensitive paths.** S2 edits `biome.json` and `.github/workflows/interop.yml`. S4 may edit `std/crypto/sha1.ts`, S6 edits `std/crypto/jwt.ts` and `std/crypto/x509.ts`, S7 edits `std/crypto/pki-roots.ts`, and S9 may edit `std/net/tls/ticket.ts`. Those pull requests end reviewed and green, and wait for a person to merge them.
 
 ### Acceptance criteria
 
@@ -240,7 +245,7 @@ Some Postgres loads are inline on purpose (`std/net/postgres.ts:1229` and `:2143
 
 **Starts after:** S2
 
-No gain claimed: `jsonWriterPutBytes` already takes runs from 16 bytes. Depends on S2 and D4.
+No gain claimed: `jsonWriterPutBytes` already takes runs from 16 bytes. Depends on S2 and D4. `jsonQuote` in `std/failure.ts` stays: the compiler copies that module into the importer, so it imports no molecule.
 
 ### Decided — how a divergent copy is unified (D4)
 
@@ -253,15 +258,15 @@ The owner took option 1 on 2026-11-22 and confirmed it on 2026-12-21 (#1965): co
 
 **Owns:** `std/molecules/utf8.ts`, `std/atoms/utf8.ts`, `std/bytes.ts`, `std/json.ts`, `std/json-tokenizer.ts`, `std/regex.ts`, `std/term.ts`, `std/crypto/jwt.ts`, `std/crypto/x509.ts`, `std/net/url.ts`, `std/net/websocket.ts`, `src/features/json/typed.ts`, `src/syntax/lexer.ts`, `bench/wp68-utf8.ts`, `bench/json-tokenizer/**`, `bench/jwt-verify/**`, `tests/link/wp68_utf8*/**`
 
-**Starts after:** S7 (and through it S5, S4 and S2)
+**Starts after:** S7 (and through it S5 and S8)
 
 `wordSkip` (a candidate that lives only in `bench/wp68-utf8.ts`) is slower on both inputs; the table walk is not measured. The tokenizer's per-sequence step is now `jsonTokUtf8End`. Depends on S2 and S5. `std/bytes.ts` is an atom file and imports no `std/` module, so `bytesUtf8End` cannot call the molecule: it stays with that reason, or it becomes the shared step and the molecule imports it from `nish/bytes`.
 
 ## WP68 S7 — the digit predicate
 
-**Owns:** `std/atoms/ascii.ts`, `std/crypto/pki-roots.ts`, `std/json-format.ts`, `std/json-number.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`, `std/temporal-tzif.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/yaml-write.ts`, `std/net/http1-client-codec.ts`, `std/net/url.ts`, `src/syntax/lexer.ts`, `bench/lexer.ts`, `bench/json-tokenizer/**`, `tests/link/wp68_digit*/**`
+**Owns:** `std/atoms/ascii.ts`, `std/crypto/pki-roots.ts`, `std/glob.ts`, `std/host/save-place.ts`, `std/json-format.ts`, `std/json-number.ts`, `std/json-recover.ts`, `std/json-schema.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`, `std/temporal-tzif.ts`, `std/ui/editor/tokens.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/yaml-write.ts`, `std/net/http1-client-codec.ts`, `std/net/url.ts`, `src/syntax/lexer.ts`, `bench/lexer.ts`, `bench/json-tokenizer/**`, `tests/link/wp68_digit*/**`
 
-**Starts after:** S5, S8 and S9
+**Starts after:** S5 and S8
 
 One shape in every copy; consolidated with no gain claimed. Depends on S2.
 
@@ -271,7 +276,7 @@ One shape in every copy; consolidated with no gain claimed. Depends on S2.
 
 **Starts after:** S2 and S4
 
-The copies differ in policy; which one the shared copy keeps is a D4 question. Depends on S2. Two surveyed sites are not copies and are recorded so: `entriesThatGrow` (`src/analysis/ranges.ts`) is compiler analysis, and `quicPacketGrow` only appends zeros. If #3640 (`withCapacity` and `grow` on arrays) has merged, bench that form too, within the seed freeze.
+The copies differ in policy; which one the shared copy keeps is a D4 question. Depends on S2. Two surveyed sites are not copies and are recorded so: `entriesThatGrow` (`src/analysis/ranges.ts`) is compiler analysis, and `quicPacketGrow` only appends zeros. `withCapacity` and `grow` on arrays (`std/array.ts`, #3640) have merged and the 0.78.0 seed ships them, so bench that form as a candidate too.
 
 ### Decided — which growth policy the shared grow keeps (D4)
 
@@ -284,11 +289,11 @@ The stage records each copy's policy and its peak buffer size before and after.
 
 ## WP68 S9 — the FNV-1a step
 
-**Owns:** `std/atoms/hash.ts`, `std/yaml.ts`, `std/net/postgres.ts`, `std/net/router.ts`, `std/net/tls/ticket.ts`, `src/support/map.ts`, `bench/wp68-fnv*`, `bench/router.ts`, `tests/link/wp68_fnv*/**`
+**Owns:** `std/atoms/hash.ts`, `std/net/postgres.ts`, `std/net/router.ts`, `std/net/tls/ticket.ts`, `src/support/map.ts`, `bench/wp68-fnv*`, `bench/router.ts`, `tests/link/wp68_fnv*/**`
 
 **Starts after:** S2 and S4
 
-One loop in every copy. `bench/map-vs-stringmap.ts` times a private copy, so a bench for `src/support/map.ts` `fnv1a` is added first. The router's copy is now `routerHashWord`, which folds a 32-bit word per step, so it may no longer be a byte FNV-1a copy. `fnv1a` hashes `charCodeAt` values, which are bytes natively and UTF-16 code units only under Node. Depends on S2.
+One loop in every copy. `bench/map-vs-stringmap.ts` times a private copy, so a bench for `src/support/map.ts` `fnv1a` is added first. The router's copy is now `routerHashWord`, which folds a 32-bit word per step, so it may no longer be a byte FNV-1a copy. The sites on `118895ce` are `fnv1a` in `src/support/map.ts`, an inline `u32` loop in `std/net/postgres.ts`, `routerHashWord`, and an inline `u64` loop with a mask in `std/net/tls/ticket.ts`, which turns a session ticket's id into a slot index: it moves only if the answer is identical and the security record still holds, and otherwise stays with its reason. `fnv1a` hashes `charCodeAt` values, which are bytes natively and UTF-16 code units only under Node. Depends on S2.
 
 ## WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
 
