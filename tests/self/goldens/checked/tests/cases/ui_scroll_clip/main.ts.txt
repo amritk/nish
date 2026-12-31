@@ -9351,6 +9351,7 @@ struct Input (class) size=104 align=8 exported
   method drag -> @nish.Input.drag
   method dragTo -> @nish.Input.dragTo
   method capture -> @nish.Input.capture
+  method begin -> @nish.Input.begin
   method hover -> @nish.Input.hover
   method hold -> @nish.Input.hold
   method mark -> @nish.Input.mark
@@ -9591,18 +9592,19 @@ function isField(n: UiNode | null): boolean -> @nish.isField
   stackSites=0 stackLocals=0
 function fireKey(focused: UiNode): boolean -> @nish.fireKey
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.fire
+  sharedWrite: via nish.keeps
+  escaping: focused
   calls: nish.fire nish.keeps
-  pointer focused: size=184 writesThrough=true captured=true passedTo=nish.fire#0
+  pointer focused: size=184 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local +0:9 input: NodeInput | null (const)
-  callee +2:5 fire -> @nish.fire
-  local +9:9 event: UiEvent (const)
-  local +10:9 key: Handler | null (const)
-  local +10:16 text: Handler | null (const)
-  callee +11:23 keeps -> @nish.keeps
-  callee +14:24 keeps -> @nish.keeps
-  callee +17:3 fire -> @nish.fire
+  local +0:9 event: UiEvent (const)
+  local +1:9 input: NodeInput | null (const)
+  local +2:9 text: Handler | null (const)
+  local +3:7 next: UiNode | null (let)
+  local +9:11 key: Handler | null (const)
+  callee +10:25 keeps -> @nish.keeps
+  callee +13:9 keeps -> @nish.keeps
+  callee +18:3 fire -> @nish.fire
 function isInteractive(n: UiNode): boolean -> @nish.isInteractive
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer n: size=184 writesThrough=false captured=false
@@ -9693,7 +9695,7 @@ function Input.pointer(this: Input, px: f64, py: f64, button: i32, modifiers: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: action button modifiers px py
-  calls: nish.Focus.take nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.Routing.rest nish.UiEvent.start nish.fire nish.holds nish.isField
+  calls: nish.Input.capture nish.Input.hit nish.Input.hold nish.Input.hover nish.Routing.rest nish.UiEvent.start nish.fire nish.holds
   pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.hit#0 nish.Input.hover#0 nish.Input.capture#0 nish.Input.hold#0
   stackSites=0 stackLocals=0
   local -5:11 event: UiEvent (const)
@@ -9709,21 +9711,17 @@ function Input.pointer(this: Input, px: f64, py: f64, button: i32, modifiers: i3
   callee +16:7 fire -> @nish.fire
   callee +22:9 Input.capture -> @nish.Input.capture
   callee +26:9 Input.hold -> @nish.Input.hold
-  callee +27:50 isField -> @nish.isField
-  callee +27:67 holds -> @nish.holds
-  callee +28:11 Focus.take -> @nish.Focus.take
-  callee +29:11 fire -> @nish.fire
-  callee +32:9 fire -> @nish.fire
-  callee +33:30 holds -> @nish.holds
-  callee +34:11 fire -> @nish.fire
-  callee +40:7 fire -> @nish.fire
-  callee +42:7 fire -> @nish.fire
+  callee +28:9 fire -> @nish.fire
+  callee +29:30 holds -> @nish.holds
+  callee +30:11 fire -> @nish.fire
+  callee +36:7 fire -> @nish.fire
+  callee +38:7 fire -> @nish.fire
 function Input.touch(this: Input, id: i32, px: f64, py: f64, action: i32, now: f64): void -> @nish.Input.touch [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: id now px py
-  calls: nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Pace.isAway nish.Pace.land nish.Pace.lift nish.Pace.move nish.Routing.rest nish.holds
-  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.pull#0 nish.Input.dragTo#0 nish.Input.pointer#0 nish.Input.hover#0
+  calls: nish.Input.begin nish.Input.dragTo nish.Input.hit nish.Input.hover nish.Input.leave nish.Input.pointer nish.Input.pull nish.Pace.isAway nish.Pace.land nish.Pace.lift nish.Pace.move nish.Routing.rest nish.UiEvent.start nish.holds nish.isField
+  pointer this: size=104 writesThrough=true captured=false passedTo=nish.Input.leave#0 nish.Input.hit#0 nish.Input.pointer#0 nish.Input.pull#0 nish.Input.pull#0 nish.Input.dragTo#0 nish.Input.hit#0 nish.Input.begin#0 nish.Input.pointer#0 nish.Input.hover#0
   stackSites=0 stackLocals=0
   local -7:11 routing: Routing (const)
   local -7:22 scale: f64 (const)
@@ -9744,8 +9742,15 @@ function Input.touch(this: Input, id: i32, px: f64, py: f64, action: i32, now: f
   callee +31:5 Pace.lift -> @nish.Pace.lift
   local +32:11 dragged: UiNode | null (const)
   callee +35:7 Input.dragTo -> @nish.Input.dragTo
-  callee +37:7 Input.pointer -> @nish.Input.pointer
-  callee +42:5 Input.hover -> @nish.Input.hover
+  local +37:13 held: UiNode | null (const)
+  callee +38:28 isField -> @nish.isField
+  callee +38:45 holds -> @nish.holds
+  callee +38:57 Input.hit -> @nish.Input.hit
+  local +40:15 event: UiEvent (const)
+  callee +41:9 UiEvent.start -> @nish.UiEvent.start
+  callee +46:9 Input.begin -> @nish.Input.begin
+  callee +48:7 Input.pointer -> @nish.Input.pointer
+  callee +53:5 Input.hover -> @nish.Input.hover
 function Input.tick(this: Input, now: f64): boolean -> @nish.Input.tick [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -9868,16 +9873,25 @@ function Input.dragTo(this: Input, n: UiNode, px: f64, py: f64, action: i32): vo
 function Input.capture(this: Input, over: UiNode | null): void -> @nish.Input.capture [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Input.hold
-  calls: nish.Focus.take nish.Input.hold nish.fire nish.isField nish.pressedAt
-  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.hold#0
-  pointer over: size=184 writesThrough=true captured=true passedTo=nish.pressedAt#0 nish.Input.hold#1 nish.isField#0 nish.fire#0 nish.Focus.take#1
+  calls: nish.Input.begin nish.Input.hold nish.isField nish.pressedAt
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.Input.hold#0 nish.Input.begin#0
+  pointer over: size=184 writesThrough=true captured=true passedTo=nish.pressedAt#0 nish.Input.hold#1 nish.isField#0 nish.Input.begin#2 nish.Input.begin#1
   stackSites=0 stackLocals=0
   local +0:11 at: UiNode | null (const)
   callee +0:16 pressedAt -> @nish.pressedAt
   callee +1:5 Input.hold -> @nish.Input.hold
   callee +2:29 isField -> @nish.isField
-  callee +6:5 Focus.take -> @nish.Focus.take
-  callee +7:5 fire -> @nish.fire
+  callee +6:5 Input.begin -> @nish.Input.begin
+function Input.begin(this: Input, over: UiNode | null, at: UiNode | null): void -> @nish.Input.begin [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Focus.take
+  calls: nish.Focus.take nish.fire
+  pointer this: size=104 writesThrough=false captured=false
+  pointer over: size=184 writesThrough=true captured=true passedTo=nish.Focus.take#1
+  pointer at: size=184 writesThrough=true captured=true passedTo=nish.fire#0
+  stackSites=0 stackLocals=0
+  callee +0:5 Focus.take -> @nish.Focus.take
+  callee +1:5 fire -> @nish.fire
 function Input.hover(this: Input, n: UiNode | null): void -> @nish.Input.hover [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

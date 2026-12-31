@@ -534,24 +534,25 @@ const isField = (n: UiNode | null): boolean => (n?.input?.text ?? null) !== null
 // A field edits its text with a key before anything around it scrolls with it. Answers
 // whether it did: a Tab or an Escape that an input method has a use for leaves the focus.
 const fireKey = (focused: UiNode): boolean => {
-  const input = focused.input
-  if (input === null) {
-    fire(focused, On.Key)
-    return false
-  }
-  if (input.isComposing) {
-    // The key is for the input method, which has its own window open.
-    return true
-  }
   const { event } = focused.ui
-  const { key, text } = input
-  if (key !== null && keeps(event, key)) {
-    return false
+  const input = focused.input
+  const text = input?.text ?? null
+  let next: UiNode | null = focused
+  if (input !== null && text !== null) {
+    if (input.isComposing) {
+      // The key is for the input method, which has its own window open.
+      return true
+    }
+    const { key } = input
+    if (key !== null && keeps(event, key)) {
+      return false
+    }
+    if (keeps(event, text)) {
+      return true
+    }
+    next = focused.parent
   }
-  if (text !== null && keeps(event, text)) {
-    return true
-  }
-  fire(focused.parent, On.Key)
+  fire(next, On.Key)
   return false
 }
 
@@ -741,10 +742,6 @@ export class Input {
       }
       if (action === ACTION_RELEASE) {
         this.hold(null)
-        if (held !== null && this.finger >= 0 && isField(held) && holds(held, over)) {
-          this.focus.take(held)
-          fire(held, On.Down)
-        }
         // Not to the node under the pointer: a press on nothing has no node to tell.
         fire(held, On.Up)
         if (held !== null && holds(held, over)) {
@@ -815,6 +812,17 @@ export class Input {
       routing.dragged = null
       this.dragTo(dragged, px, py, ACTION_RELEASE)
     } else if (this.caught === null) {
+      const { held } = routing
+      if (held !== null && isField(held) && holds(held, this.hit(px, py))) {
+        // `capture` left this for when it was sure that the finger does not scroll.
+        const { event } = this
+        event.start(ACTION_PRESS)
+        event.button = MOUSE_LEFT
+        event.modifiers = 0
+        event.x = px / scale
+        event.y = py / scale
+        this.begin(held, held)
+      }
       this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
     }
     this.finger = -1
@@ -1023,9 +1031,14 @@ export class Input {
     const at = pressedAt(over)
     this.hold(at)
     if (this.finger >= 0 && isField(at)) {
-      // The finger may be about to scroll. If it does not, `pointer` does the rest when it lifts.
+      // The finger may be about to scroll. If it does not, `touch` does the rest when it lifts.
       return
     }
+    this.begin(over, at)
+  }
+
+  // Gives the focus to what is under the pointer, and the press to the node that takes it.
+  private begin(over: UiNode | null, at: UiNode | null): void {
     this.focus.take(over)
     fire(at, On.Down)
   }
