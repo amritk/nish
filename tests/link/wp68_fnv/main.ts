@@ -31,9 +31,9 @@ export const main = (): i32 => {
   t.eqI64("foobar", toI64(fnv1a("foobar")), 0xbf9cf968);
 
   // Every byte from 4096 hashes, each the last answer, so the high bits vary.
-  let bytesWrong: i32 = 0;
-  let maskedWrong: i32 = 0;
-  let wordsWrong: i32 = 0;
+  let bytesWrong: u32 = 0;
+  let maskedWrong: u32 = 0;
+  let wordsWrong: u32 = 0;
   let hash: u32 = BASIS;
   let word: u32 = 1;
   for (let round: i32 = 0; round < 4096; round++) {
@@ -52,8 +52,8 @@ export const main = (): i32 => {
     hash = fnv1aStep(hash, toU32(round & 255));
     word = word * 1664525 + 1013904223;
   }
-  t.eqI32("no byte answers otherwise than the u32 step", bytesWrong, 0);
-  t.eqI32("no byte answers otherwise than the masked u64 step", maskedWrong, 0);
-  t.eqI32("no word answers otherwise than the router's step", wordsWrong, 0);
+  t.eqI64("no byte answers otherwise than the u32 step", toI64(bytesWrong), 0);
+  t.eqI64("no byte answers otherwise than the masked u64 step", toI64(maskedWrong), 0);
+  t.eqI64("no word answers otherwise than the router's step", toI64(wordsWrong), 0);
   return t.done();
 };

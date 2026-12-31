@@ -1,0 +1,8 @@
+PASS  the empty string
+PASS  a
+PASS  b
+PASS  foobar
+PASS  no byte answers otherwise than the u32 step
+PASS  no byte answers otherwise than the masked u64 step
+PASS  no word answers otherwise than the router's step
+wp68 fnv: 7 passed, 0 failed, 0 skipped
