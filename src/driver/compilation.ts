@@ -104,7 +104,7 @@ import {
 } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
 import { builtinNameOf, dottedName, isTemporalStaticCall, receiverIsValue } from "../codegen/util"
-import { WINDOWS_TRIPLE, resolveTarget } from "../codegen/target"
+import { isAndroidTriple, resolveTarget, WINDOWS_TRIPLE } from "../codegen/target"
 import { Options } from "./options"
 import { layoutInlineArrays } from "../analysis/inline-arrays"
 import { proveCallSiteRanges } from "../analysis/ranges"
@@ -123,11 +123,13 @@ import {
   capabilityNames,
   deterministicReason,
   deterministicRefusals,
+  freestandingWasmRefusal,
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
-  windowsRefusal,
-  windowsRefusedModule,
+  targetRefusal,
+  targetRefusesBuiltins,
+  targetRefusedModule,
 } from "../capabilities/capabilities"
 import {
   DependencyReach,
@@ -222,6 +224,7 @@ import {
   COLLECTIONS_SPECIFIER,
   isArrayMethodLocal,
   isArrayModule,
+  isCaseModule,
   isCollectionForEachLocal,
   isCollectionsModule,
   isStdModule,
@@ -232,6 +235,7 @@ import {
   stdModuleName,
   stdModuleNames,
   stdModulePath,
+  stringMethodOfLocal,
   wasmTwinOf,
   windowsTwinOf,
 } from "../checker/std-modules"
@@ -593,6 +597,20 @@ export const isUnusedArrayImport = (
   ((specifier === ARRAY_SPECIFIER && isArrayMethodLocal(local)) ||
     (specifier === COLLECTIONS_SPECIFIER && isCollectionForEachLocal(local))) &&
   (template === null || template.count === 0)
+
+/** `indexes` for a list of modules that lost the one at `gone`, which no entry names a file by any more. */
+const withoutIndex = (indexes: StringMap, gone: i32): StringMap => {
+  const kept = new StringMap()
+  let i = 0
+  while (i < indexes.size()) {
+    const at = indexes.valueAt(i)
+    if (at !== gone) {
+      kept.set(indexes.keyAt(i), at > gone ? at - 1 : at)
+    }
+    i = i + 1
+  }
+  return kept
+}
 
 /**
  * WP63 S3: the most restricted rings `"nish".netRings` may ask `--sandbox`
@@ -2443,6 +2461,7 @@ export class Compilation {
         }
       }
     }
+    this.dropUnusedCase()
     for (const unit of this.modules) {
       this.table.viewer = unit.source.path
       unit.checker.checkCPtrParams()
@@ -2643,7 +2662,7 @@ export class Compilation {
     this.refuseDependencyCapabilities()
     this.refuseNarrowGrants()
     this.refuseHostlessBuiltins()
-    this.refuseWindowsBuiltins()
+    this.refuseTargetBuiltins()
     if (this.sink.hasErrors()) {
       return false
     }
@@ -3428,12 +3447,14 @@ export class Compilation {
    * modules. One error per capability, spanned at the first call of the
    * witness chain, so it lands in the program's own source; when the chain
    * passes through a dependency the message names it, the one nearest the
-   * builtin, since that is the package whose code has no runtime here.
+   * builtin, since that is the package whose code has no runtime here. A
+   * `std/` module with nothing to run on is refused at its import.
    */
   refuseHostlessBuiltins(): void {
     if (!isFreestandingWasmBuild(this.opts) || this.modules.length === 0) {
       return
     }
+    this.refuseTargetlessModules(true)
     const facts = this.analyze()
     const index = functionIndex(this, facts)
     const judged = this.hostEntries()
@@ -3457,7 +3478,7 @@ export class Compilation {
 
   /**
    * What a host can call, the functions `refuseHostlessBuiltins` and
-   * `refuseWindowsBuiltins` judge: `main`, and each exported function of the
+   * `refuseTargetBuiltins` judge: `main`, and each exported function of the
    * root package's own modules.
    */
   hostEntries(): FunctionSig[] {
@@ -3482,9 +3503,41 @@ export class Compilation {
   }
 
   /**
-   * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
-   * a builtin Windows does not have (`windowsRefusal`), and each import of a
-   * `std/` module Windows does not have (`windowsRefusedModule`). Judged as
+   * Refuse each import, written outside the library, of what a `std/` module
+   * offers that the target has nothing under: a freestanding wasm32 build when
+   * `wasm`, and otherwise one for `opts.target`, Windows or Android. The
+   * import and not a call, because nothing the import names could be used
+   * there.
+   */
+  refuseTargetlessModules(wasm: boolean): void {
+    for (const unit of this.modules) {
+      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        continue
+      }
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        const name = at < 0 ? "" : this.modules[at].name
+        const what = wasm
+          ? freestandingWasmRefusal(name, imp.importedName)
+          : targetRefusedModule(this.opts.target, name)
+        if (what.length > 0) {
+          this.sink.report(
+            unit.source,
+            imp.node.start,
+            imp.node.end,
+            wasm
+              ? `\`${imp.specifier}\` reaches ${what}, and a freestanding wasm32 build links none`
+              : `\`${imp.specifier}\` reaches ${what}, which \`${this.opts.target}\` does not have`
+          )
+        }
+      }
+    }
+  }
+
+  /**
+   * WP79 S2: refuse a Windows or Android build whose program reaches a
+   * builtin its target does not have (`targetRefusal`), and each import of a
+   * `std/` module the target does not have (`targetRefusedModule`). Judged as
    * `refuseHostlessBuiltins` judges a wasm32 build, from what the host can
    * call, so a program is refused for the calls it can make and never for the
    * ones the library keeps beside them. Unlike that one, it reports by builtin
@@ -3492,26 +3545,15 @@ export class Compilation {
    * builtin it does not (`sendFd`). One error per builtin, at the first call of
    * the shortest chain that reaches it.
    */
-  refuseWindowsBuiltins(): void {
-    if (this.opts.target !== WINDOWS_TRIPLE || this.modules.length === 0) {
+  refuseTargetBuiltins(): void {
+    const target = this.opts.target
+    if ((target !== WINDOWS_TRIPLE && !isAndroidTriple(target)) || this.modules.length === 0) {
       return
     }
-    for (const unit of this.modules) {
-      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
-        continue
-      }
-      for (const imp of unit.checker.program.imports) {
-        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
-        const what = at < 0 ? "" : windowsRefusedModule(this.modules[at].name)
-        if (what.length > 0) {
-          this.sink.report(
-            unit.source,
-            imp.node.start,
-            imp.node.end,
-            `\`${imp.specifier}\` reaches ${what}, which \`x86_64-w64-windows-gnu\` does not have`
-          )
-        }
-      }
+    this.refuseTargetlessModules(false)
+    // A target with every builtin needs no chain to a call of one.
+    if (!targetRefusesBuiltins(target)) {
+      return
     }
     const facts = this.analyze()
     const index = functionIndex(this, facts)
@@ -3555,21 +3597,21 @@ export class Compilation {
       const sig = index.sigs[order[q]]
       const unit = this.modules[index.sigModules[order[q]]]
       const calls: Node[] = []
-      windowsCallSites(unit.checker.program, sig.decl, calls)
+      targetCallSites(unit.checker.program, sig.decl, calls)
       for (const call of calls) {
-        const name = windowsBuiltinName(unit.checker.program, call)
-        const refused = windowsRefusal(name)
+        const name = targetBuiltinName(unit.checker.program, call)
+        const refused = targetRefusal(this.opts.target, name)
         if (refused.length > 0 && reported.get(name, -1) < 0) {
           reported.set(name, 1)
-          this.reportWindows(index, order, via, viaSite, q, call, name, refused)
+          this.reportTargetless(index, order, via, viaSite, q, call, name, refused)
         }
       }
       q = q + 1
     }
   }
 
-  /** The refusal `refuseWindowsBuiltins` reports for `name`, called at `call` in the function `order[q]`, with the chain that reaches it. */
-  reportWindows(
+  /** The refusal `refuseTargetBuiltins` reports for `name`, called at `call` in the function `order[q]`, with the chain that reaches it. */
+  reportTargetless(
     index: FunctionIndex,
     order: i32[],
     via: i32[],
@@ -3604,7 +3646,7 @@ export class Compilation {
     if (source === null) {
       return
     }
-    const what = `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
+    const what = `\`${name}\` reaches ${refused}, which \`${this.opts.target}\` does not have`
     const chain: string[] = []
     for (let h = hops.length - 1; h >= 0; h--) {
       if (h < hops.length) {
@@ -5751,6 +5793,81 @@ export class Compilation {
   }
 
   /**
+   * Whether `std/case.ts` is `unit` and only calls of the string methods use
+   * it: the `--emit-ts` output calls the host's own methods there, so nothing
+   * it prints names the module.
+   */
+  isMethodOnlyCaseModule(unit: ModuleUnit): boolean {
+    return unit !== this.modules[0] && isCaseModule(unit.packageName, unit.name) && !this.importsCase(false)
+  }
+
+  /**
+   * Whether any module imports `std/case.ts`. An import the checker made for a
+   * method call counts only where `methods` says so, one the program wrote
+   * always, by whatever specifier it wrote it.
+   */
+  importsCase(methods: boolean): boolean {
+    for (const unit of this.modules) {
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        if (at >= 0 && (methods || stringMethodOfLocal(imp.localName) === "")) {
+          const target = this.modules[at]
+          if (isCaseModule(target.packageName, target.name)) {
+            return true
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  /**
+   * Take out what `Checker.importCaseMethods` loaded for a call that turned out
+   * to be another type's method (`word.toUpperCase()` on a class of the
+   * program's own): the imports no call took, and then `std/case.ts` itself
+   * where nothing else imports it, so that such a program holds no mapping
+   * table. It runs once every body is checked, and before anything keeps a
+   * module's index beyond `resolved` and `byPath`.
+   */
+  dropUnusedCase(): void {
+    let dropped = false
+    for (const unit of this.modules) {
+      const kept = unit.checker.program.imports.filter(
+        (imp) => imp.called || stringMethodOfLocal(imp.localName) === ""
+      )
+      if (kept.length < unit.checker.program.imports.length) {
+        unit.checker.program.imports = kept
+        dropped = true
+      }
+    }
+    if (!dropped || this.importsCase(true)) {
+      return
+    }
+    let gone = -1
+    const modules: ModuleUnit[] = []
+    let i = 0
+    while (i < this.modules.length) {
+      const unit = this.modules[i]
+      if (i > 0 && gone < 0 && isCaseModule(unit.packageName, unit.name)) {
+        gone = i
+        // The whole-program analyses would have settled what its check warned of.
+        this.sink.warnings = this.sink.warnings.filter((warning) => warning.source !== unit.source)
+      } else {
+        modules.push(unit)
+      }
+      i = i + 1
+    }
+    if (gone < 0) {
+      return
+    }
+    for (const unit of modules) {
+      unit.resolved = withoutIndex(unit.resolved, gone)
+    }
+    this.byPath = withoutIndex(this.byPath, gone)
+    this.modules = modules
+  }
+
+  /**
    * The whole-program attribute fixpoint, computed once per compilation.
    * `emit()` reads it, and so does `--emit-checked`, whose dump prints the
    * facts of every function the way stage0's `src/dump.ts` prints them; running it
@@ -6544,13 +6661,13 @@ const exportsAllOf = (specifier: string, imports: ImportBinding[], decl: Node): 
 /** A `"` or a `'`, the two quotes a module specifier is written in. */
 const isQuote = (byte: i32): boolean => byte === 34 || byte === 39
 
-/** Every call `node` holds, itself included, in source order: what `refuseWindowsBuiltins` names a builtin from. */
-const windowsCallSites = (program: CheckedProgram, node: Node, out: Node[]): void => {
+/** Every call `node` holds, itself included, in source order: what `refuseTargetBuiltins` names a builtin from. */
+const targetCallSites = (program: CheckedProgram, node: Node, out: Node[]): void => {
   if (node.kind === NodeKind.Call && node.id >= 0 && node.id < program.nodeCallees.length) {
     out.push(node)
   }
   for (const child of node.children) {
-    windowsCallSites(program, child, out)
+    targetCallSites(program, child, out)
   }
 }
 
@@ -6560,7 +6677,7 @@ const windowsCallSites = (program: CheckedProgram, node: Node, out: Node[]): voi
  * A plain identifier names a builtin only where the checker bound it to none
  * of the program's functions.
  */
-const windowsBuiltinName = (program: CheckedProgram, call: Node): string => {
+const targetBuiltinName = (program: CheckedProgram, call: Node): string => {
   const callee = call.children[0]
   if (callee.kind === NodeKind.Member) {
     if (!receiverIsValue(program, callee.children[0]) && !isTemporalStaticCall(program, call)) {

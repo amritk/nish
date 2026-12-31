@@ -68,6 +68,7 @@ import {
   valueCaptureWriteMessage,
 } from "../features/parallel/parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
+import { checkNestedLoan } from "./c-layout"
 import {
   checkBuiltinCall,
   checkBuiltinFunction,
@@ -89,6 +90,7 @@ import {
   checkObjectLiteral,
   isValueReceiver,
   neverNullMessage,
+  restoreCaseMethodCall,
   structOf,
 } from "./members"
 import {
@@ -138,6 +140,7 @@ import {
 import { coercesTo } from "./structs"
 import { dynFromOther, dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
+import { checkVariadicArguments } from "./variadic"
 import { simdCompareMessage, simdImportMessage } from "../features/simd/simd"
 import {
   checkFailureStatic,
@@ -1189,7 +1192,7 @@ const checkRangedLiteral = (ctx: CheckContext, expr: Node, want: i32, negated: b
 }
 
 /** `-2147483648` parses as minus applied to 2147483648; that exact form is allowed. */
-const fitsInI32 = (text: string, negated: boolean): boolean => {
+export const fitsInI32 = (text: string, negated: boolean): boolean => {
   const limit: f64 = negated ? 2147483648.0 : 2147483647.0
   return numericLiteralValue(text) <= limit
 }
@@ -1890,9 +1893,10 @@ const isArithmeticOperator = (op: string): boolean =>
 /**
  * Whether this node is arithmetic on number literals alone (`0.1 + 0.2`,
  * `-(1 + 2) / 4`): no operand gives it a type, so a float binding's is the
- * only one it can take.
+ * only one it can take. It instantiates nothing, so an operand that is one can be
+ * checked after its sibling without moving what the program emits.
  */
-const literalArithmetic = (node: Node): boolean => {
+export const literalArithmetic = (node: Node): boolean => {
   if (node.kind === NodeKind.Paren) {
     return literalArithmetic(node.children[0])
   }
@@ -4761,6 +4765,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // `a?.m(args) ?? d` exactly as it did before the dialect.
   const scope = isOptionalChain(expr) && ctx.compatAllows("optional-chaining") ? outer.child() : outer
   restoreArrayMethodCall(ctx, expr)
+  restoreCaseMethodCall(ctx, expr)
   const callee = expr.children[0]
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token
@@ -4934,7 +4939,8 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   const foreign = fit.foreign()
   const gotTypes: i32[] = []
   let i = 0
-  while (i < args.children.length) {
+  // WP99 S7: the arguments C's `...` takes have no parameter (`checkVariadicArguments`).
+  while (i < args.children.length && (!fit.variadic || i < fit.paramTypes.length)) {
     const arg = args.children[i]
     if (foreign) {
       // WP27 S4.1: C borrows a nested layout field by its interior address.
@@ -4953,8 +4959,13 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
         arg,
         `Argument ${i + 1} of \`${sig.name}\`: expected ${wantName}, got ${ctx.table.typeName(got)}`
       )
+    } else if (foreign && got !== T_ERROR) {
+      checkNestedLoan(ctx, arg, got)
     }
     i = i + 1
+  }
+  if (fit.variadic) {
+    checkVariadicArguments(ctx, expr, fit, scope)
   }
   checkOverloadCall(ctx, expr, sig, gotTypes, 0, sig.name)
   ctx.program.nodeCallees[expr.id] = fit

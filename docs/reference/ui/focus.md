@@ -7,7 +7,6 @@ Which node of a tree gets the keys. The `Input` of `nish/ui/events` has one, mov
 ```ts
 import {
   Focus,
-  RING_COLOR,
   RING_GAP,
   RING_WIDTH,
 } from "nish/ui/focus";
@@ -29,10 +28,19 @@ After the last comes the first.
 
 </scalar-detail>
 
+<scalar-detail title="In a scrolled view">
+
+**In a scrolled view**, a node that `focus`, `next` or `previous` gives the focus is
+brought into view, through `Ui.reveal`. A press leaves the view as it is.
+
+</scalar-detail>
+
 <scalar-detail title="The ring">
 
 **The ring** is a tree of its own, made when a node first takes the focus. It is
-drawn over the trees that were made before it, and never takes the pointer.
+drawn over the trees that were made before it, and never takes the pointer. Its colour
+is `Theme.focus` of the tree's theme, and its corners follow those of the node. When a
+node with `clip(true)` cuts some of the node off, the ring is around the rest.
 
 </scalar-detail>
 
@@ -49,7 +57,7 @@ class Focus
 | Member | |
 | --- | --- |
 | `readonly current: Signal<i32>` | The `UiNode.id` of the node with the focus, or -1. An effect that reads it runs when the focus moves. It lives until `Rt.close`. A computed can make no signal, so when the first `Input` of a tree is made inside one, its `current` never changes. |
-| `ring: UiNode \| null` | The box of the focus ring, to change its `color` or `border`. `null` until a node first takes the focus. |
+| `ring: UiNode \| null` | The box of the focus ring, to change its `border`. Its colour is `Theme.focus` of `Ui.theme`, and each new theme sets it. `null` until a node first takes the focus. |
 | `blur(): void` | Takes the focus away, so that no node has it. |
 | `focus(n: UiNode): boolean` | Gives a node the focus. |
 | `next(): boolean` | Moves the focus to the next node in the order of Tab, or to the first when no node has it. |
@@ -60,14 +68,6 @@ class Focus
 ## Constants
 
 <scalar-grid cols="2">
-
-<scalar-card title="0x2563eb" icon="phosphor/regular/hash">
-
-`RING_COLOR: i32`
-
-The colour of the focus ring.
-
-</scalar-card>
 
 <scalar-card title="1" icon="phosphor/regular/hash">
 

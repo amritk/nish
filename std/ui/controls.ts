@@ -1,10 +1,13 @@
 /**
  * `nish/ui/controls` — the basic controls: a button, a checkbox, a
  * toggle, a slider, a text and an image. Each is a `UiNode` like any other, with
- * looks and handlers already on it, and takes the setters of `nish/ui/node`. A look
- * that follows a signal is the exception: the background of a button, a checkbox and
- * a toggle, and the colour of a checkbox. A plain `background` there lasts until the
- * signal changes, and a `bindBackground` replaces the control's own.
+ * looks and handlers already on it, and takes the setters of `nish/ui/node`.
+ *
+ * **The looks come from the theme** of the tree, `Ui.theme`, so one `set` there
+ * changes every control in the next frame. The colours, the padding of a button, the
+ * font size and the corners follow it. A plain setter for one of those, such as
+ * `background`, lasts until the look it replaced changes, and a bind setter, such as
+ * `bindBackground`, replaces the control's own for good.
  *
  * A control has no state of its own. The checkbox, the toggle and the slider are
  * given the signal they show and write, and whatever else reads that signal
@@ -13,7 +16,8 @@
  *
  * What a control binds and handles belongs to the scope or effect that made it, as a
  * binding of `nish/ui/node` does. When that ends, the control stays as it last looked
- * and no longer takes a click.
+ * and no longer does anything of its own. The handler you give to `onClick` belongs to
+ * the scope that made the handler, so a button may outlive its looks and still click.
  *
  *     import { Rt, signal } from "nish/signals"
  *     import { makeControls } from "nish/ui/controls"
@@ -39,7 +43,7 @@
  *     }
  */
 
-import { Rt, Signal, Store } from "../signals"
+import { Ref, Rt, Signal, Store } from "../signals"
 import {
   KEY_DOWN,
   KEY_END,
@@ -54,18 +58,18 @@ import {
 import { Picture } from "./display-list"
 import { NodeStates, isNode } from "./events"
 import { Ui, UiNode } from "./node"
+import { Theme } from "./theme"
 
-// The looks, until a theme holds them.
-const FACE: i32 = 0xe5e7eb
-const FACE_HOVERED: i32 = 0xd1d5db
-const FACE_PRESSED: i32 = 0x9ca3af
-const INK: i32 = 0x111827
-const EDGE: i32 = 0x6b7280
-const PAPER: i32 = 0xffffff
-const ACCENT: i32 = 0x2563eb
+// The steps of the spacing scale that a button has at its sides, and above and below.
+const PAD_X: i32 = 5
+const PAD_Y: i32 = 3
 
+// The shapes, which are the same in every theme. A round one has corners a pixel short
+// of half its side, so that the outermost pixels at its middle, and those of a ring
+// round it, are wholly covered.
 const CHECK_SIZE: i32 = 18
 const MARK_SIZE: i32 = 10
+const MARK_CORNER: i32 = 2
 const TOGGLE_WIDTH: i32 = 36
 const TOGGLE_HEIGHT: i32 = 20
 const TOGGLE_KNOB: i32 = 16
@@ -141,14 +145,25 @@ class Slide {
 // What one control shows. All the kinds are one class, so that they need one `Store`
 // between them: each more is another function that every update of a graph chooses from.
 class Control {
+  readonly theme: Signal<Theme>
   readonly states: NodeStates | null
   readonly on: Signal<boolean> | null
   readonly slide: Slide | null
+  // What a shared look reads. No control has a use for it.
+  readonly look: Look
 
-  constructor(states: NodeStates | null, on: Signal<boolean> | null, slide: Slide | null) {
+  constructor(
+    theme: Signal<Theme>,
+    states: NodeStates | null,
+    on: Signal<boolean> | null,
+    slide: Slide | null,
+    look: Look = Look.Ink
+  ) {
+    this.theme = theme
     this.states = states
     this.on = on
     this.slide = slide
+    this.look = look
   }
 
   // Whether a checkbox or a toggle is on.
@@ -158,10 +173,82 @@ class Control {
 }
 
 const faceOf = (c: Control): i32 => {
+  const { primary, primaryHover, primaryPressed } = c.theme.get()
   if (c.states?.pressed.get() ?? false) {
-    return FACE_PRESSED
+    return primaryPressed
   }
-  return (c.states?.hovered.get() ?? false) ? FACE_HOVERED : FACE
+  return (c.states?.hovered.get() ?? false) ? primaryHover : primary
+}
+
+// What a control takes from the theme and nothing else. One function reads them all, because
+// each more is another that every update of a graph chooses from.
+enum Look {
+  Ink,
+  Accent,
+  OnAccent,
+  Edge,
+  Paper,
+  Size,
+  PadX,
+  PadY,
+  Corner,
+  SmallCorner,
+}
+
+const lookOf = (c: Control): i32 => {
+  const theme = c.theme.get()
+  switch (c.look) {
+    case Look.Ink:
+      return theme.onSurface
+    case Look.Accent:
+      return theme.primary
+    case Look.OnAccent:
+      return theme.onPrimary
+    case Look.Edge:
+      return theme.border
+    case Look.Paper:
+      return theme.surface
+    case Look.Size:
+      return theme.fontSizeMd
+    case Look.PadX:
+      return theme.spacing(PAD_X)
+    case Look.PadY:
+      return theme.spacing(PAD_Y)
+    case Look.Corner:
+      return theme.radiusMd
+    default:
+      return theme.radiusSm
+  }
+}
+
+// The controls of a tree share these, so a new theme works each out once, and runs only the
+// bindings of the ones that changed.
+class Looks {
+  readonly ink: Ref<i32>
+  readonly accent: Ref<i32>
+  readonly onAccent: Ref<i32>
+  readonly edge: Ref<i32>
+  readonly paper: Ref<i32>
+  readonly size: Ref<i32>
+  readonly padX: Ref<i32>
+  readonly padY: Ref<i32>
+  readonly corner: Ref<i32>
+  readonly smallCorner: Ref<i32>
+
+  constructor(made: Store<Control>, theme: Signal<Theme>) {
+    const read = (look: Look): Ref<i32> =>
+      made.computedI32(new Control(theme, null, null, null, look), lookOf)
+    this.ink = read(Look.Ink)
+    this.accent = read(Look.Accent)
+    this.onAccent = read(Look.OnAccent)
+    this.edge = read(Look.Edge)
+    this.paper = read(Look.Paper)
+    this.size = read(Look.Size)
+    this.padX = read(Look.PadX)
+    this.padY = read(Look.PadY)
+    this.corner = read(Look.Corner)
+    this.smallCorner = read(Look.SmallCorner)
+  }
 }
 
 const flip = (c: Control): void => {
@@ -173,9 +260,15 @@ const flip = (c: Control): void => {
 
 const markOf = (c: Control): f64 => (c.isOn() ? 1 : 0)
 
-const checkFace = (c: Control): i32 => (c.isOn() ? ACCENT : PAPER)
+const checkFace = (c: Control): i32 => {
+  const { primary, surface } = c.theme.get()
+  return c.isOn() ? primary : surface
+}
 
-const edgeFace = (c: Control): i32 => (c.isOn() ? ACCENT : EDGE)
+const edgeFace = (c: Control): i32 => {
+  const { border, primary } = c.theme.get()
+  return c.isOn() ? primary : border
+}
 
 const knobLeft = (c: Control): i32 => (c.isOn() ? TOGGLE_WIDTH - TOGGLE_KNOB - 4 : 0)
 
@@ -240,6 +333,8 @@ const steer = (c: Control): void => {
       value.set(s.near(max))
       break
     default:
+      // The node around the slider may have a use for it.
+      s.node.ui.event.pass()
       break
   }
 }
@@ -256,6 +351,7 @@ export class Controls {
   readonly made: Store<Control>
   /** The controls made before these, for another `Ui`. @internal */
   before: Controls | null = null
+  private shared: Looks | null = null
 
   /** @internal */
   constructor(ui: Ui) {
@@ -265,13 +361,14 @@ export class Controls {
   }
 
   /**
-   * Makes a node that shows a text: the same as `Ui.text`.
+   * Makes a node that shows a text in the colour and size the theme has for one.
    *
    * @param s - the text.
    * @returns the node, which is in no tree yet.
    */
   text(s: string): UiNode {
-    return this.ui.text(s)
+    const looks = this.looks()
+    return this.ui.text(s).bindColor(looks.ink).bindFontSize(looks.size)
   }
 
   /**
@@ -281,9 +378,20 @@ export class Controls {
    * @returns the node, which is in no tree yet.
    */
   button(label: string): UiNode {
-    const n = this.ui.text(label).paddingLeft(12).paddingRight(12).paddingTop(6).paddingBottom(6)
-    const c = new Control(n.states(), null, null)
-    return n.color(INK).tabIndex(0).bindBackground(this.made.computedI32(c, faceOf))
+    const { made, ui } = this
+    const looks = this.looks()
+    const n = ui.text(label)
+    const c = new Control(ui.theme(), n.states(), null, null)
+    return n
+      .tabIndex(0)
+      .bindPaddingLeft(looks.padX)
+      .bindPaddingRight(looks.padX)
+      .bindPaddingTop(looks.padY)
+      .bindPaddingBottom(looks.padY)
+      .bindFontSize(looks.size)
+      .bindColor(looks.onAccent)
+      .bindRounded(looks.corner)
+      .bindBackground(made.computedI32(c, faceOf))
   }
 
   /**
@@ -295,17 +403,20 @@ export class Controls {
    */
   checkbox(on: Signal<boolean>): UiNode {
     const { made, ui } = this
-    const c = new Control(null, on, null)
+    const looks = this.looks()
+    const c = new Control(ui.theme(), null, on, null)
     const mark = ui
       .row()
       .width(MARK_SIZE)
       .height(MARK_SIZE)
-      .background(PAPER)
+      .rounded(MARK_CORNER)
+      .bindBackground(looks.onAccent)
       .bindOpacity(made.computedF64(c, markOf))
     return this.flips(on, c)
       .width(CHECK_SIZE)
       .height(CHECK_SIZE)
       .border(2)
+      .bindRounded(looks.smallCorner)
       .bindColor(made.computedI32(c, edgeFace))
       .itemsCenter()
       .justifyCenter()
@@ -321,12 +432,18 @@ export class Controls {
    */
   toggle(on: Signal<boolean>): UiNode {
     const { made, ui } = this
-    const c = new Control(null, on, null)
-    const knob = ui.row().width(TOGGLE_KNOB).height(TOGGLE_KNOB).background(PAPER)
+    const c = new Control(ui.theme(), null, on, null)
+    const knob = ui
+      .row()
+      .width(TOGGLE_KNOB)
+      .height(TOGGLE_KNOB)
+      .rounded(TOGGLE_KNOB / 2 - 1)
+      .bindBackground(this.looks().paper)
     return this.flips(on, c)
       .width(TOGGLE_WIDTH)
       .height(TOGGLE_HEIGHT)
       .padding(2)
+      .rounded(TOGGLE_HEIGHT / 2 - 1)
       .bindBackground(made.computedI32(c, edgeFace))
       .child(knob.bindMarginLeft(made.computedI32(c, knobLeft)))
   }
@@ -349,12 +466,29 @@ export class Controls {
   slider(value: Signal<f64>, min: f64, max: f64, step: f64): UiNode {
     const { made, ui } = this
     const n = ui.row().width(SLIDER_WIDTH).height(SLIDER_HEIGHT).itemsCenter()
-    const line = ui.row().height(TRACK).basis(0).background(ACCENT)
-    const rest = ui.row().height(TRACK).basis(0).background(FACE_PRESSED)
-    const c = new Control(null, null, new Slide(value, n, line, rest, min, max, step))
+    const looks = this.looks()
+    const line = ui
+      .row()
+      .height(TRACK)
+      .basis(0)
+      .rounded(TRACK / 2)
+      .bindBackground(looks.accent)
+    const rest = ui
+      .row()
+      .height(TRACK)
+      .basis(0)
+      .rounded(TRACK / 2)
+      .bindBackground(looks.edge)
+    const c = new Control(ui.theme(), null, null, new Slide(value, n, line, rest, min, max, step))
     line.bindGrow(made.computedF64(c, before))
     rest.bindGrow(made.computedF64(c, after))
-    const knob = ui.row().width(KNOB).height(KNOB).shrink(0).background(ACCENT)
+    const knob = ui
+      .row()
+      .width(KNOB)
+      .height(KNOB)
+      .shrink(0)
+      .rounded(KNOB / 2 - 1)
+      .bindBackground(looks.accent)
     return n
       .onPointerDown(made.handler(c, grab))
       .onPointerMove(made.handler(c, drag))
@@ -389,6 +523,23 @@ export class Controls {
     }
     n.picture = new Picture(pixels, n.naturalW, n.naturalH)
     return n
+  }
+
+  // In no scope of the program, because the controls of every scope read them.
+  private looks(): Looks {
+    const had = this.shared
+    if (had !== null && had.ink.live()) {
+      return had
+    }
+    const { made, ui } = this
+    const theme = ui.theme()
+    const owner = ui.enterOwner()
+    const looks = new Looks(made, theme)
+    if (owner !== null) {
+      owner.leave()
+    }
+    this.shared = looks
+    return looks
   }
 
   private flips(on: Signal<boolean>, c: Control): UiNode {

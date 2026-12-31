@@ -609,7 +609,7 @@ interface Process {
   readonly argv: string[];
   /**
    * The operating system the program runs on, spelled as Node spells it:
-   * `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the
+   * `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the
    * compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a
    * cross build reports the target, and it cannot be assigned to. It carries no
    * entry-point rule, so a wasm or N-API library may read it. Capability: none.
@@ -3699,7 +3699,7 @@ declare module "nish:process" {
   export function readSignal(fd: i32): i32;
   /** The command line; `argv[0]` is the program path, as in C. Read-only. */
   export const argv: readonly string[];
-  /** The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`. */
+  /** The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`. */
   export const platform: string;
   /** The architecture: `"x64"`, `"arm64"`, or `"unknown"`. */
   export const arch: string;
@@ -6084,10 +6084,11 @@ declare module "nish:string" {
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
-// (`src/features/async/check.ts`), and that `awaitAll` takes two to eight of them.
+// (`src/features/async/check.ts`), and that `awaitAll` and `raceAll` take two to
+// eight of them.
 /**
- * Tasks for `async` functions: start one and go on, or await two to eight at
- * once.
+ * Tasks for `async` functions: start one and go on, await two to eight at
+ * once, or race them.
  *
  *     import { awaitAll, spawn } from "nish:async";
  *
@@ -6104,10 +6105,10 @@ declare module "nish:string" {
  *       spawn(log(c + d));
  *     }
  *
- * All five are reached only through the import. Each argument to `awaitAll`
- * or `spawn` is a direct call to an `async` function, written where it is
- * made, which the checker holds it to (`src/features/async/check.ts`); `tsc` sees ordinary promises. A spawned
- * call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
+ * All of them are reached only through the import. Each argument to `awaitAll`,
+ * `raceAll` or `spawn` is a direct call to an `async` function, written where it
+ * is made, which the checker holds it to (`src/features/async/check.ts`); `tsc`
+ * sees ordinary promises. A spawned call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
  * task outlives the function that spawned it.
  *
  * `sleep(ms)`, `readable(fd)` and `writable(fd)` are the waits a task makes
@@ -6127,7 +6128,9 @@ declare module "nish:string" {
  * **Under `--emit-ts`.** `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
  * is `Promise.all` over its calls, and `spawn` starts its task without
  * awaiting it and keeps it, for the launcher to wait on before it exits. The
- * output resumes in Node's order, not the native one.
+ * output resumes in Node's order, not the native one. An `awaitAll` whose
+ * every call answers a `Result`, and every `raceAll`, cancels calls, which Node
+ * cannot, and is NL4018.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#async-functions-async-and-await
  */
@@ -6147,6 +6150,10 @@ declare module "nish:async" {
    * `const [a, b] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
    *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
+   *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
    * @returns The answers, in the order the calls are written.
@@ -6156,6 +6163,10 @@ declare module "nish:async" {
    * Wait for three calls at once. It is awaited into one name per call,
    * `const [a, b, c] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6167,6 +6178,10 @@ declare module "nish:async" {
    * Wait for four calls at once. It is awaited into one name per call,
    * `const [a, b, c, d] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6184,6 +6199,10 @@ declare module "nish:async" {
    * Wait for five calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6203,6 +6222,10 @@ declare module "nish:async" {
    * Wait for six calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6224,6 +6247,10 @@ declare module "nish:async" {
    * Wait for seven calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f, g] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -6248,6 +6275,10 @@ declare module "nish:async" {
    * `const [a, b, c, d, e, f, g, h] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
    *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
+   *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
    * @param c The next direct call to an `async` function.
@@ -6268,6 +6299,174 @@ declare module "nish:async" {
     g: Promise<G>,
     h: Promise<H>,
   ): Promise<[A, B, C, D, E, F, G, H]>;
+  /**
+   * Race two calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B>(a: Promise<A>, b: Promise<B>): Promise<[i32, A, B]>;
+  /**
+   * Race three calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C>(a: Promise<A>, b: Promise<B>, c: Promise<C>): Promise<[i32, A, B, C]>;
+  /**
+   * Race four calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+  ): Promise<[i32, A, B, C, D]>;
+  /**
+   * Race five calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+  ): Promise<[i32, A, B, C, D, E]>;
+  /**
+   * Race six calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+  ): Promise<[i32, A, B, C, D, E, F]>;
+  /**
+   * Race seven calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+  ): Promise<[i32, A, B, C, D, E, F, G]>;
+  /**
+   * Race eight calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g, h] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @param h The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G, H>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+    h: Promise<H>,
+  ): Promise<[i32, A, B, C, D, E, F, G, H]>;
   /**
    * Suspend the task for `ms` milliseconds while the executor runs the
    * others. Written only as `await sleep(ms)` inside an `async` function
@@ -6534,6 +6733,150 @@ declare interface CPtr {
  * variable.
  */
 declare interface CAddress extends CPtr {}
+
+/**
+ * `ByValue<T>`: a C struct a `declare function` takes or returns by value
+ * (docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+ * It is written only as the whole type of a parameter or of the result, and a
+ * plain `T` there stays C's `struct T *`.
+ *
+ * ```ts
+ * declare class Point {
+ *   x: f64;
+ *   y: f64;
+ * }
+ * declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+ * ```
+ *
+ * The call copies the fields both ways. C gets its own copy of an argument, so
+ * nothing it writes reaches the caller, and a result is a new object the
+ * program owns. The compiler passes the copy the way the target's C compiler
+ * does, in registers or on the stack.
+ */
+type ByValue<T> = T;
+
+/**
+ * `CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
+ * It is written only as the element of the rest parameter `...args: CVarArg[]`
+ * that ends a `declare function`, and `args` there is no array: each argument is
+ * passed on its own, the way C passes one after `...`.
+ *
+ * ```ts
+ * declare function printf(format: string, ...args: CVarArg[]): i32;
+ * printf("%s is %d\n", "nish", 4);
+ * ```
+ *
+ * A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
+ * `f32` is refused, because C reads a double there: write `toF64(x)`.
+ */
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr;
+
+/**
+ * `CFormat<K>`: the format string of a variadic C function that reads its other
+ * arguments as `printf` or `scanf` does. `nish c-import` writes it from the
+ * header's `__attribute__((format(...)))`. It is a `string`, and it is written
+ * only on one parameter of a `declare function` that ends in
+ * `...args: CVarArg[]`.
+ *
+ * ```ts
+ * declare function log_line(level: i32, format: CFormat<"printf">, ...args: CVarArg[]): void;
+ * log_line(2, "%d of %d", 3, 4);
+ * ```
+ *
+ * After a `"printf"` format, which is a string literal, every argument is
+ * checked against its conversion. After a `"scanf"` format every argument is a
+ * `CPtr`, because C writes through it.
+ */
+type CFormat<K extends "printf" | "scanf"> = string;
+
+/**
+ * `CPacked`: lays a `declare class` out as C's `__attribute__((packed))`
+ * (docs/LANGUAGE.md -> C struct layouts). Every field starts at the next byte,
+ * with no padding between fields or after the last one.
+ *
+ * ```ts
+ * declare class Header implements CPacked {
+ *   tag: u8;
+ *   length: u32; // at byte 1
+ * }
+ * ```
+ *
+ * It is written only after `implements` on a `declare class`. A field that is
+ * not aligned for its type is read and written byte-wise where the processor
+ * needs that.
+ */
+declare interface CPacked {}
+
+/**
+ * `CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as
+ * C's `__attribute__((aligned(N)))` does, and rounds its size up to match
+ * (docs/LANGUAGE.md -> C struct layouts). `N` is a power of two up to 4096.
+ *
+ * ```ts
+ * declare class Lane implements CAligned<16> {
+ *   x: f32;
+ * }
+ * ```
+ *
+ * It never lowers an alignment: write `CPacked` beside it for that. An object
+ * `new Lane()` makes is aligned to `N` too.
+ */
+declare interface CAligned<N extends number> {}
+
+/**
+ * `CSized<N>`: states the size of a `declare class` in bytes, for a C struct
+ * or union that is larger than the fields it lists (docs/LANGUAGE.md -> C
+ * struct layouts). `nish c-import` writes it when a member is left out.
+ *
+ * ```ts
+ * declare class Event implements CAligned<8>, CSized<128> {
+ *   type: CAt<i32, 0>;
+ * }
+ * ```
+ *
+ * `N` must hold every field and be a multiple of the class's alignment.
+ */
+declare interface CSized<N extends number> {}
+
+/**
+ * `CAt<T, Offset>`: a field of a `declare class` that starts at byte `Offset`
+ * of the C struct (docs/LANGUAGE.md -> C struct layouts). The field is a plain
+ * `T` in every other way.
+ *
+ * ```ts
+ * declare class Value implements CSized<8> {
+ *   whole: CAt<i64, 0>; // `union { int64_t whole; double real; }`
+ *   real: CAt<f64, 0>;
+ * }
+ * ```
+ *
+ * Fields may overlap, which is how the members of a C union are written. A
+ * field that holds a pointer may not, since nothing in the struct says which
+ * member C wrote last. A union whose tag says so is one field instead, typed
+ * as a discriminated union of the members. An offset holds for the target whose
+ * header it was read from: a struct with a pointer or a `long` in it has others
+ * on other targets.
+ */
+type CAt<T, Offset extends number> = T;
+
+/**
+ * `CBits<T, N>`: a C bitfield of `N` bits, `T name : N` (docs/LANGUAGE.md -> C
+ * struct layouts). `T` is an integer type from `i8` to `u64`.
+ *
+ * ```ts
+ * declare class Flags {
+ *   ready: CBits<u32, 1>;
+ *   mode: CBits<u32, 3>;
+ * }
+ * ```
+ *
+ * A read gives the field's bits as a `T`, sign-extended for a signed `T`. A
+ * write keeps the low `N` bits of the value, as C does, and leaves the
+ * neighbours alone. Bitfields are packed the way the target's C compiler packs
+ * them. `CBits<T, N, At>` states the field's first bit instead, counted from
+ * the start of the struct.
+ */
+type CBits<T, N extends number, At extends number = 0> = T;
 
 /**
  * `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a
@@ -7343,7 +7686,7 @@ interface ReadonlyArray<T> {
  * length or a code unit of text that is not ASCII differs there (NL8001
  * warns wherever such a number meets a fact not counted in bytes). An unknown
  * method is refused with the supported list: "Unknown method `codePointAt` on
- * string"; there is no `charAt`, `toUpperCase` or `toString`.
+ * string"; there is no `charAt`, `split` or `toString`.
  */
 interface String {
   /**
@@ -7439,6 +7782,27 @@ interface String {
    * @returns whether it is one.
    */
   endsWith(searchString: string, endPosition?: number): boolean;
+  /**
+   * The string with every character made upper case by Unicode 17.0.0's
+   * default mapping, so `"ß"` is `"SS"`. The answer is this string itself,
+   * and nothing is allocated, when nothing changes. No argument and no locale:
+   * `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under
+   * Node the mapping is that Node's Unicode version. Capability: none.
+   *
+   * @returns the upper-case string, which may differ in length.
+   */
+  toUpperCase(): string;
+  /**
+   * The string with every character made lower case by Unicode 17.0.0's
+   * default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`.
+   * The answer is this string itself, and nothing is allocated, when nothing
+   * changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes
+   * that are not UTF-8 are copied. Under Node the mapping is that Node's
+   * Unicode version. Capability: none.
+   *
+   * @returns the lower-case string, which may differ in length.
+   */
+  toLowerCase(): string;
 }
 
 /**

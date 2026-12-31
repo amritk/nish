@@ -35,6 +35,9 @@
  * - `playLive` has a place, and plays blocks that the game makes as it goes
  *   and hands over with `pushLive`. It has no travel time and no Doppler.
  *
+ * `setRoom` puts all of it in surroundings, a street or a tunnel, with the tail
+ * and the first echoes that `nish/sound/room` makes for them.
+ *
  * A setting that changes moves to its new value across the next block, or over
  * the frames it is given, so nothing jumps.
  *
@@ -68,6 +71,7 @@ import {
   sum,
 } from "nish:simd"
 import { EAR_HISTORY, EAR_SPARE, Ear, Ears } from "nish/sound/ears"
+import { ECHO_SEATS, ECHO_VOICES, Echoes, Reverb, Room } from "nish/sound/room"
 
 /** The samples a second of everything in and out of a world. */
 export const SOUND_RATE: i32 = 48000
@@ -182,6 +186,9 @@ const SAMPLE_LIMIT: f32 = 1000000.0
 
 /** The largest gain, 60 dB; a bigger one is a mistake. */
 const GAIN_LIMIT: f64 = 1000.0
+
+/** How far away a voice is when half of it goes to the room, in metres. */
+const NEAR_ROOM: f64 = 8.0
 
 /** The natural logarithm of 0.126, the part of the level left behind a wall that hides all of the sound: -18 dB. */
 const HIDDEN_LOG: f64 = -2.071473372030659
@@ -372,6 +379,8 @@ class Voice {
   layer: i32 = -1
   bus: i32 = 0
   priority: i32 = 0
+  /** How much of it the room hears, against what it hears of any other. */
+  send: f64 = 1.0
   /** Its slot when it is heard, or -1. */
   slot: i32 = -1
   playing: boolean = false
@@ -396,6 +405,10 @@ class Slot {
   fade: f32 = 1.0
   panLeft: f32 = 0.0
   panRight: f32 = 0.0
+  /** The part of it that the room heard at the end of the last block. */
+  send: f32 = 0.0
+  /** The seat of its echoes, or -1. */
+  echo: i32 = -1
   voice: i32 = -1
   /** Whether its voice is giving way. */
   leaving: boolean = false
@@ -429,6 +442,8 @@ class Ring {
 class Bus {
   readonly left: f32[] = silence(BLOCK)
   readonly right: f32[] = silence(BLOCK)
+  /** What the room hears of it. */
+  readonly send: f32[] = silence(BLOCK)
   readonly volume: Slope = new Slope(1.0)
   /** How loud it has been, with a quick rise and a slow fall. */
   level: f64 = 0.0
@@ -870,7 +885,7 @@ export class SoundWorld {
   private bx: f64 = 0.0
   private by: f64 = 0.0
   private bz: f64 = 1.0
-  private readonly ears: Ears = new Ears()
+  private readonly ears: Ears
   private readonly bank: f32[]
   private readonly sounds: Sound[] = makeSounds()
   private readonly voices: Voice[] = makeVoices()
@@ -884,6 +899,9 @@ export class SoundWorld {
   private readonly line: f32[] = silence(EAR_HISTORY + BLOCK + EAR_SPARE)
   private readonly mixLeft: f32[] = silence(BLOCK)
   private readonly mixRight: f32[] = silence(BLOCK)
+  private readonly mixSend: f32[] = silence(BLOCK)
+  private readonly reverb: Reverb = new Reverb()
+  private readonly echoes: Echoes = new Echoes()
   private readonly place: Glide = new Glide()
   private readonly forward: Glide = new Glide()
   private readonly up: Glide = new Glide()
@@ -904,8 +922,11 @@ export class SoundWorld {
    * @param bankFrames the room for sounds, in samples: 48,000 is a second, and
    *   four bytes each. The default is a minute, 11.5 MB. It is held to 48,000
    *   to 268,435,456
+   * @param ears whose ears the listener has, for as long as the world lasts.
+   *   Without them they are the ones `new Ears()` works out
    */
-  constructor(bankFrames: i32 = 2880000) {
+  constructor(bankFrames: i32 = 2880000, ears: Ears | null = null) {
+    this.ears = ears ?? new Ears()
     this.bank = silence(toI32(within(toF64(bankFrames), 48000.0, toF64(LARGEST_BANK), 48000.0)))
     const live: i32[] = []
     for (let i: i32 = 0; i < SOUND_VOICES; i++) {
@@ -1107,7 +1128,8 @@ export class SoundWorld {
    * What is heard starts when it arrives: the distance over 343 metres a
    * second, less the lead that `setLead` sets. The start is exact to the
    * frame while fewer than 64 voices are heard and no more than eight others
-   * are dying away, though the ears add up to 34 frames, 0.7 ms, of their own.
+   * are dying away, though the ears add up to 34 frames, 0.7 ms, of their own,
+   * and a table that you made yourself can make that 52.
    *
    * A sound that has to wait for another to give way comes in a few
    * milliseconds late, and starts from its first sample. One from `addLoop`
@@ -1255,6 +1277,7 @@ export class SoundWorld {
     v.layer = SOUND_NO_LAYER
     v.bus = bus
     v.priority = 0
+    v.send = kind === NOTE ? 0.0 : 1.0
     v.slot = -1
     v.playing = true
     v.stopping = false
@@ -1373,6 +1396,82 @@ export class SoundWorld {
       const o = within(amount, 0.0, 1.0, 0.0)
       v.hidden = Math.exp(o * HIDDEN_LOG)
       v.dull = Math.exp(o * DULLEST_LOG) - 1.0
+    }
+  }
+
+  /**
+   * Say what surroundings everything is heard in. A world starts in
+   * `Room.None`, which has no tail and no echoes and next to no cost. In any
+   * other, each voice with a place is heard in the one reverb as well, more of
+   * it the further away it is, and up to eight give an echo off the ground and
+   * off each wall that `setWall` names. At most two change hands in a
+   * block, and a voice already playing takes an echo only from one it is a
+   * quarter louder than. So a voice that starts while eight others have theirs
+   * may go without, and so may one that grows louder later.
+   *
+   * @param room the surroundings, from `nish/sound/room`
+   * @param seconds how long the change takes, up to 60. What is in the air
+   *   dies away as the new room has it, and with the change in `Room.None`. A
+   *   change asked for during another starts when that is over
+   */
+  setRoom(room: Room, seconds: f64 = 0.5): void {
+    this.reverb.change(room, seconds)
+  }
+
+  /**
+   * Say how high the ground is. It is at 0 until then, and so are the ears, and
+   * a sound or a listener that is right on the ground has no echo off it.
+   *
+   * @param height metres up; one that is not a number, or is beyond a million
+   *   metres, is ignored
+   */
+  setGround(height: f64): void {
+    this.echoes.setGround(height)
+  }
+
+  /**
+   * Name a wall near the listener, for its echo. It is a flat surface with no
+   * edges, through a place. Call it as the listener goes about, for up to five
+   * of the walls round them; a ceiling is one too. An echo that leaps because
+   * the wall did fades out and in. A surface gives none when it is between a
+   * sound and the listener, when either is right on it, or when its echo would
+   * be more than a third of a second behind the sound.
+   *
+   * @param wall which of the five it is, from 0 to 4
+   * @param x a place on it, in metres
+   * @param y the height of that place
+   * @param z the depth of that place
+   * @param nx the way it faces, of any length; either side will do
+   * @param ny its part up
+   * @param nz its part back
+   * @returns `false`, with nothing changed, for a sixth wall, a place beyond a
+   *   million metres, a direction with no length, or anything not a number
+   */
+  setWall(wall: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64): boolean {
+    return this.echoes.setWall(wall, x, y, z, nx, ny, nz)
+  }
+
+  /**
+   * Take a wall away.
+   *
+   * @param wall which of the five; any other is ignored
+   */
+  clearWall(wall: i32): void {
+    this.echoes.clearWall(wall)
+  }
+
+  /**
+   * Say how much of a voice the room hears. For one with a place that is on
+   * top of what its distance says, and it starts with 1. A note has no
+   * distance, and starts with 0.
+   *
+   * @param voice what a play answered
+   * @param amount a gain, held to 0 to 1,000; one that is not a number is 0
+   */
+  setSend(voice: i32, amount: f64): void {
+    const v = this.find(voice)
+    if (v !== null) {
+      v.send = within(amount, 0.0, GAIN_LIMIT, 0.0)
     }
   }
 
@@ -1589,6 +1688,7 @@ export class SoundWorld {
       if (!b.silent) {
         hush(b.left)
         hush(b.right)
+        hush(b.send)
         b.silent = true
       }
     }
@@ -1599,10 +1699,18 @@ export class SoundWorld {
       }
     }
     this.choose(frames)
+    const surface = this.reverb.surface(n)
+    const echoing = surface > 0.0 || this.echoes.busy()
+    if (echoing) {
+      this.seatEchoes(surface)
+    }
     for (const s of this.slots) {
       if (s.voice >= 0) {
         this.render(s, n)
       }
+    }
+    if (echoing) {
+      this.addEchoes(n)
     }
     for (let i: i32 = 0; i < this.liveCount; i++) {
       if (i < toI32(this.live.length)) {
@@ -1611,6 +1719,73 @@ export class SoundWorld {
     }
     this.clock += frames
     this.finish(n)
+  }
+
+  /** Settle which voices give echoes in this block: the loudest that are heard. */
+  private seatEchoes(surface: f64): void {
+    const { echoes, slots } = this
+    echoes.hear(this.place.x, this.place.y, this.place.z, this.rx, this.ry, this.rz, surface)
+    for (const s of slots) {
+      const index: i32 = s.voice
+      if (index >= 0 && index < toI32(this.voices.length) && s.echo >= 0) {
+        const v = this.voices[index]
+        if (surface <= 0.0 || !echoes.keep(s.echo, index, v.age, v.loud, v.bus)) {
+          s.echo = -1
+        }
+      }
+    }
+    if (surface <= 0.0) {
+      return
+    }
+    let starting = false
+    for (let i: i32 = 0; i <= ECHO_VOICES; i++) {
+      let best: i32 = -1
+      let loud: f64 = 0.0
+      for (let k: i32 = 0; k < toI32(slots.length); k++) {
+        const s = slots[k]
+        const index: i32 = s.voice
+        if (index >= 0 && index < toI32(this.voices.length) && s.echo < 0) {
+          const v = this.voices[index]
+          if (v.kind !== NOTE && v.loud > loud && !(starting && v.from > 0.0)) {
+            best = k
+            loud = v.loud
+          }
+        }
+      }
+      if (best < 0 || best >= toI32(slots.length)) {
+        return
+      }
+      const s = slots[best]
+      const index: i32 = s.voice
+      if (index < 0 || index >= toI32(this.voices.length)) {
+        return
+      }
+      const v = this.voices[index]
+      const seat = echoes.sit(index, v.age, loud, v.from > 0.0, v.bus)
+      if (seat >= 0) {
+        s.echo = seat
+      } else if (starting || v.from <= 0.0) {
+        // The rest are no louder.
+        return
+      } else {
+        // A sound that starts now can have a seat that one under way cannot.
+        starting = true
+      }
+    }
+  }
+
+  /** Add every echo to the bus of its voice, which may have ended. */
+  private addEchoes(n: i32): void {
+    const { buses, echoes } = this
+    for (let seat: i32 = 0; seat < ECHO_SEATS; seat++) {
+      const bus: i32 = echoes.bus(seat)
+      if (bus >= 0 && bus < toI32(buses.length)) {
+        const b = buses[bus]
+        b.silent = false
+        echoes.add(seat, b.left, b.right, n)
+      }
+    }
+    echoes.turn(n)
   }
 
   /** Work out where a voice is from the listener. */
@@ -1883,6 +2058,7 @@ export class SoundWorld {
     s.fresh = true
     s.fade = 1.0
     s.held = 0.0
+    s.echo = -1
     // One that starts now starts as loud as it is. One that is under way
     // comes in across the block.
     s.gain = v.from > 0.0 ? 0.0 : toF32(v.gain)
@@ -1919,10 +2095,19 @@ export class SoundWorld {
       s.open = open
     }
     dullen(line, s, open, toF32(v.gain) * s.fade, n)
+    if (s.echo >= 0) {
+      this.echoes.aim(s.echo, v.at.x, v.at.y, v.at.z)
+      this.echoes.feed(s.echo, line, LINE_AT, n)
+    }
+    const share: f32 = toF32(v.kind === NOTE ? v.send : (v.send * v.far) / (v.far + NEAR_ROOM))
     const bus: i32 = v.bus
     if (bus >= 0 && bus < toI32(this.buses.length)) {
       const b = this.buses[bus]
       b.silent = false
+      const sent: f32 = s.fresh ? share : s.send
+      if (this.reverb.open() && (sent > 0.0 || share > 0.0)) {
+        pour(b.send, line, LINE_AT, sent, share, n)
+      }
       if (v.kind !== NOTE && this.useEars) {
         s.rightEar.aim(this.ears, v.right, v.up, v.behind)
         s.leftEar.aim(this.ears, -v.right, v.up, v.behind)
@@ -1940,6 +2125,7 @@ export class SoundWorld {
         s.panRight = right
       }
     }
+    s.send = share
     s.fresh = false
     for (let i: i32 = 0; i < EAR_HISTORY && i <= toI32(tail.length) - 4; i += 4) {
       const at: i32 = n + i
@@ -1978,10 +2164,11 @@ export class SoundWorld {
 
   /** Put the buses together, and hold the mix below full scale. */
   private finish(n: i32): void {
-    const { buses, mixLeft, mixRight } = this
+    const { buses, mixLeft, mixRight, mixSend } = this
     const frames = toF64(n)
     hush(mixLeft)
     hush(mixRight)
+    hush(mixSend)
     for (const b of buses) {
       // No more than a full duck needs, or one after a loud sound would hold
       // on for as long as the sound takes to fade from there.
@@ -1993,6 +2180,7 @@ export class SoundWorld {
     const step: f32 = toF32(n) / toF32(BLOCK)
     const same = this.useEars === this.wantEars
     this.veil = same ? Math.min(veil + step, 1.0) : Math.max(veil - step, 0.0)
+    const open = this.reverb.open()
     for (const b of buses) {
       const under: i32 = b.under
       let gain = b.volume.value()
@@ -2003,9 +2191,13 @@ export class SoundWorld {
       if (!b.silent) {
         pour(mixLeft, b.left, 0, b.gain, to, n)
         pour(mixRight, b.right, 0, b.gain, to, n)
+        if (open) {
+          pour(mixSend, b.send, 0, b.gain, to, n)
+        }
       }
       b.gain = to
     }
+    this.reverb.add(mixSend, mixLeft, mixRight, n)
     limit(mixLeft)
     limit(mixRight)
     if (!same && this.veil <= 0.0) {

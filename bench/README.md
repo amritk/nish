@@ -451,14 +451,14 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the 118 programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 122 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and seventy-eight programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `sound-ears-measured` (`tests/link/sound_mixer/measured.ts`, the table of `nish/sound/ears-measured`), `builder-loop` and eighty programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
@@ -470,9 +470,13 @@ for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
 a browser game draws and plays through, `sound-foley` for every kind of sound
-`nish/sound/foley` and `nish/sound/effects` make, `sound-parts` for every part of `nish/sound/parts` over
+`nish/sound/foley` and `nish/sound/effects` make, `sound-guns` for every kind of sound
+`nish/sound/guns` makes and a shot in the world, `sound-ambience` for a second of
+each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
-(`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `std-temporal-arith`, `std-temporal-format` and
+(`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
+played by every instrument of `nish/sound/instruments`, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
+eight voices that echo off five walls in rooms that change, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
 `nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and
@@ -482,7 +486,8 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-glob` for
 `nish/glob`'s compile and match in both dialects, `std-property` for `nish/property`'s `checkProperty` over 20,000 cases that hold, reported through a `nish/testing` suite, `std-collate` for
-`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, `std-case` for
+`nish/case` behind `toUpperCase` and `toLowerCase` of ASCII, Greek and Cyrillic, characters that become several and words that end in a sigma, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
@@ -492,12 +497,16 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-ui-layout` for `nish/ui/layout` under a wrapping page of 24 cards,
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
+`std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
+`std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
+`std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
 `std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,
 `std-ui-editor-text` for `nish/ui/editor/buffer`, `nish/ui/editor/commands` and `nish/ui/editor/moves` over 50,000 lines (run by itself with `start`, `middle` or `end`, it times one edit there),
+`std-ui-editor-tokens` for `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete` over 2,000 lines (run by itself with `update`, `view`, `complete`, `miss` or `expand`, it times that alone, and over 33,000 lines with `large` after it),
 `await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, `std-json-schema` for `nish/json-schema`'s `compile` and `validate` over 64 orders of which 16 are invalid, `std-json-schema-file` for `nish/json-schema-file`'s `compileFile` of a schema split over three YAML and two JSON files under a root, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.

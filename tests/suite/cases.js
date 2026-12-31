@@ -35,6 +35,7 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkLine,
   linkNative,
@@ -58,6 +59,7 @@ import {
   spawnNish,
   specimensOf,
   stripHeader,
+  EVERY_CASE_RUNS,
   EXACT,
   goldenCases,
   picks,
@@ -606,6 +608,7 @@ export const fileSections = async () => {
   // moves while the corpus runs and a slow case is still named where it sits.
   const caseRuns = new Array(goldenCases.length).fill(null)
   let reported = 0
+  leaveSection()
   await pool(goldenCases, defaultJobs(), async (name, at) => {
     caseRuns[at] = await runCase(name)
     caseCompiles.set(name, caseRuns[at].compiled)
@@ -798,10 +801,11 @@ export const fileSections = async () => {
   // says how many it read: every golden with a clean function contributes, and
   // a symbol spelling the oracle stopped recognising would take this to zero.
   // A shard reads only the cases dealt to it (`caseShard`), about one shard's share of
-  // the corpus's 2,861 functions, so the floor is shared out the same way.
-  if (only === undefined && EXACT === null) {
+  // the corpus's 2,861 functions, so the floor is shared out the same way. A run
+  // dealt as exact lists has one item that names every case, which owes all of it.
+  if (only === undefined && EVERY_CASE_RUNS) {
     const read = caseRuns.reduce((sum, run) => sum + run.panicFunctions, 0)
-    const floor = Math.floor(500 / SHARDS)
+    const floor = EXACT === null ? Math.floor(500 / SHARDS) : 500
     check(
       `--emit-panics: the IR oracle read ${read} functions with nothing left that can panic`,
       read >= floor,

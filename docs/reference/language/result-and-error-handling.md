@@ -92,7 +92,7 @@ pointer somewhere that outlives the frame — an object literal, `push` — in
 which case it is an arena bump like any other escaping allocation
 (`tests/cases/res_by_value_param` shows both in one golden).
 
-Eight bytes is where the six supported targets agree about a register rather
+Eight bytes is where the supported targets agree about a register rather
 than a number worth tuning; the measurements, and the one place the packing
 still costs something against C and Rust, are in
 [wp17-result-abi.md](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md).
@@ -196,13 +196,15 @@ break.
 function that itself returns a `Result` whose error arm accepts `E`
 (`` `orReturn()` propagates the error, so `main` must return a `Result<T, E>`
 (it returns i32) ``, and `` `orReturn()` would propagate IoError but `read`
-returns Result<i32, string> ``). A function that propagates a callee's failure
-therefore has to admit it in its own signature. There is no implicit error
-conversion — Rust's `From<E>` needs a trait and Nish has none — so a
-mismatch is named rather than papered over; convert it with
-`r.context(code, message)`, which keeps the original as the new error's
-`cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose new
-error keeps `r.error` (rule 4).
+returns Result<i32, string> ``), and not in the arguments of a later call of
+an `awaitAll` or a `raceAll`
+([Async functions](declarations.md#async-functions-async-and-await), NL2962). A
+function that propagates a callee's failure therefore has to admit it in its own
+signature. There is no implicit error conversion — Rust's `From<E>` needs a
+trait and Nish has none — so a mismatch is named rather than papered over;
+convert it with `r.context(code, message)`, which keeps the original as the new
+error's `cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose
+new error keeps `r.error` (rule 4).
 
 **4. A failure is not dropped.** Inside a branch narrowed to `r`'s error arm
 (`if (r.isErr())`, `if (!r.ok)`, the `else` of `if (r.isOk())`, the matching
@@ -462,8 +464,26 @@ interop block).
 booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
-unpacks a result. A `Result` held by pointer still does not cross either JS
-boundary: it is arena memory the next call may recycle.
+unpacks a result. A `Result` held by pointer is arena memory the next call may
+recycle, so it crosses only as a result, copied out before the arena is
+released. To Node that is any `Result` whose arms are numbers, booleans,
+strings or the arrays an addon exchanges, as the same object
+(`tests/link/napi_async_bytes`); to a page it is one shape,
+`Result<string, E>` (below). As a parameter it crosses to neither.
+
+`--emit-napi-async` adds a `<name>Async` beside every function the addon
+exports, unless the module already exports that name. It answers a promise and
+runs on another thread. It works on a copy of each string and typed array, made
+when it is called: a later change to the caller's array does not reach it, and
+what the function writes to an array parameter stays in the copy, where the
+synchronous call writes to the caller's array.
+
+The promise of `<name>Async` resolves with what the synchronous call returns,
+`{ ok: false, error }` included, and rejects where that call would throw. It
+also rejects when there is no memory for a copy, or when Node refuses to create
+or queue the call, or cancels it. No memory for the copy of the *result* is found
+out after the function has run, so what the function did stays done
+(`tests/link/napi_async_bytes`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
@@ -478,9 +498,25 @@ never holds module memory; an invalid sequence becomes U+FFFD. With two
 memories, the default for a page module
 ([Host modules](declarations.md#host-modules-the-functions-a-page-supplies)), it decodes the
 copy the module makes in the exchange area; with `--memories 1`, the string
-itself, straight out of the arena. A `string | null`, a `string[]` and a class
-that holds a string are still left out of the `.d.ts` and the loader, each with
-its reason. Text can also cross through module storage, with no allocation:
+itself, straight out of the arena.
+
+**An export that may have no string to answer returns `string | null` or
+`Result<string, E>`.** The page gets `string | null`, where the empty string
+is not `null`, and `{ ok: true, value: string }` or `{ ok: false, error: E }`,
+decoded before the mark is released as a bare string is (`tests/run.js`,
+section `wasm-fallible`).
+
+`E` is any type that is a result the loader carries: a number of any width, a
+ranged integer, a `boolean` (`true` or `false` here, not the `0` or `1` a bare
+`boolean` result is), a `string`, a typed array or a host handle. An `E` that
+is itself a `Result` or a `T | null` keeps the export out of the loader. So do
+`string | null` and `Result<string, E>` as parameters, and a `Result` held by
+pointer whose value is not a `string`.
+
+A `string[]` and a class that holds a string are left out of the `.d.ts` and
+the loader in either position, each with its reason.
+
+Text can also cross through module storage, with no allocation:
 the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
 `textRead(buf, n)` answers `null` for an `n` that is

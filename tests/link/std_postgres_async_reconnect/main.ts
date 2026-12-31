@@ -62,7 +62,7 @@ class Tally {
   rows: i32 = 0
 }
 
-declare function open(path: string, flags: i32): i32
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
 declare function close(fd: i32): i32
 

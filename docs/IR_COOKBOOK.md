@@ -15126,6 +15126,1050 @@ bad:
 ```
 <!-- cookbook:end async-await-all -->
 
+### `awaitAll` of `Result`s: a lane record per call
+
+When every call of the join answers a `Result`, each also gets a `%nish_lane`
+record in the caller's frame (`{ parent, flags }`, 16 bytes), zeroed before the
+first call starts. `@nish_async_lane_enter` and `@nish_async_lane_leave` go
+around every stretch a call runs, its first resume and each later one, so a
+wait it makes knows the lane it belongs to. Where a call ends, its answer's
+discriminant is tested, and an `Err` calls `@nish_async_lane_cancel` on every
+other record: a call that is parked wakes with its wait answered cancelled, one
+that has not started yet starts cancelled, and one that has ended is not
+touched. The join is done when every slot is `0`, as before, so a cancelled
+call still runs to its `return`. A join with one call that answers anything
+else has none of this (`tests/cases/async_await_all_results`,
+`tests/link/async_lane_cancel`).
+
+<!-- cookbook:begin async-await-all-results -->
+```ts
+import { awaitAll, sleep } from "nish:async"
+
+const load = async (ms: i32): Promise<Result<i32, string>> => {
+  const slept = await sleep(ms)
+  return slept ? Ok(ms) : Err("cancelled")
+}
+
+const fail = async (): Promise<Result<i32, string>> => {
+  await sleep(1)
+  return Err("refused")
+}
+
+export const main = async (): Promise<i32> => {
+  const [a, b] = await awaitAll(load(60000), fail())
+  if (a.isErr()) {
+    console.log(a.error)
+  }
+  if (b.isErr()) {
+    console.log(b.error)
+  }
+  return 0
+}
+```
+
+```llvm
+%struct.nish_result.i32.str = type { i1, i32, i8* }
+%frame.load = type { i32, i32, %struct.nish_result.i32.str*, %frame.load.rest }
+%frame.load.rest = type { [0 x <2 x i64>], i1, i64 }
+%frame.fail = type { i32, %struct.nish_result.i32.str*, %frame.fail.rest }
+%frame.fail.rest = type { [0 x <2 x i64>], i64 }
+%frame.nish_main = type { i32, i32, %frame.nish_main.rest }
+%frame.nish_main.rest = type { [4 x <2 x i64>], [2 x i64], [2 x i64], i64, i64, %struct.nish_result.i32.str*, %struct.nish_result.i32.str*, i64 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"cancelled\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"refused\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare i1 @llvm.expect.i1(i1, i1)
+declare void @llvm.trap()
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare i8* @nish_region_enter(i64 noundef) #2
+declare void @nish_region_leave(i64 noundef, i8*) #2
+declare void @nish_region_adopt(i64 noundef) #2
+declare noundef i64 @nish_region_lane(i8* noundef) #2
+declare noundef i64 @nish_async_sleep(i32 noundef) #0
+declare noundef i32 @nish_async_poll(i64 noundef) #0
+declare void @nish_async_lane_enter(i8* nonnull) #0
+declare void @nish_async_lane_leave(i8* nonnull) #0
+declare void @nish_async_lane_cancel(i8* nonnull) #0
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal i1 @load.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.load*
+  %async.state = getelementptr inbounds %frame.load, %frame.load* %async.frame, i32 0, i32 0
+  %ms.at = getelementptr inbounds %frame.load, %frame.load* %async.frame, i32 0, i32 1
+  %ms = load i32, i32* %ms.at
+  %async.answer = getelementptr inbounds %frame.load, %frame.load* %async.frame, i32 0, i32 2
+  %async.rest = getelementptr inbounds %frame.load, %frame.load* %async.frame, i32 0, i32 3
+  %async.kids = bitcast %frame.load.rest* %async.rest to i8*
+  %slept.addr = getelementptr inbounds %frame.load.rest, %frame.load.rest* %async.rest, i32 0, i32 1
+  %async.wait = getelementptr inbounds %frame.load.rest, %frame.load.rest* %async.rest, i32 0, i32 2
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll ]
+
+entry:
+  %0 = call i64 @nish_async_sleep(i32 %ms)
+  store i64 %0, i64* %async.wait
+  br label %wait.poll
+
+wait.poll:
+  %1 = load i64, i64* %async.wait
+  %2 = call i32 @nish_async_poll(i64 %1)
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %wait.pending, label %wait.ready
+
+wait.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+wait.ready:
+  %4 = icmp ne i32 %2, 0
+  store i1 %4, i1* %slept.addr, align 1
+  %5 = load i1, i1* %slept.addr, align 1
+  br i1 %5, label %cond.true, label %cond.false
+
+cond.true:
+  %6 = call i8* @nish_alloc_struct(i64 16)
+  %7 = bitcast i8* %6 to %struct.nish_result.i32.str*
+  %8 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %7, i32 0, i32 0
+  store i1 true, i1* %8, align 1
+  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %7, i32 0, i32 1
+  store i32 %ms, i32* %9, align 4
+  br label %cond.end
+
+cond.false:
+  %10 = call i8* @nish_alloc_struct(i64 16)
+  %11 = bitcast i8* %10 to %struct.nish_result.i32.str*
+  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %11, i32 0, i32 0
+  store i1 false, i1* %12, align 1
+  %13 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %11, i32 0, i32 2
+  store i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*), i8** %13, align 8
+  br label %cond.end
+
+cond.end:
+  %14 = phi %struct.nish_result.i32.str* [ %7, %cond.true ], [ %11, %cond.false ]
+  store %struct.nish_result.i32.str* %14, %struct.nish_result.i32.str** %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define internal i1 @fail.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.fail*
+  %async.state = getelementptr inbounds %frame.fail, %frame.fail* %async.frame, i32 0, i32 0
+  %async.answer = getelementptr inbounds %frame.fail, %frame.fail* %async.frame, i32 0, i32 1
+  %async.rest = getelementptr inbounds %frame.fail, %frame.fail* %async.frame, i32 0, i32 2
+  %async.kids = bitcast %frame.fail.rest* %async.rest to i8*
+  %async.wait = getelementptr inbounds %frame.fail.rest, %frame.fail.rest* %async.rest, i32 0, i32 1
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll ]
+
+entry:
+  %0 = call i64 @nish_async_sleep(i32 1)
+  store i64 %0, i64* %async.wait
+  br label %wait.poll
+
+wait.poll:
+  %1 = load i64, i64* %async.wait
+  %2 = call i32 @nish_async_poll(i64 %1)
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %wait.pending, label %wait.ready
+
+wait.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+wait.ready:
+  %4 = icmp ne i32 %2, 0
+  %5 = call i8* @nish_alloc_struct(i64 16)
+  %6 = bitcast i8* %5 to %struct.nish_result.i32.str*
+  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %6, i32 0, i32 0
+  store i1 false, i1* %7, align 1
+  %8 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %6, i32 0, i32 2
+  store i8* bitcast ({ i64, [8 x i8] }* @.str.1 to i8*), i8** %8, align 8
+  store %struct.nish_result.i32.str* %6, %struct.nish_result.i32.str** %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define i1 @nish_main.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.nish_main*
+  %async.state = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 0
+  %async.answer = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 1
+  %async.rest = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 2
+  %async.kids = bitcast %frame.nish_main.rest* %async.rest to i8*
+  %async.record = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 1
+  %async.record.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
+  %async.lane = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
+  %async.lane.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 4
+  %a.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 5
+  %b.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 6
+  %async.spill.0 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 7
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll ]
+
+entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  store i64 %arena.mark, i64* %async.spill.0
+  store [2 x i64] zeroinitializer, [2 x i64]* %async.record, align 8
+  store [2 x i64] zeroinitializer, [2 x i64]* %async.record.1, align 8
+  %0 = bitcast i8* %async.kids to { i32, i32, %struct.nish_result.i32.str* }*
+  %1 = getelementptr inbounds { i32, i32, %struct.nish_result.i32.str* }, { i32, i32, %struct.nish_result.i32.str* }* %0, i32 0, i32 0
+  store i32 0, i32* %1
+  %2 = getelementptr inbounds { i32, i32, %struct.nish_result.i32.str* }, { i32, i32, %struct.nish_result.i32.str* }* %0, i32 0, i32 1
+  store i32 60000, i32* %2
+  %3 = call i8* @nish_alloc_struct(i64 16)
+  %4 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_enter(i8* %4)
+  %5 = call i1 @load.resume(i8* %async.kids)
+  %6 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_leave(i8* %6)
+  br i1 %5, label %lane.ran, label %lane.new
+
+lane.new:
+  %7 = call i64 @nish_region_lane(i8* %3)
+  store i64 %7, i64* %async.lane
+  br label %lane.started
+
+lane.ran:
+  store i64 0, i64* %async.lane
+  %8 = bitcast i8* %async.kids to { i32, i32, %struct.nish_result.i32.str* }*
+  %9 = getelementptr inbounds { i32, i32, %struct.nish_result.i32.str* }, { i32, i32, %struct.nish_result.i32.str* }* %8, i32 0, i32 2
+  %10 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %9
+  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  br i1 %12, label %lane.ok, label %lane.err
+
+lane.err:
+  %13 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_cancel(i8* %13)
+  br label %lane.ok
+
+lane.ok:
+  br label %lane.started
+
+lane.started:
+  %14 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %15 = bitcast i8* %14 to { i32, %struct.nish_result.i32.str* }*
+  %16 = getelementptr inbounds { i32, %struct.nish_result.i32.str* }, { i32, %struct.nish_result.i32.str* }* %15, i32 0, i32 0
+  store i32 0, i32* %16
+  %17 = call i8* @nish_alloc_struct(i64 16)
+  %18 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_enter(i8* %18)
+  %19 = call i1 @fail.resume(i8* %14)
+  %20 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_leave(i8* %20)
+  br i1 %19, label %lane.ran.1, label %lane.new.1
+
+lane.new.1:
+  %21 = call i64 @nish_region_lane(i8* %17)
+  store i64 %21, i64* %async.lane.1
+  br label %lane.started.1
+
+lane.ran.1:
+  store i64 0, i64* %async.lane.1
+  %22 = bitcast i8* %14 to { i32, %struct.nish_result.i32.str* }*
+  %23 = getelementptr inbounds { i32, %struct.nish_result.i32.str* }, { i32, %struct.nish_result.i32.str* }* %22, i32 0, i32 1
+  %24 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %23
+  %25 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %24, i32 0, i32 0
+  %26 = load i1, i1* %25, align 1
+  br i1 %26, label %lane.ok.1, label %lane.err.1
+
+lane.err.1:
+  %27 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_cancel(i8* %27)
+  br label %lane.ok.1
+
+lane.ok.1:
+  br label %lane.started.1
+
+lane.started.1:
+  br label %await.poll
+
+await.poll:
+  %28 = load i64, i64* %async.lane
+  %29 = icmp eq i64 %28, 0
+  br i1 %29, label %lane.next, label %lane.run
+
+lane.run:
+  %30 = call i8* @nish_region_enter(i64 %28)
+  %31 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_enter(i8* %31)
+  %32 = call i1 @load.resume(i8* %async.kids)
+  %33 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_leave(i8* %33)
+  call void @nish_region_leave(i64 %28, i8* null)
+  br i1 %32, label %lane.finish, label %lane.next
+
+lane.finish:
+  call void @nish_region_adopt(i64 %28)
+  store i64 0, i64* %async.lane
+  %34 = bitcast i8* %async.kids to { i32, i32, %struct.nish_result.i32.str* }*
+  %35 = getelementptr inbounds { i32, i32, %struct.nish_result.i32.str* }, { i32, i32, %struct.nish_result.i32.str* }* %34, i32 0, i32 2
+  %36 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %35
+  %37 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %36, i32 0, i32 0
+  %38 = load i1, i1* %37, align 1
+  br i1 %38, label %lane.ok.2, label %lane.err.2
+
+lane.err.2:
+  %39 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_cancel(i8* %39)
+  br label %lane.ok.2
+
+lane.ok.2:
+  br label %lane.next
+
+lane.next:
+  %40 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %41 = load i64, i64* %async.lane.1
+  %42 = icmp eq i64 %41, 0
+  br i1 %42, label %lane.next.1, label %lane.run.1
+
+lane.run.1:
+  %43 = call i8* @nish_region_enter(i64 %41)
+  %44 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_enter(i8* %44)
+  %45 = call i1 @fail.resume(i8* %40)
+  %46 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_leave(i8* %46)
+  call void @nish_region_leave(i64 %41, i8* null)
+  br i1 %45, label %lane.finish.1, label %lane.next.1
+
+lane.finish.1:
+  call void @nish_region_adopt(i64 %41)
+  store i64 0, i64* %async.lane.1
+  %47 = bitcast i8* %40 to { i32, %struct.nish_result.i32.str* }*
+  %48 = getelementptr inbounds { i32, %struct.nish_result.i32.str* }, { i32, %struct.nish_result.i32.str* }* %47, i32 0, i32 1
+  %49 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %48
+  %50 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %49, i32 0, i32 0
+  %51 = load i1, i1* %50, align 1
+  br i1 %51, label %lane.ok.3, label %lane.err.3
+
+lane.err.3:
+  %52 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_cancel(i8* %52)
+  br label %lane.ok.3
+
+lane.ok.3:
+  br label %lane.next.1
+
+lane.next.1:
+  %53 = load i64, i64* %async.lane
+  %54 = icmp eq i64 %53, 0
+  %55 = load i64, i64* %async.lane.1
+  %56 = icmp eq i64 %55, 0
+  %57 = and i1 %54, %56
+  br i1 %57, label %await.ready, label %await.pending
+
+await.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+await.ready:
+  %58 = bitcast i8* %async.kids to { i32, i32, %struct.nish_result.i32.str* }*
+  %59 = getelementptr inbounds { i32, i32, %struct.nish_result.i32.str* }, { i32, i32, %struct.nish_result.i32.str* }* %58, i32 0, i32 2
+  %60 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %59
+  store %struct.nish_result.i32.str* %60, %struct.nish_result.i32.str** %a.addr, align 8
+  %61 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %62 = bitcast i8* %61 to { i32, %struct.nish_result.i32.str* }*
+  %63 = getelementptr inbounds { i32, %struct.nish_result.i32.str* }, { i32, %struct.nish_result.i32.str* }* %62, i32 0, i32 1
+  %64 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %63
+  store %struct.nish_result.i32.str* %64, %struct.nish_result.i32.str** %b.addr, align 8
+  %65 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %a.addr, align 8
+  %66 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %65, i32 0, i32 0
+  %67 = load i1, i1* %66, align 1
+  %68 = xor i1 %67, true
+  %69 = call i1 @llvm.expect.i1(i1 %68, i1 false)
+  br i1 %69, label %if.then, label %if.end
+
+if.then:
+  %70 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %a.addr, align 8
+  %71 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %70, i32 0, i32 2
+  %72 = load i8*, i8** %71, align 8
+  call void @nish_print(i8* %72)
+  br label %if.end
+
+if.end:
+  %73 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %b.addr, align 8
+  %74 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %73, i32 0, i32 0
+  %75 = load i1, i1* %74, align 1
+  %76 = xor i1 %75, true
+  %77 = call i1 @llvm.expect.i1(i1 %76, i1 false)
+  br i1 %77, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %78 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %b.addr, align 8
+  %79 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %78, i32 0, i32 2
+  %80 = load i8*, i8** %79, align 8
+  call void @nish_print(i8* %80)
+  br label %if.end.1
+
+if.end.1:
+  %async.reload.0 = load i64, i64* %async.spill.0
+  call void @nish_arena_release(i64 %async.reload.0)
+  store i32 0, i32* %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %async.main = alloca %frame.nish_main, align 16
+  %0 = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.main, i32 0, i32 0
+  store i32 0, i32* %0
+  %1 = bitcast %frame.nish_main* %async.main to i8*
+  br label %async.poll
+
+async.poll:
+  %2 = call i1 @nish_main.resume(i8* %1)
+  br i1 %2, label %async.done, label %async.wait
+
+async.wait:
+  %3 = call i1 @nish.async.run()
+  br i1 %3, label %async.poll, label %async.stuck
+
+async.stuck:
+  call void @llvm.trap()
+  unreachable
+
+async.done:
+  call void @nish.async.drain()
+  %4 = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.main, i32 0, i32 1
+  %5 = load i32, i32* %4
+  call void @nish_free_arena()
+  ret i32 %5
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+
+declare i8* @nish_async_next()
+declare i8* @nish_async_enter(i8* nonnull)
+declare void @nish_async_leave(i8* nonnull, i8*)
+declare void @nish_async_done(i8* nonnull)
+
+define hidden i1 @nish.async.run() nounwind "probe-stack"="inline-asm" {
+entry:
+  br label %loop
+
+loop:
+  %node = call i8* @nish_async_next()
+  %idle = icmp eq i8* %node, null
+  br i1 %idle, label %idle.out, label %got
+
+idle.out:
+  ret i1 false
+
+got:
+  %kind.at = getelementptr inbounds i8, i8* %node, i64 8
+  %kind.ptr = bitcast i8* %kind.at to i32*
+  %kind = load i32, i32* %kind.ptr, align 8
+  %main = icmp slt i32 %kind, 0
+  br i1 %main, label %main.out, label %task
+
+main.out:
+  ret i1 true
+
+task:
+  %prev = call i8* @nish_async_enter(i8* %node)
+  %frame = getelementptr inbounds i8, i8* %node, i64 32
+  %finished = call i1 @nish.async.resume(i32 %kind, i8* %frame)
+  call void @nish_async_leave(i8* %node, i8* %prev)
+  br i1 %finished, label %release, label %loop
+
+release:
+  call void @nish_async_done(i8* %node)
+  br label %loop
+}
+
+define hidden void @nish.async.drain() nounwind "probe-stack"="inline-asm" {
+entry:
+  br label %loop
+
+loop:
+  %woke = call i1 @nish.async.run()
+  br i1 %woke, label %loop, label %done
+
+done:
+  ret void
+}
+
+define internal i1 @nish.async.resume(i32 %kind, i8* %frame) nounwind "probe-stack"="inline-asm" {
+entry:
+  switch i32 %kind, label %bad [  ]
+
+bad:
+  call void @llvm.trap()
+  unreachable
+}
+```
+<!-- cookbook:end async-await-all-results -->
+
+### `raceAll`: the first call to end cancels the rest
+
+A race uses the same lane records, whatever its calls answer, and one more
+frame slot, the `i32` position of the winner, set to `-1` before the first call
+starts. Where a call ends there is no discriminant to test: the slot is
+compared with `-1`, and only the first call to end finds it so (`race.won`),
+writes its position and calls `@nish_async_lane_cancel` on every other record.
+The slots are polled in written order, so of two calls that end in one poll the
+lower position wins. Once every slot is `0` the position is loaded into the
+first name, and the answers into the rest (`tests/cases/async_race_all`,
+`tests/link/async_race_all`).
+
+<!-- cookbook:begin async-race-all -->
+```ts
+import { raceAll, sleep } from "nish:async"
+
+const answer = async (ms: i32): Promise<i32> => {
+  const slept = await sleep(ms)
+  return slept ? 42 : -1
+}
+
+const expires = async (ms: i32): Promise<boolean> => await sleep(ms)
+
+export const main = async (): Promise<i32> => {
+  const [first, value, expired] = await raceAll(answer(60000), expires(1))
+  console.log(`${first} ${value} ${expired}`)
+  return 0
+}
+```
+
+```llvm
+%frame.answer = type { i32, i32, i32, %frame.answer.rest }
+%frame.answer.rest = type { [0 x <2 x i64>], i1, i64 }
+%frame.expires = type { i32, i32, i1, %frame.expires.rest }
+%frame.expires.rest = type { [0 x <2 x i64>], i64 }
+%frame.nish_main = type { i32, i32, %frame.nish_main.rest }
+%frame.nish_main.rest = type { [4 x <2 x i64>], i32, [2 x i64], [2 x i64], i64, i64, i32, i32, i1, i64 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare void @llvm.trap()
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare i8* @nish_region_enter(i64 noundef) #2
+declare void @nish_region_leave(i64 noundef, i8*) #2
+declare void @nish_region_adopt(i64 noundef) #2
+declare noundef i64 @nish_region_lane(i8* noundef) #2
+declare noundef i64 @nish_async_sleep(i32 noundef) #0
+declare noundef i32 @nish_async_poll(i64 noundef) #0
+declare void @nish_async_lane_enter(i8* nonnull) #0
+declare void @nish_async_lane_leave(i8* nonnull) #0
+declare void @nish_async_lane_cancel(i8* nonnull) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal i1 @answer.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.answer*
+  %async.state = getelementptr inbounds %frame.answer, %frame.answer* %async.frame, i32 0, i32 0
+  %ms.at = getelementptr inbounds %frame.answer, %frame.answer* %async.frame, i32 0, i32 1
+  %ms = load i32, i32* %ms.at
+  %async.answer = getelementptr inbounds %frame.answer, %frame.answer* %async.frame, i32 0, i32 2
+  %async.rest = getelementptr inbounds %frame.answer, %frame.answer* %async.frame, i32 0, i32 3
+  %async.kids = bitcast %frame.answer.rest* %async.rest to i8*
+  %slept.addr = getelementptr inbounds %frame.answer.rest, %frame.answer.rest* %async.rest, i32 0, i32 1
+  %async.wait = getelementptr inbounds %frame.answer.rest, %frame.answer.rest* %async.rest, i32 0, i32 2
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll ]
+
+entry:
+  %0 = call i64 @nish_async_sleep(i32 %ms)
+  store i64 %0, i64* %async.wait
+  br label %wait.poll
+
+wait.poll:
+  %1 = load i64, i64* %async.wait
+  %2 = call i32 @nish_async_poll(i64 %1)
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %wait.pending, label %wait.ready
+
+wait.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+wait.ready:
+  %4 = icmp ne i32 %2, 0
+  store i1 %4, i1* %slept.addr, align 1
+  %5 = load i1, i1* %slept.addr, align 1
+  br i1 %5, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %6 = phi i32 [ 42, %cond.true ], [ -1, %cond.false ]
+  store i32 %6, i32* %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define internal i1 @expires.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.expires*
+  %async.state = getelementptr inbounds %frame.expires, %frame.expires* %async.frame, i32 0, i32 0
+  %ms.at = getelementptr inbounds %frame.expires, %frame.expires* %async.frame, i32 0, i32 1
+  %ms = load i32, i32* %ms.at
+  %async.answer = getelementptr inbounds %frame.expires, %frame.expires* %async.frame, i32 0, i32 2
+  %async.rest = getelementptr inbounds %frame.expires, %frame.expires* %async.frame, i32 0, i32 3
+  %async.kids = bitcast %frame.expires.rest* %async.rest to i8*
+  %async.wait = getelementptr inbounds %frame.expires.rest, %frame.expires.rest* %async.rest, i32 0, i32 1
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll ]
+
+entry:
+  %0 = call i64 @nish_async_sleep(i32 %ms)
+  store i64 %0, i64* %async.wait
+  br label %wait.poll
+
+wait.poll:
+  %1 = load i64, i64* %async.wait
+  %2 = call i32 @nish_async_poll(i64 %1)
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %wait.pending, label %wait.ready
+
+wait.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+wait.ready:
+  %4 = icmp ne i32 %2, 0
+  store i1 %4, i1* %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define i1 @nish_main.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.nish_main*
+  %async.state = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 0
+  %async.answer = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 1
+  %async.rest = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 2
+  %async.kids = bitcast %frame.nish_main.rest* %async.rest to i8*
+  %async.winner = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 1
+  %async.record = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
+  %async.record.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
+  %async.lane = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 4
+  %async.lane.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 5
+  %first.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 6
+  %value.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 7
+  %expired.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 8
+  %async.spill.0 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 9
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll ]
+
+entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  store i64 %arena.mark, i64* %async.spill.0
+  store i32 -1, i32* %async.winner
+  store [2 x i64] zeroinitializer, [2 x i64]* %async.record, align 8
+  store [2 x i64] zeroinitializer, [2 x i64]* %async.record.1, align 8
+  %0 = bitcast i8* %async.kids to { i32, i32, i32 }*
+  %1 = getelementptr inbounds { i32, i32, i32 }, { i32, i32, i32 }* %0, i32 0, i32 0
+  store i32 0, i32* %1
+  %2 = getelementptr inbounds { i32, i32, i32 }, { i32, i32, i32 }* %0, i32 0, i32 1
+  store i32 60000, i32* %2
+  %3 = call i8* @nish_alloc_struct(i64 16)
+  %4 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_enter(i8* %4)
+  %5 = call i1 @answer.resume(i8* %async.kids)
+  %6 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_leave(i8* %6)
+  br i1 %5, label %lane.ran, label %lane.new
+
+lane.new:
+  %7 = call i64 @nish_region_lane(i8* %3)
+  store i64 %7, i64* %async.lane
+  br label %lane.started
+
+lane.ran:
+  store i64 0, i64* %async.lane
+  %8 = load i32, i32* %async.winner
+  %9 = icmp slt i32 %8, 0
+  br i1 %9, label %race.won, label %race.kept
+
+race.won:
+  store i32 0, i32* %async.winner
+  %10 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_cancel(i8* %10)
+  br label %race.kept
+
+race.kept:
+  br label %lane.started
+
+lane.started:
+  %11 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %12 = bitcast i8* %11 to { i32, i32, i1 }*
+  %13 = getelementptr inbounds { i32, i32, i1 }, { i32, i32, i1 }* %12, i32 0, i32 0
+  store i32 0, i32* %13
+  %14 = getelementptr inbounds { i32, i32, i1 }, { i32, i32, i1 }* %12, i32 0, i32 1
+  store i32 1, i32* %14
+  %15 = call i8* @nish_alloc_struct(i64 16)
+  %16 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_enter(i8* %16)
+  %17 = call i1 @expires.resume(i8* %11)
+  %18 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_leave(i8* %18)
+  br i1 %17, label %lane.ran.1, label %lane.new.1
+
+lane.new.1:
+  %19 = call i64 @nish_region_lane(i8* %15)
+  store i64 %19, i64* %async.lane.1
+  br label %lane.started.1
+
+lane.ran.1:
+  store i64 0, i64* %async.lane.1
+  %20 = load i32, i32* %async.winner
+  %21 = icmp slt i32 %20, 0
+  br i1 %21, label %race.won.1, label %race.kept.1
+
+race.won.1:
+  store i32 1, i32* %async.winner
+  %22 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_cancel(i8* %22)
+  br label %race.kept.1
+
+race.kept.1:
+  br label %lane.started.1
+
+lane.started.1:
+  br label %await.poll
+
+await.poll:
+  %23 = load i64, i64* %async.lane
+  %24 = icmp eq i64 %23, 0
+  br i1 %24, label %lane.next, label %lane.run
+
+lane.run:
+  %25 = call i8* @nish_region_enter(i64 %23)
+  %26 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_enter(i8* %26)
+  %27 = call i1 @answer.resume(i8* %async.kids)
+  %28 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_leave(i8* %28)
+  call void @nish_region_leave(i64 %23, i8* null)
+  br i1 %27, label %lane.finish, label %lane.next
+
+lane.finish:
+  call void @nish_region_adopt(i64 %23)
+  store i64 0, i64* %async.lane
+  %29 = load i32, i32* %async.winner
+  %30 = icmp slt i32 %29, 0
+  br i1 %30, label %race.won.2, label %race.kept.2
+
+race.won.2:
+  store i32 0, i32* %async.winner
+  %31 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_cancel(i8* %31)
+  br label %race.kept.2
+
+race.kept.2:
+  br label %lane.next
+
+lane.next:
+  %32 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %33 = load i64, i64* %async.lane.1
+  %34 = icmp eq i64 %33, 0
+  br i1 %34, label %lane.next.1, label %lane.run.1
+
+lane.run.1:
+  %35 = call i8* @nish_region_enter(i64 %33)
+  %36 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_enter(i8* %36)
+  %37 = call i1 @expires.resume(i8* %32)
+  %38 = bitcast [2 x i64]* %async.record.1 to i8*
+  call void @nish_async_lane_leave(i8* %38)
+  call void @nish_region_leave(i64 %33, i8* null)
+  br i1 %37, label %lane.finish.1, label %lane.next.1
+
+lane.finish.1:
+  call void @nish_region_adopt(i64 %33)
+  store i64 0, i64* %async.lane.1
+  %39 = load i32, i32* %async.winner
+  %40 = icmp slt i32 %39, 0
+  br i1 %40, label %race.won.3, label %race.kept.3
+
+race.won.3:
+  store i32 1, i32* %async.winner
+  %41 = bitcast [2 x i64]* %async.record to i8*
+  call void @nish_async_lane_cancel(i8* %41)
+  br label %race.kept.3
+
+race.kept.3:
+  br label %lane.next.1
+
+lane.next.1:
+  %42 = load i64, i64* %async.lane
+  %43 = icmp eq i64 %42, 0
+  %44 = load i64, i64* %async.lane.1
+  %45 = icmp eq i64 %44, 0
+  %46 = and i1 %43, %45
+  br i1 %46, label %await.ready, label %await.pending
+
+await.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+await.ready:
+  %47 = load i32, i32* %async.winner
+  store i32 %47, i32* %first.addr, align 4
+  %48 = bitcast i8* %async.kids to { i32, i32, i32 }*
+  %49 = getelementptr inbounds { i32, i32, i32 }, { i32, i32, i32 }* %48, i32 0, i32 2
+  %50 = load i32, i32* %49
+  store i32 %50, i32* %value.addr, align 4
+  %51 = getelementptr inbounds i8, i8* %async.kids, i64 32
+  %52 = bitcast i8* %51 to { i32, i32, i1 }*
+  %53 = getelementptr inbounds { i32, i32, i1 }, { i32, i32, i1 }* %52, i32 0, i32 2
+  %54 = load i1, i1* %53
+  store i1 %54, i1* %expired.addr, align 1
+  %55 = load i32, i32* %first.addr, align 4
+  %56 = call i8* @nish_str_from_i32(i32 %55)
+  %57 = call i8* @nish_str_concat(i8* %56, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %58 = load i32, i32* %value.addr, align 4
+  %59 = call i8* @nish_str_from_i32(i32 %58)
+  %60 = call i8* @nish_str_concat(i8* %57, i8* %59)
+  %61 = call i8* @nish_str_concat(i8* %60, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %62 = load i1, i1* %expired.addr, align 1
+  %63 = select i1 %62, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %64 = call i8* @nish_str_concat(i8* %61, i8* %63)
+  call void @nish_print(i8* %64)
+  %async.reload.0 = load i64, i64* %async.spill.0
+  call void @nish_arena_release(i64 %async.reload.0)
+  store i32 0, i32* %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %async.main = alloca %frame.nish_main, align 16
+  %0 = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.main, i32 0, i32 0
+  store i32 0, i32* %0
+  %1 = bitcast %frame.nish_main* %async.main to i8*
+  br label %async.poll
+
+async.poll:
+  %2 = call i1 @nish_main.resume(i8* %1)
+  br i1 %2, label %async.done, label %async.wait
+
+async.wait:
+  %3 = call i1 @nish.async.run()
+  br i1 %3, label %async.poll, label %async.stuck
+
+async.stuck:
+  call void @llvm.trap()
+  unreachable
+
+async.done:
+  call void @nish.async.drain()
+  %4 = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.main, i32 0, i32 1
+  %5 = load i32, i32* %4
+  call void @nish_free_arena()
+  ret i32 %5
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+
+declare i8* @nish_async_next()
+declare i8* @nish_async_enter(i8* nonnull)
+declare void @nish_async_leave(i8* nonnull, i8*)
+declare void @nish_async_done(i8* nonnull)
+
+define hidden i1 @nish.async.run() nounwind "probe-stack"="inline-asm" {
+entry:
+  br label %loop
+
+loop:
+  %node = call i8* @nish_async_next()
+  %idle = icmp eq i8* %node, null
+  br i1 %idle, label %idle.out, label %got
+
+idle.out:
+  ret i1 false
+
+got:
+  %kind.at = getelementptr inbounds i8, i8* %node, i64 8
+  %kind.ptr = bitcast i8* %kind.at to i32*
+  %kind = load i32, i32* %kind.ptr, align 8
+  %main = icmp slt i32 %kind, 0
+  br i1 %main, label %main.out, label %task
+
+main.out:
+  ret i1 true
+
+task:
+  %prev = call i8* @nish_async_enter(i8* %node)
+  %frame = getelementptr inbounds i8, i8* %node, i64 32
+  %finished = call i1 @nish.async.resume(i32 %kind, i8* %frame)
+  call void @nish_async_leave(i8* %node, i8* %prev)
+  br i1 %finished, label %release, label %loop
+
+release:
+  call void @nish_async_done(i8* %node)
+  br label %loop
+}
+
+define hidden void @nish.async.drain() nounwind "probe-stack"="inline-asm" {
+entry:
+  br label %loop
+
+loop:
+  %woke = call i1 @nish.async.run()
+  br i1 %woke, label %loop, label %done
+
+done:
+  ret void
+}
+
+define internal i1 @nish.async.resume(i32 %kind, i8* %frame) nounwind "probe-stack"="inline-asm" {
+entry:
+  switch i32 %kind, label %bad [  ]
+
+bad:
+  call void @llvm.trap()
+  unreachable
+}
+```
+<!-- cookbook:end async-race-all -->
+
 ### Cancelling a task, and a bounded wait
 
 `taskId()` is `@nish_async_task_id`, the running task's handle (`0` in
@@ -15878,6 +16922,12 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 `3000000000` takes `i64` from the annotation, `2` takes `f64` from the other
 operand, and every `f64` constant is IEEE-754 hex.
+
+A literal takes its place's type the same way as a property value, as an element
+of a `T[] | null`, as the argument of `push` on any receiver and on either side
+of `Math.max`: `{ contrast: 1 }` for an `f64` field stores
+`double 0x3FF0000000000000`, with no conversion
+(`tests/cases/object_field_literal`).
 
 <!-- cookbook:begin expr-literals -->
 ```ts
@@ -19805,6 +20855,592 @@ bounds.ok:
 Tests: `tests/cases/ffi_array_field` (golden `.ll`, native round trip
 against a C `SHA_CTX` shape), `tests/ffi-struct.js` (offsets and size
 against clang, natively and under `--profile wasi`).
+
+### `CVarArg`: a variadic C function
+
+`...args: CVarArg[]` (WP99 S7) is C's `...`. The declaration ends in `...`, and
+every call names that function type, one with no variable argument included: it
+is what makes LLVM put the arguments where the target's variadic convention
+reads them (the stack on Apple arm64, both register files on Windows x64, a
+buffer on wasm32). A `u8` or a `boolean` is widened to an `i32` first, C's
+default argument promotion, and a format literal is checked while compiling.
+
+<!-- cookbook:begin decl-ffi-variadic -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32
+declare function fcntl(fd: i32, cmd: i32, ...args: CVarArg[]): i32
+
+export const report = (done: i32, share: f64): i32 => printf("%d files, %.1f\n", done, share)
+export const byte = (b: u8): i32 => printf("%02x", b)
+export const flags = (fd: i32): i32 => fcntl(fd, 3)
+```
+
+```llvm
+@.str.0 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"%d files, %.1f\0A\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"%02x\00" }, align 8
+
+declare i32 @printf(i8*, ...)
+declare i32 @fcntl(i32, i32, ...)
+
+define noundef i32 @report(i32 noundef %done, double noundef %share) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [16 x i8] }* @.str.0 to i8*), i64 8
+  %1 = call i32 (i8*, ...) @printf(i8* %0, i32 %done, double %share)
+  ret i32 %1
+}
+
+define noundef i32 @byte(i8 noundef %b) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i64 8
+  %1 = zext i8 %b to i32
+  %2 = call i32 (i8*, ...) @printf(i8* %0, i32 %1)
+  ret i32 %2
+}
+
+define noundef i32 @flags(i32 noundef %fd) #0 {
+entry:
+  %0 = tail call i32 (i32, i32, ...) @fcntl(i32 %fd, i32 3)
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-variadic -->
+
+Tests: `tests/cases/ffi_variadic` (golden `.ll`, native round trip against a C
+function that reads its `va_list`), `ffi_variadic_aarch64`, `_apple`,
+`_windows` and `_wasm` (the other conventions), and the `variadic` rows of
+`tests/run.js abi-conformance` (each call against clang's).
+
+### `ByValue`: a C struct, passed and returned by value
+
+`ByValue<T>` (WP99 S5) copies the struct across the call, in the registers or
+the memory the target's C ABI gives it (`src/codegen/c-abi.ts`). On x86-64
+Linux and macOS `Mixed` is one integer eightbyte and one SSE one, so it is an
+`i64` and a `double` both ways; `Wide` is over 16 bytes, so it goes on the
+stack, `byval`. Every struct crosses through a 16-aligned `[k x i64]` copy in
+the entry block, which is what the registers are loaded from, and a result is
+stored to one and then copied into a new object. The call is never a `tail`
+call.
+
+<!-- cookbook:begin decl-ffi-by-value -->
+```ts
+declare class Mixed {
+  id: i64
+  x: f64
+}
+declare class Wide {
+  a: i64
+  b: i64
+  c: f64
+}
+declare function mixedScale(m: ByValue<Mixed>, by: f64): ByValue<Mixed>
+declare function wideTotal(w: ByValue<Wide>): f64
+
+export const scaled = (m: Mixed): f64 => mixedScale(m, 2).x
+export const total = (w: Wide): f64 => wideTotal(w)
+```
+
+```llvm
+%struct.Mixed = type { i64, double }
+%struct.Wide = type { i64, i64, double }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare { i64, double } @mixedScale(i64, double, double)
+declare double @wideTotal(%struct.Wide* byval(%struct.Wide) align 8)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef double @scaled(%struct.Mixed* noundef nonnull readonly align 8 dereferenceable(16) nocapture %m) #0 {
+entry:
+  %Mixed.copy = alloca [2 x i64], align 16
+  %Mixed.copy.1 = alloca [2 x i64], align 16
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = bitcast [2 x i64]* %Mixed.copy to i8*
+  %1 = bitcast [2 x i64]* %Mixed.copy.1 to i8*
+  %2 = bitcast %struct.Mixed* %m to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %1, i8* align 1 %2, i64 16, i1 false)
+  %3 = bitcast i8* %1 to i64*
+  %4 = load i64, i64* %3, align 8
+  %5 = getelementptr inbounds i8, i8* %1, i64 8
+  %6 = bitcast i8* %5 to double*
+  %7 = load double, double* %6, align 8
+  %8 = call { i64, double } @mixedScale(i64 %4, double %7, double 0x4000000000000000)
+  %9 = extractvalue { i64, double } %8, 0
+  %10 = bitcast i8* %0 to i64*
+  store i64 %9, i64* %10, align 8
+  %11 = extractvalue { i64, double } %8, 1
+  %12 = getelementptr inbounds i8, i8* %0, i64 8
+  %13 = bitcast i8* %12 to double*
+  store double %11, double* %13, align 8
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %14, i8* align 16 %0, i64 16, i1 false)
+  %15 = bitcast i8* %14 to %struct.Mixed*
+  %16 = getelementptr inbounds %struct.Mixed, %struct.Mixed* %15, i32 0, i32 1
+  %17 = load double, double* %16, align 8
+  call void @nish_arena_release(i64 %arena.mark)
+  ret double %17
+}
+
+define noundef double @total(%struct.Wide* noundef nonnull readonly align 8 dereferenceable(24) nocapture %w) #0 {
+entry:
+  %Wide.copy = alloca [3 x i64], align 16
+  %0 = bitcast [3 x i64]* %Wide.copy to i8*
+  %1 = bitcast %struct.Wide* %w to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %0, i8* align 1 %1, i64 24, i1 false)
+  %2 = bitcast i8* %0 to %struct.Wide*
+  %3 = call double @wideTotal(%struct.Wide* byval(%struct.Wide) align 8 %2)
+  ret double %3
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-by-value -->
+
+On aarch64 the four floats of `Quad` travel in four vector registers, and
+`Wide` is a pointer to the copy, with no attribute:
+
+<!-- cookbook:begin decl-ffi-by-value-aarch64 -->
+Compiled with `--target aarch64-unknown-linux-gnu`.
+
+```ts
+declare class Quad {
+  x: f32
+  y: f32
+  z: f32
+  w: f32
+}
+declare class Wide {
+  a: i64
+  b: i64
+  c: f64
+}
+declare function quadEcho(q: ByValue<Quad>): ByValue<Quad>
+declare function wideTotal(w: ByValue<Wide>): f64
+
+export const first = (q: Quad): f32 => quadEcho(q).x
+export const total = (w: Wide): f64 => wideTotal(w)
+```
+
+```llvm
+target datalayout = "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128"
+target triple = "aarch64-unknown-linux-gnu"
+
+%struct.Quad = type { float, float, float, float }
+%struct.Wide = type { i64, i64, double }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare %struct.Quad @quadEcho([4 x float] alignstack(8))
+declare double @wideTotal(%struct.Wide*)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef float @first(%struct.Quad* noundef nonnull readonly align 8 dereferenceable(16) nocapture %q) #0 {
+entry:
+  %Quad.copy = alloca [2 x i64], align 16
+  %Quad.copy.1 = alloca [2 x i64], align 16
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = bitcast [2 x i64]* %Quad.copy to i8*
+  %1 = bitcast [2 x i64]* %Quad.copy.1 to i8*
+  %2 = bitcast %struct.Quad* %q to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %1, i8* align 1 %2, i64 16, i1 false)
+  %3 = bitcast i8* %1 to [4 x float]*
+  %4 = load [4 x float], [4 x float]* %3, align 8
+  %5 = call %struct.Quad @quadEcho([4 x float] alignstack(8) %4)
+  %6 = bitcast i8* %0 to %struct.Quad*
+  store %struct.Quad %5, %struct.Quad* %6, align 8
+  %7 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %7, i8* align 16 %0, i64 16, i1 false)
+  %8 = bitcast i8* %7 to %struct.Quad*
+  %9 = getelementptr inbounds %struct.Quad, %struct.Quad* %8, i32 0, i32 0
+  %10 = load float, float* %9, align 4
+  call void @nish_arena_release(i64 %arena.mark)
+  ret float %10
+}
+
+define noundef double @total(%struct.Wide* noundef nonnull readonly align 8 dereferenceable(24) nocapture %w) #0 {
+entry:
+  %Wide.copy = alloca [3 x i64], align 16
+  %0 = bitcast [3 x i64]* %Wide.copy to i8*
+  %1 = bitcast %struct.Wide* %w to i8*
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %0, i8* align 1 %1, i64 24, i1 false)
+  %2 = bitcast i8* %0 to %struct.Wide*
+  %3 = call double @wideTotal(%struct.Wide* %2)
+  ret double %3
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-by-value-aarch64 -->
+
+Tests: `tests/cases/ffi_by_value` (golden `.ll`, native round trip against C),
+`ffi_by_value_aarch64`, `ffi_by_value_windows` and `ffi_by_value_wasm`
+(goldens), and `node tests/run.js abi-conformance`, which compares every
+target's signatures with clang's.
+
+### C struct layouts: packed structs and bitfields
+
+`CPacked`, `CAligned<N>`, `CSized<N>`, `CAt<T, Offset>` and `CBits<T, N>`
+(WP99 S6) say a layout the field types alone do not. A class that uses one is
+a run of bytes, `{ [N x i8] }`, and every field is found by its offset. The
+load or store carries the alignment the offset has, so the packed `length`,
+at byte 1, is `align 1`. A bitfield is read by a shift and a mask of its
+unit, and written by a load, a merge and a store.
+
+<!-- cookbook:begin decl-ffi-layout -->
+```ts
+declare class Header implements CPacked {
+  kind: u8
+  length: u32
+}
+declare class Flags {
+  ready: CBits<u32, 1>
+  mode: CBits<u32, 3>
+}
+
+export const main = (): i32 => {
+  const header = new Header()
+  header.length = 7
+  const flags = new Flags()
+  flags.mode = 5
+  return toI32(header.length + flags.mode)
+}
+```
+
+```llvm
+%struct.Header = type { [5 x i8] }
+%struct.Flags = type { [4 x i8] }
+
+declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare void @nish_free_arena() #2
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %header.addr = alloca %struct.Header*, align 8
+  %Header.obj = alloca %struct.Header, align 8
+  %flags.addr = alloca %struct.Flags*, align 8
+  %Flags.obj = alloca %struct.Flags, align 8
+  %0 = bitcast %struct.Header* %Header.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 5, i1 false)
+  store %struct.Header* %Header.obj, %struct.Header** %header.addr, align 8
+  %1 = load %struct.Header*, %struct.Header** %header.addr, align 8
+  %2 = getelementptr inbounds %struct.Header, %struct.Header* %1, i32 0, i32 0, i64 1
+  %3 = bitcast i8* %2 to i32*
+  store i32 7, i32* %3, align 1
+  %4 = bitcast %struct.Flags* %Flags.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %4, i8 0, i64 4, i1 false)
+  store %struct.Flags* %Flags.obj, %struct.Flags** %flags.addr, align 8
+  %5 = load %struct.Flags*, %struct.Flags** %flags.addr, align 8
+  %6 = trunc i32 5 to i8
+  %7 = getelementptr inbounds %struct.Flags, %struct.Flags* %5, i32 0, i32 0, i64 0
+  %8 = lshr i8 -1, 5
+  %9 = and i8 %6, %8
+  %10 = shl i8 %8, 1
+  %11 = shl i8 %9, 1
+  %12 = xor i8 %10, -1
+  %13 = load i8, i8* %7, align 1
+  %14 = and i8 %13, %12
+  %15 = or i8 %14, %11
+  store i8 %15, i8* %7, align 1
+  %16 = load %struct.Header*, %struct.Header** %header.addr, align 8
+  %17 = getelementptr inbounds %struct.Header, %struct.Header* %16, i32 0, i32 0, i64 1
+  %18 = bitcast i8* %17 to i32*
+  %19 = load i32, i32* %18, align 1
+  %20 = load %struct.Flags*, %struct.Flags** %flags.addr, align 8
+  %21 = getelementptr inbounds %struct.Flags, %struct.Flags* %20, i32 0, i32 0, i64 0
+  %22 = load i8, i8* %21, align 1
+  %23 = shl i8 %22, 4
+  %24 = lshr i8 %23, 5
+  %25 = zext i8 %24 to i32
+  %26 = add i32 %19, %25
+  ret i32 %26
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-layout -->
+
+Tests: `tests/cases/ffi_c_layout` (golden `.ll`, native round trip against C),
+`ffi_c_layout_windows` (the Microsoft bitfield rule), and
+`node tests/run.js abi-conformance`, which compares every size, offset and
+by-value call with clang's on every target.
+
+### A C union with a tag
+
+A field whose type is a discriminated union (WP99 S6) is a C union beside its
+tag. C's union is inline storage and Nish's is a pointer to a variant whose
+first field is an `i32` tag, so a read switches on C's tag and copies the
+member it names into a new variant. A tag that names no member panics instead
+of guessing. A write copies the other way and stores the tag.
+
+<!-- cookbook:begin decl-ffi-union -->
+```ts
+enum Tag {
+  Key = 1,
+  Ratio = 2,
+}
+interface KeyEvent {
+  readonly type: Tag.Key
+  key: i32
+}
+interface RatioEvent {
+  readonly type: Tag.Ratio
+  ratio: f64
+}
+declare class Event {
+  type: i32
+  data: KeyEvent | RatioEvent
+}
+declare function nextEvent(event: Event): void
+
+export const main = (): i32 => {
+  const event = new Event()
+  nextEvent(event)
+  const data = event.data
+  return data.type === Tag.Key ? data.key : -1
+}
+```
+
+```llvm
+%struct.KeyEvent = type { i32, i32 }
+%struct.RatioEvent = type { i32, double }
+%struct.Event = type { [16 x i8] }
+%union.tagged = type { i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"`Event.data` was read while `type` names no member of the union\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare void @nextEvent(%struct.Event*)
+declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %event.addr = alloca %struct.Event*, align 8
+  %Event.obj = alloca %struct.Event, align 8
+  %data.addr = alloca %union.tagged*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = bitcast %struct.Event* %Event.obj to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 16, i1 false)
+  store %struct.Event* %Event.obj, %struct.Event** %event.addr, align 8
+  %1 = load %struct.Event*, %struct.Event** %event.addr, align 8
+  call void @nextEvent(%struct.Event* %1)
+  %2 = load %struct.Event*, %struct.Event** %event.addr, align 8
+  %3 = getelementptr inbounds %struct.Event, %struct.Event* %2, i32 0, i32 0, i64 0
+  %4 = bitcast i8* %3 to i32*
+  %5 = load i32, i32* %4, align 4
+  switch i32 %5, label %union.unknown [
+    i32 1, label %union.member
+    i32 2, label %union.member.1
+  ]
+
+union.unknown:
+  call void @nish_panic(i8* bitcast ({ i64, [64 x i8] }* @.str.0 to i8*))
+  unreachable
+
+union.member:
+  %6 = getelementptr inbounds %struct.Event, %struct.Event* %2, i32 0, i32 0, i64 8
+  %7 = bitcast i8* %6 to i32*
+  %8 = load i32, i32* %7, align 4
+  %9 = call i8* @nish_alloc_struct(i64 8)
+  %10 = bitcast i8* %9 to %struct.KeyEvent*
+  %11 = getelementptr inbounds %struct.KeyEvent, %struct.KeyEvent* %10, i32 0, i32 0
+  store i32 1, i32* %11, align 4
+  %12 = getelementptr inbounds %struct.KeyEvent, %struct.KeyEvent* %10, i32 0, i32 1
+  store i32 %8, i32* %12, align 4
+  %13 = bitcast %struct.KeyEvent* %10 to %union.tagged*
+  br label %union.read
+
+union.member.1:
+  %14 = getelementptr inbounds %struct.Event, %struct.Event* %2, i32 0, i32 0, i64 8
+  %15 = bitcast i8* %14 to double*
+  %16 = load double, double* %15, align 8
+  %17 = call i8* @nish_alloc_struct(i64 16)
+  %18 = bitcast i8* %17 to %struct.RatioEvent*
+  %19 = getelementptr inbounds %struct.RatioEvent, %struct.RatioEvent* %18, i32 0, i32 0
+  store i32 2, i32* %19, align 4
+  %20 = getelementptr inbounds %struct.RatioEvent, %struct.RatioEvent* %18, i32 0, i32 1
+  store double %16, double* %20, align 8
+  %21 = bitcast %struct.RatioEvent* %18 to %union.tagged*
+  br label %union.read
+
+union.read:
+  %22 = phi %union.tagged* [ %13, %union.member ], [ %21, %union.member.1 ]
+  store %union.tagged* %22, %union.tagged** %data.addr, align 8
+  %23 = load %union.tagged*, %union.tagged** %data.addr, align 8
+  %24 = getelementptr inbounds %union.tagged, %union.tagged* %23, i32 0, i32 0
+  %25 = load i32, i32* %24, align 4
+  %26 = icmp eq i32 %25, 1
+  br i1 %26, label %cond.true, label %cond.false
+
+cond.true:
+  %27 = load %union.tagged*, %union.tagged** %data.addr, align 8
+  %28 = bitcast %union.tagged* %27 to %struct.KeyEvent*
+  %29 = getelementptr inbounds %struct.KeyEvent, %struct.KeyEvent* %28, i32 0, i32 1
+  %30 = load i32, i32* %29, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %31 = phi i32 [ %30, %cond.true ], [ -1, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %31
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-union -->
+
+Tests: `tests/cases/ffi_c_union` (golden `.ll`, native round trip against C)
+and `panics_ffi_union_tag` (a tag that names no member).
 
 ### An opaque `declare class`: a C pointer type
 
@@ -27610,6 +29246,26 @@ entry:
   %0 = call i64 @nish_str_index_of(i8* %s, i8* %sub)
   %1 = icmp sge i64 %0, 0
   ret i1 %1
+}
+```
+
+### `toUpperCase` and `toLowerCase`
+
+A call of the function of that name in `nish/case`, which the compiler links
+into a program that calls either method. The answer is the receiver itself when
+no character changes, and that path allocates nothing:
+
+```ts
+export const loud = (s: string): string => s.toUpperCase()
+```
+
+```llvm
+declare noundef nonnull align 8 i8* @nish.toUpperCase(i8* noundef nonnull noalias readonly align 8) #0
+
+define noundef nonnull align 8 i8* @loud(i8* noundef nonnull noalias readonly align 8 %s) #0 {
+entry:
+  %0 = call i8* @nish.toUpperCase(i8* %s)
+  ret i8* %0
 }
 ```
 
@@ -42195,6 +43851,9 @@ declare noundef i64 @nish_async_wait_fd_within(i32 noundef, i32 noundef, i32 nou
 declare noundef i64 @nish_async_task_id() #3
 declare noundef i32 @nish_async_cancel(i64 noundef) #3
 declare noundef i32 @nish_async_cancelled() #3
+declare void @nish_async_lane_enter(i8* nonnull) #3
+declare void @nish_async_lane_leave(i8* nonnull) #3
+declare void @nish_async_lane_cancel(i8* nonnull) #3
 declare noundef i32 @nish_async_cancel_after(i64 noundef, i32 noundef) #3
 declare nonnull i8* @nish_async_copy_str(i8* nonnull) #3
 declare nonnull %struct.nish_array* @nishshm_lend(i32 noundef, i32 noundef, i32 noundef, %struct.nish_array*) #3

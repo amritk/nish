@@ -338,6 +338,12 @@ export class CheckContext {
    */
   embeddedRead: i32
   /**
+   * WP99 S7: the id of the last parameter of the `declare function` the form
+   * sweep is in, when it is a rest, or -1. `collectParams` judges that one's
+   * spelling, so the sweep, which has no types yet, does not refuse it.
+   */
+  variadicParam: i32
+  /**
    * WP29: parallel to `arrowOuterScopes`, each arrow being checked, its own
    * parameter scope, and what it may read of its function's names, one of the
    * `CAPTURE_*` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
@@ -490,6 +496,7 @@ export class CheckContext {
     this.awaitedCall = -1
     this.forOfWalk = null
     this.embeddedRead = -1
+    this.variadicParam = -1
     this.errored = false
     this.typeBindings = new StringMap()
     this.functionBindings = new FunctionBindings()

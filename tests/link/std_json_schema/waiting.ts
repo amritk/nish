@@ -37,9 +37,6 @@ const jsuRegexes = (): string[] => [
   "optional/format/ecmascript-regex: ECMA 262 lookbehind is valid, including variable width: a variable-width lookbehind (ES2018)",
 ];
 
-/** Two hyphens in the third and fourth place of a label: RFC 1034, which draft-04 and draft-06 name, allows them, and `nish/json-format` reads host names as the later drafts do. */
-const jsuHyphens = (): string[] => ["optional/format/hostname: validation of host names: hostname with consecutive hyphens (RFC1123)"];
-
 /** `first` with `more` after it. */
 const jsuBoth = (first: string[], more: string[]): string[] => {
   for (const line of more) {
@@ -57,10 +54,8 @@ const jsuContent = (): string[] => [
 ];
 
 export const jsuPacks = (): JsuPack[] => {
-  const draft4 = new JsuPack("draft4", "cases-draft4.txt", SCHEMA_DRAFT_04, 1011, 0);
-  draft4.apart = jsuHyphens();
-  const draft6 = new JsuPack("draft6", "cases-draft6.txt", SCHEMA_DRAFT_06, 1363, 0);
-  draft6.apart = jsuHyphens();
+  const draft4 = new JsuPack("draft4", "cases-draft4.txt", SCHEMA_DRAFT_04, 1012, 0);
+  const draft6 = new JsuPack("draft6", "cases-draft6.txt", SCHEMA_DRAFT_06, 1364, 0);
   const draft7 = new JsuPack("draft7", "cases-draft7.txt", SCHEMA_DRAFT_07, 1768, 88);
   draft7.apart = jsuBoth(jsuRegexes(), jsuContent());
   const draft2019 = new JsuPack("draft2019-09", "cases-draft2019-09.txt", SCHEMA_DRAFT_2019_09, 2222, 88);

@@ -148,7 +148,7 @@ function SourceFile.lineText(this: SourceFile, line: i32): string -> @SourceFile
   local +0:11 from: i32 (const)
   local +1:11 to: i32 (const)
   local +2:9 end: i32 (let)
-function startsCharacter(byte: i32): boolean -> @startsCharacter
+function startsCharacter(byte: i32): boolean -> @startsCharacter [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isFourByteLead(byte: i32): boolean -> @isFourByteLead

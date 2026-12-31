@@ -1,1 +1,4 @@
 never indexed: 4 bytes
+a mode of 3: false, 4 bytes
+a mode of -1: false, 4 bytes, 0 entries
+indexed: true, 8 bytes, 1 entries

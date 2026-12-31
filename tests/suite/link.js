@@ -8,7 +8,8 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { openLinkGroups, readGroups } from "../link-groups.js"
-import { baseKey as linkResultsBase, openLinkResults } from "../link-results.js"
+import { baseKey as linkResultsBase, keysFrom, openLinkResults, reasonsLine } from "../link-results.js"
+import { Tree, outputKey } from "../output-key.js"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
@@ -16,6 +17,7 @@ import { urlFuzzVerdict } from "../link/std_url/verdict.js"
 import { runFfiAbiChecks } from "../ffi-abi.js"
 import { runFfiBufferChecks } from "../ffi-buffer.js"
 import { checkGlob } from "../glob/check.js"
+import { runRustChecks } from "../rust/check.js"
 import { runFfiHandleChecks } from "../ffi-handle.js"
 import { runFfiStringChecks } from "../ffi-string.js"
 import { runFfiStructChecks } from "../ffi-struct.js"
@@ -44,9 +46,11 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkProfile,
   linkReported,
+  linkKeysAt,
   linkResultsAt,
   linkShard,
   linkSpecimens,
@@ -273,6 +277,20 @@ export const stdTemporalTzdataSections = () => {
   }
 }
 
+/**
+ * Which of `names` a shared program is built of: those `replayOf` has no record
+ * for. A program that replays is not built at all.
+ */
+export const leftToShare = async (names, replayOf) => {
+  const left = new Set()
+  for (const name of names) {
+    if ((await replayOf(name)) === null) {
+      left.add(name)
+    }
+  }
+  return left
+}
+
 export const poolLinkSelectedSections = async () => {
   const LINK_RESULTS_FILE = linkResultsAt >= 0 ? path.resolve(process.argv[linkResultsAt + 1] ?? "") : null
   // Each program is reported as soon as every program before it has been, so the
@@ -281,20 +299,22 @@ export const poolLinkSelectedSections = async () => {
   // after it are reported then, in order, with it.
   const linkSelected = pickedLinkTests.filter((name) => linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
-  // `--link-results`: a program whose every input matches a run in which all
-  // its checks passed replays that run's record (tests/link-results.js). An
+  // `--link-results`: a program whose output key matches a run in which all its
+  // checks passed replays that run's record (tests/link-results.js). An
   // `--update-link-goldens` run writes goldens, so it neither reads nor keeps.
+  const linkTree = new Tree(root)
   const linkResults = openLinkResults({
     file: UPDATE_LINK_GOLDENS ? null : LINK_RESULTS_FILE,
     base:
       LINK_RESULTS_FILE === null
         ? ""
-        : linkResultsBase({ nish: NISH, argv: withoutShare(withoutExact(process.argv.slice(2))) }),
+        : linkResultsBase({ argv: withoutShare(withoutExact(process.argv.slice(2))) }),
+    keyOf:
+      linkKeysAt >= 0 ? keysFrom(process.argv[linkKeysAt + 1]) : (name) => outputKey(linkTree, NISH, name),
     never: LINK_READ_LATER,
+    shares: SHARE,
   })
-  // `--share`: a program that replays is not built at all, so what is left is
-  // what shares. A shared run keeps no record, because a record says that the
-  // program built alone passes.
+  // Every answer has to be in before the programs are grouped.
   const replays = new Map()
   const replayOf = (name) => {
     if (!replays.has(name)) {
@@ -302,13 +322,19 @@ export const poolLinkSelectedSections = async () => {
     }
     return replays.get(name)
   }
+  const mayShare = linkSelected.filter((name) => SHARE.has(name))
+  leaveSection()
+  await pool(mayShare, LINK_JOBS, replayOf)
+  const groups = SHARE.size === 0 ? {} : readGroups()
+  const rules = openLinkGroups()
+  const names = await leftToShare(mayShare, replayOf)
   const sharing =
     SHARE.size === 0
       ? null
       : await openSharing({
-          rules: openLinkGroups(),
-          groups: readGroups(),
-          names: new Set(linkSelected.filter((name) => SHARE.has(name) && replayOf(name) === null)),
+          rules,
+          groups,
+          names,
           outDir: path.join(buildDir, "link-groups"),
           alone: runLinkProgram,
         })
@@ -318,16 +344,27 @@ export const poolLinkSelectedSections = async () => {
       reportCase(program)
     }
   }
+  // Each shared program's own steps with its tests' records, which are kept
+  // together once all are in. A program that did not build has its tests here
+  // too: they pass alone, and replaying them would leave it out of the next run.
+  const sharedRuns = rules.plan(groups, names).map(({ members }, at) => ({
+    steps: sharing.programs[at].steps,
+    members,
+    records: new Map(),
+  }))
+  const sharedRunOf = new Map(sharedRuns.flatMap((run) => run.members.map((name) => [name, run])))
   const runOrReplay = async (name) => {
-    const kept = replayOf(name)
+    const kept = await replayOf(name)
     if (kept !== null) {
       return { ...kept, name }
     }
-    if (sharing?.has(name)) {
-      return sharing.run(name)
+    const record = await (sharing?.has(name) ? sharing.run(name) : runLinkProgram(name))
+    const shared = sharedRunOf.get(name)
+    if (shared === undefined) {
+      await linkResults.keep(name, record)
+    } else {
+      shared.records.set(name, record)
     }
-    const record = await runLinkProgram(name)
-    linkResults.keep(name, record, path.join(buildDir, "link", name))
     return record
   }
   await pool(linkSelected, LINK_JOBS, async (name, at) => {
@@ -344,16 +381,16 @@ export const poolLinkSelectedSections = async () => {
     const at = linkReported
     reportLink(linkRuns[at].serial ? await runOrReplay(linkSelected[at]) : linkRuns[at])
   }
+  for (const { steps, records } of sharedRuns) {
+    await linkResults.keepShared(steps, records)
+  }
   if (LINK_RESULTS_FILE !== null && !UPDATE_LINK_GOLDENS) {
     linkResults.save()
-    const refusedWhy = new Map()
-    for (const why of linkResults.refused.values()) {
-      refusedWhy.set(why, (refusedWhy.get(why) ?? 0) + 1)
-    }
     console.log(
       `link results: ${linkResults.replayed.length} of ${linkSelected.length} program(s) replayed, ` +
-        `${linkResults.kept.length} built and kept, ${linkResults.refused.size} not kept` +
-        (refusedWhy.size > 0 ? ` (${[...refusedWhy].map(([why, n]) => `${n}: ${why}`).join("; ")})` : "") +
+        `${linkResults.kept.length} built and kept, ` +
+        `${linkResults.refused.size} not kept${reasonsLine(linkResults.refused)}, ` +
+        `${linkResults.unkeyed.size} given no key${reasonsLine(linkResults.unkeyed)}` +
         ` -> ${path.relative(root, LINK_RESULTS_FILE)}`
     )
   }
@@ -2163,6 +2200,21 @@ export const classPrivateSections = () => {
       "src/features/handles/handles.ts": ["struct(parents[at - 2].children[0].text)", "struct(node.text)"],
       "src/features/json/typed.ts": ["struct(value.children[0].text)"],
       "src/features/parallel/parallel.ts": ["struct(decl.children[0].text)"],
+      // `RustFile.struct` finds no class: it answers what Rust calls a C tag. Its
+      // key is the tag, which `cStructName` makes of a class's own symbol, so two
+      // classes of one name have two.
+      "src/interop/rust.ts": [
+        "struct(cStructName(record.info.symbol))",
+        "structs.has(c)",
+        "structs.get(c, -1)",
+        "struct(bareTag(target))",
+        "struct(bareTag(c))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(type.info.symbol))",
+        "struct(cStructName(info.symbol))",
+        "struct(c)",
+      ],
     }
     const structLookups = (text) => {
       const found = []
@@ -2740,6 +2792,52 @@ export const stdJsonTokenizerSections = () => {
       )
     } else {
       skip("skipped: link/std_url: no clang, so fuzz.ts is not built natively")
+    }
+  }
+}
+
+/**
+ * A section of its own, so that its row in tests/section-reads.json names the
+ * files of tests/json-schema-ajv/ and a change to those alone runs it.
+ */
+export const ajvAnswersSections = () => {
+  if (!picks("ajvAnswers")) {
+    return
+  }
+  // `link/std_json_schema_ajv` reads what ajv answered once, by hand, over
+  // packed schemas and documents. The answers name the packs they are of, so a
+  // changed pack fails here until ajv has been asked again.
+  if (!only || "std_json_schema_ajv".includes(only)) {
+    const checkAnswers = (dir) =>
+      spawnSync(process.execPath, [path.join(dir, "pack.js"), "--check"], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const committed = path.join(root, "tests", "json-schema-ajv")
+    const current = checkAnswers(committed)
+    check(
+      "link/std_json_schema_ajv: ajv's committed answers are of the packs beside them",
+      current.status === 0,
+      shown(current)
+    )
+    const copy = path.join(buildDir, "json-schema-ajv")
+    for (const [name, from, to] of [
+      ["documents-openapi.txt", '"title":"', '"title":"A '],
+      ["metaschemas-asyncapi.txt", '"minLength":1', '"minLength":2'],
+      ["cases.txt", "\tinvalid", "\tvalid"],
+    ]) {
+      fs.rmSync(copy, { recursive: true, force: true })
+      fs.cpSync(committed, copy, { recursive: true })
+      const file = path.join(copy, name)
+      const text = fs.readFileSync(file, "utf8")
+      fs.writeFileSync(file, text.replace(from, to))
+      const changed = checkAnswers(copy)
+      check(
+        `link/std_json_schema_ajv: a change to ${name} fails the check of the answers, by name`,
+        text.includes(from) && changed.status === 1 && changed.stderr.includes(name),
+        shown(changed)
+      )
     }
   }
 }
@@ -5316,15 +5414,17 @@ export const main = (): i32 => {
       // change that binds less, types less or makes a bound call cost more
       // than C's fails here. A call is at C's cost when its caller's IR names
       // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
-      // two costs left are the copy a `const char *` result is made into a
-      // `string` with, which is what keeps it valid after C frees it, and the
-      // two counters a call that hands C a function moves, which are how a
-      // call C makes later is caught. S25 raised the untyped ceilings: they
+      // three costs left are the copy a `const char *` result is made into a
+      // `string` with, which is what keeps it valid after C frees it, the
+      // object a by-value struct result is copied to (S5), and the two counters
+      // a call that hands C a function moves, which are how a call C makes
+      // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
-      // hold a `CPtr`, and no function bound before it gained one.
+      // hold a `CPtr`, and no function bound before it gained one. S7 raised
+      // SQLite's the same way, by the variadic functions it bound.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 30, typed: 22, untypedPositions: 10, atCost: 28 },
+        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 73, untypedPositions: 399, atCost: 230 },
+        "tests/c-import/survey.h": { bound: 33, typed: 27, untypedPositions: 8, atCost: 30 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5357,12 +5457,14 @@ export const main = (): i32 => {
           )
         )
         check(
-          `interop survey: every bound ${header} call is measured, and only a string result or a callback costs more than C's call`,
+          `interop survey: every bound ${header} call is measured, and only a string result, a struct result or a callback costs more than C's call`,
           row !== undefined &&
             row.atCost + row.costs.length === row.bound &&
             row.costs.every(
               (c) =>
                 (c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)) ||
+                (c.cost === "calls @nish_alloc_struct, @nish_arena_mark, @nish_arena_release" &&
+                  c.result.startsWith("ByValue<")) ||
                 /^calls (@interop_callback_\d+\$\.cb\.(depth|live)(, |$))+$/.test(c.cost)
             ),
           JSON.stringify(row === undefined ? null : row.costs)
@@ -5370,7 +5472,7 @@ export const main = (): i32 => {
       }
       const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
       check(
-        "interop survey: survey.h's opaque handle and out classes call at C's cost, survey_name copies its string and survey_on_event counts its callback",
+        "interop survey: survey.h's opaque handle, out classes and by-value argument call at C's cost, survey_name and survey_pt_make copy their results and survey_on_event counts its callback",
         surveyRow !== undefined &&
           [
             "survey_lock_new",
@@ -5379,8 +5481,9 @@ export const main = (): i32 => {
             "survey_open",
             "survey_count",
             "survey_norm",
+            "survey_pt_len",
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
-          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_on_event",
+          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_pt_make,survey_on_event",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
       )
 
@@ -5455,6 +5558,247 @@ int main(void) { return run(); }
         charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
         shown(charsRun)
       )
+
+      // WP99 S5: `tests/c-import/by-value.h` for this host, linked with C that
+      // defines what it declares and with the companion the import wrote. Each
+      // struct crosses in the registers or memory clang chose for that C.
+      const byValueModule = path.join(cImportDir, "by-value.ts")
+      const byValue = cImport(["by-value.h", "-o", byValueModule])
+      const byValueText = byValue.status === 0 ? fs.readFileSync(byValueModule, "utf8") : ""
+      fs.writeFileSync(
+        byValueModule,
+        `${byValueText}
+export const run = (): i32 => {
+  const p = make_pair(7, 2.5)
+  const w = wrap(p)
+  const f = flip(new anon_pt())
+  console.log(\`\${p.a} \${p.b} \${pair_a_inline(p)} \${pair_sum(p, p)}\`)
+  console.log(\`\${f.x} \${f.y} \${w.p.a} \${w.p.b} \${w.tail[0]} \${w.tail[2]}\`)
+  return 0
+}
+`
+      )
+      const byValueC = path.join(cImportDir, "by-value-lib.c")
+      fs.writeFileSync(
+        byValueC,
+        `#include ${JSON.stringify(path.join(fixtures, "by-value.h"))}
+pair make_pair(int32_t a, double b) { pair p = {a, b}; return p; }
+double pair_sum(pair p, const pair *q) { return p.a + p.b + q->a + q->b; }
+anon_pt flip(anon_pt p) { anon_pt r = {p.y + 1.5f, p.x - 0.25f}; return r; }
+struct outer wrap(const pair p) { struct outer o = {{p.a + 1, p.b * 2}, {9, 8, 200}}; return o; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const byValueLl = path.join(cImportDir, "by-value.ll")
+      const byValueBuilt = spawnNish([byValueModule, "-o", byValueLl], { encoding: "utf8" })
+      const byValueExe = path.join(cImportDir, "by-value")
+      const byValueLinked =
+        byValueBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                byValueLl,
+                path.join(root, "runtime", "runtime.c"),
+                byValueC,
+                path.join(cImportDir, "by-value.c"),
+                "-o",
+                byValueExe,
+              ],
+              { encoding: "utf8", env: { ...process.env, CPATH: fixtures } }
+            )
+          : byValueBuilt
+      const byValueRun =
+        byValueLinked.status === 0 ? spawnSync(byValueExe, [], { encoding: "utf8" }) : byValueLinked
+      check(
+        "c-import: a struct a C function takes or returns by value crosses with its fields, through the header's functions and an inline one's companion",
+        byValueRun.status === 0 && byValueRun.stdout === "7 2.5 7 19\n1.5 -0.25 8 5 9 200\n",
+        shown(byValueRun)
+      )
+
+      // Links `source`, which the c-import run `first` wrote and a check
+      // extended, with the C file `cFile`, and runs it. Answers the last step that ran.
+      const runImported = (first, source, cFile) => {
+        const ll = source.replace(/\.ts$/, ".ll")
+        const exe = source.replace(/\.ts$/, "")
+        const runtime = path.join(root, "runtime", "runtime.c")
+        const build = [path.join(root, "scripts", "build.sh"), ll, runtime, cFile, "-o", exe]
+        let last = first
+        for (const step of [
+          () => spawnNish([source, "-o", ll], { encoding: "utf8" }),
+          () => spawnSync("bash", build, { encoding: "utf8" }),
+          () => spawnSync(exe, [], { encoding: "utf8" }),
+        ]) {
+          if (last.status !== 0) {
+            break
+          }
+          last = step()
+        }
+        return last
+      }
+
+      // WP99 S6: `tests/c-import/layouts.h` for this host, linked with C that
+      // writes and reads the same objects. Bitfields, a union, the members of an
+      // anonymous one and a nameless struct each cross both ways.
+      const layoutsModule = path.join(cImportDir, "layouts.ts")
+      const layouts = cImport(["layouts.h", "-o", layoutsModule])
+      const layoutsText = layouts.status === 0 ? fs.readFileSync(layoutsModule, "utf8") : ""
+      fs.writeFileSync(
+        layoutsModule,
+        `${layoutsText}
+declare function fill(b: bits, p: packed_bits, a: anonymous, n: nameless): void
+declare function agree(b: bits, p: packed_bits, a: anonymous, n: nameless): i32
+export const run = (): i32 => {
+  const b = new bits()
+  const p = new packed_bits()
+  const a = new anonymous()
+  const n = new nameless()
+  fill(b, p, a, n)
+  console.log(\`\${b.ready} \${b.level} \${b.wide} \${b.on} \${b.raw}\`)
+  console.log(\`\${p.tag} \${p.a} \${p.b} \${p.s}\`)
+  console.log(\`\${a.kind} \${a.whole} \${a.low} \${a.high} \${a.x} \${a.y} \${a.last}\`)
+  console.log(\`\${n.start.line} \${n.start.column} \${n.data.f}\`)
+  b.level = 5
+  p.b = 77
+  a.high = -2
+  n.data.i = 9
+  console.log(\`\${agree(b, p, a, n)}\`)
+  const flipped = bits_flip(b)
+  console.log(\`\${flipped.ready} \${flipped.level} \${flipped.wide} \${flipped.on} \${flipped.raw}\`)
+  const v = new value()
+  v.d = 1.25
+  console.log(\`\${value_twice(v).d}\`)
+  return 0
+}
+`
+      )
+      const layoutsC = path.join(cImportDir, "layouts-lib.c")
+      fs.writeFileSync(
+        layoutsC,
+        `#include ${JSON.stringify(path.join(fixtures, "layouts.h"))}
+void fill(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  b->ready = 1; b->level = -33; b->wide = 0xFEDCBA9876; b->on = 1; b->raw = 200;
+  p->tag = 9; p->a = 21; p->b = 8000; p->s = -300;
+  a->kind = 1; a->low = 513; a->high = 2; a->x = -7; a->y = 8; a->last = 99;
+  n->start.line = 12; n->start.column = 34; n->data.f = 0.5f;
+}
+int agree(struct bits *b, struct packed_bits *p, struct anonymous *a, struct nameless *n) {
+  return b->ready == 1 && b->level == 5 && b->wide == 0xFEDCBA9876 && b->on && b->raw == 200 &&
+         p->tag == 9 && p->a == 21 && p->b == 77 && p->s == -300 &&
+         a->kind == 1 && a->low == 513 && a->high == -2 && a->x == -7 && a->last == 99 &&
+         n->start.column == 34 && n->data.i == 9;
+}
+struct bits bits_flip(struct bits b) { b.ready = !b.ready; b.level = -b.level; b.wide++; b.on = !b.on; return b; }
+union value value_twice(union value v) { v.d *= 2; return v; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const layoutsRun = runImported(layouts, layoutsModule, layoutsC)
+      check(
+        "c-import: bitfields, a packed struct, a union and anonymous and nameless members cross to C and back with their values",
+        layoutsRun.status === 0 &&
+          layoutsRun.stdout ===
+            "1 -33 1094624909430 1 200\n9 21 8000 -300\n1 131585 513 2 -7 8 99\n12 34 0.5\n1\n0 -5 1094624909431 0 200\n2.5\n",
+        shown(layoutsRun)
+      )
+
+      // WP99 S6: `tests/c-import/tagged.h` for this host. C sets a tag and
+      // writes the member it means, and Nish reads that member; Nish writes a
+      // member, which sets the tag C reads.
+      const taggedModule = path.join(cImportDir, "tagged.ts")
+      const taggedImport = cImport(["tagged.h", "-o", taggedModule])
+      fs.appendFileSync(
+        taggedModule,
+        `
+const shownMember = (e: tagged_event): string => {
+  const d = e.data
+  switch (d.type) {
+    case tagged_event_data_tag.TAGGED_KEY:
+      return \`key \${d.key.code} \${d.key.at}\`
+    case tagged_event_data_tag.TAGGED_KEY_AGAIN:
+      return \`again \${d.key.code}\`
+    case tagged_event_data_tag.TAGGED_NEG:
+      return \`neg \${d.neg === 1.5}\`
+    case tagged_event_data_tag.TAGGED_TXT:
+      return \`txt \${d.txt}\`
+    case tagged_event_data_tag.TAGGED_PTR:
+      return \`ptr \${d.name.value === null}\`
+    case tagged_event_data_tag.TAGGED_BUF:
+      return \`buf \${d.buf.value[0]}\`
+  }
+}
+declare function fill(e: tagged_event, which: i32): void
+declare function fill_anonymous(a: tagged_anonymous): void
+const put = (h: tagged_holds_named, v: tagged_holds_named_TAGGED_KEY | tagged_holds_named_TAGGED_BUF): void => {
+  h.u = v
+}
+export const run = (): i32 => {
+  const e: tagged_event = new tagged_event()
+  const tags: i32[] = [3, 10, -2, 700, 8, 9]
+  for (const tag of tags) {
+    fill(e, tag)
+    console.log(\`\${shownMember(e)} \${e.after}\`)
+  }
+  const a: tagged_anonymous = new tagged_anonymous()
+  fill_anonymous(a)
+  const u: tagged_anonymous_TAGGED_KEY | tagged_anonymous_TAGGED_TXT | tagged_anonymous_TAGGED_SELF = a.by_kind_
+  if (u.kind === tagged_anonymous_by_kind__tag.TAGGED_TXT) {
+    console.log(\`\${u.real === 0.25} \${a.by_kind}\`)
+  }
+  const h: tagged_holds_named = new tagged_holds_named()
+  const half: f64 = 2.5
+  const v: tagged_holds_named_TAGGED_BUF = { which: tagged_holds_named_u_tag.TAGGED_BUF, d: half }
+  put(h, v)
+  console.log(\`\${h.which} \${tagged_take(h)}\`)
+  return 0
+}
+`
+      )
+      const taggedC = path.join(cImportDir, "tagged-lib.c")
+      fs.writeFileSync(
+        taggedC,
+        `#include ${JSON.stringify(path.join(fixtures, "tagged.h"))}
+void fill(struct tagged_event *e, int which) {
+  e->type = which;
+  e->after = which + 1;
+  switch (which) {
+  case TAGGED_KEY: case TAGGED_KEY_AGAIN: e->data.key.code = 41; e->data.key.at = 200; break;
+  case TAGGED_NEG: e->data.neg = 1.5; break;
+  case TAGGED_TXT: e->data.txt = 1LL << 40; break;
+  case TAGGED_PTR: e->data.name = "x"; break;
+  case TAGGED_BUF: e->data.buf[0] = 65; break;
+  }
+}
+void fill_anonymous(struct tagged_anonymous *a) { a->kind = TAGGED_TXT; a->real = 0.25f; a->by_kind = 6; }
+int tagged_take(struct tagged_holds_named v) { return v.which == TAGGED_BUF ? (int)(v.u.d * 10) : -1; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const taggedRun = runImported(taggedImport, taggedModule, taggedC)
+      check(
+        "c-import: each member of a tagged union C fills reads by its tag, and one Nish writes sets the tag C reads",
+        taggedRun.status === 0 &&
+          taggedRun.stdout ===
+            "key 41 200 4\nagain 41 11\nneg true -1\ntxt 1099511627776 701\nptr false 9\nbuf 65 10\ntrue 6\n9 25\n",
+        shown(taggedRun)
+      )
+      // c-import counts the annotations in clang's JSON dump and reads their
+      // words from its text dump, so the two must list the same ones.
+      const annotations = (form) => {
+        const args = ["-fsyntax-only", "-Xclang", form, path.join(fixtures, "tagged.h")]
+        const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26 })
+        return (dump.stdout ?? "").split(/"kind": "AnnotateAttr"|^[ |`-]*AnnotateAttr 0x/m).length - 1
+      }
+      const inJson = annotations("-ast-dump=json")
+      const inText = annotations("-ast-dump")
+      check(
+        "c-import: clang's JSON and text dumps of tagged.h list the same number of annotations",
+        inJson > 0 && inJson === inText,
+        `json ${inJson}, text ${inText}`
+      )
       const armChars = path.join(cImportDir, "chars-arm.ts")
       const armShort = path.join(cImportDir, "chars-short-arm.ts")
       const arm = ["--target", "aarch64-unknown-linux-gnu"]
@@ -5470,6 +5814,36 @@ int main(void) { return run(); }
           armText.includes("function chars_plain(c: u8): u8\n") &&
           armText.includes("function chars_schar(c: i8): i8\n"),
         `${armRuns.map(shown).join("\n")}\n${armText}`
+      )
+      // Android's two follow their processors: the phone's char is unsigned and
+      // the emulator's is signed, and a build for each refuses the other's module.
+      const [phone, emulator] = ["aarch64-linux-android", "x86_64-linux-android"].map((target) => {
+        const file = path.join(cImportDir, `chars-${target}.ts`)
+        const run = cImport(["chars.h", "--target", target, "-o", file])
+        const builds = (on) =>
+          spawnNish([file, "--target", on, "-o", path.join(cImportDir, "android.ll")], { encoding: "utf8" })
+        return {
+          run,
+          text: run.status === 0 ? fs.readFileSync(file, "utf8") : "",
+          onPhone: builds("aarch64-linux-android"),
+          onEmulator: builds("x86_64-linux-android"),
+        }
+      })
+      check(
+        "c-import: a plain char is a u8 for ARM64 Android and an i8 for x86-64 Android, and each module is refused for the other",
+        phone.text.includes("\n// Plain char: unsigned\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
+          phone.text.includes("function chars_plain(c: u8): u8\n") &&
+          phone.onPhone.status === 0 &&
+          phone.onEmulator.status === 1 &&
+          phone.onEmulator.stderr.includes("whose plain `char` is unsigned, and this build's is signed") &&
+          emulator.text.includes("\n// Plain char: signed\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
+          emulator.text.includes("function chars_plain(c: i8): i8\n") &&
+          emulator.onEmulator.status === 0 &&
+          emulator.onPhone.status === 1 &&
+          emulator.onPhone.stderr.includes("whose plain `char` is signed, and this build's is unsigned"),
+        [phone, emulator].flatMap((m) => [m.text, ...[m.run, m.onPhone, m.onEmulator].map(shown)]).join("\n")
       )
       // A header whose constants alone read a plain `char`: the enumerators and
       // the macro record the sign, and their values follow it.
@@ -5535,6 +5909,37 @@ int main(void) { return run(); }
           constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
           shortOnX86.status === 0,
         [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
+      )
+      // WP99 S5: `--emit-dts` alone types a page's module, whose C is wasm32's
+      // and signs `char`. Beside `--emit-header` it types a native library, and
+      // C for aarch64 Linux does not sign it.
+      const letterHeader = path.join(cImportDir, "letter.h")
+      const letterModule = path.join(cImportDir, "letter.ts")
+      fs.writeFileSync(letterHeader, "char letter_of(int at);\n")
+      const letter = cImport([letterHeader, "--target", "wasm32-wasi", "-o", letterModule])
+      const typed = (...flags) =>
+        spawnNish(
+          [
+            letterModule,
+            "--target",
+            arm[1],
+            "-o",
+            path.join(cImportDir, "typed.ll"),
+            "--emit-dts",
+            path.join(cImportDir, "typed.d.ts"),
+            ...flags,
+          ],
+          { encoding: "utf8" }
+        )
+      const page = typed()
+      const library = typed("--emit-header", path.join(cImportDir, "typed.h"))
+      check(
+        "c-import: --emit-dts takes a module of signed plain char for its page, and refuses it beside --emit-header for a native target that does not sign char",
+        letter.status === 0 &&
+          page.status === 0 &&
+          library.status === 1 &&
+          library.stderr.includes("a target whose plain `char` is signed, and this build's is unsigned"),
+        [letter, page, library].map(shown).join("\n")
       )
       // C variables of the small signed types (S8): a plain `char` that only a
       // variable binds still records the sign, so the other target refuses it.
@@ -5864,8 +6269,9 @@ int main(void) { return run(); }
 
       // An override that would change nothing the run binds is refused too: a
       // function from an included header, one `allow` leaves out, a static,
-      // inline or variadic one, one whose type the generator cannot read, a
-      // freer that is not bound, and each key that says nothing new.
+      // inline or variadic one given nothing, one whose type the generator
+      // cannot read, a freer that is not bound, and each key that says nothing
+      // new.
       fs.writeFileSync(path.join(cImportDir, "refuse-inc.h"), "int inc_fn(int x);\n")
       fs.writeFileSync(
         path.join(cImportDir, "refuse.h"),
@@ -5898,11 +6304,11 @@ int main(void) { return run(); }
           '{ "functions": { "i_helper": {} } }',
           "`i_helper` is an empty object, which changes nothing",
         ],
-        ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is not bound (variadic)"],
+        ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is an empty object, which changes nothing"],
         [
           "refuse.h",
-          '{ "functions": { "r_take": { "return": { "owned": "r_free_v" } } } }',
-          "`r_take` is freed by `r_free_v`, which is not bound (variadic)",
+          '{ "functions": { "r_take": { "return": { "owned": "inc_fn" } } } }',
+          "`r_take` is freed by `inc_fn`, which is not bound (declared in another header)",
         ],
         [
           "buffers.h",
@@ -6017,6 +6423,20 @@ int main(void) { return run(); }
           shown(run)
         )
       }
+
+      // A variadic function is bound, so it can be the freer an override names.
+      const freerFile = path.join(cImportDir, "variadic-freer.overrides.json")
+      fs.writeFileSync(freerFile, '{ "functions": { "r_take": { "return": { "owned": "r_free_v" } } } }')
+      const freerRun = cImport([path.join(cImportDir, "refuse.h"), "--overrides", freerFile, "-o", out])
+      const freerText = freerRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      check(
+        "c-import: an override can name a variadic freer",
+        freerText.includes(
+          "// The result is owned: free it with r_free_v.\nexport declare function r_take()"
+        ) && freerText.includes("export declare function r_free_v(p: CPtr, ...args: CVarArg[]): void\n"),
+        shown(freerRun)
+      )
 
       // A bare `enum e;` after an included header's definition is a
       // redeclaration, not the definition: the other file's enumerators stay
@@ -6439,15 +6859,10 @@ export const main = (): i32 => {
         )
         fs.chmodSync(cc, 0o755)
         const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
-        const args = [
-          `${header}.h`,
-          "--overrides",
-          `${header}.overrides.json`,
-          "-D",
-          "WRAP_SCALE=3",
-          "-o",
-          spoiledTs,
-        ]
+        const overrides = fs.existsSync(path.join(fixtures, `${header}.overrides.json`))
+          ? ["--overrides", `${header}.overrides.json`]
+          : []
+        const args = [`${header}.h`, ...overrides, "-D", "WRAP_SCALE=3", "-o", spoiledTs]
         const run = cImport(args, { CC: cc })
         check(
           `c-import: a clang that spoils ${name} is refused with "${message}"`,
@@ -6457,7 +6872,7 @@ export const main = (): i32 => {
       }
       const textDump = '*" -ast-dump "*'
       // Each edits the first mark clang wrote, so no other line is at fault.
-      const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+      const badMark = (edit, attr = "OwnershipAttr") => `clang "$@" | sed -E '0,/${attr}/{/${attr}/${edit}}'`
       const unreadMarks = "cannot read the ownership attributes"
       spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
       spoiled(
@@ -6470,6 +6885,10 @@ export const main = (): i32 => {
       spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
       spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
       spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
+      const unreadNotes = "cannot read the annotations clang lists for"
+      spoiled("an annotation count", textDump, badMark("d", "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation line", textDump, badMark('s/"$/x/', "AnnotateAttr"), "tagged", unreadNotes)
+      spoiled("an annotation quote", textDump, badMark('s/> "/> /', "AnnotateAttr"), "tagged", unreadNotes)
       spoiled(
         "the wrappers",
         '*" -emit-llvm "*',
@@ -6485,6 +6904,28 @@ export const main = (): i32 => {
         "wrappers",
         'clang refuses the signatures in "macros"'
       )
+
+      // A clang that will not list layouts costs the classes that need them, not the import.
+      const unlisted = (name, spoil, kept) => {
+        const cc = path.join(cImportDir, `clang-${name}`)
+        fs.writeFileSync(
+          cc,
+          `#!/bin/bash\ncase " $* " in\n  *" -fdump-record-layouts "*) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`
+        )
+        fs.chmodSync(cc, 0o755)
+        const unlistedTs = path.join(cImportDir, `unlisted-${name}.ts`)
+        const run = cImport(["layouts.h", "-o", unlistedTs], { CC: cc })
+        const text = run.status === 0 ? fs.readFileSync(unlistedTs, "utf8") : ""
+        check(
+          `c-import: ${name} leaves out the classes whose layout it does not know`,
+          text.includes("struct bits: a layout clang did not list\n") &&
+            !text.includes("declare class bits ") &&
+            text.includes("declare class clash_tag {\n") === kept,
+          shown(run)
+        )
+      }
+      unlisted("a clang that fails to dump layouts", "exit 1", true)
+      unlisted("a clang that dumps no layout", "exit 0", false)
 
       // The zlib case's module and companion are what its Regenerate line
       // writes. zlib.h is read for x86_64, so only that host has its headers.
@@ -9431,6 +9872,17 @@ export const seek = (s: SEEK): SEEK => s;
       shown(r)
     )
   }
+}
+
+export const rustSections = async () => {
+  if (!picks("rust")) {
+    return
+  }
+  // --- WP99 S16: a Nish library from Rust, and a Rust one from Nish ---
+  if (!selects("rust")) {
+    return
+  }
+  await runRustChecks({ has, hasClang: HAS_CLANG, check, skip, shown, nishFile: NISH, root, buildDir })
 }
 
 export const stdJsonValueRangesSections = async () => {

@@ -8,6 +8,18 @@
   },
   "sources": [
     {
+      "id": "rfc4231-hmac-sha2",
+      "path": "../specs/rfc4231-hmac-sha2.xml",
+      "sha256": "637e0393685c3334e274b9a234379a4d2b2639acc09c48dc867df464b639636a"
+    },
+    {
+      "id": "rfc2104",
+      "rfc": 2104,
+      "path": "../rfcs/rfc2104.txt",
+      "file": "rfcs/rfc2104.txt",
+      "sha256": "64d5245a9101929025336e470e3737f118704001249d503c85a86e19fe9fbb01"
+    },
+    {
       "id": "rfc4231",
       "rfc": 4231,
       "file": "rfcs/rfc4231.txt",
@@ -19,25 +31,55 @@
   },
   "requirements": [
     {
+      "id": "R-PAD",
+      "source": "rfc2104",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "append zeros to the end of K to create a B byte string"
+    },
+    {
+      "id": "R-CONSTRUCTION",
+      "source": "rfc2104",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "H(K XOR opad, H(K XOR ipad, text))"
+    },
+    {
+      "id": "R-LONG-KEY",
+      "source": "rfc2104",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Applications that use keys longer than B bytes will first hash the key using H and then use the resultant L byte string as the actual key to HMAC.",
+      "note": "B is the block length of the hash function H, 64 bytes for SHA-256 and 128 for SHA-384 and SHA-512. The P-CONSTRUCTION properties write the formula out over nish/crypto/sha256 and nish/crypto/sha512; the P-LONG-KEY ones and test cases 6 and 7 hold the sentence on long keys."
+    },
+    {
       "id": "R-HMAC-SHA256",
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-256 is the realization of the HMAC message authentication code using the SHA-256 hash function",
-      "note": "the properties below hold hmacSha256 to the HMAC construction of [HMAC] over nish/crypto/sha256 (block length 64 bytes, ipad 0x36, opad 0x5c, a key longer than the block hashed first) and to a 32-byte tag."
+      "note": "the properties below hold hmacSha256 to the HMAC construction of [RFC2104] over nish/crypto/sha256 (ipad 0x36, opad 0x5c) and to a 32-byte tag."
     },
     {
       "id": "R-HMAC-SHA384",
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-384 is the realization of the HMAC message authentication code using the SHA-384 hash function",
-      "note": "as for SHA-256, with SHA-384, a block length of 128 bytes and a 48-byte tag."
+      "note": "as for SHA-256, with SHA-384 and a 48-byte tag."
     },
     {
       "id": "R-HMAC-SHA512",
       "section": "1",
       "level": "DEFINITION",
       "quote": "HMAC-SHA-512 is the realization of the HMAC message authentication code using the SHA-512 hash function",
-      "note": "as for SHA-256, with SHA-512, a block length of 128 bytes and a 64-byte tag."
+      "note": "as for SHA-256, with SHA-512 and a 64-byte tag."
+    },
+    {
+      "id": "R-VERIFY",
+      "source": "rfc2104",
+      "section": "1",
+      "level": "DEFINITION",
+      "quote": "HMAC also uses a secret key for calculation and verification of the message authentication values.",
+      "note": "neither RFC says how a tag is checked, and Section 5 of [RFC2104] lets an application send a truncated one. The sentence quoted says only that the key serves to verify. That hmacSha256Verify takes the whole 32-byte tag alone, and answers false for any other, a shorter or a longer one included, is nish's reading of it and not a rule of either RFC. The row TC1-VERIFY cites Section 1 of RFC 4231 for its result because that section defines the HMAC-SHA-256 the tag must equal; it says nothing about verification."
     },
     {
       "id": "R-SHORT-KEY",
@@ -91,6 +133,24 @@
         }
       ],
       "returns": "bytes"
+    },
+    {
+      "name": "hmacSha256Verify",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        },
+        {
+          "name": "tag",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bool"
     },
     {
       "name": "hmacSha384",
@@ -600,7 +660,7 @@
       "kind": "vector",
       "id": "TC6-256",
       "title": "RFC 4231 test case 6, a 131-byte key, HMAC-SHA-256",
-      "covers": ["R-HMAC-SHA256", "R-KEY-128"],
+      "covers": ["R-HMAC-SHA256", "R-KEY-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.7"
@@ -627,7 +687,7 @@
       "kind": "vector",
       "id": "TC6-384",
       "title": "RFC 4231 test case 6, a 131-byte key, HMAC-SHA-384",
-      "covers": ["R-HMAC-SHA384", "R-KEY-128"],
+      "covers": ["R-HMAC-SHA384", "R-KEY-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.7"
@@ -654,7 +714,7 @@
       "kind": "vector",
       "id": "TC6-512",
       "title": "RFC 4231 test case 6, a 131-byte key, HMAC-SHA-512",
-      "covers": ["R-HMAC-SHA512", "R-KEY-128"],
+      "covers": ["R-HMAC-SHA512", "R-KEY-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.7"
@@ -681,7 +741,7 @@
       "kind": "vector",
       "id": "TC7-256",
       "title": "RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-256",
-      "covers": ["R-HMAC-SHA256", "R-KEY-DATA-128"],
+      "covers": ["R-HMAC-SHA256", "R-KEY-DATA-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.8"
@@ -708,7 +768,7 @@
       "kind": "vector",
       "id": "TC7-384",
       "title": "RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-384",
-      "covers": ["R-HMAC-SHA384", "R-KEY-DATA-128"],
+      "covers": ["R-HMAC-SHA384", "R-KEY-DATA-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.8"
@@ -735,7 +795,7 @@
       "kind": "vector",
       "id": "TC7-512",
       "title": "RFC 4231 test case 7, a 131-byte key and data longer than the block, HMAC-SHA-512",
-      "covers": ["R-HMAC-SHA512", "R-KEY-DATA-128"],
+      "covers": ["R-HMAC-SHA512", "R-KEY-DATA-128", "R-LONG-KEY"],
       "source": {
         "cite": {
           "section": "4.8"
@@ -759,10 +819,116 @@
       }
     },
     {
+      "kind": "vector",
+      "id": "TC1-VERIFY",
+      "title": "RFC 4231 test case 1, the tag it prints is accepted",
+      "covers": ["R-HMAC-SHA256", "R-VERIFY"],
+      "source": {
+        "spec": "1"
+      },
+      "section": "4.2",
+      "call": "hmacSha256Verify",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "label": "Key"
+        },
+        {
+          "hex": "4869205468657265",
+          "label": "Data"
+        },
+        {
+          "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7",
+          "label": "HMAC-SHA-256"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TC1-VERIFY-FLIPPED",
+      "title": "RFC 4231 test case 1, the last byte of the tag flipped in its low bit",
+      "covers": ["R-VERIFY"],
+      "source": {
+        "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6\"))).lower())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc4231-hmac-sha2",
+      "call": "hmacSha256Verify",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+        },
+        {
+          "hex": "4869205468657265"
+        },
+        {
+          "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TC1-VERIFY-SHORT",
+      "title": "RFC 4231 test case 1, the tag one byte short",
+      "covers": ["R-VERIFY"],
+      "source": {
+        "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf\"))).lower())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc4231-hmac-sha2",
+      "call": "hmacSha256Verify",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+        },
+        {
+          "hex": "4869205468657265"
+        },
+        {
+          "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TC1-VERIFY-LONG",
+      "title": "RFC 4231 test case 1, the tag followed by a zero byte",
+      "covers": ["R-VERIFY"],
+      "source": {
+        "command": "python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b\"Hi There\", \"sha256\").digest(), bytes.fromhex(\"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700\"))).lower())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc4231-hmac-sha2",
+      "call": "hmacSha256Verify",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+        },
+        {
+          "hex": "4869205468657265"
+        },
+        {
+          "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
       "kind": "property",
       "id": "P-CONSTRUCTION-256",
       "title": "HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256",
-      "covers": ["R-HMAC-SHA256"],
+      "covers": ["R-HMAC-SHA256", "R-PAD", "R-CONSTRUCTION"],
       "forall": [
         {
           "name": "key",
@@ -911,7 +1077,7 @@
       "kind": "property",
       "id": "P-LONG-KEY-256",
       "title": "a key longer than 64 bytes gives the tag of its SHA-256 hash",
-      "covers": ["R-HMAC-SHA256"],
+      "covers": ["R-HMAC-SHA256", "R-LONG-KEY"],
       "forall": [
         {
           "name": "key",
@@ -1010,7 +1176,7 @@
       "kind": "property",
       "id": "P-CONSTRUCTION-384",
       "title": "HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384",
-      "covers": ["R-HMAC-SHA384"],
+      "covers": ["R-HMAC-SHA384", "R-PAD", "R-CONSTRUCTION"],
       "forall": [
         {
           "name": "key",
@@ -1159,7 +1325,7 @@
       "kind": "property",
       "id": "P-LONG-KEY-384",
       "title": "a key longer than 128 bytes gives the tag of its SHA-384 hash",
-      "covers": ["R-HMAC-SHA384"],
+      "covers": ["R-HMAC-SHA384", "R-LONG-KEY"],
       "forall": [
         {
           "name": "key",
@@ -1258,7 +1424,7 @@
       "kind": "property",
       "id": "P-CONSTRUCTION-512",
       "title": "HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512",
-      "covers": ["R-HMAC-SHA512"],
+      "covers": ["R-HMAC-SHA512", "R-PAD", "R-CONSTRUCTION"],
       "forall": [
         {
           "name": "key",
@@ -1407,7 +1573,7 @@
       "kind": "property",
       "id": "P-LONG-KEY-512",
       "title": "a key longer than 128 bytes gives the tag of its SHA-512 hash",
-      "covers": ["R-HMAC-SHA512"],
+      "covers": ["R-HMAC-SHA512", "R-LONG-KEY"],
       "forall": [
         {
           "name": "key",
@@ -1598,28 +1764,269 @@
           }
         ]
       }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-256",
+      "title": "hmacSha256Verify accepts the tag hmacSha256 gives",
+      "covers": ["R-HMAC-SHA256", "R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "call": "hmacSha256",
+                "args": [
+                  {
+                    "var": "key"
+                  },
+                  {
+                    "var": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-FLIP-256",
+      "title": "the tag with any one bit flipped is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "flipBit",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "bit"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-SHORT-256",
+      "title": "a tag cut to fewer than 32 bytes is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 31
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VERIFY-LONG-256",
+      "title": "the tag followed by one byte or more is refused",
+      "covers": ["R-VERIFY"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "text",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 100
+        },
+        {
+          "name": "extra",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 40
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "hmacSha256Verify",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "text"
+              },
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "hmacSha256",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "text"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "extra"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
     }
   ],
   "outOfScope": [
     {
-      "name": "hmacSha256Verify",
-      "reason": "an API RFC 4231 does not specify, since it defines the tag and not how one is checked; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify, and the compare is timingSafeEqual, whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md K1-8)"
-    },
-    {
       "name": "hmacSha384Verify",
-      "reason": "an API RFC 4231 does not specify, since it defines the tag and not how one is checked; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify, and the compare is timingSafeEqual, whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md K1-8)"
+      "reason": "the same check as hmacSha256Verify over hmacSha384's 48-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify"
     },
     {
       "name": "hmacSha512Verify",
-      "reason": "an API RFC 4231 does not specify, since it defines the tag and not how one is checked; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify, and the compare is timingSafeEqual, whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md K1-8)"
+      "reason": "the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes"
     },
     {
       "name": "hmacKeyedVerify",
-      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\"); its message is a (data, off, len) /* window */, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block (\"HmacKey is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and its tag is a (tag, tagAt) pair read in place, which neither a window nor an /* out CAP */ write declares"
+      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\", \"HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a /* window */ nor an /* out CAP */ write declares"
     },
     {
       "name": "pbkdf2HmacSha256",
-      "reason": "PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with its own vectors and none in RFC 4231"
+      "reason": "PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it"
     },
     {
       "name": "HmacSha256",
@@ -1643,11 +2050,11 @@
     },
     {
       "name": "HmacKey",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
+      "reason": "a class holding a key already absorbed, whose constructor takes the key as a Secret<u8[]>; a /* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */ is how a ts-interface block builds one, and vector 0.8.1 refuses both of its arguments (\"in /* make /, hash is a class, HmacHash: these parameters are plain values\", and with hash: i32, \"in / make */, key is a class, Secret: these parameters are plain values\"); held by tests/link/crypto_jwt (\"HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary\")"
     },
     {
       "name": "hmacKeyedInto",
-      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a /* window */ and its (out, at) an /* out CAP */ write, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
+      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
     },
     {
       "name": "hmacCopySha256",
@@ -1660,6 +2067,303 @@
     {
       "name": "HmacHash",
       "reason": "an enum that names a hash for HmacKey, not a function"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 93,
+      "reason": "Equivalent: every call the contract reaches passes offset 0 and the key's own length, and a key no longer than the block, so the index and the key position move together and the length guards stop on the same byte."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 112,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 113,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 114,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 115,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 116,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 117,
+      "reason": "Equivalent in every answer: hmacWipeSha256 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 122,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 123,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 124,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 125,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 126,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 127,
+      "reason": "Equivalent in every answer: hmacWipeSha384 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 132,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 133,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 134,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 135,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 136,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 137,
+      "reason": "Equivalent in every answer: hmacWipeSha512 resets a hasher that no function the contract tests reads again, so what it leaves in the hasher changes no tag. It is a plain field store, not a wipe, and tests/wipes/crypto.js does not count it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 142,
+      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. The contract tests none of them, and the functions it tests never call it."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 155,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 171,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 173,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 183,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 199,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 201,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 211,
+      "reason": "Equivalent in every answer: it wipes the padded key block after both hashers have absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 227,
+      "reason": "Equivalent in every answer: it wipes the hasher that hashed a long key, after its digest is taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 229,
+      "reason": "Equivalent in every answer: it wipes the hashed key, after both pads are made from it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 315,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 329,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 330,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 348,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 372,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 374,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 375,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 378,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 379,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 380,
+      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 401,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 403,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 404,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 482,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 505,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 506,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 507,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 510,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 511,
+      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 525,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 527,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 528,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 617,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 618,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 619,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 622,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 623,
+      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 637,
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 639,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
+    },
+    {
+      "file": "std/crypto/hmac.ts",
+      "line": 640,
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken, which nothing reads afterwards. No check holds this wipe: no root in tests/wipes/crypto.js reaches HmacSha512.tag."
     }
   ]
 }

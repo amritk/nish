@@ -1,6 +1,6 @@
 // The basic controls by pointer and by keyboard: the signals they write, their looks,
 // and which nodes one change marks.
-import { Rt, Signal, signal, Store } from 'nish/signals'
+import { Rt, Scope, Signal, signal, Store } from 'nish/signals'
 import {
   ACTION_PRESS,
   ACTION_RELEASE,
@@ -135,6 +135,28 @@ const faces = (): void => {
   w.input.focus.focus(b)
   w.key(KEY_TAB)
   same('Tab reaches a button that has no handler yet', `${w.input.focus.current.peek()}`, `${bare.id}`)
+}
+
+// What a control does itself ends with the scope that made it. A handler ends with its own.
+const ends = (): void => {
+  const w = new World()
+  const c = new Count()
+  const on = signal(w.rt, false)
+  const handler = w.store.handler(c, count)
+  const scope = new Scope(w.rt)
+  scope.enter()
+  const box = w.put('box', w.make.checkbox(on), 10, 10)
+  const b = w.put('button', w.make.button('Save').onClick(handler), 10, 50)
+  scope.leave()
+  w.show()
+  scope.dispose()
+  const face = b.fill
+  w.click(15, 15)
+  same('a checkbox whose scope has ended takes no click', `${on.peek()} ${box.isChecked}`, 'false false')
+  w.input.move(b.x() + 1, b.y() + 1)
+  expect('and a button keeps the look it had', b.fill === face)
+  w.click(b.x() + 1, b.y() + 1)
+  same('but runs a handler made outside that scope', `${c.clicks}`, '1')
 }
 
 const flips = (): void => {
@@ -382,6 +404,7 @@ export const main = (): i32 => {
   const t = new Suite('ui controls')
   SUITE[0] = t
   faces()
+  ends()
   flips()
   slides()
   edges()

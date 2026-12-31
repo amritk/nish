@@ -9,8 +9,8 @@
  * A `<run-dir>` is a `ci.yml` run's log archive, unzipped: the "Download log
  * archive" button on the run's page, or
  * `gh api repos/<owner>/<repo>/actions/runs/<id>/logs > run.zip && unzip -d <dir> run.zip`.
- * Only its `<n>_test (<os>, shard <i>_<n>).txt` files are read, and every one
- * of a run's shards must be there.
+ * Only its `<n>_test (<os>, shard <i>_<n>).txt` and `<n>_quick.txt` files are
+ * read, and every one of a run's shards must be there.
  *
  * Why this exists. `tests/run.js` deals its link programs and its
  * `DEALT_SECTIONS` across the `test` job's shards by the seconds this table
@@ -20,7 +20,7 @@
  * the longest job of every run. One run is also not a measurement, since a
  * GitHub-hosted runner varies by minutes on the same shard; so this takes the
  * median of each piece over every run it is given (`docs/wp10-ci.md`,
- * "Regenerating the shard costs").
+ * "Shards and time limits").
  *
  * **What a piece's seconds are.** Each is read from the timestamps GitHub puts
  * on every log line, as the gap between two printed lines, the same way
@@ -29,7 +29,11 @@
  * - a link program is the gap from the last line of the program printed before
  *   it to its own last line. The pool reports programs in order, so a program
  *   that finished behind a slower one reads near 0; `linkFloor` in
- *   `tests/run.js` is what keeps that from dealing it as free.
+ *   `tests/run.js` is what keeps that from dealing it as free. The suite's
+ *   time budget reads the same row and times the program itself, so a refit
+ *   can undo a row raised for the budget: one over `OVER / (TIMES - 1)`
+ *   seconds that it brings to less than half is named on stderr, with what it
+ *   was.
  * - a section is found in the one shard that ran it (every other shard's log
  *   delegates it by name) by the name of a check it prints (`RECOGNIZERS`). A
  *   section before the link programs is the gap from the line before its first
@@ -38,6 +42,9 @@
  *   shard ran starts, or its summary.
  *   A group split off since the run is delegated by no shard, so it is found
  *   in whichever shard printed its checks.
+ * - a section every shard delegates ran in the `quick` job, and is found in
+ *   that job's log the same way. The job has no link programs, so what it
+ *   prints is the sections it was given and nothing else.
  * - `shardOne` is what only shard 1 runs: each stretch of its own checks
  *   after the link programs (`SHARD_ONE_STARTS`) until the next section or
  *   stretch starts, plus its job's steps after the suite less the ones that
@@ -62,6 +69,17 @@
  * recognizer, a recognizer that matches nothing in the shard that ran the
  * section, or a shard whose link programs do not number what shard 1 says it
  * dealt it. A renamed check fails this script rather than writing a 0.
+ *
+ * **A piece needs three runs.** A section or link program that fewer of the
+ * runs had, because it is new or most of the runs are older, keeps its
+ * committed row, or has none yet, and so does a section with a row and no
+ * recognizer. `--write` leaves out a program or section that is gone.
+ *
+ * **`--write` also sets `TOTAL`** in `tests/suite/suite-budget.js`, the most the
+ * rows may add up to, to their new sum plus 5% (testing.md → "The time
+ * budget"); without it the figure is printed. The rows are of runs that handed
+ * the bootstrap's fixed point to another job, so a run that did not is refused
+ * unless a `--drop` matches the name of that check.
  *
  *   node scripts/shard-costs.mjs --check-runner <nish-runner> <slices> <parts>
  *
@@ -89,7 +107,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { OVER, rowsTotal, TIMES } from "../tests/suite-budget.js"
 import { suiteSource } from "../tests/suite-source.js"
+import { sectionKeys } from "../tests/suite/sections.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
@@ -295,11 +315,15 @@ const RECOGNIZERS = {
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
   stdFsm: /^std_fsm: /,
+  jsonViews: /^json-views: /,
+  abiConformance: /^abi-conformance: /,
   securityCounts: /^security-counts: /,
   stdProperty: /^std_property: /,
+  caseMapping: /^(skipped: )?case mapping: /,
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,
   sqliteLink: /^windows: /,
+  android: /^android: /,
   fileServer: /^file-server:/,
   differential: /^differential: native and Node/,
   p256Seams: /^p256/,
@@ -374,8 +398,9 @@ const PRE_LINK_STARTS = /^native run limit: /
  * prints after the first, so the stretches simply sum.
  */
 const SHARD_ONE_STARTS = [
-  // The first of `ci-scope`'s checks; a run from before the deal had its own printed the second.
-  /^(the shards' deal: every section|ci-scope: every case that must run every lane)/,
+  // The first of `ci-scope`'s checks; a run from before the deal had its own printed the second,
+  // and a shard 1 that leaves `ci-scope` to the `quick` job starts at the third.
+  /^(the shards' deal: every section|ci-scope: every case that must run every lane|class-private: )/,
   /^every program LINK_READ_LATER keeps in shard 1/,
   /^sandbox: /,
   /^unsafe_get_set: /,
@@ -464,6 +489,9 @@ const parse = (log) => {
   })
 }
 
+/** The check the rows leave out: `TAKEN_BACK` in tests/suite-budget.js adds it to the runs that make it. */
+const FIXED_POINT = "the bootstrap reaches a fixed point"
+
 const LINK = /^link\/([^:]+)[: ]/
 
 /** The name each section `lines` leaves to another shard is delegated by. */
@@ -472,16 +500,81 @@ const delegations = (lines) =>
     lines.map((l) => /^DELEGATED {2}(.*) -- proved by /.exec(l.body)?.[1]).filter((n) => n !== undefined)
   )
 
+/** The first check from `start` to `to` that `re` matches, or -1. */
+const findCheck = (lines, re, start, to) => {
+  for (let i = start; i < to; i++) {
+    if (lines[i].check !== null && re.test(lines[i].check)) {
+      return i
+    }
+  }
+  return -1
+}
+
+/** The time of the last timed line before line `i`. */
+const timeBefore = (lines, i) => {
+  let j = i - 1
+  while (j > 0 && Number.isNaN(lines[j].t)) {
+    j--
+  }
+  return lines[j].t
+}
+
+/** The seconds of the section `key`, from its first check, at line `first`, to its last one before line `end`. */
+const checksSpan = (lines, key, first, end) => {
+  let last = first
+  for (let i = first; i < end; i++) {
+    if (lines[i].check !== null && RECOGNIZERS[key].test(lines[i].check)) {
+      last = i
+    }
+  }
+  return lines[last].t - timeBefore(lines, first)
+}
+
+/** The line of a log's summary. A red run is refused: a failed check can stop a section early. */
+const greenSummary = (lines, where) => {
+  const summary = lines.findIndex((l) => /^\d+ passed, \d+ failed/.test(l.body))
+  if (summary < 0) {
+    fail(`${where} has no summary line; was the run green?`)
+  }
+  const failed = Number(/^\d+ passed, (\d+) failed/.exec(lines[summary].body)[1])
+  if (failed !== 0) {
+    fail(`${where} reports ${failed} failed; measure green runs only`)
+  }
+  return summary
+}
+
+/**
+ * The seconds of the sections `left`, which every shard of a run left to its
+ * `quick` job, from that job's log. What it runs of shard 1's own ends the
+ * section before it and is no piece of the table: no shard pays it.
+ */
+const measureQuick = (lines, left) => {
+  const summary = greenSummary(lines, "the quick job")
+  const first = new Map(left.map((s) => [s.key, findCheck(lines, RECOGNIZERS[s.key], 0, summary)]))
+  for (const [key, i] of first) {
+    if (i < 0) {
+      fail(`every shard leaves ${key} to the quick job, which prints nothing ${RECOGNIZERS[key]} matches`)
+    }
+  }
+  const bounds = [...first.values(), findCheck(lines, SHARD_ONE_STARTS[0], 0, summary)]
+  const seconds = (s) => {
+    const start = first.get(s.key)
+    if (s.beforeLink) {
+      return checksSpan(lines, s.key, start, summary)
+    }
+    const next = Math.min(...bounds.filter((b) => b > start), summary)
+    return (next === summary ? lines[summary].t : timeBefore(lines, next)) - timeBefore(lines, start)
+  }
+  return Object.fromEntries(left.map((s) => [s.key, seconds(s)]))
+}
+
 /**
  * The pieces one shard's log measures, keyed as the table keys them.
  * `named` holds the names some shard of the run delegates: a group in none was
  * split out of another since, so only the shard that prints its checks ran it.
  */
 const measureShard = (lines, shard, shards, linkCount, named) => {
-  const summary = lines.findIndex((l) => /^\d+ passed, \d+ failed/.test(l.body))
-  if (summary < 0) {
-    fail(`shard ${shard}/${shards} has no summary line; was the run green?`)
-  }
+  const summary = greenSummary(lines, `shard ${shard}/${shards}`)
   // A replayed program (tests/link-results.js) printed its checks without
   // building anything, so its gap is not what it costs. A pull request's run
   // can replay; the Release PR's dispatched run never does, so measure those.
@@ -492,28 +585,21 @@ const measureShard = (lines, shard, shards, linkCount, named) => {
         "measure the Release PR's dispatched runs, which build every program"
     )
   }
-  // A failed check can stop a section early, so a red run's seconds are not its cost.
-  const failed = Number(/^\d+ passed, (\d+) failed/.exec(lines[summary].body)[1])
-  if (failed !== 0) {
-    fail(`shard ${shard}/${shards} reports ${failed} failed; measure green runs only`)
+  // Nor is the gap of a program built with others in one (`--share`): one build
+  // stands before all of their checks.
+  const shared = lines
+    .map((l) => Number(/^link groups: (\d+) test/.exec(l.body)?.[1] ?? 0))
+    .reduce((sum, n) => sum + n, 0)
+  if (shared > 0) {
+    fail(
+      `shard ${shard}/${shards} built ${shared} link program(s) in shared ones, so their seconds are not their cost; ` +
+        "measure a run without --share"
+    )
   }
   const delegated = delegations(lines)
   const owned = sections.filter((s) => !delegated.has(s.name))
-  const find = (re, start, to) => {
-    for (let i = start; i < to; i++) {
-      if (lines[i].check !== null && re.test(lines[i].check)) {
-        return i
-      }
-    }
-    return -1
-  }
-  const before = (i) => {
-    let j = i - 1
-    while (j > 0 && Number.isNaN(lines[j].t)) {
-      j--
-    }
-    return lines[j].t
-  }
+  const find = (re, start, to) => findCheck(lines, re, start, to)
+  const before = (i) => timeBefore(lines, i)
   const out = {}
   // Each section after the link programs, in the order they run: where it
   // starts.
@@ -605,13 +691,7 @@ const measureShard = (lines, shard, shards, linkCount, named) => {
         `shard ${shard}/${shards} ran ${s.key} but prints nothing ${RECOGNIZERS[s.key]} matches before its link programs`
       )
     }
-    let last = first
-    for (let i = first; i < linkStart; i++) {
-      if (lines[i].check !== null && RECOGNIZERS[s.key].test(lines[i].check)) {
-        last = i
-      }
-    }
-    out[s.key] = lines[last].t - before(first)
+    out[s.key] = checksSpan(lines, s.key, first, linkStart)
   }
   const jobEnd = lines.findLast((l) => !Number.isNaN(l.t)).t
   // Each moved step lasts until the next step's group, or the job's cleanup.
@@ -638,7 +718,7 @@ const measureShard = (lines, shard, shards, linkCount, named) => {
   return out
 }
 
-/** The pieces one run measures: every shard's, merged. */
+/** The pieces one run measures: every shard's and the `quick` job's, merged. */
 const measureRun = (dir) => {
   const files = fs
     .readdirSync(dir)
@@ -654,6 +734,12 @@ const measureRun = (dir) => {
   }
   console.error(`${dir}:`)
   const logs = files.map((x) => parse(fs.readFileSync(x.file, "utf8")))
+  const heldIt = logs.some((lines) =>
+    lines.some((l) => l.check?.includes(FIXED_POINT) && !drops.some((d) => d.re.test(l.check)))
+  )
+  if (heldIt) {
+    fail(`${dir}: a shard ran the bootstrap's fixed point, which no row counts: add --drop '${FIXED_POINT}'`)
+  }
   // Shard 1 names how many link programs it dealt each other shard.
   const counts = new Map()
   for (const l of logs[0]) {
@@ -676,9 +762,16 @@ const measureRun = (dir) => {
       }
     }
   })
+  const left = sections.filter((s) => run[s.key] === undefined && named.has(s.name))
+  const quick = fs.readdirSync(dir).find((f) => /^\d+_quick\.txt$/.test(f))
+  if (left.length > 0 && quick !== undefined) {
+    Object.assign(run, measureQuick(parse(fs.readFileSync(path.join(dir, quick), "utf8")), left))
+    console.error(`  quick: ran ${left.map((s) => s.key).join(", ")}`)
+  }
+  // One that no shard ran and none names is newer than the run.
   for (const s of sections) {
-    if (run[s.key] === undefined) {
-      fail(`${dir}: no shard ran ${s.key}`)
+    if (run[s.key] === undefined && named.has(s.name)) {
+      fail(`${dir}: no shard ran ${s.key}, and there is no quick job's log`)
     }
   }
   return run
@@ -690,26 +783,66 @@ for (const d of drops) {
     fail(`--drop ${d.re} matches no check in any run`)
   }
 }
-const table = { shardOne: Math.round(median(measured.map((r) => r.shardOne))) }
-for (const s of sections.filter((x) => !x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const costsFile = path.join(root, "tests", "shard-costs.json")
+const committed = JSON.parse(fs.readFileSync(costsFile, "utf8"))
+/** The row of one piece, given its seconds in each run that had it; `undefined` for a new one too few runs had. */
+const rowFrom = (seconds, was, digits) => {
+  const seen = seconds.filter((v) => v !== undefined)
+  return seen.length < 3 ? was : Number(median(seen).toFixed(digits))
 }
-// A program a run did not have (added since) is left out of that run's median.
-const programs = [...new Set(measured.flatMap((r) => Object.keys(r.link)))].sort()
-table.link = Object.fromEntries(
-  programs.map((name) => {
-    const seen = measured.map((r) => r.link[name]).filter((v) => v !== undefined)
-    return [name, Math.round(median(seen) * 10) / 10]
-  })
-)
-for (const s of sections.filter((x) => x.tail)) {
-  table[s.key] = Math.round(median(measured.map((r) => r[s.key])))
+const table = {}
+const addSections = (keys) => {
+  for (const key of keys) {
+    const row = rowFrom(
+      measured.map((r) => r[key]),
+      committed[key],
+      0
+    )
+    if (row !== undefined) {
+      table[key] = row
+    }
+  }
 }
+const keysOf = (tail) => sections.filter((s) => s.tail === tail).map((s) => s.key)
+addSections(["shardOne"])
+addSections(keysOf(false))
+const programs = new Set([...Object.keys(committed.link), ...measured.flatMap((r) => Object.keys(r.link))])
+table.link = {}
+for (const name of [...programs].sort()) {
+  const row = rowFrom(
+    measured.map((r) => r.link[name]),
+    committed.link[name],
+    1
+  )
+  if (row !== undefined && (!write || fs.existsSync(path.join(root, "tests", "link", name)))) {
+    table.link[name] = row
+    // A smaller row than this leaves the budget's limit at `OVER` seconds past it, whatever it is.
+    const was = committed.link[name]
+    if (was > OVER / (TIMES - 1) && row < was / 2) {
+      console.error(
+        `link/${name}: ${was} s was its row and ${row} s is its gap in these logs, which is not its own time. ` +
+          "Put the old row back if it was set for the suite's time budget."
+      )
+    }
+  }
+}
+addSections(keysOf(true))
+const known = new Set(sectionKeys(root))
+addSections(Object.keys(committed).filter((key) => table[key] === undefined && known.has(key)))
+const total = Math.ceil(rowsTotal(table) * 1.05)
 
 const text = `${JSON.stringify(table, null, 2)}\n`
 if (write) {
-  fs.writeFileSync(path.join(root, "tests", "shard-costs.json"), text)
-  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s)`)
+  const budgetFile = path.join(root, "tests", "suite", "suite-budget.js")
+  const budget = fs.readFileSync(budgetFile, "utf8")
+  const line = /^const TOTAL = \d+$/m
+  if (!line.test(budget)) {
+    fail("tests/suite/suite-budget.js has no `const TOTAL = <seconds>` to set")
+  }
+  fs.writeFileSync(costsFile, text)
+  fs.writeFileSync(budgetFile, budget.replace(line, `const TOTAL = ${total}`))
+  console.error(`wrote tests/shard-costs.json from ${runs.length} run(s), and TOTAL = ${total}`)
 } else {
   process.stdout.write(text)
+  console.error(`TOTAL in tests/suite/suite-budget.js would be ${total}`)
 }

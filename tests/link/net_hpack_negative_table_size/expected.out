@@ -1,1 +1,5 @@
 a table of 0 bytes: 0 entries
+a table of -1 bytes: false and false, 0 bytes
+given 100: true, true, 8 bytes from 32
+a bare table: -1, 0 entries
+resized: true, 2, 1 entries

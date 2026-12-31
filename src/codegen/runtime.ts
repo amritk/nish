@@ -361,6 +361,20 @@ export class RuntimeTable {
     this.add(
       mayNotReturn("nish_async_cancelled", "declare noundef i32 @nish_async_cancelled()", EFFECT_WRITE)
     )
+    // WP103: the lanes of an `awaitAll` of `Result`s.
+    this.add(
+      mayNotReturn("nish_async_lane_enter", "declare void @nish_async_lane_enter(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn("nish_async_lane_leave", "declare void @nish_async_lane_leave(i8* nonnull)", EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn(
+        "nish_async_lane_cancel",
+        "declare void @nish_async_lane_cancel(i8* nonnull)",
+        EFFECT_WRITE
+      )
+    )
     this.add(
       mayNotReturn(
         "nish_async_cancel_after",
@@ -1945,6 +1959,18 @@ export const inlineAllocatorAttrs = (): string[] => {
  */
 export const inlineAllocator = (attrGroup: string, realign: boolean): string =>
   bumpAllocator("nish_alloc_struct", 8, realign, attrGroup)
+
+/**
+ * The runtime function `signature` declares, defined in the module as a trap:
+ * what a freestanding wasm32 build calls where the runtime has no body for it.
+ * No attribute group, because the table's says the call returns.
+ */
+export const hostlessTrap = (signature: string): string =>
+  `define internal ${signature.substring("declare ".length)} {
+entry:
+  call void @llvm.trap()
+  unreachable
+}`
 
 /**
  * The inline bump for a compact class (WP48, docs/wp48-ref32-classes.md §3.3):

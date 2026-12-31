@@ -65,7 +65,10 @@ export class SlowRig {
     const h: HttpServer = this.h
     h.wait(1)
     while (h.ready()) {
-      const r: HttpServerRequest = h.take()
+      const r: HttpServerRequest | null = h.take()
+      if (r === null) {
+        break
+      }
       const start: Result<i32, string> = r.tryParamStart(0)
       const end: Result<i32, string> = r.tryParamEnd(0)
       if (start.isErr() || end.isErr() || this.files.serve(h, r, start.value, end.value) === STATIC_NOT_FOUND) {

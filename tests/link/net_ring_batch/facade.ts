@@ -2,9 +2,9 @@
 // a `main.ts`, so the generic link runner does not run it; tests/run.js's
 // `net_ring` section builds it and runs each mode.
 //
-// `minzero` and `waitus`: the constructor refuses `minEvents` 0 and
-// `maxWaitUs` 1,000,001 by panic, naming the limit, its value and its range
-// (stderr, exit 1).
+// `minzero` and `waitus`: a server with `minEvents` 0 or `maxWaitUs`
+// 1,000,001 is refused, and `whyRefused` names the limit, its value and its
+// range.
 //
 // `plain` and `batch`: an `HttpServer` on a ring listener with the default
 // limits (`plain`) or with `minEvents` 64 and `maxWaitUs` 300,000 (`batch`)
@@ -162,7 +162,10 @@ const serve = (batched: boolean): i32 => {
   while (answered < CLIENTS && monotonicNanos() < deadline) {
     server.wait(50)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.route === ROOT) {
         server.empty(r, 200)
         answered += 1
@@ -248,7 +251,11 @@ const queued = (): i32 => {
   while (monotonicNanos() < settle) {
     server.wait(0)
   }
-  const one: HttpServerRequest = server.take()
+  const one: HttpServerRequest | null = server.take()
+  if (one === null) {
+    console.log("setup: no request to take")
+    return 1
+  }
   if (one.route === ROOT) {
     server.empty(one, 200)
   } else {
@@ -282,16 +289,15 @@ export const main = (): i32 => {
   if (mode === "minzero") {
     const limits = new HttpServerLimits()
     limits.minEvents = 0
-    bare(limits)
+    console.log(bare(limits).whyRefused())
   } else if (mode === "waitus") {
     const limits = new HttpServerLimits()
     limits.maxWaitUs = 1000001
-    bare(limits)
+    console.log(bare(limits).whyRefused())
   } else if (mode === "queued") {
     return queued()
   } else {
     return serve(mode === "batch")
   }
-  console.log("FAIL  the call returned")
   return 0
 }

@@ -34,6 +34,10 @@ export const main = (): i32 => {
     return 0
   }
   const r = h.take()
+  if (r === null) {
+    console.log("no request")
+    return 0
+  }
   h.field(r, ascii("x-step"), ascii("1\r\nset-cookie: taken=1"))
   const body: u8[] = ascii("ok")
   console.log(`refused: ${h.send(r, 200, ascii("text/plain"), body, 0, toI32(body.length)) === HANDLER_REFUSED}`)

@@ -1,8 +1,9 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: S1 and S2, `nish/json-schema` for draft-04 to 2020-12, are built, and
-so are S3, external references and `nish/json-schema-file`, S6 and S7; S4 and S5
-([§7](#7-stages)) are not.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
+**Status: every stage of [§7](#7-stages) is built: `nish/json-schema` for
+draft-04 to 2020-12 (S1, S2, S6, S7), external references and
+`nish/json-schema-file` (S3), the HTTP loader `nish/json-schema-http` (S4), and
+the comparison with ajv (S5).** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
 (`daveshanley/vacuum`).
@@ -292,7 +293,14 @@ states) is the decision.
   (`.claude/licensing.md`, `THIRD_PARTY_NOTICES.md`). ajv's answers are
   generated once by a script run by hand and committed beside the corpus,
   with the ajv versions that wrote them; the test reads only those, so ajv
-  is not a dependency of this repository (§7).
+  is not a dependency of this repository (§7). They are in
+  [`tests/json-schema-ajv`](../tests/json-schema-ajv/README.md), and
+  `tests/link/std_json_schema_ajv` compares 1,167 cases with them. `keyword`
+  and `instancePath` are compared as they are. For `schemaPath` the comparison
+  is with the absolute place of ajv's keyword, because ajv's own text starts
+  again at `#` in a schema it compiles apart. In 105 cases of OpenAPI 3.1 ajv
+  resolves a `$dynamicRef` to the wrong schema, and the draft's answer is the
+  one held; the README names the suite's tests that decide it.
 - **The limits of §4.9**, each with a case that passes it.
 - **The loaders** against a local file tree and a local HTTP server: relative
   and absolute references, `$id` bases, the root fence, a private address

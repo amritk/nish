@@ -133,12 +133,12 @@ extern "C" void cxx_cxx_unbound_newTree() noexcept {
   }
 }
 
-extern "C" void cxx_cxx_unbound_ByValue_delete(void *nish_self) noexcept {
+extern "C" void cxx_cxx_unbound_ByValue__delete(void *nish_self) noexcept {
   static_assert(::std::is_nothrow_destructible<::ByValue>::value, "the destructor may throw");
   delete static_cast<::ByValue *>(nish_self);
 }
 
-extern "C" void cxx_cxx_unbound_newByValue() noexcept {
+extern "C" void cxx_cxx_unbound_newByValue_() noexcept {
   try {
     nish_made = new ::ByValue();
   } catch (...) {

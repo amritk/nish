@@ -16,6 +16,8 @@ int host_check(void) {
     EXPECT(write(1, "four", 4) == 4);
     EXPECT(write(7, "four", 4) == -1 && errno == EBADF);
     EXPECT(lseek(1, 0, SEEK_SET) == -1 && errno == ESPIPE);
+    EXPECT(close(1) == 0);
+    EXPECT(close(7) == -1 && errno == EBADF);
     EXPECT(getenv("HOME") == NULL);
     struct timespec now;
     EXPECT(clock_gettime(CLOCK_MONOTONIC, &now) == -1);

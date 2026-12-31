@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Thirteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Fifteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -110,6 +110,22 @@ that holds the table, as every one built with `nish/crypto/pki` does, must
 tell its recipients how to get that file in source form (section 3.2). The
 rest of the program may be under any terms.
 
+The fourteenth is `std/sound/ears-measured.ts`, the filters and delays of one
+dummy head from the SADIE II database, which `scripts/gen-ear-table.mjs` writes.
+The data is under the Apache License 2.0, whose text the package carries beside
+it as `std/sound/LICENSE-sadie2`; the database came with no `NOTICE` file. The
+licence covers object code too, so a program that imports the module ships the
+licence text and the credit its doc comment gives. One that does not import it
+holds none of the data.
+
+The fifteenth is `std/case.ts`, whose tables (the region
+`scripts/gen-case-tables.mjs` writes) are derived from the Unicode Character
+Database 17.0.0. The licence text is in the file itself, above the tables. A
+program that calls `toUpperCase` or `toLowerCase`, as a method of a string or
+imported from `nish/case`, holds the tables, so when distributed it carries the
+Unicode notice too. A program that uses neither holds none of them and owes no
+notice.
+
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
 
@@ -137,8 +153,8 @@ which the page links to, lists them. The last column is where each one is in
 | `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
-| The phone test page's font: `phone-test/mono-subset.ttf`, cut from JetBrains Mono Regular 2.304 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Copyright 2020 The JetBrains Mono Project Authors | OFL-1.1 | `fonts/LICENSE-jetbrains-mono.txt` |
-| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
+| The phone test page's font: `phone-test/mono-subset.ttf`, cut from Cousine Regular 1.21 | [Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine), Digitized data copyright (c) 2010-2012 Google Corporation | Apache-2.0 | `fonts/LICENSE-cousine.txt` |
+| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/case.ts`, `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
 | The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
 
 The texts are copied, never retyped. The CodeMirror, Lezer and xterm.js ones are
@@ -526,6 +542,19 @@ section and writes it as one string, grouped by parent name.
 Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section rewritten as the string below. This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. See std/crypto/LICENSE-public-suffix-list.
 ```
 
+### `std/sound/LICENSE-sadie2`
+
+The [SADIE II database](https://www.york.ac.uk/sadie-project/database.html),
+Copyright 2018, University of York, under the Apache License, Version 2.0; the
+licence text is the `LICENSE.txt` of version 2-2 of its
+[Zenodo record](https://doi.org/10.5281/zenodo.12092466), verbatim.
+`scripts/gen-ear-table.mjs` reads the measurements of subject D2, a KEMAR dummy
+head, and changes them as the notice says.
+
+```notice
+Data from the SADIE II database (https://www.york.ac.uk/sadie-project/database.html), subject D2. Copyright 2018, University of York. Modified: 216 directions of one head, made the same on both sides, evened out, made minimum-phase, cut to 20 samples and stored in 16 bits, with the delays apart. Used under the Apache License, Version 2.0; see std/sound/LICENSE-sadie2.
+```
+
 ### `std/LICENSE-fast-float`
 
 [fast_float](https://github.com/fastfloat/fast_float), Copyright (c) 2021 The
@@ -675,6 +704,43 @@ each `{"format": "<name>"}`, are not kept. The pack ships in no package:
 Test cases from JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite-format/LICENSE-json-schema-test-suite.
 ```
 
+### `tests/json-schema-ajv/LICENSE-openapi`
+
+The [OpenAPI Specification](https://github.com/OAI/OpenAPI-Specification),
+Copyright The Linux Foundation, under the Apache License 2.0. The licence text is
+upstream's `LICENSE`, verbatim. Six files of its `schemas/`, and 32 documents of
+its `examples/` and `tests/v3.1/`, at commit `69d8b79` (tag 3.1.1), are packed
+into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from the OpenAPI Specification (https://github.com/OAI/OpenAPI-Specification). Copyright The Linux Foundation. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-openapi. Modified: see below.
+```
+
+### `tests/json-schema-ajv/LICENSE-asyncapi`
+
+The [AsyncAPI JSON Schemas](https://github.com/asyncapi/spec-json-schemas) and
+the examples of the [AsyncAPI specification](https://github.com/asyncapi/spec),
+Copyright 2016-2025 AsyncAPI Initiative and The Linux Foundation, under the
+Apache License 2.0. The licence text is upstream's `LICENSE`, verbatim, and the
+two upstream `NOTICE` files are beside it as `NOTICE-asyncapi` and
+`NOTICE-asyncapi-spec`. The examples of 2.0.0 come with the licence file of that
+version, `LICENSE-asyncapi-2-0-0`, which is the same licence, Copyright 2017 API
+Changelog Ltd. and 2017-2019 Fran Méndez. The eight schemas, at commit `e609fc2`,
+and 45 documents, at commits `b21cf1d` (2.0.0), `1824379` (2.6.0) and `d78dcea`
+(3.0.0), are packed into two files, one per line, by
+[`tests/json-schema-ajv/pack.js`](tests/json-schema-ajv/pack.js), which writes
+YAML as JSON, drops the whitespace between tokens and escapes what is not ASCII.
+Upstream puts a copy of the draft-07 meta-schema in each schema, which is under
+the BSD-3-Clause licence in `tests/json-schema-suite/LICENSE-json-schema-spec`.
+The packs ship in no package: `tests/link/std_json_schema_ajv` reads them.
+
+```notice
+Schemas and documents from AsyncAPI (https://github.com/asyncapi/spec-json-schemas, https://github.com/asyncapi/spec). Copyright 2016-2025 AsyncAPI Initiative, The Linux Foundation, 2017 API Changelog Ltd. and 2017-2019 Fran Méndez. Used under the Apache License, Version 2.0; see tests/json-schema-ajv/LICENSE-asyncapi. Modified: see below.
+```
+
 ### `tests/schema-corpus/documents/changesets/LICENSE`
 
 [`@changesets/config`](https://github.com/changesets/changesets), Copyright (c)
@@ -790,6 +856,19 @@ upstream's own.
 The tables below are derived from CLDR 48's root collation and the Unicode Character Database 17.0.0, which reach this file through scripts/gen-collate.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
 ```
 
+### `std/case.ts`
+
+The [Unicode Character Database](https://www.unicode.org/ucd/), Copyright ©
+1991-2026 Unicode, Inc., under the Unicode License v3. The tables read
+`UnicodeData.txt`, `SpecialCasing.txt` and `DerivedCoreProperties.txt` of
+version 17.0.0, each pinned by its sha256 in the generator. The licence text is
+`https://www.unicode.org/license.txt`, verbatim, in a comment above the tables
+in `std/case.ts`, the one file that holds them.
+
+```notice
+The tables below are derived from the Unicode Character Database 17.0.0, which reaches this file through scripts/gen-case-tables.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
+```
+
 ### `tests/link/std_temporal_zoned/zones.zi`
 
 The [IANA time zone database](https://www.iana.org/time-zones), release
@@ -860,18 +939,19 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
-### `playground/fonts/LICENSE-jetbrains-mono`
+### `playground/fonts/LICENSE-cousine`
 
-[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) Regular, version
-2.304, Copyright 2020 The JetBrains Mono Project Authors, under the SIL Open Font
-License, Version 1.1. The licence text is that tag's `OFL.txt`, verbatim, and it
-declares no Reserved Font Name. The file here is modified: it is cut to 375
-glyphs, its hinting and its layout features are removed, and its name table says
+[Cousine](https://github.com/google/fonts/tree/b8df7813875fe214d7980c4ba03094077b859f8e/apache/cousine)
+Regular, version 1.21, Digitized data copyright (c) 2010-2012 Google Corporation,
+under the Apache License, Version 2.0. The font and the licence text come from
+google/fonts at `b8df781`; later versions of Cousine are under another licence.
+The file here is modified: it is cut to 248 glyphs, its hinting and its layout
+features are removed, its box-drawing lines are longer, and its name table says
 so. [`playground/fonts/README.md`](playground/fonts/README.md) has the steps. The
 playground's site serves it to the phone test page, and it ships in no package.
 
 ```notice
-JetBrains Mono Regular 2.304 (https://github.com/JetBrains/JetBrainsMono). Copyright 2020 The JetBrains Mono Project Authors. Modified: cut to 375 glyphs, with the hinting and layout features removed. Used under the SIL Open Font License, Version 1.1; see playground/fonts/LICENSE-jetbrains-mono.
+Cousine Regular 1.21 (https://github.com/google/fonts/tree/b8df781/apache/cousine). Digitized data copyright (c) 2010-2012 Google Corporation. Modified: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer. Used under the Apache License, Version 2.0; see playground/fonts/LICENSE-cousine.
 ```
 
 ### `playground/llvm/LICENSE-yowasp-clang.txt`
@@ -943,9 +1023,12 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ct_asm_p256.ts` | the same: copies of `std/crypto/p256.ts`'s `p256Divsteps30`, `p256UpdateDe30` and `p256UpdateFg30`, for the assembly check | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `std/crypto/p384.ts` | fiat-crypto, `fiat-c/src/p384_32.c` (`mul`, `add`, `sub`, `nonzero`, `selectznz`, `set_one` and the `addcarryx`, `subborrowx`, `mulx` and `cmovznz` helpers) and `fiat-c/src/p384_scalar_32.c` (`mul`, `set_one`), as the `p384Fiat*` functions | MIT | `std/crypto/LICENSE-fiat-crypto-p384` |
 | `std/crypto/public-suffix.ts` | the Public Suffix List, `public_suffix_list.dat` of 2026-12-21 at commit `d05b01ec35110f1268d564f005a2b9d9eb48b9b0`: its ICANN section, as the table `scripts/gen-public-suffix.mjs` writes | MPL-2.0 | `std/crypto/LICENSE-public-suffix-list` |
+| `std/sound/ears-measured.ts` | the SADIE II database v2-2, `D2.zip` (sha256 `4e46e1f7543c79a25c3d467592dd557d636a489fdbbe03ab126a55fede3d5785`): the 48 kHz WAV responses of subject D2, as `TAPS` and `DELAYS`, the tables `scripts/gen-ear-table.mjs` writes | Apache-2.0 | `std/sound/LICENSE-sadie2` |
+| `scripts/gen-ear-table.mjs` | no code and no data of the database: it writes the file above, and carries the notice as the text it puts there | Apache-2.0 | `std/sound/LICENSE-sadie2` |
 | `std/json-tokenizer.ts` | fast_float `include/fast_float/decimal_to_binary.h` (`compute_float` and `compute_product_approximation` for binary64), as `jsonTokEiselLemire`, `power_of_five_128`, as `jsonTokPowerOfFive`, and `include/fast_float/ascii_number.h` (`is_made_of_eight_digits_fast` and `parse_eight_digits_unrolled`), as `jsonTokEightDigits` and `jsonTokParseEight`; the table is regenerated by `scripts/gen-json-pow5.mjs` | BSL-1.0 | `std/LICENSE-fast-float` |
 | `std/regex.ts` | the Unicode Character Database 16.0.0: the General_Category, Script, Script_Extensions and binary-property range lists, their names and aliases, and the simple case folding (CaseFolding.txt, statuses C and S), as `REGEX_PROPERTY_NAMES`, `REGEX_PROPERTY_DATA` and `REGEX_FOLD_DATA`; the tables are regenerated by `scripts/gen-regex-unicode.mjs` | Unicode-3.0 | `std/regex.ts` |
 | `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
+| `std/case.ts` | the Unicode Character Database 17.0.0 (`UnicodeData.txt`, `SpecialCasing.txt`, `DerivedCoreProperties.txt`: the simple and full case mappings, Cased and Case_Ignorable), packed as the tables `toUpperCase` and `toLowerCase` read; the tables are regenerated by `scripts/gen-case-tables.mjs` | Unicode-3.0 | `std/case.ts` |
 | `scripts/gen-json-pow5.mjs` | fast_float `script/table_generation.py`, written again with BigInt | BSL-1.0 | `std/LICENSE-fast-float` |
 | `tests/link/crypto_wycheproof/aes_gcm.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 213 cases with a 128- or 256-bit key and a 128-bit tag, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/chacha20_counter.ts` | Wycheproof `testvectors_v1/chacha20_counter_test.json` at `cb2308f`: all 42 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
@@ -981,6 +1064,10 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/json-schema-suite/remotes.txt` | JSON-Schema-Test-Suite `remotes/` at `89e83a7`: the 61 documents the groups refer to, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite/metaschemas.txt` | `json-schema.org`: the 19 meta-schemas of draft-04 to 2020-12, packed one per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | BSD-3-Clause | `tests/json-schema-suite/LICENSE-json-schema-spec` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (commit `89e83a74014617ffbe79a56d83d14d054cd11417`): all 884 cases of 20 files of `tests/draft2020-12/optional/format/`, packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-ajv/metaschemas-openapi.txt` | OpenAPI-Specification `schemas/` at `69d8b79`: the schemas of 2.0 and 3.0, and the four of 3.1, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/documents-openapi.txt` | OpenAPI-Specification `examples/` and `tests/v3.1/` at `69d8b79`: 32 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-openapi` |
+| `tests/json-schema-ajv/metaschemas-asyncapi.txt` | asyncapi/spec-json-schemas `schemas/` at `e609fc2`: the schemas of 2.0.0 to 2.6.0 and of 3.0.0, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
+| `tests/json-schema-ajv/documents-asyncapi.txt` | asyncapi/spec `examples/` at `b21cf1d`, `1824379` and `d78dcea`: 45 documents, written as JSON and packed one per line by `tests/json-schema-ajv/pack.js` | Apache-2.0 | `tests/json-schema-ajv/LICENSE-asyncapi` |
 | `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
 | `tests/schema-corpus/documents/metadata-types/schema.json` | `datamodel-code-generator` 0.116.0, `tests/data/generation_platform/binding/metadata-types.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/metadata-types/LICENSE` |
@@ -1007,7 +1094,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
-| `playground/fonts/mono-subset.ttf` | JetBrains Mono Regular 2.304, `JetBrainsMono-Regular`: cut to 375 glyphs, with the hinting and layout features removed | OFL-1.1 | `playground/fonts/LICENSE-jetbrains-mono` |
+| `playground/fonts/mono-subset.ttf` | Cousine Regular 1.21, `Cousine-Regular`: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer | Apache-2.0 | `playground/fonts/LICENSE-cousine` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
@@ -1051,6 +1138,9 @@ against, so a modified copy is caught.
 `rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
 
+`rfcs/rfc8448.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8448.txt>, notices intact.
+
 `rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
 
@@ -1077,6 +1167,33 @@ against, so a modified copy is caught.
 
 `rfcs/rfc6570.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc6570.txt>, notices intact.
+
+`rfcs/rfc9557.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9557.txt>, notices intact.
+
+`rfcs/rfc1123.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc1123.txt>, notices intact.
+
+`rfcs/rfc2673.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2673.txt>, notices intact.
+
+`rfcs/rfc4291.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc4291.txt>, notices intact.
+
+`rfcs/rfc5321.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5321.txt>, notices intact.
+
+`rfcs/rfc5322.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc5322.txt>, notices intact.
+
+`rfcs/rfc2104.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc2104.txt>, notices intact.
+
+`rfcs/rfc8018.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc8018.txt>, notices intact.
+
+`rfcs/rfc7515.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7515.txt>, notices intact.
 
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
@@ -1110,6 +1227,16 @@ against, so a modified copy is caught.
 | 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
 | 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
 | 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
+| 9557 | Date and Time on the Internet: Timestamps with Additional Information | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 1123 | Requirements for Internet Hosts -- Application and Support | IETF | none printed; published in 1989, before the IETF Trust |
+| 2673 | Binary Labels in the Domain Name System | IETF | © The Internet Society (1999) |
+| 4291 | IP Version 6 Addressing Architecture | IETF | © The Internet Society (2006) |
+| 5321 | Simple Mail Transfer Protocol | IETF | © The IETF Trust (2008) |
+| 5322 | Internet Message Format | IETF | © The IETF Trust (2008) |
+| 2104 | HMAC: Keyed-Hashing for Message Authentication | IETF | none printed; published in 1997, before the IETF Trust |
+| 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
+| 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
+| 7515 | JSON Web Signature (JWS) | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1167,6 +1294,21 @@ possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
 before the IETF Trust's Legal Provisions and carry The Internet Society's
 notice, so their excerpts rely on §3.c.iii alone.
 
+Portions of the rfc9557-temporal contract, spec and test are likewise derived
+from IETF RFC 9557; please reproduce this note if possible.
+
+Portions of the json-format contracts, specs and tests of host names, addresses
+and email are likewise derived from IETF RFC 1123, 2673, 4291, 5321 and 5322;
+please reproduce this note if possible. All five were published before the IETF
+Trust's Legal Provisions, RFC 1123 with no copyright notice, so their excerpts
+rely on §3.c.iii alone.
+
+Portions of the TLS 1.3 key schedule contract, spec and test are likewise
+derived from IETF RFC 8448; please reproduce this note if possible.
+
+Portions of the unpadded base64url contract, spec and test are likewise
+derived from IETF RFC 7515; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1191,6 +1333,36 @@ RFC 4122 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.6570.xml` is the same: the `<reference>` element for
 RFC 6570 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.9557.xml` is the same: the `<reference>` element for
+RFC 9557 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.1123.xml` is the same: the `<reference>` element for
+RFC 1123 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2673.xml` is the same: the `<reference>` element for
+RFC 2673 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.4291.xml` is the same: the `<reference>` element for
+RFC 4291 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5321.xml` is the same: the `<reference>` element for
+RFC 5321 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.5322.xml` is the same: the `<reference>` element for
+RFC 5322 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.2104.xml` is the same: the `<reference>` element for
+RFC 2104 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8018.xml` is the same: the `<reference>` element for
+RFC 8018 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.8448.xml` is the same: the `<reference>` element for
+RFC 8448 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.7515.xml` is the same: the `<reference>` element for
+RFC 7515 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

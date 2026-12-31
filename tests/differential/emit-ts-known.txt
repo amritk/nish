@@ -14,9 +14,12 @@
 # the corpus no longer has. A build, emit or timeout failure is never listed.
 
 cases/arr_index_bitwise_rebound_compound refused  # refused: NL4012 under --emit-ts
-cases/async_cancel refused  # refused: NL4011 under --emit-ts
+cases/async_await_all_or_return refused  # refused: NL4018 under --emit-ts
+cases/async_await_all_results refused  # refused: NL4018 under --emit-ts
+cases/async_cancel refused  # refused: NL4018 under --emit-ts
+cases/async_race_all refused  # refused: NL4018 under --emit-ts
 cases/async_spawn order  # differ: stdout line 1 differs
-cases/async_wait_outcome refused  # refused: NL4011 under --emit-ts
+cases/async_wait_outcome refused  # refused: NL4018 under --emit-ts
 cases/caps_ffi ffi  # refused: NL4010 under --emit-ts
 cases/caps_ffi_handle ffi  # refused: NL4010 under --emit-ts
 cases/caps_net refused  # refused: NL4011 under --emit-ts
@@ -43,6 +46,10 @@ cases/ffi_string_loops ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_param ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_return ffi  # refused: NL4010 under --emit-ts
 cases/ffi_struct_param ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_aarch64 ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_apple ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_wasm ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_windows ffi  # refused: NL4010 under --emit-ts
 cases/io_write_bytes host  # differ: stdout line 4 differs [fromBytes]
 cases/map_fingerprint_miss ffi  # refused: NL4010 under --emit-ts
 cases/map_hash_collide ffi  # refused: NL4010 under --emit-ts

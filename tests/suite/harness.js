@@ -10,10 +10,12 @@ import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { seedForOracle, withoutSeed } from "../self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
-import { extraArgs as corpusArgs } from "../self/corpus.js"
+import { extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
+import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit, uncovered } from "./std-reads.js"
+import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
   exactFlagsAt,
@@ -42,10 +44,8 @@ export const SUITE = suiteSource(root)
  * flat `readdirSync` of it would find `compile.ts` alone.
  */
 export const srcModules = () =>
-  fs
-    .readdirSync(path.join(root, "src"), { recursive: true })
+  tsUnder(path.join(root, "src"))
     .map((f) => f.split(path.sep).join("/"))
-    .filter((f) => f.endsWith(".ts"))
     .sort()
 /**
  * The compiler under test: stage1, `src/` linked by the seed once per run,
@@ -270,6 +270,18 @@ export const linkNative = (exe, ll, options = {}) => {
   return spawnSync("clang", [...line.args, "-o", exe], { cwd: root })
 }
 
+/**
+ * Times each section and link program for the time budget (tests/suite-budget.js).
+ * Null until the end of this file, which itself asks `picks` for keys: no
+ * section has started then.
+ */
+let watch = null
+
+/** Which files of `std/` each section reads (tests/suite/std-reads.js), or null where nothing can tell. */
+let stdReads = null
+/** Ends the watched time of the section before: what follows is no section's work. */
+export const leaveSection = () => stdReads?.leave()
+
 let failures = 0
 let passes = 0
 /**
@@ -307,7 +319,8 @@ export const skip = (reason) => {
  * `fuzz-smoke` makes (`DELEGATE_SANITIZERS`). And a link program's checks of
  * what the compiler wrote rather than of what the program did
  * (`DELEGATE_IR_CHECKS`), which are the same on every host: a mac runs the
- * program, and the Linux `test` job checks the compile.
+ * program, and the Linux `test` job checks the compile. And whole sections,
+ * which the `quick` job runs before any shard starts (`DELEGATE_QUICK`).
  *
  * One kind goes to another run rather than another job: a benchmark's timed
  * proof (`DELEGATE_BENCH_TIMING`). It is delegated only on a pull request,
@@ -321,21 +334,27 @@ export const delegate = (name, provedBy) => {
   console.log(`DELEGATED  ${name} -- proved by ${provedBy}`)
   delegated.push({ name, provedBy })
 }
+/** Print and count one failure. */
+const fail = (name, detail) => {
+  console.log(`FAIL  ${name}`)
+  failures++
+  if (detail) {
+    console.log(
+      String(detail)
+        .split("\n")
+        .map((l) => "      " + l)
+        .join("\n")
+    )
+  }
+}
 export const check = (name, ok, detail) => {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}`)
   if (ok) {
+    console.log(`PASS  ${name}`)
     passes++
   } else {
-    failures++
-    if (detail) {
-      console.log(
-        String(detail)
-          .split("\n")
-          .map((l) => "      " + l)
-          .join("\n")
-      )
-    }
+    fail(name, detail)
   }
+  watch?.line(Boolean(ok))
   return ok
 }
 export const has = (tool) => spawnSync("which", [tool]).status === 0
@@ -379,6 +398,83 @@ const hasWasiLibc = (dir) => {
       .filter((name) => name.startsWith("wasm32-wasi"))
       .map((name) => path.join(lib, name)),
   ].some((d) => fs.existsSync(path.join(d, "libc.a")))
+}
+
+/**
+ * Fail each section and link program that ran far past its row, in a run whose
+ * times are the ones the rows are of (tests/suite-budget.js). It comes after
+ * every other check, and says how near the nearest came when none is over.
+ * It is no section, so it calls `fail` and not `check`: no shard deals it, and
+ * no key names it.
+ */
+const checkBudget = () => {
+  if (
+    watch === null ||
+    !enforced({ env: process.env, platform: process.platform, arch: process.arch, filter: only })
+  ) {
+    return
+  }
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(root, "tests", name), "utf8"))
+  const run = { costs: read("shard-costs.json"), runner: read("runner-costs.json"), args: process.argv }
+  const { over, nearest } = overBudget(watch.end(), run)
+  for (const p of over) {
+    fail(`time budget: ${said(p)}`, twoFixes(p))
+  }
+  if (linkResultsAt >= 0) {
+    forget(
+      path.resolve(process.argv[linkResultsAt + 1]),
+      over.filter((p) => p.link).map((p) => p.key)
+    )
+  }
+  if (nearest !== undefined && over.length === 0) {
+    console.log(
+      `\nTime budget: every section and link program is inside its limit. The nearest: ${said(nearest)}.`
+    )
+  }
+}
+
+/**
+ * Fails for a section that read a file of `std/` no change to which would start
+ * it: its row in `tests/section-reads.json` neither names the file nor names a
+ * module that imports it. Like the time budget, it is no section.
+ */
+const checkStdReads = () => {
+  if (stdReads === null) {
+    if (process.platform !== "linux") {
+      console.log(
+        "\nNOTE  section reads: not checked here, only on Linux: elsewhere the system itself may read std/, and the rows of tests/section-reads.json are recorded on Linux"
+      )
+    }
+    return
+  }
+  const reads = stdReads.reads()
+  if (process.env.STD_READS_OUT !== undefined) {
+    const lines = Object.fromEntries([...reads].map(([key, files]) => [key, [...files].sort()]))
+    fs.writeFileSync(process.env.STD_READS_OUT, `${JSON.stringify(lines, null, 2)}\n`)
+  }
+  const { sections } = JSON.parse(fs.readFileSync(path.join(root, "tests", "section-reads.json"), "utf8"))
+  // The sections whose row is taken for empty, for the case that shows the check is wired up
+  // (tests/suite/suite-budget.js): it can only make a run stricter.
+  for (const key of (process.env.STD_READS_UNLISTED ?? "").split(",").filter((k) => k in sections)) {
+    sections[key] = {}
+  }
+  // Loaded here and not imported: scripts/ci-scope.mjs runs the whole suite for a file this one imports.
+  const { stdCover } = createRequire(import.meta.url)("../../scripts/ci-scope.mjs")
+  // Outside CI something else may read std/ meanwhile: an editor, or `git status`, which reads every
+  // file whose access time was just set. So the gap is only said there, and it is CI that fails on it.
+  const report =
+    process.env.GITHUB_ACTIONS === "true"
+      ? fail
+      : (name, detail) => console.log(`NOTE  ${name}\n      ${detail}`)
+  for (const { key, missing } of uncovered(reads, sections, stdCover(root))) {
+    report(
+      `section reads: ${key} read ${missing.join(", ")}, which its row in tests/section-reads.json does not cover`,
+      "A change to such a file would not start the section. Add it to the row: in BY_HAND of " +
+        "scripts/section-reads.mjs when the row says `traced: false`, and then, as for any other, " +
+        `\`node scripts/section-reads.mjs ${key}\`. CI fails on this. On your own machine an editor ` +
+        "or a git command may have read the files instead: run the section again without it."
+    )
+  }
 }
 
 /**
@@ -430,6 +526,8 @@ export const IS_MACHO = process.platform === "darwin"
  * says it in the output, where it is read.
  */
 export const summarise = () => {
+  checkBudget()
+  checkStdReads()
   const summary = [`${passes} passed`, `${failures} failed`]
   if (skipped.length > 0) {
     summary.push(`${skipped.length} skipped`)
@@ -445,9 +543,9 @@ export const summarise = () => {
   // the count this run built.
   if (replayedLinks.length > 0) {
     console.log(
-      `\nReplayed: ${replayedLinks.length} tests/link program(s) were not built again: an earlier run whose ` +
-        "compiler, harness, runtime, toolchain, program and sources were these passed every one of their checks " +
-        "(--link-results, tests/link-results.js). Their REPLAY lines name them."
+      `\nReplayed: ${replayedLinks.length} tests/link program(s) were not built again: an earlier run in which ` +
+        "the compiler's output for them, what they link and read, the harness and the toolchain were these " +
+        "passed every one of their checks (--link-results, tests/link-results.js). Their REPLAY lines name them."
     )
   }
 
@@ -526,12 +624,8 @@ export const diagnosticLine = (d) => `${d.file}:${d.line}:${d.column} ${d.code} 
  * read only the top level would pass over it without saying so.
  */
 export const stdModuleFiles = (dir = path.join(root, "std")) =>
-  fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
-    .map((entry) =>
-      ["std", ...path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep)].join("/")
-    )
+  tsUnder(dir)
+    .map((f) => ["std", ...f.split(path.sep)].join("/"))
     .sort()
 
 /** A dotted version as numbers, for ordering releases. */
@@ -612,14 +706,15 @@ const jobsAt = process.argv.indexOf("--jobs")
 // `--link-results <file>`: where the link programs' results are kept between
 // runs (tests/link-results.js). Read here because its value is not a filter.
 export const linkResultsAt = process.argv.indexOf("--link-results")
-{
-  const value = linkResultsAt >= 0 ? process.argv[linkResultsAt + 1] : ""
-  if (
-    value === undefined ||
-    value.startsWith("-") ||
-    process.argv.some((a) => a.startsWith("--link-results="))
-  ) {
-    console.error("tests/run.js: --link-results wants a file after it, as `--link-results <file>`")
+// `--link-keys <file>`: the keys the comparison with the base already computed.
+export const linkKeysAt = process.argv.indexOf("--link-keys")
+for (const [flag, at] of [
+  ["--link-results", linkResultsAt],
+  ["--link-keys", linkKeysAt],
+]) {
+  const value = at >= 0 ? process.argv[at + 1] : ""
+  if (value === undefined || value.startsWith("-") || process.argv.some((a) => a.startsWith(`${flag}=`))) {
+    console.error(`tests/run.js: ${flag} wants a file after it, as \`${flag} <file>\``)
     process.exit(2)
   }
 }
@@ -628,9 +723,14 @@ export const only = withoutSeed(
     .slice(2)
     .filter(
       (_, i) =>
-        ![shardAt, jobsAt, linkResultsAt, shareFlagAt(process.argv), ...exactFlagsAt(process.argv)].some(
-          (at) => at >= 0 && (i + 2 === at || i + 1 === at)
-        )
+        ![
+          shardAt,
+          jobsAt,
+          linkResultsAt,
+          linkKeysAt,
+          shareFlagAt(process.argv),
+          ...exactFlagsAt(process.argv),
+        ].some((at) => at >= 0 && (i + 2 === at || i + 1 === at))
     )
 ).find((arg) => !arg.startsWith("-"))
 const creditedCases = (names) => creditedList(names, casesDir, (name) => path.join(casesDir, `${name}.ts`))
@@ -660,9 +760,9 @@ export const linkTests = creditedList(
  * An exact run has no filter: `only` is undefined, so a section it picks makes
  * every check it has. Two sections check what the run itself did, and so check
  * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
- * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
- * limits the golden run alone (`goldenCases`); a section that walks
- * `tests/cases` still walks all of it.
+ * and the floor under what `panicOracle` read holds only where the run has every
+ * case. `--cases` limits the golden run alone (`goldenCases`); a section that
+ * walks `tests/cases` still walks all of it.
  */
 export const EXACT = (() => {
   const known = { sections: sectionKeys(root), links: linkTests, cases }
@@ -685,8 +785,39 @@ export const SHARE = (() => {
   }
   return share
 })()
-/** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
-export const picks = (key) => EXACT === null || EXACT.sections.has(key)
+/**
+ * The sections `--delegate-quick=<key>,<key>` leaves to the `quick` job of the
+ * same CI run, which `test` waits for (`QUICK` in scripts/ci-scope.mjs). No
+ * shard reaches one, and each shard says so in a DELEGATED line. One flag
+ * argument, so that its value is never read as a filter. It counts only in CI,
+ * as `--delegate-sanitizers` does: elsewhere no `quick` job has run them.
+ */
+const DELEGATE_QUICK = (() => {
+  const flag = "--delegate-quick"
+  const given = process.argv.filter((a) => a === flag || a.startsWith(`${flag}=`))
+  const keys = given.flatMap((a) => a.slice(flag.length + 1).split(","))
+  const known = new Set(sectionKeys(root))
+  const wrong = keys.filter((key) => !known.has(key))
+  if (wrong.length > 0) {
+    console.error(
+      `tests/run.js: ${flag} wants section keys, as \`${flag}=<key>,<key>\`, not ${wrong.map((key) => key || "nothing").join(", ")}`
+    )
+    process.exit(2)
+  }
+  return new Set(process.env.GITHUB_ACTIONS === "true" ? keys : [])
+})()
+/**
+ * Whether the run may reach the section `key`: not one left to `quick`, nor one
+ * an exact run leaves out. A section asks at its start, so a yes starts its time.
+ */
+export const picks = (key) => {
+  const yes = !DELEGATE_QUICK.has(key) && (EXACT === null || EXACT.sections.has(key))
+  if (yes) {
+    watch?.section(key)
+    stdReads?.enter(key)
+  }
+  return yes
+}
 
 // ---- The compiler under test -----------------------------------------------------
 //
@@ -794,6 +925,14 @@ export const caseEnv = (file) => {
   return env
 }
 
+/**
+ * Whether a run of the exact lists `exact` owes the checks on all of the
+ * corpus: it is no exact run (`null`), so its shards share the cases, or its
+ * `--cases` names every one of them.
+ */
+export const runsEveryCase = (exact) => exact === null || exact.cases.size === cases.length
+export const EVERY_CASE_RUNS = runsEveryCase(EXACT)
+
 export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
 /** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
 export const specimensOf = (linked) =>
@@ -895,27 +1034,32 @@ export const runNative = async (name, exe, argv, opts = {}, limit = NATIVE_RUN_L
   return { ...run, death }
 }
 
-/** Put one finished case's steps on the record, as the sequential loop would have. */
-export const reportCase = ({ steps }) => {
-  for (const step of steps) {
-    switch (step.kind) {
-      case "check":
-        check(step.label, step.ok, step.detail)
-        break
-      case "log":
-        console.log(step.text)
-        break
-      case "off-host":
-        skip(step.offHost)
-        break
-      case "specimen":
-        keepSpecimen(step.key, step.specimen)
-        break
-      default:
-        throw new Error(`section A: no step of kind ${step.kind}`)
+/**
+ * Put one finished case's steps on the record, as the sequential loop would have.
+ * `timed` runs the printing: a golden case, and a shared program's own steps,
+ * have no row, so by default no piece's time holds them.
+ */
+export const reportCase = ({ steps }, timed = watch.rest) =>
+  timed(() => {
+    for (const step of steps) {
+      switch (step.kind) {
+        case "check":
+          check(step.label, step.ok, step.detail)
+          break
+        case "log":
+          console.log(step.text)
+          break
+        case "off-host":
+          skip(step.offHost)
+          break
+        case "specimen":
+          keepSpecimen(step.key, step.specimen)
+          break
+        default:
+          throw new Error(`section A: no step of kind ${step.kind}`)
+      }
     }
-  }
-}
+  })
 // Section A's compile of each case the filter selected, `null` for one dealt
 // to another shard: what `caseReaders` below starts from. An exact run starts
 // each case its golden run leaves out at `null` too, so a section that reads
@@ -1193,8 +1337,9 @@ export const selects = (...words) => !only || words.some((word) => word.includes
  * whole run. `pinned` names the shard a group runs in in every `--shard`
  * run, whatever the deal, because steps of `.github/workflows/ci.yml` need the
  * group: the steps after the suite that read the simd group's lines or binaries ("The AVX2 path
- * ran" and the six after it), and the step that installs Wine for the
- * windows section, which is all `sqliteLink` holds. A `pinned` group holds
+ * ran" and the six after it), the step that installs Wine for the
+ * windows section, which is all `sqliteLink` holds, and the step that fetches
+ * the NDK for the `android` one. A `pinned` group holds
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
@@ -1273,8 +1418,11 @@ export const DEALT_SECTIONS = {
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   stdFsm: { name: "the std_fsm section", selected: selects("std_fsm") },
+  jsonViews: { name: "the json-views section", selected: selects("json-views") },
+  abiConformance: { name: "the abi-conformance section", selected: selects("abi-conformance") },
   securityCounts: { name: "the security-counts section", selected: selects("security-counts") },
   stdProperty: { name: "the std_property section", selected: selects("std_property") },
+  caseMapping: { name: "the case mapping section", selected: selects("case mapping") },
   recordJson: { name: "the record_json section", selected: selects("record_json") },
   sqliteObjects: { name: "the SQLite link section", selected: selects("sqlite-link") },
   crossLink: { name: "the cross_link section", selected: selects("cross_link") },
@@ -1282,6 +1430,9 @@ export const DEALT_SECTIONS = {
   // that ci.yml installs mingw-w64 and Wine, whose closure is too large for
   // every shard to download, in the one shard the windows section runs in.
   sqliteLink: { name: "the windows section", selected: selects("windows"), pinned: 3 },
+  // Pinned for the same reason: ci.yml fetches the Android NDK, 780 MB, in the
+  // one shard that links with it.
+  android: { name: "the android section", selected: selects("android"), pinned: 4 },
   fileServer: {
     name: "the file-server example's flat-memory check and the server examples' malformed-request check",
     selected: selects("file-server", "prefork-server"),
@@ -1374,11 +1525,12 @@ export const DEALT_SECTIONS = {
   },
   uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
-// An exact run deals the sections it names, and their own filters all pass.
-if (EXACT !== null) {
-  for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
-    section.selected = picks(key)
-  }
+// An exact run has no filter, so every section above is selected until here.
+for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
+  section.selected &&= picks(key)
+}
+for (const key of DELEGATE_QUICK) {
+  delegate(DEALT_SECTIONS[key]?.name ?? `the ${key} section`, "the quick job of this run")
 }
 
 /**
@@ -1451,8 +1603,18 @@ export const { linkShard, sectionShard } = (() => {
   }
   return { linkShard: (name) => shardOf.get(name), sectionShard: (key) => sections.get(key) }
 })()
-/** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
-export const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+/**
+ * Whether this shard runs the dealt section `key`: the filter selects it and the
+ * deal gave it here. A yes starts its time, as `picks` does.
+ */
+export const dealtHere = (key) => {
+  const yes = DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+  if (yes) {
+    watch?.section(key)
+    stdReads?.enter(key)
+  }
+  return yes
+}
 
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
@@ -1591,11 +1753,12 @@ const MODULE_JOBS = Math.max(1, Math.floor(defaultJobs() / LINK_JOBS))
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
 
-/** The steps of one record, with the `expect` that adds a check to them. */
-const openSteps = () => {
+/** The steps of one record, with the `expect` that adds a check to them and then calls `checked`. */
+const openSteps = (checked) => {
   const steps = []
   const expect = (label, ok, detail) => {
     steps.push({ kind: "check", label, ok, detail: ok ? undefined : detail })
+    checked?.()
   }
   return { steps, expect }
 }
@@ -1760,9 +1923,9 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
- * `{ steps, irDelegated }`. The programs run `LINK_JOBS` at a time and finish in
+ * `{ name, steps, irDelegated }`. The programs run `LINK_JOBS` at a time and finish in
  * any order, so nothing here reaches the output or the counters; the loop below
- * replays each record in `linkTests` order with `reportCase`, and counts
+ * replays each record in `linkTests` order with `reportLink`, and counts
  * `irDelegated` from the records.
  *
  * What two programs in flight could share, and why they do not:
@@ -1801,8 +1964,9 @@ const expectRuns = async (expect, { name, dir, exe, args }) => {
  *   never a wrong pass. Three full runs at two widths never saw it.
  */
 export const runLinkProgram = async (name) => {
-  const { steps, expect } = openSteps()
-  const record = { steps, irDelegated: false }
+  leaveSection()
+  const { steps, expect } = openSteps(watch.building(name))
+  const record = { name, steps, irDelegated: false }
   const dir = path.join(linkDir, name)
   const side = (f) => path.join(dir, f)
   const read = (f) => fs.readFileSync(side(f), "utf8")
@@ -1823,12 +1987,14 @@ export const runLinkProgram = async (name) => {
   const wasmRun =
     targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32") && !fs.existsSync(side("expected.err"))
   const linkArgs = wasmRun ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
-  // A refusal for x86_64-w64-windows-gnu is made by the compile, and a `--link`
-  // for that triple first asks for mingw-w64, which only the windows section's
-  // CI shard installs: such a case compiles to IR alone, so every shard and
-  // macOS reach the compile's refusal rather than the missing sysroot.
-  const windowsRefusal =
-    targetAt >= 0 && args[targetAt + 1] === "x86_64-w64-windows-gnu" && fs.existsSync(side("expected.err"))
+  // A refusal for Windows or Android is made by the compile, and a `--link` for
+  // either first asks for mingw-w64 or the NDK, which only one CI shard
+  // installs: such a case compiles to IR alone, so every shard and macOS reach
+  // the compile's refusal rather than the missing sysroot.
+  const crossRefusal =
+    targetAt >= 0 &&
+    /-(windows-gnu|linux-android)$/.test(args[targetAt + 1]) &&
+    fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
   // This program's own directory: no other program in flight names it.
@@ -1871,7 +2037,7 @@ export const runLinkProgram = async (name) => {
       side("main.ts"),
       "-o",
       outDir,
-      ...(windowsRefusal ? [] : ["--link", exe]),
+      ...(crossRefusal ? [] : ["--link", exe]),
       ...linkArgs,
       ...linkProfile(name, linkArgs),
       ...capsArgs,
@@ -2155,7 +2321,7 @@ export const buildSharedProgram = async (label, entry) => {
 export const runInSharedProgram = async (name, dir, exe) => {
   const { steps, expect } = openSteps()
   await expectRuns(expect, { name, dir, exe, args: [name] })
-  return { steps, irDelegated: DELEGATE_IR_CHECKS }
+  return { name, steps, irDelegated: DELEGATE_IR_CHECKS }
 }
 export let linkReported = 0
 export let irDelegated = 0
@@ -2166,7 +2332,7 @@ export const reportLink = (record) => {
     )
     replayedLinks.push(record.name)
   }
-  reportCase(record)
+  reportCase(record, (print) => watch.link(record.name, print))
   if (record.irDelegated) {
     irDelegated++
   }
@@ -2424,3 +2590,15 @@ export const runFixtureUnderNode = (entry, encoding) =>
     ],
     { cwd: root, encoding }
   )
+
+watch = stopwatch(() => performance.now() / 1000)
+// A run scripts/section-reads.mjs records gives a row, and is not held to the one it replaces.
+// Off Linux no access time is touched, and `checkStdReads` says so.
+if (isRecording() || process.platform !== "linux") {
+  stdReads = null
+} else if (keepsAccessTimes(buildDir)) {
+  steadyGit(root)
+  stdReads = perSection(readsUnder(root, "std"))
+} else if (process.env.GITHUB_ACTIONS === "true") {
+  fail("section reads: this machine keeps no access times, so no row of tests/section-reads.json was checked")
+}

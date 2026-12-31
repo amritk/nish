@@ -165,7 +165,10 @@ import {
   jsonConstraintChecks,
   SORT_LOCAL,
   SORT_SPECIFIER,
+  CASE_SPECIFIER,
+  isCaseMethod,
   stdModuleName,
+  stringMethodLocal,
 } from "./std-modules"
 import {
   AliasInfo,
@@ -307,6 +310,7 @@ export class Checker {
     this.importMath()
     this.importSort()
     this.importArrayMethods()
+    this.importCaseMethods()
     this.importFailure()
     this.importWaitOutcome()
     this.importTemporal()
@@ -697,6 +701,31 @@ export class Checker {
   }
 
   /**
+   * `s.toUpperCase()` and `s.toLowerCase()` are `std/case.ts`'s functions of
+   * those names: a module that calls either as a method is given an import of
+   * it under a dotted name no declaration can take, and `checkStringMethod`
+   * checks the call as one to that function. The scan is syntax, so a class's
+   * own `toUpperCase` loads the module too, and `Compilation.dropUnusedCase`
+   * takes it out again once the receivers have types.
+   */
+  importCaseMethods(): void {
+    const text = this.program.source.text
+    if (text.indexOf("toUpperCase") < 0 && text.indexOf("toLowerCase") < 0) {
+      return
+    }
+    const names = new StringSet()
+    scanMethodCalls(this.program.file, isCaseMethod, names)
+    let i = 0
+    while (i < names.size()) {
+      const name = names.at(i)
+      this.program.imports.push(
+        new ImportBinding(CASE_SPECIFIER, name, stringMethodLocal(name), this.program.file, this.program.file)
+      )
+      i = i + 1
+    }
+  }
+
+  /**
    * `xs.sort(cmp)` is `std/sort.ts`'s `sortWith`: a module that makes a
    * `.sort(...)` call is given an import of it from `nish/sort` under
    * `SORT_LOCAL`, a dotted name no declaration can take, and `checkArrayMethod`
@@ -732,7 +761,7 @@ export class Checker {
       return
     }
     const names = new StringSet()
-    scanArrayMethodCalls(this.program.file, names)
+    scanMethodCalls(this.program.file, isArrayTemplateMethod, names)
     for (let i: i32 = 0; i < names.size(); i++) {
       const name = names.at(i)
       for (let k: i32 = 0; k < arrayMethodTemplateCount(name); k++) {
@@ -4820,7 +4849,7 @@ const hasSortCall = (node: Node): boolean => {
   return false
 }
 
-/** Whether `text` holds the name of any `nish/array` method, the cheap test before `scanArrayMethodCalls`. */
+/** Whether `text` holds the name of any `nish/array` method, the cheap test before `scanMethodCalls`. */
 const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("map") >= 0 ||
   text.indexOf("filter") >= 0 ||
@@ -4831,16 +4860,19 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("reduce") >= 0 ||
   text.indexOf("slice") >= 0
 
-/** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */
-const scanArrayMethodCalls = (node: Node, names: StringSet): void => {
+/** Whether `nish/array` has a template for a method of this name. */
+const isArrayTemplateMethod = (name: string): boolean => arrayMethodTemplateCount(name) > 0
+
+/** The names of the method calls under `node` that `wanted` accepts (`importArrayMethods`, `importCaseMethods`). */
+const scanMethodCalls = (node: Node, wanted: (name: string) => boolean, names: StringSet): void => {
   if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
     const name = node.children[0].text
-    if (arrayMethodTemplateCount(name) > 0) {
+    if (wanted(name)) {
       names.add(name)
     }
   }
   for (const child of node.children) {
-    scanArrayMethodCalls(child, names)
+    scanMethodCalls(child, wanted, names)
   }
 }
 

@@ -9,6 +9,7 @@ Every flag `nish --help` lists, in the order and the groups it lists them. [The 
 ```text
 nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
 nish run [flags] <file.ts> [args ...]  build, cache and run it
+nish run nish/<module> [args ...]      run a standard library program
 nish run --watch <file.ts> [args ...]  rebuild and rerun it on each edit
 nish upgrade [<version>] [--check]     install a newer release
 nish proto <file.proto> -o <out.ts>    write message classes from .proto
@@ -151,6 +152,18 @@ a C header for the exports
 <scalar-field name="--emit-hpp" type="&lt;file.hpp&gt;">
 
 a C++ header over that one
+
+</scalar-field>
+
+<scalar-field name="--emit-rust" type="&lt;file.rs&gt;">
+
+safe Rust bindings over that one
+
+</scalar-field>
+
+<scalar-field name="--emit-cargo" type="&lt;file.rs&gt;">
+
+a build.rs module that builds and links them
 
 </scalar-field>
 

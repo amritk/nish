@@ -24,12 +24,24 @@
  * asked for it gets the base path, because running it would fault. The
  * instruction gate sets `NISH_SIMD=base` (bench/run.mjs) so that a count does
  * not depend on the host it was measured on.
+ *
+ * A freestanding wasm32 build has no libc to read `NISH_SIMD` with, so there
+ * each search calls its base path directly, as runtime-bytes.c's do, and the
+ * rounding is runtime-wasm.c's. scripts/build.sh compiles this file for such a
+ * link once with NISH_SIMD_ONLY_ANY and once with NISH_SIMD_ONLY_SCAN and hands
+ * wasm-ld each object as an archive member, so a module links the search it
+ * calls and no other: `--profile wasm` exports every function it links.
  */
 #include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
 
 #include "nish.h"
+
+#if defined(__wasm__) && !defined(__wasi__)
+#define NISH_SIMD_FREESTANDING 1
+#else
+#include <stdlib.h>
+#include <string.h>
+#endif
 
 #if defined(__x86_64__) || defined(__i386__)
 #if defined(__SSE2__)
@@ -172,6 +184,13 @@ static int nish_cpu_has_avx2(void) {
 }
 #endif
 
+#if defined(NISH_SIMD_FREESTANDING)
+#if !defined(NISH_SIMD_ONLY_SCAN)
+int64_t nish_str_index_of_any(const nish_str *s, const nish_str *set, int64_t from) {
+  return nish_any_base(s, set, from);
+}
+#endif
+#else
 /* Which path `NISH_SIMD` and this machine pick, for every kernel here. AVX2 is
    asked of the CPU only when the answer could matter, so a pinned `scalar` or
    `base` never reads the CPU's feature bits at all. */
@@ -220,6 +239,7 @@ static int64_t nish_any_resolve(const nish_str *s, const nish_str *set, int64_t 
 int64_t nish_str_index_of_any(const nish_str *s, const nish_str *set, int64_t from) {
   return __atomic_load_n(&nish_any, __ATOMIC_RELAXED)(s, set, from);
 }
+#endif
 
 /* `nish_regex_scan`, the search `nish/regex` starts its matches with: the
    first `i` at or after `from` where each of the `depth` bytes from `i` is in
@@ -407,6 +427,14 @@ static int64_t nish_scan_base(const nish_str *s, const nish_array *masks, int64_
 #define nish_scan_base nish_scan_scalar
 #endif
 
+#if defined(NISH_SIMD_FREESTANDING)
+#if !defined(NISH_SIMD_ONLY_ANY)
+int64_t nish_regex_scan(const nish_str *s, const nish_array *masks, int64_t depth, int64_t off, int64_t width,
+                        int64_t from) {
+  return nish_scan_base(s, masks, depth, off, width, from);
+}
+#endif
+#else
 static nish_scan_path nish_scan_choose(void) {
   int path = nish_simd_choose();
   if (path == NISH_PATH_SCALAR) return nish_scan_scalar;
@@ -486,3 +514,4 @@ void nish_round_init(double (*floor_fn)(double), double (*ceil_fn)(double), doub
 NISH_ROUNDING(nish_floor, floor, 0, 9)
 NISH_ROUNDING(nish_ceil, ceil, 1, 10)
 NISH_ROUNDING(nish_trunc, trunc, 2, 11)
+#endif /* NISH_SIMD_FREESTANDING */

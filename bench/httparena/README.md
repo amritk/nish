@@ -116,12 +116,10 @@ No worker is pinned to a CPU, and nothing steers connections by CPU. A pinned
 worker whose CPU another process is using waits for it while other CPUs sit
 idle. Steered, a connection went to the worker numbered like the CPU it arrived
 on, and a load generator busy on few CPUs left the other workers idle.
-A cleartext slot gets its arrays when it takes its first connection, so one
-never used has none. The h2c-only process on 8082 keeps 16,384 slots.
-That holds for the `std/` in this repository. `nish.dockerfile` installs Nish
-0.74.0, whose HTTP server still builds every slot and request at listen, so
-HttpArena's image holds that memory until `NISH_VERSION` names a release with
-slots made on first use.
+A cleartext slot gets its arrays when it takes its first connection, and a
+request its buffers when it is first used, so one never used has none. That
+holds in the Nish 0.77.0 `nish.dockerfile` installs. The h2c-only process on
+8082 keeps 16,384 slots.
 
 h2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
 preface buffer on its first sniff and its HTTP/2 stream table only once those
@@ -289,13 +287,13 @@ would cut it; this stage does not make them.
 
 ## Validation
 
-`scripts/validate.sh nish` exited 0 on 2026-12-21, with 103 passed, 0 failed
+`scripts/validate.sh nish` exited 0 on 2026-12-28, with 103 passed, 0 failed
 and none skipped, at HttpArena commit
 `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`. `H2LOAD_H3_IMAGE=h2load-h3:local`
 was set, the tag `placement/setup.sh` builds: without it the script skips the
 two HTTP/3 checks. The entry was the one this
-directory holds as of the pull request that added `placement/`, installing the
-Nish 0.74.0 its dockerfile names. Its subscribed profiles were the 21
+directory holds as of the pull request that moved it to 0.77.0, installing the
+Nish 0.77.0 its dockerfile names. Its subscribed profiles were the 21
 `meta.json` lists: `baseline`, `limited-conn`, `async`, `latency-1m`,
 `latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
 `baseline-h3`, `static-h2`, `static-h3`, `async-db`, `connections-1m`,
@@ -405,9 +403,11 @@ else on the machine meanwhile. A profile whose band is too wide to rank by is
 measured a second time with `--results <the same directory>/again`, and both
 are kept.
 
-The committed samples are of `7b65ee0f`, and
-[docs/wp109-httparena-first.md](../../docs/wp109-httparena-first.md) says what
-they show. `run.mjs` leaves a finished profile as it is, so to repeat one of
+The committed samples of a local build, in `results/local/`, are of `7b65ee0f`,
+and [docs/wp109-httparena-first.md](../../docs/wp109-httparena-first.md) says
+what they show. The release's are in `results/plain` and `results/tls`, and its
+second measurements in `results/again`, which
+`report.mjs --results bench/httparena/placement/results/again` prints. `run.mjs` leaves a finished profile as it is, so to repeat one of
 them, build that commit in a worktree and save the rows somewhere else:
 
 ```sh

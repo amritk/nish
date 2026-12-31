@@ -1460,8 +1460,8 @@ whose symbol carries the package, may have any of these names
 linear memory as `memory` (the second one, where a `wasm-host` module has
 two), and `scripts/build.sh --profile wasm` links with `--export-all`
 (or `--export-dynamic`, for a module that seeds a hash key;
-`--profile wasm-host` with an export list of the module's exported
-functions and `memory`), so in that module an exported
+`--profile wasm-host` with an export list of the root package's
+exported functions and `memory`), so in that module an exported
 function of that name, or any function under `--no-strict-exports`, is a
 second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
 `wasi` command module exports only `memory` and `_start`, so the function
@@ -1808,7 +1808,18 @@ in `load` `` (`tests/link/package_wasm_hostless`,
 calls one in a function the program never reaches is not refused: a
 wasm32 program may import `nish/cli` for `Style` (`npm test` "wasm
 hostless"). `--target wasm32-wasi` and `--profile wasi` have the calls,
-and refuse none of them.
+and refuse none of them. Such a call in a dependency or the standard
+library is emitted as a trap, so that the module links though
+`--profile wasm` exports every function of the files it is given.
+
+**An import of what a page has nothing under is refused** (NL2959): a
+freestanding wasm32 build links no POSIX shared memory and no SQLite, and
+no `Mutex` or `Channel`, whose wait a page's main thread may not make. So
+an import of `nish/sync/shm`, `nish/sync/ring` or `nish/sqlite`, or of
+either name from `nish/threads`, is an error at the import, `--threads` or
+not: `` `nish/sqlite` reaches SQLite's C library (which `--profile wasi`
+links), and a freestanding wasm32 build links none ``
+(`tests/link/wasm_modules_refused`, `tests/link/wasm_waits_refused`).
 
 An imported constant contributes no `declare` and no relocation: it is
 folded into every use site in the importing module exactly as it is in the
@@ -3092,6 +3103,16 @@ class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
 signature reaches keeps its function-typed field
 (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
 `fnref_sidecar_wasm32`), since no host is handed one to store into.
+Every export of the root package is host-visible, not only the entry's, so
+an export two of its modules share is refused too. Where only such an
+export lets a host reach the reference, the message goes on to name it and
+its file
+(`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+`tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
+does not when the entry's own signature reaches it
+(`fnref_host_export_hint_entry`), where neither would help, or under
+`--no-strict-exports` (`fnref_host_export_hint_no_strict`), where a function
+with no `export` is public too.
 `--emit-header` follows the same rule
 (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
 its header lists every class's layout, and spells the field as the
@@ -3282,19 +3303,21 @@ declaration's initializer, a `return` or the right side of a plain `=`.
 Inside another expression — an argument, a condition, an operand, a
 compound assignment — it would hold a value across the wait, and is NL2642
 (`reject_async_await_nested`, `_condition`, `_compound`); a `for`
-initializer is not a declaration statement, for `awaitAll` too
+initializer is not a declaration statement, for `awaitAll` and `raceAll` too
 (`reject_async_await_all_for`). Bind the answer to a `const` first.
 
 **A call to an `async` function is awaited where it is made**, or handed to
-`spawn` or `awaitAll`. Anything else would make a promise a value:
+`spawn`, `awaitAll` or `raceAll`. Anything else would make a promise a value:
 `` `load` is `async`: a call to it is awaited where it is made `` (NL2645,
 `reject_async_unawaited_call`, `reject_async_unawaited_argument`).
-`.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`), and `for await` is
+`.then` is NL2650 (`reject_async_then`), `Promise.all` NL2649 (`reject_async_promise_all`;
+`Promise.race` names `raceAll` too, `reject_async_promise_race`), though either one
+under an `await` is NL2643, which names neither join, and `for await` is
 `` `for await` is not supported here `` (NL2133,
 `reject_for_await_template`, `tests/wordings/nl2133_for_await`).
 
-**`nish:async` exports `spawn` and `awaitAll`**, reached only through the
-import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
+**`nish:async` exports `spawn`, `awaitAll` and `raceAll`**, reached only
+through the import. `spawn(f(x))` starts `f` as a task of its own and does not wait for
 it; it takes a direct call to an `async` function (NL2644), and since
 nothing reads its answer, `f` answers `void` or a `Result` it reports
 itself (NL2646, `reject_async_spawn_answer`). `awaitAll(f(x), g(y))` waits
@@ -3306,6 +3329,61 @@ plain name per call, each with the reason: an object pattern (the answers
 are read by position), a hole (it would drop an answer; name it `_b`), or
 a default, rest or nested slot (`reject_async_await_all_object`,
 `reject_async_await_all_hole`, `reject_async_await_all_default`).
+
+**An `awaitAll` whose every call answers a `Result` cancels the others on the
+first `Err`** (`async_await_all_results`, `tests/link/async_lane_cancel`).
+The error types may differ. The join still waits for every call and binds
+every answer. An `Ok` cancels nothing, and neither does a join where any call
+answers something other than a `Result`.
+
+**`raceAll(f(x), g(y))` cancels the others when the first call ends**, and
+says which it was: `const [i, a, b] = await raceAll(f(x), g(y))` binds the
+position of the call that ended first, an `i32` counted from 0, and then
+every answer in order (`async_race_all`, `tests/link/async_race_all`). It
+takes two to eight direct calls, whose answers may differ in type. Ending is
+what wins, whatever the answer, so a call that ends with `Err` wins too.
+
+**A `raceAll` still waits for every call**, so the answer of a call that lost
+is what it returned once told. Two calls that end in the same turn of the
+task go to the lower position. A call that ends without waiting ends
+before a later one starts, so it wins unless an earlier one has already ended;
+the later one still runs, cancelled.
+
+**Any other shape of `raceAll` is NL2963**: one not destructured, one call,
+nine, a count of names that is not one more than the calls, a hole, or an
+object pattern (`reject_async_race_all_bare`, `_one`, `_nine`, `_names`,
+`_names_over`, `_hole`, `_object`).
+
+**A race against `sleep` is a timeout.** `sleep` is a wait and not a call to
+an `async` function, so it is raced from inside one:
+`async function expires(ms: i32): Promise<boolean> { return await sleep(ms) }`
+(`tests/link/async_race_all`).
+
+**A call a join cancels is told, not stopped**: a
+`sleep`, `readable` or `writable` it has pending answers `false` and a
+bounded wait `WaitOutcome.Cancelled`, its later waits answer the same at
+once, `cancelled()` is true in it and in every call it awaits, and it runs on
+to its own `return`. A call that had ended keeps its answer, and so does a
+wait that had already fired. A call that ends with `Err` before a later one
+starts cancels that one too, as any end does in a `raceAll`; it then runs with
+`cancelled()` true from its first statement.
+
+**The cancel stays inside the join.** It reaches the calls of the join
+and what they await: not the caller, not a call joined elsewhere, and not a
+task a call `spawn`ed, even one that returns before the `await` it holds. A
+spawned function with no `await` in it is a plain call and not a task, so it
+reads its spawner's cancel (all three
+`tests/link/async_lane_spawn`). A deadline a cancelled call set with
+`cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
+
+**`orReturn()` is refused in the arguments of every call of an `awaitAll` or
+a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
+`reject_async_await_all_or_return_plain`,
+`reject_async_race_all_or_return`): it would return with the earlier calls
+started and nothing left to wait for them. Bind the value on a line
+before the join. In the first call's arguments nothing has started, and
+inside an arrow it returns from the arrow, so both are kept
+(`async_await_all_or_return`).
 
 **An `async` arrow is passed only where it is awaited.** The parameter's
 function type answers `Promise<T>`, and the callee awaits each call to it.
@@ -3459,8 +3537,8 @@ arrow at one call site is not hidden by an admitted one at another.
 runs and freed when it finishes, so what a task allocates is given back
 when it ends, not when `main` does (`tests/link/async_region_per_task`).
 
-**Each `awaitAll` call has a region of its own**, made before it first
-runs and entered whenever it runs. When the call finishes, what it allocated joins the
+**Each call of an `awaitAll` or a `raceAll` has a region of its own**, made
+before it first runs and entered whenever it runs. When the call finishes, what it allocated joins the
 caller's memory, so an answer that points into it (a `string`, an array, a
 class) stays readable, and is given back when the caller's would be. So two
 calls that each hold memory across an `await` never free or overwrite each
@@ -3650,25 +3728,29 @@ same under both.
 
 **Under `--emit-ts`.** An `async` function, `Promise<T>`, `await`, an `async`
 `main`, `spawn(f(x))` and `const [a, b] = await awaitAll(f(), g())` are
-written as the TypeScript they already are, so the output runs on Node's own
-async/await and resumes in Node's order, the left column above
-(`tests/emit-ts/async/`). `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
-is `Promise.all` over its two to eight calls, and `spawn` starts its task
-without awaiting it and keeps it. The launcher of a program that declares an
-`async` function awaits `main`, then `settleTasks()`, which waits for every
-task `spawn` started, those tasks' own included, before it exits, as the
-native driver drains its queue. `await sleep(ms)` is a `setTimeout` that
-answers `true`, or `false` at once for a negative `ms`
-(`tests/emit-ts/async/sleep`); `readable` and `writable` have no Node
-counterpart a task can await, so a program that calls either is
-`--emit-ts cannot write readable or writable from nish:async` (NL4017,
+written as the TypeScript they already are, but for the `awaitAll` of
+`Result`s below, so the output runs on Node's own async/await and resumes in
+Node's order, the left column above (`tests/emit-ts/async/`). `nish:async` is
+`nish/runtime/async.mjs`: `awaitAll` is `Promise.all` over its two to eight
+calls, and `spawn` starts its task without awaiting it and keeps it. The
+launcher of a program that declares an `async` function awaits `main`, then
+`settleTasks()`, which waits for every task `spawn` started, those tasks' own
+included, before it exits, as the native driver drains its queue. `await
+sleep(ms)` is a `setTimeout` that answers `true`, or `false` at once for a
+negative `ms` (`tests/emit-ts/async/sleep`); `readable` and `writable` have no
+Node counterpart a task can await, so a program that calls either is `--emit-ts
+cannot write readable or writable from nish:async` (NL4017,
 `tests/emit-ts/async/refused-readable`), and so is one that calls
 `readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
-`cancelAfter`, or imports `WaitOutcome`, since a Node promise is not a task
-the executor can cancel (NL4018, `tests/emit-ts/async/refused-cancel`,
-`tests/emit-ts/async/refused-outcome`). A program whose spawned tasks print in an
-interleaving prints the same lines in another order (`async_spawn`, the
-`order` row of `tests/differential/emit-ts-known.txt`).
+`cancelAfter`, imports `WaitOutcome`, joins calls that all answer a `Result`
+with `awaitAll`, or calls `raceAll`, since a Node promise is not a task the
+executor can cancel
+(NL4018, `tests/emit-ts/async/refused-cancel`,
+`tests/emit-ts/async/refused-outcome`, `tests/emit-ts/async/refused-await-all`,
+`tests/emit-ts/async/refused-race-all`).
+A program whose spawned tasks print in an interleaving prints the same lines in
+another order (`async_spawn`, the `order` row of
+`tests/differential/emit-ts-known.txt`).
 
 ## Data parallelism: `nish/threads`
 
@@ -5738,7 +5820,12 @@ ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
 of the test: a root-package file that happens to sit at `std/text.ts` is an
 ordinary module, and its walker is called as written. The kernel picks a
 scalar, a 16-byte (SSE2 or NEON) or a 32-byte (AVX2) path on its first call,
-and `NISH_SIMD=scalar|base|avx2` pins it.
+and `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32
+build, which has no environment to read: there a link calls the scalar path,
+or the 128-bit one under `--cpu simd128`. `scripts/build.sh` links the kernel
+into a module that calls it and into no other, under `--profile wasm` and
+`--profile wasm-host` both, and does the same for `nish/regex`'s
+`nish_regex_scan` (`npm test` "wasm-symbols").
 
 **It is variable-time.** How long the search takes says where the first
 match is, so it is never for secret data: `std/crypto` does not call it on
@@ -6043,14 +6130,14 @@ passed to, the field or variable it is assigned to, or the field of an
 enclosing literal; otherwise
 `Object literal needs a contextual class or interface type`
 (`tests/cases/reject_cls_literal_no_context`, `cls_interface_literal`,
-`cls_nested`). That context reaches a *nested* object literal and a `null`,
-and stops there: a numeric literal written for a field keeps the mode's
-default type (see "Numeric literals"), and `[]` has no element type at all
-in this position — `{ xs: [] }` is `Empty array literal needs a type
-annotation` and wants a named array instead
-(`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
+`cls_nested`). That context reaches every property value: a nested object
+literal, a `null`, a numeric literal, which takes the field's type (see
+"Numeric literals"), and an array literal, so `{ xs: [] }` fills an `i32[]`
+field (`tests/cases/object_field_literal`). `[]` for a field that is not an
+array is `Empty array literal needs a type annotation`
+(`reject_struct_field_empty_array`). A value of the wrong type
 is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-(`reject_struct_field_f64`).
+(`reject_struct_field_type`).
 
 An **optional class field with a default**, `unit?: string = "day"`,
 may be left out of an object literal, which then stores the default; a
@@ -6479,12 +6566,13 @@ declare i32 @widen_i8(i8 signext)
 declare signext i16 @halve_i16(i16 signext)
 ```
 
-A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
-a narrow result undefined, and a C caller there those of a narrow argument. So
-on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
-**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+A callee clang built for AArch64 Linux, ARM64 Android or 64-bit Windows leaves
+the high bits of a narrow result undefined, and a C caller there those of a
+narrow argument. So on `aarch64-unknown-linux-gnu`, `aarch64-linux-android` and
+`x86_64-w64-windows-gnu` a narrow or `boolean` **result**, and a narrow or `boolean` **parameter of a Nish function C calls
 back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
-widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_android`,
+`ffi_narrow_windows`):
 
 ```llvm
 declare i8 @ext8(i32)
@@ -7199,6 +7287,14 @@ member:
 `--emit-hpp` writes would not compile: rename it `` (NL4023,
 `tests/wordings/nl4023_handle_member`, `_library_name`, `_namespace`).
 
+**`--emit-rust` gives it a Rust type,** whose `Drop` calls `File_free` and
+which has the exported methods, less those that could leave its pointer in an
+object that outlives it. It borrows the library's one `Nish` value, so
+it cannot outlive it, and it can be neither cloned nor sent to another thread
+(`tests/rust/handles`, `tests/rust/refused`). A handle opened from another
+one the host passed borrows that one too. A name that is a Rust keyword or
+one the file uses itself takes a `_` at its end (`tests/rust/names`).
+
 **A JavaScript host is given none,** because it runs no close. In a build
 that writes `--emit-dts`, `--emit-napi` or `--emit-napi-async`, and in a wasm
 module, the entry exports no handle class and no function whose parameters or
@@ -7504,10 +7600,12 @@ array: holding it, passing it, reading its `.length` or walking it with
 and a spread of its object is `` which a spread cannot copy `` (NL2815,
 `ffi_array_field_spread`).
 
-**It opens no other C shape.** A union field and a bitfield stay refused:
+**It opens no other C shape.** A union of two scalars stays refused,
 `` Union types other than `T | null` are forbidden `` (NL1053,
-`ffi_array_field_union`) and `` has type `integer<0, 7>`, which has no C
-layout `` (NL2752, `ffi_array_field_bitfield`).
+`ffi_array_field_union`), and a C union and a bitfield are written as
+[C struct layouts](#c-struct-layouts) says. A ranged integer is not a
+bitfield: `` a C bitfield is written with its integer type and its width
+in bits, as in `CBits<u32, 3>` `` (NL2983, `ffi_array_field_bitfield`).
 
 Under `-g` a debugger sees C's array type, with the element count
 (`tests/ffi-struct.js`).
@@ -7515,12 +7613,14 @@ Under `-g` a debugger sees C's array type, with the element count
 **A field is plain and has no initializer, and a class with fields has
 nothing else**: no `readonly`, `static` or optional field (NL2747), no initializer,
 because `new` zero-fills (NL2748), no constructor, method, accessor or other
-member such as an index signature (NL2751, `reject_ffi_struct_index_signature`), no type parameter (NL2741, `reject_generic_declare_class`), no `extends` or `implements` (NL2750),
+member such as an index signature (NL2751, `reject_ffi_struct_index_signature`), no type parameter (NL2741, `reject_generic_declare_class`), no `extends`, and no `implements` but the markers of
+[C struct layouts](#c-struct-layouts) (NL2750),
 and no `export` (NL2746; an opaque one may be exported, see
 [A binding exported from one module](#a-binding-exported-from-one-module)) —
 each pinned by a `reject_ffi_struct_*` case.
 
-**It crosses an export of a native build.** An exported function, a
+**It crosses an export of a native build**, unless its layout is
+[stated](#c-struct-layouts) (NL2976). An exported function, a
 method of an exported class or a field of one may name it, or a type that
 holds it, and `--emit-header` writes the struct's definition with a static
 assertion on its size and on the offset of every field, so a host compiled
@@ -7557,7 +7657,8 @@ through `Result`, `T | null`, an array, a generic instance or a class of this
 program: `` `Wrap` holds a `declare class Point` and cannot be a parameter of
 an exported function `` (`reject_ffi_struct_export_result`, `_generic`,
 `_holder`, `_holder_nullable`). The declaration itself stays in its module
-(NL2746, below), and so does an exported `declare function` that takes one.
+(NL2746, below), and so does an exported `declare function` that takes or
+returns one.
 
 **It is the target's struct.** `--target wasm32` and `--profile wasi` lay it
 out for wasm32, so a page lends one to the C it links
@@ -7598,11 +7699,12 @@ passing it to a function this program defines — is
 
 **It is not a return type or an array element.** An
 [opaque](#an-opaque-declare-class-a-c-pointer-type) one is a return type of
-a `declare function`, and still not an array element. C returning a struct by
-value, or a pointer into memory it owns, leaves the copy with no owner on
-this side: `` a C struct is only lent to C by pointer: take a `Point`
-parameter for C to fill `` (NL2742, `reject_ffi_struct_return`); a struct
-C owns is copied out with `readStruct` (below) from the `CPtr` C returns. An array of
+a `declare function`, and still not an array element. A C function that
+returns the struct itself returns [`ByValue<Point>`](#structs-by-value); a
+bare `Point` would read as a pointer into memory C owns: `` write
+`ByValue<Point>` for a C function that returns the struct itself `` (NL2742,
+`reject_ffi_struct_return`). A struct C owns is copied out with `readStruct`
+(below) from the `CPtr` C returns. An array of
 them would be a C array the program lays out element by element, and is
 `` cannot be an array element `` (NL2740, `reject_ffi_struct_array`,
 `reject_ffi_struct_array_literal`, `reject_ffi_struct_array_new`), however
@@ -7617,6 +7719,237 @@ not a value: `` which a spread cannot copy `` (NL2754,
 
 **`--emit-ts` refuses a module that declares one**, with the same message as
 for a `declare function` (NL4010): it is C's layout, and JavaScript has none.
+
+### C struct layouts
+
+**A `declare class` states the layouts C reaches with attributes, bitfields
+and unions through five global types.** `implements` takes the ones about the
+whole struct, and a field's type takes the ones about that field:
+
+| Written | C | Meaning |
+| --- | --- | --- |
+| `implements CPacked` | `__attribute__((packed))` | every field at the next byte, and alignment 1 |
+| `implements CAligned<N>` | `__attribute__((aligned(N)))` | alignment raised to `N`, a power of two up to 4096, and the size rounded up to it |
+| `implements CSized<N>` | a struct larger than the fields listed | the size is `N` bytes |
+| `f: CBits<T, N>` | `T f : N;` | a bitfield of `N` bits, packed as the target's C compiler packs it |
+| `f: CBits<T, N, At>` | the same | a bitfield whose first bit is bit `At` of the struct |
+| `f: CAt<T, Offset>` | a union member, or any field | a `T` at byte `Offset` |
+
+```ts
+declare class Header implements CPacked {
+  tag: u8
+  length: u32
+}
+
+declare class Flags {
+  ready: CBits<u32, 1>
+  mode: CBits<u32, 3>
+}
+
+const describe = (h: Header, f: Flags): u32 => {
+  f.mode = f.mode + 1
+  return f.ready === 1 ? h.length : f.mode
+}
+```
+
+`nish c-import` writes them from a header, with clang's numbers. All five are
+types only: a field is a plain `T` to `tsc` and to the program, and an access
+is a load or a store, except that a bitfield's masks and shifts too
+(`tests/cases/ffi_c_layout`, `tests/cases/ffi_c_layout_windows`).
+
+- **A bitfield keeps its low `N` bits.** A read is sign-extended for a signed
+  `T`, and a write leaves the neighbouring bits alone. As an expression,
+  `f.mode = v` is `v`, not the bits that were kept, where C gives the bits.
+  `T` is an integer type from `i8` to `u64` (NL2971), and `N` is at most its
+  width (NL2966, `tests/link/ffi_c_layout_form`).
+- **The bitfield rule is the target's.** Linux, macOS and wasm32 follow the
+  Itanium C++ ABI, and Windows follows Microsoft's: there a bitfield never
+  shares a unit with one whose type has another size. `CPacked` is the attribute on each
+  of them; `#pragma pack` places Microsoft's bitfields differently, so state
+  `At` for a header that uses it.
+- **A stated offset holds for one target.** `CAt`, `CSized` and the third
+  argument of `CBits` are numbers of the header as one target reads it. A
+  struct with a pointer or a `long` before the field has others elsewhere, so
+  import the header once per target, as for `long`.
+- **Fields may overlap only without a pointer.** The members of a plain C
+  union each stand at the same `CAt` offset, and a read takes the bytes that
+  are there as its own type. A pointer read out of an integer's bytes would be
+  one the program made up: `` only the pointer-free members of a C union may
+  overlap, since nothing in the struct says which one was written last ``
+  (NL2972).
+- **The size must fit.** `CSized` is a multiple of the alignment and holds
+  every field (NL2973), is written once (NL2985), and a class that lists no
+  field takes no marker (NL2974). `CPacked` takes no number (NL2984): a field
+  that `#pragma pack` places elsewhere has its offset in `CAt`.
+- **A Windows build checks the layout again.** Microsoft's bitfield rule can
+  need more bytes than `CSized` states, or reach a pointer that has its own
+  offset, in a class that holds on every other target. A build for Windows
+  refuses that class, in the module that declares it
+  (`tests/link/ffi_c_layout_windows_size`).
+- **An under-aligned nested struct is not passed to C.** C reads a `struct
+  pair` at an address its alignment divides, and one inside a packed struct may
+  not be at such an address: `` sits at an address that is only a multiple of
+  1 `` (NL2975, `tests/link/ffi_c_layout_misaligned`). Its fields read and
+  write as any do.
+- **By value, a marked struct goes where clang puts it.** `ByValue<T>` takes
+  one, and `node tests/run.js abi-conformance` compares the size, the
+  offset of every field and the call of each shape with clang on every target
+  of the table under [Structs by value](#structs-by-value).
+- **By value, the class has to say every member C has.** Which register C
+  passes a struct in depends on its members, and a class written by hand can
+  give the right offsets and leave one out: for `union val { float f; int *p; }`,
+  a class with `f` alone passes a float register where C reads a general one,
+  and nothing refuses it.
+- **A class that cannot say every member stays behind a pointer.** List every
+  member that is not padding, and do not pass by value a struct with one the
+  class cannot say: a pointer in a union, one whose own attribute aligns it, an
+  unnamed bitfield in a union of `float`s, or, in an anonymous struct or union,
+  padding in a struct that is all `float`s or all `double`s, or an alignment
+  that changes how the struct is passed.
+  `nish c-import` leaves out each function that takes such a struct by value.
+- **It does not cross an export.** The C header `--emit-header` writes
+  describes a struct by its fields alone, so an exported function may not name
+  a marked class, one with a C union, or one that holds either: `` export a function that takes the
+  values it needs `` (NL2976, `tests/link/ffi_c_layout_export`). The refusal
+  does not wait for the flag.
+- **Refused anywhere else.** The first three are written only after
+  `implements` on a `declare class` (NL2965), and the other two only as the
+  whole type of a field of one (NL2964, `tests/link/ffi_c_layout_place`). A
+  module that declares or imports a type of one of these names means its own
+  (`tests/link/ffi_c_layout_shadow`).
+
+**A C union with a tag beside it is a field whose type is a [discriminated
+union](types.md#discriminated-unions).** Each variant is an interface of two fields,
+the tag's value and then the union's member, and the class holds the tag under
+the same name:
+
+```ts
+enum Tag { KEY = 3, TXT = 700 }
+
+declare class KeyInfo {
+  code: i32
+  at: CPtr | null
+}
+interface EvKey { readonly type: Tag.KEY; key: KeyInfo }
+interface EvTxt { readonly type: Tag.TXT; t: i64 }
+
+declare class Event {
+  type: i32 // struct event { int type; union { struct key_info key; int64_t t; } data; };
+  data: EvKey | EvTxt
+}
+
+const code = (e: Event): i32 => {
+  const data = e.data
+  return data.type === Tag.KEY ? data.key.code : 0
+}
+```
+
+- **A member has one width.** `number` is as wide as `--number-mode` says, so a
+  variant's member is an `i32` or an `f64`, as a field of the class is
+  (NL2755, `tests/link/ffi_c_union_form`).
+- **A read copies the member the tag names** into a new object of this
+  program, so what C writes there later is not seen through it, and a pointer
+  inside is only ever read out of the member that holds it
+  (`tests/cases/ffi_c_union`). A loop that reads only numbers through a local
+  frees each pass's copy; otherwise the copy lives as long as the function's
+  other objects.
+- **A tag no variant has is a panic**, never a guess: `ffi-tag` in
+  [the list of panic sites](semantics-decisions/panic-sites.md)
+  (`tests/cases/panics_ffi_union_tag`). So a module that reads one needs
+  `--allow-panics`, as `readStruct` does.
+- **A write copies the member in and sets the tag.** The value is one of the
+  whole union's type, so it goes through a parameter or a function's result:
+  `const put = (e: Event, d: EvKey | EvTxt): void => { e.data = d }`. Bytes of
+  the union past the member stay as they were.
+- **The tag is not written alone** where a member holds a pointer, since the
+  next read would take a pointer out of another member's bytes: `` assign the
+  whole union, which sets the tag `` (NL2980, `tests/link/ffi_c_union_use`).
+  Where every member is plain data it may be. A spread does not copy a union
+  either (NL2981).
+- **The member is a `declare class`, an integer or a float** (NL2977,
+  `tests/link/ffi_c_union_form`). A member that is a pointer or an array goes
+  in a `declare class` of one field, which has the same bytes.
+- **The tag is a plain integer field of the same class**, of at most 32 bits
+  and wide enough for every variant's value (NL2978). Two unions do not share
+  one (NL2979), and it does not lie inside the union (NL2982).
+
+### Structs by value
+
+**`ByValue<T>` passes the `declare class` `T` itself, not a pointer to it.**
+It is written as the whole type of a parameter or of the result of a
+`declare function` that C defines, and it is how a C signature that has
+`struct point p`, not `struct point *p`, is declared:
+
+```ts
+declare class Point {
+  x: f64
+  y: f64
+}
+
+declare function mirrored(p: ByValue<Point>): ByValue<Point>
+
+export const flip = (p: Point): f64 => mirrored(p).x
+```
+
+**It is a copy, both ways.** What C writes to its parameter is not seen by
+the caller, and a result is a new object of this program, allocated as
+`new Point()` is, that lives on after the call. No pointer, alias or
+lifetime crosses, so `ByValue` is a global type beside `CPtr` and
+`CountedBy`, not a member of `nish:unsafe`. `ByValue<T>` is `T` to `tsc` and
+to the program: the argument is a `Point`, and so is the value the call
+gives (`tests/cases/ffi_by_value`).
+
+**A name of the module wins.** A class, an interface, an alias or an enum
+named `ByValue` that the module declares or imports keeps its own meaning
+there, with type arguments or without (`tests/link/by_value_shadow`). A module that imports any name
+`ByValue`, a value's included, has no global of that name.
+
+**The struct goes where clang puts it for the target**, because LLVM does
+not lower a struct argument by the C rules on its own:
+
+| Target | A small struct | A larger one | Result |
+| --- | --- | --- | --- |
+| x86-64 Linux, macOS | up to 16 bytes: each eight bytes in one integer register, or in one SSE register when they hold only floats | `byval`, on the stack | the same registers, or `sret` above 16 bytes |
+| aarch64 Linux, Apple arm64 | one to four floats of one width: that many vector registers; else up to 16 bytes in one or two integer registers | a pointer to a copy the caller makes | the same registers, or `sret` above 16 bytes |
+| x86-64 Windows | 1, 2, 4 or 8 bytes: one integer register | a pointer to a copy the caller makes | an integer register, or `sret` |
+| wasm32 | one scalar in all: that scalar | `byval` | that scalar, or `sret` |
+
+On x86-64 Linux and macOS a struct that needs more registers than the
+arguments before it left goes to the stack whole, and a later scalar still
+takes a register that is free.
+
+**The target is that of the C the build calls.** With no `--target` it is
+this machine, and the IR names no triple, so IR meant for another machine
+needs `--target`. An `--emit-dts` compile calls a page's wasm32 C, unless the
+same IR is linked natively: with `--link`, or with a native sidecar
+(`--emit-header`, `--emit-napi`, `--emit-napi-async`) and no `--emit-link`.
+It then calls this machine's.
+
+**A wrong register is silent corruption, not a failed build**, so the
+lowering is held to clang. `node tests/run.js abi-conformance` compares the
+`declare` and every call of each shape, and of argument lists that run out of
+registers, with `clang -S -emit-llvm` on every one of those targets, and on
+the host runs `echo_<shape>` and `sum_<shape>` compiled by clang.
+
+**The cost.** Each crossing copies the struct through the caller's frame,
+and a result is one allocation more. The call cannot panic, and it is never a
+`tail` call, since the callee may read the caller's frame.
+
+**Refused anywhere else.** On a function written in Nish or one of a host
+module, on a field, in an alias, or inside another type: `` `ByValue` copies
+a struct into or out of a C call, so it is written only as the whole type of
+a parameter or of the result of a `declare function` that C defines ``
+(NL2960, `tests/link/by_value_place`).
+
+**Refused of anything but one C struct.** A scalar, a class of this program,
+a nullable struct or an [opaque](#an-opaque-declare-class-a-c-pointer-type)
+`declare class`, whose fields C keeps: `` `ByValue` takes one `declare
+class` with fields and no `null`, and its parameter is required `` (NL2961,
+`tests/link/by_value_form`).
+
+**A bare `T` result stays refused** (NL2742, `reject_ffi_struct_return`),
+and the message names `ByValue<T>`: `T` as a parameter is a pointer, so `T`
+as a result would read as the pointer C returned.
 
 ### An opaque `declare class`: a C pointer type
 
@@ -7879,10 +8212,11 @@ binding reaches nothing.
 `` `declare class Point` cannot be exported: it has fields, and a C struct
 layout is built and read only in the module that declares it `` (NL2746,
 `tests/link/export_declare_layout`). An exported `declare function` that
-takes one, `| null` or not, is refused in every build, where an exported
+takes one, `| null` or not, or returns one `ByValue`, is refused in every
+build, where an exported
 function of this program is refused only for a JavaScript or WebAssembly
 host (NL2756, `tests/link/export_declare_layout_param`,
-`export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+`export_declare_layout_nullable`, `export_declare_by_value_result`). Behind an array or in a `Result` arm it
 is refused before that, because no `declare function` takes either
 (`export_declare_layout_array`, `export_declare_layout_result`). Only an
 opaque class, which every module holds as the same C pointer, crosses.
@@ -8086,18 +8420,109 @@ counter's load, a compare and a branch, then a tail call to the function.
 The entry touches no arena: the function runs in the arena of the call
 that passed it.
 
+### A variadic C function
+
+**A `declare function` whose C prototype ends in `...` ends in
+`...args: CVarArg[]`, and a call of it is emitted as a variadic call.** That
+is not a matter of spelling: Apple's arm64 ABI passes variable arguments on
+the stack, Windows x64 passes a `double` in an integer register as well, and
+wasm32 passes them all by one pointer, so a call of a fixed arity links and
+reads garbage there.
+
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32
+
+export const report = (name: string, done: i32, share: f64): void => {
+  printf("%s: %d files, %.1f%%\n", name, done, share)
+}
+```
+
+**The call names C's type.** The declaration is
+`declare i32 @printf(i8* …, ...)`, and every call writes
+`call i32 (i8*, ...) @printf(…)`, one with no variable argument included
+(`ffi_variadic`, and one case per ABI: `ffi_variadic_aarch64`, `_apple`,
+`_windows`, `_wasm`).
+
+**What a variable argument is.** An `i32`, `i64`, `u32`, `u64`, `f64`,
+`string` or `CPtr` crosses as it is, and a `boolean`, `i8`, `u8`, `i16` or
+`u16` widens to an `i32`, as C's default argument promotions do. A `string`
+is lent NUL-terminated, checked for an inner NUL as a fixed one is. An
+`f32` is refused, so that the conversion C would make is written, `toF64(x)`
+(NL2992); anything else, a nullable pointer included, is refused by its type
+(NL2991, `tests/link/ffi_variadic_type`).
+
+**A literal argument.** An integer literal is an `i32` in both number modes,
+unless its conversion reads another type: under `%ld`, `%zu` or `%td` one
+that fits the target's width takes it, so `printf("%zu", 6)` compiles for
+every target. A literal `null` is refused: NL2024 where the conversion reads
+a `string` or a `CPtr`, and NL2145 where nothing gives it a type.
+
+**At least one fixed parameter comes first** (NL2989), no fixed parameter has
+a default, and a call gives each of them. `CVarArg` is the element type of
+that rest parameter and nothing else (NL2987, `tests/link/ffi_variadic_place`):
+no alias, field, variable or parameter of a Nish function has it, and a type
+of the program named `CVarArg` is that type. A rest parameter of another
+type on a `declare function` stays
+`Rest parameters are not supported here` (`reject_ffi_variadic`,
+`reject_ffi_buffer_rest`), and a variadic function is not passed for a
+function parameter (NL2999).
+
+**A fixed arity is refused where the function is known to be variadic**
+(NL2986): a variadic function of the C library, `printf`, `open`, `fcntl`
+and the rest of the list in `src/capabilities/c-symbols.ts`, declared with
+any other count of parameters before the `...` (`tests/link/ffi_variadic_fixed`),
+and any function another module of the program declares variadic
+(`tests/link/ffi_variadic_twin`), which is how a binding `nish c-import`
+writes teaches the rest of the program. A variadic function of another
+library, declared by hand in one place with a fixed arity, is not known to
+be one, and is still the declaration's contract. `syscall` is refused by
+name whichever way it is declared (`reject_ffi_syscall`).
+
+**A `printf` format is read at compile time.** Where C's header says
+`__attribute__((format(printf, m, n)))` the `m`th parameter is declared
+`CFormat<"printf">` instead of `string`, which `c-import` writes; the C
+library's own `printf` and `scanf` families need no mark. The mark is on one
+parameter of a variadic `declare function` (NL2988, NL2990). The format is
+then a string literal, or a template with no `${}` (NL2997), and each argument
+is what its conversion reads (NL2994):
+
+| Conversion | Argument |
+| --- | --- |
+| `%d` `%i` `%c`, `%hd` `%hhd` | `i32`, or a type that widens to one |
+| `%u` `%x` `%X` `%o`, with `h` or `hh` | `u32`, `u16`, `u8` or `boolean` |
+| the same with `ll` or `j` | `i64` for `%d` and `%i`, `u64` for the others |
+| the same with `l`, `z` or `t` | the target's `long`, `size_t` or `ptrdiff_t`: `i64`/`u64`, or `i32`/`u32` on wasm32 and for `l` on Windows (NL2998) |
+| `%f` `%e` `%g` `%a` and capitals | `f64` |
+| `%s` | `string`: read a `CPtr` with `readCString` |
+| `%p` | `CPtr` |
+| `*` for a width or a precision | `i32` |
+
+- **Refused by name** (NL2995, `tests/link/ffi_variadic_format_conversion`):
+  `%n`, which writes through its argument, `%ls`, `%lc`, a `long double`'s
+  `L`, a numbered `%1$d`, and any conversion the compiler does not know. The
+  number of arguments is the number the format reads (NL2996).
+- **Not checked at all:** the C library's wide functions, `wprintf`, `wscanf`
+  and their siblings.
+- **`CFormat<"scanf">` takes a `CPtr` and nothing else** (NL2993,
+  `tests/link/ffi_variadic_scanf`), because C writes through each argument. The
+  format may be computed, so neither the number of arguments nor the size of
+  what each pointer names is checked: both are the program's to get right.
+- **A variadic function with no format is held to the list above and no
+  more.** `fcntl(fd, F_GETLK, "text")` compiles, and what C does with each
+  argument is the call's own contract
+  ([the security record](../../security/c-import.md)). No argument is C's `NULL`, so
+  `execl`, `execlp` and `execle`, whose arguments end with one, cannot be
+  called correctly, and a call of one is not refused.
+
 ### What a declaration cannot say
 
-Each of these is refused, and each refusal is pinned by a case:
+Each of these but the first is refused, and each refusal is pinned by a case:
 
-- **A variadic C function, spelled variadically.** A rest parameter is
-  `Rest parameters are not supported here` before its type is read, `...bytes:
-  u8[]` included (`reject_ffi_variadic`, `reject_ffi_buffer_rest`). A variadic function declared with a
-  fixed arity, `printf(fmt: string, x: i32)`, is accepted and is the
-  declaration's contract: the compiler cannot tell `open` is variadic from its
-  name.
+- **A `va_list`.** No type names one, so there is no value to pass `vprintf`;
+  call its [variadic](#a-variadic-c-function) sibling. A declaration that
+  writes a `CPtr` in its place compiles, and the call is wrong.
 - **`syscall`, by name**: `` `declare function syscall` is refused ``
-  (`reject_ffi_syscall`). It is variadic and bypasses libc; declare the libc
+  (`reject_ffi_syscall`). It bypasses libc; declare the libc
   function that wraps the system call.
 - **A callback as a `CPtr`.** An arrow passed where a declaration takes a
   `CPtr` is refused (`reject_ffi_callback`), and a

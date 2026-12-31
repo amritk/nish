@@ -220,7 +220,11 @@ export class EntryServer {
       return false
     }
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
+      this.answer(r)
     }
     return true
   }
@@ -498,6 +502,12 @@ export const entryMain = (
   }
   const server = new EntryServer(listener, slots, worker)
   server.h.watch(signalFd(), SIGNAL_ID)
+  // A listener or a watch the server refused leaves its reason here.
+  const refused: string = server.h.whyRefused()
+  if (refused.length > 0) {
+    console.log(`server refused: ${refused}`)
+    return 1
+  }
   listening(worker, netLocalPort(listener))
   while (server.turn()) {
     // Each turn serves one poll's worth of events; the loop ends on SIGTERM.

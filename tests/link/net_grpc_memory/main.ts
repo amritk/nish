@@ -127,7 +127,10 @@ class MemoryRig {
   step(): void {
     this.h.wait(this.held.length > 0 ? 1 : 5)
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       if (r.route >= SUM && r.route <= QUIET) {
         this.pump(r)
       } else {

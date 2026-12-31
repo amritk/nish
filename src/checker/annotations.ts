@@ -29,6 +29,7 @@ import {
   StructInfo,
 } from "./program"
 import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
+import { isLayoutMarker, layoutMarkerPlaceMessage } from "./c-layout"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { deferInstantiation, instantiateWritten } from "./generics"
@@ -247,14 +248,18 @@ export const deferForeignLayout = (ctx: CheckContext, type: i32, position: strin
  * modules, where the layout does not. Holding is transitive -- an element, a
  * `Result` arm, a field of a record named there -- because each of those is a
  * type the generators would have to describe.
+ *
+ * A marked layout (WP99 S6) is refused in every build too: the C header writes
+ * a plain struct, whose fields the host's compiler would lay out elsewhere.
  */
 export const checkExportedLayouts = (ctx: CheckContext): void => {
   for (const use of ctx.exportedLayoutUses) {
     ctx.errored = false
     const direct = layoutClass(ctx.program, ctx.table, ctx.table.stripNull(use.type))
-    const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet())
+    const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet(), false)
     if (layout !== null) {
       settleExportedLayout(ctx, use, layout, direct !== null)
+      refuseMarkedExport(ctx, use)
     }
   }
   ctx.exportedLayoutUses = []
@@ -287,27 +292,40 @@ const settleExportedLayout = (
   ctx.program.exportedLayouts.push(new ExportedLayout(use.type, use.node, message))
 }
 
+/** Refuses an export `use` that is, or holds, a layout stated with markers, unless `use` is refused already. */
+const refuseMarkedExport = (ctx: CheckContext, use: ExportedLayoutUse): void => {
+  const marked = heldLayout(ctx.program, ctx.table, use.type, new StringSet(), true)
+  if (marked !== null) {
+    ctx.error(
+      use.node,
+      `\`declare class ${marked.name}\` cannot be ${use.position}: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with \`CPacked\`, \`CAligned\`, \`CSized\`, \`CAt\` or \`CBits\`, so export a function that takes the values it needs`
+    )
+  }
+}
+
 /**
  * The `declare class` `t` holds, or `null`: `t` itself, the type under a
  * `| null`, an element, a `Result` arm, or a field of a record `t` names,
- * through any depth of records (`seen` stops a cycle).
+ * through any depth of records (`seen` stops a cycle). `marked` asks only for
+ * one whose layout is stated with markers.
  */
 const heldLayout = (
   program: CheckedProgram,
   table: TypeTable,
   t: i32,
-  seen: StringSet
+  seen: StringSet,
+  marked: boolean
 ): StructInfo | null => {
   if (t < 0) {
     return null
   }
   const kind = table.kindOf(t)
   if (kind === K_NULLABLE || kind === K_ARRAY) {
-    return heldLayout(program, table, table.refOf(t), seen)
+    return heldLayout(program, table, table.refOf(t), seen, marked)
   }
   if (kind === K_RESULT) {
-    const ok = heldLayout(program, table, table.okOf(t), seen)
-    return ok ?? heldLayout(program, table, table.errOf(t), seen)
+    const ok = heldLayout(program, table, table.okOf(t), seen, marked)
+    return ok ?? heldLayout(program, table, table.errOf(t), seen, marked)
   }
   if (kind !== K_STRUCT) {
     return null
@@ -316,12 +334,12 @@ const heldLayout = (
   if (info === null || seen.has(info.symbol)) {
     return null
   }
-  if (info.layout) {
+  if (marked ? info.byteBody : info.layout) {
     return info
   }
   seen.add(info.symbol)
   for (const field of info.fields) {
-    const held = heldLayout(program, table, field.type, seen)
+    const held = heldLayout(program, table, field.type, seen, marked)
     if (held !== null) {
       return held
     }
@@ -501,6 +519,66 @@ export const promiseArgument = (annotation: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
+/** The global type a C struct passed or returned by value is written with (WP99 S5). */
+const BY_VALUE: string = "ByValue"
+
+/** `ByValue<T>` anywhere but the whole type of a C function's parameter or result. */
+const BY_VALUE_PLACE_MESSAGE: string =
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
+
+/** `ByValue` with other than one C struct. */
+const BY_VALUE_FORM_MESSAGE: string =
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
+
+/** The element type of a C function's `...`, and the marker of the format string it follows (WP99 S7). */
+export const C_VAR_ARG: string = "CVarArg"
+export const C_FORMAT: string = "CFormat"
+
+const isVariadicMarker = (name: string): boolean => name === C_VAR_ARG || name === C_FORMAT
+
+/** `CVarArg` or `CFormat` anywhere but the signature of a variadic C function. */
+export const variadicMarkerPlaceMessage = (name: string): string =>
+  name === C_VAR_ARG
+    ? "`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`"
+    : "`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`"
+
+/**
+ * Whether this module declares or imports a type `name` of its own, which
+ * takes the place of the global one. `typeNames` holds every imported name.
+ */
+export const declaresType = (ctx: CheckContext, name: string): boolean =>
+  ctx.program.typeNames.has(name) ||
+  ctx.program.enumNamed(name) !== null ||
+  ctx.program.alias(name) !== null ||
+  ctx.program.structTemplate(name) !== null
+
+/** The type argument list of `annotation` when it is the global `ByValue<…>`, or `null`. */
+export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
+  if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
+    return null
+  }
+  const args = annotation.children[0]
+  return args.kind !== NodeKind.List || declaresType(ctx, BY_VALUE) ? null : args
+}
+
+/**
+ * The C struct `args`, the arguments of a `ByValue<…>`, names, or `T_ERROR`
+ * with the refusal reported at `annotation`.
+ */
+export const resolveByValue = (args: Node, annotation: Node, ctx: CheckContext): i32 => {
+  if (args.children.length !== 1) {
+    return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+  }
+  const type = resolveType(args.children[0], ctx)
+  // An opaque class is a `declare class` too, but C keeps its fields, so there
+  // is nothing to copy.
+  const struct = layoutClass(ctx.program, ctx.table, type) !== null && !ctx.table.isOpaque(type)
+  if (type === T_ERROR || struct) {
+    return type
+  }
+  return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+}
+
 /** A named type, with or without type arguments. */
 const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   const name = node.text
@@ -618,6 +696,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === "Promise") {
       return ctx.errorType(node, PROMISE_HERE_MESSAGE)
     }
+    if (name === BY_VALUE && !declaresType(ctx, BY_VALUE)) {
+      return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+    }
+    if (isVariadicMarker(name) && !declaresType(ctx, name)) {
+      return ctx.errorType(node, variadicMarkerPlaceMessage(name))
+    }
+    if (isLayoutMarker(name) && !declaresType(ctx, name)) {
+      return ctx.errorType(node, layoutMarkerPlaceMessage(name))
+    }
     return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
   }
 
@@ -717,6 +804,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Promise") {
     return ctx.errorType(node, PROMISE_HERE_MESSAGE)
+  }
+  if (name === BY_VALUE) {
+    return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+  }
+  if (isVariadicMarker(name)) {
+    return ctx.errorType(node, variadicMarkerPlaceMessage(name))
+  }
+  if (isLayoutMarker(name)) {
+    return ctx.errorType(node, layoutMarkerPlaceMessage(name))
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)

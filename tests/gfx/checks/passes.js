@@ -928,7 +928,7 @@ export const chromiumRead = ({ shown, root }, dir, pageFile = null) => {
  * adapter answers, which a failed check or a skip reports. It checks the
  * page drew 5 frames or more with no device error.
  */
-const browserRun = (helpers, file, name) => {
+export const browserRun = (helpers, file, name) => {
   const { has, check, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
     skip(`gfx: clang or wasm-ld not on PATH, so tests/gfx/${file} is not built for the browser`)

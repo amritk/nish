@@ -267,10 +267,25 @@ uint64_t nish_region_lane(void *at);
  * slot and generation, and `main`'s is 0. `nish_async_cancel` flags a task and
  * ends the waits it is parked on as cancelled, as is every later wait
  * it makes; it answers 1 when it flagged a live task other than `main`.
- * `nish_async_cancelled` answers 1 inside a flagged task, and
+ * `nish_async_cancelled` answers 1 inside a flagged task or lane, and
  * `nish_async_cancel_after` arms a timer that cancels the task in `ms`.
  * `nish_async_wait_fd_within` is `nish_async_wait_fd` that times out when
- * `ms` pass first. */
+ * `ms` pass first.
+ *
+ * A `nish_lane` is one call of an `awaitAll` of `Result`s, 16 bytes the caller
+ * keeps in its frame, zeroed before the join's first call starts.
+ * `nish_async_lane_enter` and `nish_async_lane_leave` go around each stretch the
+ * call runs, and `nish_async_lane_cancel` ends the running task's waits made in
+ * that lane or in one inside it, as `nish_async_cancel` ends a task's; every
+ * later wait there, and `nish_async_cancelled`, answers cancelled too. */
+#define NISH_LANE_CANCELLED ((uint64_t)1)
+typedef struct nish_lane {
+  struct nish_lane *parent; /* the lane the join itself runs in, or null */
+  uint64_t flags;           /* NISH_LANE_CANCELLED */
+} nish_lane;
+void nish_async_lane_enter(nish_lane *lane);
+void nish_async_lane_leave(nish_lane *lane);
+void nish_async_lane_cancel(nish_lane *lane);
 void *nish_async_spawn(int32_t kind, uint64_t bytes);
 void *nish_async_enter(void *node);
 void nish_async_leave(void *node, void *prev);

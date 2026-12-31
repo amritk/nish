@@ -29,6 +29,8 @@ open ([Findings](#findings)).
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, hands the program the events of its input ring, and gives the loop a picture of the tree |
 | `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
+| `std/ui/scroll.ts`, `std/ui/virtual-list.ts` | `nish/ui/scroll` and `nish/ui/virtual-list` (WP92 S12): how far a view is scrolled by the wheel, a finger or a key of that ring, and which items of a list have a row |
+| `std/ui/tokens.ts`, `std/ui/import-tokens.ts`, `std/ui/theme.ts` | `nish/ui/tokens`, `nish/ui/import-tokens` and `nish/ui/theme` (WP92 S11): reads a design token file into the theme of a tree while a program runs, or into the source of a module that makes it |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
@@ -1372,6 +1374,70 @@ that blocks holds the frame. The checks are in the five programs
 
 An image control copies the program's own bytes and reads none past their end: a
 pixel that is missing is clear. It decodes no file format.
+
+## nish/ui/scroll and nish/ui/virtual-list (WP92 S12)
+
+These two answer the wheel, the fingers and the keys that the section above routes, and
+call no host function. A record can hold any distance, NaN included, and the program
+can write any number to a view's signals and to a list's count. What those numbers
+decide is an offset, which row nodes there are, and how much memory a list
+keeps, so each is held to a range before it is used. The checks are in
+`tests/cases/ui_scroll_view`, `tests/cases/ui_scroll_touch`,
+`tests/cases/ui_scroll_list` and `tests/cases/ui_scroll_measured`.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| An offset is between 0 and the end of the child, NaN is 0, and a signal written out of range is put right by the next frame in which the view has room | `Axis.near`, `settle` (`std/ui/scroll.ts`) | "one that is no number becomes the start" and "one past the end becomes the end" (`ui_scroll_view`) |
+| A wheel of NaN moves nothing, and a finger at NaN leaves the view in range | `Axis.canGo`, `Axis.near` | "a wheel that is no number does nothing" (`ui_scroll_view`) and "one that is nowhere leaves the view in range" (`ui_scroll_touch`) |
+| A finger is taken to go at most 8 pixels a millisecond | `capped` (`std/ui/events.ts`) | "a finger is never faster than a finger" (`ui_scroll_touch`) |
+| A finger that lifts at NaN leaves no glide | `Axis.canGo` (`std/ui/scroll.ts`) | "and one that lifts nowhere leaves no glide" (`ui_scroll_touch`) |
+| A glide lasts a time that its first speed decides, and the loop sleeps again after it | `glide` (`std/ui/scroll.ts`) | "0.5 pixels a millisecond: 333 ms, 58 pixels" (`ui_scroll_touch`) |
+| A tap clicks, and a finger that scrolls does not click what it landed on | `Input.pull` (`std/ui/events.ts`) | "and then it does not click" (`ui_scroll_touch`) |
+| On a native window, a finger that lands, moves and lifts within one frame does not click where it lifted. On a page it still does: only its last place is known there | `UiApp.touches` (`std/ui/app.ts`) | "a flick within a frame clicks nothing" (`ui_scroll_touch`) |
+| What a view cuts off is not found under the pointer | `Input.hit` | "and not where the view cuts it off" (`ui_scroll_view`) |
+| A list has at most 4,096 rows, whatever the size of the view, the height of a row or the count | `VirtualList.need` (`std/ui/virtual-list.ts`) | "no view has more than 4096 rows" (`ui_scroll_list`) |
+| A measured row counts as at least 1 high. Otherwise items with no height would let the list go through all of them in one frame | `VirtualList.measure` | "rows with no height count as 1 high" (`ui_scroll_measured`) |
+| A count below 0 gives no row an item | `VirtualList.place` | "fewer than none are none" (`ui_scroll_list`) |
+| A count above what a list can number is held to it: 1,073,741,824 items of one height, 16,777,216 measured ones | `VirtualList.items` | "and end where the rows still have a number" (`ui_scroll_list`), "the most items there can be" (`ui_scroll_measured`) |
+| A row that is given another item loses its press, its pointer, the focus and the glide of a view in it, so neither a click nor a key meant for one item reaches another | `Input.drop` | "a press whose row went to another item is no click" and "and the view has it once the row has another item" (`ui_scroll_list`), "until the row has another item" (`ui_scroll_touch`) |
+| Scrolling keeps no memory: from one end of a million items to the other, and in a measured list once the heights there are known | `VirtualList.point`, `Heights.put` | "which took nothing from the arena" (`ui_scroll_list`) and "a step takes nothing from the arena" (`ui_scroll_measured`) |
+
+A measured list keeps 8 bytes for each item up to the furthest one that was in view,
+rounded up to a power of two, so a jump to the end of 16,777,216 items takes
+128 MB. A program that takes the count from outside should hold it lower itself. What
+`buildRow` and its bindings do with `row.index` is the program's own, and an index
+into its data needs the test for -1 and for the length there.
+
+## nish/ui/tokens and nish/ui/import-tokens (WP92 S11)
+
+These two read a W3C design token file, which is JSON a design tool wrote and a
+program may have fetched. Nothing in the file is trusted. The parser is
+[`nish/json-value`](json.md), with a size limit of its own. `themeFromTokens`
+answers a `Theme` or a `TokenError`. `nish/ui/import-tokens` writes the same
+theme as Nish source, so there the file must not be able to write code. Neither
+opens a file or an address that the token file names. What a file can still do
+is choose how the program looks, to the point of text in the colour of its
+background: a program that takes themes from strangers has to check that itself.
+The checks are in `tests/cases/ui_tokens_refused` unless the row says otherwise.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A file is at most 4 MiB | `readTokens` (`std/ui/tokens.ts`) | "a file past 4 MiB" |
+| Groups nest at most 64 deep, which bounds the recursion of `collect` | `JsonDocument.constructor` (`std/json-value.ts`) | "seventy groups deep" |
+| A path is at most 256 bytes, so many deep groups with long names cannot multiply | `TokenReader.collect` | "a long path" |
+| A reference that comes back to itself is refused, whether it is a name in braces, a JSON Pointer or a pointer into a part of a value | `TokenReader.settle` | "a cycle of two", "a cycle of pointers" and "a cycle through a part" |
+| One value goes through at most 64 references, which bounds the recursion of `settle` | `TokenReader.settle` | "seventy references" |
+| The references of one file do at most 64 Mi units of work together, so a small file cannot name one long string from every token | `TokenReader.settle` | "a long name shared by thousands" |
+| A value a reference goes into has at most 16 members, a font at most 16 families and a shadow at most 16 layers | `TokenReader.settle`, `families`, `shadows` | "a value of too many members", "too many families" and "too many layers" |
+| Every number is finite and at most a thousand million, after its unit is applied, and a letter spacing after its share of the font's size is | `TokenReader.number`, `TokenReader.decimal`, `TokenReader.measure`, `TokenReader.typography` | "a length past every f64", "a length past the cap in rem", "an opacity past the cap" and "a letter spacing past the cap" |
+| A length the theme draws with is from 0 to 10,000 pixels, a line height or a duration of the theme is not below 0, and a colour it draws with is opaque | `Theme.put` (`std/ui/theme.ts`) | "a space below 0", "a space past the cap", "a line height below 0", "a duration below 0" and "a colour seen through" |
+| A `$ref` stays in the file | `TokenReader.pointer` | "a pointer to another file" |
+| A message holds no control character of the file, and quotes at most 120 bytes of it | `quotable` | "an escape in a path", "an escape in a type" and "a long name" |
+| Text of the file reaches the module only inside a string literal, with every quote, backslash and control character escaped, U+0080 to U+009F among them | `quoted` (`std/ui/import-tokens.ts`) | "the importer writes brand.ts from tokens.json" (`tests/suite/gfx.js`), whose file holds each of those |
+| `--name` is a letter and then letters and digits, at most 64 of them, since it is written as code | `functionPrefix` (`std/ui/import-tokens.ts`) | "--name "a = 1; const b" is refused" (`tests/suite/gfx.js`) |
+| A module is at most 16 MiB, so one long `$deprecated` or name, written for every token that has it, cannot fill the disk | `moduleOf` (`std/ui/import-tokens.ts`) | "a module of more than 16 MiB is refused" (`tests/suite/gfx.js`) |
+| `-o` does not replace the token file, by its own name or through a symbolic link. A hard link to it is not noticed: the module is written into the file both names share, so the token file's own content is lost | `main` (`std/ui/import-tokens.ts`) | "-o does not replace the token file" (`tests/suite/gfx.js`) |
+| A file that is refused writes no module | `main` | "a refusal writes no module" (`tests/suite/gfx.js`) |
 
 ## Windows (WP89 S10)
 

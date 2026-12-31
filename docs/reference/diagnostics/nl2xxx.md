@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 949 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 990 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -2743,7 +2743,7 @@ export const main = async (): Promise<i32> => {
 ```
 
 ```log
-A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
+A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
 ```
 
 ## NL2194
@@ -3409,7 +3409,7 @@ export const main = (): void => {
 ```
 
 ```log
-Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`
+Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a host's function; a `declare function` of a variadic C function ends in `...args: CVarArg[]`
 ```
 
 ## NL2236
@@ -14129,7 +14129,7 @@ A generic `declare class` is not supported: a C struct layout has no type parame
 The message of an error contains:
 
 ```log
-…, and a C struct is only lent to C by pointer: take a `
+…, and C keeps the memory behind a pointer it returns: write `
 ```
 
 ## NL2743
@@ -16240,7 +16240,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…, which `x86_64-w64-windows-gnu` does not have
+` does not have
 ```
 
 ## NL2862
@@ -17648,4 +17648,332 @@ The message of an error contains:
 
 ```log
 `: import `WaitOutcome` from `
+```
+
+## NL2959
+
+The message of an error contains:
+
+```log
+…, and a freestanding wasm32 build links none
+```
+
+## NL2960
+
+The message of an error contains:
+
+```log
+`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines
+```
+
+## NL2961
+
+The message of an error contains:
+
+```log
+`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`
+```
+
+## NL2962
+
+The message of an error contains:
+
+```log
+` would return with the calls before it already started: bind the value on a line before the join, `const v = r.orReturn()`, and pass `v`
+```
+
+## NL2963
+
+The message of an error contains:
+
+```log
+`raceAll` is awaited into the winner's position, then one name per call: `const [i, a, b] = await raceAll(f(x), g(y))`, from two to eight calls
+```
+
+## NL2964
+
+The message of an error contains:
+
+```log
+` places a field in a C struct, so it is written only as the whole type of a field of a `declare class`
+```
+
+## NL2965
+
+The message of an error contains:
+
+```log
+` lays out a C struct, so it is written only after `implements` on a `declare class`
+```
+
+## NL2966
+
+The message of an error contains:
+
+```log
+… must be a whole number literal from …
+```
+
+## NL2967
+
+The message of an error contains:
+
+```log
+` takes one number of bytes, e.g. `implements …
+```
+
+## NL2968
+
+The message of an error contains:
+
+```log
+The bytes of `CAligned` must be a power of two, got `
+```
+
+## NL2969
+
+The message of an error contains:
+
+```log
+`CAt` takes a field's type and its byte offset, e.g. `CAt<i32, 8>`
+```
+
+## NL2970
+
+The message of an error contains:
+
+```log
+`CBits` takes a bitfield's type, its bits and optionally its first bit in the struct, e.g. `CBits<u32, 3>`
+```
+
+## NL2971
+
+The message of an error contains:
+
+```log
+The type of a bitfield must be i8, i16, i32, i64, u8, u16, u32 or u64, got `
+```
+
+## NL2972
+
+The message of an error contains:
+
+```log
+` holds a pointer or the tag of one, and shares its bytes with `
+```
+
+## NL2973
+
+The message of an error contains:
+
+```log
+…, and a C struct's size is a multiple of its alignment, …
+```
+
+## NL2974
+
+The message of an error contains:
+
+```log
+` lists no fields, so its layout cannot be marked: list them, or drop the markers to keep the class opaque
+```
+
+## NL2975
+
+The message of an error contains:
+
+```log
+` sits at an address that is only a multiple of …
+```
+
+## NL2976
+
+The message of an error contains:
+
+```log
+…: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with `CPacked`, `CAligned`, `CSized`, `CAt` or `CBits`, so export a function that takes the values it needs
+```
+
+## NL2977
+
+The message of an error contains:
+
+```log
+` cannot be one of its members: each is an interface of two fields, its tag and then a field that is a `declare class`, an integer or a float
+```
+
+## NL2978
+
+The message of an error contains:
+
+```log
+` whose integer type, of at most 32 bits, holds every tag value
+```
+
+## NL2979
+
+The message of an error contains:
+
+```log
+` with another union: a write to one union sets its tag, which would change what the other holds
+```
+
+## NL2980
+
+The message of an error contains:
+
+```log
+`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag
+```
+
+## NL2981
+
+The message of an error contains:
+
+```log
+` is a C union, which a spread cannot copy, so assign the union by name
+```
+
+## NL2982
+
+The message of an error contains:
+
+```log
+`, so writing one would overwrite the other: C keeps the tag beside the union
+```
+
+## NL2983
+
+The message of an error contains:
+
+```log
+`, which has no C layout: a C bitfield is written with its integer type and its width in bits, as in `CBits<u32, 3>`
+```
+
+## NL2984
+
+The message of an error contains:
+
+```log
+` takes no number of bytes: it is C's `packed` attribute, which places every field at the next byte. Give a field `#pragma pack` places elsewhere its offset with `
+```
+
+## NL2985
+
+The message of an error contains:
+
+```log
+` states its size twice: write one `
+```
+
+## NL2986
+
+The message of an error contains:
+
+```log
+… parameter(s) and then `...args: CVarArg[]`: Apple's arm64 ABI passes variable arguments on the stack, where a call of a fixed arity does not put them
+```
+
+## NL2987
+
+The message of an error contains:
+
+```log
+`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`
+```
+
+## NL2988
+
+The message of an error contains:
+
+```log
+`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`
+```
+
+## NL2989
+
+The message of an error contains:
+
+```log
+A variadic C function has at least one parameter before `...args: CVarArg[]`, because C finds the variable arguments from the last named one
+```
+
+## NL2990
+
+The message of an error contains:
+
+```log
+`CFormat` is written once in a signature, as `CFormat<"printf">` or `CFormat<"scanf">`
+```
+
+## NL2991
+
+The message of an error contains:
+
+```log
+` is not a type C reads one as: pass an integer, an `f64`, a `string` or a `CPtr`
+```
+
+## NL2992
+
+The message of an error contains:
+
+```log
+` is an `f32`, which C reads as a double after `...`: write the conversion, `toF64(x)`
+```
+
+## NL2993
+
+The message of an error contains:
+
+```log
+` writes through every argument after its format: pass a `CPtr` to memory C may write
+```
+
+## NL2994
+
+The message of an error contains:
+
+```log
+`, and its conversion `
+```
+
+## NL2995
+
+The message of an error contains:
+
+```log
+`, which a variadic call does not take: …
+```
+
+## NL2996
+
+The message of an error contains:
+
+```log
+… argument(s) after the parameters it is declared with, got …
+```
+
+## NL2997
+
+The message of an error contains:
+
+```log
+` must be a string literal, because each argument after it is checked against its conversion: pass a computed string as the argument of "%s"
+```
+
+## NL2998
+
+The message of an error contains:
+
+```log
+… bits on this target
+```
+
+## NL2999
+
+The message of an error contains:
+
+```log
+` is a variadic C function, which only a call that names it reaches; pass an arrow that calls it
 ```

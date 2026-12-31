@@ -1817,8 +1817,8 @@ A new configuration, `NISH_PAR_WASM` (`NISH_WASM_THREADS`), beside
   on the calling thread, the sequential configuration's answer.
 - **Scope spawn and join** run their tasks through the same queue, the join
   running them on the calling thread as it can. **`nish_mutex_wait`** and
-  the channels are not in this configuration: a program that uses either
-  fails at the page's link, which names the symbol ("Left out", below).
+  the channels are not in this configuration: a program that imports either
+  is refused by the compiler (NL2959; "Left out", below).
 - **Memory.** Under `NISH_WASM_THREADS`, `runtime-wasm.c` replaces the one
   bump chunk past `__heap_base` with `runtime.c`'s chunk list, each chunk
   from a locked size-class heap (`nish_wasm_malloc`, `_calloc`, `_free`,
@@ -1933,8 +1933,8 @@ for each threaded demo:
   `WORKER_STACK` in `page-gfx.mjs` is the wasm link's `-z stack-size`;
 - `isolate()`, run three times on a page that stays unisolated, registers
   `coi-sw.js` each time and reloads once;
-- a `Mutex` program and a `Channel` program each fail the threaded
-  wasm-host link, naming `nish_mutex_wait` and `nish_channel_send`.
+- a `Mutex` program and a `Channel` program are each refused at the import
+  (NL2959), and no IR is written.
 
 The frame time is measured on the isolated page with the pool at its
 default size against `?workers=0`, auto-scale on; the method and the
@@ -1948,8 +1948,8 @@ Recorded open, each with what would close it:
   and the channels are not compiled into the wasm threads runtime
   (`#ifndef NISH_PAR_WASM` in `runtime-parallel.c`). Each waits, and the
   page's main thread may not `wait32`; a spin there would hang the frame
-  while a worker holds the lock. A program that uses either fails at the
-  page's link, naming the symbol, which the gfx-demos check pins. Closing
+  while a worker holds the lock. The compiler refuses an import of either
+  (NL2959), which the gfx-demos check pins. Closing
   it needs a wait that the main thread turns into a yield to the event
   loop, which the frame loop does not have.
 - **No guard page.** A worker's stack is 64 KiB of the shared memory with

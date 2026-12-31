@@ -1,4 +1,4 @@
-// Extended CONNECT is not served: a configuration that offers it panics
+// Extended CONNECT is not served: a configuration that offers it is refused
 // rather than advertise what every request would be refused.
 import { bare } from "../net_http_server/taken"
 import { HttpServerLimits } from "nish/net/http-server"
@@ -11,7 +11,6 @@ export const main = (): i32 => {
   const h = bare(new HttpServerLimits())
   const config = new Http2Config()
   config.enableConnectProtocol = true
-  h.listenHttp2Tls(tcpListen("127.0.0.1", 0, 8), tcpConfig([H2_ALPN]), config, 4)
-  console.log("FAIL  the call returned")
+  console.log(`listening ${h.listenHttp2Tls(tcpListen("127.0.0.1", 0, 8), tcpConfig([H2_ALPN]), config, 4)}: ${h.whyRefused()}`)
   return 0
 }

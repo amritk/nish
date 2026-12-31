@@ -8,6 +8,8 @@
 // each place can hold and gives every call a dispatcher of its own set, a
 // generated function whose `switch` makes the direct calls (§2.3).
 
+import { refuseVariadics } from "../../checker/variadic"
+import { checkMarkedLayout, refuseMisalignedLoans, relayoutForWindows } from "../../checker/c-layout"
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
 import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "../../checker/generics"
@@ -22,6 +24,7 @@ import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
+import { C_ABI_WIN64 } from "../../codegen/c-abi"
 import { unwrapParens } from "../../codegen/util"
 import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
 
@@ -577,10 +580,35 @@ export const outerReference = (ctx: CheckContext, name: string): boolean => {
   return false
 }
 
-/** The refusal for a function reference that code outside the program could hold or hand in (§5.2). */
-const hostReferenceMessage = (what: string): string =>
+/**
+ * The refusal for a function reference that code outside the program could hold
+ * or hand in (§5.2). `why` is `hostExportHint` of the function that lets a host
+ * reach it.
+ */
+const hostReferenceMessage = (what: string, why: string): string =>
   `${what} holds a function reference that code outside this program can reach: a reference is a tag this ` +
-  "program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows"
+  `program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows${why}`
+
+/**
+ * What a refusal adds when a host reaches the reference only because `sig` is
+ * exported from a module other than the entry: often an export meant for this
+ * program's own files, which no entry signature shows (#4383). Empty for the
+ * entry's own functions, whose export is the host API, and under
+ * `--no-strict-exports`, where a host can call a function with no `export` too.
+ */
+const hostExportHint = (ctx: CheckContext, sig: FunctionSig): string => {
+  const program = ctx.program
+  if (program.isEntry || !ctx.strictExports) {
+    return ""
+  }
+  const owner = sig.owner
+  const name = owner !== null ? ctx.table.typeName(owner.type) : sig.sourceName
+  return (
+    `; \`${name}\` is exported from ${program.source.path}, which is not the entry, but this build lets a host ` +
+    "call every export of this package: drop the `export` if no other file uses it, or move the module into a " +
+    "dependency package"
+  )
+}
 
 /** Whether `type` holds a reference: is one, or an array, nullable, maybe or `Result` of one. */
 const holdsFnRef = (table: TypeTable, type: i32): boolean => {
@@ -617,6 +645,75 @@ const classesOf = (table: TypeTable, type: i32, into: i32[]): void => {
   }
 }
 
+/** Adds to `reached` every class a field of one at `from` or later names, and so on through theirs. */
+const closeOverFields = (contexts: CheckContext[], reached: i32[], from: i32): void => {
+  let k = from
+  while (k >= 0 && k < reached.length) {
+    const cls = reached[k]
+    for (const ctx of contexts) {
+      for (const info of ctx.program.structList) {
+        if (info.type === cls) {
+          for (const field of info.fields) {
+            classesOf(ctx.table, field.type, reached)
+          }
+        }
+      }
+    }
+    k = k + 1
+  }
+}
+
+/** The classes a signature with a `hostExportHint` names, and that hint. */
+class HintedReach {
+  table: TypeTable
+  types: i32[]
+  why: string
+
+  constructor(table: TypeTable, types: i32[], why: string) {
+    this.table = table
+    this.types = types
+    this.why = why
+  }
+}
+
+/** The hint of the classes in `reached` before `end` and past the stretch before this one's. */
+class HintStretch {
+  end: i32
+  why: string
+
+  constructor(end: i32, why: string) {
+    this.end = end
+    this.why = why
+  }
+}
+
+/** Adds the classes of `reach`, and those their fields reach, to `reached`, and the stretch they fill to `stretches`. */
+const reachMore = (
+  contexts: CheckContext[],
+  reached: i32[],
+  reach: HintedReach,
+  stretches: HintStretch[]
+): void => {
+  const from = reached.length
+  for (const type of reach.types) {
+    classesOf(reach.table, type, reached)
+  }
+  closeOverFields(contexts, reached, from)
+  stretches.push(new HintStretch(reached.length, reach.why))
+}
+
+/** The hint of the class at `at` in `reached`, whose first `own` a signature with no hint reaches. */
+const hintAt = (own: i32, stretches: HintStretch[], at: i32): string => {
+  if (at >= own) {
+    for (const stretch of stretches) {
+      if (at < stretch.end) {
+        return stretch.why
+      }
+    }
+  }
+  return ""
+}
+
 /** The parameter list of a function, method, arrow or constructor declaration. */
 const paramList = (decl: Node): Node | null => {
   if (decl.kind === NodeKind.Constructor) {
@@ -643,6 +740,34 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
   }
 }
 
+/** Bytes of a pointer on every Windows target. */
+const WINDOWS_POINTER: i32 = 8
+
+/**
+ * Checks each marked C layout again with the offsets Windows gives it, where a
+ * bitfield can push a later field past the size the class states, or onto a
+ * pointer. Both would write outside the field, so the build stops. Then, with
+ * every class laid out again, so does an address C is lent that Windows alone
+ * misaligns.
+ */
+const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void => {
+  if (mode.cAbi !== C_ABI_WIN64) {
+    return
+  }
+  for (const ctx of contexts) {
+    for (const info of ctx.program.structList) {
+      if (info.byteBody && info.origin === ctx.program.source) {
+        relayoutForWindows(ctx.table, info, WINDOWS_POINTER)
+        ctx.errored = false
+        checkMarkedLayout(ctx, info, WINDOWS_POINTER)
+      }
+    }
+  }
+  for (const ctx of contexts) {
+    refuseMisalignedLoans(ctx)
+  }
+}
+
 /**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
@@ -656,11 +781,22 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
  * C is given an address for (WP66 S6).
  *
  * It is the pass that knows both the whole program and the build's target, so
- * it also refuses a `c-import` module written for the other plain `char`.
+ * it also refuses a `c-import` module written for the other plain `char`, and
+ * a C layout that Windows places differently and that no longer holds, a
+ * fixed-arity declaration of a C function another module declares variadic,
+ * and an argument of the wrong width for a `%ld`.
+ *
+ * A field is refused where it is declared, which need not be where a host
+ * reaches its class, so its hint is that of a signature that reaches it. The
+ * classes a signature without a hint reaches are settled first, and get none:
+ * one the entry hands out is the host's whatever another module's export does.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   refuseCharSign(contexts, mode)
+  refuseWindowsLayouts(contexts, mode)
+  refuseVariadics(contexts, mode)
   const reached: i32[] = []
+  const hinted: HintedReach[] = []
   for (const ctx of contexts) {
     const program = ctx.program
     const table = ctx.table
@@ -681,6 +817,8 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       ) {
         continue
       }
+      const why = hostExportHint(ctx, sig)
+      const into: i32[] = why === "" ? reached : []
       const params = paramList(sig.decl)
       let i = 0
       while (i < sig.paramTypes.length) {
@@ -690,7 +828,10 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           // pointer, given an address and never a tag (WP66 S6).
           const callback = sig.foreign() && table.isCallback(sig.paramTypes[i])
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
-            ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
+            ctx.error(
+              at,
+              hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``, why)
+            )
           }
           // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
           if (table.hasDyn) {
@@ -701,7 +842,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
               at
             )
           }
-          classesOf(table, sig.paramTypes[i], reached)
+          classesOf(table, sig.paramTypes[i], into)
         }
         i = i + 1
       }
@@ -710,39 +851,35 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           ? sig.decl.children[2]
           : sig.decl
       if (holdsFnRef(table, sig.returnType)) {
-        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``, why))
       }
       if (table.hasDyn) {
         rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
       }
-      classesOf(table, sig.returnType, reached)
+      classesOf(table, sig.returnType, into)
+      if (why !== "" && into.length > 0) {
+        hinted.push(new HintedReach(table, into, why))
+      }
     }
   }
   // The classes those signatures reach, and the classes their fields reach.
-  let k = 0
-  while (k < reached.length) {
-    const cls = reached[k]
-    for (const ctx of contexts) {
-      for (const info of ctx.program.structList) {
-        if (info.type === cls) {
-          for (const field of info.fields) {
-            classesOf(ctx.table, field.type, reached)
-          }
-        }
-      }
-    }
-    k = k + 1
+  closeOverFields(contexts, reached, 0)
+  const own = reached.length
+  const stretches: HintStretch[] = []
+  for (const reach of hinted) {
+    reachMore(contexts, reached, reach, stretches)
   }
   for (const ctx of contexts) {
     for (const info of ctx.program.structList) {
-      if (info.origin !== ctx.program.source || reached.indexOf(info.type) < 0) {
+      const at = reached.indexOf(info.type)
+      if (info.origin !== ctx.program.source || at < 0) {
         continue
       }
       for (const field of info.fields) {
         if (holdsFnRef(ctx.table, field.type)) {
           ctx.error(
             fieldNode(info, field.name),
-            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``)
+            hostReferenceMessage(`Field \`${field.name}\` of \`${info.name}\``, hintAt(own, stretches, at))
           )
         }
       }

@@ -12,16 +12,19 @@
  * `tabIndex` above 0 come first, the lowest first, and one below 0 is passed over.
  * After the last comes the first.
  *
+ * **In a scrolled view**, a node that `focus`, `next` or `previous` gives the focus is
+ * brought into view, through `Ui.reveal`. A press leaves the view as it is.
+ *
  * **The ring** is a tree of its own, made when a node first takes the focus. It is
- * drawn over the trees that were made before it, and never takes the pointer.
+ * drawn over the trees that were made before it, and never takes the pointer. Its colour
+ * is `Theme.focus` of the tree's theme, and its corners follow those of the node. When a
+ * node with `clip(true)` cuts some of the node off, the ring is around the rest.
  */
 
 import { Signal } from "../signals"
-import { drawnOrder, isDrawn, isNode, statesOf } from "./events"
+import { drawnOrder, isDrawn, isNode, Sides, statesOf } from "./events"
 import { Ui, UiNode } from "./node"
 
-/** The colour of the focus ring. */
-export const RING_COLOR: i32 = 0x2563eb
 /** How thick the focus ring is, in pixels. */
 export const RING_WIDTH: i32 = 2
 /** How far the inside of the focus ring is from the node, in pixels. */
@@ -51,15 +54,21 @@ export class Focus {
    * `Input` of a tree is made inside one, its `current` never changes.
    */
   readonly current: Signal<i32>
-  /** The box of the focus ring, to change its `color` or `border`. `null` until a node first takes the focus. */
+  /**
+   * The box of the focus ring, to change its `border`. Its colour is `Theme.focus` of
+   * `Ui.theme`, and each new theme sets it. `null` until a node first takes the focus.
+   */
   ring: UiNode | null = null
   // The box the ring is around.
   private ringX: i32 = 0
   private ringY: i32 = 0
   private ringW: i32 = -1
   private ringH: i32 = -1
+  // The corner of the node the ring was last put around.
+  private ringInner: i32 = 0
   private readonly order: UiNode[] = []
   private readonly stack: UiNode[] = []
+  private readonly sides: Sides = new Sides()
 
   /** @internal */
   constructor(ui: Ui) {
@@ -87,6 +96,7 @@ export class Focus {
       return false
     }
     this.moveTo(n)
+    this.ui.reveal(n)
     return true
   }
 
@@ -134,25 +144,37 @@ export class Focus {
       return false
     }
     const n = this.ui.routing.focused
-    if (n === null || !isDrawn(n) || !(n.w() > 0) || !(n.h() > 0)) {
+    const sides = n === null ? this.sides : this.sides.of(n)
+    if (n === null || !isDrawn(n) || !(sides.right > sides.left) || !(sides.bottom > sides.top)) {
       const wasShown = ring.alpha > 0
       ring.opacity(0)
       return wasShown
     }
-    const x = Math.floor(n.x()) - RING_OUT
-    const y = Math.floor(n.y()) - RING_OUT
+    const x = Math.floor(sides.left) - RING_OUT
+    const y = Math.floor(sides.top) - RING_OUT
     const left = toI32(x)
     const top = toI32(y)
-    const w = toI32(Math.ceil(n.x() + n.w()) + RING_OUT - x)
-    const h = toI32(Math.ceil(n.y() + n.h()) + RING_OUT - y)
-    if (ring.alpha > 0 && left === this.ringX && top === this.ringY && w === this.ringW && h === this.ringH) {
+    const w = toI32(Math.ceil(sides.right) + RING_OUT - x)
+    const h = toI32(Math.ceil(sides.bottom) + RING_OUT - y)
+    const inner = n.cornerPx
+    if (
+      ring.alpha > 0 &&
+      left === this.ringX &&
+      top === this.ringY &&
+      w === this.ringW &&
+      h === this.ringH &&
+      inner === this.ringInner
+    ) {
       return false
     }
     this.ringX = left
     this.ringY = top
     this.ringW = w
     this.ringH = h
-    ring.left(left).top(top).width(w).height(h).opacity(1)
+    this.ringInner = inner
+    // As round as the node, with one middle for both curves.
+    const corner: i32 = inner > 0 ? toI32(toF64(inner) + RING_OUT) : 0
+    ring.left(left).top(top).width(w).height(h).rounded(corner).opacity(1)
     return true
   }
 
@@ -166,6 +188,7 @@ export class Focus {
       return false
     }
     this.moveTo(to)
+    ui.reveal(to)
     return true
   }
 
@@ -213,7 +236,8 @@ export class Focus {
     }
     routing.focused = n
     if (n !== null && this.ring === null) {
-      const ring = ui.row().absolute().border(RING_WIDTH).color(RING_COLOR)
+      const ring = ui.row().absolute().border(RING_WIDTH)
+      ui.followFocus(ring)
       this.ring = ring
       ui.column().pointerEvents(false).child(ring)
     }

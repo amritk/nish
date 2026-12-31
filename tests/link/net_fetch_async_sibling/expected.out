@@ -1,0 +1,3 @@
+parked: cancelled, HTTP_E_CANCELLED: true
+refused: refused
+direct: cancelled, refused

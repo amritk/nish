@@ -49,6 +49,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 | --- | --- | --- |
 | `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
+| `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
 | `--emit-napi-async <shim.c>` | the same shim, plus a promise-returning form of each export run off the event loop | Node |
 | `--emit-dts <file.d.ts>` | TypeScript typings, and beside them `<file>.mjs`, a loader | Node or a browser, through WebAssembly |
@@ -86,6 +87,10 @@ the caller's array in place. A returned array is a fresh typed array, and a
 string crosses as a copy. The addon links against Node's stable ABI, so it
 keeps working across Node upgrades.
 
+The promise-returning form, `<name>Async`, works on a copy of each typed array,
+made when you call it. What the function writes to an array parameter stays in
+the copy, so return the array you want back.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the
@@ -120,9 +125,12 @@ the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 native build does, correctly rounded; `process.platform` and `process.arch`
 answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
 compiler-rt's `__multi3`, links too: `scripts/build.sh` links
-`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may take and return a
-`string`, which the loader encodes from and decodes into a JS string, and a host
-import may take one (see [Strings and the page](#strings-and-the-page) below).
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. The
+byte searches under `indexOfAny` and `nish/regex` are linked the same way.
+
+An export may take and return a `string`, which the loader encodes from and
+decodes into a JS string, and a host import may take one (see
+[Strings and the page](#strings-and-the-page) below).
 Functions that take a `string[]` or a `string | null`, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
 build that reaches a builtin the freestanding runtime has none of — a file
@@ -135,7 +143,10 @@ main.ts:6:32: error: `getenv` reaches the operating system, and a wasm32 build h
 ```
 
 What decides is what your exported functions reach, so importing a module
-that uses `getenv` somewhere you never call is fine. A whole program that does need them can be built for WASI instead,
+that uses `getenv` somewhere you never call is fine. `nish/sqlite`,
+`nish/sync/shm`, `nish/sync/ring`, and `Mutex` and `Channel` from
+`nish/threads` are refused at the import, because a page has nothing under
+them. A whole program that does need them can be built for WASI instead,
 with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.
@@ -146,8 +157,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your exported functions, `memory`, and the
-runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+profile instead. It exports your program's own exported functions, `memory`,
+and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
 others), and one whose loader calls the arena's entry points has those without
@@ -334,12 +345,11 @@ export default { plugins: [nish({ entries: ["src/stats.ts"] })] };
 ```
 
 In a build, `import { add } from "./stats.ts"` gets the wasm build, compiled,
-linked with `--profile wasm-host --inline` and loaded with `loadSync`. Under
-`vite serve` the import stays the TypeScript itself. Entries are paths from
-the project root. An import of a file listed in `entries` may leave out the
-`.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
-import is left to Vite. Vite's extension order still holds: with a `stats.js`
-beside `stats.ts`, `"../stats"` is the JavaScript file.
+linked with `--profile wasm-host --inline` and loaded with `loadSync`. Entries
+are paths from the project root. An import of a file listed in `entries` may
+leave out the `.ts` (`"../stats"`) or name the directory whose `index.ts` it
+is; any other import is left to Vite. Vite's extension order still holds: with
+a `stats.js` beside `stats.ts`, `"../stats"` is the JavaScript file.
 
 The wasm build has two memories, which stable Safari does not run yet. For a
 page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
@@ -358,10 +368,18 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
-An entry is one Nish file, besides the host modules it imports. One that
-imports another Nish file, the standard library's included, stops the build
-with `modules would be written`. `vite serve` can still run such an entry, so
-try a `vite build` too.
+An entry can import your other Nish files, npm packages and the standard
+library: they are all linked into its one wasm module. List only the files the
+page imports. An edit to any of your files an entry reads loads its module
+again, under `vite serve` and `vite build --watch`.
+
+Under `vite serve` the import stays the TypeScript itself, unless the entry
+reads a `nish/` package module, such as `nish/signals`, directly or through
+another file. The library calls builtins a browser lacks, so that entry is
+compiled and runs as the wasm build does. Any other entry runs with
+JavaScript's own arithmetic there, so try a `vite build` too. Vite finds the
+npm packages such an entry imports, so one whose `exports` has only a `nish`
+condition fails there: it needs a `default` as well.
 
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
@@ -847,6 +865,44 @@ passing `u8[]` takes 18.4 µs, and passing bytes that are already encoded 2.3 µ
 Where the file holds text that is not ASCII, the three are 22.0, 33.8 and 2.3 µs
 ([the measurement](https://github.com/amritk/nish/blob/main/bench/wasm-string-param/README.md)).
 
+An export that may have no string to give returns `string | null`, or a
+`Result<string, E>` that says why:
+
+```ts
+// app.ts
+export const nameOf = (id: i32): string | null => {
+  return id === 0 ? "ada" : id === 1 ? "grace" : null;
+};
+export const greeting = (id: i32): Result<string, i32> => {
+  const name = nameOf(id);
+  return name === null ? Err(id) : Ok(`hello ${name}`);
+};
+```
+
+```js
+app.nameOf(0);   // "ada"
+app.nameOf(9);   // null
+app.greeting(1); // { ok: true, value: "hello grace" }
+app.greeting(9); // { ok: false, error: 9 }
+```
+
+An empty string arrives as `""`, never as `null`. The `.d.ts` declares each
+as a union, so `tsc` makes the page check `ok`, or for `null`, before it reads
+the text.
+
+The error can be a number of any width, a `boolean`, a `string`, a typed array
+or a host handle, and arrives as a result of that type does: an `i64` is a
+`bigint`. A `boolean` error is `true` or `false`. An error that is a class,
+another `Result` or a `T | null` does not cross.
+
+A `Result` whose value is not a string crosses only when each arm is a
+`boolean` or a number of at most 32 bits, or the value is `void`. The `.d.ts`
+lists any other function as a comment.
+
+With two memories, the default, an export that answers text or a typed array
+and calls itself can overflow the stack when the recursion is deep. Recurse in
+a function you do not export, and let the export call it.
+
 Text that crosses every frame can skip both. Declare a `u8[]`
 storage, have the page write into it with `TextEncoder.encodeInto`, and pass
 the byte count. `nish/host/text` is the module's half of both directions:
@@ -1144,7 +1200,8 @@ add(2, 3) = 5
 
 For a C++ host, `--emit-hpp stats.hpp` beside it writes a header with handles
 that close themselves and text and buffers in the C++ library's types:
-[From C++](building-a-library.md#from-c).
+[From C++](building-a-library.md#from-c). For a Rust one, `--emit-rust` does the
+same, and cargo can build the library: [Nish and Rust](rust.md).
 
 An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
@@ -2042,17 +2099,142 @@ like a constant or a counter the loop keeps below 65, costs no check:
 `--emit-panics` lists the `name.sysname[length]` read above as `proven`. The
 field is part of the struct, not a Nish array: you cannot hold it in a
 variable, pass it to a function, read its `.length` or walk it with
-`for...of`, and you write it one element at a time. Unions and bitfields
-still have no spelling, so a struct with one stays out of reach. The rules
+`for...of`, and you write it one element at a time. The rules
 are in [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 C borrows the struct for the call, as it borrows a string: it reads and
-writes the fields until it returns, and may not keep the address. A
-`declare function` cannot return one (unless it has no fields, below), and
-it cannot be an array element or built from an object literal. A parameter
+writes the fields until it returns, and may not keep the address. It
+cannot be an array element or built from an object literal. A parameter
 typed `Rlimit | null` passes `NULL` for `null`, under the same rule as a
 `CPtr | null`. The rules are in
 [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
+
+Some C functions take or return the struct itself, not a pointer to it, as
+`div_t div(int, int)` does. Write `ByValue<T>` there, on the parameter or on
+the result:
+
+<!-- nish:ok -->
+```ts
+declare class DivT {
+  quot: i32;
+  rem: i32;
+}
+declare function div(numer: i32, denom: i32): ByValue<DivT>;
+
+export const main = (): i32 => {
+  const d = div(17, 5);
+  console.log(`${d.quot} ${d.rem}`); // 3 2
+  return 0;
+};
+```
+
+The struct is copied in each direction. What C writes to its parameter does not
+change yours, and a result is a new object your program owns. A result
+written `DivT` alone is refused, because it would read as a pointer into
+memory C owns (NL2742); `ByValue` anywhere but on a `declare function` is
+refused too (NL2960), and so is `ByValue` of anything but a `declare class`
+with fields (NL2961). The rules, and where each target puts the struct, are in
+[Structs by value](../../reference/language/declarations.md#structs-by-value).
+
+#### Unions, bitfields and packed structs
+
+C can lay a struct out in ways a list of fields does not say. Five global types
+say them in a `declare class`; `nish c-import` writes them for you, with the
+numbers clang gives:
+
+| Write | For |
+| --- | --- |
+| `implements CPacked` | `__attribute__((packed))` |
+| `implements CAligned<16>` | `__attribute__((aligned(16)))` |
+| `implements CSized<48>` | a struct larger than the fields you list |
+| `f: CBits<u32, 3>` | a bitfield, `unsigned f : 3` |
+| `f: CAt<f64, 8>` | a field at byte 8: each member of a union has the same offset |
+
+<!-- nish:ok -->
+```ts
+declare class Header implements CPacked {
+  tag: u8
+  length: u32
+}
+
+declare class Flags {
+  ready: CBits<u32, 1>
+  mode: CBits<u32, 3>
+}
+
+declare class Value {
+  // struct value { int kind; union { int32_t i; double d; } u; };
+  kind: i32
+  i: CAt<i32, 8>
+  d: CAt<f64, 8>
+}
+
+export const main = (): i32 => {
+  const h = new Header()
+  h.length = 7
+  const f = new Flags()
+  f.mode = 9 // three bits hold 1
+  const v = new Value()
+  v.i = 5
+  console.log(`${h.length} ${f.mode} ${v.i}`) // 7 1 5
+  return 0
+}
+```
+
+A field is a plain `u32` or `f64` to the rest of the program. Four rules keep
+this safe:
+
+- A pointer may not share its bytes with another field (NL2972), since writing
+  the other field would make up an address.
+- An exported function may not name one of these classes (NL2976).
+- An offset is a fact of one target, so a struct with a pointer or a `long`
+  before the field needs one class per target. Windows places bitfields by
+  another rule, so a class with them may be refused there, for example when
+  its fields no longer fit in `CSized` (NL2973).
+- A class passed with `ByValue` lists every member C has, since the members
+  choose the register. A missing one is not refused, and C then reads a wrong
+  value. A field you only read through a pointer may be left out.
+
+When the struct has a tag that says which member of the union is there, make
+the field a [discriminated union](../language/unions.md)
+instead. Each variant holds the tag and one member, and a pointer is allowed.
+C may write a tag you list no variant for, and reading `e.data` is then an
+`ffi-tag` panic, so this program is built with `--allow-panics`:
+
+<!-- allow-panics: reads a C union by its tag, which C may set to a value the class lists no variant for, a test which nothing proves away -->
+<!-- nish:ok --allow-panics -->
+```ts
+enum Tag { KEY = 1, TXT = 2 }
+
+declare class Text {
+  value: CPtr | null
+}
+interface EvKey { readonly type: Tag.KEY; key: i32 }
+interface EvTxt { readonly type: Tag.TXT; text: Text }
+
+declare class Event {
+  type: i32
+  data: EvKey | EvTxt
+}
+
+const put = (e: Event, data: EvKey | EvTxt): void => {
+  e.data = data // also sets e.type
+}
+
+export const main = (): i32 => {
+  const e = new Event()
+  const key: EvKey = { type: Tag.KEY, key: 65 }
+  put(e, key)
+  const data = e.data // a copy of the member e.type names
+  if (data.type === Tag.KEY) {
+    console.log(`${e.type} ${data.key}`) // 1 65
+  }
+  return 0
+}
+```
+
+The rules are in
+[C struct layouts](../../reference/language/declarations.md#c-struct-layouts).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`
 or `gmtime`, often answers the same static buffer every call. `readStruct`
@@ -2258,6 +2440,62 @@ Each thread reads its own. A program that never names `cErrno` pays nothing;
 one that does pays a store and a load around every C call in the program. A
 page refuses `cErrno`: have a C function return the value instead. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
+
+### Variadic C functions: `printf` and its kind
+
+A C function whose prototype ends in `...` is declared with a rest parameter of
+type `CVarArg[]`, and called with as many arguments as the call needs:
+
+<!-- nish:ok -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+
+export const main = (): i32 => {
+  const share: f64 = 12.5;
+  printf("%s: %d files, %.1f%%\n", "src", 3, share);
+  return 0;
+};
+```
+
+```console
+src: 3 files, 12.5%
+```
+
+An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`. A
+`boolean` and the 8- and 16-bit integers widen to an `i32`, as they do in C. An
+`f32` is refused: write `toF64(x)`, which is the conversion C would make. So is
+a pointer that may be `null`, and `null` itself.
+
+The compiler reads a `printf` format and checks each argument against its
+conversion, so the format has to be a string literal:
+
+<!-- nish:err NL2994 -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+
+export const show = (n: i64): i32 => printf("%d\n", n); // error: `%d` reads an `i32`; write `%lld`
+```
+
+It knows the `printf` and `scanf` families of the C library, but not the wide
+ones such as `wprintf`, whose calls it does not check. For a function of
+your own that takes a format, write `CFormat<"printf">` in place of `string`,
+which is what [`nish c-import`](c-import.md) does for one the header marks.
+`scanf` writes through its arguments, so each has to be a `CPtr`; how many you
+pass is not checked against the format. A variadic function with no format,
+such as `fcntl`, takes any argument of the types above, and nothing checks that
+it is the one C reads. `execl`, `execlp` and `execle` end their arguments with a
+`NULL`, which you cannot pass here, so do not call them.
+
+Declaring one of the C library's variadic functions the compiler lists without
+the `...` is an error, `declare function open(path: string, flags: i32): i32`
+included. `ptrace` and `shm_open` are not on that list, because each is variadic
+on one system and fixed on another: declare them as your target's header does.
+
+A fixed declaration of a variadic function works on some processors and passes
+garbage on others, Apple's arm64 among them. For a library of your own, let
+`nish c-import` write the declaration: a fixed one written by hand is refused
+only when another module of the program declares the function variadic. The rules are in
+[A variadic C function](../../reference/language/declarations.md#a-variadic-c-function).
 
 ### C variables: `declare const` and `declare let`
 

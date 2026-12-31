@@ -10,7 +10,7 @@ import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { resolveSeed, spawnSeed } from "../self/seed.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
-import { programs as corpusPrograms, extraArgs as corpusArgs } from "../self/corpus.js"
+import { programs as corpusPrograms, extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
@@ -1823,6 +1823,9 @@ export const diagnosticsSections = async () => {
       // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
       // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
+      // The same gap (#3307): under f64 the TLS handshake reaches std/crypto/sha3.ts:443. Its default build is strict, and
+      // its f64 warnings are still read, by the `game-net-chat` check after the loop below.
+      ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
     // proven on a tree of its own so the claim does not wait for one to exist.
@@ -1961,6 +1964,21 @@ export const diagnosticsSections = async () => {
       const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
       check(
         `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
+        result.status === 0 && warnings.length === 0,
+        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
+      )
+    }
+
+    // game-net-chat's f64 build is refused strict for the same gap (#3307), so
+    // its performance warnings are read the way the relay's are.
+    {
+      const chat = "examples/game-net-chat/main.ts"
+      const out = path.join(buildDir, "perf_gate", "f64_allowed", "game-net-chat")
+      const args = [chat, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
+      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
+      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
+      check(
+        `performance gate: ${chat} compiles with no performance warning with its panics allowed (--number-mode f64)`,
         result.status === 0 && warnings.length === 0,
         `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
       )
@@ -3628,6 +3646,12 @@ export const main = (): i32 => {
       ["NL4017", "async/refused-readable", 8],
       ["NL4018", "async/refused-cancel", 7],
       ["NL4018", "async/refused-outcome", 4],
+      ["NL4018", "async/refused-await-all", 24],
+      ["NL4018", "async/refused-race-all", 12],
+      ["NL4018", "async/refused-generic-await-all", 12],
+      ["NL4018", "async/refused-generic-await-all-swapped", 12],
+      ["NL4012", "refused/generic-compound", 16],
+      ["NL4012", "refused/generic-compound-swapped", 16],
     ]) {
       // A `refused/` or `async/` name is a program under tests/emit-ts, which
       // has no `.out` and so is no fixture.
@@ -4638,6 +4662,46 @@ export const selfHostingSections = async () => {
       )
     }
 
+    // The editor's lexer (`std/ui/editor/tokens.ts`) against the compiler's, over every
+    // program that is in this repository, the refused ones too. The files with what the
+    // comparison lets through are pinned, because a division that the editor coloured as a
+    // regular expression would be let through as one.
+    const differ = path.join(buildDir, "self", "editor_lexer_diff")
+    const linked = spawnNish(
+      [path.join(root, "tests", "self", "editor-lexer-diff.ts"), "--link", differ, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (check("tests/self/editor-lexer-diff.ts links", linked.status === 0, linked.stderr)) {
+      const programs = ["tests/cases", "std", "src"].flatMap((dir) =>
+        fs
+          .readdirSync(path.join(root, dir), { recursive: true })
+          .filter((name) => name.endsWith(".ts"))
+          .map((name) => `${dir}/${name}`)
+      )
+      const run = spawnSync(differ, programs, { cwd: root, encoding: "utf8" })
+      const [regExps = "", mistakes = "", total = ""] = run.stdout.trim().split("\n").slice(-3)
+      check(
+        `std/ui/editor/tokens.ts agrees with src/syntax/lexer.ts (${total})`,
+        run.status === 0 && programs.length > 5000,
+        `${run.stdout}${run.stderr}`
+      )
+      const refused = regExps.split(" ").slice(2)
+      check(
+        "std/ui/editor/tokens.ts reads a regular expression only in the cases that are refused for one",
+        refused.sort().join(" ") === "tests/cases/reject_regex.ts tests/cases/reject_regex_class.ts",
+        regExps
+      )
+      const others = mistakes
+        .split(" ")
+        .slice(1)
+        .filter((name) => !/^tests\/cases\/reject_(leading_zero|separator|surrogate_escape)_/.test(name))
+      check(
+        "a literal the compiler splits is in a case that is refused for it",
+        others.length === 0,
+        others.join("\n")
+      )
+    }
+
     // S2: the same shape one level up. Every positive program in the corpus
     // must parse to the tree the `typescript` parser builds, span for span;
     // the files the oracle skips are the forbidden constructs Nish-0 has
@@ -5282,7 +5346,7 @@ export const selfHostingSections = async () => {
     // has the section, which `scope` says by a need (`NEEDS`). In a full run
     // that is the shard the harness pins the section to.
     const needing = (need) =>
-      `contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
+      `contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
     const pinnedAs = (need, key) =>
       ciScope.NEEDS[need].sections.includes(key) && ciScope.NEEDS[need].shard === DEALT_SECTIONS[key].pinned
 
@@ -5372,6 +5436,15 @@ export const selfHostingSections = async () => {
             nativeJob
           ),
         "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
+      )
+      // The shards upload the artifact, and a red `quick` skips them. A shard that
+      // failed may still have uploaded it, so only a skipped `test` keeps the job off.
+      const nativeIf = /^ {4}if: (.*)$/m.exec(nativeJob)?.[1] ?? ""
+      check(
+        "ci.yml: the windows-native job does not start when the shards that link its programs were skipped",
+        / && needs\.test\.result != 'skipped' /.test(nativeIf) &&
+          /^ {4}needs: \[(?:.*, )?test(?:, .*)?\]$/m.test(nativeJob),
+        nativeIf
       )
     }
 
@@ -6494,12 +6567,11 @@ export const faultEvalSections = async () => {
           }
           return reaching.get(spec)
         }
-        const tsIn = (at) => fs.readdirSync(at, { recursive: true }).filter((f) => f.endsWith(".ts"))
         const swept = fs
           .readdirSync(linkDir)
           .filter((name) => fs.existsSync(path.join(linkDir, name, "main.ts")))
           .filter((name) =>
-            tsIn(path.join(linkDir, name)).some((f) => {
+            tsUnder(path.join(linkDir, name)).some((f) => {
               const text = fs.readFileSync(path.join(linkDir, name, f), "utf8")
               return (
                 /Fault\b/.test(text) || [...text.matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1]))
@@ -6636,7 +6708,7 @@ export const faultEvalSections = async () => {
               if (!copied.has(next) && fs.existsSync(path.join(linkDir, next))) {
                 copied.add(next)
                 fs.cpSync(path.join(linkDir, next), path.join(tree, next), { recursive: true })
-                for (const f of tsIn(path.join(linkDir, next))) {
+                for (const f of tsUnder(path.join(linkDir, next))) {
                   for (const m of fs
                     .readFileSync(path.join(linkDir, next, f), "utf8")
                     .matchAll(/from "\.\.\/([^/"]+)\//g)) {

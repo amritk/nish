@@ -6,12 +6,16 @@
  *   node tests/nish-cmp.js --reference <released nish> --candidate build/self/compile
  *   NISH_BOOTSTRAP=/usr/local/bin/nish node tests/nish-cmp.js
  *   node tests/nish-cmp.js -r <ref> -c <cand> tests/cases/str_concat.ts
+ *   node tests/nish-cmp.js --reference <base>/build/nish --base <base>
  *   node tests/nish-cmp.js -r <ref> -c <cand> --verbose --lines 10
  *
  * This is Go's `toolstash -cmp`. Compile the whole corpus with the compiler
- * that is trusted — the last released `nish` — and with the compiler HEAD
- * builds, and require every byte of every file they write to be the same. It
- * is the successor to `tests/self/ir_oracle.js` and
+ * that is trusted and with the compiler HEAD builds, and require every byte of
+ * every file they write to be the same. The trusted one is the last released
+ * `nish`, or, in a pull request's CI run, the compiler of the commit the pull
+ * request starts from (`--base`), so that run answers for its own change alone
+ * and the Release PR's answers for the whole release. It is the successor to
+ * `tests/self/ir_oracle.js` and
  * `tests/self/interop_oracle.js`, which compared stage0 with stage1 and were
  * deleted with stage0 (`docs/wp19-stage0-retirement.md` §2B), so it compares
  * what the two of them compared together: the IR of every module of every program, and
@@ -98,9 +102,11 @@
  * the generator's pending section instead lets a pull request name its change
  * without touching the file. A difference no entry covers fails the run; an
  * entry whose words are in neither fails the run as well, so the release note
- * and the tool cannot drift apart. The intent is that the declarations stay
- * few: they are a record of intended output changes for one release, not an
- * allowlist to grow.
+ * and the tool cannot drift apart. Under `--base` only the entries the base
+ * does not have are in force, and one of them that no difference matches fails
+ * the run: it names a change this tree does not make. The intent is that the
+ * declarations stay few: they are a record of intended output changes for one
+ * release, not an allowlist to grow.
  */
 import fs from "node:fs"
 import os from "node:os"
@@ -108,7 +114,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
-import { declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
+import { addedSince, archProblem, byRow, declaredDirectory, loadDeclared, thisRow } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -14859,6 +14865,7 @@ const WASM_THREADS_DECLARED = [
   "tests/link/mem_capture_parallel_forward/main.ts",
   "tests/link/mem_using_arena_map/main.ts",
   "tests/link/module_private_spawn/main.ts",
+  "tests/link/napi_async_bytes/main.ts",
   "tests/link/panics_parallel_length/main.ts",
   "tests/link/panics_thread_stack/main.ts",
   "tests/link/par_alloc/main.ts",
@@ -34260,13 +34267,6 @@ const DECLARED = [
     changelog: "capture-free arrows in value position",
     why: "a case new in this change: it keeps an arrow that captures nothing as a function reference, which the reference refuses as an arrow in value position (NL2336)",
   })),
-  // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
-  {
-    program: "tests/link/std_relative_import/main.ts",
-    file: "exit",
-    changelog: "keep a std/ module's relative import of std/ in package nish",
-    why: "a case new in this change: it closes nish/gpu's handle classes with `using`, which the reference refuses (`GpuContext` cannot declare `[Symbol.dispose]`), and the candidate compiles it",
-  },
   // #3376 (WP66 S9): an unproved string argument is tested for NUL by @nish.ffi.nul, a returned C string is copied after one strchr.
   ...[
     ["tests/cases/caps_ffi_handle.ts", "caps_ffi_handle.ll"],
@@ -37050,6 +37050,19 @@ const DECLARED = [
   ),
 ]
 
+/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
+const TWO_STDS_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
+
+/**
+ * The refusal of a program whose `args` name the checkout's own host module
+ * (`--host std/gpu/web.ts`). A reference installed elsewhere reads its own
+ * `nish/gpu/context` against that file from the other copy, so `GpuContext` is
+ * no handle class to it and may not declare its disposal.
+ */
+const TWO_STDS_HOST_REFUSAL =
+  /^the candidate compiles it and the reference refuses it \(reference: error: `GpuContext` cannot declare `\[Symbol\.dispose\]`:/
+
 /**
  * The programs that reach one `std/` module by two routes: by a relative path
  * into the checkout's `std/` (`../../../std/term`), and through another `std/`
@@ -37059,30 +37072,27 @@ const DECLARED = [
  * program declares `Screen` twice, and the seed refuses it as two packages
  * declaring one class. That is where each compiler is installed, not what it
  * does, so no release retires it and these are not `DECLARED` entries: each is
- * set aside only for that one refusal (`TWO_STDS_REFUSAL`), counted in the
+ * set aside only for the one refusal it is listed with, counted in the
  * summary, and a full run notes one that stops needing it.
  */
-const TWO_STDS = new Set([
-  "tests/link/break_game/main.ts",
-  "tests/link/std_json_tokenizer/main.ts",
-  "tests/link/std_yaml_conformance/main.ts",
-  "tests/link/std_yaml_write/main.ts",
+const TWO_STDS = new Map([
+  ["tests/link/break_game/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_json_tokenizer/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_relative_import/main.ts", TWO_STDS_HOST_REFUSAL],
+  ["tests/link/std_yaml_conformance/main.ts", TWO_STDS_REFUSAL],
+  ["tests/link/std_yaml_write/main.ts", TWO_STDS_REFUSAL],
 ])
-
-/** The reference's refusal of a class or interface reached once through each copy of `std/`. */
-const TWO_STDS_REFUSAL =
-  /^the candidate compiles it and the reference refuses it \(reference: error: (?:Class|Interface) `[^`]+` is declared in package (?:`nish`|the program itself) and again in package (?:`nish`|the program itself);/
 
 /**
  * Whether one difference is the two-copies refusal in a program `TWO_STDS` names.
  *
  * @param {string} program the program, relative to the repository root
  * @param {{ surface: string, detail: string }} difference one difference `compare` reported
- * @param {Set<string>} allowed the programs allowed it
+ * @param {Map<string, RegExp>} allowed the programs allowed one, each with its refusal
  * @returns {boolean} true only for that refusal in a listed program
  */
 const isTwoStds = (program, difference, allowed = TWO_STDS) =>
-  allowed.has(program) && difference.surface === "exit" && TWO_STDS_REFUSAL.test(difference.detail)
+  difference.surface === "exit" && allowed.get(program)?.test(difference.detail) === true
 
 /** Differing files printed in full before the rest are only counted. */
 const MAX_ROWS = 20
@@ -37526,12 +37536,17 @@ const selfCheckNotes = () => {
  * `undo` matches every difference in every program, a refusal included: with
  * it in the list nothing the candidate emits can fail the run. Its words being
  * in the release notes says the change was meant, not that this difference is
- * that change, so such an entry is refused however true its `why` is.
+ * that change, so such an entry is refused however true its `why` is. An `arch`
+ * no row has is refused too: every run would set that entry aside.
  */
 const declarationsProblem = (entries) => {
   for (const entry of entries) {
     if (entry.program === undefined && entry.file === undefined && entry.undo === undefined) {
       return `the declaration for "${entry.changelog}" names no program, file or undo, so it excuses every difference in every program`
+    }
+    const problem = archProblem(entry)
+    if (problem !== null) {
+      return `the declaration for "${entry.changelog}" ${problem}`
     }
   }
   return null
@@ -37546,14 +37561,17 @@ const declarationsProblem = (entries) => {
 const perChange = await loadDeclared(declaredDirectory, DECLARED)
 
 /**
- * Every declaration in force. The per-change files come first because the first
- * match wins: the shared list has entries for one file in every program, and
- * behind those a narrow new entry would never be read.
+ * Every declaration. The per-change files come first because the first match
+ * wins: the shared list has entries for one file in every program, and behind
+ * those a narrow new entry would never be read.
  */
-const ALL_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+const EVERY_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+
+/** The declarations in force on this row, and the ones about the other row. */
+const { here: ALL_DECLARED, elsewhere: OTHER_ROW } = byRow(EVERY_DECLARED)
 
 /**
- * `declarationsProblem` over fabricated lists, then over `ALL_DECLARED`, on
+ * `declarationsProblem` over fabricated lists, then over `EVERY_DECLARED`, on
  * every run, for the reason `selfCheckRoots` gives: an entry that covers
  * everything turns the comparison into a pass whatever HEAD emits. The
  * fabricated half first shows that such an entry really does excuse an
@@ -37570,6 +37588,9 @@ const selfCheckDeclarations = () => {
     [[{ ...words, program: "tests/cases/add.ts" }], true],
     [[{ ...words, file: "add.ll" }], true],
     [[{ ...words, undo: (text) => text }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64-linux" }], true],
+    [[{ ...words, file: "add.ll", arch: "aarch64" }], false],
+    [[{ ...words, arch: "aarch64-linux" }], false],
     [[], true],
     [[everything], false],
     [[{ ...words, program: "tests/cases/add.ts" }, everything], false],
@@ -37582,10 +37603,13 @@ const selfCheckDeclarations = () => {
   }
   // The two-copies allowance is a second door past `DECLARED`, so its edges are
   // driven too: only the one refusal, only on the exit, only in a listed program.
-  const listed = new Set(["tests/link/x/main.ts"])
+  const listed = new Map([["tests/link/x/main.ts", TWO_STDS_REFUSAL]])
   const twice =
     "the candidate compiles it and the reference refuses it (reference: error: Class `Screen` is declared in " +
     "package `nish` and again in package the program itself; a class or interface name is still program-wide)"
+  const hosted =
+    "the candidate compiles it and the reference refuses it (reference: error: `GpuContext` cannot declare " +
+    "`[Symbol.dispose]`: in this version `using` takes only `scope()`)"
   const doors = [
     ["tests/link/x/main.ts", { surface: "exit", detail: twice }, true],
     ["tests/link/y/main.ts", { surface: "exit", detail: twice }, false],
@@ -37599,13 +37623,17 @@ const selfCheckDeclarations = () => {
       false,
     ],
     ["tests/link/x/main.ts", { surface: "exit", detail: "the candidate refuses it: error: x" }, false],
+    // The real list: each program is excused its own refusal and not another's.
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: hosted }, true, TWO_STDS],
+    ["tests/link/std_relative_import/main.ts", { surface: "exit", detail: twice }, false, TWO_STDS],
+    ["tests/link/break_game/main.ts", { surface: "exit", detail: hosted }, false, TWO_STDS],
   ]
-  for (const [program, difference, want] of doors) {
-    if (isTwoStds(program, difference, listed) !== want) {
+  for (const [program, difference, want, allowed = listed] of doors) {
+    if (isTwoStds(program, difference, allowed) !== want) {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
-  return perChange.error ?? declarationsProblem(ALL_DECLARED)
+  return perChange.error ?? declarationsProblem(EVERY_DECLARED)
 }
 
 /**
@@ -37817,7 +37845,7 @@ const compare = (pair, work, file, options = {}) => {
   }
   const reference = compile(pair.reference, job.argv(job.referenceDir))
   const candidate = compile(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /**
@@ -37834,7 +37862,7 @@ const compareAsync = async (pair, work, file, options = {}) => {
   }
   const reference = await compileAsync(pair.reference, job.argv(job.referenceDir))
   const candidate = await compileAsync(pair.candidate, job.argv(job.candidateDir))
-  return judge(pair, job, reference, candidate, options.lines ?? 3)
+  return judge(pair, job, reference, candidate, options)
 }
 
 /** The output directories and the argv for one program, or `{ dump }` when it writes no artefact. */
@@ -37868,7 +37896,7 @@ const prepare = (work, file, options) => {
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
-const judge = (pair, job, reference, candidate, limit) => {
+const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = ALL_DECLARED }) => {
   const { referenceDir, candidateDir } = job
   if (reference.status !== 0 && candidate.status !== 0) {
     return { refused: firstLine(reference.stderr) || `exit ${reference.status}` }
@@ -37949,8 +37977,8 @@ const judge = (pair, job, reference, candidate, limit) => {
       }
       continue
     }
-    // The reference is the last release and the candidate is HEAD, which
-    // carries the next version from the commit that bumps it, so a `-g` build
+    // A reference that is the last release has an older version than HEAD, which
+    // carries the next one from the commit that bumps it, so a `-g` build
     // records a different `producer` on each side. Counted apart for the same
     // reason as the root.
     if (
@@ -37968,7 +37996,7 @@ const judge = (pair, job, reference, candidate, limit) => {
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back.
-    const undone = ALL_DECLARED.find(
+    const undone = entries.find(
       (entry) =>
         entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
     )
@@ -38019,13 +38047,11 @@ const corpus = () => [...programs(), ...linkPrograms().map((program) => program.
 /**
  * The compiler HEAD builds: `src/compile.ts` linked into `build/self/compile`
  * by the seed, which is the arrangement G3 puts in `scripts/bootstrap.sh`.
- * There is no second answer: this is only called with a reference in hand,
- * and the reference is the seed (R6 took out the stage0 fallback that used to
- * sit here, which nothing could reach). Always rebuilt rather than
- * reused: a stale binary from an earlier checkout would be compared against
- * the release and reported as agreement, which is the one answer this tool
- * must never give by accident. Pass `--candidate` to compare a binary you
- * built yourself and skip this.
+ * `main` passes the reference instead when `NISH_BOOTSTRAP` names no seed.
+ * Always rebuilt rather than reused: a stale binary from an earlier checkout
+ * would be compared against the reference and reported as agreement, which is
+ * the one answer this tool must never give by accident. Pass `--candidate` to
+ * compare a binary you built yourself and skip this.
  */
 const buildCandidate = (seedSpec) => {
   const out = path.join(root, "build", "self", "compile")
@@ -38046,10 +38072,21 @@ const HELP = `nish-cmp — compile the corpus with two compilers and compare eve
 usage: node tests/nish-cmp.js [options] [program.ts ...]
 
   -r, --reference <compiler>  the compiler that is trusted: the last released
-                              nish (default: $NISH_BOOTSTRAP; without one the
-                              run skips, because there is nothing to compare to)
+                              nish, or the compiler of the commit a pull
+                              request starts from (default: $NISH_BOOTSTRAP;
+                              without one the run skips, because there is
+                              nothing to compare to)
   -c, --candidate <compiler>  the compiler under test (default: src/ built into
-                              build/self/compile by the reference)
+                              build/self/compile by $NISH_BOOTSTRAP, or by the
+                              reference without one)
+      --base <tree>           the tree --reference was built from, when that is
+                              the commit a pull request starts from: only the
+                              declarations its tests/nish-cmp/ does not have
+                              are in force. One that no difference matches is
+                              looked for in the last release's output
+                              ($NISH_BOOTSTRAP), for the program it names and
+                              no other, and fails the run when that does not
+                              differ there either
       --changelog <file>      where a released difference is named (default:
                               CHANGELOG.md); an unreleased one is named by the
                               section scripts/changelog-gen.mjs would render
@@ -38058,7 +38095,8 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
       --lines <n>             differing lines to print per file (default: 3)
   -j, --jobs <n>              programs compiled at once (default: one per two
                               cores, at most 8 and one per 3 GiB of half the
-                              memory; the largest peak at about 2.2 GB each)
+                              memory, or of all of both on a runner GitHub
+                              hosts; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
       --report <file>         also write what the run found as JSON: every
                               undeclared difference, where the text above
@@ -38073,14 +38111,51 @@ the same rule scripts/bootstrap.sh applies to NISH_BOOTSTRAP.
 
 With no programs named, the whole corpus is compared (tests/self/corpus.js).
 
-exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
-2 usage or a compiler that would not build`
+exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference
+or a declaration that does not hold, 2 usage or a compiler that would not build`
+
+// The entries of `entries` that the last release's output differs at, though the
+// base's does not: a pull request that declares, late, what an earlier one
+// moved. Only the programs they name are compared, so what else moved since the
+// release is never this run's to report. `error` is set when the release cannot
+// be compared with.
+const matchedByRelease = async (entries, inputs, candidate, jobs, sidecars) => {
+  const programs = new Set(entries.map((entry) => entry.program))
+  const files = inputs.filter((file) => programs.has(path.relative(root, file)))
+  const seed = seedFromEnvironment()
+  if (files.length === 0 || seed === null) {
+    return { late: new Set(), release: null }
+  }
+  const release = resolveCompiler(seed, "release")
+  if (release.error !== undefined) {
+    return { error: release.error }
+  }
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-cmp-release-"))
+  const pair = { reference: release, candidate }
+  const results = await pooled(files, jobs, (file, slot) =>
+    compareAsync(pair, path.join(work, String(slot)), file, { lines: 0, sidecars, entries: [] })
+  )
+  fs.rmSync(work, { recursive: true, force: true })
+  const moved = new Set()
+  for (const [index, file] of files.entries()) {
+    const program = path.relative(root, file)
+    for (const difference of results[index].differences ?? []) {
+      // Two copies of `std/` is no move, here as in the run itself.
+      if (!isTwoStds(program, difference)) {
+        moved.add(`${program} ${difference.surface}`)
+      }
+    }
+  }
+  const late = new Set(entries.filter((entry) => moved.has(`${entry.program} ${entry.file}`)))
+  return { late, release }
+}
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
   let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
+  let base = null
   let changelog = "CHANGELOG.md"
   let verbose = false
   let report = null
@@ -38095,6 +38170,8 @@ const main = async (argv) => {
       referenceSpec = argv[++i]
     } else if (arg === "-c" || arg === "--candidate") {
       candidateSpec = argv[++i]
+    } else if (arg === "--base") {
+      base = argv[++i]
     } else if (arg === "--changelog") {
       changelog = argv[++i]
     } else if (arg === "--no-sidecars") {
@@ -38117,6 +38194,7 @@ const main = async (argv) => {
   if (
     referenceSpec === undefined ||
     candidateSpec === undefined ||
+    base === undefined ||
     report === undefined ||
     Number.isNaN(options.lines) ||
     !Number.isInteger(jobs) ||
@@ -38169,6 +38247,24 @@ const main = async (argv) => {
     return 2
   }
 
+  // Against a pull request's base, what the base declares moved nothing here:
+  // it neither excuses a difference nor is reported. A base whose list cannot
+  // be read stops the run, because every entry would look added or none would.
+  let inForce = ALL_DECLARED
+  let elsewhere = OTHER_ROW
+  let reworded = new Set()
+  if (base !== null) {
+    const theirs = await loadDeclared(path.join(path.resolve(base), "tests", "nish-cmp"))
+    if (theirs.error !== undefined) {
+      process.stderr.write(`nish-cmp: --base ${base}: ${theirs.error}\n`)
+      return 2
+    }
+    const added = addedSince(perChange, theirs)
+    ;({ here: inForce, elsewhere } = byRow(added.entries))
+    reworded = added.reworded
+  }
+  options.entries = inForce
+
   // The corpus is settled before a compiler is built, so that a mistyped
   // program name costs a message rather than the link that precedes it.
   const inputs = named.length > 0 ? named.map((file) => path.resolve(file)) : corpus()
@@ -38181,11 +38277,11 @@ const main = async (argv) => {
   }
 
   if (candidateSpec === null) {
-    // The seed builds HEAD: that is the arrangement G3 wires into CI, and it
-    // is why the reference is what gets passed on here. A seed too old to
-    // compile HEAD's `src/` fails here, naming itself, which is the G4 policy
-    // being enforced rather than discovered halfway through a comparison.
-    const built = buildCandidate(referenceSpec)
+    // The seed builds HEAD, whatever the reference is: that is the arrangement
+    // G3 wires into CI. A seed too old to compile HEAD's `src/` fails here,
+    // naming itself, which is the G4 policy being enforced rather than
+    // discovered halfway through a comparison.
+    const built = buildCandidate(seedFromEnvironment() ?? referenceSpec)
     if (built.error !== undefined) {
       process.stderr.write(`nish-cmp: ${built.error}\n`)
       return 2
@@ -38230,7 +38326,7 @@ const main = async (argv) => {
           twoStds.push(program)
           continue
         }
-        const entry = difference.undone ?? declaredFor(program, difference.surface)
+        const entry = difference.undone ?? declaredFor(program, difference.surface, inForce)
         const row = { program, ...difference, declared: entry }
         ;(entry === null ? undeclared : declared).push(row)
       }
@@ -38279,7 +38375,7 @@ const main = async (argv) => {
   // per-change file is one of the two, the other is still live: its words are
   // checked like the first one's, and it is not called stale.
   const covered = new Map()
-  for (const entry of ALL_DECLARED) {
+  for (const entry of inForce) {
     if (byReason.has(entry) || entry.program === undefined || entry.file === undefined) {
       continue
     }
@@ -38293,7 +38389,50 @@ const main = async (argv) => {
       covered.set(entry, row.declared)
     }
   }
-  const claims = [...reasons, ...covered.keys()]
+  // Against a pull request's base, an added entry that covers nothing claims a
+  // move this tree does not make, unless it declares one an earlier pull request
+  // made: then the last release still differs there, and the entry is accepted.
+  const unmatched = inForce.filter((entry) => !byReason.has(entry) && !covered.has(entry))
+  let late = new Set()
+  let release = null
+  let baseless = []
+  if (base !== null) {
+    // Whether this run could have matched the entry. A program both compilers
+    // refuse for its sidecars is compared by the IR-only pass over it, so its IR
+    // is that run's to answer for, and that run answers for nothing else.
+    const programsRun = new Set(inputs.map((file) => path.relative(root, file)))
+    const refusedHere = new Set(refusedPrograms)
+    const answersFor = (entry) => {
+      if (named.length > 0 && !programsRun.has(entry.program)) {
+        return false
+      }
+      const withoutSidecars =
+        entry.undo === undefined && (entry.file === "exit" || entry.file.endsWith(".ll"))
+      return options.sidecars ? !(withoutSidecars && refusedHere.has(entry.program)) : withoutSidecars
+    }
+    const unfound = unmatched.filter((entry) => !reworded.has(entry) && answersFor(entry))
+    const searched = await matchedByRelease(unfound, inputs, pair.candidate, jobs, options.sidecars)
+    if (searched.error !== undefined) {
+      process.stderr.write(`nish-cmp: the last release: ${searched.error}\n`)
+      return 2
+    }
+    ;({ late, release } = searched)
+    baseless = unfound.filter((entry) => !late.has(entry))
+  }
+  // Why the last release does not answer for a declaration the base does not.
+  const notInRelease = (entry) => {
+    if (entry.undo !== undefined) {
+      return ", and an undo names no program to compare with the last release (name the program and the file)"
+    }
+    return release === null
+      ? ", and it was not compared with the last release (NISH_BOOTSTRAP is unset, or the corpus has no such program)"
+      : ` or from the last release (${release.version})`
+  }
+  // An entry that corrects one the base has is in force: it excuses a difference
+  // at its place like any added one, and only its not matching is no failure. Its
+  // words are checked either way, this being the last run before the release that
+  // would read them.
+  const claims = [...reasons, ...covered.keys(), ...late, ...unmatched.filter((entry) => reworded.has(entry))]
   const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
   const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
   for (const [reason, count] of byReason) {
@@ -38305,6 +38444,23 @@ const main = async (argv) => {
       `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
     )
   }
+  for (const entry of late) {
+    process.stdout.write(
+      `declared late: ${entry.program} ${entry.file} — ${entry.why} ` +
+        `(differs from the last release, ${release.version}, and not from the base)\n`
+    )
+  }
+  // Said, not judged: a reader of a green run must know that no row it ran on
+  // has looked at the claim. The `ci:full` label runs both.
+  for (const entry of elsewhere) {
+    if (named.length > 0 && !inputs.some((file) => path.relative(root, file) === entry.program)) {
+      continue
+    }
+    const where = entry.undo === undefined ? `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim() : "an undo"
+    process.stdout.write(
+      `not looked at here: ${where} — ${entry.why} (it is about ${entry.arch}, and this run is on ${thisRow})\n`
+    )
+  }
   for (const reason of unnamed) {
     process.stdout.write(
       `  FAIL neither ${changelog} nor the pending release notes name this difference: the declaration asks ` +
@@ -38314,20 +38470,32 @@ const main = async (argv) => {
   if (unnamed.length > 0 && pending?.error !== undefined) {
     process.stdout.write(`  FAIL the pending release notes could not be read: ${pending.error}\n`)
   }
-  // A declaration that covers nothing is not a failure — a single-program run
-  // is entitled to match none of them — but it is worth saying on a full run,
-  // because an allowlist nobody prunes is how the next real difference gets
-  // waved through.
-  if (named.length === 0) {
-    for (const entry of ALL_DECLARED) {
-      if (!byReason.has(entry) && !covered.has(entry)) {
-        const where = `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim()
-        const source = perChange.sources?.get(entry)
-        const from = source === undefined ? "" : ` in tests/${source}`
-        process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
-      }
+  const spelled = (entry) => {
+    const source = perChange.sources?.get(entry)
+    return {
+      where: `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim(),
+      from: source === undefined ? "" : ` in tests/${source}`,
     }
-    for (const program of TWO_STDS) {
+  }
+  for (const entry of baseless) {
+    const { where, from } = spelled(entry)
+    process.stdout.write(
+      `  FAIL nothing differs from the base at ${where}${notInRelease(entry)}: the declaration${from} ` +
+        `for "${entry.changelog}" names a change this tree does not make\n`
+    )
+  }
+  // Against a release, a declaration that covers nothing is not a failure: a
+  // single-program run is entitled to match none of them. It is worth saying on
+  // a full run, because an allowlist nobody prunes is how the next real
+  // difference gets waved through.
+  if (base === null && named.length === 0) {
+    for (const entry of unmatched) {
+      const { where, from } = spelled(entry)
+      process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
+    }
+  }
+  if (named.length === 0) {
+    for (const program of TWO_STDS.keys()) {
       if (!twoStds.includes(program)) {
         process.stdout.write(`note: ${program} no longer reaches two copies of std/; it can leave TWO_STDS\n`)
       }
@@ -38389,11 +38557,20 @@ const main = async (argv) => {
     }
     fs.writeFileSync(report, `${JSON.stringify(found, null, 2)}\n`)
   }
-  return undeclared.length === 0 && unnamed.length === 0 ? 0 : 1
+  return undeclared.length === 0 && unnamed.length === 0 && baseless.length === 0 ? 0 : 1
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(await main(process.argv.slice(2)))
+  // A reader that closes the pipe early (`| head`) has what it asked for: the
+  // verdict is still the comparison's, not an uncaught EPIPE.
+  process.stdout.on("error", (error) => {
+    if (error.code !== "EPIPE") {
+      throw error
+    }
+  })
+  // Not `process.exit`: a write to a pipe is asynchronous, and exiting drops
+  // whatever the reader has not taken yet, the summary line first (#3858).
+  process.exitCode = await main(process.argv.slice(2))
 }
 export {
   buildCandidate,

@@ -591,6 +591,10 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 
 ## 7. W3. Strings out and in
 
+> Since this was written an export also answers `string | null` and
+> `Result<string, E>`: [LANGUAGE.md](LANGUAGE.md) has the rule and
+> [wp59](wp59-wasm-arena-memory.md) how a second memory carries the arms.
+
 - **Out, to an import.** A `string` parameter of a host import crosses as the
   pointer to its bytes and its length, `(i32, i32)`. The adapter decodes them
   with a `TextDecoder` the loader made at `load`,
@@ -816,11 +820,16 @@ The second figures in the explicit column are examples-strict S3's (#2385), meas
 So `--export-all` costs 68% of the hello world and 26% of a module with arrays.
 `--profile wasm-host` exports the program's exported functions, its exported
 module storage, and the runtime entry points the loader calls (the arena mark,
-release and allocation), and nothing else. A standard library function is not
-in the list (WP102 S2): its symbol carries the `nish.` package prefix, the loader
-names only the program's own functions, and an export is a root `--gc-sections`
-keeps, so listing them shipped every function of each `nish/` module the program
-imports. Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
+release and allocation), and nothing else. A function of another package, the
+standard library's included, is not in the list: the loader names only the
+program's own functions, and an export is a root `--gc-sections` keeps, so
+listing them shipped every function of each module the program imports. The
+compiler writes the list on each page module's `; nish.exports` line, by the
+test the sidecars list functions by (`handedToHost` in `src/interop/abi.ts`),
+because a symbol does not tell a package's function (`fmtlib.widen`) from a
+method of the program's (`Point.shifted`). The standard library's went first
+(WP102 S2, by its `nish.` prefix).
+Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
 (gzip 6,238, brotli 5,641) to 10,995 (5,355, 4,956) with the byte ring in
 `nish/host/ring`; `node tests/run.js wasm-host-exports` fails when one comes
 back. `--gc-sections` is already applied.

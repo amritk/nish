@@ -774,9 +774,27 @@ An array.
 
 </scalar-card>
 
+<scalar-card title="CAligned" icon="phosphor/regular/cube" href="#caligned">
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as C's `__attribute__((aligned(N)))` does, and rounds its size up to match (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
+<scalar-card title="CPacked" icon="phosphor/regular/cube" href="#cpacked">
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))` (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
 <scalar-card title="CPtr" icon="phosphor/regular/cube" href="#cptr">
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes wide (`i8*` in the IR).
+
+</scalar-card>
+
+<scalar-card title="CSized" icon="phosphor/regular/cube" href="#csized">
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct or union that is larger than the fields it lists (docs/LANGUAGE.md -> C struct layouts).
 
 </scalar-card>
 
@@ -5678,6 +5696,46 @@ interface CAddress
 | --- | --- |
 | `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
 
+### CAligned
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as
+C's `__attribute__((aligned(N)))` does, and rounds its size up to match
+(docs/LANGUAGE.md -> C struct layouts). `N` is a power of two up to 4096.
+
+```ts
+declare class Lane implements CAligned<16> {
+  x: f32;
+}
+```
+
+It never lowers an alignment: write `CPacked` beside it for that. An object
+`new Lane()` makes is aligned to `N` too.
+
+```ts
+interface CAligned<N extends number>
+```
+
+### CPacked
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))`
+(docs/LANGUAGE.md -> C struct layouts). Every field starts at the next byte,
+with no padding between fields or after the last one.
+
+```ts
+declare class Header implements CPacked {
+  tag: u8;
+  length: u32; // at byte 1
+}
+```
+
+It is written only after `implements` on a `declare class`. A field that is
+not aligned for its type is read and written byte-wise where the processor
+needs that.
+
+```ts
+interface CPacked
+```
+
 ### CPtr
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes
@@ -5710,6 +5768,24 @@ interface CPtr
 | Member | |
 | --- | --- |
 | `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
+
+### CSized
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct
+or union that is larger than the fields it lists (docs/LANGUAGE.md -> C
+struct layouts). `nish c-import` writes it when a member is left out.
+
+```ts
+declare class Event implements CAligned<8>, CSized<128> {
+  type: CAt<i32, 0>;
+}
+```
+
+`N` must hold every field and be a multiple of the class's alignment.
+
+```ts
+interface CSized<N extends number>
+```
 
 ### Console
 
@@ -5952,7 +6028,7 @@ interface Process
 | --- | --- |
 | `readonly arch: string` | The architecture: `"x64"`, `"arm64"`, or `"unknown"`. Like `platform`, it names the target of the build, cannot be assigned to and is not callable. Capability: none. |
 | `readonly argv: string[]` | The command line; `argv[0]` is the program path, as in C — one index earlier than Node's, which puts `node` first. Each argument is the bytes the operating system passed, as a UTF-8 string. Read-only: an assignment to it or an element, `op=`, `++`, `--` and `push` are refused. It is an ordinary `string[]` (`length`, `a[i]`, `for...of`, passing it on) built once before the program runs and living outside the arena, and it needs a `main` entry point: a program without one, such as a wasm or N-API library, refuses every use with `` `process.argv` requires a `main` entry point ``. Under the `wasi` profile the WASI host supplies the arguments. Capability: none. |
-| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, `"win32"` for Windows, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
+| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
 | `exit(code: i32): never` | Ends the program with `code`, through libc's `exit(code)`, which flushes stdio; the arena is abandoned to the operating system. Statement position, and a terminator: `never` is how TypeScript spells that, so a function ending in `process.exit(c)` satisfies its return type in `tsc` as it does in `nish`, and code after it is `Unreachable code after process.exit`. A numeric literal `code` is an `i32` in either number mode. In a parallel body it is refused, as output is. Capability: exit. |
 
 ### ReadonlyArray
@@ -6065,7 +6141,7 @@ are not a valid string. Under Node a string is UTF-16, so an offset, a
 length or a code unit of text that is not ASCII differs there (NL8001
 warns wherever such a number meets a fact not counted in bytes). An unknown
 method is refused with the supported list: "Unknown method `codePointAt` on
-string"; there is no `charAt`, `toUpperCase` or `toString`.
+string"; there is no `charAt`, `split` or `toString`.
 
 ```ts
 interface String
@@ -6081,6 +6157,8 @@ interface String
 | `slice(start?: number, end?: number): string` | The same bytes, without the clamp: anything outside `0 <= start <= end <= s.length` panics with `slice out of range: [start, end) of length len` and exits 1, where JavaScript counts a negative offset from the end and answers `""` for a reversed pair. An in-range non-negative pair gives exactly what JavaScript's `String.prototype.slice` gives. A bound that is a negative literal, or that no proof places inside `[0, length]`, is reported by NL8002. Capability: none. |
 | `startsWith(searchString: string, position?: number): boolean` | Whether `searchString`'s bytes are a prefix. One argument. Capability: none. |
 | `substring(start: number, end?: number): string` | The bytes of `[start, end)`. Both ends are clamped into `[0, s.length]` and then swapped into order, as in JavaScript, so `s.substring(5, 0)` is `s.substring(0, 5)` and a negative offset is `0`. In a loop, a bound the compiler cannot place in `[0, s.length]` keeps the clamp and is reported by a performance warning; a test that reaches the call (`if (a >= 0 && a <= s.length)`) removes it, and `slice` has no clamp at all. Capability: none. |
+| `toLowerCase(): string` | The string with every character made lower case by Unicode 17.0.0's default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
+| `toUpperCase(): string` | The string with every character made upper case by Unicode 17.0.0's default mapping, so `"ß"` is `"SS"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
 
 ### StringConstructor
 
@@ -6164,6 +6242,116 @@ const crypto: { ... }
 | `getRandomValues(bytes: u8[]): Result<u8[], i32>` | Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux, looping over `EINTR` and short reads; `getentropy(3)` in 256-byte chunks on macOS); at most 65,536 bytes a call. A `u8[]` only, where the Web API takes any integer typed array: the byte is the unit a key or a nonce is written in, and anything else is refused at compile time (NL2402). An empty array is filled with nothing and answers `Ok`.<br><br>The array is written, so a `readonly u8[]` is refused (and, inside a `scope()` region, an array a task may read). It never exits: more than 65,536 bytes answers `Err(22)` (`EINVAL`) having drawn nothing, and a source that fails answers `Err` with its errno, which may leave a prefix of `bytes` written. Nothing weaker is ever substituted. It is no panic site, so code built without `--allow-panics` calls it and turns the `Err` into its own; like every `Result`, it must be handled. It is the source for a key. `crypto` has no other member (NL2403, for example `crypto.randomUUID`). Refused at compile time on wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain `u8[]` too and answers the same `Result`; without the prelude it takes only a typed array. Capability: entropy. |
 
 ## Types
+
+### ByValue
+
+`ByValue<T>`: a C struct a `declare function` takes or returns by value
+(docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+It is written only as the whole type of a parameter or of the result, and a
+plain `T` there stays C's `struct T *`.
+
+```ts
+declare class Point {
+  x: f64;
+  y: f64;
+}
+declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+```
+
+The call copies the fields both ways. C gets its own copy of an argument, so
+nothing it writes reaches the caller, and a result is a new object the
+program owns. The compiler passes the copy the way the target's C compiler
+does, in registers or on the stack.
+
+```ts
+type ByValue<T> = T
+```
+
+### CAt
+
+`CAt<T, Offset>`: a field of a `declare class` that starts at byte `Offset`
+of the C struct (docs/LANGUAGE.md -> C struct layouts). The field is a plain
+`T` in every other way.
+
+```ts
+declare class Value implements CSized<8> {
+  whole: CAt<i64, 0>; // `union { int64_t whole; double real; }`
+  real: CAt<f64, 0>;
+}
+```
+
+Fields may overlap, which is how the members of a C union are written. A
+field that holds a pointer may not, since nothing in the struct says which
+member C wrote last. A union whose tag says so is one field instead, typed
+as a discriminated union of the members. An offset holds for the target whose
+header it was read from: a struct with a pointer or a `long` in it has others
+on other targets.
+
+```ts
+type CAt<T, Offset extends number> = T
+```
+
+### CBits
+
+`CBits<T, N>`: a C bitfield of `N` bits, `T name : N` (docs/LANGUAGE.md -> C
+struct layouts). `T` is an integer type from `i8` to `u64`.
+
+```ts
+declare class Flags {
+  ready: CBits<u32, 1>;
+  mode: CBits<u32, 3>;
+}
+```
+
+A read gives the field's bits as a `T`, sign-extended for a signed `T`. A
+write keeps the low `N` bits of the value, as C does, and leaves the
+neighbours alone. Bitfields are packed the way the target's C compiler packs
+them. `CBits<T, N, At>` states the field's first bit instead, counted from
+the start of the struct.
+
+```ts
+type CBits<T, N extends number, At extends number = 0> = T
+```
+
+### CFormat
+
+`CFormat<K>`: the format string of a variadic C function that reads its other
+arguments as `printf` or `scanf` does. `nish c-import` writes it from the
+header's `__attribute__((format(...)))`. It is a `string`, and it is written
+only on one parameter of a `declare function` that ends in
+`...args: CVarArg[]`.
+
+```ts
+declare function log_line(level: i32, format: CFormat<"printf">, ...args: CVarArg[]): void;
+log_line(2, "%d of %d", 3, 4);
+```
+
+After a `"printf"` format, which is a string literal, every argument is
+checked against its conversion. After a `"scanf"` format every argument is a
+`CPtr`, because C writes through it.
+
+```ts
+type CFormat<K extends "printf" | "scanf"> = string
+```
+
+### CVarArg
+
+`CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
+It is written only as the element of the rest parameter `...args: CVarArg[]`
+that ends a `declare function`, and `args` there is no array: each argument is
+passed on its own, the way C passes one after `...`.
+
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+printf("%s is %d\n", "nish", 4);
+```
+
+A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
+`f32` is refused, because C reads a double there: write `toF64(x)`.
+
+```ts
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr
+```
 
 ### HostHandle
 

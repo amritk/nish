@@ -10,6 +10,7 @@ setting a signal to the value it has runs nothing.
 | a value the program writes | [`signal`](#a-signal-a-computed-and-an-effect) |
 | a value worked out from others | [`computedI32`, `computedF64`, `computedBool`, `computedStr`](#a-signal-a-computed-and-an-effect) |
 | something that happens when a value changes | [`effect`](#a-signal-a-computed-and-an-effect) |
+| a list whose items come and go | [`ListSignal`](#a-list-that-changes) |
 | what a key press or a click does | [`handler`](#a-list-of-rows) |
 | several writes seen as one | [`begin` and `end`](#several-writes-as-one) |
 | to free a row or a screen at once | [`Scope`](#freeing-what-you-made) |
@@ -194,6 +195,144 @@ keep it, because the buffer is written over.
 To point a computed at another object, such as a row that now shows another
 item, call the store's `setCtxStr` (or `setCtxI32`, `setCtxF64`, `setCtxBool`)
 with the computed and its new context.
+
+## A list that changes
+
+`ListSignal` is an array that readers follow. It also gives every item a
+**stamp**, a number that says which items are new to a reader, with no need to
+compare them:
+
+<!-- nish:ok -->
+```ts inbox.ts
+import { ListSignal, Rt, Store } from "nish/signals";
+
+class Mail {
+  subject: string;
+  read: boolean;
+
+  constructor(subject: string, read: boolean) {
+    this.subject = subject;
+    this.read = read;
+  }
+}
+
+class Inbox {
+  mails: ListSignal<Mail>;
+  store: Store<Inbox>;
+  seen: i32 = 0;
+  epoch: i32 = 0;
+
+  constructor(rt: Rt) {
+    this.mails = new ListSignal<Mail>(rt);
+    this.store = new Store<Inbox>(rt, rt.addStore(updateInbox));
+  }
+}
+
+const INBOX = new Array<Inbox | null>(1);
+
+const updateInbox = (_rt: Rt, node: i32): boolean => {
+  const inbox = INBOX[0];
+  return inbox !== null && inbox.store.update(node);
+};
+
+const isUnread = (_inbox: Inbox, mail: Mail): boolean => !mail.read;
+
+const count = (inbox: Inbox): void => {
+  console.log(`${inbox.mails.count.get()} in the list`);
+};
+
+const showNew = (inbox: Inbox): void => {
+  const mails = inbox.mails;
+  if (mails.epoch() !== inbox.epoch) {
+    inbox.epoch = mails.epoch();
+    inbox.seen = 0;
+  }
+  for (let i: i32 = 0; i < mails.length(); i++) {
+    const mail = mails.at(i);
+    if (mail !== null && mails.stamp(i) > inbox.seen) {
+      console.log(`  ${i}: ${mail.subject}${mail.read ? " (read)" : ""}`);
+    }
+  }
+  inbox.seen = mails.version.get();
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const inbox = new Inbox(rt);
+  INBOX[0] = inbox;
+  inbox.store.effect(inbox, count);
+  inbox.store.effect(inbox, showNew);
+  inbox.mails.push(new Mail("Lunch?", false));
+  inbox.mails.push(new Mail("Invoice", false));
+  inbox.mails.set(0, new Mail("Lunch?", true));
+  inbox.mails.insert(0, new Mail("Hello", false));
+  console.log(`dropped ${inbox.mails.retain(inbox, isUnread)}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run inbox.ts
+0 in the list
+1 in the list
+  0: Lunch?
+2 in the list
+  1: Invoice
+  0: Lunch? (read)
+3 in the list
+  0: Hello
+2 in the list
+dropped 1
+```
+
+- `push`, `set`, `insert`, `remove`, `retain` and `clear` write the list.
+  `length()`, `at(i)`, `stamp(i)` and `epoch()` read it, and a computed or an
+  effect that calls one runs again after any change. `count` changes only when
+  the length does: `set` above printed no new count.
+- A write gives the item it writes a new stamp, and a stamp moves with its item.
+  So `insert` printed one mail, although the other two moved.
+- A change raises `version`, and no stamp is above it. After about two thousand
+  million changes both start again from a low number and `epoch()` moves: forget
+  the stamps you kept, as `showNew` does.
+- The list does not see a field written inside an item. Call `set` with the same
+  object to say that it changed.
+- `insert` and `remove` move every item after the index. To take out many, call
+  `retain` with a function that says which to keep: it goes over the list once.
+  That function can read the list and cannot write it.
+- An index out of range is no error: `at` answers `null`, `stamp` answers 0, and
+  a write answers `false`.
+- `dispose()` frees the list's place in the graph. The list keeps its items and
+  takes no more writes.
+- A computed cannot write a list either. A refused `set`, `insert` or `remove`
+  answers `false` and a refused `retain` answers 0, but `push` and `clear` answer
+  nothing, so they give no sign.
+
+An item has to be of a type that can be `null`, such as a class or a string,
+because `at` answers `T | null`. Keep numbers in a class:
+
+<!-- nish:ok -->
+```ts
+import { ListSignal, Rt } from "nish/signals";
+
+class Score {
+  value: i32;
+
+  constructor(value: i32) {
+    this.value = value;
+  }
+}
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const scores = new ListSignal<Score>(rt);
+  scores.push(new Score(40));
+  const first = scores.at(0);
+  console.log(first === null ? 0 : first.value);  // 40
+  rt.close();
+  return 0;
+};
+```
 
 ## Several writes as one
 
