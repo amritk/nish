@@ -1286,7 +1286,7 @@ container:
 survey's fnv pattern goes from 4 sites (16 lines) at `118895ce` to 3 (12 lines),
 one of which is the atom. This stage claims no gain in speed.
 
-**On the atom:** `TlsTicketCache`'s `home` in `std/net/tls/ticket.ts`, and
+**On the atom:** `TlsTicketStrikes.home` in `std/net/tls/ticket.ts`, and
 `routerHashWord` in `std/net/router.ts`, which keeps its name and signature.
 `routerHashWord` is a copy of the step though its hash is not FNV-1a of the
 path: after the first byte it takes in a little-endian 32-bit word at a time,
