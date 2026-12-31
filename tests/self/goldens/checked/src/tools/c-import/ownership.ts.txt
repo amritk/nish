@@ -115,7 +115,7 @@ function markOf(line: string): OwnershipMark | null -> @markOf
   local +2:9 known: boolean (const)
 function functionAttributeLines(dump: string, word: string): string[] -> @functionAttributeLines [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: nish_array_grow nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 lines: string[] (const)
   local +1:9 first: i32 (const)
@@ -123,7 +123,7 @@ function functionAttributeLines(dump: string, word: string): string[] -> @functi
   local +5:7 start: i32 (let)
   local +7:11 nl: i32 (const)
   local +8:11 end: i32 (const)
-  local +12:11 tree: i32 (const)
+  local +12:11 branch: i32 (const)
   local +19:11 initial: i32 (const)
   local +20:11 line: string (const)
 function ownershipMarks(dump: string): OwnershipMark[] | null -> @ownershipMarks [exported]

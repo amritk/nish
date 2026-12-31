@@ -4686,11 +4686,11 @@ function checkVariadicArgument(ctx: CheckContext, sig: FunctionSig, arg: Node, p
   callee -3:73 readsWhat -> @readsWhat
   callee -1:16 isTargetWidth -> @isTargetWidth
   callee -1:30 lengthModifier -> @lengthModifier
-  callee +0:35 new FormatUse -> @FormatUse.constructor
-  callee +4:7 promotedType -> @promotedType
-  callee +5:5 CheckContext.error -> @CheckContext.error
-  callee +5:20 badVariadicMessage -> @badVariadicMessage
-  callee +5:59 TypeTable.typeName -> @TypeTable.typeName
+  callee +1:9 new FormatUse -> @FormatUse.constructor
+  callee +6:7 promotedType -> @promotedType
+  callee +7:5 CheckContext.error -> @CheckContext.error
+  callee +7:20 badVariadicMessage -> @badVariadicMessage
+  callee +7:59 TypeTable.typeName -> @TypeTable.typeName
 function readsType(conversion: string, type: i32): boolean -> @readsType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: conversion type
