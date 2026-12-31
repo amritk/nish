@@ -130,7 +130,7 @@ stages:
 # WP68 — shared libraries, layered like atomic design
 
 ## Context
-S1 landed: the survey of duplicated helpers, the benches that time each cluster's copies, the tiers (atoms, molecules, organisms, pages) and their import rule — see [the design note](../../docs/wp68-shared-libraries.md) (1 of 9 done). Design note: [docs/wp68-shared-libraries.md](../../docs/wp68-shared-libraries.md), whose [section 11](../../docs/wp68-shared-libraries.md#11-stages) gives each stage's baseline, measured gain and non-regression benches. Every stage ends with a `Measured:` trailer. The plan is issue #1868. The owner's decisions D1 to D6 (section 9) all carry a recommendation in the note.
+S1 to S4 landed: the survey of duplicated helpers, the benches that time each cluster's copies, the tiers (atoms, molecules, organisms, pages) and their import rule, and the hex, decimal and big-endian load clusters — see [the design note](../../docs/wp68-shared-libraries.md) (4 of 9 done). Design note: [docs/wp68-shared-libraries.md](../../docs/wp68-shared-libraries.md), whose [section 11](../../docs/wp68-shared-libraries.md#11-stages) gives each stage's baseline, measured gain and non-regression benches. Every stage ends with a `Measured:` trailer. The plan is issue #1868. The owner's decisions D1 to D6 (section 9) all carry a recommendation in the note.
 
 ## Run layout
 
