@@ -1,11 +1,11 @@
-// WP68 S9: the TLS ticket cache and the router fold their hashes through
+// WP68 S9: the TLS ticket strike list and the router fold their hashes through
 // std/atoms/hash.ts. Every program that links nish/net/tls/ticket or
 // nish/net/router writes the new module and the caller's new declaration and
 // call, and the storage after the new module in the link is numbered one higher.
 const changelog = "FNV-1a step in std/atoms/hash.ts"
 
 const TICKET =
-  "TlsTicketCache's home folds the ticket id through fnv1aStep, so the module declares it and calls it"
+  "TlsTicketStrikes.home folds the ticket id through fnv1aStep, so the module declares it and calls it"
 const ROUTER = "routerHashWord calls fnv1aStep, so the module declares it and calls it"
 const RENUMBERED =
   "std/atoms/hash.ts joins the program's modules, so the symbols numbered by module after it are one higher"
