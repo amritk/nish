@@ -1212,6 +1212,9 @@ export class TextInput {
     const size = this.isMulti ? toF64(this.rows) * line : this.atX + toF64(thick)
     const tall = px(Math.ceil(line))
     view.minHeight(tall)
+    if (this.isMulti) {
+      body.minHeight(px(Math.ceil(size)))
+    }
     this.find(this.shownCursor(), 0, 0)
     const down = toF64(this.atRow) * line
     caret
@@ -1766,7 +1769,14 @@ class Desk {
       }
       return
     }
-    const isNew = this.isLost
+    // The window can close and another one open. The host then forgot the field without a blur.
+    const isOff = GFX_TEXT[GFX_TEXT_ON] === 0
+    if (isOff && field.composing.length > 0) {
+      // As a blur does. The frame that shows the text comes here again.
+      field.commit()
+      return
+    }
+    const isNew = isOff || this.isLost
     if (isNew) {
       this.isLost = false
       gfxListenText(true, !field.isMulti, field.isMasked)

@@ -355,6 +355,7 @@ import {
   GFX_WROTE_PASTED,
   GFX_WROTE_REFUSED,
   GFX_WROTE_TYPED,
+  gfxListenText,
   gfxPushComposed,
   gfxPushText,
 } from "nish/gfx/text"
@@ -946,8 +947,7 @@ export const runApp = (app: App): i32 => {
   gfxLockPointer(false)
   gfxPointerLocked(false)
   // So did text input. A field that still has the focus gets it again in the next window.
-  GFX_NATIVE_TEXT_DONE[0] = -1
-  GFX_NATIVE_TEXT_DONE[1] = 0
+  gfxListenText(false, false, false)
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)

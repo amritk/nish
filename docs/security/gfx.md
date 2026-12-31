@@ -1443,7 +1443,7 @@ last starts with `gfx text:`, and a page guard that has a mutant is named `witho
 | NUL and the control characters are left out, C1 and DEL included. A tab stays | `cleanText` | "NUL and control characters are left out", "and the ones of two bytes" and "a tab stays" (`ui_text_input_outside`) |
 | A line break in a field of one line is a space, so a paste cannot add a line there or press Enter. A field of several lines keeps it, as one LF | `cleanText` | "a line break in a field of one line is a space", "a line break is a space there too" and "a field of several lines keeps them" (`ui_text_input_outside`) |
 | A record of the host that names a place outside the text box changes nothing, nor does one about what the box had before | `Desk.edit`, `Desk.move`, `GfxWritten.take` | "one that is not in the box is not" and "an edit of what the box had before is dropped" (`ui_text_input_outside`) |
-| The program puts at most 2,048 bytes of a text in the text box of the page, and fills the box again when an edit makes it longer | `Desk.fill`, `Desk.keep` (`std/ui/text-input.ts`) | "the box has a part of a long text" (`ui_text_input_outside`) |
+| The program puts at most 2,048 bytes of a text in the text box of the page, and fills the box again when an edit makes it longer | `Desk.fill`, `keep` (`std/ui/text-input.ts`) | "the box has a part of a long text" (`ui_text_input_outside`) |
 | One edit in the page's box brings at most 65,536 bytes. A longer one is refused whole and the box goes back to what it had | `sync` (`runtime/page-gfx-text.mjs`), `gfxPushText` | "without the cap on an edit" |
 | A text for which the ring has no room is not taken in part, and the page keeps an edit until there is room | `gfxPushText`, `push` and `sync` (`runtime/page-gfx-text.mjs`) | "without the change that waits for room" |
 | Text reaches only the field that had the focus when it was typed, a Tab in the same frame included. A composition stays in the field it began in | `Desk.hear`, `Desk.leave` | "what is typed before a Tab in one frame is for the first field", "and what is typed after it for the next" and "and the next one gets none of it" (`ui_text_input_outside`) |
@@ -1456,8 +1456,8 @@ last starts with `gfx text:`, and a page guard that has a mutant is named `witho
 A page never asks for the clipboard by itself. It reads the text of the browser's own
 `paste` event, and writes in the gesture that asked for the copy. A browser may
 refuse a write, and then the clipboard keeps what it had and the program goes on.
-A cut has removed its text by then, because the answer comes a frame or more later,
-and undo brings it back.
+A cut has removed its text by then, because the answer comes a frame or more later.
+Undo brings it back if `undoBytes` has room for it.
 On a native window the clipboard is read when Ctrl+V or Cmd+V is pressed in a field.
 
 What this does not promise:

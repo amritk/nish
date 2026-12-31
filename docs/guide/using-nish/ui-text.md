@@ -261,7 +261,7 @@ button.
   the tab are dropped. A line feed stays in a `multiline` field and is a space in the others.
 - **A browser may refuse.** It gives a page the clipboard only while the person presses a
   key or a button, and can say no even then. The clipboard then keeps what it had. A cut has
-  taken the text out by that time, and undo brings it back.
+  taken the text out by that time. Undo brings it back, if `undoBytes` has room for it.
 
 `password()` hides the text from someone who looks at the screen, and keeps copy and cut
 from putting it on the clipboard. It does no more than that: the `Text` holds the password

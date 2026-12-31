@@ -28,6 +28,7 @@ import {
   GFX_WROTE_SELECTED,
   GFX_WROTE_TYPED,
   GfxWritten,
+  gfxListenText,
   gfxPushComposed,
   gfxPushText,
 } from 'nish/gfx/text'
@@ -355,6 +356,23 @@ const secret = (w: World): void => {
   w.t.eqStr('what is composed is masked too', shown(f), '********')
 }
 
+// The window closes in the middle of a composition, and another one opens.
+const reopened = (w: World): void => {
+  const { t } = w
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  w.compose('に', 3)
+  gfxListenText(false, false, false)
+  w.draw()
+  w.is('what was composed when the window closed is in the text', f, 'abに|')
+  t.ok('and is composed no more', !f.isComposing && f.composing.length === 0)
+  w.draw()
+  t.ok('the next window is told of the field', GFX_TEXT[GFX_TEXT_ON] !== 0)
+  w.box('and what it has', 'abに|')
+  w.key(KEY_LEFT, 0)
+  w.is('whose keys work', f, 'ab|に')
+}
+
 const boxed = (w: World): void => {
   const { t } = w
   const scope = new Scope(w.ui.rt)
@@ -442,6 +460,7 @@ export const main = (): i32 => {
   capped(new World(t, makeUi(new Rt())))
   copying(new World(t, makeUi(new Rt())))
   secret(new World(t, makeUi(new Rt())))
+  reopened(new World(t, makeUi(new Rt())))
   boxed(new World(t, makeUi(new Rt())))
   windowed(new World(t, makeUi(new Rt())))
   counted(t)
