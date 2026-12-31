@@ -18,9 +18,9 @@ const LETTER_Z: i32 = 122
 
 /** `text` in UTF-8, made once: the rounds measure the field, not this. */
 const bytesOf = (text: string): u8[] => {
-  const bytes: u8[] = []
-  for (let i = 0; i < text.length; i++) {
-    bytes.push(toU8(text.charCodeAt(i)))
+  const bytes = new Array<u8>(text.length)
+  for (let i = 0; i < bytes.length && i < text.length; i++) {
+    bytes[i] = toU8(text.charCodeAt(i))
   }
   return bytes
 }
