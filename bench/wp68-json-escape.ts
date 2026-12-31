@@ -12,8 +12,8 @@
 // over the rounds is printed for each case, each with its own twin band and
 // checksums: length and density vary apart (64 and 1024 bytes, each at 1 in
 // 16 and 1 in 256 escaped), and 8, 16 and 32 bytes at 1 in 256 sit around
-// `JSON_PLAIN_RUN_MIN` = 16 (std/json.ts), where std's writer turns from its
-// byte loop to `runs`. Two lengths that are not a multiple of 8 (13 and 100
+// `JSON_PLAIN_RUN_MIN` = 16 (std/molecules/json-escape.ts), where std's writer
+// turns from its byte loop to `runs`. Two lengths that are not a multiple of 8 (13 and 100
 // bytes, at 1 in 256) and a million empty strings close the list; the empty
 // case's output does not change from round to round, since it reads no byte.
 // WP68 S5 added `dense` and `words` over bytes, 16-byte strings at 1 in 16, and
@@ -34,7 +34,7 @@ const EMPTY_COUNT: i32 = 1048576
 /** Room for every byte escaped as `\u00xx`, plus two quotes a string of one byte. */
 const ROOM: i32 = SIZE * 8
 
-/** `jsonShortEscape`, std/json.ts, with its named constants written out. */
+/** `shortEscape`, std/molecules/json-escape.ts, with its named constants written out. */
 const shortEscape = (code: i32): i32 => {
   if (code === 34 || code === 92) {
     return code
@@ -57,11 +57,11 @@ const shortEscape = (code: i32): i32 => {
   return 0
 }
 
-/** `jsonHexByte`, std/json.ts. */
+/** `lowerHexDigit`, std/molecules/json-escape.ts. */
 const hexByte = (nibble: i32): i32 => (nibble < 10 ? 48 + nibble : 97 + nibble - 10)
 
 /**
- * The byte loop of `jsonWriterPutBytes`, std/json.ts, which that function
+ * The byte loop of `putJsonBytes`, std/molecules/json-escape.ts, which that function
  * runs below `JSON_PLAIN_RUN_MIN`, with the cursor passed and returned rather
  * than kept in a writer: one test and one store a plain byte. -1 when `out` is
  * full. No shipped caller runs this loop over a byte window of 16 bytes or
@@ -162,7 +162,7 @@ const byteB = (out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 => {
   return at + 1
 }
 
-/** `jsonWriterPutRuns`, std/json.ts, reshaped as `byteA` is: plain runs found by `skipJsonPlain` and moved by `copyBytes`. */
+/** `putJsonRuns`, std/molecules/json-escape.ts, reshaped as `byteA` is: plain runs found by `skipJsonPlain` and moved by `copyBytes`. */
 const runs = (out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 => {
   const cap: i32 = toI32(out.length)
   let at: i32 = at0
@@ -731,7 +731,7 @@ export const main = (): i32 => {
   failed += measure("1024-byte strings, 1 byte in 16 escaped", 1024, 63)
   failed += measure("1024-byte strings, 1 byte in 256 escaped", 1024, 1023)
   failed += measure("16-byte strings, 1 byte in 16 escaped", 16, 63)
-  // Around JSON_PLAIN_RUN_MIN = 16 (std/json.ts), at one density.
+  // Around JSON_PLAIN_RUN_MIN = 16 (std/molecules/json-escape.ts), at one density.
   failed += measure("8-byte strings, 1 byte in 256 escaped", 8, 1023)
   failed += measure("16-byte strings, 1 byte in 256 escaped", 16, 1023)
   failed += measure("32-byte strings, 1 byte in 256 escaped", 32, 1023)

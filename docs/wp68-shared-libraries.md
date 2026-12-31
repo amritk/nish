@@ -1278,3 +1278,155 @@ container:
 **Sizes.** `build/nish` goes from 7,881,408 to 7,881,968 bytes, and
 `bench/web-frameworks/nish/http-server` at `--profile speed` goes from
 806,488 to 806,504.
+
+## 16. Result: S5, the JSON escape molecule
+
+`std/molecules/json-escape.ts` is the first molecule. `putJsonBytes` writes a
+window of bytes as a quoted JSON string: through `skipJsonPlain` and
+`tryCopyBytes` from 16 bytes, and through a byte loop below that.
+`putJsonEscape` writes one escape. The survey's json-escape pattern goes from 8
+sites and 228 lines to 7 and 157. It does not match the molecule's escape table,
+`shortEscape` (21 lines), so 8 and 178 is the honest count. No gain is claimed, and
+neither of the two changes §11 left open for measurement is made.
+
+**On the molecule:** `jsonWriterPutBytes`, now a call to `putJsonBytes`, and
+`jsonPutStringWalk`, which calls `putJsonEscape`, both in `std/json.ts`.
+`tests/link/wp68_json_escape` compares the molecule with the old loop, written
+out in the test, for every byte value and on both sides of the 16-byte switch,
+with a buffer that is too small by each number of bytes that matters.
+
+**Not on the molecule, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `std/json.ts` `putPlain` and `putEscaped`, the loop over a `string` | It reads four bytes at a time from a `string`, and runs over one gain nothing (below). It keeps its own `jsonShortEscape`, `jsonHexByte` and `jsonIsPlainByte` (`shortEscape`, `lowerHexDigit` and `isPlainByte` in the molecule): imported, they are inlined only at link time. With one escape in 16 bytes, a string was then written 5 to 9% slower without the first and the last, and 1.6 to 1.9% slower at 1024 bytes without `jsonHexByte`. |
+| `std/json.ts` `jsonPutStringWalk`, the loop around the escape | Its source is a `readonly u8[]`, which `putJsonBytes` cannot take while `skipJsonPlain` in `std/bytes.ts` asks for a `u8[]`. The compiler replaces its one call natively, so only Node and `--emit-ts` run it. |
+| `std/json.ts` `jsonSpanEnd` (`spanEnd` in the molecule) | Range arithmetic, not an escape: `std/text.ts` has it too, as `textSpanEnd`, and its one home would be `std/bytes.ts`, which this stage does not change. |
+| `std/failure.ts` `jsonQuote` | It may import no molecule: the modules that report a failure would all reach one. |
+| `std/json-tokenizer.ts` `jsonTokShortEscape` | The other direction: from an escape's letter to its byte. |
+| `src/support/ice.ts` | It writes while the compiler is failing, and passing its message to a function would make the message escape to the heap. |
+| `src/support/strings.ts` `jsonQuote` | `src/` cannot import the molecule until a release ships it, and a relative import gives the file two package identities (§15). |
+
+One copy is left inside the molecule. The byte loop of `putJsonBytes` has
+`putJsonEscape`'s body written out, because a call there makes a window of 15
+bytes 5 to 12% slower.
+
+### The escape alone
+
+`bench/wp68-json-escape.ts`, 12 interleaved runs, under `taskset -c 2` on an
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores). All its sides are the bench's own
+transcriptions. Each cell is the median of a side's ratio to the byte loop, with
+the min-max spread; below 1 is faster. "Runs" is the shipped path from 16 bytes.
+"Density" is runs that turn to the byte loop when plain runs are short, "words"
+tests four bytes at a time, and the twin is the byte loop again.
+
+```
+node bench/wp68-run.mjs --compiler build/seed/bin/nish --runs 12 json-escape
+```
+
+| Input | Twin | Runs | Density | Words |
+| --- | --- | --- | --- | --- |
+| 8 bytes, 1 in 256 | 0.99 (0.88-1.01) | 1.16 (1.04-1.18) | 1.54 (1.49-1.62) | 0.69 (0.60-0.71) |
+| 13 bytes, 1 in 256 | 0.97 (0.95-1.02) | 0.99 (0.94-1.05) | 2.01 (1.87-2.09) | 0.67 (0.63-0.75) |
+| 16 bytes, 1 in 256 | 0.99 (0.94-1.00) | 0.59 (0.56-0.61) | 0.58 (0.54-0.60) | 0.59 (0.55-0.61) |
+| 16 bytes, 1 in 16 | 1.00 (0.96-1.05) | 1.38 (1.18-1.43) | 1.36 (1.17-1.39) | 1.31 (1.12-1.35) |
+| 32 bytes, 1 in 256 | 0.99 (0.92-1.01) | 0.36 (0.33-0.38) | 0.39 (0.37-0.42) | 0.47 (0.44-0.49) |
+| 64 bytes, 1 in 256 | 0.99 (0.91-1.03) | 0.30 (0.29-0.33) | 0.32 (0.30-0.33) | 0.52 (0.47-0.54) |
+| 64 bytes, 1 in 16 | 0.99 (0.96-1.03) | 1.15 (1.12-1.28) | 1.37 (1.33-1.65) | 1.33 (1.30-1.58) |
+| 100 bytes, 1 in 256 | 0.98 (0.92-1.03) | 0.30 (0.29-0.33) | 0.32 (0.30-0.35) | 0.62 (0.58-0.66) |
+| 1024 bytes, 1 in 256 | 0.97 (0.91-0.99) | 0.23 (0.22-0.25) | 0.24 (0.21-0.25) | 0.59 (0.51-0.63) |
+| 1024 bytes, 1 in 16 | 0.99 (0.98-1.01) | 1.06 (1.04-1.25) | 1.38 (1.32-1.40) | 1.41 (1.38-1.44) |
+
+**The density switch is not made.** On text with one escape in 16, where it
+should help, it is slower than plain runs at 64 and 1024 bytes and level at
+16. The length alone decides, as before. Words are faster than the byte loop at
+8 and 13 bytes; no stage has measured that in the writer.
+
+**Runs over a `string` are not made either.** The same table for a `string`,
+against the shipped loop's shape:
+
+| Input | Twin | Runs |
+| --- | --- | --- |
+| 8 bytes, 1 in 256 | 0.98 (0.92-1.01) | 0.97 (0.83-1.04) |
+| 13 bytes, 1 in 256 | 0.99 (0.91-1.07) | 1.10 (0.85-1.22) |
+| 16 bytes, 1 in 256 | 0.99 (0.93-1.04) | 0.99 (0.68-1.07) |
+| 16 bytes, 1 in 16 | 0.99 (0.97-1.09) | 1.06 (0.94-1.12) |
+| 32 bytes, 1 in 256 | 0.97 (0.91-1.02) | 0.76 (0.67-0.83) |
+| 64 bytes, 1 in 256 | 1.19 (1.03-1.36) | 1.06 (0.93-1.44) |
+| 64 bytes, 1 in 16 | 1.00 (0.97-1.02) | 1.06 (0.95-1.14) |
+| 100 bytes, 1 in 256 | 0.97 (0.63-1.06) | 0.92 (0.68-1.32) |
+| 1024 bytes, 1 in 256 | 0.98 (0.95-1.03) | 1.24 (1.11-1.30) |
+| 1024 bytes, 1 in 16 | 1.02 (1.01-1.04) | 1.18 (1.16-1.28) |
+| empty | 1.06 (1.01-1.11) | 0.74 (0.66-0.78) |
+
+They lose at 1024 bytes and win only at 32 bytes and on the empty string, and
+the shipped writer first tries `putPlain`, which this bench leaves out.
+
+### The callers
+
+`bench/json-writer`, 20 rounds, on the same processor, against
+`118895ce6`. Each cell is the minimum and the median in ns, so a `+` is slower
+than the base; the band is the base against its own copy.
+
+```
+taskset -c 2 node bench/json-writer/run.mjs --compiler build/nish --base <nish built at 118895ce6> --rounds 20
+```
+
+| Input | Base | New | New vs base | Band |
+| --- | --- | --- | --- | --- |
+| minified | 26.5 / 33.9 | 26.5 / 33.8 | 0.0% / -0.3% | 0.0% / 0.0% |
+| pretty | 39.0 / 49.8 | 39.0 / 49.8 | 0.0% / 0.0% | 0.2% / 0.2% |
+| f64 | 271.4 / 345.6 | 271.4 / 345.8 | 0.0% / +0.1% | 0.0% / 1.2% |
+| string 8, 1 in 256 | 7.3 / 9.4 | 7.4 / 9.4 | +1.4% / 0.0% | 0.1% / 0.4% |
+| string 8, 1 in 16 | 10.2 / 13.0 | 10.1 / 13.0 | -1.0% / 0.0% | 0.1% / 0.5% |
+| string 15, 1 in 256 | 9.6 / 12.3 | 9.6 / 12.3 | 0.0% / 0.0% | 0.0% / 0.1% |
+| string 15, 1 in 16 | 16.1 / 20.5 | 16.1 / 20.5 | 0.0% / 0.0% | 0.7% / 0.3% |
+| string 16, 1 in 256 | 9.6 / 12.3 | 9.7 / 12.3 | +1.0% / 0.0% | 0.2% / 0.1% |
+| string 16, 1 in 16 | 15.3 / 19.4 | 15.2 / 19.3 | -0.7% / -0.5% | 0.1% / 0.6% |
+| string 64, 1 in 256 | 25.2 / 32.2 | 25.0 / 32.1 | -0.8% / -0.3% | 0.1% / 0.7% |
+| string 64, 1 in 16 | 97.3 / 123.4 | 97.0 / 122.5 | -0.3% / -0.7% | 0.6% / 0.2% |
+| string 1024, 1 in 256 | 398.7 / 509.3 | 398.2 / 509.0 | -0.1% / -0.1% | 0.1% / 0.0% |
+| string 1024, 1 in 16 | 1396.3 / 1428.3 | 1398.7 / 1411.4 | +0.2% / -1.2% | 0.1% / 0.4% |
+| bytes 8, 1 in 256 | 11.1 / 14.0 | 10.9 / 13.8 | -1.8% / -1.4% | 0.8% / 2.5% |
+| bytes 8, 1 in 16 | 11.5 / 14.8 | 11.0 / 14.3 | -4.3% / -3.4% | 0.9% / 0.3% |
+| bytes 15, 1 in 256 | 16.7 / 21.8 | 16.1 / 20.6 | -3.6% / -5.5% | 0.4% / 0.4% |
+| bytes 15, 1 in 16 | 17.1 / 21.9 | 16.4 / 21.0 | -4.1% / -4.1% | 1.7% / 0.5% |
+| bytes 16, 1 in 256 | 10.3 / 13.1 | 10.0 / 12.8 | -2.9% / -2.3% | 0.3% / 0.2% |
+| bytes 16, 1 in 16 | 17.4 / 22.2 | 16.9 / 21.8 | -2.9% / -1.8% | 2.2% / 0.3% |
+| bytes 64, 1 in 256 | 13.7 / 17.5 | 13.4 / 17.3 | -2.2% / -1.1% | 0.4% / 0.8% |
+| bytes 64, 1 in 16 | 93.1 / 119.9 | 92.7 / 119.1 | -0.4% / -0.7% | 1.6% / 0.5% |
+| bytes 1024, 1 in 256 | 104.9 / 134.6 | 102.6 / 132.1 | -2.2% / -1.9% | 0.0% / 0.1% |
+| bytes 1024, 1 in 16 | 1155.3 / 1472.7 | 1107.9 / 1413.0 | -4.1% / -4.1% | 0.6% / 0.1% |
+
+No row's median is slower outside its band. Two `string` minima are up by
+0.1 ns, the last digit printed, with level medians. The byte windows read 0.4 to
+5.5% faster; this stage does not claim that, because it came with the code's
+layout and not with a change to the work.
+
+The JSON cases of `bench/http1-request`, median ns:
+
+```
+taskset -c 2 node bench/http1-request/run.mjs --compiler build/nish --base 118895ce6 --rounds 11 --case json1k --case json4k --case json16k --case json40k
+```
+
+| Case | New | Base | Base vs new | Band, new / base |
+| --- | --- | --- | --- | --- |
+| json1k | 762.1 | 752.1 | -1.3% | ±1.4% / ±1.5% |
+| json4k | 2853.1 | 2877.1 | +0.8% | ±0.5% / ±0.2% |
+| json16k | 8701.7 | 8629.2 | -0.8% | ±1.2% / ±0.4% |
+| json40k | 25373.7 | 27821.6 | +9.6% | ±5.2% / ±0.4% |
+
+No case is slower outside its band, and the `json40k` difference is not a gain:
+an earlier run of the same command had it at -0.4%.
+
+**Instructions.** `node bench/run.mjs --instructions` at both commits in one
+container: 114 rows moved, and three of them by more than 0.005%. No row of
+`bench/instructions.json` changes.
+
+| Row | Base | New | Change |
+| --- | --- | --- | --- |
+| `std-net-static` | 14,335,484 | 14,338,493 | +0.021% |
+| `std-json-schema` | 196,902,814 | 196,923,228 | +0.010% |
+| `std-ui-import-tokens` | 1,522,718 | 1,522,607 | -0.007% |
+
+**Sizes.** `build/nish` is 9,452,960 bytes, and 9,452,976 at the base.

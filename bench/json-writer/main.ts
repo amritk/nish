@@ -47,25 +47,13 @@ const randomTexts = (texts: i32, length: i32, every: i32): u8[][] => {
   return all
 }
 
-/** `bytes`, all of them ASCII, as a string. */
-const asciiText = (bytes: u8[]): string => {
-  const parts: string[] = []
-  for (const b of bytes) {
-    parts.push(String.fromCharCode(toI32(b)))
-  }
-  return parts.join("")
-}
-
 /** The `string` and `bytes` modes: `count` writes of a `length`-byte value, one byte in `every` escaped. */
-const timeTexts = (count: i32, fromBytes: boolean, length: i32, every: i32): i32 => {
+const timeTexts = (count: i32, fromBytes: boolean, length: i32, every: i32): void => {
   // Enough short texts that a branch predictor cannot learn where their
   // escapes are, and few enough long ones that they stay in the cache.
   const texts: i32 = length > 64 ? 64 : 1024
   const bytes: u8[][] = randomTexts(texts, length, every)
-  const strings: string[] = []
-  for (const text of bytes) {
-    strings.push(asciiText(text))
-  }
+  const strings: string[] = bytes.map((text: u8[]): string => String.fromBytes(text, 0, length))
   const out = new Array<u8>(length * 6 + 16)
   const w = new JsonWriter(out, 0)
   const factor: u32 = 31
@@ -96,19 +84,14 @@ const timeTexts = (count: i32, fromBytes: boolean, length: i32, every: i32): i32
   }
   const elapsed: i64 = monotonicNanos() - t0
   console.log(`checksum ${sum} failed ${w.failed} count ${count} ns ${elapsed}`)
-  return 0
 }
 
 export const main = (): i32 => {
   const count: i32 = toI32(process.argv.length) > 1 ? toI32(parseInt(process.argv[1])) : 2000000
   const mode: string = toI32(process.argv.length) > 2 ? process.argv[2] : ""
   if ((mode === "string" || mode === "bytes") && toI32(process.argv.length) > 4) {
-    return timeTexts(
-      count,
-      mode === "bytes",
-      toI32(parseInt(process.argv[3])),
-      toI32(parseInt(process.argv[4]))
-    )
+    timeTexts(count, mode === "bytes", toI32(parseInt(process.argv[3])), toI32(parseInt(process.argv[4])))
+    return 0
   }
   const messages: string[] = []
   for (let k: i32 = 0; k < 64; k += 1) {
