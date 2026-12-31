@@ -1818,12 +1818,6 @@ export const diagnosticsSections = async () => {
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/array.ts:122, which
       // the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
-      // The same gap: under f64 the relay reaches a panic site in std/net/quic-packet.ts. Its f64 warnings
-      // are still read, by the `relay` check after the loop below.
-      ["examples/relay/main.ts f64", "NL2458"],
-      // The same gap (#3307): under f64 the chat reaches `h1Sniff` in std/net/http-server.ts. Its default build is
-      // strict, and its f64 warnings are still read, by the `game-net-chat` check after the loop below.
-      ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
     // proven on a tree of its own so the claim does not wait for one to exist.
@@ -1937,37 +1931,6 @@ export const diagnosticsSections = async () => {
           ? `it does not compile:\n${diagnostics.map(diagnosticLine).join("\n")}${result.stderr}`
           : `${warnings.length} performance warning(s); prove each check away rather than silencing it ` +
               `(.claude/testing.md, "The performance gate"):\n${warnings.map(diagnosticLine).join("\n")}`
-      )
-    }
-
-    // The relay's f64 build is refused strict (PERF_GATE_REFUSED above), which
-    // would leave its performance warnings unread there, so they are read from a
-    // build that allows the panics.
-    {
-      const relay = "examples/relay/main.ts"
-      const out = path.join(buildDir, "perf_gate", "f64_allowed", "relay")
-      const args = [relay, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
-      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
-      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
-      check(
-        `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
-        result.status === 0 && warnings.length === 0,
-        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
-      )
-    }
-
-    // game-net-chat's f64 build is refused strict for the same gap (#3307), so
-    // its performance warnings are read the way the relay's are.
-    {
-      const chat = "examples/game-net-chat/main.ts"
-      const out = path.join(buildDir, "perf_gate", "f64_allowed", "game-net-chat")
-      const args = [chat, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
-      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
-      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
-      check(
-        `performance gate: ${chat} compiles with no performance warning with its panics allowed (--number-mode f64)`,
-        result.status === 0 && warnings.length === 0,
-        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
       )
     }
 
