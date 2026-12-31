@@ -74,9 +74,11 @@
  *
  * Written from RFC 6455, not ported from another implementation.
  */
+import { growToFit } from "nish/atoms/grow"
+import { tryCopyBytes } from "nish/bytes"
 import { base64StdPadDecodedLength, base64StdPadEncodeRange } from "nish/crypto/base64url"
 import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
-import { tryCopyBytes } from "nish/bytes"
+import { growBytes } from "nish/molecules/grow"
 import {
   HTTP1_NO_ROOM,
   HTTP1_REFUSED,
@@ -488,22 +490,15 @@ const websocketReserve = (d: WsDecoder, len: i32): boolean => {
   const need: i32 = websocketAdd(live, len)
   // Room enough moves the live bytes down in place; otherwise the buffer
   // at least doubles.
-  let size: i32 = capacity
   if (need > capacity) {
-    if (capacity > 1073741823) {
-      size = 2147483647
-    } else {
-      size = capacity * 2
+    const buf: u8[] = growBytes(old, start, live, growToFit(capacity, need))
+    if (toI32(buf.length) < need) {
+      return false
     }
-    if (size < need) {
-      size = need
-    }
-  }
-  const buf: u8[] = size === capacity ? old : websocketBytes(size)
-  if (!tryCopyBytes(buf, 0, old, start, live)) {
+    d.buf = buf
+  } else if (!tryCopyBytes(old, 0, old, start, live)) {
     return false
   }
-  d.buf = buf
   d.start = 0
   d.end = live
   return true
@@ -577,17 +572,8 @@ const websocketMessageRoom = (d: WsDecoder, need: i32): void => {
   if (need <= oldLength) {
     return
   }
-  let size: i64 = toI64(oldLength) * toI64(2)
-  if (size < toI64(need)) {
-    size = toI64(need)
-  }
-  if (size > toI64(2147483647)) {
-    size = toI64(2147483647)
-  }
-  const grown: u8[] = websocketBytes(toI32(size))
   const live: i32 = websocketAdd(d.messageLen, d.frameChecked)
-  tryCopyBytes(grown, 0, old, 0, live < oldLength ? live : oldLength)
-  d.message = grown
+  d.message = growBytes(old, 0, live < oldLength ? live : oldLength, growToFit(oldLength, need))
 }
 
 /**
