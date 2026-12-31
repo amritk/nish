@@ -53,24 +53,24 @@ function map<i32, i32, (member) => ...>(xs: readonly i32[], f: void): i32[] -> @
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (member) => ... -> @flowValuesOf$arrow0
-function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow0 [exported instance]
+function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.17.flowTagsAt$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowTagsAt$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (tag) => ... -> @flowTagsAt$arrow0
+function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: flowBegin$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (tag) => ... -> @flowBegin$arrow0
-function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow1 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: flowBegin$arrow1 nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: i32[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  callee +3:14 (_word) => ... -> @flowBegin$arrow1
+  callee +3:14 (_word) => ... -> @flowBegin$arrow0
 function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.30.EnumInfo.distinctValues$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: EnumInfo.distinctValues$arrow0 nish_array_grow
@@ -5633,6 +5633,21 @@ function flowValuesOf(ctx: CheckContext, type: i32): i32[] -> @flowValuesOf
   callee +0:10 map<i32, i32, (member) => ...> -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0
   callee +0:10 enumMembersOf -> @enumMembersOf
   callee +0:51 TypeTable.memberValue -> @TypeTable.memberValue
+function flowTagsAt(ctx: CheckContext, union: i32, domain: i32[]): i32[] -> @flowTagsAt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: union
+  calls: TypeTable.tagsOf nish.map$i32$i32$fn.17.flowTagsAt$arrow0
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowTagsAt$arrow0#1
+  pointer domain: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 at: i32[] (const)
+  callee -6:14 map<i32, i32, (tag) => ...> -> @nish.map$i32$i32$fn.17.flowTagsAt$arrow0
+  callee -6:14 TypeTable.tagsOf -> @TypeTable.tagsOf
+  callee -6:51 TypeTable.memberValue -> @TypeTable.memberValue
+  local -5:7 i: i32 (let)
+  local -3:11 value: i32 (const)
+  local -2:11 found: i32 (const)
 function flowTrackEnum(ctx: CheckContext, f: LoopFlow, local: Local): void -> @flowTrackEnum
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via enumMembersOf
@@ -5649,8 +5664,8 @@ function flowBegin(ctx: CheckContext, stmt: Node, scope: Scope, kind: string): L
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=232
   sharedWrite: via flowScanNode
   escaping: kind
-  calls: DiagnosticSink.count FlowScan.constructor LoopFlow.constructor Scope.lookup TypeTable.isEnum TypeTable.isNullable TypeTable.isUnion TypeTable.stripNull TypeTable.tagEnumOf TypeTable.tagsOf TypeTable.variantsOf flowFixpoint flowListKeys flowRead flowScanNode flowTrack flowTrackEnum flowTrackPaths flowValuesOf nish.map$i32$i32$fn.16.flowBegin$arrow0 nish.map$i32$i32$fn.16.flowBegin$arrow1 nish_alloc_struct nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowValuesOf#0 flowBegin$arrow0#2 flowTrackEnum#0 flowTrackPaths#0 flowRead#0 flowFixpoint#0
+  calls: DiagnosticSink.count FlowScan.constructor LoopFlow.constructor Scope.lookup TypeTable.isEnum TypeTable.isNullable TypeTable.isUnion TypeTable.stripNull TypeTable.tagEnumOf TypeTable.variantsOf flowFixpoint flowListKeys flowRead flowScanNode flowTagsAt flowTrack flowTrackEnum flowTrackPaths flowValuesOf nish.map$i32$i32$fn.16.flowBegin$arrow0 nish_alloc_struct nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowValuesOf#0 flowTagsAt#0 flowTrackEnum#0 flowTrackPaths#0 flowRead#0 flowFixpoint#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=LoopFlow.constructor#1 flowScanNode#0
   pointer scope: size=56 writesThrough=true captured=true passedTo=LoopFlow.constructor#3 Scope.lookup#0 flowRead#2
   stackSites=1 stackLocals=1
@@ -5672,16 +5687,14 @@ function flowBegin(ctx: CheckContext, stmt: Node, scope: Scope, kind: string): L
   callee +21:22 flowValuesOf -> @flowValuesOf
   callee +21:40 TypeTable.tagEnumOf -> @TypeTable.tagEnumOf
   local +22:13 tagAt: i32[] (const)
-  callee +22:21 map<i32, i32, (tag) => ...> -> @nish.map$i32$i32$fn.16.flowBegin$arrow0
-  callee +22:21 TypeTable.tagsOf -> @TypeTable.tagsOf
-  callee +22:72 TypeTable.memberValue -> @TypeTable.memberValue
+  callee +22:21 flowTagsAt -> @flowTagsAt
   callee +24:9 flowTrack -> @flowTrack
   callee +24:54 TypeTable.isNullable -> @TypeTable.isNullable
   callee +26:16 TypeTable.isEnum -> @TypeTable.isEnum
   callee +27:7 flowTrackEnum -> @flowTrackEnum
   callee +31:3 flowTrackPaths -> @flowTrackPaths
   callee +33:5 flowListKeys -> @flowListKeys
-  callee +34:15 map<i32, i32, (_word) => ...> -> @nish.map$i32$i32$fn.16.flowBegin$arrow1
+  callee +34:15 map<i32, i32, (_word) => ...> -> @nish.map$i32$i32$fn.16.flowBegin$arrow0
   local +39:9 before: i32[] (const)
   callee +39:18 flowRead -> @flowRead
   callee +40:3 flowFixpoint -> @flowFixpoint
@@ -5836,14 +5849,13 @@ function (member) => ...(member: i32, ctx: CheckContext): i32 -> @flowValuesOf$a
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:51 TypeTable.memberValue -> @TypeTable.memberValue
-function (tag) => ...(tag: i32, domain: i32[], ctx: CheckContext): i32 -> @flowBegin$arrow0
+function (tag) => ...(tag: i32, ctx: CheckContext): i32 -> @flowTagsAt$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
   calls: TypeTable.memberValue
-  pointer domain: size=0 writesThrough=false captured=false
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:72 TypeTable.memberValue -> @TypeTable.memberValue
-function (_word) => ...(_word: i32): i32 -> @flowBegin$arrow1
+  callee +0:51 TypeTable.memberValue -> @TypeTable.memberValue
+function (_word) => ...(_word: i32): i32 -> @flowBegin$arrow0
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
