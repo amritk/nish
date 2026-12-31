@@ -28,7 +28,7 @@ import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
 import { addOnce, EmittedModule } from "./compilation"
 import { dirname } from "../support/paths"
 import { hexDigitLower, StringBuilder } from "../support/strings"
-import { WINDOWS_TRIPLE } from "../codegen/target"
+import { isAndroidTriple, WINDOWS_TRIPLE } from "../codegen/target"
 
 /**
  * The directory every entry lives under: `$XDG_CACHE_HOME/nish/run`, or
@@ -107,15 +107,24 @@ const runtimeUnits = (): string[] => [
  * an object build.sh never wrote fails the whole move, and the entry is then
  * never kept; leaving out one it wrote makes every `--runtime-from` link fail
  * on the missing object.
+ *
+ * Android leaves out the sandbox and the shared-memory units: an app may not
+ * install the one, and bionic's `shm_open` only fails. The io_uring unit stays,
+ * as stubs the network unit falls back from.
  */
 export const runtimeEntryUnits = (triple: string): string[] => {
-  if (triple !== WINDOWS_TRIPLE) {
+  const windows = triple === WINDOWS_TRIPLE
+  if (!windows && !isAndroidTriple(triple)) {
     return runtimeUnits()
   }
-  const posixOnly: string[] = ["runtime-uring.c", "runtime-term.c", "runtime-sandbox.c", "runtime-shm.c"]
+  const left: string[] = ["runtime-sandbox.c", "runtime-shm.c"]
+  if (windows) {
+    left.push("runtime-uring.c")
+    left.push("runtime-term.c")
+  }
   const units: string[] = []
   for (const unit of runtimeUnits()) {
-    if (posixOnly.indexOf(unit) < 0) {
+    if (left.indexOf(unit) < 0) {
       units.push(unit)
     }
   }

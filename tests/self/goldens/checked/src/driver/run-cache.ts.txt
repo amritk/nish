@@ -4458,6 +4458,7 @@ import EmittedModule from "./compilation" -> struct EmittedModule
 import dirname from "../support/paths" -> function @dirname
 import hexDigitLower from "../support/strings" -> function @hexDigitLower
 import StringBuilder from "../support/strings" -> struct StringBuilder
+import isAndroidTriple from "../codegen/target" -> function @isAndroidTriple
 import WINDOWS_TRIPLE from "../codegen/target" -> const WINDOWS_TRIPLE
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.map from "nish/array" -> generic function map
@@ -4498,13 +4499,16 @@ function runtimeUnits(): string[] -> @runtimeUnits
   stackSites=0 stackLocals=0
 function runtimeEntryUnits(triple: string): string[] -> @runtimeEntryUnits [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_eq runtimeUnits
+  escaping: triple
+  calls: isAndroidTriple nish_array_grow nish_str_eq runtimeUnits
   stackSites=1 stackLocals=1
-  callee +0:12 runtimeUnits -> @runtimeUnits
-  local +2:9 posixOnly: string[] (const)
-  local +3:9 units: string[] (const)
-  local +4:14 unit: string (const)
-  callee +4:22 runtimeUnits -> @runtimeUnits
+  local +0:9 windows: boolean (const)
+  callee +1:20 isAndroidTriple -> @isAndroidTriple
+  callee +2:12 runtimeUnits -> @runtimeUnits
+  local +4:9 left: string[] (const)
+  local +9:9 units: string[] (const)
+  local +10:14 unit: string (const)
+  callee +10:22 runtimeUnits -> @runtimeUnits
 function sqliteFiles(root: string): string[] -> @sqliteFiles
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_readdir_list

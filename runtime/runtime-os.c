@@ -2959,6 +2959,9 @@ int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
 
 #if defined(__APPLE__)
 NISH_TEXT(nish_platform_text, "darwin");
+#elif defined(__ANDROID__)
+/* Node's own answer there; __linux__ is defined too, so this arm is first. */
+NISH_TEXT(nish_platform_text, "android");
 #elif defined(__linux__)
 NISH_TEXT(nish_platform_text, "linux");
 #else

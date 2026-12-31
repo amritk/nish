@@ -695,6 +695,7 @@ job output runs the whole suite.
 `landlock` probe and the rest) ask `plan` whether the shard has the need
 (`NEEDS` in the script), and no longer for a shard number. A need follows its
 section to whichever machine that landed on.
+The step that fetches the Android NDK is one of them, for the `android` section.
 
 **The compiler jobs.** `nish-cmp`, `nish-cmp-elision`, `fuzz-smoke` and
 `bootstrap` compile the tree's programs with the compiler, and a change that
@@ -1126,6 +1127,8 @@ lists dealt by `scripts/ci-scope.mjs` ([the related checks](#the-related-checks)
   summary claims checks it did not make. A dealt section works in a directory
   of its own and reads nothing another section writes, since the shard that
   runs it runs none of the others it used to run beside.
+  The `android` section is a dealt section too, pinned to the shard that has
+  the NDK.
 
   On a pull request, crypto-bench's timing leaves the shard
   (`--delegate-bench-timing`, honoured on a `pull_request` event only). The

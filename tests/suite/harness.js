@@ -1337,8 +1337,9 @@ export const selects = (...words) => !only || words.some((word) => word.includes
  * whole run. `pinned` names the shard a group runs in in every `--shard`
  * run, whatever the deal, because steps of `.github/workflows/ci.yml` need the
  * group: the steps after the suite that read the simd group's lines or binaries ("The AVX2 path
- * ran" and the six after it), and the step that installs Wine for the
- * windows section, which is all `sqliteLink` holds. A `pinned` group holds
+ * ran" and the six after it), the step that installs Wine for the
+ * windows section, which is all `sqliteLink` holds, and the step that fetches
+ * the NDK for the `android` one. A `pinned` group holds
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
@@ -1428,6 +1429,9 @@ export const DEALT_SECTIONS = {
   // that ci.yml installs mingw-w64 and Wine, whose closure is too large for
   // every shard to download, in the one shard the windows section runs in.
   sqliteLink: { name: "the windows section", selected: selects("windows"), pinned: 3 },
+  // Pinned for the same reason: ci.yml fetches the Android NDK, 780 MB, in the
+  // one shard that links with it.
+  android: { name: "the android section", selected: selects("android"), pinned: 4 },
   fileServer: {
     name: "the file-server example's flat-memory check and the server examples' malformed-request check",
     selected: selects("file-server", "prefork-server"),
@@ -1982,12 +1986,14 @@ export const runLinkProgram = async (name) => {
   const wasmRun =
     targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32") && !fs.existsSync(side("expected.err"))
   const linkArgs = wasmRun ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
-  // A refusal for x86_64-w64-windows-gnu is made by the compile, and a `--link`
-  // for that triple first asks for mingw-w64, which only the windows section's
-  // CI shard installs: such a case compiles to IR alone, so every shard and
-  // macOS reach the compile's refusal rather than the missing sysroot.
-  const windowsRefusal =
-    targetAt >= 0 && args[targetAt + 1] === "x86_64-w64-windows-gnu" && fs.existsSync(side("expected.err"))
+  // A refusal for Windows or Android is made by the compile, and a `--link` for
+  // either first asks for mingw-w64 or the NDK, which only one CI shard
+  // installs: such a case compiles to IR alone, so every shard and macOS reach
+  // the compile's refusal rather than the missing sysroot.
+  const crossRefusal =
+    targetAt >= 0 &&
+    /-(windows-gnu|linux-android)$/.test(args[targetAt + 1]) &&
+    fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
   // This program's own directory: no other program in flight names it.
@@ -2030,7 +2036,7 @@ export const runLinkProgram = async (name) => {
       side("main.ts"),
       "-o",
       outDir,
-      ...(windowsRefusal ? [] : ["--link", exe]),
+      ...(crossRefusal ? [] : ["--link", exe]),
       ...linkArgs,
       ...linkProfile(name, linkArgs),
       ...capsArgs,

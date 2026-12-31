@@ -5814,6 +5814,36 @@ int main(void) { return run(); }
           armText.includes("function chars_schar(c: i8): i8\n"),
         `${armRuns.map(shown).join("\n")}\n${armText}`
       )
+      // Android's two follow their processors: the phone's char is unsigned and
+      // the emulator's is signed, and a build for each refuses the other's module.
+      const [phone, emulator] = ["aarch64-linux-android", "x86_64-linux-android"].map((target) => {
+        const file = path.join(cImportDir, `chars-${target}.ts`)
+        const run = cImport(["chars.h", "--target", target, "-o", file])
+        const builds = (on) =>
+          spawnNish([file, "--target", on, "-o", path.join(cImportDir, "android.ll")], { encoding: "utf8" })
+        return {
+          run,
+          text: run.status === 0 ? fs.readFileSync(file, "utf8") : "",
+          onPhone: builds("aarch64-linux-android"),
+          onEmulator: builds("x86_64-linux-android"),
+        }
+      })
+      check(
+        "c-import: a plain char is a u8 for ARM64 Android and an i8 for x86-64 Android, and each module is refused for the other",
+        phone.text.includes("\n// Plain char: unsigned\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
+          phone.text.includes("function chars_plain(c: u8): u8\n") &&
+          phone.onPhone.status === 0 &&
+          phone.onEmulator.status === 1 &&
+          phone.onEmulator.stderr.includes("whose plain `char` is unsigned, and this build's is signed") &&
+          emulator.text.includes("\n// Plain char: signed\n") &&
+          // nish-function: a `declare function` line c-import writes, not a Nish program
+          emulator.text.includes("function chars_plain(c: i8): i8\n") &&
+          emulator.onEmulator.status === 0 &&
+          emulator.onPhone.status === 1 &&
+          emulator.onPhone.stderr.includes("whose plain `char` is signed, and this build's is unsigned"),
+        [phone, emulator].flatMap((m) => [m.text, ...[m.run, m.onPhone, m.onEmulator].map(shown)]).join("\n")
+      )
       // A header whose constants alone read a plain `char`: the enumerators and
       // the macro record the sign, and their values follow it.
       const constRuns = [
