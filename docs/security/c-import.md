@@ -125,8 +125,9 @@ eight ways, none of which produces an object: `-Xclang -ast-dump=json
 `-fsyntax-only` over the probe (which of its lines clang refuses), and
 `-Xclang -ast-dump=json -fsyntax-only` over the probe (the values, and the
 types of a macro signature the overrides file gives), `-Xclang -ast-dump
--fsyntax-only` over a header that has ownership attributes, `format` attributes
-or annotations (`readOwnership`), `-Xclang -fdump-record-layouts -fsyntax-only` over a C file
+-fsyntax-only` over a header that has ownership attributes or annotations
+(`readOwnership`), or a `format` attribute on a variadic function the module
+binds (`readFormats`), `-Xclang -fdump-record-layouts -fsyntax-only` over a C file
 with a wrapper struct for each struct of a header that has one needing clang's
 layout (`readLayouts`),
 `-fsyntax-only` over the C++ shim's text (`CppImporter.compile`), and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
@@ -664,13 +665,17 @@ refused (NL2986) for the C library's functions `variadicFixed` lists and for
 any function another module of the program declares variadic
 (`refuseFixedTwins`), and `nish c-import` writes the `...` of the header.
 
-A `printf` format is read against its arguments, so a call cannot make C read
-an argument that was not passed or take a number for a pointer: the format is a
+A `printf` format the compiler checks is read against its arguments, so that
+call cannot make C read an argument that was not passed or take a number for a
+pointer: the format is a
 literal (NL2997), the counts agree (NL2996), each conversion reads the type it
 is given (NL2994, NL2998), and `%n`, `%ls`, `%lc`, `L` and a conversion the
 compiler does not know are refused (NL2995). A `scanf` argument is a `CPtr`
 (NL2993), so C never writes into a `string`. The function's kind comes from the
-table for the C library, and from the header's `format` attribute otherwise.
+table for the C library, and from the header's `format` attribute otherwise. A
+header that marks two different formats on one variadic function gets no
+binding for it, because one of the two would go unchecked. What is not checked
+is CI-11.
 
 Tests: `tests/link/ffi_variadic_fixed` and `tests/link/ffi_variadic_twin`, which
 compile without the refusal; `tests/link/ffi_variadic_format_*`;
@@ -746,7 +751,7 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-9 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `readEnum`, `readFunction`) | A typedef or function declared again kept only what its first declaration said, though clang puts an attribute on the declaration that spells it, and an enum declared again was read as a new one: `typedef T T __attribute__((aligned(16)));` after `typedef long long T;` left `T` unmarked, so a struct with a `T` field was bound as a `declare class` whose layout is not the C one; and `enum high;` after the definition replaced the enum with an empty one, so every parameter of type `enum high`, those declared before it included, was bound as `i32` though the enum is unsigned. | **Fixed** in review: an `aligned` on any declaration of a typedef marks it, an enum declaration with no enumerators names the enum already read, and a later `returns_nonnull` marks the function. Before, `layout.h` wrote `declare class la` and `declare function use_la(v: la): i32`, and `enums.h` wrote `take_high(h: i32)` and `take_high_again(h: i32)`; after, `c-import: every tests/c-import header writes its golden module` pins `struct la: field \`a\` is a typedef with its own \`aligned\` attribute`, `use_la(v: CPtr)` and both functions taking `u32`. The mark is not ordered: a struct declared before the `aligned` redeclaration, which clang lays out with the typedef's natural alignment, is listed as not bound too. That over-refusal is accepted, since it fails closed (the struct stays a `CPtr`). |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, so a header that puts escape bytes into an `#error` line writes them to the terminal. | **Open, accepted.** The same text running clang on the header prints; the module is not written. The text can include lines of any file the header `#include`s (see [Accepted limits](#accepted-limits)). |
 | CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to the header, the overrides file, an `--include` file or a header inside an `--include` directory, kept where no `--include` path covers it, passes, and the file both names share is overwritten. | **Open.** The command line has to name the link, and the same `-o` can already name any file no guard covers. Untested: no check runs `nish c-import` on such a link. |
-| CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_setopt`, `curl_easy_getinfo`) is held to the types of `CVarArg` and no more, because no header says what each argument is. A `string` passed where C writes, `curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, text)`, compiles, and C writes over the text. The same holds for the size and count of what a `scanf` call's pointers name, for a format parameter that is not a `string`, and for a library's variadic function declared by hand with a fixed arity and nowhere else. | **Open.** The call is as trusted as any hand-written `declare function`; wrap such a function in one with fixed parameters. |
+| CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_setopt`, `curl_easy_getinfo`) is held to the types of `CVarArg` and no more, because no header says what each argument is. A `string` passed where C writes, `curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, text)`, compiles, and C writes over the text. The same holds for how many arguments a `scanf` call passes and the size of what each one points to; for a format parameter that is not a `string` (C's `char *` without `const`, or `wchar_t *`); for a format the header marks `gnu_printf` or `gnu_scanf`, which clang 18 does not list; for a hand-written declaration that leaves `CFormat` off, whatever another module's says; for the NULL that ends the arguments of `execl`, `execlp` and `execle`, which no argument spells and whose absence is not reported; and for a library's variadic function declared by hand with a fixed arity and nowhere else. | **Open.** The call is as trusted as any hand-written `declare function`; wrap such a function in one with fixed parameters. |
 | CI-A1 | Low | the header's `#include` | A header can include any file the user can read; nothing of it reaches the module. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A2 | Low | clang's run | A header can make the preprocessor work for a long time, and clang has no timeout. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A3 | Low | `readCapped`, `openDump` | The size cap applies after clang has written the whole stream to the scratch directory. | Accepted: [Accepted limits](#accepted-limits). |

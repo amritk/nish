@@ -1552,8 +1552,8 @@ export const main = (): i32 => {
   `CAt<T, Offset>` on a `declare class`; a tagged C union is a field of type `A | B`, whose read may panic (`ffi-tag`). Any other array, a Nish class and an interface are refused.
 - **A variadic C function ends in `...args: CVarArg[]`**, after at least one
   named parameter: `declare function printf(format: string, ...args: CVarArg[]): i32`.
-  Declaring `printf`, `open` or another of C's variadic functions without it is
-  NL2986. An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`;
+  Declaring `printf`, `open` or another variadic function of the C library the
+  compiler lists without it is NL2986. An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`;
   narrower integers and `boolean` widen; write `toF64(x)` for an `f32` (NL2992).
 - **A `printf` format is a string literal** (NL2997) checked against its
   arguments (NL2994, NL2996): `%d` an `i32`, `%u` a `u32`, `%lld` an `i64`,

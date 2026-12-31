@@ -1,6 +1,8 @@
 // WP99 S7: every C library function `variadicFormat` lists, passed an argument
 // its format does not read, or the string a `scanf` would write through. The
 // others the table counts have no format, so theirs is taken as it comes.
+declare function argp_error(a: CPtr, last: string, ...args: CVarArg[]): i32
+declare function argp_failure(a: CPtr, b: CPtr, c: CPtr, last: string, ...args: CVarArg[]): i32
 declare function asprintf(a: CPtr, last: string, ...args: CVarArg[]): i32
 declare function clone(a: CPtr, b: CPtr, c: CPtr, last: string, ...args: CVarArg[]): i32
 declare function dprintf(a: CPtr, last: string, ...args: CVarArg[]): i32
@@ -49,6 +51,8 @@ declare function wprintf(last: string, ...args: CVarArg[]): i32
 declare function wscanf(last: string, ...args: CVarArg[]): i32
 
 const each = (p: CPtr): void => {
+  argp_error(p, "%d", "ada")
+  argp_failure(p, p, p, "%d", "ada")
   asprintf(p, "%d", "ada")
   clone(p, p, p, "%d", "ada")
   dprintf(p, "%d", "ada")

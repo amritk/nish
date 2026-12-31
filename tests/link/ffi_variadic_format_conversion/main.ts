@@ -14,6 +14,8 @@ const each = (i: i32, l: i64, f: f64, s: string): void => {
   printf("%hs", s)
   printf("%lp", s)
   printf("%5*d", i, i)
+  printf("%é", i)
+  printf("%5€", i)
   printf("100%")
 }
 

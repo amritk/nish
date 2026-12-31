@@ -10067,12 +10067,14 @@ is what its conversion reads (NL2994):
   number of arguments is the number the format reads (NL2996).
 - **`CFormat<"scanf">` takes a `CPtr` and nothing else** (NL2993,
   `tests/link/ffi_variadic_scanf`), because C writes through each argument. The
-  format may be computed, and the size of what each pointer names is the
-  program's to get right.
+  format may be computed, so neither the number of arguments nor the size of
+  what each pointer names is checked: both are the program's to get right.
 - **A variadic function with no format is held to the list above and no
   more.** `fcntl(fd, F_GETLK, "text")` compiles, and what C does with each
   argument is the call's own contract
-  ([the security record](security/c-import.md)).
+  ([the security record](security/c-import.md)). No argument is C's `NULL`, so
+  `execl`, `execlp` and `execle`, whose arguments end with one, cannot be
+  called correctly, and a call of one is not refused.
 
 #### What a declaration cannot say
 

@@ -414,6 +414,9 @@ const formatByte = (text: string, index: i32): i32 =>
 /** Whether `code` is one of the flags `-+ #'`; the flag `0` reads as a digit of the width. */
 const isFlag = (code: i32): boolean => code === 45 || code === 43 || code === 32 || code === 35 || code === 39
 
+/** Whether `code` is a byte of a UTF-8 character after its first. */
+const isContinuation = (code: i32): boolean => code >= 128 && code < 192
+
 const PERCENT: i32 = 37
 const STAR: i32 = 42
 const DOT: i32 = 46
@@ -446,8 +449,12 @@ const formatConversions = (format: string): string[] => {
     while (isLengthLetter(formatByte(format, i))) {
       i = i + 1
     }
-    // Past the conversion's own letter, unless the format is cut short before it.
-    const end = i + 1
+    // Past the conversion's own letter, unless the format is cut short before
+    // it. A letter outside ASCII is several bytes, and a message quotes it whole.
+    let end = i + 1
+    while (isContinuation(formatByte(format, end))) {
+      end = end + 1
+    }
     if (end >= 0 && end <= format.length) {
       found.push(format.substring(start, end))
     } else {

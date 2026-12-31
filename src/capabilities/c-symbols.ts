@@ -137,6 +137,7 @@ export const variadicFixed = (name: string): i32 => {
     return 1
   }
   if (
+    name === "argp_error" ||
     name === "asprintf" ||
     name === "dprintf" ||
     name === "err" ||
@@ -177,7 +178,7 @@ export const variadicFixed = (name: string): i32 => {
   ) {
     return 3
   }
-  if (name === "clone" || name === "mremap" || name === "strfmon_l") {
+  if (name === "argp_failure" || name === "clone" || name === "mremap" || name === "strfmon_l") {
     return 4
   }
   return name === "error_at_line" ? 5 : -1
@@ -185,14 +186,25 @@ export const variadicFixed = (name: string): i32 => {
 
 /**
  * The format string the variable arguments of the C library function `name`
- * follow, which is its last fixed parameter. The wide functions take a
- * `wchar_t *`, which Nish has no literal for, so theirs is `FORMAT_NONE`.
+ * follow, which is its last fixed parameter. The wide `printf` functions take a
+ * `wchar_t *`, which Nish has no literal for, so theirs is `FORMAT_NONE`. The
+ * wide `scanf` functions need no literal: each argument is a `CPtr` whatever
+ * the format says.
  */
 export const variadicFormat = (name: string): i32 => {
-  if (name === "scanf" || name === "fscanf" || name === "sscanf") {
+  if (
+    name === "fscanf" ||
+    name === "fwscanf" ||
+    name === "scanf" ||
+    name === "sscanf" ||
+    name === "swscanf" ||
+    name === "wscanf"
+  ) {
     return FORMAT_SCANF
   }
-  return name === "asprintf" ||
+  return name === "argp_error" ||
+    name === "argp_failure" ||
+    name === "asprintf" ||
     name === "dprintf" ||
     name === "err" ||
     name === "errc" ||

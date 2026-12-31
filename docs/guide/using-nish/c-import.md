@@ -83,7 +83,7 @@ Each part of the header becomes one kind of declaration:
 | In the header | In the module |
 | --- | --- |
 | a function | a `declare function` with the same name, exported unless it takes an out class or takes or returns a struct with fields |
-| a function that ends in `...` | a `declare function` that ends in [`...args: CVarArg[]`](interop.md#variadic-c-functions-printf-and-its-kind); its format is a `CFormat<"printf">` where the header says `__attribute__((format(printf, m, n)))` |
+| a function that ends in `...` | a `declare function` that ends in [`...args: CVarArg[]`](interop.md#variadic-c-functions-printf-and-its-kind); its format is a `CFormat<"printf">` or a `CFormat<"scanf">` where the header marks a `const char *` parameter with `__attribute__((format(printf, m, n)))` or `format(scanf, m, n)`; one with two different marks is not bound |
 | a struct of numbers and pointers | a `declare class` with the same fields; a pointer field is `CPtr \| null` |
 | a fixed-length array field of numbers (`uint32_t h[8]`) | a field of type `Record<integer<0, 7>, u32>`, indexed `d.h[i]` |
 | a bitfield (`unsigned mode : 3`) | a field of type `CBits<u32, 3>`, read and written as a `u32` |

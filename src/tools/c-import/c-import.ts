@@ -2404,6 +2404,12 @@ export class Importer {
       const mark = marks[i]
       if (at >= 0 && at < this.funcs.length && mark.kind !== FORMAT_NONE) {
         const f = this.funcs[at]
+        // One call has one format to be checked against, so a function that
+        // marks two would have its other one read unchecked.
+        const again = f.formatKind !== FORMAT_NONE && (f.formatKind !== mark.kind || f.formatParam !== mark.at)
+        if (again && f.variadic && f.why.length === 0) {
+          f.why = "has two format strings, and a call is checked against one"
+        }
         f.formatKind = mark.kind
         f.formatParam = mark.at
       }
@@ -5811,7 +5817,8 @@ export class Importer {
       if (type.startsWith("!")) {
         return `!parameter \`${name}\` is ${type.slice(1)}`
       }
-      if (i === f.formatParam && type === "string") {
+      // `CFormat` is a `string`, so a format C lets be NULL loses that and keeps its check.
+      if (i === f.formatParam && (type === "string" || type === "string | null")) {
         type = f.formatKind === FORMAT_SCANF ? `CFormat<"scanf">` : `CFormat<"printf">`
       }
       if (i > 0) {

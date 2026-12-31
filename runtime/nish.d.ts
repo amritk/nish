@@ -6769,7 +6769,7 @@ type ByValue<T> = T;
  * A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
  * `f32` is refused, because C reads a double there: write `toF64(x)`.
  */
-type CVarArg = i32 | i64 | u32 | u64 | f64 | string | CPtr;
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr;
 
 /**
  * `CFormat<K>`: the format string of a variadic C function that reads its other

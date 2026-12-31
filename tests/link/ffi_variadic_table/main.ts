@@ -1,5 +1,7 @@
 // WP99 S7: every C library function `variadicFixed` lists, declared with no
 // parameter at all, so each line's refusal names the count the table holds.
+declare function argp_error(): i32
+declare function argp_failure(): i32
 declare function asprintf(): i32
 declare function clone(): i32
 declare function dprintf(): i32
