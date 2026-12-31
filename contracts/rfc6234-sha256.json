@@ -307,5 +307,32 @@
       "name": "SHA256_BLOCK",
       "reason": "a constant, not a function; it names the block size the two-block vectors cross"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 771,
+      "reason": "Out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one, and fails for a changed lower bound of 1 or more. The other mutants are equivalent: the array is one block long and fill stays inside it, and the bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 775,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 776,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 777,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 780,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one, but its 2^31 bytes are a whole number of blocks and leave fill at 0. No test hashes one with a part block at its end."
+    }
   ]
 }
