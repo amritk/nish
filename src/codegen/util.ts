@@ -13,7 +13,7 @@
 
 import { bufferSignature, isNetWrittenLetter } from "../checker/nish-modules"
 import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
-import { rewrittenArrayMethod } from "../checker/std-modules"
+import { rewrittenArrayMethod, stringMethodOfLocal } from "../checker/std-modules"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import { Local } from "../checker/symbols"
 import { T_STRING, TypeTable } from "../checker/types"
@@ -83,14 +83,15 @@ export const answersMaybe = (program: CheckedProgram, table: TypeTable, call: No
  * The receiver of `link`, a member read, a call or an element read: the next
  * link down its chain. An array method the checker rewrote into a call of its
  * `nish/array` template (`checkAsTemplateCall`) holds the receiver as that
- * call's first argument, so `h?.xs.findIndex(f)` is still a chain over `h`.
+ * call's first argument, so `h?.xs.findIndex(f)` is still a chain over `h`; so
+ * does a string method rewritten into a call of `nish/case` (`checkCaseMethod`).
  */
 export const chainReceiver = (link: Node): Node => {
   const inner = link.children[0]
   if (
     link.kind === NodeKind.Call &&
     inner.kind === NodeKind.Ident &&
-    rewrittenArrayMethod(inner.text) !== ""
+    (rewrittenArrayMethod(inner.text) !== "" || stringMethodOfLocal(inner.text) !== "")
   ) {
     return link.children[1].children[0]
   }

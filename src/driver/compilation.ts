@@ -224,6 +224,7 @@ import {
   COLLECTIONS_SPECIFIER,
   isArrayMethodLocal,
   isArrayModule,
+  isCaseModule,
   isCollectionForEachLocal,
   isCollectionsModule,
   isStdModule,
@@ -234,6 +235,7 @@ import {
   stdModuleName,
   stdModuleNames,
   stdModulePath,
+  stringMethodOfLocal,
   wasmTwinOf,
   windowsTwinOf,
 } from "../checker/std-modules"
@@ -595,6 +597,20 @@ export const isUnusedArrayImport = (
   ((specifier === ARRAY_SPECIFIER && isArrayMethodLocal(local)) ||
     (specifier === COLLECTIONS_SPECIFIER && isCollectionForEachLocal(local))) &&
   (template === null || template.count === 0)
+
+/** `indexes` for a list of modules that lost the one at `gone`, which no entry names a file by any more. */
+const withoutIndex = (indexes: StringMap, gone: i32): StringMap => {
+  const kept = new StringMap()
+  let i = 0
+  while (i < indexes.size()) {
+    const at = indexes.valueAt(i)
+    if (at !== gone) {
+      kept.set(indexes.keyAt(i), at > gone ? at - 1 : at)
+    }
+    i = i + 1
+  }
+  return kept
+}
 
 /**
  * WP63 S3: the most restricted rings `"nish".netRings` may ask `--sandbox`
@@ -2445,6 +2461,7 @@ export class Compilation {
         }
       }
     }
+    this.dropUnusedCase()
     for (const unit of this.modules) {
       this.table.viewer = unit.source.path
       unit.checker.checkCPtrParams()
@@ -5773,6 +5790,81 @@ export class Compilation {
       }
     }
     return true
+  }
+
+  /**
+   * Whether `std/case.ts` is `unit` and only calls of the string methods use
+   * it: the `--emit-ts` output calls the host's own methods there, so nothing
+   * it prints names the module.
+   */
+  isMethodOnlyCaseModule(unit: ModuleUnit): boolean {
+    return unit !== this.modules[0] && isCaseModule(unit.packageName, unit.name) && !this.importsCase(false)
+  }
+
+  /**
+   * Whether any module imports `std/case.ts`. An import the checker made for a
+   * method call counts only where `methods` says so, one the program wrote
+   * always, by whatever specifier it wrote it.
+   */
+  importsCase(methods: boolean): boolean {
+    for (const unit of this.modules) {
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        if (at >= 0 && (methods || stringMethodOfLocal(imp.localName) === "")) {
+          const target = this.modules[at]
+          if (isCaseModule(target.packageName, target.name)) {
+            return true
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  /**
+   * Take out what `Checker.importCaseMethods` loaded for a call that turned out
+   * to be another type's method (`word.toUpperCase()` on a class of the
+   * program's own): the imports no call took, and then `std/case.ts` itself
+   * where nothing else imports it, so that such a program holds no mapping
+   * table. It runs once every body is checked, and before anything keeps a
+   * module's index beyond `resolved` and `byPath`.
+   */
+  dropUnusedCase(): void {
+    let dropped = false
+    for (const unit of this.modules) {
+      const kept = unit.checker.program.imports.filter(
+        (imp) => imp.called || stringMethodOfLocal(imp.localName) === ""
+      )
+      if (kept.length < unit.checker.program.imports.length) {
+        unit.checker.program.imports = kept
+        dropped = true
+      }
+    }
+    if (!dropped || this.importsCase(true)) {
+      return
+    }
+    let gone = -1
+    const modules: ModuleUnit[] = []
+    let i = 0
+    while (i < this.modules.length) {
+      const unit = this.modules[i]
+      if (i > 0 && gone < 0 && isCaseModule(unit.packageName, unit.name)) {
+        gone = i
+        // The whole-program analyses would have settled what its check warned of.
+        this.sink.warnings = this.sink.warnings.filter((warning) => warning.source !== unit.source)
+      } else {
+        modules.push(unit)
+      }
+      i = i + 1
+    }
+    if (gone < 0) {
+      return
+    }
+    for (const unit of modules) {
+      unit.resolved = withoutIndex(unit.resolved, gone)
+    }
+    this.byPath = withoutIndex(this.byPath, gone)
+    this.modules = modules
   }
 
   /**

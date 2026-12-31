@@ -276,6 +276,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
+| [`nish/case`](#nishcase) | what the string methods `toUpperCase` and `toLowerCase` call: Unicode's case mapping |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
@@ -465,8 +466,8 @@ JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
-included, passes through. That is why they are not `toUpperCase` and
-`toLowerCase`, which JavaScript has and Nish does not: `"ß".toUpperCase()` is
+included, passes through. That is why they are not
+[`toUpperCase` and `toLowerCase`](#nishcase): `"ß".toUpperCase()` is
 `"SS"`, while `asciiUpper("ß")` is `"ß"`. It is the case change an
 identifier wants, and it answers the same compiled and under Node.
 
@@ -701,6 +702,46 @@ marks are out of Unicode's canonical order, or when it holds characters that
 sort together as one letter, as some in Tibetan and Indic scripts do. A
 program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
 order's tables; one that does not call it carries none of them.
+
+## `nish/case`
+
+You rarely import this module: `s.toUpperCase()` and `s.toLowerCase()` on any
+string call it.
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  console.log("Straße, café".toUpperCase());
+  console.log("ΟΔΟΣ ÉTÉ".toLowerCase());
+  return 0;
+};
+```
+
+```console
+$ nish run shout.ts
+STRASSE, CAFÉ
+οδος été
+```
+
+The mapping is Unicode 17.0.0's, with the characters that become several, such
+as `ß`, and the Greek sigma that is written `ς` at the end of a word. It is
+part of the module, so a compiled program answers the same on every machine. It
+knows no locale: `toLocaleUpperCase` and `toLocaleLowerCase` are refused, and
+Turkish `i` becomes `I`, as JavaScript's `toUpperCase` makes it.
+
+Under Node, and in the output of `--emit-ts`, the methods are JavaScript's own,
+so a character can answer differently where Node has another Unicode version. A
+compiled program copies bytes that are not UTF-8 unchanged.
+
+The result can have more characters than the text, never fewer. In bytes it can
+be longer or shorter.
+Text the method would not change is answered as it is, with nothing allocated.
+In an optimized build, calling `toUpperCase` adds about 8 KB of tables and code
+to a program, `toLowerCase` about 12 KB, and both about 16 KB. A program that
+uses neither carries none of the tables.
+
+To pass the change as a function, import it: `toUpperCase(text)` and
+`toLowerCase(text)` from `nish/case`.
 
 ## `nish/glob`
 

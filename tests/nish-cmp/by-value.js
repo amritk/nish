@@ -20,9 +20,24 @@ const narrowTargets = ["aarch64", "windows"].map((os) => ({
   why: "an `--emit-dts` compile beside `--emit-header` or `--emit-napi` calls the C of the target it names, which leaves a narrow result unextended, so its `declare` claims no `signext` or `zeroext`; the reference took wasm32's convention for it",
 }))
 
+// The same move where the target is the machine the compiler runs on, so only
+// the aarch64 row, which a pull request does not run, sees it.
+const narrowHost = [
+  "docs/cookbook/expr-small-signed.ts",
+  "tests/cases/ffi_small_signed.ts",
+  "tests/cases/ffi_small_signed_callback.ts",
+].map((program) => ({
+  program,
+  file: `${program.slice(program.lastIndexOf("/") + 1, -3)}.ll`,
+  arch: "aarch64-linux",
+  changelog,
+  why: "an `--emit-dts` compile beside `--emit-header` or `--emit-napi` calls the C of the machine it runs on, and AArch64 Linux leaves a narrow value C hands over unextended, so a C result and a callback's parameters claim no `signext` or `zeroext`; the reference took wasm32's convention for it",
+}))
+
 export const declared = [
   ...byValue.map((program) => ({ program, file: "exit", changelog, why })),
   ...narrowTargets,
+  ...narrowHost,
   // The modules new in this change import `src/analysis/parallel.ts`, and export
   // functions that take a string, so they move where their siblings do.
   ...["by-value", "c-abi"].flatMap((stem) => [

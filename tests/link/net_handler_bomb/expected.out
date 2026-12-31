@@ -45,6 +45,7 @@ PASS  a gzip body on a path no route takes is refused 404 by the program
 PASS  after its decode
 PASS  and a bomb on that path is answered 413, its decode ahead of the 404
 PASS  which the program never takes to refuse
+PASS  the server's date pins for the warm rounds
 PASS  a warm connection answers forty bodies and eighty bombs, half on a path no route takes
 PASS  and the arena stays flat
 PASS  a gzip body behind an unread answer is not taken while it is unread
@@ -53,4 +54,4 @@ PASS  then the parked body is answered
 PASS  decoded, as gzip
 PASS  under maxDecoded 0 a deflate body is taken
 PASS  undecoded, with decodedFrom identity
-handler bomb limit: 55 passed, 0 failed, 0 skipped
+handler bomb limit: 56 passed, 0 failed, 0 skipped

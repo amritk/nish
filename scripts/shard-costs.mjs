@@ -319,6 +319,7 @@ const RECOGNIZERS = {
   abiConformance: /^abi-conformance: /,
   securityCounts: /^security-counts: /,
   stdProperty: /^std_property: /,
+  caseMapping: /^(skipped: )?case mapping: /,
   sqliteObjects: /^sqlite-link:/,
   crossLink: /^cross_link: /,
   sqliteLink: /^windows: /,

@@ -627,10 +627,11 @@ content, and these are its methods, all of them:
 | `s.indexOf(sub, from?)` | the first byte offset of `sub` at or after `from` (default `0`), or `-1` |
 | `s.includes(sub)` | whether `sub` is in it, a `boolean`; to search from an offset write `s.indexOf(sub, from) >= 0` |
 | `s.startsWith(sub)`, `s.endsWith(sub)` | a `boolean` |
+| `s.toUpperCase()`, `s.toLowerCase()` | `s` with its letters' case changed by Unicode's rules, so `"ß"` becomes `"SS"`; see [`nish/case`](../using-nish/standard-library.md#nishcase) |
 | `String.fromCharCode(c)` | the one-byte string of `c` |
 | `String.fromBytes(bytes, start, end)` | the bytes of a `u8[]` from `start` up to `end` as one string, checked as `slice` is |
 
-`toUpperCase`, `split`, `trim`, `replace` and the rest do not exist;
+`split`, `trim`, `replace` and the rest do not exist;
 build them from these, or look in the
 [standard library](../using-nish/standard-library.md).
 

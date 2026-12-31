@@ -409,6 +409,10 @@ export const main = (): i32 => {
 
   // Bombs and decoded bodies over a warm connection leave the arena flat,
   // a bomb on a path no route takes as well as one on a route.
+  // A second that turns lets the connection keep a head again, and the first
+  // 413 it keeps outgrows the buffer the checks above left it. The pin turns
+  // the second before the first round and never after.
+  t.ok("the server's date pins for the warm rounds", app.h.server.date.pin(toI64(1700000000) * toI64(1000)))
   const request: u8[] = post("gzip", gzipped(hello))
   const bombRequest: u8[] = post("gzip", bomb)
   const strayBomb: u8[] = postTo("/nowhere", "gzip", bomb)

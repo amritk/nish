@@ -1422,6 +1422,7 @@ export const DEALT_SECTIONS = {
   abiConformance: { name: "the abi-conformance section", selected: selects("abi-conformance") },
   securityCounts: { name: "the security-counts section", selected: selects("security-counts") },
   stdProperty: { name: "the std_property section", selected: selects("std_property") },
+  caseMapping: { name: "the case mapping section", selected: selects("case mapping") },
   recordJson: { name: "the record_json section", selected: selects("record_json") },
   sqliteObjects: { name: "the SQLite link section", selected: selects("sqlite-link") },
   crossLink: { name: "the cross_link section", selected: selects("cross_link") },
