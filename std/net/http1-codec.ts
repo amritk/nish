@@ -1266,9 +1266,9 @@ const http1HeadGrow = (p: Http1Parser, n: i32): boolean => {
   if (at > most || more > most - at) {
     return false
   }
-  const want: i32 = toI32(at + more + toU32(16))
-  if (want > capacity) {
-    p.head = http1Grown(old, 0, capacity, want, HTTP1_FIRST_HEAD)
+  const want: u32 = at + more + toU32(16)
+  if (want > toU32(capacity)) {
+    p.head = http1Grown(old, 0, capacity, toI32(want), HTTP1_FIRST_HEAD)
   }
   return true
 }
