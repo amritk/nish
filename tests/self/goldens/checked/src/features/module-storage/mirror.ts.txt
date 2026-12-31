@@ -4470,22 +4470,21 @@ function storageBytes(program: CheckedProgram, table: TypeTable, info: ConstInfo
   pointer info: size=128 writesThrough=false captured=false passedTo=storageStride#2
   stackSites=0 stackLocals=0
   callee +0:25 storageStride -> @storageStride
-function hulledIn(name: string): string -> @hulledIn
+function isHulled(name: string): boolean -> @isHulled
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 function hasHull(opts: Options, info: ConstInfo): boolean -> @hasHull [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesPage
-  calls: crossesPage hulledIn isGfxModule
+  calls: crossesPage isGfxModule isHulled
   pointer opts: size=304 writesThrough=false captured=false passedTo=crossesPage#0
   pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:25 crossesPage -> @crossesPage
-  local +3:9 part: string (const)
-  callee +3:16 hulledIn -> @hulledIn
-  local +4:9 home: CheckedProgram | null (const)
-  callee +5:46 isGfxModule -> @isGfxModule
+  callee +0:47 isHulled -> @isHulled
+  local +3:9 home: CheckedProgram | null (const)
+  callee +4:27 isGfxModule -> @isGfxModule
 function touchesByElement(info: ConstInfo): boolean -> @touchesByElement
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -4507,18 +4506,16 @@ function declareMirror(emitter: Emitter, info: ConstInfo): void -> @declareMirro
   callee +7:5 Emitter.declareGlobal -> @Emitter.declareGlobal
   callee +10:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function copyIn(emitter: Emitter, info: ConstInfo, from: string, to: string): string -> @copyIn
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declare
-  calls: Emitter.declare Emitter.declareGlobal nish_str_concat nish_str_from_i64 storageBytes
+  calls: Emitter.declare Emitter.declareGlobal nish_str_concat
   pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.declare#0 Emitter.declareGlobal#0
-  pointer info: size=128 writesThrough=false captured=false passedTo=storageBytes#2
+  pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 symbol: string (const)
   callee +1:3 Emitter.declare -> @Emitter.declare
   callee +3:5 Emitter.declareGlobal -> @Emitter.declareGlobal
-  local +5:9 bytes: i64 (const)
-  callee +5:17 storageBytes -> @storageBytes
-  local +6:9 hull: string (const)
+  local +5:9 hull: string (const)
 function touchStorage(emitter: Emitter, info: ConstInfo): void -> @touchStorage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via hasHull

@@ -1598,12 +1598,9 @@ export const wasiLinksSections = async () => {
           if (compiled.status !== 0) {
             return compiled
           }
-          const linked = linkWith(
-            m,
-            path.join("lazy", "lazy.ll"),
-            "lazy.wasm",
-            [at(m, path.join("lazy", "pass.ll"))]
-          )
+          const linked = linkWith(m, path.join("lazy", "lazy.ll"), "lazy.wasm", [
+            at(m, path.join("lazy", "pass.ll")),
+          ])
           return linked.status === 0 ? node(m, ["drive-lazy.mjs", "lazy.mjs", "lazy.wasm"]) : linked
         })
         check(
@@ -1650,9 +1647,8 @@ export const wasiLinksSections = async () => {
           // `.wasm32.ts` file beside its `.ts` one or in place of it, and that file
           // is what this target compiles.
           const gfxFiles = new Map()
-          for (const f of ["gfx.ts", ...tsUnder(path.join(root, "std", "gfx")).map((f) => `gfx/${f}`)]) {
-            const file = f.split(path.sep).join("/")
-            const name = file.replace(/(\.wasm32)?\.ts$/, "")
+          for (const file of stdModuleFiles().filter((f) => /^std\/gfx[./]/.test(f))) {
+            const name = file.replace(/^std\/|(\.wasm32)?\.ts$/g, "")
             if (file.endsWith(".wasm32.ts") || !gfxFiles.has(name)) {
               gfxFiles.set(name, file)
             }
@@ -1662,7 +1658,7 @@ export const wasiLinksSections = async () => {
             at("2", "every.ts"),
             `${gfxModules
               .map(([module, file], i) => {
-                const text = fs.readFileSync(path.join(root, "std", file), "utf8")
+                const text = fs.readFileSync(path.join(root, file), "utf8")
                 const name = /^export (?:const|function|class) (\w+)/m.exec(text)?.[1]
                 return `import { ${name} as a${i} } from "nish/${module}"\n`
               })
@@ -1679,9 +1675,7 @@ export const wasiLinksSections = async () => {
                   .map((unit) => fs.readFileSync(at("2", path.join("every", unit)), "utf8"))
                   .join("\n")
               : ""
-          const missed = gfxModules.filter(
-            ([, file]) => !everyIr.includes(`source_filename = "std/${file}"`)
-          )
+          const missed = gfxModules.filter(([, file]) => !everyIr.includes(`source_filename = "${file}"`))
           const hulled = [
             ...everyIr.matchAll(/^; nish\.mirror nish_storage_\d+_(\w+)\.data (\d+) \S+\.hull$/gm),
           ]
@@ -1691,8 +1685,7 @@ export const wasiLinksSections = async () => {
               hulled
                 .map((m) => m[1])
                 .sort()
-                .join(" ") ===
-                "GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES",
+                .join(" ") === "GFX_PASS_COMMANDS GFX_PASS_SHADER_BYTES GFX_PASS_UNIFORMS GFX_PASS_WRITES",
             `${shown(every)}\nmissed: ${missed.join(" ")}\n${hulled.map((m) => m[0]).join("\n")}`
           )
           // `nish_touch` rounds a hull outward to 4 KiB and does not look for the end

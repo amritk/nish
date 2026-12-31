@@ -299,11 +299,10 @@ into a page that has one.
 | A hull's edges are rounded outward to 4 KiB, and the storage is a whole number of 4 KiB, so they never leave it | the page is shown bytes of memory 0 that belong to a neighbour |
 
 `.length` is in the array's header, which is not mirrored, so it touches
-nothing. `GFX_PASS_COMMANDS` and `GFX_PASS_UNIFORMS` are
-sized for the largest frame and mostly empty, so an indexed read or write of
-one touches that element, after its bounds check. Any other use of them
-touches the whole. An array of one of these names in another module has no
-hull.
+nothing. The two touched by element are sized for the largest frame and mostly
+empty: an indexed read or write of one touches that element, after its bounds
+check, and any other use touches the whole. An array of one of these names in
+another module has no hull.
 
 **Why a list, and not every large storage.** A touch is paid each time a function
 runs, and nothing hoists it out of a loop. A touch of the whole array costs one
