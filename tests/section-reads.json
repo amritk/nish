@@ -2448,6 +2448,7 @@
       "tests/link/windows_unix_fd_refused/main.ts",
       "tests/link/wp68_be_load/main.ts",
       "tests/link/wp68_decimal_heads/main.ts",
+      "tests/link/wp68_fnv/main.ts",
       "tests/link/wp68_hex/main.ts",
       "tests/nish-cmp-checks.js",
       "tests/nish-cmp-declared.js",
@@ -21887,6 +21888,7 @@
         "tests/link/windows_unix_fd_refused/**",
         "tests/link/wp68_be_load/main.ts",
         "tests/link/wp68_decimal_heads/main.ts",
+        "tests/link/wp68_fnv/main.ts",
         "tests/link/wp68_hex/main.ts",
         "tests/pool.js",
         "tests/self/corpus.js",
@@ -28617,6 +28619,7 @@
         "tests/link/windows_unix_fd_refused/main.ts",
         "tests/link/wp68_be_load/*.ts",
         "tests/link/wp68_decimal_heads/main.ts",
+        "tests/link/wp68_fnv/main.ts",
         "tests/link/wp68_hex/main.ts",
         "tests/speed-link.txt"
       ],
@@ -31733,6 +31736,7 @@
         "tests/link/windows_unix_fd_refused",
         "tests/link/wp68_be_load",
         "tests/link/wp68_decimal_heads",
+        "tests/link/wp68_fnv",
         "tests/link/wp68_hex"
       ],
       "resolves": [
@@ -36496,6 +36500,7 @@
         "tests/link/windows_unix_fd_refused/main.ts",
         "tests/link/wp68_be_load/*.ts",
         "tests/link/wp68_decimal_heads/main.ts",
+        "tests/link/wp68_fnv/main.ts",
         "tests/link/wp68_hex/main.ts",
         "tests/module-storage/**",
         "tests/nish-cmp/*.js",
@@ -39195,6 +39200,7 @@
         "tests/link/windows_unix_fd_refused/main.ts",
         "tests/link/wp68_be_load/**",
         "tests/link/wp68_decimal_heads/**",
+        "tests/link/wp68_fnv/**",
         "tests/link/wp68_hex/**",
         "tests/nish-cmp-checks.js",
         "tests/nish-cmp-declared.js",
@@ -46301,6 +46307,7 @@
         "tests/link/windows_unix_fd_refused/main.ts",
         "tests/link/wp68_be_load/*.ts",
         "tests/link/wp68_decimal_heads/main.ts",
+        "tests/link/wp68_fnv/main.ts",
         "tests/link/wp68_hex/main.ts",
         "tests/nish/run.ts",
         "tests/runner-costs.json",
@@ -49283,6 +49290,7 @@
         "tests/link/windows_unix_fd_refused",
         "tests/link/wp68_be_load",
         "tests/link/wp68_decimal_heads",
+        "tests/link/wp68_fnv",
         "tests/link/wp68_hex"
       ],
       "resolves": [
@@ -62503,6 +62511,7 @@
         "tests/link/windows_unix_fd_refused/main.ts",
         "tests/link/wp68_be_load/main.ts",
         "tests/link/wp68_decimal_heads/main.ts",
+        "tests/link/wp68_fnv/main.ts",
         "tests/link/wp68_hex/main.ts",
         "tests/nish-cmp-checks.js",
         "tests/nish-cmp-declared.js",

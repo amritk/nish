@@ -75,6 +75,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
+import { fnv1aStep } from "nish/atoms/hash"
 import { hexCodeValue } from "nish/atoms/hex"
 import { asU32x4, bitmask, eq, extract, loadU8x16, splatU8x16, u32x4, u8x16 } from "nish:simd"
 import { uncheckedGet, wrappingAdd } from "nish:unsafe"
@@ -1442,15 +1443,11 @@ const routerMethodKey = (bytes: u8[], at: i32, length: i32): u64 => {
 }
 
 /**
- * `hash` with the path word `word` taken in, as FNV-1a takes a byte: an
- * exclusive or and a product with its 32-bit prime. A path is taken in as
- * its first byte, the whole sixteen-byte blocks after it, each four
- * little-endian words, then its other bytes, each a word of its own. `u32` arithmetic wraps.
+ * `hash` with the path word `word` taken in, as FNV-1a takes a byte. A path is
+ * taken in as its first byte, the whole sixteen-byte blocks after it, each four
+ * little-endian words, then its other bytes, each a word of its own.
  */
-const routerHashWord = (hash: u32, word: u32): u32 => {
-  const prime: u32 = 16777619
-  return (hash ^ word) * prime
-}
+const routerHashWord = (hash: u32, word: u32): u32 => fnv1aStep(hash, word)
 
 /**
  * The slot of a table of `mask + 1`, a power of two, that `hash` names: its

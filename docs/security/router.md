@@ -39,6 +39,7 @@ matched before it is decoded (ROUTE-9).
 | File | Functions |
 | --- | --- |
 | `std/net/router.ts` | `RouterLimits`; `Router` (`add`, `splitPattern`, `childFor`, `addChild`, `growStatic`, `fileStatic`, `methodIndex`, `step`, `use`, `steps`, `match`, `matchTree`, `enter`, `staticRoute`, `descend`, `answer`, `walk`, `endpointFor`, and the accessors `routes`, `nodeCount`, `paramCount`, `staticCount`, `lastVisited`); `routerDecode`; the helpers `routerLimit`, `routerTchar`, `routerSegmentKind`, `routerSameName`, `routerLabelIsText`, `routerSameBytes`, `routerMethodKey`, `routerHashOf`, `routerHashWord`, `routerSlot`, `routerOutside`, `routerNoRoute` |
+| `std/atoms/hash.ts` | `fnv1aStep`: one step of the 32-bit FNV-1a hash, which `routerHashWord` takes over a path's words; not for secrets and not a defence against chosen keys: the hash has no key, so a peer can find colliding input, and the comparison of the bytes, not the hash, decides a match |
 | `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a percent escape in a segment, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
 
 Out of scope: the carriers that hand the router its method and target

@@ -2,7 +2,8 @@
 // carry, timed over the same keys. `compiler` is the real one, `hashString` of
 // src/support/map.ts, so a change to that file moves its line here;
 // bench/map-vs-stringmap.ts times a copy of it, which such a change does not
-// move. The other sides are this file's own loops, one per shape a copy had.
+// move. `atom` calls the shipped `fnv1aStep` of `nish/atoms/hash`, as the std/
+// callers do. The other sides are this file's own loops, one per shape a copy had.
 //
 // Each side hashes every key of the same list and folds the hashes into a
 // checksum the program prints; all must agree. `twin` is `loop` letter for
@@ -18,6 +19,7 @@
 // compiler's scopes hold, and "paths", 64 to 127 bytes long, where the loop
 // outweighs the call.
 import { monotonicNanos } from "nish:process"
+import { fnv1aStep } from "nish/atoms/hash"
 import { hashString } from "../src/support/map"
 
 const ROUNDS: i32 = 9
@@ -56,6 +58,15 @@ const maskedHash = (key: string): i32 => {
   return toI32(toU32(hash))
 }
 
+/** The loop a std/ caller writes over the shipped step. */
+const atomHash = (key: string): i32 => {
+  let hash: u32 = 2166136261
+  for (let i = 0; i < key.length; i++) {
+    hash = fnv1aStep(hash, toU32(key.charCodeAt(i)))
+  }
+  return toI32(hash)
+}
+
 const sumLoop = (keys: string[]): u32 => {
   let s: u32 = 0
   for (const key of keys) {
@@ -84,6 +95,14 @@ const sumMasked = (keys: string[]): u32 => {
   let s: u32 = 0
   for (const key of keys) {
     s = s * 31 + toU32(maskedHash(key))
+  }
+  return s
+}
+
+const sumAtom = (keys: string[]): u32 => {
+  let s: u32 = 0
+  for (const key of keys) {
+    s = s * 31 + toU32(atomHash(key))
   }
   return s
 }
@@ -138,9 +157,9 @@ const measure = (title: string, least: i32, spread: i32, passes: i32): i32 => {
   for (let i = 0; i < KEYS; i++) {
     keys.push(makeKey(toU32(i), least, spread))
   }
-  const names: string[] = ["loop", "twin", "compiler", "masked"]
-  const times: i64[][] = [[], [], [], []]
-  const sums: u32[] = [0, 0, 0, 0]
+  const names: string[] = ["loop", "twin", "compiler", "masked", "atom"]
+  const times: i64[][] = [[], [], [], [], []]
+  const sums: u32[] = [0, 0, 0, 0, 0]
   const sides: i32 = names.length
   for (let round = 0; round < ROUNDS; round++) {
     keys[(round * 523) % KEYS] = makeKey(toU32(KEYS + round), least, spread)
@@ -159,8 +178,10 @@ const measure = (title: string, least: i32, spread: i32, passes: i32): i32 => {
           s = s * 31 + sumTwin(keys)
         } else if (side === 2) {
           s = s * 31 + sumCompiler(keys)
-        } else {
+        } else if (side === 3) {
           s = s * 31 + sumMasked(keys)
+        } else {
+          s = s * 31 + sumAtom(keys)
         }
       }
       sums[side] = before * 31 + s

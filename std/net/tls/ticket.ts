@@ -77,6 +77,7 @@
  * namespace (`docs/wp26-stdlib.md` §3e).
  */
 
+import { fnv1aStep } from "nish/atoms/hash"
 import {
   CHACHA20POLY1305_NONCE_SIZE,
   CHACHA20_KEY_SIZE,
@@ -762,10 +763,9 @@ export class TlsTicketStrikes {
     if (capacity < 1) {
       return 0
     }
-    // FNV-1a keeps 32 bits, which a `u64` product of a 32-bit hash and the prime holds exactly.
-    let hash: u64 = 2166136261
+    let hash: u32 = 2166136261
     for (let k: i32 = 0; k < TLS_TICKET_NONCE_SIZE && k < toI32(id.length); k++) {
-      hash = ((hash ^ toU64(id[k])) * 16777619) & 4294967295
+      hash = fnv1aStep(hash, toU32(id[k]))
     }
     return toI32(toI64(hash) % capacity)
   }

@@ -706,6 +706,7 @@
     "union_narrowing_capture",
     "wp68_be_load",
     "wp68_decimal_heads",
+    "wp68_fnv",
     "wp68_hex"
   ],
   "g13": [
