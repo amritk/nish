@@ -481,20 +481,17 @@ class Sha512Engine {
     const block: u8[] = this.block
     const room: i32 = toI32(block.length)
     let fill: i32 = this.filled
-    let off: number = 0
-    while (true) {
-      while (fill >= 0 && fill < SHA512_BLOCK && fill < room && off >= 0 && off < n) {
-        block[fill] = data[off]
+    for (const byte of data) {
+      if (fill >= 0 && fill < SHA512_BLOCK && fill < room) {
+        block[fill] = byte
         fill += 1
-        off += 1
       }
-      if (fill < SHA512_BLOCK) {
-        this.filled = fill
-        return
+      if (fill === SHA512_BLOCK) {
+        this.compress(block, OFFSET_ZERO)
+        fill = 0
       }
-      this.compress(block, OFFSET_ZERO)
-      fill = 0
     }
+    this.filled = fill
   }
 
   /**

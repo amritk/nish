@@ -756,8 +756,8 @@ const sha256Absorb = (h: Sha256, data: u8[], off: i32, len: i32): boolean => {
 
 /**
  * The body of `Sha256.updateAll` for an array longer than 2^31 - 1 bytes,
- * after its finished check: walks `data` with a `number` offset, a block at a
- * time through `h.block`, so it is absorbed whole.
+ * after its finished check: walks `data` with `for...of`, a byte at a time
+ * through `h.block`, so no `i32` offset saturates and it is absorbed whole.
  */
 const sha256AbsorbLong = (h: Sha256, data: u8[]): void => {
   const n: number = data.length
@@ -767,20 +767,17 @@ const sha256AbsorbLong = (h: Sha256, data: u8[]): void => {
   const block: u8[] = h.block
   const room: i32 = toI32(block.length)
   let fill: i32 = h.fill
-  let off: number = 0
-  while (true) {
-    while (fill >= 0 && fill < SHA256_BLOCK && fill < room && off >= 0 && off < n) {
-      block[fill] = data[off]
+  for (const byte of data) {
+    if (fill >= 0 && fill < SHA256_BLOCK && fill < room) {
+      block[fill] = byte
       fill += 1
-      off += 1
     }
-    if (fill < SHA256_BLOCK) {
-      h.fill = fill
-      return
+    if (fill === SHA256_BLOCK) {
+      sha256Compress(state, schedule, block, 0)
+      fill = 0
     }
-    sha256Compress(state, schedule, block, 0)
-    fill = 0
   }
+  h.fill = fill
 }
 
 /** Absorbs all of `data` into `h`, past the finished check (`sha256`). */

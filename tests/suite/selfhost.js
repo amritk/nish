@@ -7,10 +7,10 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { parseCodesRegistry } from "../../scripts/codes-registry.js"
-import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
+import { ALLOW_PANICS, optOutLines, withAllowPanics } from "../allow-panics.js"
 import { resolveSeed, spawnSeed } from "../self/seed.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
-import { programs as corpusPrograms, extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
+import { programs as corpusPrograms, tsUnder } from "../self/corpus.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
@@ -36,7 +36,6 @@ import {
   HOST_TRIPLE,
   IS_MACHO,
   NISH,
-  NO_PANIC_CODES,
   buildDir,
   caseArgs,
   caseLl,
@@ -54,7 +53,6 @@ import {
   llFilesIn,
   notAfter,
   only,
-  optOutArgs,
   require,
   root,
   runUnderPrelude,
@@ -1817,13 +1815,12 @@ export const diagnosticsSections = async () => {
       ["examples/argv.ts f64", "NL2236"], // `main` answers an i32, and `args.length - 1` is f64 there
       ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
       ["examples/nbody.ts i32", "NL2071"], // written for f64 (its `// smoke: args` line): `365.24` is no i32
-      // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
-      // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+      // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/array.ts:122, which
+      // the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
-      // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
-      // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
+      // The same gap: under f64 the relay reaches std/net/quic-packet.ts:2174. Its f64 warnings are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
-      // The same gap (#3307): under f64 the TLS handshake reaches std/crypto/sha3.ts:443. Its default build is strict, and
+      // The same gap (#3307): under f64 the chat reaches std/net/http-server.ts:2417. Its default build is strict, and
       // its f64 warnings are still read, by the `game-net-chat` check after the loop below.
       ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
@@ -1890,8 +1887,6 @@ export const diagnosticsSections = async () => {
         .filter((file) => file.startsWith("examples/")),
     ].sort()
     const gateRuns = gateSources.flatMap((source) => ["i32", "f64"].map((mode) => ({ source, mode })))
-    // An opt-out example names `--allow-panics` on its `// smoke: args` line;
-    // the gate builds it as that line does, and every other one strict.
     // A std/ module whose exports name a handle class cannot be a wasm32 entry
     // (NL2827), so it is gated through a program that imports its exports, and
     // its own warnings are still the ones read. A wasm-only module (a twin, or
@@ -1904,16 +1899,7 @@ export const diagnosticsSections = async () => {
       const compileEntry = (entry) =>
         spawnAsync(
           NISH,
-          withAllowPanics(NISH, [
-            entry,
-            ...optOutArgs(source),
-            ...target,
-            "-o",
-            `${out}/`,
-            "--number-mode",
-            mode,
-            "--json",
-          ]),
+          withAllowPanics(NISH, [entry, ...target, "-o", `${out}/`, "--number-mode", mode, "--json"]),
           { cwd: root, encoding: "utf8" }
         )
       if (stdTargetOnly(source)) {
@@ -1984,48 +1970,59 @@ export const diagnosticsSections = async () => {
       )
     }
 
-    // An opt-out is stale once its example builds strict: each example that
-    // names `--allow-panics` on its `// smoke: args` line is built without the
-    // flag, with that line's other arguments, and must still be refused, so a
-    // fix in `std/` that frees it fails here until its header drops the flag.
-    const optOuts = gateSources.filter(
-      (source) => source.startsWith("examples/") && optOutArgs(source).length > 0
-    )
-    const strictResults = await pool(optOuts, defaultJobs(), (source) => {
-      const args = corpusArgs(path.join(root, source)).filter((arg) => arg !== ALLOW_PANICS)
-      const out = path.join(buildDir, "perf_gate", "strict", source.replace(/[/.]/g, "_"))
-      // Both ways a user builds it: `-o` alone is an open world, and `--link`
-      // (as smoke builds it) a closed one, whose call-site ranges prove some
-      // sites the open world cannot and leave others unproven that it proves.
-      // The opt-out is needed while either refuses.
-      // strict: proves the example's opt-out is still needed
-      const open = spawnAsync(NISH, [source, ...args, "--json", "-o", `${out}/`], {
-        cwd: root,
-        encoding: "utf8",
-      })
-      // strict: proves the example's opt-out is still needed
-      const linked = spawnAsync(
-        NISH,
-        [source, ...args, "--json", "-o", `${out}_link/`, "--link", path.join(out, "bin")],
-        {
-          cwd: root,
-          encoding: "utf8",
-        }
-      )
-      return Promise.all([open, linked])
-    })
-    for (const [at, source] of optOuts.entries()) {
-      const builds = strictResults[at]
-      const refused = builds.filter((r) => r.status !== 0)
-      const forPanic = refused.some((r) =>
-        diagnosticsOf(r.stdout).some((d) => NO_PANIC_CODES.includes(d.code))
+    // No example opts out of the no-panic default: its header, its smoke line,
+    // its build script and its README are what a user copies. Every file under
+    // `examples/` is read, but for what the builds leave there (`.gitignore`).
+    {
+      const built = new Set(["build", "dist", "node_modules"])
+      const exampleFiles = (dir) =>
+        fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+          const name = `${dir}/${entry.name}`
+          if (entry.isDirectory()) {
+            return built.has(entry.name) ? [] : exampleFiles(name)
+          }
+          return entry.isFile() ? [name] : []
+        })
+      const read = exampleFiles("examples")
+      const optOuts = read.flatMap((file) =>
+        optOutLines(file, fs.readFileSync(path.join(root, file), "utf8"))
       )
       check(
-        `performance gate: ${source}'s --allow-panics opt-out is still needed`,
-        forPanic,
-        refused.length === 0
-          ? "it builds without the flag, with -o and with --link: drop --allow-panics from its `// smoke: args` line and its header's words about it"
-          : `refused, but not for a panic site:\n${refused.map((r) => r.stdout + r.stderr).join("\n")}`
+        "performance gate: no example opts out of the no-panic default with --allow-panics",
+        read.includes("examples/hello.ts") && optOuts.length === 0,
+        `${optOuts.join("\n")}\nfix the refusal: prove the site or answer a Result (AGENTS.md)`
+      )
+
+      // The guard's own test: each form an example has opted out in, and the
+      // two that only talk about the flag, the second the real `--help`.
+      // strict: it prints the help, and compiles nothing.
+      const help = spawnSync(NISH, ["--help"], {
+        encoding: "utf8",
+        env: { ...process.env, NO_COLOR: "1" },
+      }).stdout
+      const flagged = [
+        ["x.ts", `// smoke: args ${ALLOW_PANICS}`],
+        ["x.ts", `// smoke: args --number-mode f64 ${ALLOW_PANICS}`],
+        ["x.ts", ` *     nish examples/x.ts ${ALLOW_PANICS} --link x`],
+        ["x.ts", ` *       ${ALLOW_PANICS} --link x`],
+        ["x/args", ALLOW_PANICS],
+        ["x/build.mjs", `run(nish, ["main.ts", "${ALLOW_PANICS}", "--link", out])`],
+        ["x/build.mjs", `run(nish, ["main.ts", \`${ALLOW_PANICS}\`, "--link", out])`],
+        ["x/build.mjs", "run(nish, withAllowPanics(nish, args))"],
+        ["x/package.json", `"build": "nish main.ts ${ALLOW_PANICS} --link app"`],
+        ["x/README.md", `nish examples/x/main.ts ${ALLOW_PANICS} --link x`],
+        ["x/README.md", `Build it with \`nish main.ts ${ALLOW_PANICS}\`.`],
+      ].filter(([file, line]) => optOutLines(file, `\n${line}\n`).length !== 1)
+      const prose = [
+        ["x.ts", ` * \`RING_CORRUPT\`, so the rings need no\n * \`${ALLOW_PANICS}\`; the callers`],
+        ["x/README.md", `It needs no \`${ALLOW_PANICS}\`.`],
+        ["x/help.ts", help],
+        ["x/help.ts", `export const HELP: string = ${JSON.stringify(help)}`],
+      ].flatMap(([file, text]) => optOutLines(file, text))
+      check(
+        "performance gate: the opt-out guard flags each form of an opt-out, and neither prose nor the compiler's --help",
+        help.includes(ALLOW_PANICS) && flagged.length === 0 && prose.length === 0,
+        `not flagged:\n${flagged.map((form) => form.join(": ")).join("\n")}\nflagged:\n${prose.join("\n")}`
       )
     }
 
