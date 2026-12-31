@@ -784,7 +784,9 @@ const visitInstance = (
  * or `jsonEncode` passes every array field of every class it reaches to a function and
  * assigns it the array that function answers (`src/features/json/emit.ts`). None of
  * that is a node any walk here reads, so each of those fields keeps the
- * pointer layout.
+ * pointer layout. `jsonDecodeTable` touches no such field and is held to the
+ * same rule: a class that is written into a table is one the program also decodes
+ * or reads through a view.
  */
 const spoilJsonRoutes = (walk: InlineWalk): void => {
   for (const ctx of walk.contexts) {

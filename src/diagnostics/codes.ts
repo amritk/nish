@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1203
+export const RULE_COUNT: i32 = 1204
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -2024,6 +2024,8 @@ const diagnosticRules = (): string[] => [
   "NL2253",
   "Unsupported interface member in `",
   "NL2257",
+  "which a JSON table has no row for",
+  "NL2919",
   " elements: its indices are 0 to ",
   "NL2818",
   "(...)` is a `Result<T, E>`, not ",

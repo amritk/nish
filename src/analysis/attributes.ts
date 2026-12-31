@@ -49,7 +49,7 @@ import {
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
-import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
+import { jsonRootsOf, jsonRouteCallees, jsonRouteOf, jsonTableWriter } from "../features/json/typed"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
 import { isSortInstance } from "../checker/arrays"
 import { taggedMember } from "../checker/c-layout"
@@ -159,6 +159,7 @@ import {
   inlineElementStruct,
   isArraySliceInstance,
   JSON_DECODE,
+  JSON_DECODE_TABLE,
   JSON_DECODE_UNION,
   JSON_NONE,
   MapCall,
@@ -6776,6 +6777,15 @@ const decodesNumbers = (program: CheckedProgram, table: TypeTable, sig: Function
   return true
 }
 
+/** Whether `callee` is a method of the `JsonTable` that `sig` fills, or of its writer. */
+const isTableMethod = (program: CheckedProgram, sig: FunctionSig, callee: FunctionSig): boolean => {
+  const owner = callee.owner
+  const writer = jsonTableWriter(program, sig.paramTypes[1])
+  return (
+    owner !== null && (owner.type === sig.paramTypes[1] || (writer !== null && owner.type === writer.type))
+  )
+}
+
 /**
  * Typed JSON: an instantiation of `jsonDecode` or `jsonEncode` is never called
  * and never defined. Every call of it is lowered in place to code written from
@@ -6797,6 +6807,10 @@ const decodesNumbers = (program: CheckedProgram, table: TypeTable, sig: Function
  *     reclaims it (NL2424 refuses the block).
  *   - `jsonDecodeUnion` is a decoding that answers `prev` or a variant it
  *     made, so `prev` outlives the call and the result is an allocation.
+ *   - `jsonDecodeTable` makes no object, and the `JsonTable` it fills keeps the
+ *     decoder's input: it says the worst of both parameters, as a decoding
+ *     does. The methods it calls on the table's writer take the writer first,
+ *     so they say nothing of the receiver.
  */
 const markJsonRoute = (
   program: CheckedProgram,
@@ -6810,15 +6824,16 @@ const markJsonRoute = (
   facts.willReturn = false
   const receiver: PointerParamFacts | null =
     sig.paramNames.length > 0 ? facts.pointerParam(sig.paramNames[0]) : null
+  const route = jsonRouteOf(sig)
   for (const callee of jsonRouteCallees(program, table, sig)) {
     facts.callees.add(callee.name)
-    if (receiver !== null && callee.role !== ROLE_CONSTRUCTOR) {
+    const onTable = route === JSON_DECODE_TABLE && isTableMethod(program, sig, callee)
+    if (receiver !== null && callee.role !== ROLE_CONSTRUCTOR && !onTable) {
       receiver.passedToCallees.push(callee.name)
       receiver.passedToIndices.push(0)
     }
   }
-  const route = jsonRouteOf(sig)
-  if (route !== JSON_DECODE && route !== JSON_DECODE_UNION) {
+  if (route !== JSON_DECODE && route !== JSON_DECODE_UNION && route !== JSON_DECODE_TABLE) {
     return new BodilessStance(statesNothing(), statesNothing(), false)
   }
   const numbers = route === JSON_DECODE && receiver !== null && decodesNumbers(program, table, sig)

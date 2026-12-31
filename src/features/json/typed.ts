@@ -30,6 +30,7 @@ import {
   FieldInfo,
   FunctionSig,
   JSON_DECODE,
+  JSON_DECODE_TABLE,
   JSON_DECODE_UNION,
   JSON_ENCODE,
   JSON_NONE,
@@ -2016,6 +2017,8 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
  * that `JsonDecoder`, and a strict class's decode, carry none of it.
  */
 const JSON_DECODE_COERCE: string = "jsonDecodeCoerce"
+/** The entry point a `coerce` class is written into a table through: a `JSON_DECODE_TABLE` route. */
+const JSON_DECODE_TABLE_COERCE: string = "jsonDecodeTableCoerce"
 
 /** The class `jsonDecodeCoerce` decodes through: it wraps a `JsonDecoder` as its field `d`. */
 export const JSON_COERCE_DECODER: string = "JsonCoerceDecoder"
@@ -2035,10 +2038,13 @@ export const jsonRouteRole = (template: TemplateInfo): i32 => {
   if (template.sourceName === "jsonDecodeUnion") {
     return JSON_DECODE_UNION
   }
+  if (template.sourceName === "jsonDecodeTable" || template.sourceName === JSON_DECODE_TABLE_COERCE) {
+    return JSON_DECODE_TABLE
+  }
   return template.sourceName === "jsonEncode" ? JSON_ENCODE : JSON_NONE
 }
 
-/** The `JSON_*` role of `sig`, `JSON_NONE` for anything but an instantiation of the two. */
+/** The `JSON_*` role of `sig`, `JSON_NONE` for anything but an instantiation of one of its templates. */
 export const jsonRouteOf = (sig: FunctionSig | null): i32 => {
   if (sig === null) {
     return JSON_NONE
@@ -2638,8 +2644,8 @@ const jsonUnionRefusal = (program: CheckedProgram, table: TypeTable, union: i32)
 }
 
 /**
- * Why a call of the route `name` (`jsonDecode`, `jsonDecodeUnion` or
- * `jsonEncode`) cannot bind its value to `type`, or `""` when it can. Every
+ * Why a call of the route `name` (`jsonDecode`, `jsonDecodeUnion`,
+ * `jsonDecodeTable` or `jsonEncode`) cannot bind its value to `type`, or `""` when it can. Every
  * class the route reaches is held to the same rule, so a nested class, an
  * array's element, a `Map`'s value, a `| null` field's class and a union's
  * variant are refused exactly as `T` is.
@@ -2659,6 +2665,14 @@ export const jsonRefusal = (
       `\`${name}\`'s value is \`${table.typeName(type)}\`, a tagged union: ` +
       "`jsonDecode` decodes into the object it is given, and which variant a document holds is known only once its tag is read, " +
       "so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into"
+    )
+  }
+  if (role === JSON_DECODE_TABLE && union) {
+    // The words after the comma are NL2919's in `src/diagnostics/codes.ts`.
+    return (
+      `\`${name}\`'s table is of \`${table.typeName(type)}\`, a tagged union, ` +
+      "which a JSON table has no row for: its header names the row of one class, " +
+      "so a union is decoded into a table as a field of a class"
     )
   }
   if (role === JSON_DECODE_UNION && !union) {
@@ -2694,6 +2708,9 @@ export const jsonRefusal = (
     if (why.length > 0) {
       return why
     }
+  }
+  if (role === JSON_DECODE_TABLE && declared !== null && (declared.jsonRaw || declared.jsonNumber)) {
+    return `\`${name}\`'s table is of \`${table.typeName(type)}\`, which a JSON table has no row for: its header names the row of a class with fields, so a raw value or a number is decoded into a table as a field of one`
   }
   const decode = role !== JSON_ENCODE
   const classes = jsonClasses(program, table, roots)
@@ -2746,6 +2763,9 @@ export const jsonRefusal = (
             return why
           }
         }
+        if (role === JSON_DECODE_TABLE && !jsonTableHasRow(v.kind)) {
+          return `\`${name}\` cannot write \`${info.name}.${field.name}\`, which a JSON table has no row for`
+        }
         v = v.value
       }
       if (decode && field.readonly && f.kind !== JSON_FIELD_TAG) {
@@ -2779,11 +2799,12 @@ export const jsonRefusal = (
  * reaches is a `coerce` class or none is, since a class's decode either
  * repairs what it reads or refuses it, and `jsonDecodeUnion` does not coerce
  * in this version. A `coerce` class is decoded through `jsonDecodeCoerce`
- * alone, and that decodes nothing else, so the repair state lives in
+ * or `jsonDecodeTableCoerce` alone, and those decode nothing else, so the repair state lives in
  * `JsonCoerceDecoder` and a strict decode's `JsonDecoder` holds none of it.
  * `JsonNumber` and `JsonRaw` are read whole and take no part.
  */
 const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): string => {
+  const coerces = name === JSON_DECODE_COERCE || name === JSON_DECODE_TABLE_COERCE
   let coerced: StructInfo | null = null
   let strict: StructInfo | null = null
   for (const info of classes) {
@@ -2797,7 +2818,7 @@ const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): stri
     }
   }
   let detail = ""
-  if (coerced === null && name === JSON_DECODE_COERCE && strict !== null) {
+  if (coerced === null && coerces && strict !== null) {
     detail = `\`${strict.name}\`, which is not a \`coerce\` class, through \`JsonCoerceDecoder\``
   } else if (coerced === null) {
     return ""
@@ -2805,8 +2826,9 @@ const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): stri
     detail = `\`${coerced.name}\`, a \`coerce\` class, with \`jsonDecodeUnion\`, which does not coerce in this version`
   } else if (strict !== null) {
     detail = `\`${coerced.name}\`, a \`coerce\` class, and \`${strict.name}\`, which is not one`
-  } else if (name !== JSON_DECODE_COERCE) {
-    detail = `\`${coerced.name}\`, a \`coerce\` class, through \`JsonDecoder\`, which does not coerce: it is decoded with \`jsonDecodeCoerce(c, out)\``
+  } else if (!coerces) {
+    const instead = role === JSON_DECODE_TABLE ? JSON_DECODE_TABLE_COERCE : JSON_DECODE_COERCE
+    detail = `\`${coerced.name}\`, a \`coerce\` class, through \`JsonDecoder\`, which does not coerce: it is decoded with \`${instead}(c, out)\``
   } else {
     return ""
   }
@@ -2887,9 +2909,13 @@ export const jsonEncodeHelper = (f: JsonField): string => {
     : `jsonEncode${jsonHelperPart(f.scalar)}Array`
 }
 
-/** The `Map` methods the code written for a map calls: to fill one, and to walk one. */
-const jsonMapMethods = (role: i32): string[] =>
-  role === JSON_ENCODE ? ["walkNext", "keyAt", "valueAt"] : ["clear", "has", "set"]
+/** The `Map` methods the code written for a map calls: to fill one, and to walk one. A table holds no `Map`. */
+const jsonMapMethods = (role: i32): string[] => {
+  if (role === JSON_DECODE_TABLE) {
+    return []
+  }
+  return role === JSON_ENCODE ? ["walkNext", "keyAt", "valueAt"] : ["clear", "has", "set"]
+}
 
 /**
  * Adds to `names` the `JsonDecoder` methods the code written for a union's
@@ -2979,6 +3005,12 @@ const jsonRouteNames = (
       names.add(name)
     }
   }
+  if (role === JSON_DECODE_TABLE) {
+    // What a table keeps of text is where it is, and a rest field's own room.
+    for (const name of ["stringSpan", "textSpan", "rawSpan", "numberSpan", "mapRoom"]) {
+      names.add(name)
+    }
+  }
   for (const root of roots) {
     jsonAddLeafMethod(names, decode, root)
   }
@@ -3065,6 +3097,12 @@ const jsonRouteNames = (
         names.add("mapRoom")
         names.add("key")
       }
+      if (role === JSON_DECODE_TABLE && f.kind === JSON_FIELD_ARRAY) {
+        // A table's list is read an item at a time, not through a reader of a whole array.
+        names.add("beginArray")
+        names.add("nextElement")
+        names.add(jsonScalarMethod(f.scalar))
+      }
       continue
     }
     const helper = jsonEncodeHelper(f)
@@ -3125,10 +3163,63 @@ const jsonWrappedDecoder = (program: CheckedProgram, receiver: StructInfo): Stru
 }
 
 /**
+ * Whether a table has words for a field of `kind`. A kind it does not name is
+ * refused, so one added to typed JSON later is an error here until
+ * docs/json-views.md gives it a row, and never a table of wrong words.
+ */
+const jsonTableHasRow = (kind: i32): boolean => {
+  switch (kind) {
+    case JSON_FIELD_SCALAR:
+    case JSON_FIELD_CLASS:
+    case JSON_FIELD_ARRAY:
+    case JSON_FIELD_CLASS_ARRAY:
+    case JSON_FIELD_ENUM:
+    case JSON_FIELD_ENUM_ARRAY:
+    case JSON_FIELD_MAP:
+    case JSON_FIELD_UNION:
+    case JSON_FIELD_UNION_ARRAY:
+    case JSON_FIELD_TAG:
+      return true
+    default:
+      return false
+  }
+}
+
+/** The `JsonTableWriter` a `JsonTable`, the type `table`, fills its words through. */
+export const jsonTableWriter = (program: CheckedProgram, table: i32): StructInfo | null => {
+  const info = program.structByType(table)
+  const field = info === null ? null : info.field("writer")
+  return field === null ? null : program.structByType(field.type)
+}
+
+/**
+ * Adds to `out` what the code written for a table calls on the `JsonTable`
+ * and on its writer. Every method of the writer, because which ones a class
+ * needs follows its fields and one it does not need costs an unused copy.
+ */
+const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionSig[]): void => {
+  const info = program.structByType(table)
+  const writer = jsonTableWriter(program, table)
+  if (info === null || writer === null) {
+    return
+  }
+  for (const name of ["begin", "take"]) {
+    const method = info.method(name)
+    if (method !== null) {
+      out.push(method)
+    }
+  }
+  for (const method of writer.methodSigs) {
+    out.push(method)
+  }
+}
+
+/**
  * Everything the code written for `sig` calls, besides its own functions and
  * the runtime's: the receiver's methods (`JsonDecoder`'s or `JsonWriter`'s)
  * and `nish/json-typed`'s helpers that it names, the methods of each `Map` it
- * fills or walks, and the constructor of each class and map a decoding makes.
+ * fills or walks, and the constructor of each class and map a decoding makes;
+ * for a table, the methods of the `JsonTable` and its writer instead of those.
  * `program` is the module the template is in, which has every layout the
  * instantiation reaches.
  */
@@ -3180,6 +3271,11 @@ export const jsonRouteCallees = (
   }
   if (decode) {
     jsonAddChecks(program, table, roots, out)
+  }
+  if (instance.jsonRoute === JSON_DECODE_TABLE) {
+    // It makes no object: neither a class of the document nor a map.
+    jsonAddTableMethods(program, sig.paramTypes[1], out)
+  } else if (decode) {
     for (const info of jsonMadeClasses(program, table, roots, union)) {
       const ctor = info.ctor
       if (ctor !== null) {

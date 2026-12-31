@@ -580,7 +580,7 @@ export enum MapCall {
   StoredKey = 5,
 }
 
-// Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
+// Typed JSON: what an instantiation of one of `nish/json-typed`'s templates is to
 // the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
 // `src/features/json/emit.ts` lowers every call in place from the class's fields).
 
@@ -596,6 +596,12 @@ export const JSON_ENCODE: i32 = 2
  * variants' fields.
  */
 export const JSON_DECODE_UNION: i32 = 3
+/**
+ * `jsonDecodeTable<T>` and `jsonDecodeTableCoerce<T>`: every call checks what
+ * `jsonDecode<T>` does and writes the values into a `JsonTable<T>`, with code
+ * written from `T`'s fields that makes no object.
+ */
+export const JSON_DECODE_TABLE: i32 = 4
 
 // WP32 S5: what a call is to a fused lookup (docs/wp32-map.md §9.1). The
 // checker decides (`src/features/collections/fusion.ts`), and the attribute pass and the emitter
