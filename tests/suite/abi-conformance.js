@@ -78,6 +78,16 @@ const compileFor = (dir, triple) => {
       }
 }
 
+/** Writes `table` in a directory of its own, and compiles it for every target. */
+const buildTable = (name, table) => {
+  const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
+  fs.writeFileSync(path.join(dir, "lib.c"), table.c)
+  return { dir, built: new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)])) }
+}
+
 /**
  * libc's `div`, `toupper` and `tolower`, so that `--link` finds what the
  * program calls: a struct of eight bytes is one register natively and memory
@@ -325,16 +335,10 @@ const checkShapes = () => {
     ["random marked", random(2, 60, true)],
     ["tagged", tagged()],
   ]) {
-    const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
-    fs.writeFileSync(path.join(dir, "lib.c"), table.c)
-
     // A machine this run is not on cannot be asked by running the program, so
     // the call Nish writes is held to the function clang defines for it. A
     // wrong register is memory corruption and no error, on every one of them.
-    const built = new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)]))
+    const { dir, built } = buildTable(name, table)
     for (const [triple, abi] of TARGETS) {
       const { failed, nish, calls, c } = built.get(triple)
       // The `declare` alone would leave the operands unread: LLVM takes a call
@@ -379,12 +383,7 @@ const checkShapes = () => {
  */
 const checkVariadics = () => {
   const table = variadic()
-  const dir = path.join(buildDir, "abi-conformance", "variadic")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
-  fs.writeFileSync(path.join(dir, "lib.c"), table.c)
-  const built = new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)]))
+  const { dir, built } = buildTable("variadic", table)
   for (const [triple, abi] of TARGETS) {
     const { failed, nish, calls, c, cCalls } = built.get(triple)
     const called = (from, fn) => (from.get(fn) ?? []).join(" | ")

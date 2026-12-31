@@ -53,6 +53,7 @@ const STRUCTS = new Map([
 ])
 
 const FIELD_VALUE = ["3", "4", "5.5"]
+const fieldValues = (type) => FIELD_VALUE.slice(0, STRUCTS.get(type).length)
 
 const isStruct = (type) => STRUCTS.has(type)
 
@@ -110,9 +111,7 @@ const cSource = () => {
       `  __builtin_va_start(args, ${last});`,
       "  show(kinds, args);",
       "  __builtin_va_end(args);",
-      result === undefined
-        ? "  return 7;"
-        : `  ${result} r = {${FIELD_VALUE.slice(0, STRUCTS.get(result).length)}};`,
+      result === undefined ? "  return 7;" : `  ${result} r = {${fieldValues(result)}};`,
       ...(result === undefined ? [] : ["  return r;"]),
       "}"
     )
@@ -120,7 +119,7 @@ const cSource = () => {
   for (const fn of FUNCTIONS) {
     const locals = [...fn.fixed, ...fn.args].map((type, i) =>
       isStruct(type)
-        ? `  ${type} a${i} = {${FIELD_VALUE.slice(0, STRUCTS.get(type).length)}};`
+        ? `  ${type} a${i} = {${fieldValues(type)}};`
         : `  ${KINDS[type].c} a${i} = ${cLiteral(type, i)};`
     )
     lines.push(
@@ -176,11 +175,9 @@ const nishSource = () => {
 
 const expected = () =>
   FUNCTIONS.map(({ name, fixed, args, result }) => {
-    const passed = fixed.flatMap((type, i) =>
-      isStruct(type) ? FIELD_VALUE.slice(0, STRUCTS.get(type).length) : [shownOf(type, i)]
-    )
+    const passed = fixed.flatMap((type, i) => (isStruct(type) ? fieldValues(type) : [shownOf(type, i)]))
     const variable = args.map((kind, i) => shownOf(kind, fixed.length + i))
-    const gave = result === undefined ? ["7"] : FIELD_VALUE.slice(0, STRUCTS.get(result).length)
+    const gave = result === undefined ? ["7"] : fieldValues(result)
     return `${[name, ...passed, ...variable].join(" ")}\ngave ${gave.join(" ")}\n`
   }).join("")
 

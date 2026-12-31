@@ -3212,6 +3212,23 @@ export class Importer {
     }
   }
 
+  /**
+   * Counts `child` when it is an attribute the text dump is read for, on the
+   * function at `owner`, and answers whether it was one. Every such mark is
+   * counted, because the dump's are matched to these by order.
+   */
+  noteMark(child: i32, owner: i32): boolean {
+    if (this.kindIs(child, "OwnershipAttr")) {
+      this.ownMarks.push(owner)
+      return true
+    }
+    if (this.kindIs(child, "FormatAttr")) {
+      this.formatOwners.push(owner)
+      return true
+    }
+    return false
+  }
+
   /** Counts the `FormatAttr`s of a builtin clang declared itself, which its text dump lists too. */
   skipFormats(node: i32): void {
     const children = this.inner(node)
@@ -3243,11 +3260,7 @@ export class Importer {
             first.returnsNonNull = true
           } else if (this.kindIs(child, "CompoundStmt")) {
             first.isStaticBody = first.isStatic
-          } else if (this.kindIs(child, "OwnershipAttr")) {
-            this.ownMarks.push(seen)
-          } else if (this.kindIs(child, "FormatAttr")) {
-            this.formatOwners.push(seen)
-          } else if (first.why.length === 0) {
+          } else if (!this.noteMark(child, seen) && first.why.length === 0) {
             first.why = this.attrWhy(child)
           }
         }
@@ -3281,11 +3294,7 @@ export class Importer {
         f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
-      } else if (this.kindIs(child, "OwnershipAttr")) {
-        this.ownMarks.push(this.funcs.length)
-      } else if (this.kindIs(child, "FormatAttr")) {
-        this.formatOwners.push(this.funcs.length)
-      } else if (f.why.length === 0) {
+      } else if (!this.noteMark(child, this.funcs.length) && f.why.length === 0) {
         f.why = this.attrWhy(child)
       }
     }
@@ -4965,7 +4974,6 @@ export class Importer {
         )
       }
     }
-    this.readFormats()
     this.decideWrappers()
     this.decideNames()
     for (let i = 0; i < this.funcs.length && this.failure.length === 0; i++) {
@@ -5223,9 +5231,11 @@ export class Importer {
   /**
    * Gives a wrapper to each typed macro and each static function the module
    * may bind, and compiles them all. A function clang refuses the wrapper of
-   * is reported as not bound; for a macro the overrides file is at fault.
+   * is reported as not bound; for a macro the overrides file is at fault. The
+   * format strings are read first, since they too decide what the module binds.
    */
   decideWrappers(): void {
+    this.readFormats()
     const taken = new StringSet()
     for (const v of this.vars) {
       taken.add(v.name)
@@ -7105,7 +7115,6 @@ export const cImport = (argv: string[]): i32 => {
     } else if (args.overrides.length > 0) {
       importer.readOverrides(args.overrides, basename(args.header))
     } else {
-      importer.readFormats()
       importer.decideWrappers()
     }
   }

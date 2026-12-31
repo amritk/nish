@@ -423,15 +423,15 @@ const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean
 export const foreignParamType = (table: TypeTable, type: i32): string =>
   isForeignBuffer(table, type) || table.isCallback(type) ? "i8*" : table.llvmAbiType(type, ABI_HOST)
 
-const foreignParamTypes = (table: TypeTable, sig: FunctionSig): string[] =>
-  sig.paramTypes.map((type) => foreignParamType(table, type))
-
 /**
  * What follows the result type in a call of a variadic C function, the types of
  * its declared parameters: `(i8*, ...)`. LLVM places a variable argument by
  * that type, and Apple's arm64 does so on the stack.
  */
 export const variadicCallType = (types: string[]): string => ` (${types.join(", ")}, ...)`
+
+const foreignVariadicType = (table: TypeTable, sig: FunctionSig): string =>
+  variadicCallType(sig.paramTypes.map((type) => foreignParamType(table, type)))
 
 export class Emitter {
   program: CheckedProgram
@@ -2897,11 +2897,11 @@ export class Emitter {
     const crossing: ByValueCall | null = sig.crossesByValue()
       ? byValueCall(this, sig, operands, operandValues, callResult)
       : null
-    const called = sig.variadic
-      ? callResult + variadicCallType(foreignParamTypes(this.table, sig))
-      : callResult
+    const callType = sig.variadic && crossing === null ? foreignVariadicType(this.table, sig) : ""
     const call =
-      crossing !== null ? crossing.text : `${marker}call ${called} @${sig.name}(${operands.join(", ")})`
+      crossing !== null
+        ? crossing.text
+        : `${marker}call ${callResult}${callType} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
     if (crossing !== null && sig.byValueResult) {
       let registers = ""

@@ -22,6 +22,8 @@ import {
 } from "../capabilities/c-symbols"
 import { C_ABI_WASM32, C_ABI_WIN64 } from "../codegen/c-abi"
 import { hasFraction, unwrapParens } from "../codegen/util"
+import { startsCharacter } from "../diagnostics/diagnostics"
+import { StringMap } from "../support/map"
 import { isDigit } from "../syntax/lexer"
 import { FLAG_FOREIGN, FLAG_REST, Node, NodeKind } from "../syntax/nodes"
 import { C_FORMAT, C_VAR_ARG, declaresType, variadicMarkerPlaceMessage } from "./annotations"
@@ -414,9 +416,6 @@ const formatByte = (text: string, index: i32): i32 =>
 /** Whether `code` is one of the flags `-+ #'`; the flag `0` reads as a digit of the width. */
 const isFlag = (code: i32): boolean => code === 45 || code === 43 || code === 32 || code === 35 || code === 39
 
-/** Whether `code` is a byte of a UTF-8 character after its first. */
-const isContinuation = (code: i32): boolean => code >= 128 && code < 192
-
 const PERCENT: i32 = 37
 const STAR: i32 = 42
 const DOT: i32 = 46
@@ -452,7 +451,7 @@ const formatConversions = (format: string): string[] => {
     // Past the conversion's own letter, unless the format is cut short before
     // it. A letter outside ASCII is several bytes, and a message quotes it whole.
     let end = i + 1
-    while (isContinuation(formatByte(format, end))) {
+    while (!startsCharacter(formatByte(format, end))) {
       end = end + 1
     }
     if (end >= 0 && end <= format.length) {
@@ -557,8 +556,6 @@ const lengthModifierBits = (length: string, cAbi: i32): i32 =>
 const widthMessage = (use: FormatUse, bits: i32, type: string): string =>
   `Argument ${use.position} of \`${use.callee}\` is \`${type}\`, and \`${use.conversion}\` reads ${bits} bits on this target`
 
-const isForeignVariadic = (sig: FunctionSig): boolean => sig.variadic && sig.foreign()
-
 /**
  * What only the whole program and its target decide. A function one module
  * declares variadic is refused where another gives it a fixed arity, since C
@@ -566,11 +563,17 @@ const isForeignVariadic = (sig: FunctionSig): boolean => sig.variadic && sig.for
  * refused where the target's `long`, `size_t` or `ptrdiff_t` is not its width.
  */
 export const refuseVariadics = (contexts: CheckContext[], mode: BuildMode): void => {
-  const owners = contexts.filter((ctx) => ctx.program.functions.some(isForeignVariadic))
+  // The parameters each variadic function declares before its `...`, by name.
+  const variadics = new StringMap()
   for (const ctx of contexts) {
-    if (owners.length > 0) {
-      refuseFixedTwins(ctx, owners)
+    for (const sig of ctx.program.functions) {
+      if (sig.variadic && !variadics.has(sig.name)) {
+        variadics.set(sig.name, sig.paramTypes.length)
+      }
     }
+  }
+  for (const ctx of contexts) {
+    refuseFixedTwins(ctx, variadics)
     for (const use of ctx.program.formatUses) {
       refuseWidth(ctx, use, mode.cAbi)
     }
@@ -587,27 +590,16 @@ const refuseWidth = (ctx: CheckContext, use: FormatUse, cAbi: i32): void => {
   }
 }
 
-/** Refuses each fixed-arity declaration in one module of a function `owners` declare variadic. */
-const refuseFixedTwins = (ctx: CheckContext, owners: CheckContext[]): void => {
+/** Refuses each fixed-arity declaration in one module of a function that `variadics` names. */
+const refuseFixedTwins = (ctx: CheckContext, variadics: StringMap): void => {
   for (const sig of ctx.program.functions) {
     if (!sig.foreign() || sig.variadic || !sig.definedIn(ctx.program.source)) {
       continue
     }
-    const twin = variadicNamed(owners, sig.name)
-    if (twin !== null) {
+    const fixed = variadics.get(sig.name, -1)
+    if (fixed >= 0) {
       ctx.errored = false
-      ctx.error(sig.decl.children[0], fixedVariadicMessage(sig.name, twin.paramTypes.length))
+      ctx.error(sig.decl.children[0], fixedVariadicMessage(sig.name, fixed))
     }
   }
-}
-
-const variadicNamed = (owners: CheckContext[], name: string): FunctionSig | null => {
-  for (const owner of owners) {
-    for (const sig of owner.program.functions) {
-      if (sig.name === name && isForeignVariadic(sig)) {
-        return sig
-      }
-    }
-  }
-  return null
 }
