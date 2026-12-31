@@ -135,7 +135,7 @@ docs/security/crypto-x509.md 3
 docs/security/ct-verification.md 12
 docs/security/dns.md 9
 docs/security/fetch.md 14
-docs/security/gfx.md 34
+docs/security/gfx.md 35
 docs/security/glob.md 1
 docs/security/grpc.md 8
 docs/security/handler.md 7
