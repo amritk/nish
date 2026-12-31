@@ -19,6 +19,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { copyBand, medianOf } from "./par-reading.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = path.join(root, "build", "bench", "wp68-grow")
@@ -90,11 +91,6 @@ for (let round = 0; round < rounds; round++) {
 }
 
 const sorted = (xs) => [...xs].sort((a, b) => a - b)
-const median = (xs) => {
-  const s = sorted(xs)
-  const mid = s.length >> 1
-  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 
 const [base, baseCopy, now, nowCopy] = sides
@@ -113,10 +109,10 @@ let raised = false
 for (const name of names) {
   const cell = (side) => {
     const s = sorted(side.times.get(name))
-    return `${median(s).toFixed(1)} (${s[0].toFixed(1)}-${s.at(-1).toFixed(1)})`
+    return `${medianOf(s).toFixed(1)} (${s[0].toFixed(1)}-${s.at(-1).toFixed(1)})`
   }
-  const band = (a, b) => Math.abs(median(b.times.get(name)) / median(a.times.get(name)) - 1)
-  const move = median(now.times.get(name)) / median(base.times.get(name)) - 1
+  const band = (side, copy) => copyBand([[side.times.get(name), copy.times.get(name)]])
+  const move = medianOf(now.times.get(name)) / medianOf(base.times.get(name)) - 1
   const bands = [band(base, baseCopy), band(now, nowCopy)]
   const before = peaks.get(`base ${name}`)
   const after = peaks.get(`new ${name}`)

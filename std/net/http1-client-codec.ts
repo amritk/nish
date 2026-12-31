@@ -90,6 +90,7 @@ import {
   HTTP1_NO_ROOM,
   HTTP1_REFUSED,
   HTTP1_UPGRADE,
+  HTTP1_FIRST_HEAD,
   HTTP1_FIRST_INPUT,
   http1ChunkExtValid,
   http1HexValue,
@@ -583,9 +584,6 @@ const http1ClientZeros = (n: i32): u8[] => {
 /** The most bytes the parser buffers, of input or of head: 2^30. */
 const HTTP1_CLIENT_MOST: u32 = 1073741824
 
-/** The head buffer's first size; `growDoubled` doubles from it. */
-const HTTP1_CLIENT_FIRST_HEAD: i32 = 256
-
 // The parser's states, one per kind of thing it is waiting for.
 enum Http1ClientState {
   StatusLine = 0,
@@ -1020,21 +1018,23 @@ const http1ClientReserve = (p: Http1ResponseParser, len: i32): boolean => {
   if (toU32(len) <= toU32(capacity) - toU32(end)) {
     return true
   }
-  const live: u32 = toU32(end) - toU32(from)
-  const need: u32 = live + toU32(len)
-  if (need > HTTP1_CLIENT_MOST) {
+  const live: i32 = end - from
+  const sum: u32 = toU32(live) + toU32(len)
+  if (sum > HTTP1_CLIENT_MOST) {
     return false
   }
+  const need: i32 = toI32(sum)
   // A fresh array when it has to grow, and the same one otherwise: either way
   // the live bytes move to the front, and every index into them moves too.
-  const same: boolean = toI32(need) <= capacity
-  const buf: u8[] = same
-    ? old
-    : growBytes(old, from, toI32(live), growDoubled(capacity, toI32(need), HTTP1_FIRST_INPUT))
-  if (same ? !tryCopyBytes(buf, 0, old, from, toI32(live)) : toI32(buf.length) < toI32(need)) {
+  if (need > capacity) {
+    const grown: u8[] = growBytes(old, from, live, growDoubled(capacity, need, HTTP1_FIRST_INPUT))
+    if (toI32(grown.length) < need) {
+      return false
+    }
+    p.buf = grown
+  } else if (!tryCopyBytes(old, 0, old, from, live)) {
     return false
   }
-  p.buf = buf
   // `scan` and `start` move down together, and `scan` is past `start`
   // whenever it is read. `scan` is an offset into `buf`, never negative, and
   // `from` was asked above not to be, so the difference fits.
@@ -1043,7 +1043,7 @@ const http1ClientReserve = (p: Http1ResponseParser, len: i32): boolean => {
     p.scan = scan - from
   }
   p.start = 0
-  p.end = toI32(live)
+  p.end = live
   return true
 }
 
@@ -1437,7 +1437,7 @@ const http1ClientKeep = (p: Http1ResponseParser, buf: u8[], a: i32, b: i32, lowe
     if (need > HTTP1_CLIENT_MOST) {
       return -1
     }
-    const grown: u8[] = growBytes(p.head, 0, at, growDoubled(used, toI32(need), HTTP1_CLIENT_FIRST_HEAD))
+    const grown: u8[] = growBytes(p.head, 0, at, growDoubled(used, toI32(need), HTTP1_FIRST_HEAD))
     if (toI32(grown.length) < toI32(need)) {
       return -1
     }

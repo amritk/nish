@@ -111,7 +111,7 @@ export const main = (): i32 => {
     new Load("parts_3000", 256, 256, 3000, 100000),
     // `http1HeadGrow` and `http1ClientKeep`: a line at a time.
     new Load("head_200", 0, 256, 200, 8000),
-    // `handlerGrown`, `serveGrown` and one websocket message in one frame:
+    // The bodies handler.ts and serve.ts grow, and a websocket message in one frame:
     // the whole length is known at the first need.
     new Load("whole", 0, 64, 300000, 300000),
     new Load("message", 256, 256, 100000, 100000),

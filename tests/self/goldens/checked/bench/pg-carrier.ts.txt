@@ -12693,6 +12693,7 @@ import HTTP1_NEED_MORE from "nish/net/http1-codec" -> const HTTP1_NEED_MORE
 import HTTP1_NO_ROOM from "nish/net/http1-codec" -> const HTTP1_NO_ROOM
 import HTTP1_REFUSED from "nish/net/http1-codec" -> const HTTP1_REFUSED
 import HTTP1_UPGRADE from "nish/net/http1-codec" -> const HTTP1_UPGRADE
+import HTTP1_FIRST_HEAD from "nish/net/http1-codec" -> const HTTP1_FIRST_HEAD
 import HTTP1_FIRST_INPUT from "nish/net/http1-codec" -> const HTTP1_FIRST_INPUT
 import http1ChunkExtValid from "nish/net/http1-codec" -> function @nish.http1ChunkExtValid
 import http1HexValue from "nish/net/http1-codec" -> function @nish.http1HexValue
@@ -12728,7 +12729,6 @@ const HTTP1_E_INFORMATIONAL_LIMIT: i32 = 17 [exported]
 const HTTP1_E_MEMORY_LIMIT: i32 = 18 [exported]
 const HTTP1_E_WINDOW: i32 = 19 [exported]
 const HTTP1_CLIENT_MOST: u32 = 1073741824
-const HTTP1_CLIENT_FIRST_HEAD: i32 = 256
 const HTTP1_CLIENT_LINE: i32 = -1
 const HTTP1_CLIENT_MAX_BODY: i64 = 9007199254740992
 const HTTP1_CLIENT_TOTAL_MASK: i64 = 4611686018427387903
@@ -13112,22 +13112,22 @@ function Http1ResponseParser.tunnelBytes(this: Http1ResponseParser): u8[] -> @ni
   callee +11:5 tryCopyBytes -> @nish.tryCopyBytes
 function http1ClientReserve(p: Http1ResponseParser, len: i32): boolean -> @nish.http1ClientReserve
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: +0:5
   calls: nish.growBytes nish.growDoubled nish.tryCopyBytes
   pointer p: size=192 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -28:9 old: u8[] (const)
-  local -27:9 capacity: i32 (const)
-  local -26:9 from: i32 (const)
-  local -25:9 end: i32 (const)
-  local -14:9 live: u32 (const)
-  local -13:9 need: u32 (const)
-  local -7:9 same: boolean (const)
-  local -6:9 buf: u8[] (const)
-  callee -4:7 growBytes -> @nish.growBytes
-  callee -4:41 growDoubled -> @nish.growDoubled
-  callee -3:15 tryCopyBytes -> @nish.tryCopyBytes
-  local +4:9 scan: i32 (const)
+  local -27:9 old: u8[] (const)
+  local -26:9 capacity: i32 (const)
+  local -25:9 from: i32 (const)
+  local -24:9 end: i32 (const)
+  local -13:9 live: i32 (const)
+  local -12:9 sum: u32 (const)
+  local -8:9 need: i32 (const)
+  local -4:11 grown: u8[] (const)
+  callee -4:25 growBytes -> @nish.growBytes
+  callee -4:52 growDoubled -> @nish.growDoubled
+  callee +1:15 tryCopyBytes -> @nish.tryCopyBytes
+  local +7:9 scan: i32 (const)
 function http1ClientSpanAt(p: Http1ResponseParser, i: i32): i32 -> @nish.http1ClientSpanAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer p: size=192 writesThrough=false captured=false
