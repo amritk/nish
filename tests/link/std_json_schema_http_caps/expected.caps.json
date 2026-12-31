@@ -22106,9 +22106,9 @@
                   { "function": "YamlJsonLoader.addEntry", "at": "std/yaml-json.ts:1203:13", "calls": "YamlJsonLoader.resolvedKey" },
                   { "function": "YamlJsonLoader.resolvedKey", "at": "std/yaml-json.ts:869:14", "calls": "YamlJsonLoader.resolvedText" },
                   { "function": "YamlJsonLoader.resolvedText", "at": "std/yaml-json.ts:892:17", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22131,9 +22131,9 @@
                 "unsafe": [
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22151,9 +22151,9 @@
                   { "function": "YamlJsonLoader.buildMap", "at": "std/yaml-json.ts:997:76", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22175,9 +22175,9 @@
                   { "function": "YamlJsonLoader.buildOwnMap", "at": "std/yaml-json.ts:1046:76", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22191,9 +22191,9 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -22207,9 +22207,9 @@
                   { "function": "YamlJsonLoader.buildSeq", "at": "std/yaml-json.ts:913:66", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22319,9 +22319,9 @@
                   { "function": "YamlJsonLoader.load", "at": "std/yaml-json.ts:367:12", "calls": "YamlJsonLoader.build" },
                   { "function": "YamlJsonLoader.build", "at": "std/yaml-json.ts:669:11", "calls": "YamlJsonLoader.buildScalar" },
                   { "function": "YamlJsonLoader.buildScalar", "at": "std/yaml-json.ts:721:26", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22350,9 +22350,9 @@
                   { "function": "YamlJsonLoader.addEntry", "at": "std/yaml-json.ts:1203:13", "calls": "YamlJsonLoader.resolvedKey" },
                   { "function": "YamlJsonLoader.resolvedKey", "at": "std/yaml-json.ts:869:14", "calls": "YamlJsonLoader.resolvedText" },
                   { "function": "YamlJsonLoader.resolvedText", "at": "std/yaml-json.ts:892:17", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22372,9 +22372,9 @@
                   { "function": "YamlJsonLoader.addEntry", "at": "std/yaml-json.ts:1203:13", "calls": "YamlJsonLoader.resolvedKey" },
                   { "function": "YamlJsonLoader.resolvedKey", "at": "std/yaml-json.ts:869:14", "calls": "YamlJsonLoader.resolvedText" },
                   { "function": "YamlJsonLoader.resolvedText", "at": "std/yaml-json.ts:892:17", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22495,9 +22495,9 @@
                 "unsafe": [
                   { "function": "YamlJsonLoader.resolvedKey", "at": "std/yaml-json.ts:869:14", "calls": "YamlJsonLoader.resolvedText" },
                   { "function": "YamlJsonLoader.resolvedText", "at": "std/yaml-json.ts:892:17", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22511,9 +22511,9 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "YamlJsonLoader.resolvedText", "at": "std/yaml-json.ts:892:17", "calls": "YamlStream.floatValue" },
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -22746,7 +22746,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/yaml.ts:681:28", "allowed": true }
+                { "kind": "oom", "at": "std/yaml.ts:685:28", "allowed": true }
               ]
             },
             {
@@ -22762,8 +22762,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/yaml.ts:621:23", "proven": true },
-                { "kind": "index", "at": "std/yaml.ts:623:16", "proven": true }
+                { "kind": "overflow", "at": "std/yaml.ts:625:23", "proven": true },
+                { "kind": "index", "at": "std/yaml.ts:627:16", "proven": true }
               ]
             },
             {
@@ -22772,8 +22772,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/yaml.ts:936:9", "allowed": true },
-                { "kind": "overflow", "at": "std/yaml.ts:936:31", "proven": true }
+                { "kind": "oom", "at": "std/yaml.ts:940:9", "allowed": true },
+                { "kind": "overflow", "at": "std/yaml.ts:940:31", "proven": true }
               ]
             },
             {
@@ -22803,46 +22803,46 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/yaml.ts:472:23", "proven": true },
-                { "kind": "divide", "at": "std/yaml.ts:472:23", "proven": true },
-                { "kind": "array-length", "at": "std/yaml.ts:474:19", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:474:19", "allowed": true },
-                { "kind": "array-length", "at": "std/yaml.ts:475:17", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:475:17", "allowed": true },
-                { "kind": "array-length", "at": "std/yaml.ts:476:19", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:476:19", "allowed": true },
-                { "kind": "array-length", "at": "std/yaml.ts:477:19", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:477:19", "allowed": true },
+                { "kind": "overflow", "at": "std/yaml.ts:476:23", "proven": true },
+                { "kind": "divide", "at": "std/yaml.ts:476:23", "proven": true },
                 { "kind": "array-length", "at": "std/yaml.ts:478:19", "proven": true },
                 { "kind": "oom", "at": "std/yaml.ts:478:19", "allowed": true },
-                { "kind": "array-length", "at": "std/yaml.ts:479:18", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:479:18", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:480:17", "allowed": true },
-                { "kind": "array-length", "at": "std/yaml.ts:481:18", "proven": true },
-                { "kind": "oom", "at": "std/yaml.ts:481:18", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:479:17", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:479:17", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:480:19", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:480:19", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:481:19", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:481:19", "allowed": true },
                 { "kind": "array-length", "at": "std/yaml.ts:482:19", "proven": true },
                 { "kind": "oom", "at": "std/yaml.ts:482:19", "allowed": true },
                 { "kind": "array-length", "at": "std/yaml.ts:483:18", "proven": true },
                 { "kind": "oom", "at": "std/yaml.ts:483:18", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:484:29", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:485:27", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:486:26", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:487:24", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:488:23", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:489:21", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:490:21", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:491:22", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:484:17", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:485:18", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:485:18", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:486:19", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:486:19", "allowed": true },
+                { "kind": "array-length", "at": "std/yaml.ts:487:18", "proven": true },
+                { "kind": "oom", "at": "std/yaml.ts:487:18", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:488:29", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:489:27", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:490:26", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:491:24", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:492:23", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:493:21", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:494:26", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:495:25", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:496:25", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:494:21", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:495:22", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:496:23", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:497:21", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:498:22", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:499:20", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:500:26", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:501:24", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:502:24", "allowed": true }
+                { "kind": "oom", "at": "std/yaml.ts:498:26", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:499:25", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:500:25", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:501:21", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:502:22", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:503:20", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:504:26", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:505:24", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:506:24", "allowed": true }
               ]
             },
             {
@@ -22886,7 +22886,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:849:51", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:853:51", "proven": true }
               ]
             },
             {
@@ -22895,7 +22895,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:882:51", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:886:51", "proven": true }
               ]
             },
             {
@@ -22953,9 +22953,9 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:788:20", "calls": "YamlStream.intValue" },
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.floatValue", "at": "std/yaml.ts:792:20", "calls": "YamlStream.intValue" },
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -22966,7 +22966,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/yaml.ts:976:14", "proven": true }
+                { "kind": "overflow", "at": "std/yaml.ts:979:14", "proven": true }
               ]
             },
             {
@@ -22975,8 +22975,8 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:772:14", "calls": "yamlParseInt" },
-                  { "function": "yamlParseInt", "at": "std/yaml.ts:1879:13", "calls": "wrappingAdd" }
+                  { "function": "YamlStream.intValue", "at": "std/yaml.ts:776:14", "calls": "yamlParseInt" },
+                  { "function": "yamlParseInt", "at": "std/yaml.ts:2042:13", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -22994,7 +22994,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:558:70", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:562:70", "proven": true }
               ]
             },
             {
@@ -23003,8 +23003,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:1091:7", "proven": true },
-                { "kind": "index", "at": "std/yaml.ts:1095:7", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:1094:7", "proven": true },
+                { "kind": "index", "at": "std/yaml.ts:1098:7", "proven": true }
               ]
             },
             {
@@ -23013,7 +23013,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/yaml.ts:953:18", "proven": true }
+                { "kind": "overflow", "at": "std/yaml.ts:957:18", "proven": true }
               ]
             },
             {
@@ -23022,13 +23022,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/yaml.ts:1035:5", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:1036:5", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:1037:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1038:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1039:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1040:5", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:1041:5", "allowed": true }
+                { "kind": "oom", "at": "std/yaml.ts:1041:5", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:1042:5", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:1043:5", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:1044:5", "allowed": true }
               ]
             },
             {
@@ -23037,7 +23037,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/yaml.ts:997:5", "allowed": true }
+                { "kind": "oom", "at": "std/yaml.ts:1000:5", "allowed": true }
               ]
             },
             {
@@ -23046,14 +23046,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/yaml.ts:1007:5", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:1008:5", "allowed": true },
-                { "kind": "oom", "at": "std/yaml.ts:1009:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1010:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1011:5", "allowed": true },
                 { "kind": "oom", "at": "std/yaml.ts:1012:5", "allowed": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1019:25", "proven": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1024:23", "proven": true }
+                { "kind": "oom", "at": "std/yaml.ts:1013:5", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:1014:5", "allowed": true },
+                { "kind": "oom", "at": "std/yaml.ts:1015:5", "allowed": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1022:25", "proven": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1027:23", "proven": true }
               ]
             },
             {
@@ -23069,13 +23069,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/yaml.ts:1054:40", "proven": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1062:49", "proven": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1063:31", "proven": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1064:11", "proven": true },
-                { "kind": "index", "at": "std/yaml.ts:1072:11", "proven": true },
-                { "kind": "index", "at": "std/yaml.ts:1076:11", "proven": true },
-                { "kind": "overflow", "at": "std/yaml.ts:1079:7", "proven": true }
+                { "kind": "overflow", "at": "std/yaml.ts:1057:40", "proven": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1065:49", "proven": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1066:31", "proven": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1067:11", "proven": true },
+                { "kind": "index", "at": "std/yaml.ts:1075:11", "proven": true },
+                { "kind": "index", "at": "std/yaml.ts:1079:11", "proven": true },
+                { "kind": "overflow", "at": "std/yaml.ts:1082:7", "proven": true }
               ]
             },
             {
@@ -23091,7 +23091,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:569:71", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:573:71", "proven": true }
               ]
             },
             {
@@ -23100,7 +23100,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:695:53", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:699:53", "proven": true }
               ]
             },
             {
@@ -23123,8 +23123,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:731:67", "proven": true },
-                { "kind": "index", "at": "std/yaml.ts:737:7", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:735:67", "proven": true },
+                { "kind": "index", "at": "std/yaml.ts:741:7", "proven": true }
               ]
             },
             {
@@ -23161,7 +23161,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/yaml.ts:5516:5", "proven": false }
+                { "kind": "panic", "at": "std/yaml.ts:5710:5", "proven": false }
               ]
             },
             {
@@ -23191,7 +23191,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/yaml.ts:213:52", "proven": true }
+                { "kind": "index", "at": "std/yaml.ts:214:52", "proven": true }
               ]
             }
           ]
