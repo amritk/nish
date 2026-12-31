@@ -2,11 +2,13 @@
 name: Machine-checked pull request descriptions
 overview: A tool writes the factual part of a pull request description from checks that ran, and lists every changed line those checks did not cover, so a reviewer can read the description instead of the diff. It pins vector 0.9.0, puts claims proven for every input into CI, generates and checks the block, and runs the judge from main.
 priority: 430
+issue: 4562
 stages:
   - id: prd-s1-vector-090
     title: PRDESC S1 — pin vector 0.9.0
     goal: .vector-version names 0.9.0, every contract extracts byte-identical under it, and vector prove answers PROVEN on this tree for vector's own four claims about nish.
     verification: "bash scripts/fetch-vector.sh && for x in specs/*.xml; do build/vector/dist/vector spec extract $x -o contracts/$(basename $x .xml).json --check || exit 1; done && for c in packet-number round-trip; do build/vector/dist/vector prove build/vector/tests/fixtures/prove/$c.ts --nish-root . || exit 1; done && node tests/run.js spec"
+    issue: 4563
     todos:
       - id: prd-s1-bump
         content: Set .vector-version to 0.9.0 and extract every contract with --check — see PRDESC S1
@@ -21,6 +23,7 @@ stages:
     title: PRDESC S2 — claims proven for every input, in CI
     goal: Eight claim files hold 29 claims about 21 std/ functions, and CI fails when one is not PROVEN or when a broken copy of a claimed function goes unnoticed.
     verification: "node scripts/claims.mjs prove && node scripts/claims.mjs mutate --all && node scripts/claims.mjs exports origin/main && node --test 'tests/claims/*.test.mjs' && node tests/run.js ci"
+    issue: 4564
     todos:
       - id: prd-s2-files
         content: Add claims/*.ts from the text in this plan and vector's two fixtures — see PRDESC S2, The claims
@@ -47,6 +50,7 @@ stages:
     title: PRDESC S3 — the generated description, checked by CI
     goal: One command writes the marked block into a pull request body, every changed line is in some section of it, and a workflow fails when the body's block is not what the checks give.
     verification: "node --test 'tests/claims/*.test.mjs' && node scripts/pr-block.mjs --base origin/main --intent 'try it' && npm run lint"
+    issue: 4565
     todos:
       - id: prd-s3-generate
         content: Write scripts/pr-block.mjs, which prints the block for a base and a head — see PRDESC S3, The block
@@ -70,6 +74,7 @@ stages:
     title: PRDESC S4 — the judge is not changed by what it judges
     goal: The check runs main's copy of the generator and the vector pin, and a pull request that changes the judge, or a claim together with its function, says so at the top of its block or fails.
     verification: "node --test 'tests/claims/*.test.mjs' && node tests/fetch-seed.js && node scripts/security-scope.mjs && node docs/check-links.mjs"
+    issue: 4566
     todos:
       - id: prd-s4-base-copy
         content: Run the generator, scripts/claims.mjs and the vector pin from main in pr-description.yml and in the local command — see PRDESC S4, Main's copy
@@ -147,7 +152,7 @@ A claim can also hide a limit in its own words. `bytes.length > 16 ||` makes vec
 - **NOT COVERED informs.** Uncovered lines never fail a pull request. A missing, edited or outdated list does.
 - **A line is listed under PROVEN only when breaking it breaks a claim.** What is proven is the claim, never the line. In the prototype the first claims about `httpFieldValueValid` were PROVEN and said nothing about its whitespace rule: 27 of 64 broken versions passed. So a line is listed there only when every small breakage of it that the tool tries makes a claim false, and the block says that this part is a test.
 - **Results that vary stay out of the block.** No timings, no commit ids and no run links, so the same base and head always give the same text. z3 is held to a count of its own steps (`rlimit`), not to seconds, so a slow machine reaches the same verdict.
-- **`exports` moves into CI now, `frozen` and `mutate` later.** `exports` over 50 contracts takes 0.6 s and refused none of 16 merged commits that changed `std/`. `frozen` refused 8 of 45, several of them pull requests that only added a spec, because it counts `scripts/rfc-specs.mjs`, `scripts/rfc-unspecified.txt`, plan files and `bench/instructions.json` as implementation. #4551 edits two of those. It waits for a change in vector. `mutate` can take hundreds of builds for one contract.
+- **`exports` moves into CI now, `frozen` and `mutate` later.** `exports` over 50 contracts takes 0.6 s and refused none of 16 merged commits that changed `std/`. `frozen` refused 8 of 45, several of them pull requests that only added a spec, because it counts `scripts/rfc-specs.mjs`, `scripts/rfc-unspecified.txt`, plan files and `bench/instructions.json` as implementation. #4551 edited two of those. It waits for a change in vector. `mutate` can take hundreds of builds for one contract.
 - **The four stages are a chain,** and each is a change worth having alone.
 
 ### CI time
@@ -168,7 +173,7 @@ The proofs, `exports`, vector's build and the mutants were timed on a 4-core clo
 
 Set `.vector-version` to `0.9.0`, run `bash scripts/fetch-vector.sh`, and extract every contract with `--check`.
 
-Already run with 0.9.0 on this tree: 50 of 51 contracts are byte-identical. The other is `rfc9636-tzif`, by one line: the reason for `std/temporal-tzif.ts` line 585. It is not caused by 0.9.0. [`contracts/rfc9636-tzif.survivors.json`](../../contracts/rfc9636-tzif.survivors.json) holds a newer reason than the contract extracted from it. Regenerate the contract, then its test, whose hash line moves with it:
+Already run with 0.9.0 on `main` at `e52f07f4`: 51 of 52 contracts are byte-identical. The other is `rfc9636-tzif`, by one line: the reason for `std/temporal-tzif.ts` line 585. It is not caused by 0.9.0. [`contracts/rfc9636-tzif.survivors.json`](../../contracts/rfc9636-tzif.survivors.json) holds a newer reason than the contract extracted from it. It is the first half of [#4228](https://github.com/amritk/nish/issues/4228), whose other half asks CI to check for such drift. This stage does not do that, so its pull request names the issue and does not close it. Regenerate the contract, then its test, whose hash line moves with it:
 
 ```bash
 build/vector/dist/vector spec extract specs/rfc9636-tzif.xml -o contracts/rfc9636-tzif.json
@@ -181,7 +186,7 @@ If a contract landed since then and differs, regenerate it the same way and list
 
 Then prove vector's four claims with `--nish-root .`. **If either file does not answer PROVEN, stop**: put the exact output and the change vector needs in the pull request, and do not work around it here.
 
-`vector-spec-coverage.plan.md` says the pin reads `0.8.1` in its overview, its S0 record and its first acceptance criterion. Change the criterion to "names at least 0.8.1" and leave the record of S0 as it was. #4502 and #4551 touch neither the pin nor this contract.
+`vector-spec-coverage.plan.md` says the pin reads `0.8.1` in its overview, its S0 record and its first acceptance criterion. Change the criterion to "names at least 0.8.1" and leave the record of S0 as it was. #4502 and #4551, which this plan was asked not to collide with, have both merged.
 
 ## PRDESC S2 — claims proven for every input, in CI
 
@@ -607,7 +612,7 @@ Add `claims/*.ts` to `knip.json`'s entries and `claims/**/*.ts` to `biome.json`'
 
 `contracts/README.md` and `.claude/orientation.md` both say CI runs two of vector's gates and the rest are run by hand. They now say CI also runs `exports` and `prove`.
 
-**Waits for the owner (advance approval asked, not given yet):** `.github/workflows/ci.yml` — add the `claims` job, its `scope` output and its name in `ci-gate`'s `needs`; `biome.json`, `knip.json` — include `claims/`; `.claude/orientation.md` — the sentence on which gates CI runs
+**Pre-approved:** `.github/workflows/ci.yml` — add the `claims` job, its `scope` output and its name in `ci-gate`'s `needs`; `biome.json`, `knip.json` — include `claims/`; `.claude/orientation.md` — the sentence on which gates CI runs
 
 ### Tests
 
@@ -706,7 +711,7 @@ GitHub cuts a body at 65,536 characters. Over the last 50 commits on `main` the 
 
 `.github/PULL_REQUEST_TEMPLATE.md` gets an `Intent:` line and an empty block under Summary. `docs/pr-descriptions.md` says how to read the block and how to write it.
 
-**Waits for the owner (advance approval asked, not given yet):** `.github/workflows/pr-description.yml` — new, read-only, runs the check above; `.github/PULL_REQUEST_TEMPLATE.md` — the `Intent:` line and the empty block
+**Pre-approved:** `.github/workflows/pr-description.yml` — new, read-only, runs the check above; `.github/PULL_REQUEST_TEMPLATE.md` — the `Intent:` line and the empty block
 
 ### Tests
 
@@ -814,7 +819,9 @@ Out of scope here. Each is an issue to file at [amritk/vector](https://github.co
 - **Assumed:** Dependabot and the Release PR are let through by name.
 - **If a claim turns UNKNOWN on CI's machines:** split it or drop it, and say so in the pull request. Never raise it to a pass.
 
-**Run (proposed, not approved yet):** merges on its own, except S4 · report as a file · deadline 12h
+**Approved:** by the owner, 2026-12-31, against main @ e52f07f4c8849d385378353a1ffd91d63645f009
+
+**Run:** merges on its own, except S4 · report as a file · deadline 12h
 
 ## Acceptance
 
