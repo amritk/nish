@@ -245,6 +245,19 @@
           "functions": []
         },
         {
+          "path": "std/atoms/hash.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "fnv1aStep",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        },
+        {
           "path": "std/atoms/hex.ts",
           "capabilities": [],
           "functions": [
@@ -15796,8 +15809,8 @@
                 "unsafe": [
                   { "function": "TlsServer.issue", "at": "std/net/tls.ts:2818:51", "calls": "TlsServer.writeTicket" },
                   { "function": "TlsServer.writeTicket", "at": "std/net/tls.ts:2863:25", "calls": "tlsTicketSeal" },
-                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:528:19", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:529:19", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -15906,7 +15919,7 @@
                 "unsafe": [
                   { "function": "TlsServer.resume", "at": "std/net/tls.ts:2351:26", "calls": "TlsTicketStrikes.take" },
                   { "function": "TlsTicketStrikes.take", "at": "std/net/tls/ticket.ts:858:24", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -15940,7 +15953,7 @@
                 "unsafe": [
                   { "function": "TlsServer.selectTicket", "at": "std/net/tls.ts:2250:11", "calls": "TlsTicketStrikes.take" },
                   { "function": "TlsTicketStrikes.take", "at": "std/net/tls/ticket.ts:858:24", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -16086,8 +16099,8 @@
                 ],
                 "unsafe": [
                   { "function": "TlsServer.writeTicket", "at": "std/net/tls.ts:2863:25", "calls": "tlsTicketSeal" },
-                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:528:19", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:529:19", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -18447,8 +18460,8 @@
                   { "function": "TlsRecordServer.issue", "at": "std/net/tls/record-server.ts:1809:30", "calls": "TlsServer.issue" },
                   { "function": "TlsServer.issue", "at": "std/net/tls.ts:2818:51", "calls": "TlsServer.writeTicket" },
                   { "function": "TlsServer.writeTicket", "at": "std/net/tls.ts:2863:25", "calls": "tlsTicketSeal" },
-                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:528:19", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:529:19", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -18633,7 +18646,7 @@
                   { "function": "TlsRecordServer.resume", "at": "std/net/tls/record-server.ts:1783:24", "calls": "TlsServer.resume" },
                   { "function": "TlsServer.resume", "at": "std/net/tls.ts:2351:26", "calls": "TlsTicketStrikes.take" },
                   { "function": "TlsTicketStrikes.take", "at": "std/net/tls/ticket.ts:858:24", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -19563,7 +19576,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:179:15", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:180:15", "allowed": true }
               ]
             },
             {
@@ -19572,9 +19585,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:195:104", "proven": true },
-                { "kind": "index", "at": "std/net/tls/ticket.ts:196:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/ticket.ts:196:15", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:196:104", "proven": true },
+                { "kind": "index", "at": "std/net/tls/ticket.ts:197:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/ticket.ts:197:15", "proven": true }
               ]
             },
             {
@@ -19583,9 +19596,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:239:23", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:241:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:243:15", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:240:23", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:242:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:244:15", "allowed": true }
               ]
             },
             {
@@ -19594,12 +19607,12 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "TlsTicketState.expiresAt", "at": "std/net/tls/ticket.ts:253:12", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "TlsTicketState.expiresAt", "at": "std/net/tls/ticket.ts:254:12", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:253:40", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:254:40", "proven": true }
               ]
             },
             {
@@ -19608,15 +19621,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/net/tls/ticket.ts:732:7", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:735:23", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:736:28", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:737:24", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:738:46", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:739:55", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:740:9", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:742:7", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:743:7", "allowed": true }
+                { "kind": "panic", "at": "std/net/tls/ticket.ts:733:7", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:736:23", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:737:28", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:738:24", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:739:46", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:740:55", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:741:9", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:743:7", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:744:7", "allowed": true }
               ]
             },
             {
@@ -19650,7 +19663,7 @@
               "witnesses": {},
               "panics": [
                 { "kind": "overflow", "at": "std/net/tls/ticket.ts:767:77", "proven": true },
-                { "kind": "index", "at": "std/net/tls/ticket.ts:768:29", "proven": true },
+                { "kind": "index", "at": "std/net/tls/ticket.ts:768:36", "proven": true },
                 { "kind": "divide", "at": "std/net/tls/ticket.ts:770:18", "proven": true }
               ]
             },
@@ -19673,7 +19686,7 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "TlsTicketStrikes.take", "at": "std/net/tls/ticket.ts:858:24", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
@@ -19702,12 +19715,12 @@
               "capabilities": ["entropy"],
               "witnesses": {
                 "entropy": [
-                  { "function": "tlsTicketKeyDraw", "at": "std/net/tls/ticket.ts:273:7", "calls": "crypto.getRandomValues" }
+                  { "function": "tlsTicketKeyDraw", "at": "std/net/tls/ticket.ts:274:7", "calls": "crypto.getRandomValues" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:271:20", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:272:21", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:272:20", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:273:21", "allowed": true }
               ]
             },
             {
@@ -19723,10 +19736,10 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "tlsTicketOpen", "at": "std/net/tls/ticket.ts:673:5", "calls": "tlsTicketParse" },
-                  { "function": "tlsTicketParse", "at": "std/net/tls/ticket.ts:612:12", "calls": "TlsTicketState.expiresAt" },
-                  { "function": "TlsTicketState.expiresAt", "at": "std/net/tls/ticket.ts:253:12", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketOpen", "at": "std/net/tls/ticket.ts:674:5", "calls": "tlsTicketParse" },
+                  { "function": "tlsTicketParse", "at": "std/net/tls/ticket.ts:613:12", "calls": "TlsTicketState.expiresAt" },
+                  { "function": "TlsTicketState.expiresAt", "at": "std/net/tls/ticket.ts:254:12", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": []
@@ -19737,27 +19750,27 @@
               "capabilities": ["entropy", "unsafe"],
               "witnesses": {
                 "entropy": [
-                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:498:7", "calls": "crypto.getRandomValues" }
+                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:499:7", "calls": "crypto.getRandomValues" }
                 ],
                 "unsafe": [
-                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:528:19", "calls": "tlsTicketAdd" },
-                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:146:22", "calls": "wrappingAdd" }
+                  { "function": "tlsTicketSeal", "at": "std/net/tls/ticket.ts:529:19", "calls": "tlsTicketAdd" },
+                  { "function": "tlsTicketAdd", "at": "std/net/tls/ticket.ts:147:22", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:495:21", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/ticket.ts:496:23", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:496:43", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:496:21", "proven": true },
                 { "kind": "oom", "at": "std/net/tls/ticket.ts:497:23", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:501:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:502:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:502:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:509:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:497:43", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/ticket.ts:498:23", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:502:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:503:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:503:22", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/ticket.ts:510:25", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/ticket.ts:511:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:513:26", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:515:26", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:523:30", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:512:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:514:26", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:516:26", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:524:30", "proven": true }
               ]
             },
             {
@@ -19766,9 +19779,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:339:10", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:339:10", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/ticket.ts:339:10", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:340:10", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:340:10", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/ticket.ts:340:10", "proven": true }
               ]
             }
           ]
