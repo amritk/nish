@@ -239,6 +239,26 @@ stages:
 ## Context
 No roadmap page. Stages SWEEP S1 to S15 come from #1821, a collection issue; it is linked from the parent issue rather than attached to any one stage. #1821 is now closed as superseded by this plan. #1463 and #661 are the issues of S16 and S17. The item numbers below are the trackers each line came from; #1821 says none of it was re-checked against `main` beyond what the line says, so each stage begins by checking its own claim.
 
+## Run 2 (2026-12-31), refined against main @ 118895ce6
+
+Run 1 (#4060) merged or settled S1, S2, S3, S4, S10, S12, S15 and S16. This section replaces Run 1's stage table; its Owns lists hold, with the changes below.
+
+- **Every pull request Run 1 was waiting on has merged.** The owner lifted the open-pull-request limit for this plan, so no stage waits for room.
+- **S14's lines moved.** The claims are now at `docs/security/http1-codec.md:108` (`websocket-client`, "not yet run") and `docs/security/tls.md:221` (`tls-server-flight`, "not yet run under libFuzzer; CI's fuzz smoke replays its 12-seed corpus"). The `fuzz (websocket-client)` and `fuzz (tls-server-flight)` jobs succeeded in `fuzz.yml` runs 41088949452, 41163861432, 42333459360, 43551037262 and 48924976867, each about 30 minutes. Each run as a whole is `failure`, because other targets in it failed, so the records name the jobs and never call the run successful.
+- **S9 owns two more files**, `tests/link/std_json_schema_file_caps/expected.caps.json` and `tests/link/std_json_schema_http_caps/expected.caps.json`, which cite lines of `std/yaml-json.ts`. The lines `docs/wp48-layout-survey.txt`, `docs/wp68-shared-libraries.md` and `docs/wp70-linter-surface.md` cite are records of a dated survey and are left alone.
+- **A pull request goes up as a draft**, and the lead makes it ready. The full suite runs only then.
+
+| stage | issues | starts after |
+|---|---|---|
+| s14-stale-fuzz-lines | #1960 | nothing |
+| s9-yaml-perf | #1946 | nothing |
+| spread | #1935, #1938 | #4538 (`src/analysis/attributes.ts`), and an order agreed with #4457, whose `s3-flat-writer` and `s4-js-views` own the same checker files |
+| s11-server-stack-nits | #1952 | s14 (`http1-codec.md`), s9 (`bench/README.md`), #4538 (`docs/wp7-runtime.md`), and #4337's `s13-text-input` (`src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`) |
+| s8-destructuring-notes | #1943 | spread, and #4337 for `docs/wp92-signals.md` |
+| s17-secret-pin | #661 | s8, s11. It edits `CLAUDE.md`, so the owner merges it |
+
+The private-field decision and both S17 decisions take their recommended option 1 unless the owner answers otherwise.
+
 ## Run 1 (2026-12-25), refined against main @ c84ac3eb7
 
 What moved since the plan was approved, checked on `main`:
@@ -275,7 +295,7 @@ What moved since the plan was approved, checked on `main`:
 
 `tests/run.js` was split by area on 2026-12-25 (#4016), so a stage that named it also owns the `tests/suite/` file its checks moved to: the `fuzz` section is in `tests/suite/runtime.js`, the secret-alias pin and the `--watch` checks in `tests/suite/cli.js`. A new top-level block is registered under `AREAS` in `scripts/split-suite.mjs`.
 
-- **s9-yaml-perf** Owns: `std/yaml*.ts` · `bench/yaml-compare/**` · `bench/README.md` · `bench/instructions.json` · `docs/BENCHMARKS.md` · `docs/security/yaml.md` · `tests/link/*yaml*/**`
+- **s9-yaml-perf** Owns: `tests/link/std_json_schema_file_caps/**` · `tests/link/std_json_schema_http_caps/**` · `std/yaml*.ts` · `bench/yaml-compare/**` · `bench/README.md` · `bench/instructions.json` · `docs/BENCHMARKS.md` · `docs/security/yaml.md` · `tests/link/*yaml*/**`
 - **s11-server-stack-nits** Owns: `docs/guide/using-nish/cli.md` · `docs/security/crypto-jwt.md` · `docs/security/README.md` · `docs/security/runtime.md` · `docs/security/http1-codec.md` · `docs/security/handler.md` · `docs/wp7-runtime.md` · `docs/wp51-function-references.md` · `docs/wp67-error-causes.md` · `docs/wp68-shared-libraries.md` · `tests/link/crypto_jwt*/**` · `tests/link/net_http1_server*/**` · `tests/link/net_handler*/**` · `src/driver/watch.ts` · `runtime/runtime-os.c` · `runtime/nish.h` · `runtime/nish.d.ts` · `src/capabilities/c-symbols.ts` · `tests/runtime-budgets.js` · `std/net/http1-server.ts` · `std/net/handler.ts` · `bench/http.mjs` · `bench/README.md` · `scripts/security-scope.mjs` · `tests/run.js` · `tests/suite/**`
 - **s12-fuzz-panic-test** Owns: `tests/fuzz/**` · `scripts/fuzz.sh` · `tests/run.js` · `tests/suite/runtime.js`
 - **s14-stale-fuzz-lines** Owns: `docs/security/http1-codec.md` · `docs/security/tls.md`
