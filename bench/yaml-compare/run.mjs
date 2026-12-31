@@ -10,6 +10,9 @@
 //                       sets each fixture's iteration count
 //     --only a,b        implementations to run (default all): nish, node, bun;
 //                       nish's copy runs with nish
+//     --base <nish>     also time main.ts built by this compiler: a build/nish
+//                       in a worktree of the merge-base, whose own std/ it
+//                       compiles
 //     --record          also write the tables into bench/README.md, between
 //                       its yaml-compare markers
 //     --compiler <nish> the compiler under test (default build/nish)
@@ -31,7 +34,9 @@
 // on all of them, and each case runs a multiple of twice its implementations
 // so that every one runs in every position equally often. Nish runs as two
 // byte-identical binaries, the copy halfway down the list, and the gap between
-// their medians is the noise band (CLAUDE.md, `Measured:`). Each program times
+// their medians is the noise band (CLAUDE.md, `Measured:`). With `--base` the
+// base takes nish's copy's place and is the one copied, so the band belongs to
+// the figure the change is compared with. Each program times
 // its own loop with a monotonic clock, so start-up, reading the file and, for
 // JavaScript, loading the parser are not in the figure; the JIT's warm-up is,
 // spread over the run's iterations.
@@ -40,6 +45,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
 import { roundOrder, roundsFor } from "../json-compare/rounds.mjs"
 import { AMRITK_YAML_ENTRY, AMRITK_YAML_VERSION, FIXTURES, fetchAll, fixturePath } from "./fetch.mjs"
@@ -54,7 +60,7 @@ const fail = (msg) => {
   process.exit(2)
 }
 
-const opts = { rounds: 15, mb: 32, only: null, record: false }
+const opts = { rounds: 15, mb: 32, only: null, record: false, base: null }
 for (let i = 0; i < nishc.rest.length; i++) {
   const arg = nishc.rest[i]
   if (arg === "--rounds") {
@@ -65,12 +71,21 @@ for (let i = 0; i < nishc.rest.length; i++) {
     opts.only = String(nishc.rest[++i]).split(",")
   } else if (arg === "--record") {
     opts.record = true
+  } else if (arg === "--base" && nishc.rest[i + 1] !== undefined) {
+    opts.base = path.resolve(nishc.rest[++i])
   } else {
     fail(`unknown option ${arg}`)
   }
 }
 if (!(Number.isInteger(opts.rounds) && opts.rounds >= 1 && opts.mb > 0)) {
   fail("--rounds needs a positive integer and --mb a positive number")
+}
+if (opts.base !== null && opts.only !== null && !opts.only.includes("nish")) {
+  fail("--base compares nish with another build of it, so --only has to name nish")
+}
+const baseCompiler = opts.base === null ? null : resolveSeed(opts.base)
+if (baseCompiler?.error !== undefined) {
+  fail(`--base: ${baseCompiler.error}`)
 }
 
 const WORKLOADS = ["parse", "walk"]
@@ -88,6 +103,26 @@ const tools = {
 
 const nodeBench = path.join(here, "node-bench.mjs")
 
+/** Builds main.ts with `compiler` into `dir`: the command that runs it. */
+const buildNish = (compiler, dir) => {
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, "main")
+  const args = compileArgv(compiler, [
+    path.join(here, "main.ts"),
+    "-o",
+    `${dir}/`,
+    "--link",
+    exe,
+    "--profile",
+    "speed",
+  ])
+  const r = spawnSync(compiler.cmd, args, { encoding: "utf8" })
+  if (r.error !== undefined || r.status !== 0) {
+    fail(`building main.ts with ${compiler.cmd} failed:\n${r.stdout}${r.stderr}`)
+  }
+  return (run) => [exe, ...run]
+}
+
 /**
  * The implementations: how to build each, and the command a run starts, to
  * which the workload, the file and the iteration count are appended (the
@@ -98,24 +133,7 @@ const IMPLS = [
     name: "nish",
     label: "Nish (nish/yaml)",
     available: () => true,
-    build: () => {
-      fs.mkdirSync(outDir, { recursive: true })
-      const exe = path.join(outDir, "main")
-      const args = compileArgv(nishc, [
-        path.join(here, "main.ts"),
-        "-o",
-        `${outDir}/`,
-        "--link",
-        exe,
-        "--profile",
-        "speed",
-      ])
-      const r = spawnSync(nishc.cmd, args, { encoding: "utf8" })
-      if (r.error !== undefined || r.status !== 0) {
-        fail(`building main.ts failed:\n${r.stdout}${r.stderr}`)
-      }
-      return (run) => [exe, ...run]
-    },
+    build: () => buildNish(nishc, outDir),
   },
   {
     name: "node",
@@ -143,15 +161,33 @@ const runOnce = (impl, run) => {
   return { checksum: lines[0], ns: Number(ns[1]) }
 }
 
-/** A byte-identical copy of Nish's binary, run beside it: the gap between them is the noise band. */
-const copyOf = (nish) => {
-  const exe = nish.command([])[0]
+/** A byte-identical copy of a Nish binary, run beside it: the gap between them is the noise band. */
+const copyOf = (impl) => {
+  const exe = impl.command([])[0]
   const copy = `${exe}-copy`
   fs.copyFileSync(exe, copy)
   if (!fs.readFileSync(exe).equals(fs.readFileSync(copy))) {
     fail("the copy is not byte-identical to the build")
   }
-  return { ...nish, name: "nish-copy", label: "Nish (byte-identical copy)", command: (run) => [copy, ...run] }
+  return {
+    ...impl,
+    name: `${impl.name}-copy`,
+    label: `${impl.label}, byte-identical copy`,
+    command: (run) => [copy, ...run],
+  }
+}
+
+/** What runs beside `nish`: its copy, or with `--base` the base build and the base's copy. */
+const besideNish = (nish) => {
+  if (baseCompiler === null) {
+    return [copyOf(nish)]
+  }
+  const base = {
+    name: "base",
+    label: "Base (nish/yaml)",
+    command: buildNish(baseCompiler, path.join(outDir, "base")),
+  }
+  return [base, copyOf(base)]
 }
 
 const main = () => {
@@ -166,7 +202,8 @@ const main = () => {
   fetchAll()
   const ready = wanted.filter((impl) => impl.available()).map((impl) => ({ ...impl, command: impl.build() }))
   const nish = ready.find((impl) => impl.name === "nish")
-  const impls = nish === undefined ? ready : [nish, copyOf(nish), ...ready.filter((impl) => impl !== nish)]
+  const impls =
+    nish === undefined ? ready : [nish, ...besideNish(nish), ...ready.filter((impl) => impl !== nish)]
   const rounds = roundsFor(impls.length, opts.rounds)
 
   const cases = FIXTURES.flatMap((f) => {
@@ -220,6 +257,16 @@ const median = (xs) => {
   const mid = Math.floor(s.length / 2)
   return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
+/** The interquartile range as a share of the median. */
+const spread = (xs) => {
+  const s = [...xs].sort((a, b) => a - b)
+  const at = (q) => {
+    const i = q * (s.length - 1)
+    const lo = Math.floor(i)
+    return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo)
+  }
+  return (at(0.75) - at(0.25)) / median(xs)
+}
 const ms = (ns) => (ns / 1e6).toFixed(ns < 1e7 ? 3 : 1)
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 
@@ -249,13 +296,14 @@ const commit = () => {
   return dirty === null || dirty === "" ? at : `${at} with uncommitted changes`
 }
 
-/** The command that reproduces this run, without a local --compiler path. */
+/** The command that reproduces this run, without a local --compiler or --base path. */
 const command = () =>
   [
     "node bench/yaml-compare/run.mjs",
     `--rounds ${opts.rounds}`,
     `--mb ${opts.mb}`,
     ...(opts.only === null ? [] : [`--only ${opts.only.join(",")}`]),
+    ...(opts.base === null ? [] : ["--base <nish>"]),
     ...(opts.record ? ["--record"] : []),
   ].join(" ")
 
@@ -277,6 +325,11 @@ const tables = (cases, impls, rounds, skipped) => {
     `| Command | \`npm run build && ${command()}\` |`,
     `| Runs | ${rounds} interleaved rounds, ${opts.mb} MB of input per run; ms per stream, min and median over the rounds |`,
   ]
+  if (opts.base !== null) {
+    lines.push(
+      `| Base | commit ${versionOf("git", ["-C", path.dirname(opts.base), "log", "-1", "--format=%h", "--abbrev=8"]) ?? "unknown"} |`
+    )
+  }
   if (skipped.length > 0) {
     lines.push(`| Skipped | ${skipped.join(", ")}: not installed |`)
   }
@@ -285,20 +338,21 @@ const tables = (cases, impls, rounds, skipped) => {
   const ratio = (c, name) => median(per(c, name)) / median(per(c, "nish"))
   const js = impls.filter((impl) => impl.name === "node" || impl.name === "bun")
   const showRatio = has("nish") && js.length > 0
+  const copied = has("base") ? "base" : "nish"
 
   // One row per case: the figures the tune stage reads at a glance.
   lines.push(
     "",
-    `| Fixture | Workload | Nish median | ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} median`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} / Nish`).join(" | ")}` : ""} | Noise band |`,
-    `| --- | --- | ---: | ${js.map(() => "---:").join(" | ")}${showRatio ? ` | ${js.map(() => "---:").join(" | ")}` : ""} | ---: |`
+    `| Fixture | Workload | Nish median |${has("base") ? " Base median | Base / Nish |" : ""} ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} median`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} / Nish`).join(" | ")}` : ""} | Noise band |`,
+    `| --- | --- | ---: |${has("base") ? " ---: | ---: |" : ""} ${js.map(() => "---:").join(" | ")}${showRatio ? ` | ${js.map(() => "---:").join(" | ")}` : ""} | ---: |`
   )
   for (const c of cases) {
     const band = has("nish")
-      ? Math.abs(median(per(c, "nish")) - median(per(c, "nish-copy"))) / median(per(c, "nish-copy"))
+      ? Math.abs(median(per(c, copied)) / median(per(c, `${copied}-copy`)) - 1)
       : Number.NaN
     const mark = c.disagreement === undefined ? "" : " **(checksums disagree)**"
     lines.push(
-      `| ${c.fixture}${mark} | ${c.workload} | ${has("nish") ? `${ms(median(per(c, "nish")))} ms` : "-"} | ${js.map((impl) => `${ms(median(per(c, impl.name)))} ms`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${ratio(c, impl.name).toFixed(2)}x`).join(" | ")}` : ""} | ${Number.isFinite(band) ? pct(band) : "-"} |`
+      `| ${c.fixture}${mark} | ${c.workload} | ${has("nish") ? `${ms(median(per(c, "nish")))} ms` : "-"} |${has("base") ? ` ${ms(median(per(c, "base")))} ms | ${ratio(c, "base").toFixed(2)}x |` : ""} ${js.map((impl) => `${ms(median(per(c, impl.name)))} ms`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${ratio(c, impl.name).toFixed(2)}x`).join(" | ")}` : ""} | ${Number.isFinite(band) ? pct(band) : "-"} |`
     )
   }
 
@@ -311,13 +365,13 @@ const tables = (cases, impls, rounds, skipped) => {
         ? `Checksum \`${[...c.runs.values()][0][0].checksum}\`, the same from every implementation.`
         : `**Checksums disagree**: ${c.disagreement}.`,
       "",
-      "| Implementation | ms min | ms median | MB/s (median) |",
-      "| --- | ---: | ---: | ---: |"
+      "| Implementation | ms min | ms median | IQR | MB/s (median) |",
+      "| --- | ---: | ---: | ---: | ---: |"
     )
     for (const impl of impls) {
       const xs = per(c, impl.name)
       lines.push(
-        `| ${impl.label} | ${ms(Math.min(...xs))} | ${ms(median(xs))} | ${((c.bytes / median(xs)) * 1000).toFixed(0)} |`
+        `| ${impl.label} | ${ms(Math.min(...xs))} | ${ms(median(xs))} | ${pct(spread(xs))} | ${((c.bytes / median(xs)) * 1000).toFixed(0)} |`
       )
     }
   }
