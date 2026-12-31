@@ -222,12 +222,34 @@ const passing = (w: World): void => {
   w.is('and the other is not', f, 'a|')
 }
 
+// Each word is a step of 36 bytes: its own 4, and 32 for the change.
+const bounding = (w: World): void => {
+  const f = w.field('', 0, 400).undoBytes(128)
+  w.focus(f)
+  w.type('one ')
+  w.type('two ')
+  w.type('six ')
+  w.type('ten ')
+  w.t.ok('undo within its bytes has the last changes', f.undo() && f.undo())
+  w.is('from the newest back', f, 'one two |')
+  w.t.ok('and has forgotten the oldest', !f.undo())
+  f.insert('nine')
+  f.insert('a text that is on its own longer than all of the bytes that undo may take for this field of one line')
+  w.t.ok('a change that is larger than all of it is not kept', !f.undo())
+  f.insert('a')
+  f.undoBytes(0)
+  w.t.ok('and with no bytes nothing is', !f.undo())
+  f.insert('b')
+  w.t.ok('then or later', !f.undo())
+}
+
 export const main = (): i32 => {
   const t = new Suite('ui_text_input_edit')
   typing(new World(t, makeUi(new Rt())))
   words(new World(t, makeUi(new Rt())))
   selecting(new World(t, makeUi(new Rt())))
   undoing(new World(t, makeUi(new Rt())))
+  bounding(new World(t, makeUi(new Rt())))
   lines(t)
   pointing(new World(t, makeUi(new Rt())))
   passing(new World(t, makeUi(new Rt())))

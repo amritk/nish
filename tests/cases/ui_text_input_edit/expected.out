@@ -41,6 +41,12 @@ PASS  an edit after undo ends what could be done again
 PASS  undo says whether it did
 PASS  a write of the program is shown, with the cursor inside
 PASS  and is not undone
+PASS  undo within its bytes has the last changes
+PASS  from the newest back
+PASS  and has forgotten the oldest
+PASS  a change that is larger than all of it is not kept
+PASS  and with no bytes nothing is
+PASS  then or later
 PASS  a place in the second line
 PASS  Up goes to the end of a shorter line
 PASS  and Down back to the same column
@@ -59,4 +65,4 @@ PASS  and a third the line
 PASS  Tab goes to the next field
 PASS  which is typed in
 PASS  and the other is not
-ui_text_input_edit: 61 passed, 0 failed, 0 skipped
+ui_text_input_edit: 67 passed, 0 failed, 0 skipped

@@ -124,6 +124,21 @@ export const main = (): i32 => {
   plain.is('the text is what the last of them left', field, '|')
   t.ok('and can be taken back', field.undo())
 
+  // One change of 80,000 bytes, in a field that may keep 1,000 of them.
+  const spare = new World(t, makeUi(new Rt()))
+  const part = '0123456789012345678901234567890123456789'
+  const small = spare.field('', 0, 200).undoBytes(1000)
+  spare.focus(small)
+  for (let i: i32 = 0; i < 2000; i++) {
+    small.insert(part)
+  }
+  spare.draw()
+  small.select(0, 80000)
+  const before = toF64(Arena.mark())
+  small.insert('x')
+  t.ok('a change that undo has no room for is not copied', toF64(Arena.mark()) - before < 80000)
+  spare.is('though it is made', small, 'x|')
+
   const laid = new World(t, makeUi(new Rt()))
   const font = fixture()
   if (font === null) {
