@@ -21,20 +21,19 @@ stages:
         status: pending
   - id: s3-atomic-array-acceptance
     title: WP47 S3 — atomic arrays, refusals for every route, the header declarations and the emit-ts route
-    goal: Every refusal route that rejects an AtomicI32 has an array case naming the array type, the nish-cmp decision on std class declarations is recorded, and the emit-ts output for the array classes has a fixture.
-    verification: node tests/run.js reject && node tests/nish-cmp.js && npm run lint
+    goal: Every refusal route that rejects an AtomicI32 has an array case naming the array type, an imported std module's classes are emitted only when the program reaches them, and the emit-ts output for the array classes has a fixture.
+    verification: node tests/run.js reject_atomic && node tests/run.js selfhost && node tests/nish-cmp.js && npm run lint
     status: pending
     issue: 1606
-    labels: [needs-decision]
     todos:
       - id: s3-reject
-        content: Add reject_atomic_array_* cases for par_result, member_nested, the region_* and sibling_* routes in tests/cases — see WP47 S3
+        content: Add a reject_atomic_array_* case for every reject_atomic_* route that has none (the list is in WP47 S3) — see WP47 S3
         status: pending
       - id: s3-wording
-        content: Make the diagnostics in src/features/parallel/parallel.ts name AtomicI32Array or AtomicI64Array and regenerate the .err files — see WP47 S3
+        content: Make the diagnostics in src/features/parallel/parallel.ts name AtomicI32Array or AtomicI64Array when the value is one, leave the text for the scalar atomics as it is, and regenerate the .err files — see WP47 S3
         status: pending
       - id: s3-header
-        content: Take the option the decision block under WP47 S3 records (reached-only std classes, or DECLARED entries plus a speed-link symbol check) — see WP47 S3 Decision needed
+        content: Emit an imported std module's classes, and their header declarations, only when the program reaches them, in the second part of the stage — see WP47 S3 Decided
         status: pending
       - id: s3-emit-ts
         content: Add an --emit-ts fixture that runs the AtomicI32Array and AtomicI64Array output — see WP47 S3
@@ -55,12 +54,43 @@ Issue #1606 is this stage; its three gaps in one PR's worth of tests.
 - Criterion 4: only 8 `tests/cases/reject_atomic_array_*` cases exist against about 35 for `AtomicI32`; none cover `par_result`, `member_nested`, 13 of the 14 `region_*` routes or 10 of the 11 `sibling_*` routes, and most messages say "an atomic" rather than naming the array type.
 - Criterion 7: adding the classes to `std/threads.ts` changes `threads.ll` and adds `struct AtomicI32Array;` to the header of about 126 corpus programs, declared in `tests/nish-cmp.js`.
 - Criterion 1: no test runs `nish --emit-ts` output for the new classes.
-Likely files: `src/features/parallel/parallel.ts`, `tests/cases/`, `tests/nish-cmp.js`, `tests/run.js`.
 
-### Decision needed — std classes a program never reaches
+**Owns:** `src/features/parallel/parallel.ts`, `tests/cases/reject_atomic_array_*`, `tests/emit-ts/records/atomic-arrays*`
 
-A program that imports only `AtomicI32` and `AtomicI64` (`tests/link/par_atomic`) still gets the array classes from the seed (0.73.0): `threads.ll` defines `@nish.AtomicI32Array.constructor`, `.load` and `.store` (36 mentions), and `--emit-header` writes `struct AtomicI32Array;` and its full struct (69-line header). The linked binary drops them under `--profile speed` and `--profile size` (`nm` finds 0 `AtomicI32Array` symbols) but keeps 9 under `--profile debug`. Options:
-1. **Emit an imported std module's classes, and their header declarations, only when the program reaches them (Recommended).** A program then pays nothing, in IR, header or any profile's binary, for a class it does not use, and a std module can grow without a churn of DECLARED entries for programs it does not touch. This is a compiler change in the header writer and the module emitter, so the stage pins the IR it moves with `node tests/nish-cmp.js --no-sidecars` and regenerates `tests/self/goldens/checked/`.
-2. Accept the change as the cost of growing a std module, and keep the DECLARED entries in a file of its own under `tests/nish-cmp/`. The speed and size binaries do not grow; the header, the IR and the debug binary do.
+The stage is one pull request built in two parts, because a live run still owns files the second part needs.
 
-If this is skipped, the stage takes option 2 for #1606 only, with a `tests/run.js` check that a speed-profile link of `tests/link/par_atomic` has no `AtomicI32Array` symbol, and option 1 is filed as its own stage. Todo `s3-header` carries whichever option is taken.
+**Part one, now** (todos `s3-reject`, `s3-wording`, `s3-emit-ts`), inside the Owns line above.
+- Each of these scalar cases has no array twin on `main` at 118895ce, and gets one named `reject_atomic_array_<route>`: `member_nested`, `par_result`, `literal_i64`, `literal_nullable`, `literal_push`; `region_` `array`, `call`, `capture`, `declarators`, `field`, `generic`, `map`, `method`, `new`, `parallel`, `return`, `spawn_arg`, `ternary`, `this`; `sibling_` `alias`, `arrow`, `exchange`, `field`, `field_field`, `helper`, `new`, `ternary`, `this`, `three`. Both array types appear across the set.
+- A route the compiler accepts for an array is a hole in the check: fix it in `parallel.ts`, and say so in the pull request. Do not drop the case. If the route cannot exist for an array, say why in the pull request.
+- The array wording covers the member, region and sibling messages and any other that says "an atomic" or names no type. `tests/wordings/`, the fragments in `src/diagnostics/codes.ts` and the quotes in `docs/LANGUAGE.md` pin the scalar text, which does not move; the NL2514 fragment in `codes.ts` ("is not a member a program may name: an atomic is read and updated only by calling its methods, ...") has to stay a substring of the array message.
+- The `--emit-ts` fixture is `tests/emit-ts/records/atomic-arrays.*`, found by name and run under Node and natively. It uses both array classes and their methods.
+
+**Part two, held** (todo `s3-header`). It needs `src/codegen/emit.ts`, `src/codegen/classes.ts`, `src/interop/header.ts`, `src/interop/hpp.ts`, probably `src/interop/dts.ts`, and a new file under `tests/nish-cmp/`. PR #4538 has `emit.ts` now, and stages `s3-flat-writer` and `s4-js-views` of the json-typed-flat-views run (#4457) take it, and `src/interop/dts.ts`, after that. The lead widens Owns when those have merged. The pull request stays a draft until part two is in it.
+
+### Decided — std classes a program never reaches
+
+Decided by the owner on issue 1606, 2026-12-21: emit reached classes only. The header writer and the module emitter emit an imported std module's classes only when the program reaches them, so a program that imports only `AtomicI32` and `AtomicI64` pays nothing for `AtomicI32Array` in its IR, its header or its binary in any profile. The change regenerates the goldens and pins the output it moves in `tests/nish-cmp/`. On `main` before it, `tests/link/par_atomic` defines the array classes in `threads.ll` and declares them in its header, and a debug binary keeps them.
+
+## Slicing
+
+**Shared (append-only):** `tests/run.js`, `tests/suite/sections.js`, `tests/suite/harness.js`, `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/long-paragraphs.txt`, `docs/BENCHMARKS.md`
+
+**Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/site/break/**`, `demos/manifest.json`
+
+- S3 is the only stage built. S2 is deferred.
+- A stage does not edit this plan file. The lead tracks the todos.
+
+## Decisions
+
+**Approved:** by the owner on issue 1903, 2026-11-25.
+
+- Run: defaults. Merges approved in advance: none.
+- S3: reached classes only (issue 1606, 2026-12-21). The `reject_*` cases that name the array type and the `--emit-ts` fixture still apply (issue 1606, 2026-11-23).
+
+## Acceptance criteria
+
+1. The compiler refuses an `AtomicI32Array` or `AtomicI64Array` on every route where it refuses an `AtomicI32`, the message names the array type, and a `reject_atomic_array_*` case pins each route.
+2. The messages for `AtomicI32` and `AtomicI64` are unchanged.
+3. A fixture runs the `nish --emit-ts` output of a program that uses both array classes, under Node, and it prints what the native build prints.
+4. A program that imports `nish/threads` and never reaches the array classes has no trace of them in its IR, its emitted header or its debug binary, and a test fails if they come back.
+5. `node tests/nish-cmp.js` is green, and every output that moves is declared in a file of its own under `tests/nish-cmp/`.
