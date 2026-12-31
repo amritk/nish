@@ -1,0 +1,62 @@
+PASS  text goes nowhere without the focus
+PASS  what is typed goes to the cursor
+PASS  Left goes over a whole character
+PASS  and stops at the start
+PASS  Right goes over a whole character
+PASS  Delete erases the character after
+PASS  and nothing at the end
+PASS  Backspace erases the one before
+PASS  and nothing at the start
+PASS  typeText types
+PASS  as the keyboard does
+PASS  Home goes to the start
+PASS  Ctrl+Right goes over a word
+PASS  and over marks, with Alt too
+PASS  and over a word with other letters
+PASS  Ctrl+Left goes to the start of a word
+PASS  and over blanks and a mark
+PASS  Ctrl+Backspace erases a word
+PASS  and Ctrl+Delete the one after
+PASS  Super+Left goes to the start of the line
+PASS  Shift selects
+PASS  Right goes to the end of a selection
+PASS  and Left to its start
+PASS  Shift+End selects the rest
+PASS  typing replaces the selection
+PASS  Ctrl+A selects all
+PASS  Backspace erases the selection only
+PASS  undo brings it back selected
+PASS  the program can select
+PASS  and not outside the text
+PASS  undo takes a word back
+PASS  and then the one before
+PASS  and nothing more
+PASS  Ctrl+Y does it again
+PASS  and so does Ctrl+Shift+Z
+PASS  what was erased comes back at once
+PASS  typing in two places
+PASS  is undone in two steps
+PASS  where it was typed
+PASS  an edit after undo ends what could be done again
+PASS  undo says whether it did
+PASS  a write of the program is shown, with the cursor inside
+PASS  and is not undone
+PASS  a place in the second line
+PASS  Up goes to the end of a shorter line
+PASS  and Down back to the same column
+PASS  an empty line is a line
+PASS  Home goes to the start of the line
+PASS  Enter breaks the line
+PASS  Ctrl+Home goes to the start of the text
+PASS  Shift+Down selects a line
+PASS  a click puts the cursor there
+PASS  and gives the field the focus
+PASS  Shift and a click select
+PASS  a drag selects
+PASS  until the button is up
+PASS  a double click selects a word
+PASS  and a third the line
+PASS  Tab goes to the next field
+PASS  which is typed in
+PASS  and the other is not
+ui_text_input_edit: 61 passed, 0 failed, 0 skipped

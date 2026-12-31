@@ -97,6 +97,46 @@ const further = (x: i32, by: i32): i32 => {
   return x > WIDEST ? WIDEST : x + by
 }
 
+/**
+ * Adds two counts of bytes, which the sum of two widths would take for a broken kerning past
+ * 65536.
+ *
+ * @internal
+ * @param a - A count.
+ * @param b - Another.
+ * @returns The sum, or a thousand million where it is more, as `further` stops there too.
+ */
+export const sum = (a: i32, b: i32): i32 => {
+  const all = toI64(a) + toI64(b)
+  return all > toI64(WIDEST) ? WIDEST : toI32(all)
+}
+
+// How many bytes a character is in UTF-8.
+const bytesFor = (code: i32): i32 => {
+  if (code < 0x80) {
+    return 1
+  }
+  if (code < 0x800) {
+    return 2
+  }
+  return code < 0x10000 ? 3 : 4
+}
+
+/**
+ * How far apart the lines of a font are at a size. `TextLines` has it only of a text
+ * with a character in it, and a text input is as high when it is empty.
+ *
+ * @param font - the font.
+ * @param size - how many pixels an em is.
+ * @returns the distance in pixels.
+ * @internal
+ */
+export const lineHeightOf = (font: Font, size: f64): f64 => {
+  const { unitsPerEm: upem, ascent, descent, lineGap } = font
+  const high = further(further(ascent, below(descent)), lineGap)
+  return toF64(high > 0 ? high : upem) * (size / toF64(upem))
+}
+
 // The glyph that a text without room ends in, and how many of it.
 const mark = (font: Font): i32 => {
   const one = font.glyphOf(ELLIPSIS)
@@ -193,8 +233,6 @@ export class TextLines {
   size: f64 = 0
   /** The font of the text. */
   face: Face | null = null
-  /** Whether the text did not fit in the lines there may be, and ends in an ellipsis. */
-  isCut: boolean = false
   // The text as it came, which tells a node that it is still the one it wants.
   private readonly bytes: u8[] = []
   // The text: for each code point its number, its glyph, how wide that is and what the
@@ -210,6 +248,9 @@ export class TextLines {
   // For each line, the first of its glyphs.
   private readonly starts: i32[] = []
   private pixels: f64 = 0
+  // How far right of its line's start the place that `seek` found is, in pixels.
+  /** @internal */
+  atX: f64 = 0
   // The widest line, in units of the font.
   private widest: i32 = 0
   // What `line` found: one more than the last code point that shows, and how wide the
@@ -220,6 +261,22 @@ export class TextLines {
   private more: i32 = 0
   private code: i32 = 0
   private least: i32 = 0
+  // The place in the text that `seek` found: the byte it is before, its line, the first
+  // and the last place a cursor can have on that line, and how many lines a cursor can be
+  // on. That counts the empty one after a line feed that ends the text, which `count` does
+  // not.
+  /** @internal */
+  atByte: i32 = 0
+  /** @internal */
+  atRow: i32 = 0
+  /** @internal */
+  rowFrom: i32 = 0
+  /** @internal */
+  rowTo: i32 = 0
+  /** @internal */
+  rows: i32 = 1
+  /** Whether the text did not fit in the lines there may be, and ends in an ellipsis. */
+  isCut: boolean = false
 
   /**
    * Takes a text. `fit` then breaks it into lines.
@@ -330,12 +387,11 @@ export class TextLines {
       return
     }
     const font = face.font
-    const { unitsPerEm: upem, ascent, descent, lineGap } = font
+    const { unitsPerEm: upem, ascent } = font
     const scale = size / toF64(upem)
-    const high = further(further(ascent, below(descent)), lineGap)
     this.pixels = scale
     this.size = size
-    this.lineHeight = toF64(high > 0 ? high : upem) * scale
+    this.lineHeight = lineHeightOf(font, size)
     this.baseline = toF64(larger(ascent, 0)) * scale
     const limit = room > 0 ? room / scale + SLACK : toF64(this.narrowest(font, most))
     const { starts } = this
@@ -391,6 +447,96 @@ export class TextLines {
    */
   x(i: i32): f64 {
     return toF64(read(this.rights, i)) * this.pixels
+  }
+
+  /**
+   * Finds a place a cursor can have, after `fit`, and writes it to `atByte` and the
+   * fields beside it. A line that goes on because the next word did not fit ends
+   * before its last character, because the place after that is the next line's first.
+   *
+   * It keeps nothing for `fit` to fill, so a text without a cursor costs no more. The
+   * bytes are counted as the characters are now written, so the text has to be one
+   * without a byte that shows as U+FFFD.
+   *
+   * @param room - what `fit` had.
+   * @param byte - the byte the place is before, or -1 to look for a point.
+   * @param row - the line of the point, which is moved to the nearest there is.
+   * @param x - how far right of the line's start the point is, in pixels.
+   * @internal
+   */
+  seek(room: f64, byte: i32, row: i32, x: f64): void {
+    const { codes, face } = this
+    const count = toI32(codes.length)
+    const isOpen = count < 1 || read(codes, count - 1) === LINE_FEED
+    this.rows = sum(this.count(), isOpen ? 1 : 0)
+    this.atByte = 0
+    this.atRow = 0
+    this.atX = 0
+    this.rowFrom = 0
+    this.rowTo = 0
+    // A size that is not a number has no rows either.
+    const isSized = this.size > 0
+    if (face === null || !isSized || count < 1) {
+      return
+    }
+    const limit = room > 0 ? room / this.pixels + SLACK : toF64(this.narrowest(face.font, 0))
+    let at: i32 = 0
+    let from: i32 = 0
+    let line: i32 = 0
+    while (at < count) {
+      const next = this.line(at, limit)
+      const to = sum(from, this.bytesOf(at, next))
+      const isLast = next >= count && !isOpen
+      if (byte >= 0 ? byte < to || isLast : row <= line || isLast) {
+        this.atRow = line
+        this.place(at, isLast ? next : next - 1, from, byte, x)
+        return
+      }
+      at = next
+      from = to
+      line = sum(line, 1)
+    }
+    this.atByte = from
+    this.atRow = line
+    this.rowFrom = from
+    this.rowTo = from
+  }
+
+  // Finds the place on the line of the code points `at` up to `end`, which starts at
+  // byte `from`.
+  private place(at: i32, end: i32, from: i32, byte: i32, x: f64): void {
+    const { codes, pixels } = this
+    let here = from
+    let pen: i32 = 0
+    let isFound = false
+    this.rowFrom = from
+    this.atByte = from
+    for (let i = larger(at, 0); i < end && i < toI32(codes.length); i++) {
+      const next = this.after(pen, i, i === at)
+      const isBefore = byte >= 0 ? here >= byte : x < (toF64(pen) + toF64(next)) * 0.5 * pixels
+      if (isBefore && !isFound) {
+        isFound = true
+        this.atByte = here
+        this.atX = toF64(pen) * pixels
+      }
+      here = sum(here, bytesFor(read(codes, i)))
+      pen = next
+    }
+    this.rowTo = here
+    if (!isFound) {
+      this.atByte = here
+      this.atX = toF64(pen) * pixels
+    }
+  }
+
+  // How many bytes the code points `at` up to `end` are.
+  private bytesOf(at: i32, end: i32): i32 {
+    const { codes } = this
+    let n: i32 = 0
+    for (let i = larger(at, 0); i < end && i < toI32(codes.length); i++) {
+      n = sum(n, bytesFor(read(codes, i)))
+    }
+    return n
   }
 
   private expect(code: i32, more: i32, least: i32): void {

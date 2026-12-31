@@ -182,6 +182,8 @@ export class NodeInput {
   drag: Handler | null = null
   /** Scrolls so that `Routing.shown` is in view, and moves that to where it ends up. */
   reveal: Handler | null = null
+  /** Edits the text of a field with a key that `key` did not keep. Only a field has it. */
+  text: Handler | null = null
   states: NodeStates | null = null
   /** Whether the pointer goes through the node and all that is in it. */
   isThrough: boolean = false
@@ -374,6 +376,14 @@ export class Routing {
   readonly shown: Sides = new Sides()
   /** The tree's `Input`, the last one made. */
   input: Input | null = null
+  /** Reads one record of what the window wrote for a field. A tree with a field has it. */
+  written: Handler | null = null
+  /** Tells the window which field takes text and where its cursor is, after each frame. */
+  listens: Handler | null = null
+  /** How many pixels of the picture one of the window's is across. */
+  stretchX: f64 = 1
+  /** And how many it is down. */
+  stretchY: f64 = 1
 
   /** Stops what goes on by itself. */
   rest(): void {
@@ -514,6 +524,24 @@ const fire = (n: UiNode | null, on: On): void => {
     }
     at = at.parent
   }
+}
+
+// Whether text can be written in the node.
+const isField = (n: UiNode | null): boolean => (n?.input?.text ?? null) !== null
+
+// A field edits its text with a key before anything around it scrolls with it.
+const fireKey = (focused: UiNode): void => {
+  const input = focused.input
+  if (input === null) {
+    fire(focused, On.Key)
+    return
+  }
+  const { event } = focused.ui
+  const { key, text } = input
+  if ((key !== null && keeps(event, key)) || (text !== null && keeps(event, text))) {
+    return
+  }
+  fire(focused.parent, On.Key)
 }
 
 // Whether a press on the node is the node's own, and not that of one it is in.
@@ -702,6 +730,10 @@ export class Input {
       }
       if (action === ACTION_RELEASE) {
         this.hold(null)
+        if (held !== null && this.finger >= 0 && isField(held) && holds(held, over)) {
+          this.focus.take(held)
+          fire(held, On.Down)
+        }
         // Not to the node under the pointer: a press on nothing has no node to tell.
         fire(held, On.Up)
         if (held !== null && holds(held, over)) {
@@ -767,7 +799,6 @@ export class Input {
       this.pull(px, py)
     }
     pace.lift(px, py, now, scale)
-    this.finger = -1
     const dragged = routing.dragged
     if (dragged !== null) {
       routing.dragged = null
@@ -775,6 +806,7 @@ export class Input {
     } else if (this.caught === null) {
       this.pointer(px, py, MOUSE_LEFT, 0, ACTION_RELEASE)
     }
+    this.finger = -1
     this.caught = null
     this.isIn = false
     this.hover(null)
@@ -790,10 +822,10 @@ export class Input {
   tick(now: f64): boolean {
     const { routing } = this.ui
     const { glide } = routing
+    routing.now = now
     if (glide === null) {
       return false
     }
-    routing.now = now
     if (!glide.fire()) {
       routing.rest()
     }
@@ -823,6 +855,7 @@ export class Input {
    * is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab
    * moves it back, Escape takes it away, and Enter or Space clicks the node. A handler
    * that moves the focus has done all of that key. A node that is not drawn gets no key.
+   * A `textInput` edits its text after its own handler, and Enter and Space do not click it.
    *
    * @param key - the `KEY_` kind of `nish/term`.
    * @param code - the code point for `KEY_CHAR`.
@@ -841,7 +874,7 @@ export class Input {
     ui.routing.rest()
     const { focused } = ui.routing
     if (focused !== null && isDrawn(focused)) {
-      fire(focused, On.Key)
+      fireKey(focused)
       if (!isNode(ui.routing.focused, focused)) {
         return
       }
@@ -859,7 +892,7 @@ export class Input {
       focus.blur()
     } else if (action === ACTION_PRESS && (key === KEY_ENTER || key === KEY_SPACE)) {
       // Asked again, because the node's handler may have hidden it.
-      if (focused !== null && isDrawn(focused)) {
+      if (focused !== null && isDrawn(focused) && !isField(focused)) {
         fire(focused, On.Click)
       }
     }
@@ -935,7 +968,8 @@ export class Input {
           this.fromY = py
           return
         }
-        if (input !== null && input.move !== null) {
+        // A finger on a field scrolls what is around it. Only a mouse selects by a drag.
+        if (input !== null && input.move !== null && input.text === null) {
           if (this.caught !== null) {
             // It stopped the glide, and now it is for this node after all.
             this.caught = null
@@ -976,6 +1010,10 @@ export class Input {
   private capture(over: UiNode | null): void {
     const at = pressedAt(over)
     this.hold(at)
+    if (this.finger >= 0 && isField(at)) {
+      // The finger may be about to scroll. If it does not, `pointer` does the rest when it lifts.
+      return
+    }
     this.focus.take(over)
     fire(at, On.Down)
   }

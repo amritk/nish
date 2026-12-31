@@ -1,0 +1,235 @@
+// A text field by keyboard and by pointer: what is typed, where the cursor goes, what is
+// selected, and what Ctrl+Z takes back.
+import { Rt } from 'nish/signals'
+import {
+  ACTION_MOVE,
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  KEY_BACKSPACE,
+  KEY_DELETE,
+  KEY_DOWN,
+  KEY_END,
+  KEY_ENTER,
+  KEY_HOME,
+  KEY_LEFT,
+  KEY_RIGHT,
+  KEY_TAB,
+  KEY_UP,
+  MOD_ALT,
+  MOD_CTRL,
+  MOD_SHIFT,
+  MOD_SUPER,
+} from 'nish/term'
+import { Suite } from 'nish/testing'
+import { makeUi } from 'nish/ui/node'
+import { Face } from 'nish/ui/text'
+import { typeText } from 'nish/ui/text-input'
+import { fixture } from '../ui_text_lines/spell'
+import { World } from './world'
+
+const typing = (w: World): void => {
+  const f = w.field('', 0, 200)
+  w.type('a')
+  w.is('text goes nowhere without the focus', f, '|')
+  w.focus(f)
+  w.type('h')
+  w.type('é')
+  w.type('😀')
+  w.is('what is typed goes to the cursor', f, 'hé😀|')
+  w.key(KEY_LEFT, 0)
+  w.is('Left goes over a whole character', f, 'hé|😀')
+  w.key(KEY_LEFT, 0)
+  w.key(KEY_LEFT, 0)
+  w.key(KEY_LEFT, 0)
+  w.is('and stops at the start', f, '|hé😀')
+  w.key(KEY_RIGHT, 0)
+  w.key(KEY_RIGHT, 0)
+  w.is('Right goes over a whole character', f, 'hé|😀')
+  w.key(KEY_DELETE, 0)
+  w.is('Delete erases the character after', f, 'hé|')
+  w.key(KEY_DELETE, 0)
+  w.is('and nothing at the end', f, 'hé|')
+  w.key(KEY_BACKSPACE, 0)
+  w.is('Backspace erases the one before', f, 'h|')
+  w.key(KEY_BACKSPACE, 0)
+  w.key(KEY_BACKSPACE, 0)
+  w.is('and nothing at the start', f, '|')
+  w.t.ok('typeText types', typeText(w.ui, 'two words'))
+  w.is('as the keyboard does', f, 'two words|')
+}
+
+const words = (w: World): void => {
+  const f = w.field('one two, tëst(x)  end', 0, 200)
+  w.focus(f)
+  w.key(KEY_HOME, 0)
+  w.is('Home goes to the start', f, '|one two, tëst(x)  end')
+  w.key(KEY_RIGHT, MOD_CTRL)
+  w.is('Ctrl+Right goes over a word', f, 'one| two, tëst(x)  end')
+  w.key(KEY_RIGHT, MOD_CTRL)
+  w.key(KEY_RIGHT, MOD_ALT)
+  w.is('and over marks, with Alt too', f, 'one two,| tëst(x)  end')
+  w.key(KEY_RIGHT, MOD_CTRL)
+  w.is('and over a word with other letters', f, 'one two, tëst|(x)  end')
+  w.key(KEY_END, 0)
+  w.key(KEY_LEFT, MOD_CTRL)
+  w.is('Ctrl+Left goes to the start of a word', f, 'one two, tëst(x)  |end')
+  w.key(KEY_LEFT, MOD_CTRL)
+  w.is('and over blanks and a mark', f, 'one two, tëst(x|)  end')
+  w.key(KEY_BACKSPACE, MOD_CTRL)
+  w.is('Ctrl+Backspace erases a word', f, 'one two, tëst(|)  end')
+  w.key(KEY_DELETE, MOD_CTRL)
+  w.is('and Ctrl+Delete the one after', f, 'one two, tëst(|  end')
+  w.key(KEY_LEFT, MOD_SUPER)
+  w.is('Super+Left goes to the start of the line', f, '|one two, tëst(  end')
+}
+
+const selecting = (w: World): void => {
+  const f = w.field('hello world', 0, 200)
+  w.focus(f)
+  w.key(KEY_HOME, 0)
+  w.key(KEY_RIGHT, MOD_SHIFT)
+  w.key(KEY_RIGHT, MOD_SHIFT)
+  w.is('Shift selects', f, '^he|llo world')
+  w.key(KEY_RIGHT, 0)
+  w.is('Right goes to the end of a selection', f, 'he|llo world')
+  w.key(KEY_RIGHT, MOD_SHIFT | MOD_CTRL)
+  w.key(KEY_LEFT, 0)
+  w.is('and Left to its start', f, 'he|llo world')
+  w.key(KEY_END, MOD_SHIFT)
+  w.is('Shift+End selects the rest', f, 'he^llo world|')
+  w.type('y')
+  w.is('typing replaces the selection', f, 'hey|')
+  w.ctrl('a')
+  w.is('Ctrl+A selects all', f, '^hey|')
+  w.key(KEY_BACKSPACE, 0)
+  w.is('Backspace erases the selection only', f, '|')
+  w.ctrl('z')
+  w.is('undo brings it back selected', f, '^hey|')
+  f.select(2, 1)
+  w.draw()
+  w.is('the program can select', f, 'h|e^y')
+  f.select(-5, 90)
+  w.draw()
+  w.is('and not outside the text', f, '^hey|')
+}
+
+const undoing = (w: World): void => {
+  const f = w.field('', 0, 200)
+  w.focus(f)
+  for (const c of ['o', 'n', 'e', ' ', 't', 'w', 'o']) {
+    w.type(c)
+  }
+  w.ctrl('z')
+  w.is('undo takes a word back', f, 'one |')
+  w.ctrl('z')
+  w.is('and then the one before', f, '|')
+  w.ctrl('z')
+  w.is('and nothing more', f, '|')
+  w.ctrl('y')
+  w.is('Ctrl+Y does it again', f, 'one |')
+  w.chord('z', MOD_CTRL | MOD_SHIFT)
+  w.is('and so does Ctrl+Shift+Z', f, 'one two|')
+  w.key(KEY_BACKSPACE, 0)
+  w.key(KEY_BACKSPACE, 0)
+  w.ctrl('z')
+  w.is('what was erased comes back at once', f, 'one two|')
+  w.key(KEY_LEFT, 0)
+  w.type('x')
+  w.key(KEY_RIGHT, 0)
+  w.type('y')
+  w.is('typing in two places', f, 'one twxoy|')
+  w.ctrl('z')
+  w.is('is undone in two steps', f, 'one twxo|')
+  w.ctrl('z')
+  w.is('where it was typed', f, 'one tw|o')
+  w.type('z')
+  w.ctrl('y')
+  w.is('an edit after undo ends what could be done again', f, 'one twz|o')
+  w.t.ok('undo says whether it did', f.undo() && f.redo() && !f.redo())
+  f.value.set('other')
+  w.draw()
+  w.is('a write of the program is shown, with the cursor inside', f, 'other|')
+  w.ctrl('z')
+  w.is('and is not undone', f, 'other|')
+}
+
+const lines = (t: Suite): void => {
+  const font = fixture()
+  if (font === null) {
+    t.fail('the font', 'was not read')
+    return
+  }
+  const face = new Face(font)
+  const ui = makeUi(new Rt())
+  ui.font(face)
+  const w = new World(t, ui)
+  const f = w.field('one\ntwo longer\n\nend', 0, 200).multiline()
+  w.focus(f)
+  f.select(9, 9)
+  w.draw()
+  w.is('a place in the second line', f, 'one\ntwo l|onger\n\nend')
+  w.key(KEY_UP, 0)
+  w.is('Up goes to the end of a shorter line', f, 'one|\ntwo longer\n\nend')
+  w.key(KEY_DOWN, 0)
+  w.is('and Down back to the same column', f, 'one\ntwo l|onger\n\nend')
+  w.key(KEY_DOWN, 0)
+  w.key(KEY_DOWN, 0)
+  w.is('an empty line is a line', f, 'one\ntwo longer\n\nend|')
+  w.key(KEY_HOME, 0)
+  w.is('Home goes to the start of the line', f, 'one\ntwo longer\n\n|end')
+  w.key(KEY_ENTER, 0)
+  w.is('Enter breaks the line', f, 'one\ntwo longer\n\n\n|end')
+  w.key(KEY_HOME, MOD_CTRL)
+  w.is('Ctrl+Home goes to the start of the text', f, '|one\ntwo longer\n\n\nend')
+  w.key(KEY_DOWN, MOD_SHIFT)
+  w.is('Shift+Down selects a line', f, '^one\n|two longer\n\n\nend')
+}
+
+const pointing = (w: World): void => {
+  // Without a font each byte is 12 pixels wide at 16 pixels: 6 / 8 of its size.
+  const f = w.field('hello big world', 100, 300)
+  w.draw()
+  const x = toI32(f.label.x())
+  const y = toI32(f.label.y()) + 4
+  const each = toI32((f.label.fontPx * 6) / 8)
+  w.click(x + each * 2 + 1, y)
+  w.is('a click puts the cursor there', f, 'he|llo big world')
+  w.t.ok('and gives the field the focus', f.node.states().focused.get())
+  w.mouse(ACTION_PRESS, x + each * 6 + 1, y, MOD_SHIFT)
+  w.mouse(ACTION_RELEASE, x + each * 6 + 1, y, 0)
+  w.is('Shift and a click select', f, 'he^llo |big world')
+  w.mouse(ACTION_PRESS, x + each * 6 + 1, y + 1, 0)
+  w.mouse(ACTION_MOVE, x + each * 9 + 1, y, 0)
+  w.mouse(ACTION_RELEASE, x + each * 9 + 1, y, 0)
+  w.is('a drag selects', f, 'hello ^big| world')
+  w.mouse(ACTION_MOVE, x + 1, y, 0)
+  w.is('until the button is up', f, 'hello ^big| world')
+  w.click(x + each * 11 + 1, y)
+  w.click(x + each * 11 + 1, y)
+  w.is('a double click selects a word', f, 'hello big ^world|')
+  w.click(x + each * 11 + 1, y)
+  w.is('and a third the line', f, '^hello big world|')
+}
+
+const passing = (w: World): void => {
+  const f = w.field('a', 0, 200)
+  const g = w.field('b', 100, 200)
+  w.focus(f)
+  w.key(KEY_TAB, 0)
+  w.t.ok('Tab goes to the next field', g.node.states().focused.get())
+  w.type('c')
+  w.is('which is typed in', g, 'bc|')
+  w.is('and the other is not', f, 'a|')
+}
+
+export const main = (): i32 => {
+  const t = new Suite('ui_text_input_edit')
+  typing(new World(t, makeUi(new Rt())))
+  words(new World(t, makeUi(new Rt())))
+  selecting(new World(t, makeUi(new Rt())))
+  undoing(new World(t, makeUi(new Rt())))
+  lines(t)
+  pointing(new World(t, makeUi(new Rt())))
+  passing(new World(t, makeUi(new Rt())))
+  return t.done()
+}
