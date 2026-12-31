@@ -49,7 +49,7 @@ property, and its public key, `openssl rsa -RSAPublicKey_out -outform DER`.
 The key is one RSA-2048 key made by OpenSSL 3.0.13 (`openssl genrsa 2048`),
 except where the property's name ends in a size, in P-KEY-REDUCED,
 P-KEY-D-RANGE and P-KEY-E-ONE, which use the 2049-bit key, and in the
-properties named in this paragraph and the next. P-KEY-D-TOP and P-KEY-DP-LENGTH
+properties named in this paragraph and the next two. P-KEY-D-TOP and P-KEY-DP-LENGTH
 keep the 2048-bit key's p and q and take another e, 65785 and 65539, the first with a d whose first octet is 80 and
 the second with a dP of 128 octets; P-KEY-E-EVEN has two random primes of 1024
 bits that are 7 modulo 8. These three were computed in Python, and `openssl rsa

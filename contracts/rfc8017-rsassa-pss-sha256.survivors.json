@@ -203,12 +203,12 @@
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 384,
-      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned. Where this ties the odd test on line 386 to the size test, an even n is refused because p q, both odd, is not n."
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
       "line": 385,
-      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned. Where this ties the odd test on line 386 to the size test, an even n is refused because p q, both odd, is not n."
+      "reason": "Equivalent: rsaSignKeySound asks rsaSignKeyBits for the same 2048 to 4096 bits before the key is returned."
     },
     {
       "file": "std/crypto/rsa-sign.ts",
