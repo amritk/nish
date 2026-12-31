@@ -11,12 +11,14 @@ Nish comes with no font. Your program loads the `.ttf` file it ships with.
 | a font for all the texts of a tree | [`ui.font`](#give-a-tree-a-font) |
 | a font for one text | [`font`](#give-a-tree-a-font) on the node |
 | a text that ends in "…" when it is too long | [`maxLines`](#where-a-line-ends) |
+| a field to type in, or a password | [`textInput`](#a-field-to-type-in) |
 | the size of a text, or its lines, with no tree | [`TextLines`](#measure-a-text-without-a-tree) |
 | the glyphs and outlines of a font | [`parseFont`](#read-a-font-without-a-tree) |
 | the bitmaps of glyphs, for a painter of your own | [`GlyphAtlas`](#draw-the-glyphs-yourself) |
 
 Every declaration is in the library reference, under
 [`nish/ui/text`](../../reference/ui/text.md),
+[`nish/ui/text-input`](../../reference/ui/text-input.md),
 [`nish/ui/atlas`](../../reference/ui/atlas.md),
 [`nish/font/ttf`](../../reference/font/ttf.md) and
 [`nish/font/raster`](../../reference/font/raster.md).
@@ -99,6 +101,269 @@ come out right:
 
 A character the font does not have shows the font's own sign for that, which is a box
 in most fonts. No other font is tried.
+
+## A field to type in
+
+`textInput` from [`nish/ui/text-input`](../../reference/ui/text-input.md) makes a field that
+edits a `Text` of yours in place. What you read from the `Text` is what the field shows,
+and anything bound to it follows each letter:
+
+<!-- nish:ok -->
+```ts field.ts
+import { Rt, Text } from "nish/signals";
+import { Input } from "nish/ui/events";
+import { makeUi } from "nish/ui/node";
+import { textInput, typeText } from "nish/ui/text-input";
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  ui.viewport(200, 100, 1);
+  const name = new Text(rt, "Ada");
+  const field = textInput(ui, name);
+  field.node.width(120);
+  ui.column().child(field.node);
+  const input = new Input(ui);
+  input.focus.focus(field.node);
+  ui.dirty.frame();
+  typeText(ui, " Lovelace");
+  console.log(name.get().toStr());
+  field.undo();
+  console.log(name.get().toStr());
+  field.select(0, 3);
+  field.insert("Grace");
+  console.log(`${name.get().toStr()}, the cursor at ${field.cursor.get()}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run field.ts
+Ada Lovelace
+Ada
+Grace, the cursor at 5
+```
+
+`typeText` stands in for a keyboard in a test. In a window, a
+[`UiApp`](ui.md#a-tree-in-a-window) gives the field with the focus what is typed, and you
+write nothing for that.
+
+| Call | What it does |
+| --- | --- |
+| `field.node` | the node to put in the tree and to style |
+| `field.multiline()` | several lines: a long line goes on below, and Enter starts a new one |
+| `field.password()` | shows a mark for each character |
+| `field.cursor`, `field.anchor` | signals with the two ends of the selection |
+| `field.select(anchor, cursor)` | selects, or moves the cursor when both are the same |
+| `field.insert(text)` | puts text in place of the selection |
+| `field.undo()`, `field.redo()` | takes the last change back, or makes it again |
+| `field.undoBytes(bytes)` | how much memory undo may use: 65,536 bytes unless you say |
+| `field.show(text)` | edits another `Text` from now on |
+
+- **A position is a byte**, as in the rest of Nish. "é" is two of them. A position inside
+  a character goes back to its start.
+- **The cursor moves by code point.** A flag or a family emoji is several, so the cursor can
+  stop inside one, and Backspace can take a part of it.
+- **A field in a row needs a `width` or a `grow`.** It scrolls sideways when its text is
+  longer, and one of several lines scrolls down when you give it a `height`.
+- **Your own write wins.** After `text.set(…)` the field shows the new text, with the cursor
+  brought back inside it, and has nothing to undo.
+- **Without a [font](#give-a-tree-a-font)** the field is drawn in the small bitmap font, and
+  shows one line even when it is `multiline`.
+
+### The keys of a field
+
+| Key | What it does |
+| --- | --- |
+| arrows, Home, End, Page Up, Page Down | move the cursor. With Shift they select |
+| Ctrl or Alt with Left or Right | goes by words |
+| Super with Left or Right | goes to the end of the line |
+| Backspace, Delete | erase. With Ctrl or Alt, a word |
+| Ctrl or Super with A, C, X, V | select all, copy, cut, paste |
+| Ctrl or Super with Z, and Y or Shift+Z | undo, redo |
+
+A drag with the mouse selects. A finger that taps puts the cursor there, and one that drags
+scrolls what the field is in.
+
+The field passes on what it has no use for, such as Tab, Escape, and Enter on one line.
+Set `onKey` on `field.node` to get each key before the field does, and call `pass()` for
+those you leave to it. This one sends its text on Enter:
+
+<!-- nish:ok -->
+```ts send.ts
+import { Rt, Store, Text } from "nish/signals";
+import { ACTION_PRESS, KEY_ENTER } from "nish/term";
+import { Input } from "nish/ui/events";
+import { makeUi, Ui } from "nish/ui/node";
+import { TextInput, textInput, typeText } from "nish/ui/text-input";
+
+class Chat {
+  ui: Ui;
+  field: TextInput;
+
+  constructor(ui: Ui) {
+    this.ui = ui;
+    this.field = textInput(ui, new Text(ui.rt, ""));
+  }
+}
+
+const CHATS = new Array<Store<Chat> | null>(1);
+
+const updateChats = (_rt: Rt, n: i32): boolean => CHATS[0]?.update(n) ?? false;
+
+const send = (chat: Chat): void => {
+  const { event } = chat.ui;
+  if (event.key !== KEY_ENTER) {
+    event.pass();
+    return;
+  }
+  const message = chat.field.value;
+  console.log(`sent: ${message.get().toStr()}`);
+  message.set("");
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  ui.viewport(200, 100, 1);
+  const chats = new Store<Chat>(rt, rt.addStore(updateChats));
+  CHATS[0] = chats;
+  const chat = new Chat(ui);
+  const { node } = chat.field;
+  ui.column().child(node.width(120).onKey(chats.handler(chat, send)));
+  const input = new Input(ui);
+  input.focus.focus(node);
+  ui.dirty.frame();
+  typeText(ui, "hello");
+  input.key(KEY_ENTER, 0, 0, ACTION_PRESS);
+  console.log(`left: "${chat.field.value.get().toStr()}"`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run send.ts
+sent: hello
+left: ""
+```
+
+### Copy, paste and passwords
+
+The field uses the clipboard of the system. `gfxSetClipboard` from
+[`nish/gfx/text`](../../reference/gfx/text.md) puts a text of your own there, for a "Copy"
+button.
+
+- **A paste is at most 65,536 bytes.** A longer one is left out whole, and so is a longer copy
+  or cut: the field then keeps its text.
+- **What comes in is cleaned**, whether it is typed or pasted. Control characters other than
+  the tab are dropped. A line feed stays in a `multiline` field and is a space in the others.
+- **A browser may refuse.** It gives a page the clipboard only while the person presses a
+  key or a button, and can say no even then. The field goes on as if nothing was pressed.
+
+`password()` hides the text from someone who looks at the screen, and keeps copy and cut
+from putting it on the clipboard. It does no more than that: the `Text` holds the password
+as it is, and so does what can be undone. In a browser the page asks that nothing be
+corrected or filled in, but the browser decides.
+
+### Japanese, Chinese and accents
+
+An input method builds a character from several keys. The field shows what is being built
+with a line under it, and the window that lists the choices opens next to the cursor.
+
+- **In a window, your `Text` has the characters once they are chosen.** In a browser it can have
+  them earlier. One `undo` takes back what was chosen, with the selection it replaced.
+- **While something is being built, the keys belong to the input method.** Enter chooses, and
+  neither Enter nor Escape reaches your `onKey`.
+- **When the field loses the focus, what was built stays** in the text.
+
+The font has to have the characters: see [what it cannot write](#what-it-cannot-write).
+
+### A field in a list
+
+A row of a [`virtualList`](ui.md#scrolling-and-long-lists) is given one item after another, so
+its field needs a new `Text` each time. Make the field with an empty `Text`, since a row
+has no item yet when it is built, and call `show` in an effect that reads `row.index`:
+
+<!-- nish:ok -->
+```ts notes.ts
+import { Rt, signal, Store, Text } from "nish/signals";
+import { Input } from "nish/ui/events";
+import { makeUi, UiNode } from "nish/ui/node";
+import { TextInput, textInput, typeText } from "nish/ui/text-input";
+import { Row, virtualList } from "nish/ui/virtual-list";
+
+const COUNT: i32 = 1000;
+const NOTES = new Array<Text | null>(COUNT);
+
+class Line {
+  row: Row;
+  field: TextInput;
+
+  constructor(row: Row) {
+    this.row = row;
+    this.field = textInput(row.ui, new Text(row.ui.rt, ""));
+  }
+}
+
+const LINES = new Array<Store<Line> | null>(1);
+
+const updateLines = (_rt: Rt, n: i32): boolean => LINES[0]?.update(n) ?? false;
+
+const showNote = (line: Line): void => {
+  const i = line.row.index.get();
+  if (i < 0 || i >= COUNT) {
+    return;
+  }
+  const note = NOTES[i];
+  if (note !== null) {
+    line.field.show(note);
+  }
+};
+
+const buildRow = (row: Row): UiNode => {
+  const line = new Line(row);
+  const lines = LINES[0];
+  if (lines !== null) {
+    lines.effect(line, showNote);
+  }
+  return row.ui.row().child(line.field.node.grow(1));
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  LINES[0] = new Store<Line>(rt, rt.addStore(updateLines));
+  const first = new Text(rt, "milk");
+  NOTES[0] = first;
+  for (let i: i32 = 1; i < COUNT; i++) {
+    NOTES[i] = new Text(rt, `note ${i}`);
+  }
+  const ui = makeUi(rt);
+  const list = virtualList(ui, signal(rt, COUNT), 20, buildRow);
+  list.view.width(200).height(100);
+  ui.dirty.frame();
+  const input = new Input(ui);
+  input.press(190, 10);
+  input.release(190, 10);
+  typeText(ui, " and eggs");
+  list.scrollToIndex(500);
+  ui.dirty.frame();
+  console.log(first.get().toStr());
+  console.log(`typed after the scroll: ${typeText(ui, "!")}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run notes.ts
+milk and eggs
+typed after the scroll: false
+```
+
+A row that is given another item loses the focus. What was typed is in the `Text` of the
+item it was typed for.
 
 ## Measure a text without a tree
 

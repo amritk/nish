@@ -3,6 +3,7 @@
  * edits a `Text` of yours in place, so what you read is what the field shows.
  *
  *     import { Rt, Text } from "nish/signals"
+ *     import { Input } from "nish/ui/events"
  *     import { makeUi } from "nish/ui/node"
  *     import { textInput, typeText } from "nish/ui/text-input"
  *
@@ -13,8 +14,9 @@
  *       const name = new Text(rt, "Ada")
  *       const field = textInput(ui, name)
  *       ui.column().child(field.node)
- *       ui.focus(field.node)
  *       ui.dirty.frame()
+ *       const input = new Input(ui)
+ *       input.focus.focus(field.node)
  *       typeText(ui, " Lovelace")
  *       console.log(name.get().toStr()) // Ada Lovelace
  *       field.undo()
@@ -945,6 +947,15 @@ export class TextInput {
       // The host still composes it, and would write it a second time.
       this.desk.isLost = true
     }
+    this.holdKeys()
+  }
+
+  /** Keeps every key from the program while an input method composes. @internal */
+  holdKeys(): void {
+    const { input } = this.node
+    if (input !== null) {
+      input.isComposing = this.isComposing || this.composing.length > 0
+    }
   }
 
   /** @internal */
@@ -954,6 +965,7 @@ export class TextInput {
       this.composedAt = 0
       this.again.set(gfxNextCount(this.again.peek()))
     }
+    this.holdKeys()
   }
 
   // ---- what it shows ----
@@ -1227,10 +1239,6 @@ export class TextInput {
 
   /** Does what a key says, or answers `false` for one it has no use for. @internal */
   strike(key: i32, code: i32, modifiers: i32): boolean {
-    if (this.composing.length > 0 || this.isComposing) {
-      // The key is for the input method, which has its own window open.
-      return true
-    }
     const isCtrl = (modifiers & MOD_CTRL) !== 0
     const isAlt = (modifiers & MOD_ALT) !== 0
     const isSuper = (modifiers & MOD_SUPER) !== 0
@@ -1817,6 +1825,7 @@ class Desk {
     } else if (wrote === GFX_WROTE_SELECTED) {
       this.move(field, from, to)
     }
+    field.holdKeys()
   }
 
   // The box changed: what was from `from` up to `to` in it is now what is in `raw`.

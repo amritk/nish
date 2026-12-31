@@ -1,6 +1,6 @@
 // What reaches a text field from outside the program: what an input method composes, what is
 // pasted, and what the text box of a page says. Each may be anything.
-import { Rt, Scope } from 'nish/signals'
+import { Rt, Scope, Signal, Store, signal } from 'nish/signals'
 import {
   ACTION_PRESS,
   KEY_BACKSPACE,
@@ -30,10 +30,11 @@ import {
   gfxPushComposed,
   gfxPushText,
 } from 'nish/gfx/text'
-import { makeUi } from 'nish/ui/node'
-import { TextInput } from 'nish/ui/text-input'
+import { Ui, makeUi } from 'nish/ui/node'
+import { TextInput, typeText } from 'nish/ui/text-input'
 import { World, bytesOf } from '../ui_text_input_edit/world'
 
+const ZERO: i32 = 0
 const ONE: i32 = 1
 /** 5001 bytes, less the 4800 selected and with the one typed over them. */
 const LEFT: i32 = 202
@@ -82,6 +83,64 @@ const composedOver = (w: World): void => {
   w.is('one undo takes both back', f, 'one ^two|')
   w.ctrl('y')
   w.is('and one redo makes both', f, 'one 日|')
+}
+
+class Keys {
+  readonly ui: Ui
+  readonly heard: Signal<i32>
+
+  constructor(ui: Ui, heard: Signal<i32>) {
+    this.ui = ui
+    this.heard = heard
+  }
+}
+
+const KEYS = new Array<Store<Keys> | null>(1)
+
+const updateKeys = (_rt: Rt, n: i32): boolean => {
+  const store = KEYS[0]
+  return store !== null && store.update(n)
+}
+
+const hearKey = (k: Keys): void => {
+  k.heard.set(k.heard.peek() + 1)
+  k.ui.event.pass()
+}
+
+// A program that sends a message on Enter must not send one that is half made.
+const heardByProgram = (w: World): void => {
+  const { ui } = w
+  const f = w.field('', 0, 200)
+  const heard = signal(ui.rt, ZERO)
+  const keys = new Store<Keys>(ui.rt, ui.rt.addStore(updateKeys))
+  KEYS[0] = keys
+  f.node.onKey(keys.handler(new Keys(ui, heard), hearKey))
+  w.focus(f)
+  w.compose('に', 3)
+  w.key(KEY_ENTER, 0)
+  w.key(KEY_ESCAPE, 0)
+  w.t.eqI32('a key of the input method does not reach the program', heard.peek(), 0)
+  w.type('日')
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('and the first one after it does', heard.peek(), 1)
+  w.composing(true)
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('nor does one while the box of a page composes', heard.peek(), 1)
+  w.composing(false)
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('until it is done', heard.peek(), 2)
+  w.compose('に', 3)
+  f.undo()
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('or until the program ends it', heard.peek(), 3)
+  w.compose('に', 3)
+  typeText(ui, '日')
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('or types over it', heard.peek(), 4)
+  w.composing(true)
+  f.undo()
+  w.key(KEY_ENTER, 0)
+  w.t.eqI32('in the box of a page too', heard.peek(), 5)
 }
 
 // Something that types a name, a Tab and a password sends it all at once, and a slow frame reads it so.
@@ -337,6 +396,7 @@ export const main = (): i32 => {
   composedOver(new World(t, makeUi(new Rt())))
   typedAtOnce(new World(t, makeUi(new Rt())))
   composedAway(new World(t, makeUi(new Rt())))
+  heardByProgram(new World(t, makeUi(new Rt())))
   pageComposing(new World(t, makeUi(new Rt())))
   pasting(new World(t, makeUi(new Rt())))
   capped(new World(t, makeUi(new Rt())))

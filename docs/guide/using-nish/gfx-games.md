@@ -22,7 +22,8 @@ draws its own pixels instead of sprites can still use the loop, through
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
 `nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
-`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
+`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream`, `nish/gfx/clock` and
+`nish/gfx/text`, whose `gfxSetClipboard` puts a text on the clipboard.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)

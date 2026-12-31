@@ -187,6 +187,8 @@ export class NodeInput {
   states: NodeStates | null = null
   /** Whether the pointer goes through the node and all that is in it. */
   isThrough: boolean = false
+  /** Whether an input method has text open in this node, and the keys with it. */
+  isComposing: boolean = false
   /** Whether `tabIndex` was called. Without it, a handler decides whether the node takes the focus. */
   hasTab: boolean = false
   tab: i32 = 0
@@ -536,6 +538,10 @@ const fireKey = (focused: UiNode): boolean => {
   if (input === null) {
     fire(focused, On.Key)
     return false
+  }
+  if (input.isComposing) {
+    // The key is for the input method, which has its own window open.
+    return true
   }
   const { event } = focused.ui
   const { key, text } = input
