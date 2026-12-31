@@ -1852,6 +1852,7 @@
     "simd_deny_panics_unguarded": 0,
     "simd_parallel_capture": 0.2,
     "sound_ambience": 10,
+    "sound_compose": 6,
     "sound_effects": 6.7,
     "sound_foley": 35.1,
     "sound_guns": 5,

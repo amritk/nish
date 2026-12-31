@@ -10740,6 +10740,75 @@ files, and the second row's two native ones, are byte for byte what the compiler
 at `e1981641b` builds, before the modules existed. The second row's wasm file is
 the same size there.
 
+## WP112 S9: what a bar of composed music costs
+
+`bench/sound-compose.ts` with any argument prints what
+[`nish/sound/compose`](guide/using-nish/game-sound.md#music-that-writes-itself)
+takes to write one bar for its five parts: the nanoseconds of one
+`Composer.write`, over 200,000 bars. A bar that starts a passage draws the chords
+and the tunes of the whole passage as well. The two rows for it make every bar
+such a bar by changing the mood each time, between action and victory. The other
+rows are in the action mood. Sixteen beats is the longest bar there is:
+
+```sh
+nish bench/sound-compose.ts --profile speed --allow-panics --link /tmp/sound-compose
+cp /tmp/sound-compose /tmp/sound-compose-copy
+taskset -c 2 /tmp/sound-compose time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, 21
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `29dd620aa`.
+
+| one bar written, ns | median | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| without tension | 264 | 255 to 598 | 263 | 257 to 297 | -0.3 % |
+| at half tension | 734 | 696 to 1,400 | 719 | 697 to 780 | -2.0 % |
+| at full tension | 1,054 | 1,036 to 1,968 | 1,061 | 1,030 to 1,243 | +0.6 % |
+| at full tension, starting a passage | 2,243 | 2,168 to 4,113 | 2,217 | 2,165 to 2,589 | -1.2 % |
+| of sixteen beats | 3,779 | 3,627 to 6,493 | 3,725 | 3,610 to 4,143 | -1.4 % |
+| of sixteen beats, starting a passage | 8,243 | 8,033 to 11,942 | 8,337 | 8,043 to 10,604 | +1.1 % |
+
+The machine is shared, and its slowest rounds take up to about twice the median,
+which is where the upper ends of the spreads come from. So a gap between two
+medians that is near the A-vs-A column says nothing. No two rows are that close.
+The last two rows are at full tension as well.
+
+The budget is a tenth of a millisecond a bar, which is 100,000 ns. The dearest
+row takes 8,337 ns at the slower of its two medians, and its slowest round of 42
+takes 11,942 ns, so even that round uses less than an eighth of the budget. A bar of four beats at 120 beats a minute
+lasts two seconds, and a game writes one bar in that time. Playing the notes is
+not in these figures. `Music` plays them, and
+[WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices) measures it for a
+written song.
+
+What the module adds to a linked program. These programs are not in the
+repository. Each has one function that makes a sound and returns the sum of its
+samples, which `main` prints; the wasm build exports the function and has no
+`main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one song: a bass, a `Song` of one track, one section and one pattern, then
+  `play`, `update` and one `mix`.
+- composed music: `fullBand()`, an `EndlessMusic` over a `Composer`, then
+  `play`, `update` and one `mix`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,336 | 18,776 | 1,325 |
+| one song | 135,592 | 122,888 | 77,490 |
+| composed music | 164,104 | 150,632 | 95,399 |
+
+These are file sizes, which are exact and have no band. The composer, its band
+of five instruments and its player add 28,512, 27,744 and 17,909 bytes to a
+program that plays a song already. The first two programs do not import the
+module. The sizes were measured later than the times: they are of this section's
+code with `main` at `38cc476c3` merged in, which has the rooms the mixer gained
+after `29dd620aa`. The programs are not the ones WP112 S8 measured, so their
+sizes are not equal to its rows.
+
 ## WP112 S7: what a place that is never silent costs
 
 `bench/sound-ambience.ts` with any argument prints what each bed of
