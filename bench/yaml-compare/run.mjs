@@ -337,23 +337,41 @@ const tables = (cases, impls, rounds, skipped) => {
   const per = (c, name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
   const ratio = (c, name) => median(per(c, name)) / median(per(c, "nish"))
   const js = impls.filter((impl) => impl.name === "node" || impl.name === "bun")
-  const showRatio = has("nish") && js.length > 0
   const copied = has("base") ? "base" : "nish"
+  const jsName = (impl) => (impl.name === "node" ? "Node" : "Bun")
+  const medianMs = (c, name) => `${ms(median(per(c, name)))} ms`
+  const timesNish = (c, name) => `${ratio(c, name).toFixed(2)}x`
+  const band = (c) => {
+    const gap = Math.abs(median(per(c, copied)) / median(per(c, `${copied}-copy`)) - 1)
+    return Number.isFinite(gap) ? pct(gap) : "-"
+  }
 
   // One row per case: the figures the tune stage reads at a glance.
-  lines.push(
-    "",
-    `| Fixture | Workload | Nish median |${has("base") ? " Base median | Base / Nish |" : ""} ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} median`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${impl.name === "node" ? "Node" : "Bun"} / Nish`).join(" | ")}` : ""} | Noise band |`,
-    `| --- | --- | ---: |${has("base") ? " ---: | ---: |" : ""} ${js.map(() => "---:").join(" | ")}${showRatio ? ` | ${js.map(() => "---:").join(" | ")}` : ""} | ---: |`
-  )
-  for (const c of cases) {
-    const band = has("nish")
-      ? Math.abs(median(per(c, copied)) / median(per(c, `${copied}-copy`)) - 1)
-      : Number.NaN
-    const mark = c.disagreement === undefined ? "" : " **(checksums disagree)**"
-    lines.push(
-      `| ${c.fixture}${mark} | ${c.workload} | ${has("nish") ? `${ms(median(per(c, "nish")))} ms` : "-"} |${has("base") ? ` ${ms(median(per(c, "base")))} ms | ${ratio(c, "base").toFixed(2)}x |` : ""} ${js.map((impl) => `${ms(median(per(c, impl.name)))} ms`).join(" | ")}${showRatio ? ` | ${js.map((impl) => `${ratio(c, impl.name).toFixed(2)}x`).join(" | ")}` : ""} | ${Number.isFinite(band) ? pct(band) : "-"} |`
+  const mark = (c) => (c.disagreement === undefined ? "" : " **(checksums disagree)**")
+  const columns = [
+    { head: "Fixture", rule: "---", cell: (c) => `${c.fixture}${mark(c)}` },
+    { head: "Workload", rule: "---", cell: (c) => c.workload },
+    { head: "Nish median", rule: "---:", cell: (c) => (has("nish") ? medianMs(c, "nish") : "-") },
+  ]
+  if (has("base")) {
+    columns.push(
+      { head: "Base median", rule: "---:", cell: (c) => medianMs(c, "base") },
+      { head: "Base / Nish", rule: "---:", cell: (c) => timesNish(c, "base") }
     )
+  }
+  for (const impl of js) {
+    columns.push({ head: `${jsName(impl)} median`, rule: "---:", cell: (c) => medianMs(c, impl.name) })
+  }
+  if (has("nish")) {
+    for (const impl of js) {
+      columns.push({ head: `${jsName(impl)} / Nish`, rule: "---:", cell: (c) => timesNish(c, impl.name) })
+    }
+  }
+  columns.push({ head: "Noise band", rule: "---:", cell: band })
+  const row = (cells) => `| ${cells.join(" | ")} |`
+  lines.push("", row(columns.map((x) => x.head)), row(columns.map((x) => x.rule)))
+  for (const c of cases) {
+    lines.push(row(columns.map((x) => x.cell(c))))
   }
 
   for (const c of cases) {
