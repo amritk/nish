@@ -28,6 +28,14 @@ import {
   resolveType,
 } from "./annotations"
 import { annotationSpelling } from "./arrays"
+import {
+  collectFormat,
+  collectVariadic,
+  formatArguments,
+  lastRest,
+  refuseFixedVariadic,
+  settleVariadic,
+} from "./variadic"
 import { functionTypeHereMessage, isContextualLiteral, isFunctionParameter } from "./generics"
 import { isScalarArgument } from "../analysis/escape"
 import { isThreadsSource } from "../features/parallel/parallel"
@@ -92,7 +100,14 @@ export const collectParams = (
     sig.paramNames.push("this")
     sig.paramTypes.push(owner)
   }
+  // WP99 S7: only the last parameter of a function C defines is C's `...`; the
+  // form sweep has refused every other rest.
+  const variadic = foreign ? lastRest(list) : -1
   for (const param of list.children) {
+    if (param.id === variadic) {
+      collectVariadic(ctx, sig, param)
+      continue
+    }
     const name = param.children[0].text
     // WP29: a function-typed parameter is resolved at each call rather than
     // here — it names a callee, not a type — so it takes its position and no
@@ -164,8 +179,11 @@ export const collectParams = (
       }
     }
     const lent: Node | null = foreign && !ctx.source.host ? byValueArguments(annotation, ctx) : null
+    const format: Node | null = foreign ? formatArguments(annotation, ctx) : null
     let type = T_ERROR
-    if (lent !== null) {
+    if (format !== null) {
+      type = collectFormat(ctx, sig, format, annotation)
+    } else if (lent !== null) {
       type = resolveByValue(lent, annotation, ctx)
     } else if (!untypedDefault && annotation.text !== COUNTED_BY) {
       type = resolveType(annotation, ctx)
@@ -231,6 +249,7 @@ export const collectParams = (
       nameLiftedFeature(ctx, param, before)
     }
   }
+  settleVariadic(ctx, sig, list)
   refuseMixedForms(ctx, sig, list)
 }
 
@@ -495,6 +514,13 @@ export const fitArguments = (
 ): boolean => {
   const written = sig.writtenArity() - skip
   const got = args.children.length
+  if (sig.variadic) {
+    if (got < written) {
+      ctx.error(call, `\`${shown}\` expects at least ${written} argument(s), got ${got}`)
+      return false
+    }
+    return true
+  }
   if (sig.restIndex >= 0) {
     const fixed = sig.restIndex - skip
     if (got < fixed) {
@@ -609,7 +635,7 @@ export const optionalParameterMessage = (ctx: CheckContext, param: Node): string
 /** A default or `...` where the parameter list is not a declaration's own (NL2233, NL2235). */
 export const parameterFormHereMessage = (rest: boolean): string =>
   rest
-    ? "Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`"
+    ? "Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a host's function; a `declare function` of a variadic C function ends in `...args: CVarArg[]`"
     : "Optional/default parameters are not supported here: only a function, a method with a body or a constructor gives a parameter a default, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`"
 
 /**
@@ -878,6 +904,7 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       "`declare function syscall` is refused: `syscall` is variadic in C and bypasses libc, so declare the libc function that wraps the system call instead"
     )
   }
+  refuseFixedVariadic(ctx, sig, decl, name)
   // The buffers of the run not yet closed by a count, the last one's name,
   // which the refusal of a run left open names, and the first one's element,
   // which every later buffer of the run must share: one count in elements

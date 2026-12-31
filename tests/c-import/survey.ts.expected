@@ -80,12 +80,12 @@ declare function survey_pt_make(x: i32, y: f64): ByValue<survey_pt>
 declare function survey_pt_len(p: ByValue<survey_pt>): f64
 declare function survey_num_get(n: survey_num): i32
 declare function survey_flags_get(f: survey_flags): i32
+export declare function survey_printf(fmt: string, ...args: CVarArg[]): i32
 export declare function survey_twice_inline(x: i32): i32
 export declare function survey_on_event(db: CPtr, cb: (arg0: CPtr | null, arg1: i32) => void, user: CPtr | null): i32
 
 /* Not bound:
  *   struct survey_db: stays a `CPtr`: `survey_open` takes a pointer to a pointer to it, which only a `CPtr` can stand for
- *   survey_printf: variadic
  *   survey_vprintf: parameter `ap` is a `va_list`
  *   SURVEY_OPEN: a function-like macro
  *   survey_current: returns a function pointer

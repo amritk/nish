@@ -1550,6 +1550,16 @@ export const main = (): i32 => {
   `declare function` (NL2960); a bare struct result is NL2742.
   Packed, aligned, bitfield and union layouts are `CPacked`, `CAligned<N>`, `CSized<N>`, `CBits<T, N>` and
   `CAt<T, Offset>` on a `declare class`; a tagged C union is a field of type `A | B`, whose read may panic (`ffi-tag`). Any other array, a Nish class and an interface are refused.
+- **A variadic C function ends in `...args: CVarArg[]`**, after at least one
+  named parameter: `declare function printf(format: string, ...args: CVarArg[]): i32`.
+  Declaring `printf`, `open` or another variadic function of the C library the
+  compiler lists without it is NL2986. An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`;
+  narrower integers and `boolean` widen; write `toF64(x)` for an `f32` (NL2992).
+- **A `printf` format is a string literal** (NL2997) checked against its
+  arguments (NL2994, NL2996): `%d` an `i32`, `%u` a `u32`, `%lld` an `i64`,
+  `%llu` a `u64`, `%f` an `f64`, `%s` a `string`, `%p` a `CPtr`. `%n` is
+  refused (NL2995). Type your own function's format `CFormat<"printf">`. A
+  `scanf` argument is a `CPtr` (NL2993).
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
   of one type (else NL2824), is followed by one `u64`, the count in elements

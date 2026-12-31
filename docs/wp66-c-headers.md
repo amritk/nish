@@ -320,7 +320,7 @@ the order of the header:
 
 ```ts
 /* Not bound:
- *   gzprintf: variadic
+ *   gzvprintf: a `va_list` parameter
  *   deflateInit: a function-like macro; bind deflateInit_ and pass ZLIB_VERSION
  */
 ```
@@ -533,8 +533,8 @@ mechanism. Whether to read `pkg-config` is part of D6.
 
 ### Not planned here
 
-Variadic functions (8 in `sqlite3.h`, 1 in `zlib.h`), function-like macros,
-unions and bitfields (built since, by WP99 S6), `long double`, C++ headers, a
+Variadic functions (8 in `sqlite3.h`, 1 in `zlib.h`; built since, by WP99 S7),
+function-like macros, unions and bitfields (built since, by WP99 S6), `long double`, C++ headers, a
 compile-time `import`,
 and a callback C may keep after the registering call returns (S6's rule 2).
 

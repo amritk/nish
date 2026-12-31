@@ -1,0 +1,1 @@
+Argument 3 of `asprintf` is `string`, and its conversion `%d` reads an `i32`

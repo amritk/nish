@@ -20856,6 +20856,69 @@ Tests: `tests/cases/ffi_array_field` (golden `.ll`, native round trip
 against a C `SHA_CTX` shape), `tests/ffi-struct.js` (offsets and size
 against clang, natively and under `--profile wasi`).
 
+### `CVarArg`: a variadic C function
+
+`...args: CVarArg[]` (WP99 S7) is C's `...`. The declaration ends in `...`, and
+every call names that function type, one with no variable argument included: it
+is what makes LLVM put the arguments where the target's variadic convention
+reads them (the stack on Apple arm64, both register files on Windows x64, a
+buffer on wasm32). A `u8` or a `boolean` is widened to an `i32` first, C's
+default argument promotion, and a format literal is checked while compiling.
+
+<!-- cookbook:begin decl-ffi-variadic -->
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32
+declare function fcntl(fd: i32, cmd: i32, ...args: CVarArg[]): i32
+
+export const report = (done: i32, share: f64): i32 => printf("%d files, %.1f\n", done, share)
+export const byte = (b: u8): i32 => printf("%02x", b)
+export const flags = (fd: i32): i32 => fcntl(fd, 3)
+```
+
+```llvm
+@.str.0 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"%d files, %.1f\0A\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"%02x\00" }, align 8
+
+declare i32 @printf(i8*, ...)
+declare i32 @fcntl(i32, i32, ...)
+
+define noundef i32 @report(i32 noundef %done, double noundef %share) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [16 x i8] }* @.str.0 to i8*), i64 8
+  %1 = call i32 (i8*, ...) @printf(i8* %0, i32 %done, double %share)
+  ret i32 %1
+}
+
+define noundef i32 @byte(i8 noundef %b) #0 {
+entry:
+  %0 = getelementptr inbounds i8, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i64 8
+  %1 = zext i8 %b to i32
+  %2 = call i32 (i8*, ...) @printf(i8* %0, i32 %1)
+  ret i32 %2
+}
+
+define noundef i32 @flags(i32 noundef %fd) #0 {
+entry:
+  %0 = tail call i32 (i32, i32, ...) @fcntl(i32 %fd, i32 3)
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-variadic -->
+
+Tests: `tests/cases/ffi_variadic` (golden `.ll`, native round trip against a C
+function that reads its `va_list`), `ffi_variadic_aarch64`, `_apple`,
+`_windows` and `_wasm` (the other conventions), and the `variadic` rows of
+`tests/run.js abi-conformance` (each call against clang's).
+
 ### `ByValue`: a C struct, passed and returned by value
 
 `ByValue<T>` (WP99 S5) copies the struct across the call, in the registers or

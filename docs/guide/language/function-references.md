@@ -105,7 +105,8 @@ A reference names a function declared at the top level of a module, with
 and naming one where a value is expected is an error:
 
 - a **generic** function (`NL2725`), an **`async`** function (`NL2727`), a
-  function declared in C (`NL2728`), a function with a **rest parameter**
+  function declared in C (`NL2728`, or `NL2999` where a C variadic function is
+  passed as a callback), a function with a **rest parameter**
   (`NL2729`), and a function that takes a function parameter (`NL2726`);
 - a function that takes a **`MutexGuard`** (`NL2739`): a guard goes only to
   a helper named at the call;

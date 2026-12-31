@@ -147,7 +147,7 @@ const word = (b: u8[], at: i32): i64 => {
 
 // `readBytesSync` sizes a file by seeking to its end, which a /proc file
 // has none of, so these read it as it streams.
-declare function open(path: string, flags: i32): i32
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
 declare function close(fd: i32): i32
 const O_RDONLY_CLOEXEC: i32 = 0x80000
