@@ -67,6 +67,8 @@ const FOR_EACH_ENTRY: string = "forEachEntry" [exported]
 const FOR_EACH_VALUE: string = "forEachValue" [exported]
 const FOR_EACH_ELEMENT: string = "forEachElement" [exported]
 const INDEXED_SUFFIX: string = "Indexed"
+const CASE_SPECIFIER: string = "nish/case" [exported]
+const STRING_LOCAL_PREFIX: string = "String.prototype."
 function stdModuleName(specifier: string): string -> @stdModuleName [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_new
@@ -231,6 +233,23 @@ function arrayMethodOfLocal(local: string): string -> @arrayMethodOfLocal [expor
   local +7:9 method: string (const)
   callee +13:32 isArrayMethod -> @isArrayMethod
 function isArrayModule(packageName: string, name: string): boolean -> @isArrayModule [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
+  stackSites=0 stackLocals=0
+  callee +0:35 stdModuleName -> @stdModuleName
+function isCaseMethod(name: string): boolean -> @isCaseMethod [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function stringMethodLocal(name: string): string -> @stringMethodLocal [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function stringMethodOfLocal(local: string): string -> @stringMethodOfLocal [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_new
+  stackSites=0 stackLocals=0
+function isCaseModule(packageName: string, name: string): boolean -> @isCaseModule [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
   stackSites=0 stackLocals=0

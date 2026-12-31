@@ -1821,6 +1821,18 @@
                     "type": "group",
                     "title": "Text",
                     "children": {
+                      "/case": {
+                        "type": "page",
+                        "title": "case",
+                        "filepath": "docs/reference/case.md",
+                        "head": {
+                          "title": "case · Nish",
+                          "meta": [{ "property": "og:title", "content": "case" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/case" }
+                          ]
+                        }
+                      },
                       "/collate": {
                         "type": "page",
                         "title": "collate",

@@ -7652,7 +7652,7 @@ interface ReadonlyArray<T> {
  * length or a code unit of text that is not ASCII differs there (NL8001
  * warns wherever such a number meets a fact not counted in bytes). An unknown
  * method is refused with the supported list: "Unknown method `codePointAt` on
- * string"; there is no `charAt`, `toUpperCase` or `toString`.
+ * string"; there is no `charAt`, `split` or `toString`.
  */
 interface String {
   /**
@@ -7748,6 +7748,27 @@ interface String {
    * @returns whether it is one.
    */
   endsWith(searchString: string, endPosition?: number): boolean;
+  /**
+   * The string with every character made upper case by Unicode 17.0.0's
+   * default mapping, so `"ß"` is `"SS"`. The answer is this string itself,
+   * and nothing is allocated, when nothing changes. No argument and no locale:
+   * `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under
+   * Node the mapping is that Node's Unicode version. Capability: none.
+   *
+   * @returns the upper-case string, which may differ in length.
+   */
+  toUpperCase(): string;
+  /**
+   * The string with every character made lower case by Unicode 17.0.0's
+   * default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`.
+   * The answer is this string itself, and nothing is allocated, when nothing
+   * changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes
+   * that are not UTF-8 are copied. Under Node the mapping is that Node's
+   * Unicode version. Capability: none.
+   *
+   * @returns the lower-case string, which may differ in length.
+   */
+  toLowerCase(): string;
 }
 
 /**

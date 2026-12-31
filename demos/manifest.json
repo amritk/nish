@@ -144,7 +144,7 @@
     "std/synth.ts": "ab54dc2da8ae24809c7f61cca540e1830406c07c1ce5624baabd602deee7e7e7",
     "std/term-pixels.ts": "9f5c19bdab798cbbc550a013049e16ecffe827172ef9cf7184f53b2de96b9942",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229",
-    "std/text.ts": "1cce615a2ae945c8736ddc375927c7258822e28f854e44fef7e80007af034d83",
+    "std/text.ts": "a33ce6b85f6d4ab3a6fc1dfe3b027bf8c61c4f3c27513bf9dec1aa46ddda36be",
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {

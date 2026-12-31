@@ -129,7 +129,7 @@ export const isStdModuleName = (name: string): boolean => {
  * against `package.json`.
  */
 export const stdModuleNames = (): string =>
-  "array, async, atoms/hex, base64, bytes, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mldsa, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/pki-roots-records, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, font/raster, font/ttf, fsm, gfx, gfx/actions, gfx/audio, gfx/bloom, gfx/clock, gfx/cull, gfx/ease, gfx/framebuffer, gfx/image, gfx/input, gfx/mat4, gfx/mesh, gfx/noise, gfx/pass, gfx/picture, gfx/quat, gfx/ray, gfx/scale, gfx/shapes, gfx/sprite, gfx/stream, gfx/texture, gfx/touch, gfx/wgsl, glob, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/device, host/fetch, host/game, host/ring, host/save, host/save-place, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-recover, json-schema, json-schema-file, json-schema-http, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-client, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/client-auth, net/tls/client12, net/tls/codec, net/tls/prf12, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/record12, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, png, property, random, raster, regex, region, release, secret, signals, sort, sound/ambience, sound/compose, sound/ears, sound/ears-measured, sound/effects, sound/foley, sound/guns, sound/instruments, sound/mixer, sound/music, sound/parts, sound/room, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/atlas, ui/controls, ui/dirty, ui/display-list, ui/editor/buffer, ui/editor/commands, ui/editor/complete, ui/editor/expand, ui/editor/moves, ui/editor/tokens, ui/events, ui/focus, ui/import-tokens, ui/layout, ui/node, ui/paint, ui/paint-cpu, ui/scroll, ui/text, ui/theme, ui/tokens, ui/virtual-list, yaml, yaml-json, yaml-lines, yaml-write"
+  "array, async, atoms/hex, base64, bytes, case, cli, cli-args, cli-flags, collate, collections, compress/checksum, compress/deflate, compress/gzip, compress/inflate-reader, compress/zlib, credential, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/mldsa, crypto/mlkem, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/pki-roots-host, crypto/pki-roots-records, crypto/public-suffix, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha3, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, date, failure, font/raster, font/ttf, fsm, gfx, gfx/actions, gfx/audio, gfx/bloom, gfx/clock, gfx/cull, gfx/ease, gfx/framebuffer, gfx/image, gfx/input, gfx/mat4, gfx/mesh, gfx/noise, gfx/pass, gfx/picture, gfx/quat, gfx/ray, gfx/scale, gfx/shapes, gfx/sprite, gfx/stream, gfx/texture, gfx/touch, gfx/wgsl, glob, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/datagram, host/device, host/fetch, host/game, host/ring, host/save, host/save-place, host/socket, host/text, input, json, json-constraints, json-equal, json-format, json-lines, json-number, json-pointer, json-recover, json-schema, json-schema-file, json-schema-http, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-host, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-client, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/multipart-random, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/sse, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/client-auth, net/tls/client12, net/tls/codec, net/tls/prf12, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/record12, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, png, property, random, raster, regex, region, release, secret, signals, sort, sound/ambience, sound/compose, sound/ears, sound/ears-measured, sound/effects, sound/foley, sound/guns, sound/instruments, sound/mixer, sound/music, sound/parts, sound/room, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzdata, temporal-tzdata-embedded, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, ui/app, ui/atlas, ui/controls, ui/dirty, ui/display-list, ui/editor/buffer, ui/editor/commands, ui/editor/complete, ui/editor/expand, ui/editor/moves, ui/editor/tokens, ui/events, ui/focus, ui/import-tokens, ui/layout, ui/node, ui/paint, ui/paint-cpu, ui/scroll, ui/text, ui/theme, ui/tokens, ui/virtual-list, yaml, yaml-json, yaml-lines, yaml-write"
 
 /**
  * `nish/collections`: the module the global `Map` and `Set` are declared in
@@ -584,6 +584,35 @@ export const arrayMethodOfLocal = (local: string): string => {
 /** Whether `name` in `packageName` is `std/array.ts`, which is copied into its user like `std/sort.ts`. */
 export const isArrayModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(ARRAY_SPECIFIER)
+
+/**
+ * `nish/case`: Unicode case mapping, which `s.toUpperCase()` and
+ * `s.toLowerCase()` compile to. A call of either is what loads it (the
+ * checker's `importCaseMethods`), and a program may import its functions by
+ * name too.
+ */
+export const CASE_SPECIFIER: string = "nish/case"
+
+/** The prefix of the local name a `nish/case` function is imported under for a method call. */
+const STRING_LOCAL_PREFIX: string = "String.prototype."
+
+/** Whether `name` is a string method `nish/case` answers. */
+export const isCaseMethod = (name: string): boolean => name === "toUpperCase" || name === "toLowerCase"
+
+/** The local name the function that answers string method `name` is imported under: dotted, so no declaration can take it. */
+export const stringMethodLocal = (name: string): string => `${STRING_LOCAL_PREFIX}${name}`
+
+/**
+ * The string method a call of the function imported under `local` was written
+ * as (`toUpperCase` for `String.prototype.toUpperCase`), or `""` when `local`
+ * is no such name.
+ */
+export const stringMethodOfLocal = (local: string): string =>
+  local.startsWith(STRING_LOCAL_PREFIX) ? local.substring(STRING_LOCAL_PREFIX.length) : ""
+
+/** Whether `name` in `packageName` is `std/case.ts`. */
+export const isCaseModule = (packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(CASE_SPECIFIER)
 
 /** Whether a module is `std/secret.ts`: the package is part of the test, as for `isCollectionsModule`. */
 export const isSecretModule = (packageName: string, name: string): boolean =>

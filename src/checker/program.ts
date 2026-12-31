@@ -2170,6 +2170,13 @@ export class ImportBinding {
   template: TemplateInfo | null
   /** The same, one level up: an exported generic class or interface (WP18 G7). */
   structTemplate: StructTemplateInfo | null
+  /**
+   * Whether a call of a string method became a call of this import
+   * (`checkCaseMethod`). Read only for an import `importCaseMethods` made,
+   * before any receiver has a type: one no call took is dropped after checking
+   * (`Compilation.dropUnusedCase`).
+   */
+  called: boolean
 
   constructor(specifier: string, importedName: string, localName: string, node: Node, decl: Node) {
     this.specifier = specifier
@@ -2184,6 +2191,7 @@ export class ImportBinding {
     this.builtin = null
     this.template = null
     this.structTemplate = null
+    this.called = false
   }
 }
 
