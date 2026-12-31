@@ -567,7 +567,7 @@ that is not bound (`inline` but not `static`, declared with an `asm` label, outs
 an empty `functions` or `macros`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
 `"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
 function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
-class or marked `_Nonnull` in the header, a `"return"` that asks for what the
+class, as a `CFormat` or marked `_Nonnull` in the header, a `"return"` that asks for what the
 result already is, an `"owned"` free function that is not bound, or a key
 written twice in one object. Each function's override is checked once
 `allow` is read, wherever the keys sit in the file, against the declaration

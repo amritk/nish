@@ -22,6 +22,8 @@ int va_maybe(const char *_Nullable format, ...) PRINTF_LIKE(1, 2);
 int va_again(const char *format, ...) PRINTF_LIKE(1, 2);
 int va_again(const char *format, ...) PRINTF_LIKE(1, 2);
 int va_both(const char *in, const char *out, ...) __attribute__((format(scanf, 1, 3))) PRINTF_LIKE(2, 3);
+int va_both_free(void *p, const char *format, ...) __attribute__((format(scanf, 2, 3))) PRINTF_LIKE(2, 3);
+void *va_alloc(int n);
 
 /* clang 18 lists no format for the spelling only GCC gives, so nothing marks this one. */
 int va_gnu(const char *format, ...) __attribute__((format(gnu_printf, 1, 2)));

@@ -1330,6 +1330,18 @@ const variadicWhy = (f: CFunc): string => {
     : "a C library function has its name and other parameters before a `...`"
 }
 
+/**
+ * The type of `f`'s parameter `at`, which is `type` unless it is the format
+ * string. `CFormat` is a `string`, so a format C lets be NULL loses that and
+ * keeps its check.
+ */
+const formatType = (f: CFunc, at: i32, type: string): string => {
+  if (at !== f.formatParam || (type !== "string" && type !== "string | null")) {
+    return type
+  }
+  return f.formatKind === FORMAT_SCANF ? `CFormat<"scanf">` : `CFormat<"printf">`
+}
+
 /** The name a variadic's rest parameter takes: `args`, or `args1`, ... when a parameter has it. */
 const restName = (taken: string[]): string => {
   let k = 0
@@ -2385,9 +2397,11 @@ export class Importer {
   /**
    * Gives each variadic function its format string's parameter. The text dump
    * costs a second run of clang, so it is made only for a module that binds one.
+   * It comes after `allow` and before the other overrides, which are held to
+   * what the module binds.
    */
   readFormats(): void {
-    if (!this.needsFormats()) {
+    if (this.failure.length > 0 || !this.needsFormats()) {
       return
     }
     const dump = this.textDump()
@@ -4951,6 +4965,7 @@ export class Importer {
         )
       }
     }
+    this.readFormats()
     this.decideWrappers()
     this.decideNames()
     for (let i = 0; i < this.funcs.length && this.failure.length === 0; i++) {
@@ -5601,8 +5616,8 @@ export class Importer {
     if (nullable) {
       // Only a type that `nullable` widens to `| null` takes it: one already
       // nullable, an out class or a refused type would ignore it.
-      const before = this.paramType(t, false, false)
-      const after = this.paramType(t, true, false)
+      const before = formatType(f, at, this.paramType(t, false, false))
+      const after = formatType(f, at, this.paramType(t, true, false))
       this.pendingOut = []
       if (before.startsWith("!") || before === after) {
         this.fail(
@@ -5818,10 +5833,7 @@ export class Importer {
       if (type.startsWith("!")) {
         return `!parameter \`${name}\` is ${type.slice(1)}`
       }
-      // `CFormat` is a `string`, so a format C lets be NULL loses that and keeps its check.
-      if (i === f.formatParam && (type === "string" || type === "string | null")) {
-        type = f.formatKind === FORMAT_SCANF ? `CFormat<"scanf">` : `CFormat<"printf">`
-      }
+      type = formatType(f, i, type)
       if (i > 0) {
         params.add(", ")
       }
@@ -7093,11 +7105,9 @@ export const cImport = (argv: string[]): i32 => {
     } else if (args.overrides.length > 0) {
       importer.readOverrides(args.overrides, basename(args.header))
     } else {
+      importer.readFormats()
       importer.decideWrappers()
     }
-  }
-  if (importer.failure.length === 0 && !args.cxx) {
-    importer.readFormats()
   }
   spawnSync(["rm", "-rf", "--", scratch])
   if (importer.failure.length > 0) {

@@ -1,0 +1,14 @@
+[
+  {
+    "overrides": { "functions": { "va_log": { "format": { "nullable": true } } } },
+    "message": "`va_log` parameter `format` is bound as `CFormat<\"printf\">` already, so \"nullable\" changes nothing"
+  },
+  {
+    "overrides": { "functions": { "va_both": { "in": { "nullable": true } } } },
+    "message": "`va_both` is not bound (has two format strings, and a call is checked against one), so an override cannot change it"
+  },
+  {
+    "overrides": { "functions": { "va_alloc": { "return": { "owned": "va_both_free" } } } },
+    "message": "`va_alloc` is freed by `va_both_free`, which is not bound (has two format strings, and a call is checked against one)"
+  }
+]

@@ -156,29 +156,49 @@ export const variadicFixed = (name: string): i32 => {
     name === "obstack_printf" ||
     name === "open" ||
     name === "open64" ||
+    name === "printf_l" ||
+    name === "scanf_l" ||
     name === "sem_open" ||
     name === "sprintf" ||
     name === "sscanf" ||
     name === "swscanf" ||
     name === "syslog" ||
-    name === "warnc"
+    name === "warnc" ||
+    name === "wprintf_l" ||
+    name === "wscanf_l"
   ) {
     return 2
   }
   if (
+    name === "asprintf_l" ||
+    name === "dprintf_l" ||
     name === "errc" ||
     name === "error" ||
+    name === "fprintf_l" ||
+    name === "fscanf_l" ||
+    name === "fwprintf_l" ||
+    name === "fwscanf_l" ||
     name === "makecontext" ||
     name === "openat" ||
     name === "openat64" ||
     name === "semctl" ||
     name === "snprintf" ||
+    name === "sprintf_l" ||
+    name === "sscanf_l" ||
     name === "strfmon" ||
-    name === "swprintf"
+    name === "swprintf" ||
+    name === "swscanf_l"
   ) {
     return 3
   }
-  if (name === "argp_failure" || name === "clone" || name === "mremap" || name === "strfmon_l") {
+  if (
+    name === "argp_failure" ||
+    name === "clone" ||
+    name === "mremap" ||
+    name === "snprintf_l" ||
+    name === "strfmon_l" ||
+    name === "swprintf_l"
+  ) {
     return 4
   }
   return name === "error_at_line" ? 5 : -1
@@ -194,29 +214,41 @@ export const variadicFixed = (name: string): i32 => {
 export const variadicFormat = (name: string): i32 => {
   if (
     name === "fscanf" ||
+    name === "fscanf_l" ||
     name === "fwscanf" ||
+    name === "fwscanf_l" ||
     name === "scanf" ||
+    name === "scanf_l" ||
     name === "sscanf" ||
+    name === "sscanf_l" ||
     name === "swscanf" ||
-    name === "wscanf"
+    name === "swscanf_l" ||
+    name === "wscanf" ||
+    name === "wscanf_l"
   ) {
     return FORMAT_SCANF
   }
   return name === "argp_error" ||
     name === "argp_failure" ||
     name === "asprintf" ||
+    name === "asprintf_l" ||
     name === "dprintf" ||
+    name === "dprintf_l" ||
     name === "err" ||
     name === "errc" ||
     name === "error" ||
     name === "error_at_line" ||
     name === "errx" ||
     name === "fprintf" ||
+    name === "fprintf_l" ||
     name === "obstack_printf" ||
     name === "printf" ||
+    name === "printf_l" ||
     name === "setproctitle" ||
     name === "snprintf" ||
+    name === "snprintf_l" ||
     name === "sprintf" ||
+    name === "sprintf_l" ||
     name === "syslog" ||
     name === "warn" ||
     name === "warnc" ||
