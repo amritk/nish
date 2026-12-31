@@ -4262,14 +4262,15 @@ const checkSiblingScopes = (
       i = i + 1
     }
     if (earlier !== null) {
-      out.push(new ScopeFinding(later.node, siblingShareMessage(program, earlier, later)))
+      out.push(new ScopeFinding(later.node, siblingShareMessage(program, table, earlier, later)))
     }
     j = j + 1
   }
 }
 
 /**
- * A lock or an atomic a task reaches, for `checkSiblingScopes`: `local` when
+ * A lock or an atomic a task reaches, for `checkSiblingScopes` and, by type
+ * alone, `regionAtomicMessageFor`: `local` when
  * it is that `const`'s own object, `null` when it is any object of `type`,
  * and `path` how the task reaches it.
  */
@@ -4396,7 +4397,7 @@ const siblingReaches = (
   heldReaches(program, table, type, root, locks, atomics, new StringSet(), out)
 }
 
-/** Every `Mutex` and atomic a value of `type` reaches, by type: `heldPath`'s walk, collecting. */
+/** Every `Mutex` and atomic a value of `type` reaches, by type: `mutexPath`'s walk, collecting. */
 const heldReaches = (
   program: CheckedProgram,
   table: TypeTable,
@@ -4460,7 +4461,12 @@ const siblingsShare = (earlier: SiblingSpawn, later: SiblingSpawn): boolean => {
 }
 
 /** The refusal of `later`, a `spawn` on a scope sibling to `earlier`'s, when their tasks share something, or "". */
-const siblingShareMessage = (program: CheckedProgram, earlier: SiblingSpawn, later: SiblingSpawn): string => {
+const siblingShareMessage = (
+  program: CheckedProgram,
+  table: TypeTable,
+  earlier: SiblingSpawn,
+  later: SiblingSpawn
+): string => {
   const destination = later.destination
   const shared = earlier.destination
   if (destination !== null && shared !== null && destination === shared) {
@@ -4469,7 +4475,7 @@ const siblingShareMessage = (program: CheckedProgram, earlier: SiblingSpawn, lat
   for (const reach of later.reaches) {
     for (const other of earlier.reaches) {
       if (reach.meets(other)) {
-        const what = reach.atomic ? "an atomic" : "a `Mutex`"
+        const what = reach.atomic ? atomicNoun(program, table, reach.type) : "a `Mutex`"
         return siblingMessage(program, later, earlier, `${what} through \`${reach.path}\``)
       }
     }
@@ -4689,6 +4695,10 @@ export const isAtomicArrayType = (program: CheckedProgram, table: TypeTable, typ
   return isAtomicClass(info) && info !== null && info.field("values") !== null
 }
 
+/** How a refusal names an atomic of `type`: an array by its class, a scalar as "an atomic". */
+const atomicNoun = (program: CheckedProgram, table: TypeTable, type: i32): string =>
+  isAtomicArrayType(program, table, type) ? `an \`${table.typeName(type)}\`` : "an atomic"
+
 /** Whether `info` is a class `nish/threads` declares, an atomic included. */
 export const isThreadsStruct = (info: StructInfo): boolean => isAtomicClass(info) || isThreadsLayout(info)
 
@@ -4753,8 +4763,8 @@ const mutexMemberMessage = (name: string): string =>
   `\`${name}\` is not a member a program may name: the data a \`Mutex\` owns is reachable only through ` +
   "the guard its `lock()` answers, `using g = m.lock()`, so every path to it takes the lock"
 
-const atomicMemberMessage = (name: string): string =>
-  `\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
+const atomicMemberMessage = (program: CheckedProgram, table: TypeTable, type: i32, name: string): string =>
+  `${isAtomicArrayType(program, table, type) ? `\`${table.typeName(type)}\`'s ` : ""}\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
   "methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race " +
   "with the update a task makes at the same moment"
 
@@ -4941,8 +4951,14 @@ const regionLockMessage = (state: RegionState, what: string, path: string, call:
   "so the parent locks what they share only before the statement that holds the first `spawn` or after the join; " +
   regionMoveRemedy(state, call)
 
-const regionAtomicMessage = (state: RegionState, what: string, path: string, call: string): string =>
-  `${what} reaches an atomic a task of \`${state.name}\` can reach through \`${path}\`, before the scope ` +
+const regionAtomicMessage = (
+  state: RegionState,
+  what: string,
+  atomic: string,
+  path: string,
+  call: string
+): string =>
+  `${what} reaches ${atomic} a task of \`${state.name}\` can reach through \`${path}\`, before the scope ` +
   "joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, " +
   "so the parent touches what they share only before the statement that holds the first `spawn` or after the join; " +
   regionMoveRemedy(state, call)
@@ -5175,47 +5191,30 @@ const mutexPath = (
   want: i32,
   root: string,
   seen: StringSet
-): string => heldPath(table, program, type, want, false, root, seen)
-
-/**
- * `mutexPath`, or with `atomics` the same walk to an `AtomicI32` or an
- * `AtomicI64` — `want`, or any when `want` is -1.
- */
-const heldPath = (
-  table: TypeTable,
-  program: CheckedProgram,
-  type: i32,
-  want: i32,
-  atomics: boolean,
-  root: string,
-  seen: StringSet
 ): string => {
   const kind = table.kindOf(type)
   if (kind === K_NULLABLE) {
-    return heldPath(table, program, table.refOf(type), want, atomics, root, seen)
+    return mutexPath(table, program, table.refOf(type), want, root, seen)
   }
   if (kind === K_ARRAY) {
-    return heldPath(table, program, table.refOf(type), want, atomics, `${root}[i]`, seen)
+    return mutexPath(table, program, table.refOf(type), want, `${root}[i]`, seen)
   }
   if (kind === K_RESULT) {
-    const ok = heldPath(table, program, table.okOf(type), want, atomics, `${root}.value`, seen)
-    return ok.length > 0
-      ? ok
-      : heldPath(table, program, table.errOf(type), want, atomics, `${root}.error`, seen)
+    const ok = mutexPath(table, program, table.okOf(type), want, `${root}.value`, seen)
+    return ok.length > 0 ? ok : mutexPath(table, program, table.errOf(type), want, `${root}.error`, seen)
   }
   const info = classLayoutOf(program, table, type)
   if (info === null) {
     return ""
   }
-  const held = atomics ? isAtomicClass(info) : isThreadsClass(info, MUTEX)
-  if (held && (want < 0 || type === want)) {
+  if (isThreadsClass(info, MUTEX) && (want < 0 || type === want)) {
     return root
   }
   if (!seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {
-    const path = heldPath(table, program, field.type, want, atomics, `${root}.${field.name}`, seen)
+    const path = mutexPath(table, program, field.type, want, `${root}.${field.name}`, seen)
     if (path.length > 0) {
       return path
     }
@@ -5369,7 +5368,12 @@ const walkMutexes = (
       !called &&
       !isAtomicReadonlyField(program, table, program.nodeTypes[node.children[0].id], node.text)
     ) {
-      out.push(new ScopeFinding(node, atomicMemberMessage(node.text)))
+      out.push(
+        new ScopeFinding(
+          node,
+          atomicMemberMessage(program, table, program.nodeTypes[node.children[0].id], node.text)
+        )
+      )
       return
     }
   } else if (isLockCall(program, node)) {
@@ -5725,18 +5729,23 @@ const regionAtomicMessageFor = (
   }
   let k = 0
   while (k < state.taskArgs.length && k < state.taskArgRoots.length) {
-    const path = heldPath(
-      table,
+    const reaches: SiblingReach[] = []
+    heldReaches(
       program,
+      table,
       state.taskArgs[k],
-      want,
-      true,
       state.taskArgRoots[k],
-      new StringSet()
+      false,
+      true,
+      new StringSet(),
+      reaches
     )
     k = k + 1
-    if (path.length > 0) {
-      return regionAtomicMessage(state, what, path, oneLine(program, node))
+    for (const reach of reaches) {
+      if (want < 0 || reach.type === want) {
+        const atomic = atomicNoun(program, table, reach.type)
+        return regionAtomicMessage(state, what, atomic, reach.path, oneLine(program, node))
+      }
     }
   }
   return ""

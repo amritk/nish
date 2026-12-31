@@ -1,1 +1,1 @@
-This `store()` reaches an atomic a task of `s` can reach through `arg`, before the scope joins
+This `store()` reaches an `AtomicI32Array` a task of `s` can reach through `arg`, before the scope joins
