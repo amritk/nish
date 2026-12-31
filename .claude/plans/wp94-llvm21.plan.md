@@ -51,7 +51,7 @@ stages:
     issue: 2468
     todos:
       - id: s3-workflows
-        content: Move every runs-on (ubuntu-latest, ubuntu-24.04, ubuntu-24.04-arm, and the runners in .github/seed-targets.json) to the runner labels the S3 decision picks, every LLVM install in .github/workflows/*.yml, .github/actions/*, .claude/hooks/session-start.sh, the five Dockerfiles (to ubuntu 26.04) and bench/http1-e2e/run.sh to LLVM 21, with a tests/run.js check that every tracked install spelling names one major — see WP94 S3
+        content: Move every runs-on (ubuntu-latest, ubuntu-24.04, ubuntu-24.04-arm, and the runners in .github/seed-targets.json) to ubuntu-26.04 and ubuntu-26.04-arm (playground.yml excepted), every LLVM install in .github/workflows/*.yml, .github/actions/*, .claude/hooks/session-start.sh, the five Dockerfiles (to ubuntu 26.04) and bench/http1-e2e/run.sh to LLVM 21, with a tests/run.js check that every tracked install spelling names one major — see WP94 S3
         status: pending
       - id: s3-rebuild
         content: Make rebuild.yml's three install sites (Ubuntu, macOS and the ddc job) install the LLVM major the rebuilt release's SBOM records, read by a script with a check that fails when it returns a fixed major — see WP94 S3
@@ -108,6 +108,36 @@ Nothing in the repo reads a clang version number. [`src/compile.ts`](../../src/c
 
 The golden `tests/cases/*.ll` files are nish's own output, not LLVM's, so the toolchain move alone does not change them. The emitter still writes spellings that LLVM 19 to 21 auto-upgrade when they parse: `nocapture` ([`src/analysis/attributes.ts`](../../src/analysis/attributes.ts)), function-level `readnone`/`readonly`, `llvm.dbg.declare`/`llvm.dbg.value` ([`src/codegen/debug.ts`](../../src/codegen/debug.ts)), and one typed-pointer `metadata T*` (the `llvm.dbg.declare` call in `src/codegen/debug.ts`). LLVM 18 cannot read the new spellings, so this package keeps the old ones (see Out of scope).
 
+## Refined against `main` at 118895ce (2026-12-31)
+
+What moved since the plan was written, and what each stage does about it:
+
+- `tests/run.js` is now a thin runner. Its checks live in `tests/suite/*.js`, so every "`tests/run.js` check" below is a check in the suite file for its area.
+- The hard-coded `-18` tool fallbacks are now in `scripts/check-hardening.mjs` (50, 110, 130, 146), `tests/gfx.js` (434) and `tests/suite/{bench,cli,link,net,runtime,simd,sqlite}.js`. `git grep -nE 'llvm-[a-z]+-18'` is the list to work from.
+- `src/codegen/target.ts` and `src/capabilities/c-symbols.ts` gained Android triples (#4528) and C calls gained variadics (#4573). The probe reads the target table from the source instead of a fixed count, so it covers them.
+- About 160 tracked files name LLVM 18 or a 24.04 image, more than S3 names. The one-major check decides which move and which are history.
+- `tests/suite/ci.js` requires `playground.yml` to run on `ubuntu-24.04`, because `playground/cloudflare.sh` unpacks packages for the Ubuntu release of Cloudflare's own build image. Those two files are a named exception of the one-major check.
+- The weekly `ct-timing.yml` run is red on `main`: on 2026-12-28 (run 52226073530) x64 reported `ladderLoopScratch` in `ct_asm_x25519` above the threshold on two seeds (13.30, then 10.47), on an AMD family 26 CPU, under LLVM 18. arm64 was green. The cause is not known. S4 cannot claim a green lane until it is explained.
+- `scripts/build.sh`, `tests/runtime-budgets.js`, `src/capabilities/c-symbols.ts` and other S2 files are owned by live runs #4325 (PR #4538) and #4337 (S13). S2 waits for both to merge. #3621's cross-LTO stage waits for this package.
+
+## Decisions
+
+- LLVM 21 comes from the Ubuntu 26.04 runner images (owner, 2026-11-28). No apt.llvm.org fallback.
+- LLVM 18 is best-effort after the switch; no job runs on it (owner, 2026-11-28).
+- Every Linux job in `ci.yml` and the runners in `.github/seed-targets.json` are pinned to `ubuntu-26.04` / `ubuntu-26.04-arm`, and the one-major check fails on `ubuntu-latest` (owner, 2026-12-21, on #2468).
+- S1's note needs a run of a workflow that cannot be dispatched before it is on `main`. The branch carries a temporary `push:` trigger scoped to itself, the note is written from that run, and the trigger is gone from the final diff. The dispatch on a `main` commit happens after the merge, as acceptance.
+- Nothing is approved in advance. S1 and S3 change `.github/workflows/`, so each merge waits for the owner.
+
+## Acceptance criteria
+
+1. `llvm-next.yml`, dispatched on a `main` commit, finishes all nine shards and uploads each shard's summary and log.
+2. `docs/wp94-llvm21.md` lists every failing check of the trial run by section, each marked *pinned* or *code*, and the probe's report, with the commit and image versions.
+3. After S2, a trial run fails only in checks the note marks *pinned*, while CI on LLVM 18 is green.
+4. After S3, every CI job runs LLVM 21, all shards are green, and the one-major check passes and fails on each of its three mutants.
+5. `rebuild.yml` passes against the latest release with the major its SBOM records.
+6. No security record, guide page or refusal message states a clang 18 figure as current.
+7. `ct-timing.yml` has run on LLVM 21 on both arches, and every function it reports is explained in the record.
+
 ## Approach
 
 - **Measure first, on a lane that blocks nothing.** S1's lane follows [`ct-timing.yml`](../../.github/workflows/ct-timing.yml): `workflow_dispatch` plus a weekly schedule, no `pull_request` trigger, not in `ci-gate`. No workflow in the repo uses `continue-on-error`, and this lane does not start that.
@@ -116,6 +146,10 @@ The golden `tests/cases/*.ll` files are nish's own output, not LLVM's, so the to
 - **Records last.** S4 re-measures only what states a clang 18 figure as current. Tables that already name their commit, like those in `docs/BENCHMARKS.md`, stay as they are.
 
 ## WP94 S1 — an LLVM 21 trial lane and a probe of what changes
+
+**Owns:** `.github/workflows/llvm-next.yml`, `scripts/llvm-probe.mjs`, `docs/wp94-llvm21.md`, `docs/security/supply-chain.md`, `docs/wp10-ci.md`, `docs/README.md`, `docs/MASTER_PLAN.md`, `tests/suite/ci.js`, `tests/section-reads.json`
+**Model:** opus
+**Depends on:** nothing
 
 **The lane.** `.github/workflows/llvm-next.yml` takes a `llvm` input (default `21`). It installs the distro's LLVM (see Decided), links `clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld lldb` by plain names as ci.yml's "Link the LLVM 18 tools" step does, and runs `node tests/run.js --shard i/9` for i in 1..9. Each shard's summary goes to `GITHUB_STEP_SUMMARY` and its log is uploaded. The workflow must pass the checks `node tests/run.js ci.yml` applies to every workflow: actions pinned by SHA, the one Node pin, `npm ci --ignore-scripts`, and least permissions. [`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) needs no change: `.github/**` is in its `FULL` list, so a change to the new file already runs every lane. The new file gets no exemption from that list.
 
@@ -135,6 +169,12 @@ CI gets LLVM 21 from **Ubuntu 26.04 runner images** (owner, 2026-11-28). 21 is t
 
 ## WP94 S2 — the code is correct under LLVM 18 and LLVM 21
 
+**Owns:** `src/codegen/target.ts`, `src/capabilities/c-symbols.ts`, `scripts/build.sh`, `scripts/llvm-tools.mjs`, `scripts/check-hardening.mjs`, `scripts/llvm-probe.mjs`, `tests/gfx.js`, `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/suite/**`, `tests/section-reads.json`, `docs/wp94-llvm21.md`, `docs/wp7-runtime.md`, `docs/security/ct-verification.md`
+The files of each *code* row in S1's note (a `ct_*` function, a wipe, a runtime unit) are added here before the stage starts.
+**Generated:** `tests/self/goldens/checked/**`, `docs/site/break/**`, `demos/**`
+**Model:** opus
+**Depends on:** S1 merged; PR #4538 and #4337's S13 merged
+
 Each fix here comes from a *code* row of the S1 note and must pass under both versions.
 
 - **Layouts.** If the probe finds a target whose layout or module flags differ, `src/codegen/target.ts` picks by the clang major parsed from the `cc --version` text that [`src/compile.ts`](../../src/compile.ts) already captures. An unrecognised major gets the newest table. If no layout differs, this todo is closed as not needed.
@@ -145,8 +185,14 @@ Each fix here comes from a *code* row of the S1 note and must pass under both ve
 
 ## WP94 S3 — CI, images and the install story move to LLVM 21
 
-- **Install sites.** These move to 21: every apt and brew step in ci.yml (the `test`, `examples`, `bootstrap`, `nish-cmp`, `nish-cmp-elision`, `runner`, `simd-arm64`, `fuzz-smoke`, `postgres-live`, `gfx`, `gfx-macos`, `runtime-net` and `sha256-macos` jobs), the other seven workflows, `brew-install`'s `llvm@21`, the session hook, the five Dockerfiles (`bench/web-frameworks/nish/nish.dockerfile` also sets `CC=clang-18` and an `llvm-18` `PATH`), and `bench/http1-e2e/run.sh`'s `CC` default. The step names change from "Link the LLVM 18 tools" to drop the number, ci.yml's stale "The runner image ships clang-18" comment goes, and the `examples` job's size heading (`grep -n 'size' .github/workflows/ci.yml` in that job) prints the installed version. Every `runs-on` moves to the labels the decision below picks, the runners in `.github/seed-targets.json` included.
-- **The one-major check.** A new `tests/run.js` check scans every tracked file for a versioned LLVM install spelling (`clang-NN`, `lld-NN`, `llvm-NN`, `llvm@NN`, `libclang-rt-NN`, `lldb-NN`, `LLVM NN`) and fails on any major other than 21, and on any `ubuntu-24.04` runner label or `ubuntu:24.04` base. It covers workflows, actions, Dockerfiles, the session hook, scripts, `src/` install hints, `docs/INSTALL.md`, the guide and `.claude/`, so the user-facing text below cannot keep an 18. Its allowlist is only history and the deliberate exceptions: `changelog/`, `CHANGELOG.md`, `docs/wp*.md`, `docs/BENCHMARKS.md`, `docs/security/` (S4 marks those figures historical), `.claude/plans/`, the S2 tool helper (which names `-18` on purpose), rebuild.yml and the SBOM script (below), `playground-llvm.yml` and `playground/llvm/build.sh` (they build LLVM 22 from source), the check itself, and `build/`. Its mutants plant a `clang-18` in a Dockerfile, an `llvm@18` in `docs/INSTALL.md` and an `ubuntu-24.04` `runs-on`; each makes it fail. A sweep needs a failing check (CLAUDE.md), not a grep.
+**Owns:** `.github/**`, `.claude/hooks/session-start.sh`, `.claude/node.md`, `.claude/orientation.md`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `bench/**`, `docs/**` except `docs/security/**`, `docs/security/supply-chain.md`, `examples/**/README.md`, `examples/jolt-page/build.mjs`, `playground/README.md`, `scripts/**`, `src/**`, `runtime/**`, `tests/**`
+Narrowed to named files from S1's note and the one-major check's first run before the stage starts.
+**Generated:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `demos/**`
+**Model:** opus
+**Depends on:** S2 merged
+
+- **Install sites.** These move to 21: every apt and brew step in ci.yml (the `test`, `examples`, `bootstrap`, `nish-cmp`, `nish-cmp-elision`, `runner`, `simd-arm64`, `fuzz-smoke`, `postgres-live`, `gfx`, `gfx-macos`, `runtime-net` and `sha256-macos` jobs), the other seven workflows, `brew-install`'s `llvm@21`, the session hook, the five Dockerfiles (`bench/web-frameworks/nish/nish.dockerfile` also sets `CC=clang-18` and an `llvm-18` `PATH`), and `bench/http1-e2e/run.sh`'s `CC` default. The step names change from "Link the LLVM 18 tools" to drop the number, ci.yml's stale "The runner image ships clang-18" comment goes, and the `examples` job's size heading (`grep -n 'size' .github/workflows/ci.yml` in that job) prints the installed version. Every `runs-on` moves to the labels decided below, the runners in `.github/seed-targets.json` included.
+- **The one-major check.** A new `tests/run.js` check scans every tracked file for a versioned LLVM install spelling (`clang-NN`, `lld-NN`, `llvm-NN`, `llvm@NN`, `libclang-rt-NN`, `lldb-NN`, `LLVM NN`) and fails on any major other than 21, and on any `ubuntu-24.04` runner label or `ubuntu:24.04` base. It covers workflows, actions, Dockerfiles, the session hook, scripts, `src/` install hints, `docs/INSTALL.md`, the guide and `.claude/`, so the user-facing text below cannot keep an 18. Its allowlist is only history and the deliberate exceptions: `changelog/`, `CHANGELOG.md`, `docs/wp*.md`, `docs/BENCHMARKS.md`, `docs/security/` (S4 marks those figures historical), `.claude/plans/`, the S2 tool helper (which names `-18` on purpose), rebuild.yml and the SBOM script (below), `playground-llvm.yml` and `playground/llvm/build.sh` (they build LLVM 22 from source), `playground.yml` and `playground/cloudflare.sh` (Cloudflare's 24.04 image), the check itself, and `build/`. Its mutants plant a `clang-18` in a Dockerfile, an `llvm@18` in `docs/INSTALL.md` and an `ubuntu-24.04` `runs-on`; each makes it fail. A sweep needs a failing check (CLAUDE.md), not a grep.
 - **Rebuilds.** [`rebuild.yml`](../../.github/workflows/rebuild.yml) rebuilds the latest release at three install sites: the Ubuntu job, the macOS job and the `ddc` job, whose chain's end is compared with the release too. Until a release is built on 21, that release was linked by 18, so a rebuild on 21 cannot match. All three read the clang major from the release's SBOM ([`scripts/sbom.mjs`](../../scripts/sbom.mjs) records the first line of `clang --version`) through one small script, and install that version. `rebuild-compare.sh` does not read the SBOM, so its tests in `tests/fetch-seed.js` cannot cover this. A `tests/run.js` check feeds the script an SBOM with an `18.1.3` line and one with a `21.1.8` line and expects `18` and `21`; its mutant returns a fixed `21`, and the check fails.
 - **Pinned outputs.** Regenerated from one clang 21 run on linux-x64, each with its measurement:
   - the `RUNTIME_BUDGETS` ceilings, `WASM_HOST_SIZE_BUDGETS` and `WASM_PLAIN_DIGESTS` in `tests/runtime-budgets.js`, with their rows in [`docs/wp7-runtime.md`](../../docs/wp7-runtime.md) and [`docs/wp50-wasm-host.md`](../../docs/wp50-wasm-host.md), and the SQLite `.text` budget check;
@@ -156,23 +202,21 @@ Each fix here comes from a *code* row of the S1 note and must pass under both ve
 - **Supply chain.** Add a `docs/security/supply-chain.md` row recording the move of the runners and base images to Ubuntu 26.04. It names the new `tests/interop/server.dockerfile` digest, and the existing checks that pin images and actions still apply.
 - **Release note.** Use the subject `build(cli): LLVM 21 is the tested toolchain`. Its body tells users on Ubuntu 24.04 that 18 is now best-effort and how to install 21 there.
 
-### Decision needed — pin `ubuntu-26.04` or keep `ubuntu-latest`
-
-Most ci.yml jobs say `runs-on: ubuntu-latest`, and GitHub moved that label to 26.04 without a PR in this repo: the image, its GCC and its valgrind changed under a green `main`. S3 has to pick what the moved jobs say.
-
-1. **(Recommended)** Pin every Linux job to `ubuntu-26.04` / `ubuntu-26.04-arm`, the runners in `.github/seed-targets.json` included, and have the one-major check fail on `ubuntu-latest` too. The next image roll is then a PR whose trial lane runs first, as this package's is.
-2. Keep `ubuntu-latest` where it is now and pin only the jobs that already name a version. Shorter diff, but the next Ubuntu LTS moves CI's toolchain base again with no PR.
-
-If this is skipped, the stage takes option 1.
-
 ### Decided
+
+Every Linux job in `ci.yml` is pinned to `ubuntu-26.04` or `ubuntu-26.04-arm`, and so are the runners in `.github/seed-targets.json`; the one-major check fails on `ubuntu-latest` too (owner, 2026-12-21). GitHub moved that label to 26.04 without a PR here, so the next image roll is now a PR whose trial lane runs first. `playground.yml` and `playground/cloudflare.sh` stay on 24.04, which is Cloudflare's build image, and are on the check's allowlist.
 
 LLVM 18 is **best-effort** after the switch (owner, 2026-11-28). No CI job runs on 18. `docs/INSTALL.md`, the guide's installation page and the compiler's install hints say that LLVM 21 is the tested toolchain, and that 18 is untested and may work. The emitter's spellings are not changed in this package (Out of scope), so 18 is likely to keep working until a follow-up changes them. Rejected: a blocking 18 smoke lane, which would have kept 18 tested for Ubuntu 24.04 users at the cost of one job and of freezing the emitter's spellings.
 
 ## WP94 S4 — re-measure the records that state clang 18 results
 
+**Owns:** `docs/security/**`, `docs/guide/using-nish/cli.md`, `docs/guide/using-nish/c-import.md`, `docs/LANGUAGE.md`, `src/compile.ts`, `scripts/build.sh`, `tests/suite/cli.js`
+**Generated:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `demos/**`
+**Model:** opus
+**Depends on:** S3 merged
+
 - **CT-16.** Rerun `node tests/ct-asm-runtime.js --fixtures znver2 znver3 znver4 sapphirerapids x86-64-v3 x86-64-v4 haswell skylake-avx512 icelake-server` under clang 21 and record the result with its commit. The wording of `NATIVE_REFUSED` (`src/compile.ts`, the native refusal in `scripts/build.sh`, its paragraph in `docs/guide/using-nish/cli.md`, the `cpu-level` section of `tests/run.js`, and `docs/LANGUAGE.md`'s "Read under clang 18.1.3" sentence, followed by `node scripts/gen-reference.mjs`) changes to name clang 21. `--cpu native` stays refused even if every CPU passes. Offering it is a separate decision.
-- **ct-timing.** Dispatch `ct-timing.yml` on both of its runners and cite the run under the record.
+- **ct-timing.** Dispatch `ct-timing.yml` on both of its runners and cite the run under the record. Explain every function it reports first, starting with `ladderLoopScratch` on AMD x64, which LLVM 18 already reports on `main`.
 - **Other records.** These are re-measured, or marked "measured with clang 18.1.3 at `<commit>`": [`docs/security/runtime.md`](../../docs/security/runtime.md) (RT-8, RT-21 and its clang 18 paragraph), [`crypto-bcrypt.md`](../../docs/security/crypto-bcrypt.md) (each `18.1.3` line), and [`c-import.md`](../../docs/security/c-import.md) with `docs/guide/using-nish/c-import.md` (each `clang 18` line). `grep -rn '18\.1\.3' docs/security docs/guide docs/LANGUAGE.md` lists them; `docs/wp*.md` notes are history and stay. The c-import pages say clang 18 drops the header's `__counted_by`; if 21 reports it, record that here and leave using it out of scope. The counts in `docs/security/README.md` move with any record that changes.
 
 ## Out of scope
@@ -190,7 +234,7 @@ LLVM 18 is **best-effort** after the switch (owner, 2026-11-28). No CI job runs 
 
 ## Verification
 
-- S1: `node tests/run.js ci.yml`, `node tests/run.js ci-scope`, `npm run lint`, then a `workflow_dispatch` run of `llvm-next.yml` on a `main` commit.
+- S1: `npm run check`, `node tests/run.js ci.yml`, `node tests/run.js ci-scope`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, a run of the lane from the branch's temporary `push:` trigger, then after the merge a `workflow_dispatch` run of `llvm-next.yml` on a `main` commit.
 - S2: `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node tests/run.js c-symbols`, the new tool-helper check by name, `WASI_SYSROOT=/usr node tests/run.js wasi` (read the skip line), `node tests/run.js performance`, `node tests/run.js ct_asm`, and `node tests/run.js "secret wipe survives -O2"` on 18. Then a `llvm-next.yml` run on the head, compared against the note's *pinned* rows.
 - S3: the S2 list, plus `node tests/run.js budget`, `node tests/run.js wasm-size`, `node tests/run.js instructions`, `node scripts/instruction-raises.mjs`, `node tests/self/goldens.js --update` with the diff read, `node scripts/gen-reference.mjs --check`, and `NISH=build/nish bash docs/cookbook/regen.sh --check`. Then every `test (…, shard N/9)` row green on the head.
 - S4: `node tests/ct-asm-runtime.js --fixtures …` under clang 21, a `ct-timing.yml` dispatch, `node tests/run.js cpu-level`, and `node docs/check-links.mjs`.
