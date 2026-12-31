@@ -94,6 +94,8 @@ jobs:
           for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb \
             llvm-size llvm-profdata llvm-dwarfdump llvm-readelf llvm-objdump; do
             ln -sf "/usr/bin/$tool-$LLVM" "$bin/$tool"
+            # ln links to a file that is not there, and its checks would skip.
+            [ -x "$bin/$tool" ] || { echo "::error::no $tool-$LLVM is installed"; exit 1; }
           done
           echo "$bin" >> "$GITHUB_PATH"
 
@@ -130,6 +132,12 @@ jobs:
       # step's status is npm's, tee's goes beside the log, and a log with no
       # summary line is red, as in ci.yml. The limit is the step's, so a run
       # that hits it still gets its summary and its log.
+      #
+      # ci.yml's steps after its suite are not here. Most look in the log for the
+      # PASS line of a kernel, a hardened link or a vectorised loop, to catch a
+      # runner that lacks the CPU or kernel feature; that runner is the same one,
+      # and the suite's own checks fail here if LLVM breaks one. The other two
+      # run the CRC-32 and Adler-32 benchmarks, which this lane does not cover.
       - name: Test
         timeout-minutes: 75
         env:

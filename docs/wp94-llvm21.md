@@ -2,7 +2,7 @@
 
 **Status: S1, the trial lane and the probe.** CI and the releases still use
 LLVM 18. Plan: `.claude/plans/wp94-llvm21.plan.md` (issue
-[#4577](https://github.com/amritk/nish/issues/4577)).
+[#2465](https://github.com/amritk/nish/issues/2465)).
 
 [`llvm-next.yml`](../.github/workflows/llvm-next.yml) runs the whole suite on
 Ubuntu 26.04 with that release's own LLVM 21, weekly and on demand. It blocks
@@ -22,7 +22,9 @@ the first indirect call into nish code dies with SIGILL: this is why the
 `cross_link` programs fail. x86-64's `endbr64` is not affected.
 
 `docs/INSTALL.md` recommends LLVM 18 but takes any clang, so a person who links
-arm64 programs with clang 21 today already gets this.
+arm64 programs with clang 21 today already gets this. The security record has
+the gap as [RT-66](security/runtime.md), for Android alone; under LLVM 21 it is
+also Linux and macOS on arm64.
 
 The spelling to use is `"branch-target-enforcement"="true"`: with it 18 and 21
 both give the four instructions. The bare `"branch-target-enforcement"` that
@@ -69,7 +71,7 @@ the check's name starts with.
 
 | Section | Failing | Kind | Cause | File to change |
 | --- | --: | --- | --- | --- |
-| `cross_link` | 3 | code | arm64 functions lose BTI and return-address signing ([above](#what-to-know-first)) | `src/codegen/target.ts`, and where codegen writes function attributes |
+| `cross_link` | 3 | code | arm64 functions lose BTI and return-address signing ([above](#what-to-know-first)) | `src/codegen/target.ts`, `src/codegen/emit.ts`, `src/features/async/emit.ts`, `scripts/build.sh` ([below](#the-arm64-attributes)) |
 | `runtime-region.c`, compact-class range, compact header, debug arena, `runtime-parallel`, `layout`, `-Werror` and `-pedantic` C drivers, `nish_f64_format`, runtime compiled warning-free, `-DNISH_THREADS` | 77 | code | One line: clang 21 warns that a 200-byte array is initialised with a 201-byte string (`-Wunterminated-string-initialization`), and these compile with `-Werror` | `runtime/runtime-text.c` (line 975) |
 | `arrays.ts` at its edges, `arrays.ts` refuses | 2 | code | They run the program one of those C drivers failed to build | the same line |
 | `abi-conformance` | 6 | code | On arm64, clang 21 passes a pointer-sized struct that holds a pointer as `ptr`; nish writes `i64` | `src/codegen/c-abi.ts` |
@@ -92,6 +94,35 @@ Both `ct_asm` causes were tested by editing 21's assembly. Clearing the three
 registers before their one-byte writes makes `p256.ts` pass, and removing the
 `andq` makes `nish_chacha20_xor` pass. A fix to the reader needs a hand-written leak of
 each shape that it must still refuse.
+
+### The arm64 attributes
+
+The three attributes belong beside `"probe-stack"` in `HARDENING_ATTRS`
+(`src/codegen/target.ts`), and must be on every definition nish emits:
+
+- `src/codegen/emit.ts` sets `definitionAttrs` alone for a native build, which
+  misses the definitions written as raw text. Of 14,398 definitions in the
+  `tests/cases/` corpus on arm64 Linux it misses 151: `@nish.hash.seed` (70),
+  `@nish.int.hash.seed` (38), `@nish.ffi.nul` (18), the C callback entries
+  `@<name>.cb.entry` (17) and `@nish.ffi.str` (8). C calls the callback entries
+  through a pointer, so each needs its landing pad. Setting `rawAttrs` too
+  reaches them all.
+- `src/features/async/emit.ts` writes the constant into its driver's text. If S2
+  makes the attributes arm64's alone, the constant becomes a function of the
+  target, and this file changes with it.
+- `scripts/build.sh` gives Android's C units `-mbranch-protection=pac-ret` and
+  not `standard`, because nish's own functions have no landing pad there. With
+  the attributes that reason goes, and RT-66 can close.
+
+Tried in a scratch copy of the compiler with the constant extended and `rawAttrs`
+set: about 1,500 cases compiled for each of arm64 Linux, macOS and Android, no
+definition was without `"branch-target-enforcement"`, and `llvm-as` 18 read every
+module. Through `llc -O2`, `c_callback` gives 13 hint instructions under both
+LLVMs, where today's compiler gives 13 under 18 and none under 21.
+`async_spawn_shared` gives 35 under 18 and 21 under 21: the 14 that 21 leaves out
+are landing pads of functions local to the module. Not tried: running
+those programs, `cross_link` or any other section with that compiler, and what
+the attributes do to x86-64 output.
 
 ### The wipes
 
@@ -134,10 +165,11 @@ field, so a count that added both arms falls. This is read from the IR of
 
 ### The instruction counts
 
-45 rows rise past their tolerance and fail. The largest are `std-ui-app` (+11.6%), `std-router`
+46 rows rise past their tolerance and fail. The largest are `std-ui-app` (+11.6%), `std-router`
 (+10.9%), `std-ui-layout` (+9.2%), `std-case` (+8.0%), `std-ui-node` (+6.9%),
 `std-net-protobuf` (+5.1%), `std-signals` (+4.4%) and `std-yaml-json` (+4.2%).
-Others fall: `sieve` by 27.3%, `result` by 17.6%, `fib` by 17.3%. These rises
+Others fall, the most `std-net-qpack` (-33.1%), `sieve` (-27.3%),
+`std-net-http2-client` (-18.3%), `result` (-17.6%) and `fib` (-17.3%). The rises
 are the compiler's, not a change in `std/`, but each still needs a `raises`
 entry with a reason.
 

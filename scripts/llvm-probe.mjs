@@ -33,21 +33,34 @@ const fail = (message) => {
   process.exit(2)
 }
 
-const option = (name, fallback) => {
-  const at = process.argv.indexOf(name)
-  return at < 0 ? fallback : (process.argv[at + 1] ?? fail(`${name} takes a value`))
+// An argument this does not know is refused: `--clang=clang-21` taken for no
+// argument would report on another LLVM than the one asked for.
+const options = { "--clang": "clang", "--cases": "100" }
+const argv = process.argv.slice(2)
+for (let i = 0; i < argv.length; i += 2) {
+  if (!Object.hasOwn(options, argv[i])) {
+    fail(`unknown argument ${argv[i]}`)
+  }
+  if (argv[i + 1] === undefined || argv[i + 1].startsWith("--")) {
+    fail(`${argv[i]} takes a value`)
+  }
+  options[argv[i]] = argv[i + 1]
 }
 
+/** Run a tool to its own exit. One a signal killed answered nothing, whatever the caller asked. */
 const run = (tool, args) => {
   const done = spawnSync(tool, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
   if (done.error) {
     fail(`${tool}: ${done.error.message}`)
   }
+  if (done.signal) {
+    fail(`${[tool, ...args].join(" ")}: killed by ${done.signal}\n${done.stderr}`)
+  }
   return done
 }
 
-const clang = option("--clang", "clang")
-const caseCount = Number(option("--cases", "100"))
+const clang = options["--clang"]
+const caseCount = Number(options["--cases"])
 if (!Number.isInteger(caseCount) || caseCount < 1) {
   fail("--cases takes a whole number above 0")
 }
@@ -140,6 +153,10 @@ for (const triple of targets) {
   }
   const ours = headerOf(fs.readFileSync(file, "utf8"), "build/nish")
   const theirs = headerOf(clangIr(triple, hardening(triple)).stdout, clang)
+  // Clang writes some of each for every target, so none is a spelling this cannot read.
+  if (theirs.flags.length === 0 || theirs.attributes.length === 0) {
+    fail(`${clang} --target=${triple}: read no module flag or no function attribute`)
+  }
   const same = ours.layout === theirs.layout
   say(`- \`${triple}\`: layout ${same ? "same" : "**differs**"}`)
   if (!same) {
@@ -232,7 +249,10 @@ say("\n## The wasm targets\n")
 for (const triple of ["wasm32-wasi", "wasm32-wasip1", "wasm32-unknown-unknown"]) {
   const { stdout, stderr } = clangIr(triple, [])
   const features = /"target-features"="([^"]*)"/.exec(stdout)?.[1]
+  if (features === undefined) {
+    fail(`${clang} --target=${triple}: read no target-features`)
+  }
   say(`- \`${triple}\``)
   say(`  - clang says: ${stderr.trim() === "" ? "nothing" : `\`${stderr.trim().split("\n")[0]}\``}`)
-  say(`  - default features: ${code(features === undefined ? [] : features.split(","))}`)
+  say(`  - default features: ${code(features.split(","))}`)
 }

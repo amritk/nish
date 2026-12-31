@@ -2146,10 +2146,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ndkSteps.map((st) => st.split("\n")[0]).join("\n") || "no step runs scripts/fetch-android.sh"
     )
     // llvm-next.yml has no plan to read, so its installs name their shard.
-    const nextSteps = ciJob(
-      fs.readFileSync(path.join(root, ".github/workflows/llvm-next.yml"), "utf8"),
-      "test"
-    ).split(/\n {6}- /)
+    const nextJob = ciJob(fs.readFileSync(path.join(root, ".github/workflows/llvm-next.yml"), "utf8"), "test")
+    const nextSteps = nextJob.split(/\n {6}- /)
     const misplaced = Object.entries({
       wine: "wine wine64",
       ndk: "scripts/fetch-android.sh",
@@ -2165,6 +2163,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "llvm-next.yml: Wine, the NDK and Chromium are each installed once, in the shard that needs them",
       misplaced.length === 0,
       misplaced.map(([need]) => need).join("\n")
+    )
+    // A shard left out of the matrix would leave its sections unrun and the lane green.
+    const { shards: wholeShards } = ciScope.planTests({ everything: "the whole suite" }, {})
+    const nextMatrix = /\n {8}shard: \[([^\]]*)\]\n/.exec(nextJob)?.[1]
+    const nextCounts = [...nextJob.matchAll(/--shard "\$SHARD\/(\d+)"/g)].map((m) => m[1])
+    check(
+      "llvm-next.yml: the matrix runs every shard of the whole suite",
+      nextMatrix === wholeShards.join(", ") && nextCounts.join() === String(wholeShards.length),
+      `matrix [${nextMatrix}], split by ${nextCounts.join() || "nothing"}; the suite has ${wholeShards.length}`
     )
     const focusStep = stepNamed("Test the sections that read the CI files")
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
