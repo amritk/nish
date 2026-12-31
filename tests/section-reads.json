@@ -32160,6 +32160,7 @@
         "std/gfx/ray.ts",
         "std/gfx/shapes.ts",
         "std/gfx/stream.ts",
+        "std/gfx/text.ts",
         "std/gfx/wgsl.ts",
         "std/host/game.ts",
         "std/host/save.ts",
@@ -32169,6 +32170,7 @@
         "std/threads.ts",
         "std/ui/app.ts",
         "std/ui/controls.ts",
+        "std/ui/text-input.ts",
         "tests/gfx/**",
         "tests/typecheck.js",
         "tsconfig.json"
