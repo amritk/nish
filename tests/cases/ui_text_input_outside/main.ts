@@ -25,6 +25,7 @@ import {
   GFX_WROTE_COMPOSED,
   GFX_WROTE_EDITED,
   GFX_WROTE_PASTED,
+  GFX_WROTE_SELECTED,
   GFX_WROTE_TYPED,
   GfxWritten,
   gfxPushComposed,
@@ -83,6 +84,18 @@ const composedOver = (w: World): void => {
   w.is('one undo takes both back', f, 'one ^two|')
   w.ctrl('y')
   w.is('and one redo makes both', f, 'one 日|')
+  const g = w.field('abc', 30, 200)
+  w.focus(g)
+  g.insert(' one')
+  g.select(0, 2)
+  w.draw()
+  w.compose('に', 3)
+  w.compose('', 0)
+  w.is('one that comes to nothing has still erased the selection', g, '|c one')
+  g.select(5, 5)
+  g.insert('ZZ')
+  g.undo()
+  w.is('and undo takes back what came later on its own', g, 'c one|')
 }
 
 class Keys {
@@ -201,6 +214,24 @@ const pageComposing = (w: World): void => {
   w.is('and then the whole composition', f, 'ab|')
 }
 
+// The host gives a composition up when its box has no room for it, and says no more of it.
+const composedTooLong = (w: World): void => {
+  const f = w.field('ab', 0, 200)
+  w.focus(f)
+  w.composing(true)
+  const kana: u8[] = []
+  for (let i: i32 = 0; i < 800; i++) {
+    kana.push(0xe3)
+    kana.push(0x81)
+    kana.push(0x82)
+  }
+  w.bytes(GFX_WROTE_EDITED, 2, 2, kana)
+  w.t.eqI32('a composition longer than the box is all in the text', f.value.get().length, 2402)
+  w.type('Q')
+  w.ctrl('z')
+  w.t.eqI32('and the keys are the field\'s again', f.value.get().length, 2402)
+}
+
 /** What a paste into an empty field leaves in it. */
 const pasted = (w: World, f: TextInput, bytes: u8[]): string => {
   f.value.set('')
@@ -310,10 +341,18 @@ const secret = (w: World): void => {
   w.edit(1, 2, 'a')
   w.is('and an edit is of the character', f, 'pa| ss')
   w.box('which the box has as it was typed until it is told', '**|***')
+  gfxPushText(GFX_WROTE_EDITED, 2, 2, [0xc3, 0xb6], 2)
+  w.ui.routing.written?.fire() ?? false
+  gfxPushText(GFX_WROTE_EDITED, 4, 4, [98], 1)
+  w.ui.routing.written?.fire() ?? false
+  gfxPushText(GFX_WROTE_SELECTED, 7, 7, [], 0)
+  w.ui.routing.written?.fire() ?? false
+  w.draw()
+  w.is('two edits and a move before the next frame are where they were made', f, 'paöb s|s')
   w.key(KEY_LEFT, MOD_CTRL)
-  w.is('a move by a word goes over all of it', f, '|pa ss')
+  w.is('a move by a word goes over all of it', f, '|paöb ss')
   w.compose('に', 3)
-  w.t.eqStr('what is composed is masked too', shown(f), '******')
+  w.t.eqStr('what is composed is masked too', shown(f), '********')
 }
 
 const boxed = (w: World): void => {
@@ -397,6 +436,7 @@ export const main = (): i32 => {
   typedAtOnce(new World(t, makeUi(new Rt())))
   composedAway(new World(t, makeUi(new Rt())))
   heardByProgram(new World(t, makeUi(new Rt())))
+  composedTooLong(new World(t, makeUi(new Rt())))
   pageComposing(new World(t, makeUi(new Rt())))
   pasting(new World(t, makeUi(new Rt())))
   capped(new World(t, makeUi(new Rt())))

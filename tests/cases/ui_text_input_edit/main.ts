@@ -241,6 +241,73 @@ const bounding = (w: World): void => {
   w.t.ok('and with no bytes nothing is', !f.undo())
   f.insert('b')
   w.t.ok('then or later', !f.undo())
+  const g = w.field('abcdefghij', 30, 400)
+  w.focus(g)
+  w.key(KEY_HOME, 0)
+  w.type('one ')
+  w.type('two ')
+  w.type('six ')
+  w.type('ten ')
+  w.t.ok('four words are taken back', g.undo() && g.undo() && g.undo() && g.undo())
+  g.undoBytes(128)
+  w.t.ok('a step whose text needs a forgotten one is not made again', !g.redo())
+  w.is('and nothing goes to a wrong place', g, '|abcdefghij')
+}
+
+// What a program writes is there at once for what the same handler does next.
+const writing = (w: World): void => {
+  const f = w.field('hello', 0, 400)
+  const { rt } = w.ui
+  w.focus(f)
+  rt.begin()
+  f.value.set('')
+  w.t.ok('text goes into what the program has just emptied', f.insert('new'))
+  rt.end()
+  w.draw()
+  w.is('and is all there is', f, 'new|')
+  f.select(2, 2)
+  w.draw()
+  rt.begin()
+  f.value.set('né')
+  w.t.ok('a cursor that is now inside a character moves out of it', f.insert('x'))
+  rt.end()
+  w.draw()
+  w.is('to its start', f, 'nx|é')
+  f.value.set('one')
+  f.insert(' two')
+  w.draw()
+  f.value.dispose()
+  w.t.ok('the text that is gone has nothing to undo', !f.undo())
+}
+
+const password = (w: World): void => {
+  const f = w.field('', 0, 400).password()
+  w.focus(f)
+  w.type('correct ')
+  w.type('horse')
+  w.ctrl('z')
+  w.is('undo does not show where the words of a password are', f, '|')
+}
+
+// Taller than a million pixels.
+const tall = (t: Suite): void => {
+  const font = fixture()
+  if (font === null) {
+    t.fail('the font', 'was not read')
+    return
+  }
+  const ui = makeUi(new Rt())
+  ui.font(new Face(font))
+  const w = new World(t, ui)
+  const f = w.field('', 0, 400).multiline()
+  const bytes = new Array<u8>(70000)
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = 10
+  }
+  f.value.set(String.fromBytes(bytes, 0, toI32(bytes.length)))
+  w.draw()
+  w.draw()
+  w.t.ok('a field is as high as its text, however high that is', f.node.h() > 1000000)
 }
 
 export const main = (): i32 => {
@@ -250,6 +317,9 @@ export const main = (): i32 => {
   selecting(new World(t, makeUi(new Rt())))
   undoing(new World(t, makeUi(new Rt())))
   bounding(new World(t, makeUi(new Rt())))
+  writing(new World(t, makeUi(new Rt())))
+  password(new World(t, makeUi(new Rt())))
+  tall(t)
   lines(t)
   pointing(new World(t, makeUi(new Rt())))
   passing(new World(t, makeUi(new Rt())))

@@ -118,8 +118,8 @@ const FONT_HIGH: f64 = 8
 // Wider than any line, so that one line never wraps.
 const WIDE: f64 = 1000000000
 
-// The largest number of pixels that is made an integer.
-const FARTHEST: f64 = 1000000
+// The largest number of pixels that is made an integer. What is farther counts as this far.
+const FARTHEST: f64 = 1000000000
 
 // How much of a page Page Up and Page Down go.
 const PAGE: f64 = 0.9
@@ -175,7 +175,16 @@ const most = (a: i32, b: i32): i32 => (a > b ? a : b)
 // `a - b`, and 0 when that is below 0.
 const less = (a: i32, b: i32): i32 => (b >= 0 && a > b ? a - b : 0)
 
-const px = (v: f64): i32 => (v > -FARTHEST && v < FARTHEST ? toI32(Math.floor(v)) : 0)
+// A number of whole pixels, and 0 for one that is no number.
+const px = (v: f64): i32 => {
+  if (v >= FARTHEST) {
+    return toI32(FARTHEST)
+  }
+  if (v <= -FARTHEST) {
+    return toI32(-FARTHEST)
+  }
+  return v > -FARTHEST ? toI32(Math.floor(v)) : 0
+}
 
 const isRest = (b: i32): boolean => b >= 128 && b < 192
 
@@ -206,6 +215,16 @@ const cutOf = (t: TextBuf, i: i32): i32 => {
     at = less(at, 1)
   }
   return at
+}
+
+const countOf = (t: TextBuf): i32 => {
+  let count: i32 = 0
+  let i: i32 = 0
+  while (i < t.length) {
+    i = endOf(t, i)
+    count = sum(count, 1)
+  }
+  return count
 }
 
 // How many bytes a character that starts with this byte has. One that starts none is on its own.
@@ -481,7 +500,9 @@ class Log {
       this.cost = less(this.cost, sum(own, STEP_COST))
       steps = sum(steps, 1)
     }
-    if (steps >= this.count) {
+    // A step that was undone fits only the text that the steps before it left, so none can be
+    // made again once one of those is forgotten.
+    if (steps >= this.count || steps > this.done) {
       this.clear()
       return
     }
@@ -711,10 +732,9 @@ export class TextInput {
    */
   undo(): boolean {
     this.commit()
-    this.sync()
     const { log, value } = this
     const { rt } = this.ui
-    if (log.done < 1) {
+    if (log.done < 1 || !this.canWrite()) {
       return false
     }
     rt.begin()
@@ -742,10 +762,9 @@ export class TextInput {
    */
   redo(): boolean {
     this.commit()
-    this.sync()
     const { log, value } = this
     const { rt } = this.ui
-    if (log.done >= log.count) {
+    if (log.done >= log.count || !this.canWrite()) {
       return false
     }
     rt.begin()
@@ -774,8 +793,8 @@ export class TextInput {
    * @param cursor - the byte the cursor goes to, which is the other end of it.
    */
   select(anchor: i32, cursor: i32): void {
-    const text = this.value.ref.peek()
     this.commit()
+    const text = this.value.ref.peek()
     this.put(cutOf(text, anchor), cutOf(text, cursor))
     this.how = Edit.Other
   }
@@ -802,18 +821,27 @@ export class TextInput {
     this.desk.lose(this)
   }
 
-  // A write of the program's own leaves nothing that an undo would fit.
+  // A write of the program's own leaves nothing that an undo would fit, and may leave the
+  // cursor past the end. What moves the cursor or edits calls this first, because the effect
+  // that watches the text waits for the end of a batch.
   /** @internal */
   sync(): void {
     if (this.value.edits !== this.seen) {
+      const text = this.value.ref.peek()
       this.log.clear()
       this.own()
+      this.put(cutOf(text, this.anchor.peek()), cutOf(text, this.cursor.peek()))
     }
   }
 
   private own(): void {
     this.seen = this.value.edits
     this.how = Edit.Other
+    this.isSwap = false
+  }
+
+  private canWrite(): boolean {
+    return this.value.ref.live() && this.ui.rt.canChange()
   }
 
   /** @internal */
@@ -838,6 +866,8 @@ export class TextInput {
   /** Types what came from outside in place of the selection. @internal */
   type(raw: TextBuf, how: Edit): boolean {
     const { clean } = this.desk
+    this.sync()
+    this.isSwap = this.isSwap && how === Edit.Typing
     cleanText(raw, clean, !this.isMulti)
     // A paste of nothing is no request to erase the selection.
     return clean.length > 0 && this.change(this.low(), this.top(), clean, how)
@@ -851,7 +881,7 @@ export class TextInput {
     if (from < 0 || to < from || to > now.length || (from === to && text.length === 0)) {
       return false
     }
-    if (!value.ref.live() || !rt.canChange()) {
+    if (!this.canWrite()) {
       return false
     }
     this.sync()
@@ -892,9 +922,11 @@ export class TextInput {
     }
     const before = kindAt(this.value.ref.peek(), less(from, 1))
     const next = kindAt(text, 0)
-    // A word is taken back on its own, together with the blanks after it.
+    // A word is taken back on its own, together with the blanks after it. In a password that
+    // would show where its words are.
     const isNew =
-      before === Kind.Break || next === Kind.Break || (before === Kind.Blank && next !== Kind.Blank)
+      !this.isMasked &&
+      (before === Kind.Break || next === Kind.Break || (before === Kind.Blank && next !== Kind.Blank))
     return from === to && log.goesOn(from) && !isNew
   }
 
@@ -902,6 +934,8 @@ export class TextInput {
   erase(to: i32): void {
     const { clean } = this.desk
     clean.clear()
+    this.sync()
+    this.isSwap = false
     const from = this.low()
     const end = this.top()
     if (from !== end) {
@@ -913,6 +947,7 @@ export class TextInput {
 
   /** @internal */
   moveTo(at: i32, isPicking: boolean): void {
+    this.sync()
     this.how = Edit.Other
     this.isSwap = false
     this.put(isPicking ? this.anchor.peek() : at, at)
@@ -923,6 +958,7 @@ export class TextInput {
   /** Shows what is being composed, with the cursor at a byte of it. @internal */
   compose(raw: TextBuf, to: i32): void {
     const { composing } = this
+    this.sync()
     cleanText(raw, composing, true)
     if (composing.length > 0 && this.low() !== this.top()) {
       this.erase(0)
@@ -935,10 +971,8 @@ export class TextInput {
   /** Makes what is being composed part of the text, as when the field loses the focus. @internal */
   commit(): void {
     const { composing } = this
-    this.isComposing = false
-    if (this.how === Edit.Composing) {
-      this.how = Edit.Other
-    }
+    this.sync()
+    this.endComposing()
     if (composing.length > 0) {
       const { clean, spare } = this.desk
       spare.clear()
@@ -948,6 +982,15 @@ export class TextInput {
       this.change(this.low(), this.top(), clean, Edit.Other)
       // The host still composes it, and would write it a second time.
       this.desk.isLost = true
+    }
+    this.isSwap = false
+  }
+
+  /** Forgets that the host composes in its own box. @internal */
+  endComposing(): void {
+    this.isComposing = false
+    if (this.how === Edit.Composing) {
+      this.how = Edit.Other
     }
     this.holdKeys()
   }
@@ -1241,6 +1284,7 @@ export class TextInput {
 
   /** Does what a key says, or answers `false` for one it has no use for. @internal */
   strike(key: i32, code: i32, modifiers: i32): boolean {
+    this.sync()
     const isCtrl = (modifiers & MOD_CTRL) !== 0
     const isAlt = (modifiers & MOD_ALT) !== 0
     const isSuper = (modifiers & MOD_SUPER) !== 0
@@ -1729,6 +1773,8 @@ class Desk {
     if (isNew) {
       this.isLost = false
       gfxListenText(true, !field.isMulti, field.isMasked)
+      // The host gives up what it was composing in its box, and does not say so.
+      field.endComposing()
     }
     const { text } = field.shown
     const cursor = field.shownCursor()
@@ -1838,12 +1884,16 @@ class Desk {
       return
     }
     // A selection that the box has only the end of goes as a whole.
-    const low = this.isCut ? field.low() : field.toValue(sum(this.from, from))
-    const top = this.isCut ? field.top() : field.toValue(sum(this.from, to))
+    const low = this.isCut ? field.low() : this.valueAt(field, from)
+    const top = this.isCut ? field.top() : this.valueAt(field, to)
     if (!keep(from, to, raw)) {
       this.isLost = true
     }
     cleanText(raw, clean, !field.isMulti)
+    if (field.isSame ? clean.length !== raw.length : countOf(clean) !== countOf(raw)) {
+      // The box is no longer what the field shows, so what it says next would be misread.
+      this.isLost = true
+    }
     field.change(low, top, clean, kindOfEdit(field, from === to, raw.length === 0))
     this.settle(field)
   }
@@ -1856,8 +1906,8 @@ class Desk {
     }
     GFX_TEXT[GFX_TEXT_ANCHOR] = anchor
     GFX_TEXT[GFX_TEXT_CURSOR] = cursor
-    const from = field.toValue(sum(this.from, anchor))
-    const to = field.toValue(sum(this.from, cursor))
+    const from = this.valueAt(field, anchor)
+    const to = this.valueAt(field, cursor)
     this.isCut = false
     if (from !== field.anchor.peek() || to !== field.cursor.peek()) {
       if (!field.isComposing) {
@@ -1869,10 +1919,47 @@ class Desk {
 
   // Where the host has the cursor after an edit, until it says otherwise.
   private settle(field: TextInput): void {
-    const at = less(field.shownCursor(), this.from)
+    const at = this.boxAt(field)
     this.isCut = false
     GFX_TEXT[GFX_TEXT_ANCHOR] = at
     GFX_TEXT[GFX_TEXT_CURSOR] = at
+  }
+
+  // Where in the text a byte of the box is. A box that shows something else than the text has
+  // what was typed since the last frame as it is, so there the characters are counted.
+  private valueAt(field: TextInput, at: i32): i32 {
+    if (field.isSame || field.composing.length > 0) {
+      return field.toValue(sum(this.from, at))
+    }
+    const text = field.value.ref.peek()
+    const count = least(at, GFX_TEXT[GFX_TEXT_LENGTH])
+    let to = field.toValue(this.from)
+    for (let i: i32 = 0; i < count; i++) {
+      if (!isRest(toI32(byteIn(GFX_TEXT_BOX, i)))) {
+        to = endOf(text, to)
+      }
+    }
+    return to
+  }
+
+  // Where in the box the cursor is, which is `valueAt` the other way round.
+  private boxAt(field: TextInput): i32 {
+    if (field.isSame || field.composing.length > 0) {
+      return less(field.shownCursor(), this.from)
+    }
+    const text = field.value.ref.peek()
+    const cursor = field.cursor.peek()
+    const count = GFX_TEXT[GFX_TEXT_LENGTH]
+    let to = field.toValue(this.from)
+    let at: i32 = 0
+    while (to < cursor && at < count) {
+      to = endOf(text, to)
+      at = sum(at, 1)
+      while (at < count && isRest(toI32(byteIn(GFX_TEXT_BOX, at)))) {
+        at = sum(at, 1)
+      }
+    }
+    return at
   }
 }
 
