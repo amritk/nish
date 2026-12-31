@@ -3,11 +3,16 @@
 // page is tests/gfx/text-page.mjs, whose cases type, compose, copy and paste
 // with the browser's own input, and the program is tests/gfx/text-page.ts. It
 // draws nothing, so no GPU is needed. What the page itself reports as an error is
-// read at the end of its case, where the wanted answers have nothing. What the window's half does is in
+// read at the end of its case, where the wanted answers have nothing. The window's
+// half is tests/gfx/text-native.ts under Xvfb, and the shim alone is in
 // tests/gfx.js, with tests/gfx/triangle.c.
+import fs from "node:fs"
 import path from "node:path"
+import { spawnSync } from "node:child_process"
 import { editBetween } from "../../../runtime/page-gfx-text.mjs"
+import { withAllowPanics } from "../../allow-panics.js"
 import { runScript, writePages } from "./audio.js"
+import { gfxPrefix } from "./game.js"
 import { pageBuild } from "./passes.js"
 
 // What each case reads: a field as its text, then its anchor and its cursor in
@@ -152,8 +157,73 @@ const pageChecks = (helpers) => {
   })
 }
 
+// What tests/gfx/text-native.ts prints: each field as its text, then its anchor
+// and its cursor in bytes, then whether the window takes text and where.
+const WINDOW_LINES = [
+  "opened [] 0-0 [] 0-0 on false at 0,0",
+  "focused [] 0-0 [] 0-0 on true at 7,12",
+  "typed [h\u00e9] 3-3 [] 0-0 on true at 43,12",
+  // A composition is not in the text yet, and the candidate window goes after it.
+  "composing [h\u00e9] 3-3 [] 0-0 on true at 79,12",
+  "composed [h\u00e9\u65e5\u672c] 9-9 [] 0-0 on true at 115,12",
+  "clipboard h\u00e9\u65e5\u672c true",
+  "pasted [one two] 7-7 [] 0-0 on true at 91,12",
+  "refused [one two] 7-7 [] 0-0 on true at 91,12",
+  "masked [one two] 7-7 [pw] 0-2 on true at 31,52",
+  "clipboard kept true",
+  "left [one two] 7-7 [pw] 0-2 on false at 31,52",
+  "unheard [one two] 7-7 [pw] 0-2 on false at 31,52",
+]
+
+/** The lines the program printed: xvfb-run sends stderr to stdout, so a driver's warning can be among them. */
+const windowLines = (out) => out.split("\n").filter((line) => / on (true|false) at |^clipboard /.test(line))
+
+/** tests/gfx/text-native.ts in a window under Xvfb, with SDL's own events and the system's clipboard. */
+const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      "gfx text: SDL3 and wgpu-native are not installed, so tests/gfx/text-native.ts is not run: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  if (!has("xvfb-run")) {
+    skip("gfx text: xvfb-run is not on PATH, so tests/gfx/text-native.ts is not run in a window")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-text-window")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, "text-native")
+  const args = withAllowPanics(nish, [path.join("tests", "gfx", "text-native.ts"), "--link", exe])
+  const env = { ...process.env, NISH_GFX_PREFIX: prefix }
+  const built = spawnSync(nish, args, { cwd: root, encoding: "utf8", env })
+  check("gfx text: tests/gfx/text-native.ts links natively", built.status === 0, shown(built))
+  if (built.status !== 0) {
+    return
+  }
+  const ran = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 320x200x24", exe], {
+    encoding: "utf8",
+    timeout: 90000,
+  })
+  if (ran.status === 77) {
+    skip(`gfx text: no GPU adapter answered (${ran.stdout.trim()}), so tests/gfx/text-native.ts is not run`)
+    return
+  }
+  check(
+    "gfx text: in a window under Xvfb, a field takes what is typed, composed and pasted, one byte over 65,536 is refused, a password typed right after the Tab goes to its own field and never to the clipboard, and nothing is heard once the focus is gone",
+    ran.status === 0 && windowLines(ran.stdout).join("\n") === WINDOW_LINES.join("\n"),
+    shown(ran)
+  )
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   editChecks(helpers)
   pageChecks(helpers)
+  // Only on Linux: it needs X11 and Xvfb, and gfx-macos fails on any SKIP but
+  // a missing GPU adapter.
+  if (process.platform === "linux") {
+    windowChecks(helpers)
+  }
 }

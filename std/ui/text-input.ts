@@ -1790,7 +1790,9 @@ class Desk {
     const { raw, said } = this
     said.take()
     const field = this.now()
-    if (field === null || this.isLost) {
+    // What is typed after a Tab in the same frame is for the field the Tab went to. The other
+    // kinds are about a text box the host has not opened for this field yet.
+    if (field === null || (this.isLost && said.wrote !== GFX_WROTE_TYPED)) {
       return
     }
     raw.clear()

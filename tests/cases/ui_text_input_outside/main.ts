@@ -2,6 +2,7 @@
 // pasted, and what the text box of a page says. Each may be anything.
 import { Rt, Scope } from 'nish/signals'
 import {
+  ACTION_PRESS,
   KEY_BACKSPACE,
   KEY_ENTER,
   KEY_ESCAPE,
@@ -24,6 +25,7 @@ import {
   GFX_WROTE_COMPOSED,
   GFX_WROTE_EDITED,
   GFX_WROTE_PASTED,
+  GFX_WROTE_TYPED,
   GfxWritten,
   gfxPushComposed,
   gfxPushText,
@@ -80,6 +82,19 @@ const composedOver = (w: World): void => {
   w.is('one undo takes both back', f, 'one ^two|')
   w.ctrl('y')
   w.is('and one redo makes both', f, 'one 日|')
+}
+
+// Something that types a name, a Tab and a password sends it all at once, and a slow frame reads it so.
+const typedAtOnce = (w: World): void => {
+  const f = w.field('', 0, 200)
+  const g = w.field('', 100, 200)
+  w.focus(f)
+  gfxPushText(GFX_WROTE_TYPED, 0, 0, bytesOf('me'), 2)
+  w.ui.routing.written?.fire() ?? false
+  w.input.key(KEY_TAB, 0, 0, ACTION_PRESS)
+  w.type('pw')
+  w.is('what is typed before a Tab in one frame is for the first field', f, 'me|')
+  w.is('and what is typed after it for the next', g, 'pw|')
 }
 
 const composedAway = (w: World): void => {
@@ -320,6 +335,7 @@ export const main = (): i32 => {
   const t = new Suite('ui_text_input_outside')
   composing(new World(t, makeUi(new Rt())))
   composedOver(new World(t, makeUi(new Rt())))
+  typedAtOnce(new World(t, makeUi(new Rt())))
   composedAway(new World(t, makeUi(new Rt())))
   pageComposing(new World(t, makeUi(new Rt())))
   pasting(new World(t, makeUi(new Rt())))
