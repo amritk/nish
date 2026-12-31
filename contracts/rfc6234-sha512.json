@@ -542,7 +542,7 @@
     {
       "file": "std/crypto/sha512.ts",
       "line": 494,
-      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha512_long_f64 hashes one, but its 2^31 bytes are a whole number of blocks and leave fill at 0. No test hashes one with a part block at its end."
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha512_long_f64 hashes one that ends in a part block, and fails for the mutant."
     }
   ]
 }

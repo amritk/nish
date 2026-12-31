@@ -1,6 +1,6 @@
 // The f64 panic sites the relay and chat examples reach in SHA-2, SHA-3, X25519,
-// QPACK and QUIC are gone, so those modules' own IR differs. The compiler emits
-// the same IR for the same source: every program here reaches one of them.
+// QPACK and `quic.ts` are cleared, so those modules' own IR differs. The compiler
+// emits the same IR for the same source: every program here reaches one of them.
 const changelog = "Examples-strict S10 — refuse a new opt-out under examples/"
 
 const MODULE =

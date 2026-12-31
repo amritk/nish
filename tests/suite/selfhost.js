@@ -1999,6 +1999,8 @@ export const diagnosticsSections = async () => {
         env: { ...process.env, NO_COLOR: "1" },
       }).stdout
       const missed = [
+        ["x.ts", `// Opt-out (\`${ALLOW_PANICS}\`): the \`Map\` calls reach panic sites in`],
+        ["x/README.md", `**Opt-out** (\`${ALLOW_PANICS}\`): the \`Map\` calls reach panic sites.`],
         ["x.ts", `// smoke: args ${ALLOW_PANICS}`],
         ["x.ts", `// smoke: args --number-mode f64 ${ALLOW_PANICS}`],
         ["x.ts", ` *     nish examples/x.ts ${ALLOW_PANICS} --link x`],
@@ -2006,6 +2008,7 @@ export const diagnosticsSections = async () => {
         ["x/args", ALLOW_PANICS],
         ["x/build.mjs", `run(nish, ["main.ts", "${ALLOW_PANICS}", "--link", out])`],
         ["x/build.mjs", `run(nish, ["main.ts", \`${ALLOW_PANICS}\`, "--link", out])`],
+        ["x/build.mjs", `/* note */ run(nish, ["main.ts", \`${ALLOW_PANICS}\`])`],
         ["x/build.mjs", "run(nish, withAllowPanics(nish, args))"],
         ["x/package.json", `"build": "nish main.ts ${ALLOW_PANICS} --link app"`],
         ["x/README.md", `nish examples/x/main.ts ${ALLOW_PANICS} --link x`],
@@ -2013,6 +2016,7 @@ export const diagnosticsSections = async () => {
       ].filter(([file, line]) => optOutLines(file, `\n${line}\n`).length !== 1)
       const falseAlarms = [
         ["x.ts", ` * \`RING_CORRUPT\`, so the rings need no\n * \`${ALLOW_PANICS}\`; the callers`],
+        ["x.ts", " * opt-out. Inside, every byte the window covers is proven"],
         ["x/README.md", `It needs no \`${ALLOW_PANICS}\`.`],
         ["x/help.ts", help],
         ["x/help.ts", `export const HELP: string = ${JSON.stringify(help)}`],

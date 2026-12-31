@@ -3,7 +3,9 @@
 // 2^31 - 1, so a hasher that took its length through `toI32` would answer the
 // digest of a prefix: one answer for every message sharing it, which is a
 // collision. `sha512` walks a longer array with `for...of` instead. The
-// expected digest of 2^31 zero bytes is Python's `hashlib.sha512`.
+// message is 2^31 + 1 bytes, so its last byte is a part block, and its first
+// and last bytes are not zero, so a walk that dropped either would answer
+// another digest. The expected digest is Python's `hashlib.sha512`.
 // docs/security/crypto-k1.md, finding K1-1.
 import { sha512 } from "nish/crypto/sha512";
 
@@ -20,9 +22,13 @@ const hex = (bytes: u8[]): string => {
 };
 
 export const main = (): i32 => {
-  const n: number = 2147483648;
+  const n: number = 2147483649;
   const message: u8[] = new Array<u8>(n);
-  console.log("a 2^31-byte message");
+  if (message.length === n) {
+    message[0] = 1;
+    message[n - 1] = 2;
+  }
+  console.log("a message of 2^31 + 1 bytes");
   console.log(hex(sha512(message)));
   return 0;
 };
