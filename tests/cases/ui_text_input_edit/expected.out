@@ -47,6 +47,18 @@ PASS  and has forgotten the oldest
 PASS  a change that is larger than all of it is not kept
 PASS  and with no bytes nothing is
 PASS  then or later
+PASS  four words are taken back
+PASS  a step whose text needs a forgotten one is not made again
+PASS  and nothing goes to a wrong place
+PASS  text goes into what the program has just emptied
+PASS  and is all there is
+PASS  a cursor that is now inside a character moves out of it
+PASS  to its start
+PASS  the text that is gone has nothing to undo
+PASS  undo does not show where the words of a password are
+PASS  a selection is as high as its text, however high that is
+PASS  an empty last line has room in the field
+PASS  so there is nothing to scroll
 PASS  a place in the second line
 PASS  Up goes to the end of a shorter line
 PASS  and Down back to the same column
@@ -65,4 +77,4 @@ PASS  and a third the line
 PASS  Tab goes to the next field
 PASS  which is typed in
 PASS  and the other is not
-ui_text_input_edit: 67 passed, 0 failed, 0 skipped
+ui_text_input_edit: 79 passed, 0 failed, 0 skipped

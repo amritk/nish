@@ -38,7 +38,10 @@ const TEXT_MAX = 65536;
 const RECORD_HEAD = 16;
 /** std/gfx/input.ts's GFX_EVENT_TEXT, which says when a text record came among the keys. */
 const EVENT_TEXT = 25;
-/** How long a phone rests after a composition: browsers differ on whether an `input` still follows. */
+/**
+ * How long a phone rests after a composition: browsers differ on whether an `input` still follows.
+ * What is typed in that time is undone with the composition.
+ */
 const REST_MS = 250;
 /** How much of the window a keyboard takes at least, in CSS pixels. */
 const KEYBOARD_MIN = 120;
@@ -134,6 +137,8 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
   let waiting = null;
 
   const bytesOf = (text) => encoder.encode(text);
+  // Where a place in a text is in its bytes.
+  const byteAt = (text, i) => bytesOf(text.slice(0, i)).length;
   const textOf = (bytes, count) => decoder.decode(bytes.slice(0, Math.max(count, 0)));
 
   // A record goes with its place among the keys, or neither goes.
@@ -180,8 +185,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
         restore();
         return;
       }
-      const from = bytesOf(was.slice(0, edit.from)).length;
-      if (!push(WROTE_EDITED, from, from + bytesOf(was.slice(edit.from, edit.to)).length, bytes)) {
+      if (!push(WROTE_EDITED, byteAt(was, edit.from), byteAt(was, edit.to), bytes)) {
         return;
       }
       was = now;
@@ -191,8 +195,8 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     }
     const isBackNow = box.selectionDirection === "backward" && box.selectionStart !== box.selectionEnd;
     if (box.selectionStart !== start || box.selectionEnd !== end || isBackNow !== isBack) {
-      const low = bytesOf(was.slice(0, box.selectionStart)).length;
-      const top = low + bytesOf(was.slice(box.selectionStart, box.selectionEnd)).length;
+      const low = byteAt(was, box.selectionStart);
+      const top = byteAt(was, box.selectionEnd);
       if (!push(WROTE_SELECTED, isBackNow ? top : low, isBackNow ? low : top)) {
         return;
       }
@@ -227,6 +231,12 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     isMoving = false;
   };
 
+  const refocus = () => {
+    isMoving = true;
+    box.blur();
+    focusBox();
+  };
+
   // Nothing else ends a composition that the box must let go of.
   const drop = () => {
     clearTimeout(resting);
@@ -234,9 +244,7 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
     if (isComposing) {
       isComposing = false;
       if (page.activeElement === box) {
-        isMoving = true;
-        box.blur();
-        focusBox();
+        refocus();
       }
     }
   };
@@ -499,10 +507,10 @@ export const createGfxText = ({ canvas, storage, ring, input, unlock }) => {
           const shown = view === null || view === undefined ? 0 : view.height * view.scale;
           if (page.activeElement === box && globalThis.innerHeight - shown < KEYBOARD_MIN) {
             // It has the focus and no keyboard: the viewer sent that away.
-            isMoving = true;
-            box.blur();
+            refocus();
+          } else {
+            focusBox();
           }
-          focusBox();
         },
         { passive: false },
       );

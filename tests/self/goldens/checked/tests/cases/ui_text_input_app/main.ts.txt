@@ -6529,7 +6529,7 @@ function Cells<Desk, i32>.make(this: Cells<Desk, i32>, rt: Rt, store: i32, kind:
   calls: nish.Ref$i32.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Desk nish.setAt$$Ref$i32 nish.setAt$bool nish.setAt$fr1.$Desk.i32 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$i32.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -6559,7 +6559,7 @@ function Cells<Desk, f64>.make(this: Cells<Desk, f64>, rt: Rt, store: i32, kind:
   calls: nish.Ref$f64.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Desk nish.setAt$$Ref$f64 nish.setAt$bool nish.setAt$fr1.$Desk.f64 nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$f64.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -6589,7 +6589,7 @@ function Cells<Desk, boolean>.make(this: Cells<Desk, boolean>, rt: Rt, store: i3
   calls: nish.Ref$bool.constructor nish.Rt.node nish.Rt.slotOf nish.setAt$$Desk nish.setAt$$Ref$bool nish.setAt$bool nish.setAt$fr1.$Desk.bool nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Rt.node#0 nish.Ref$bool.constructor#1 nish.Rt.slotOf#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Rt.node -> @nish.Rt.node
@@ -6635,7 +6635,7 @@ function Store<Desk>.computedI32(this: Store<Desk>, c: Desk, f: (Desk) => i32): 
   escaping: f
   calls: nish.Cells$$Desk$i32.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Desk$i32.make#4
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Cells$$Desk$i32.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Desk, i32>.make -> @nish.Cells$$Desk$i32.make
 function Store<Desk>.computedF64(this: Store<Desk>, c: Desk, f: (Desk) => f64): Ref<f64> -> @nish.Store$$Desk.computedF64 [exported method instance]
@@ -6644,7 +6644,7 @@ function Store<Desk>.computedF64(this: Store<Desk>, c: Desk, f: (Desk) => f64): 
   escaping: f
   calls: nish.Cells$$Desk$f64.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Desk$f64.make#4
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Cells$$Desk$f64.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Desk, f64>.make -> @nish.Cells$$Desk$f64.make
 function Store<Desk>.computedBool(this: Store<Desk>, c: Desk, f: (Desk) => boolean): Ref<boolean> -> @nish.Store$$Desk.computedBool [exported method instance]
@@ -6653,7 +6653,7 @@ function Store<Desk>.computedBool(this: Store<Desk>, c: Desk, f: (Desk) => boole
   escaping: f
   calls: nish.Cells$$Desk$bool.make
   pointer this: size=96 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Cells$$Desk$bool.make#4
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Cells$$Desk$bool.make#4
   stackSites=0 stackLocals=0
   callee +0:12 Cells<Desk, boolean>.make -> @nish.Cells$$Desk$bool.make
 function Store<Desk>.computedStr(this: Store<Desk>, c: Desk, f: (Desk, TextBuf) => void): Ref<TextBuf> -> @nish.Store$$Desk.computedStr [exported method instance]
@@ -6662,7 +6662,7 @@ function Store<Desk>.computedStr(this: Store<Desk>, c: Desk, f: (Desk, TextBuf) 
   escaping: f
   calls: nish.Ref$$TextBuf.constructor nish.Rt.slotOf nish.Store$$Desk.node nish.Store$$Desk.spareText nish.setAt$$Desk nish.setAt$$Ref$$TextBuf nish.setAt$fr2.$Desk.$TextBuf.void nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.node#0 nish.Store$$Desk.spareText#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Desk>.node -> @nish.Store$$Desk.node
@@ -6689,7 +6689,7 @@ function Store<Desk>.act(this: Store<Desk>, kind: i32, c: Desk, f: (Desk) => voi
   escaping: f kind
   calls: nish.Rt.slotOf nish.Store$$Desk.node nish.setAt$$Desk nish.setAt$fr1.$Desk.void
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.node#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.setAt$$Desk#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Desk>.node -> @nish.Store$$Desk.node
@@ -6703,7 +6703,7 @@ function Store<Desk>.effect(this: Store<Desk>, c: Desk, f: (Desk) => void): Effe
   escaping: f
   calls: nish.Effect.constructor nish.Rt.runEffect nish.Store$$Desk.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.act#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.act#2
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:15 Store<Desk>.act -> @nish.Store$$Desk.act
@@ -6716,7 +6716,7 @@ function Store<Desk>.handler(this: Store<Desk>, c: Desk, f: (Desk) => void): Han
   escaping: f
   calls: nish.Handler.constructor nish.Store$$Desk.act nish_alloc_struct
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.act#0
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.act#2
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.act#2
   stackSites=0 stackLocals=0
   callee +0:12 new Handler -> @nish.Handler.constructor
   callee +0:33 Store<Desk>.act -> @nish.Store$$Desk.act
@@ -6737,7 +6737,7 @@ function Store<Desk>.repoint(this: Store<Desk>, ctx: Desk[], n: i32, c: Desk): b
   calls: nish.Rt.invalidate nish.Rt.slotOf
   pointer this: size=96 writesThrough=false captured=false
   pointer ctx: size=0 writesThrough=true captured=false
-  pointer c: size=64 writesThrough=true captured=true
+  pointer c: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:11 i: i32 (const)
   callee -4:15 Rt.slotOf -> @nish.Rt.slotOf
@@ -6748,7 +6748,7 @@ function Store<Desk>.setCtxI32(this: Store<Desk>, r: Ref<i32>, c: Desk): boolean
   calls: nish.Store$$Desk.mine nish.Store$$Desk.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.mine#0 nish.Store$$Desk.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Desk>.mine -> @nish.Store$$Desk.mine
   callee +0:60 Store<Desk>.repoint -> @nish.Store$$Desk.repoint
@@ -6758,7 +6758,7 @@ function Store<Desk>.setCtxF64(this: Store<Desk>, r: Ref<f64>, c: Desk): boolean
   calls: nish.Store$$Desk.mine nish.Store$$Desk.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.mine#0 nish.Store$$Desk.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Desk>.mine -> @nish.Store$$Desk.mine
   callee +0:60 Store<Desk>.repoint -> @nish.Store$$Desk.repoint
@@ -6768,7 +6768,7 @@ function Store<Desk>.setCtxBool(this: Store<Desk>, r: Ref<boolean>, c: Desk): bo
   calls: nish.Store$$Desk.mine nish.Store$$Desk.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.mine#0 nish.Store$$Desk.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Desk>.mine -> @nish.Store$$Desk.mine
   callee +0:61 Store<Desk>.repoint -> @nish.Store$$Desk.repoint
@@ -6778,7 +6778,7 @@ function Store<Desk>.setCtxStr(this: Store<Desk>, r: Ref<TextBuf>, c: Desk): boo
   calls: nish.Store$$Desk.mine nish.Store$$Desk.repoint
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Store$$Desk.mine#0 nish.Store$$Desk.repoint#0
   pointer r: size=24 writesThrough=false captured=false
-  pointer c: size=64 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
+  pointer c: size=56 writesThrough=true captured=true passedTo=nish.Store$$Desk.repoint#3
   stackSites=0 stackLocals=0
   callee +0:12 Store<Desk>.mine -> @nish.Store$$Desk.mine
   callee +0:61 Store<Desk>.repoint -> @nish.Store$$Desk.repoint
@@ -7218,7 +7218,7 @@ function setAt<Desk>(a: Desk[], i: i32, v: Desk): void -> @nish.setAt$$Desk [ins
   escaping: i v
   calls: nish_array_grow
   pointer a: size=0 writesThrough=true captured=false
-  pointer v: size=64 writesThrough=true captured=true
+  pointer v: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function setAt<(Desk) => i32>(a: ((Desk) => i32)[], i: i32, v: (Desk) => i32): void -> @nish.setAt$fr1.$Desk.i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -7428,19 +7428,19 @@ function $ref.9.fr1.$Hand.void.30($t: i32, $a0: Hand): void -> @$ref.9.fr1.$Hand
   callee +0:1 pull -> @nish.pull
 function $ref.9.fr1.$Desk.i32.31($t: i32, $a0: Desk): i32 -> @$ref.9.fr1.$Desk.i32.31
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.9.fr1.$Desk.f64.32($t: i32, $a0: Desk): f64 -> @$ref.9.fr1.$Desk.f64.32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.9.fr1.$Desk.bool.33($t: i32, $a0: Desk): boolean -> @$ref.9.fr1.$Desk.bool.33
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.9.fr2.$Desk.$TextBuf.void.34($t: i32, $a0: Desk, $a1: TextBuf): void -> @$ref.9.fr2.$Desk.$TextBuf.void.34
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer $a0: size=64 writesThrough=false captured=false
+  pointer $a0: size=56 writesThrough=false captured=false
   pointer $a1: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function $ref.9.fr1.$Desk.void.35($t: i32, $a0: Desk): void -> @$ref.9.fr1.$Desk.void.35
@@ -7448,7 +7448,7 @@ function $ref.9.fr1.$Desk.void.35($t: i32, $a0: Desk): void -> @$ref.9.fr1.$Desk
   sharedWrite: via nish.hear
   escaping: $t
   calls: nish.hear nish.listen
-  pointer $a0: size=64 writesThrough=true captured=false passedTo=nish.hear#0 nish.listen#0
+  pointer $a0: size=56 writesThrough=true captured=false passedTo=nish.hear#0 nish.listen#0
   stackSites=0 stackLocals=0
   callee +0:1 hear -> @nish.hear
   callee +0:1 listen -> @nish.listen
@@ -19674,7 +19674,7 @@ const DELETE: i32 = 127
 const FONT_WIDE: f64 = 6
 const FONT_HIGH: f64 = 8
 const WIDE: f64 = 1000000000
-const FARTHEST: f64 = 1000000
+const FARTHEST: f64 = 1000000000
 const PAGE: f64 = 0.9
 const TINT: f64 = 0.3
 const TWICE_MS: f64 = 500
@@ -19704,6 +19704,7 @@ struct Log (class) size=40 align=8
   field cost: i32 index=6 offset=32 initialized
   constructor -> @nish._________std_ui_text_input$.Log.constructor
   method clear -> @nish._________std_ui_text_input$.Log.clear
+  method place -> @nish._________std_ui_text_input$.Log.place
   method word -> @nish._________std_ui_text_input$.Log.word
   method write -> @nish._________std_ui_text_input$.Log.write
   method size -> @nish._________std_ui_text_input$.Log.size
@@ -19733,35 +19734,36 @@ struct TextInput (class) size=264 align=8 exported
   field composing: TextBuf index=17 offset=136 readonly initialized
   field goal: f64 index=18 offset=144 initialized
   field atX: f64 index=19 offset=152 initialized
-  field lineHeight: f64 index=20 offset=160 initialized
-  field room: f64 index=21 offset=168 initialized
-  field high: f64 index=22 offset=176 initialized
-  field end: f64 index=23 offset=184 initialized
-  field dot: i32 index=24 offset=192 initialized
-  field seen: u32 index=25 offset=196
-  field how: Edit index=26 offset=200 initialized
-  field run: i32 index=27 offset=204 initialized
-  field composedAt: i32 index=28 offset=208 initialized
-  field composeFrom: i32 index=29 offset=212 initialized
-  field composeTo: i32 index=30 offset=216 initialized
-  field composeCursor: i32 index=31 offset=220 initialized
-  field goalAt: i32 index=32 offset=224 initialized
-  field atByte: i32 index=33 offset=228 initialized
-  field atRow: i32 index=34 offset=232 initialized
-  field rowFrom: i32 index=35 offset=236 initialized
-  field rowTo: i32 index=36 offset=240 initialized
-  field rows: i32 index=37 offset=244 initialized
-  field sized: i32 index=38 offset=248 initialized
-  field isMulti: boolean index=39 offset=252 initialized
-  field isMasked: boolean index=40 offset=253 initialized
-  field isSame: boolean index=41 offset=254 initialized
-  field isSwap: boolean index=42 offset=255 initialized
-  field isComposing: boolean index=43 offset=256 initialized
-  field isFocused: boolean index=44 offset=257 initialized
-  field hadFont: boolean index=45 offset=258 initialized
-  field isDue: boolean index=46 offset=259 initialized
-  field isRevealing: boolean index=47 offset=260 initialized
-  field isShowing: boolean index=48 offset=261 initialized
+  field room: f64 index=20 offset=160 initialized
+  field high: f64 index=21 offset=168 initialized
+  field end: f64 index=22 offset=176 initialized
+  field dot: i32 index=23 offset=184 initialized
+  field seen: u32 index=24 offset=188
+  field drawn: u32 index=25 offset=192 initialized
+  field turned: i32 index=26 offset=196 initialized
+  field how: Edit index=27 offset=200 initialized
+  field run: i32 index=28 offset=204 initialized
+  field composedAt: i32 index=29 offset=208 initialized
+  field composeFrom: i32 index=30 offset=212 initialized
+  field composeTo: i32 index=31 offset=216 initialized
+  field composeCursor: i32 index=32 offset=220 initialized
+  field goalAt: i32 index=33 offset=224 initialized
+  field atByte: i32 index=34 offset=228 initialized
+  field atRow: i32 index=35 offset=232 initialized
+  field rowFrom: i32 index=36 offset=236 initialized
+  field rowTo: i32 index=37 offset=240 initialized
+  field rows: i32 index=38 offset=244 initialized
+  field sized: i32 index=39 offset=248 initialized
+  field isMulti: boolean index=40 offset=252 initialized
+  field isMasked: boolean index=41 offset=253 initialized
+  field isSame: boolean index=42 offset=254 initialized
+  field isSwap: boolean index=43 offset=255 initialized
+  field isComposing: boolean index=44 offset=256 initialized
+  field isFocused: boolean index=45 offset=257 initialized
+  field hadFont: boolean index=46 offset=258 initialized
+  field isDue: boolean index=47 offset=259 initialized
+  field isRevealing: boolean index=48 offset=260 initialized
+  field isShowing: boolean index=49 offset=261 initialized
   constructor -> @nish.TextInput.constructor
   method multiline -> @nish.TextInput.multiline
   method password -> @nish.TextInput.password
@@ -19772,8 +19774,10 @@ struct TextInput (class) size=264 align=8 exported
   method select -> @nish.TextInput.select
   method insert -> @nish.TextInput.insert
   method turn -> @nish.TextInput.turn
+  method redraw -> @nish.TextInput.redraw
   method sync -> @nish.TextInput.sync
   method own -> @nish.TextInput.own
+  method canWrite -> @nish.TextInput.canWrite
   method put -> @nish.TextInput.put
   method low -> @nish.TextInput.low
   method top -> @nish.TextInput.top
@@ -19784,16 +19788,20 @@ struct TextInput (class) size=264 align=8 exported
   method moveTo -> @nish.TextInput.moveTo
   method compose -> @nish.TextInput.compose
   method commit -> @nish.TextInput.commit
+  method endComposing -> @nish.TextInput.endComposing
   method holdKeys -> @nish.TextInput.holdKeys
   method stop -> @nish.TextInput.stop
+  method isStale -> @nish.TextInput.isStale
   method draw -> @nish.TextInput.draw
   method drawComposing -> @nish.TextInput.drawComposing
   method drawUnit -> @nish.TextInput.drawUnit
   method unitSize -> @nish.TextInput.unitSize
+  method composedSize -> @nish.TextInput.composedSize
   method toShown -> @nish.TextInput.toShown
   method toValue -> @nish.TextInput.toValue
   method shownCursor -> @nish.TextInput.shownCursor
   method find -> @nish.TextInput.find
+  method lineHigh -> @nish.TextInput.lineHigh
   method under -> @nish.TextInput.under
   method place -> @nish.TextInput.place
   method near -> @nish.TextInput.near
@@ -19821,17 +19829,16 @@ struct Hand (class) size=40 align=8
   field clicks: i32 index=4 offset=32 initialized
   field isPicking: boolean index=5 offset=36 initialized
   constructor -> @nish.Hand.constructor
-struct Desk (class) size=64 align=8
+struct Desk (class) size=56 align=8
   field ui: Ui index=0 offset=0 readonly
   field before: Desk | null index=1 offset=8
   field field: TextInput | null index=2 offset=16 initialized
   field said: GfxWritten index=3 offset=24 readonly initialized
   field raw: TextBuf index=4 offset=32 readonly initialized
   field clean: TextBuf index=5 offset=40 readonly initialized
-  field spare: TextBuf index=6 offset=48 readonly initialized
-  field from: i32 index=7 offset=56 initialized
-  field isLost: boolean index=8 offset=60 initialized
-  field isCut: boolean index=9 offset=61 initialized
+  field from: i32 index=6 offset=48 initialized
+  field isLost: boolean index=7 offset=52 initialized
+  field isCut: boolean index=8 offset=53 initialized
   constructor -> @nish.Desk.constructor
   method now -> @nish.Desk.now
   method lose -> @nish.Desk.lose
@@ -19846,6 +19853,8 @@ struct Desk (class) size=64 align=8
   method edit -> @nish.Desk.edit
   method move -> @nish.Desk.move
   method settle -> @nish.Desk.settle
+  method valueAt -> @nish.Desk.valueAt
+  method boxAt -> @nish.Desk.boxAt
 struct Fields (class) size=48 align=8
   field rt: Rt index=0 offset=0 readonly
   field made: Store<TextInput> index=1 offset=8 readonly
@@ -19915,6 +19924,15 @@ function cutOf(t: TextBuf, i: i32): i32 -> @nish.cutOf
   callee +1:37 isRest -> @nish.isRest
   callee +1:44 byteAt -> @nish.byteAt
   callee +2:10 less -> @nish._________std_ui_text_input$.less
+function countOf(t: TextBuf): i32 -> @nish.countOf
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.endOf nish.sum
+  pointer t: size=16 writesThrough=false captured=false passedTo=nish.endOf#0
+  stackSites=0 stackLocals=0
+  local +0:7 count: i32 (let)
+  local +1:7 i: i32 (let)
+  callee +3:9 endOf -> @nish.endOf
+  callee +4:13 sum -> @nish.sum
 function sizeOf(first: i32): i32 -> @nish.sizeOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -20056,27 +20074,32 @@ function Log.clear(this: Log): void -> @nish._________std_ui_text_input$.Log.cle
   sharedWrite: +0:5
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function Log.word(this: Log, step: i32, i: i32): i32 -> @nish._________std_ui_text_input$.Log.word [method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function Log.place(this: Log, step: i32, i: i32): i32 -> @nish._________std_ui_text_input$.Log.place [method]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.sum
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 at: i32 (const)
-  local +1:11 words: i32[] (const)
-  local +2:11 k: i32 (const)
-  callee +2:15 sum -> @nish.sum
+  callee +0:12 sum -> @nish.sum
+function Log.word(this: Log, step: i32, i: i32): i32 -> @nish._________std_ui_text_input$.Log.word [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i step
+  calls: nish._________std_ui_text_input$.Log.place
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish._________std_ui_text_input$.Log.place#0
+  stackSites=0 stackLocals=0
+  local +0:11 words: i32[] (const)
+  local +1:11 k: i32 (const)
+  callee +1:15 Log.place -> @nish._________std_ui_text_input$.Log.place
 function Log.write(this: Log, step: i32, i: i32, v: i32): void -> @nish._________std_ui_text_input$.Log.write [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: i v
-  calls: nish.sum nish_array_grow
-  pointer this: size=40 writesThrough=false captured=false
+  escaping: i step v
+  calls: nish._________std_ui_text_input$.Log.place nish_array_grow
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish._________std_ui_text_input$.Log.place#0
   stackSites=0 stackLocals=0
-  local -4:11 at: i32 (const)
   local -3:11 words: i32[] (const)
   local -2:11 k: i32 (const)
-  callee -2:15 sum -> @nish.sum
+  callee -2:15 Log.place -> @nish._________std_ui_text_input$.Log.place
 function Log.size(this: Log, step: i32): i32 -> @nish._________std_ui_text_input$.Log.size [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: step
@@ -20104,12 +20127,12 @@ function Log.goesOn(this: Log, from: i32): boolean -> @nish._________std_ui_text
   callee +1:61 Log.word -> @nish._________std_ui_text_input$.Log.word
   callee +1:81 Log.word -> @nish._________std_ui_text_input$.Log.word
 function Log.note(this: Log, from: i32, to: i32, text: TextBuf, now: TextBuf, cursor: i32, anchor: i32, isJoined: boolean): void -> @nish._________std_ui_text_input$.Log.note [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: anchor cursor from to
-  calls: nish.TextBuf.byte nish.TextBuf.put nish._________std_ui_text_input$.Log.clear nish._________std_ui_text_input$.Log.forget nish._________std_ui_text_input$.Log.goesOn nish._________std_ui_text_input$.Log.trim nish._________std_ui_text_input$.Log.word nish._________std_ui_text_input$.Log.write nish._________std_ui_text_input$.less nish.sum
+  calls: nish.TextBuf.byte nish.TextBuf.put nish.TextBuf.text nish._________std_ui_text_input$.Log.clear nish._________std_ui_text_input$.Log.forget nish._________std_ui_text_input$.Log.goesOn nish._________std_ui_text_input$.Log.trim nish._________std_ui_text_input$.Log.word nish._________std_ui_text_input$.Log.write nish._________std_ui_text_input$.less nish.sum
   pointer this: size=40 writesThrough=true captured=false passedTo=nish._________std_ui_text_input$.Log.forget#0 nish._________std_ui_text_input$.Log.clear#0 nish._________std_ui_text_input$.Log.goesOn#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.word#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.write#0 nish._________std_ui_text_input$.Log.trim#0
-  pointer text: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.byte#0
+  pointer text: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.text#1
   pointer now: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.byte#0
   stackSites=0 stackLocals=0
   callee -19:5 Log.forget -> @nish._________std_ui_text_input$.Log.forget
@@ -20139,11 +20162,9 @@ function Log.note(this: Log, from: i32, to: i32, text: TextBuf, now: TextBuf, cu
   local +4:14 i: i32 (let)
   callee +5:7 TextBuf.put -> @nish.TextBuf.put
   callee +5:17 TextBuf.byte -> @nish.TextBuf.byte
-  local +7:14 i: i32 (let)
-  callee +8:7 TextBuf.put -> @nish.TextBuf.put
-  callee +8:17 TextBuf.byte -> @nish.TextBuf.byte
-  callee +11:17 sum -> @nish.sum
-  callee +12:5 Log.trim -> @nish._________std_ui_text_input$.Log.trim
+  callee +7:5 TextBuf.text -> @nish.TextBuf.text
+  callee +9:17 sum -> @nish.sum
+  callee +10:5 Log.trim -> @nish._________std_ui_text_input$.Log.trim
 function Log.forget(this: Log): void -> @nish._________std_ui_text_input$.Log.forget [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -20172,22 +20193,22 @@ function Log.trim(this: Log): void -> @nish._________std_ui_text_input$.Log.trim
   callee +0:19 less -> @nish._________std_ui_text_input$.less
   callee +0:35 sum -> @nish.sum
   callee +1:15 sum -> @nish.sum
-  callee +4:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
-  local +7:11 bytes: TextBuf (const)
-  local +8:11 kept: i32 (const)
-  callee +8:18 less -> @nish._________std_ui_text_input$.less
-  local +9:14 step: i32 (let)
-  local +10:16 i: i32 (let)
-  callee +11:9 Log.write -> @nish._________std_ui_text_input$.Log.write
-  callee +11:29 Log.word -> @nish._________std_ui_text_input$.Log.word
-  callee +11:39 sum -> @nish.sum
-  local +14:14 i: i32 (let)
-  callee +15:7 TextBuf.poke -> @nish.TextBuf.poke
-  callee +15:18 less -> @nish._________std_ui_text_input$.less
-  callee +15:33 TextBuf.byte -> @nish.TextBuf.byte
-  callee +17:20 less -> @nish._________std_ui_text_input$.less
-  callee +19:17 less -> @nish._________std_ui_text_input$.less
-  callee +20:15 less -> @nish._________std_ui_text_input$.less
+  callee +6:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
+  local +9:11 bytes: TextBuf (const)
+  local +10:11 kept: i32 (const)
+  callee +10:18 less -> @nish._________std_ui_text_input$.less
+  local +11:14 step: i32 (let)
+  local +12:16 i: i32 (let)
+  callee +13:9 Log.write -> @nish._________std_ui_text_input$.Log.write
+  callee +13:29 Log.word -> @nish._________std_ui_text_input$.Log.word
+  callee +13:39 sum -> @nish.sum
+  local +16:14 i: i32 (let)
+  callee +17:7 TextBuf.poke -> @nish.TextBuf.poke
+  callee +17:18 less -> @nish._________std_ui_text_input$.less
+  callee +17:33 TextBuf.byte -> @nish.TextBuf.byte
+  callee +19:20 less -> @nish._________std_ui_text_input$.less
+  callee +21:17 less -> @nish._________std_ui_text_input$.less
+  callee +22:15 less -> @nish._________std_ui_text_input$.less
 function Log.constructor(this: Log): void -> @nish._________std_ui_text_input$.Log.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.TextBuf.constructor nish_alloc_struct
@@ -20212,7 +20233,7 @@ function TextInput.constructor(this: TextInput, ui: Ui, desk: Desk, value: Text)
   calls: nish.Ref$$TextBuf.peek nish.TextBuf.constructor nish.Ui.column nish.Ui.row nish.Ui.text nish.UiNode.absolute nish.UiNode.border nish.UiNode.child nish.UiNode.clip nish.UiNode.justifyCenter nish.UiNode.left nish.UiNode.minWidth nish.UiNode.opacity nish.UiNode.pointerEvents nish.UiNode.shrink nish.UiNode.tabIndex nish.UiNode.top nish._________std_ui_text_input$.Log.constructor nish.markOf nish.signal$f64 nish.signal$i32 nish_alloc_struct
   pointer this: size=264 writesThrough=true captured=false
   pointer ui: size=160 writesThrough=true captured=true passedTo=nish.Ui.text#0 nish.Ui.row#0 nish.Ui.row#0 nish.markOf#0 nish.markOf#0 nish.markOf#0 nish.Ui.row#0 nish.Ui.column#0
-  pointer desk: size=64 writesThrough=true captured=true
+  pointer desk: size=56 writesThrough=true captured=true
   pointer value: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 rt: Rt (const)
@@ -20308,14 +20329,14 @@ function TextInput.show(this: TextInput, value: Text): void -> @nish.TextInput.s
 function TextInput.undo(this: TextInput): boolean -> @nish.TextInput.undo [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Rt.begin nish.Rt.end nish.Text.spliceBytes nish.TextInput.commit nish.TextInput.own nish.TextInput.put nish.TextInput.sync nish._________std_ui_text_input$.Log.isJoined nish._________std_ui_text_input$.Log.size nish._________std_ui_text_input$.Log.word nish._________std_ui_text_input$.less nish.sum
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.commit#0 nish.TextInput.sync#0 nish.TextInput.put#0 nish.TextInput.own#0
+  calls: nish.Rt.begin nish.Rt.end nish.Text.spliceBytes nish.TextInput.canWrite nish.TextInput.commit nish.TextInput.own nish.TextInput.put nish._________std_ui_text_input$.Log.isJoined nish._________std_ui_text_input$.Log.size nish._________std_ui_text_input$.Log.word nish._________std_ui_text_input$.less nish.sum
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.commit#0 nish.TextInput.canWrite#0 nish.TextInput.put#0 nish.TextInput.own#0
   stackSites=0 stackLocals=0
-  callee -16:5 TextInput.commit -> @nish.TextInput.commit
-  callee -15:5 TextInput.sync -> @nish.TextInput.sync
+  callee -15:5 TextInput.commit -> @nish.TextInput.commit
   local -14:11 log: Log (const)
   local -14:18 value: Text (const)
   local -13:11 rt: Rt (const)
+  callee -12:26 TextInput.canWrite -> @nish.TextInput.canWrite
   callee -9:5 Rt.begin -> @nish.Rt.begin
   local -8:9 isOpen: boolean (let)
   local -6:13 step: i32 (const)
@@ -20340,14 +20361,14 @@ function TextInput.undo(this: TextInput): boolean -> @nish.TextInput.undo [expor
 function TextInput.redo(this: TextInput): boolean -> @nish.TextInput.redo [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Rt.begin nish.Rt.end nish.Text.spliceBytes nish.TextInput.commit nish.TextInput.own nish.TextInput.put nish.TextInput.sync nish._________std_ui_text_input$.Log.isJoined nish._________std_ui_text_input$.Log.size nish._________std_ui_text_input$.Log.word nish.sum
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.commit#0 nish.TextInput.sync#0 nish.TextInput.put#0 nish.TextInput.own#0
+  calls: nish.Rt.begin nish.Rt.end nish.Text.spliceBytes nish.TextInput.canWrite nish.TextInput.commit nish.TextInput.own nish.TextInput.put nish._________std_ui_text_input$.Log.isJoined nish._________std_ui_text_input$.Log.size nish._________std_ui_text_input$.Log.word nish.sum
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.commit#0 nish.TextInput.canWrite#0 nish.TextInput.put#0 nish.TextInput.own#0
   stackSites=0 stackLocals=0
-  callee -15:5 TextInput.commit -> @nish.TextInput.commit
-  callee -14:5 TextInput.sync -> @nish.TextInput.sync
+  callee -14:5 TextInput.commit -> @nish.TextInput.commit
   local -13:11 log: Log (const)
   local -13:18 value: Text (const)
   local -12:11 rt: Rt (const)
+  callee -11:35 TextInput.canWrite -> @nish.TextInput.canWrite
   callee -8:5 Rt.begin -> @nish.Rt.begin
   local -7:9 isOpen: boolean (let)
   local -5:13 step: i32 (const)
@@ -20378,9 +20399,9 @@ function TextInput.select(this: TextInput, anchor: i32, cursor: i32): void -> @n
   calls: nish.Ref$$TextBuf.peek nish.TextInput.commit nish.TextInput.put nish.cutOf
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.commit#0 nish.TextInput.put#0
   stackSites=0 stackLocals=0
-  local -3:11 text: TextBuf (const)
-  callee -3:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
-  callee -2:5 TextInput.commit -> @nish.TextInput.commit
+  callee -3:5 TextInput.commit -> @nish.TextInput.commit
+  local -2:11 text: TextBuf (const)
+  callee -2:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
   callee -1:5 TextInput.put -> @nish.TextInput.put
   callee -1:14 cutOf -> @nish.cutOf
   callee -1:35 cutOf -> @nish.cutOf
@@ -20402,27 +20423,48 @@ function TextInput.insert(this: TextInput, text: string): boolean -> @nish.TextI
   callee +5:36 TextInput.top -> @nish.TextInput.top
 function TextInput.turn(this: TextInput): void -> @nish.TextInput.turn [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextInput.redraw
+  calls: nish.Desk.lose nish.TextInput.redraw
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.redraw#0 nish.Desk.lose#1
+  stackSites=0 stackLocals=0
+  callee +0:5 TextInput.redraw -> @nish.TextInput.redraw
+  callee +1:5 Desk.lose -> @nish.Desk.lose
+function TextInput.redraw(this: TextInput): void -> @nish.TextInput.redraw [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Signal$i32.set
-  calls: nish.Desk.lose nish.Signal$i32.peek nish.Signal$i32.set nish.gfxNextCount
-  pointer this: size=264 writesThrough=false captured=false passedTo=nish.Desk.lose#1
+  calls: nish.Signal$i32.peek nish.Signal$i32.set nish.gfxNextCount
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 Signal<i32>.set -> @nish.Signal$i32.set
   callee +0:20 gfxNextCount -> @nish.gfxNextCount
   callee +0:33 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +1:5 Desk.lose -> @nish.Desk.lose
 function TextInput.sync(this: TextInput): void -> @nish.TextInput.sync [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish._________std_ui_text_input$.Log.clear
-  calls: nish.TextInput.own nish._________std_ui_text_input$.Log.clear
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.own#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Ref$$TextBuf.peek
+  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.own nish.TextInput.put nish._________std_ui_text_input$.Log.clear nish.cutOf
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.own#0 nish.TextInput.put#0
   stackSites=0 stackLocals=0
-  callee +0:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
-  callee +1:7 TextInput.own -> @nish.TextInput.own
+  local +0:13 text: TextBuf (const)
+  callee +0:20 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  callee +1:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
+  callee +2:7 TextInput.own -> @nish.TextInput.own
+  callee +3:7 TextInput.put -> @nish.TextInput.put
+  callee +3:16 cutOf -> @nish.cutOf
+  callee +3:28 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +3:49 cutOf -> @nish.cutOf
+  callee +3:61 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.own(this: TextInput): void -> @nish.TextInput.own [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function TextInput.canWrite(this: TextInput): boolean -> @nish.TextInput.canWrite [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Ref$$TextBuf.live nish.Rt.canChange
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Ref<TextBuf>.live -> @nish.Ref$$TextBuf.live
+  callee +0:37 Rt.canChange -> @nish.Rt.canChange
 function TextInput.put(this: TextInput, anchor: i32, cursor: i32): void -> @nish.TextInput.put [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Rt.begin
@@ -20453,13 +20495,14 @@ function TextInput.top(this: TextInput): i32 -> @nish.TextInput.top [exported me
   callee +0:37 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.type(this: TextInput, raw: TextBuf, how: Edit): boolean -> @nish.TextInput.type [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.cleanText
+  sharedWrite: +0:5
   escaping: how
-  calls: nish.TextInput.change nish.TextInput.low nish.TextInput.top nish.cleanText
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.change#0 nish.TextInput.low#0 nish.TextInput.top#0
+  calls: nish.TextInput.change nish.TextInput.low nish.TextInput.sync nish.TextInput.top nish.cleanText
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.change#0 nish.TextInput.low#0 nish.TextInput.top#0
   pointer raw: size=16 writesThrough=false captured=false passedTo=nish.cleanText#0
   stackSites=0 stackLocals=0
-  local +0:11 clean: TextBuf (const)
+  local -2:11 clean: TextBuf (const)
+  callee -1:5 TextInput.sync -> @nish.TextInput.sync
   callee +1:5 cleanText -> @nish.cleanText
   callee +3:32 TextInput.change -> @nish.TextInput.change
   callee +3:44 TextInput.low -> @nish.TextInput.low
@@ -20468,8 +20511,8 @@ function TextInput.change(this: TextInput, from: i32, to: i32, text: TextBuf, ho
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from how to
-  calls: nish.Ref$$TextBuf.live nish.Ref$$TextBuf.peek nish.Rt.begin nish.Rt.canChange nish.Rt.end nish.Signal$i32.peek nish.Text.spliceBytes nish.TextInput.joins nish.TextInput.put nish.TextInput.sync nish._________std_ui_text_input$.Log.clear nish._________std_ui_text_input$.Log.note nish._________std_ui_text_input$.less nish.sum
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.joins#0 nish.TextInput.put#0
+  calls: nish.Ref$$TextBuf.peek nish.Rt.begin nish.Rt.end nish.Signal$i32.peek nish.Text.spliceBytes nish.TextInput.canWrite nish.TextInput.joins nish.TextInput.put nish.TextInput.sync nish._________std_ui_text_input$.Log.clear nish._________std_ui_text_input$.Log.note nish._________std_ui_text_input$.less nish.sum
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.canWrite#0 nish.TextInput.sync#0 nish.TextInput.joins#0 nish.TextInput.put#0
   pointer text: size=16 writesThrough=false captured=false passedTo=nish.TextInput.joins#3 nish._________std_ui_text_input$.Log.note#3 nish.Text.spliceBytes#3
   stackSites=0 stackLocals=0
   local -12:11 log: Log (const)
@@ -20477,8 +20520,7 @@ function TextInput.change(this: TextInput, from: i32, to: i32, text: TextBuf, ho
   local -11:11 rt: Rt (const)
   local -10:11 now: TextBuf (const)
   callee -10:17 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
-  callee -6:10 Ref<TextBuf>.live -> @nish.Ref$$TextBuf.live
-  callee -6:31 Rt.canChange -> @nish.Rt.canChange
+  callee -6:10 TextInput.canWrite -> @nish.TextInput.canWrite
   callee -3:5 TextInput.sync -> @nish.TextInput.sync
   local -2:11 isJoined: boolean (const)
   callee -2:37 TextInput.joins -> @nish.TextInput.joins
@@ -20514,68 +20556,75 @@ function TextInput.joins(this: TextInput, from: i32, to: i32, text: TextBuf, how
   callee +14:50 less -> @nish._________std_ui_text_input$.less
   local +15:11 next: Kind (const)
   callee +15:18 kindAt -> @nish.kindAt
-  local +17:11 isNew: boolean (const)
-  callee +19:27 Log.goesOn -> @nish._________std_ui_text_input$.Log.goesOn
+  local +18:11 isNew: boolean (const)
+  callee +21:27 Log.goesOn -> @nish._________std_ui_text_input$.Log.goesOn
 function TextInput.erase(this: TextInput, to: i32): void -> @nish.TextInput.erase [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TextBuf.clear
+  sharedWrite: +0:5
   escaping: to
-  calls: nish.TextBuf.clear nish.TextInput.change nish.TextInput.low nish.TextInput.top nish._________std_ui_text_input$.least nish._________std_ui_text_input$.most
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.low#0 nish.TextInput.top#0 nish.TextInput.change#0 nish.TextInput.change#0
+  calls: nish.TextBuf.clear nish.TextInput.change nish.TextInput.low nish.TextInput.sync nish.TextInput.top nish._________std_ui_text_input$.least nish._________std_ui_text_input$.most
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.low#0 nish.TextInput.top#0 nish.TextInput.change#0 nish.TextInput.change#0
   stackSites=0 stackLocals=0
-  local +0:11 clean: TextBuf (const)
-  callee +1:5 TextBuf.clear -> @nish.TextBuf.clear
-  local +2:11 from: i32 (const)
-  callee +2:18 TextInput.low -> @nish.TextInput.low
-  local +3:11 end: i32 (const)
-  callee +3:17 TextInput.top -> @nish.TextInput.top
-  callee +5:7 TextInput.change -> @nish.TextInput.change
-  callee +8:5 TextInput.change -> @nish.TextInput.change
-  callee +8:17 least -> @nish._________std_ui_text_input$.least
-  callee +8:34 most -> @nish._________std_ui_text_input$.most
+  local -3:11 clean: TextBuf (const)
+  callee -2:5 TextBuf.clear -> @nish.TextBuf.clear
+  callee -1:5 TextInput.sync -> @nish.TextInput.sync
+  local +1:11 from: i32 (const)
+  callee +1:18 TextInput.low -> @nish.TextInput.low
+  local +2:11 end: i32 (const)
+  callee +2:17 TextInput.top -> @nish.TextInput.top
+  callee +4:7 TextInput.change -> @nish.TextInput.change
+  callee +7:5 TextInput.change -> @nish.TextInput.change
+  callee +7:17 least -> @nish._________std_ui_text_input$.least
+  callee +7:34 most -> @nish._________std_ui_text_input$.most
 function TextInput.moveTo(this: TextInput, at: i32, isPicking: boolean): void -> @nish.TextInput.moveTo [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: nish.Signal$i32.peek nish.TextInput.put
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.put#0
+  calls: nish.Signal$i32.peek nish.TextInput.put nish.TextInput.sync
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.put#0
   stackSites=0 stackLocals=0
+  callee -1:5 TextInput.sync -> @nish.TextInput.sync
   callee +2:5 TextInput.put -> @nish.TextInput.put
   callee +2:26 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.compose(this: TextInput, raw: TextBuf, to: i32): void -> @nish.TextInput.compose [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: to
-  calls: nish.Signal$i32.peek nish.Signal$i32.set nish.TextInput.erase nish.TextInput.low nish.TextInput.top nish.cleanText nish.cutOf nish.gfxNextCount
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.low#0 nish.TextInput.top#0 nish.TextInput.erase#0
+  calls: nish.TextInput.erase nish.TextInput.low nish.TextInput.redraw nish.TextInput.sync nish.TextInput.top nish.cleanText nish.cutOf
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.low#0 nish.TextInput.top#0 nish.TextInput.erase#0 nish.TextInput.redraw#0
   pointer raw: size=16 writesThrough=false captured=false passedTo=nish.cleanText#0
   stackSites=0 stackLocals=0
-  local -4:11 composing: TextBuf (const)
+  local -5:11 composing: TextBuf (const)
+  callee -4:5 TextInput.sync -> @nish.TextInput.sync
   callee -3:5 cleanText -> @nish.cleanText
   callee -2:33 TextInput.low -> @nish.TextInput.low
   callee -2:48 TextInput.top -> @nish.TextInput.top
   callee -1:7 TextInput.erase -> @nish.TextInput.erase
   callee +2:23 cutOf -> @nish.cutOf
-  callee +3:5 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +3:20 gfxNextCount -> @nish.gfxNextCount
-  callee +3:33 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +3:5 TextInput.redraw -> @nish.TextInput.redraw
 function TextInput.commit(this: TextInput): void -> @nish.TextInput.commit [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.TextBuf.clear nish.TextBuf.text nish.TextInput.change nish.TextInput.holdKeys nish.TextInput.low nish.TextInput.stop nish.TextInput.top nish.cleanText
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.stop#0 nish.TextInput.change#0 nish.TextInput.low#0 nish.TextInput.top#0 nish.TextInput.holdKeys#0
+  sharedWrite: +0:7
+  calls: nish.TextBuf.clear nish.TextBuf.text nish.TextInput.change nish.TextInput.endComposing nish.TextInput.low nish.TextInput.stop nish.TextInput.sync nish.TextInput.top
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.endComposing#0 nish.TextInput.stop#0 nish.TextInput.change#0 nish.TextInput.low#0 nish.TextInput.top#0
   stackSites=0 stackLocals=0
-  local -1:11 composing: TextBuf (const)
-  local +5:13 clean: TextBuf (const)
-  local +5:22 spare: TextBuf (const)
-  callee +6:7 TextBuf.clear -> @nish.TextBuf.clear
-  callee +7:7 TextBuf.text -> @nish.TextBuf.text
-  callee +8:7 TextInput.stop -> @nish.TextInput.stop
-  callee +9:7 cleanText -> @nish.cleanText
-  callee +10:7 TextInput.change -> @nish.TextInput.change
-  callee +10:19 TextInput.low -> @nish.TextInput.low
-  callee +10:31 TextInput.top -> @nish.TextInput.top
-  callee +14:5 TextInput.holdKeys -> @nish.TextInput.holdKeys
+  local -10:11 composing: TextBuf (const)
+  callee -9:5 TextInput.sync -> @nish.TextInput.sync
+  callee -8:5 TextInput.endComposing -> @nish.TextInput.endComposing
+  local -6:13 clean: TextBuf (const)
+  callee -5:7 TextBuf.clear -> @nish.TextBuf.clear
+  callee -4:7 TextBuf.text -> @nish.TextBuf.text
+  callee -3:7 TextInput.stop -> @nish.TextInput.stop
+  callee -2:7 TextInput.change -> @nish.TextInput.change
+  callee -2:19 TextInput.low -> @nish.TextInput.low
+  callee -2:31 TextInput.top -> @nish.TextInput.top
+function TextInput.endComposing(this: TextInput): void -> @nish.TextInput.endComposing [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.TextInput.holdKeys
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.holdKeys#0
+  stackSites=0 stackLocals=0
+  callee +4:5 TextInput.holdKeys -> @nish.TextInput.holdKeys
 function TextInput.holdKeys(this: TextInput): void -> @nish.TextInput.holdKeys [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -20585,14 +20634,18 @@ function TextInput.holdKeys(this: TextInput): void -> @nish.TextInput.holdKeys [
 function TextInput.stop(this: TextInput): void -> @nish.TextInput.stop [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Signal$i32.peek nish.Signal$i32.set nish.TextBuf.clear nish.TextInput.holdKeys nish.gfxNextCount
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.holdKeys#0
+  calls: nish.TextBuf.clear nish.TextInput.holdKeys nish.TextInput.redraw
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.redraw#0 nish.TextInput.holdKeys#0
   stackSites=0 stackLocals=0
   callee -1:7 TextBuf.clear -> @nish.TextBuf.clear
-  callee +1:7 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +1:22 gfxNextCount -> @nish.gfxNextCount
-  callee +1:35 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +1:7 TextInput.redraw -> @nish.TextInput.redraw
   callee +3:5 TextInput.holdKeys -> @nish.TextInput.holdKeys
+function TextInput.isStale(this: TextInput): boolean -> @nish.TextInput.isStale [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Signal$i32.peek
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:63 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.draw(this: TextInput): boolean -> @nish.TextInput.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -20605,14 +20658,15 @@ function TextInput.draw(this: TextInput): boolean -> @nish.TextInput.draw [expor
   callee -2:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
   local -1:11 cursor: i32 (const)
   callee -1:20 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +3:5 Draft.open -> @nish.Draft.open
-  local +4:9 i: i32 (let)
-  callee +7:9 TextInput.drawComposing -> @nish.TextInput.drawComposing
-  local +9:13 end: i32 (const)
-  callee +9:19 endOf -> @nish.endOf
-  callee +10:7 TextInput.drawUnit -> @nish.TextInput.drawUnit
-  callee +14:7 TextInput.drawComposing -> @nish.TextInput.drawComposing
-  callee +16:5 Draft.close -> @nish.Draft.close
+  callee +1:19 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +5:5 Draft.open -> @nish.Draft.open
+  local +6:9 i: i32 (let)
+  callee +9:9 TextInput.drawComposing -> @nish.TextInput.drawComposing
+  local +11:13 end: i32 (const)
+  callee +11:19 endOf -> @nish.endOf
+  callee +12:7 TextInput.drawUnit -> @nish.TextInput.drawUnit
+  callee +16:7 TextInput.drawComposing -> @nish.TextInput.drawComposing
+  callee +18:5 Draft.close -> @nish.Draft.close
 function TextInput.drawComposing(this: TextInput): void -> @nish.TextInput.drawComposing [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -20657,12 +20711,18 @@ function TextInput.unitSize(this: TextInput, text: TextBuf, i: i32, end: i32): i
   stackSites=0 stackLocals=0
   callee +0:12 isWhole -> @nish.isWhole
   callee +0:36 less -> @nish._________std_ui_text_input$.less
+function TextInput.composedSize(this: TextInput): i32 -> @nish.TextInput.composedSize [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish._________std_ui_text_input$.less
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 less -> @nish._________std_ui_text_input$.less
 function TextInput.toShown(this: TextInput, v: i32): i32 -> @nish.TextInput.toShown [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Ref$$TextBuf.peek
   escaping: v
-  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.unitSize nish._________std_ui_text_input$.least nish._________std_ui_text_input$.less nish._________std_ui_text_input$.most nish.endOf nish.sum
-  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.unitSize#0
+  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.composedSize nish.TextInput.unitSize nish._________std_ui_text_input$.least nish._________std_ui_text_input$.most nish.endOf nish.sum
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.unitSize#0 nish.TextInput.composedSize#0
   stackSites=0 stackLocals=0
   local +0:11 text: TextBuf (const)
   callee +0:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
@@ -20675,43 +20735,44 @@ function TextInput.toShown(this: TextInput, v: i32): i32 -> @nish.TextInput.toSh
   callee +7:21 endOf -> @nish.endOf
   callee +8:14 sum -> @nish.sum
   callee +8:22 TextInput.unitSize -> @nish.TextInput.unitSize
-  local +12:11 isAfter: boolean (const)
-  callee +12:62 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +13:22 sum -> @nish.sum
-  callee +13:30 less -> @nish._________std_ui_text_input$.less
+  callee +12:16 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +12:37 sum -> @nish.sum
+  callee +12:45 TextInput.composedSize -> @nish.TextInput.composedSize
 function TextInput.toValue(this: TextInput, s: i32): i32 -> @nish.TextInput.toValue [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Ref$$TextBuf.peek
   escaping: s
-  calls: nish.Ref$$TextBuf.peek nish.TextInput.unitSize nish._________std_ui_text_input$.less nish._________std_ui_text_input$.most nish.cutOf nish.endOf nish.sum
-  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.unitSize#0
+  calls: nish.Ref$$TextBuf.peek nish.TextInput.composedSize nish.TextInput.unitSize nish._________std_ui_text_input$.less nish._________std_ui_text_input$.most nish.cutOf nish.endOf nish.sum
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.composedSize#0 nish.TextInput.unitSize#0
   stackSites=0 stackLocals=0
   local +0:11 text: TextBuf (const)
   callee +0:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
   local +1:9 to: i32 (let)
   callee +1:14 most -> @nish._________std_ui_text_input$.most
-  callee +3:35 less -> @nish._________std_ui_text_input$.less
-  callee +3:44 less -> @nish._________std_ui_text_input$.less
-  callee +6:14 cutOf -> @nish.cutOf
-  local +8:9 i: i32 (let)
-  local +9:9 at: i32 (let)
-  local +11:13 end: i32 (const)
-  callee +11:19 endOf -> @nish.endOf
-  callee +12:12 sum -> @nish.sum
-  callee +12:20 TextInput.unitSize -> @nish.TextInput.unitSize
+  local +2:11 size: i32 (const)
+  callee +2:18 TextInput.composedSize -> @nish.TextInput.composedSize
+  callee +4:35 less -> @nish._________std_ui_text_input$.less
+  callee +7:14 cutOf -> @nish.cutOf
+  local +9:9 i: i32 (let)
+  local +10:9 at: i32 (let)
+  local +12:13 end: i32 (const)
+  callee +12:19 endOf -> @nish.endOf
+  callee +13:12 sum -> @nish.sum
+  callee +13:20 TextInput.unitSize -> @nish.TextInput.unitSize
 function TextInput.shownCursor(this: TextInput): i32 -> @nish.TextInput.shownCursor [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextInput.toShown
-  calls: nish.Signal$i32.peek nish.TextInput.toShown
-  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.toShown#0
+  calls: nish.Signal$i32.peek nish.TextInput.composedSize nish.TextInput.toShown
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.composedSize#0 nish.TextInput.toShown#0
   stackSites=0 stackLocals=0
-  callee +0:69 TextInput.toShown -> @nish.TextInput.toShown
-  callee +0:82 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +0:12 TextInput.composedSize -> @nish.TextInput.composedSize
+  callee +0:59 TextInput.toShown -> @nish.TextInput.toShown
+  callee +0:72 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.find(this: TextInput, byte: i32, row: i32, x: f64): void -> @nish.TextInput.find [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: byte row x
-  calls: llvm.maximum.f64 nish.TextLines.seek nish.UiNode.inset nish.UiNode.lines nish.UiNode.w nish._________std_ui_text_input$.least nish._________std_ui_text_input$.most nish.lineHeightOf nish.px
+  calls: llvm.maximum.f64 nish.TextLines.seek nish.UiNode.inset nish.UiNode.lines nish.UiNode.w nish._________std_ui_text_input$.least nish._________std_ui_text_input$.most nish.px
   pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -10:11 body: UiNode (const)
@@ -20730,28 +20791,34 @@ function TextInput.find(this: TextInput, byte: i32, row: i32, x: f64): void -> @
   local -2:13 at: i32 (const)
   callee -2:18 least -> @nish._________std_ui_text_input$.least
   callee -2:24 most -> @nish._________std_ui_text_input$.most
-  callee +9:5 TextLines.seek -> @nish.TextLines.seek
-  local +16:11 face: Face | null (const)
-  callee +17:55 lineHeightOf -> @nish.lineHeightOf
+  callee +8:5 TextLines.seek -> @nish.TextLines.seek
+function TextInput.lineHigh(this: TextInput): f64 -> @nish.TextInput.lineHigh [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.lineHeightOf
+  pointer this: size=264 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 face: Face | null (const)
+  local +0:19 fontPx: i32 (const)
+  callee +1:44 lineHeightOf -> @nish.lineHeightOf
 function TextInput.under(this: TextInput, x: f64, y: f64): i32 -> @nish.TextInput.under [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextInput.find
-  calls: nish.TextInput.find nish.TextInput.toValue nish.UiNode.x nish.UiNode.y nish.px
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.find#0 nish.TextInput.find#0 nish.TextInput.toValue#0
+  calls: nish.TextInput.find nish.TextInput.lineHigh nish.TextInput.toValue nish.UiNode.x nish.UiNode.y nish.px
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.lineHigh#0 nish.TextInput.find#0 nish.TextInput.toValue#0
   stackSites=0 stackLocals=0
-  callee +0:5 TextInput.find -> @nish.TextInput.find
-  local +1:11 high: f64 (const)
-  local +2:11 row: i32 (const)
-  callee +2:28 px -> @nish.px
-  callee +2:36 UiNode.y -> @nish.UiNode.y
-  callee +3:5 TextInput.find -> @nish.TextInput.find
-  callee +3:47 UiNode.x -> @nish.UiNode.x
-  callee +4:12 TextInput.toValue -> @nish.TextInput.toValue
+  local +0:11 high: f64 (const)
+  callee +0:18 TextInput.lineHigh -> @nish.TextInput.lineHigh
+  local +1:11 row: i32 (const)
+  callee +1:28 px -> @nish.px
+  callee +1:36 UiNode.y -> @nish.UiNode.y
+  callee +2:5 TextInput.find -> @nish.TextInput.find
+  callee +2:47 UiNode.x -> @nish.UiNode.x
+  callee +3:12 TextInput.toValue -> @nish.TextInput.toValue
 function TextInput.place(this: TextInput): boolean -> @nish.TextInput.place [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: llvm.maximum.f64 nish.Signal$f64.peek nish.Signal$f64.set nish.TextInput.find nish.TextInput.low nish.TextInput.near nish.TextInput.reach nish.TextInput.shownCursor nish.TextInput.slide nish.TextInput.toShown nish.TextInput.top nish.UiNode.h nish.UiNode.height nish.UiNode.minHeight nish.UiNode.opacity nish.UiNode.paddingRight nish.UiNode.shift nish.UiNode.w nish.UiNode.width nish._________std_ui_text_input$.less nish.px nish.sum nish.tint nish_ceil
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.toShown#0 nish.TextInput.low#0 nish.TextInput.toShown#0 nish.TextInput.top#0 nish.TextInput.find#0 nish.TextInput.find#0 nish.TextInput.find#0 nish.TextInput.find#0 nish.TextInput.shownCursor#0 nish.TextInput.near#0 nish.TextInput.reach#0 nish.TextInput.slide#0
+  calls: llvm.maximum.f64 nish.Signal$f64.peek nish.Signal$f64.set nish.TextInput.composedSize nish.TextInput.find nish.TextInput.lineHigh nish.TextInput.low nish.TextInput.near nish.TextInput.reach nish.TextInput.shownCursor nish.TextInput.slide nish.TextInput.toShown nish.TextInput.top nish.UiNode.h nish.UiNode.height nish.UiNode.minHeight nish.UiNode.opacity nish.UiNode.paddingRight nish.UiNode.shift nish.UiNode.w nish.UiNode.width nish._________std_ui_text_input$.less nish.px nish.sum nish.tint nish_ceil
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.composedSize#0 nish.TextInput.toShown#0 nish.TextInput.low#0 nish.TextInput.toShown#0 nish.TextInput.top#0 nish.TextInput.find#0 nish.TextInput.lineHigh#0 nish.TextInput.find#0 nish.TextInput.shownCursor#0 nish.TextInput.find#0 nish.TextInput.find#0 nish.TextInput.near#0 nish.TextInput.reach#0 nish.TextInput.slide#0
   stackSites=0 stackLocals=0
   local -4:11 body: UiNode (const)
   local -4:19 caret: UiNode (const)
@@ -20769,6 +20836,7 @@ function TextInput.place(this: TextInput): boolean -> @nish.TextInput.place [exp
   callee +1:17 UiNode.h -> @nish.UiNode.h
   callee +3:5 UiNode.paddingRight -> @nish.UiNode.paddingRight
   local +4:11 isComposed: boolean (const)
+  callee +4:24 TextInput.composedSize -> @nish.TextInput.composedSize
   local +5:11 low: i32 (const)
   callee +5:49 TextInput.toShown -> @nish.TextInput.toShown
   callee +5:62 TextInput.low -> @nish.TextInput.low
@@ -20777,40 +20845,44 @@ function TextInput.place(this: TextInput): boolean -> @nish.TextInput.place [exp
   callee +6:60 TextInput.top -> @nish.TextInput.top
   callee +7:5 TextInput.find -> @nish.TextInput.find
   local +8:11 line: f64 (const)
+  callee +8:18 TextInput.lineHigh -> @nish.TextInput.lineHigh
   local +9:11 fromX: f64 (const)
   local +9:25 fromRow: i32 (const)
-  callee +10:5 TextInput.find -> @nish.TextInput.find
-  local +11:11 toX: f64 (const)
-  local +11:23 toRow: i32 (const)
-  local +12:11 across: f64 (const)
-  local +13:11 isOn: boolean (const)
-  local +14:11 isLong: boolean (const)
-  local +15:11 y: f64 (const)
-  callee +16:5 tint -> @nish.tint
-  callee +17:5 tint -> @nish.tint
-  callee +17:53 less -> @nish._________std_ui_text_input$.less
-  callee +17:65 sum -> @nish.sum
-  callee +18:5 tint -> @nish.tint
-  callee +20:7 TextInput.find -> @nish.TextInput.find
-  local +22:11 size: f64 (const)
-  local +23:11 tall: i32 (const)
-  callee +23:18 px -> @nish.px
-  callee +24:5 UiNode.minHeight -> @nish.UiNode.minHeight
-  callee +26:7 UiNode.minHeight -> @nish.UiNode.minHeight
-  callee +26:22 px -> @nish.px
-  callee +28:5 TextInput.find -> @nish.TextInput.find
-  callee +28:15 TextInput.shownCursor -> @nish.TextInput.shownCursor
-  local +29:11 down: f64 (const)
-  callee +30:5 UiNode.shift -> @nish.UiNode.shift
-  callee +30:5 UiNode.opacity -> @nish.UiNode.opacity
-  callee +30:5 UiNode.height -> @nish.UiNode.height
-  callee +30:5 UiNode.width -> @nish.UiNode.width
-  local +37:13 now: f64 (const)
-  callee +37:19 TextInput.near -> @nish.TextInput.near
-  callee +37:29 Signal<f64>.peek -> @nish.Signal$f64.peek
-  callee +38:7 Signal<f64>.set -> @nish.Signal$f64.set
-  callee +38:42 TextInput.reach -> @nish.TextInput.reach
-  callee +41:5 TextInput.slide -> @nish.TextInput.slide
+  callee +12:7 TextInput.find -> @nish.TextInput.find
+  local +14:11 toX: f64 (const)
+  local +14:23 toRow: i32 (const)
+  local +15:11 at: i32 (const)
+  callee +15:16 TextInput.shownCursor -> @nish.TextInput.shownCursor
+  callee +18:7 TextInput.find -> @nish.TextInput.find
+  local +20:11 cursorX: f64 (const)
+  local +20:27 cursorRow: i32 (const)
+  local +21:11 across: f64 (const)
+  local +22:11 isOn: boolean (const)
+  local +23:11 isLong: boolean (const)
+  local +24:11 y: f64 (const)
+  callee +25:5 tint -> @nish.tint
+  callee +26:5 tint -> @nish.tint
+  callee +26:53 less -> @nish._________std_ui_text_input$.less
+  callee +26:65 sum -> @nish.sum
+  callee +27:5 tint -> @nish.tint
+  callee +29:7 TextInput.find -> @nish.TextInput.find
+  local +31:11 size: f64 (const)
+  local +32:11 tall: i32 (const)
+  callee +32:18 px -> @nish.px
+  callee +33:5 UiNode.minHeight -> @nish.UiNode.minHeight
+  callee +35:7 UiNode.minHeight -> @nish.UiNode.minHeight
+  callee +35:22 px -> @nish.px
+  local +37:11 down: f64 (const)
+  callee +38:5 UiNode.shift -> @nish.UiNode.shift
+  callee +38:5 UiNode.opacity -> @nish.UiNode.opacity
+  callee +38:5 UiNode.height -> @nish.UiNode.height
+  callee +38:5 UiNode.width -> @nish.UiNode.width
+  local +45:13 now: f64 (const)
+  callee +45:19 TextInput.near -> @nish.TextInput.near
+  callee +45:29 Signal<f64>.peek -> @nish.Signal$f64.peek
+  callee +46:7 Signal<f64>.set -> @nish.Signal$f64.set
+  callee +46:42 TextInput.reach -> @nish.TextInput.reach
+  callee +49:5 TextInput.slide -> @nish.TextInput.slide
 function TextInput.near(this: TextInput, v: f64): f64 -> @nish.TextInput.near [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.minimum.f64
@@ -20868,38 +20940,39 @@ function TextInput.due(this: TextInput): void -> @nish.TextInput.due [exported m
   callee +1:5 Dirty.content -> @nish.Dirty.content
 function TextInput.strike(this: TextInput, key: i32, code: i32, modifiers: i32): boolean -> @nish.TextInput.strike [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Ref$$TextBuf.peek
+  sharedWrite: via nish.TextInput.sync
   escaping: code key
-  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.breakLine nish.TextInput.command nish.TextInput.copy nish.TextInput.erase nish.TextInput.lineEnd nish.TextInput.moveTo nish.TextInput.nextTo nish.TextInput.page nish.TextInput.sideways nish.TextInput.vertical nish.cutOf
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.copy#0 nish.TextInput.command#0 nish.TextInput.sideways#0 nish.TextInput.moveTo#0 nish.TextInput.lineEnd#0 nish.TextInput.moveTo#0 nish.TextInput.lineEnd#0 nish.TextInput.vertical#0 nish.TextInput.vertical#0 nish.TextInput.vertical#0 nish.TextInput.page#0 nish.TextInput.vertical#0 nish.TextInput.page#0 nish.TextInput.erase#0 nish.TextInput.nextTo#0 nish.TextInput.erase#0 nish.TextInput.nextTo#0 nish.TextInput.breakLine#0
+  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.breakLine nish.TextInput.command nish.TextInput.copy nish.TextInput.erase nish.TextInput.lineEnd nish.TextInput.moveTo nish.TextInput.nextTo nish.TextInput.page nish.TextInput.sideways nish.TextInput.sync nish.TextInput.vertical nish.cutOf
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.copy#0 nish.TextInput.command#0 nish.TextInput.sideways#0 nish.TextInput.moveTo#0 nish.TextInput.lineEnd#0 nish.TextInput.moveTo#0 nish.TextInput.lineEnd#0 nish.TextInput.vertical#0 nish.TextInput.vertical#0 nish.TextInput.vertical#0 nish.TextInput.page#0 nish.TextInput.vertical#0 nish.TextInput.page#0 nish.TextInput.erase#0 nish.TextInput.nextTo#0 nish.TextInput.erase#0 nish.TextInput.nextTo#0 nish.TextInput.breakLine#0
   stackSites=0 stackLocals=0
-  local +0:11 isCtrl: boolean (const)
-  local +1:11 isAlt: boolean (const)
-  local +2:11 isSuper: boolean (const)
-  local +3:11 isShift: boolean (const)
-  local +4:11 text: TextBuf (const)
-  callee +4:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
-  local +5:11 at: i32 (const)
-  callee +5:16 cutOf -> @nish.cutOf
-  callee +5:28 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +8:9 TextInput.copy -> @nish.TextInput.copy
-  callee +12:18 TextInput.command -> @nish.TextInput.command
-  callee +20:9 TextInput.sideways -> @nish.TextInput.sideways
-  callee +23:9 TextInput.moveTo -> @nish.TextInput.moveTo
-  callee +23:34 TextInput.lineEnd -> @nish.TextInput.lineEnd
-  callee +26:9 TextInput.moveTo -> @nish.TextInput.moveTo
-  callee +26:44 TextInput.lineEnd -> @nish.TextInput.lineEnd
-  callee +29:32 TextInput.vertical -> @nish.TextInput.vertical
-  callee +31:32 TextInput.vertical -> @nish.TextInput.vertical
-  callee +33:32 TextInput.vertical -> @nish.TextInput.vertical
-  callee +33:56 TextInput.page -> @nish.TextInput.page
-  callee +35:32 TextInput.vertical -> @nish.TextInput.vertical
-  callee +35:57 TextInput.page -> @nish.TextInput.page
-  callee +37:9 TextInput.erase -> @nish.TextInput.erase
-  callee +37:20 TextInput.nextTo -> @nish.TextInput.nextTo
-  callee +40:9 TextInput.erase -> @nish.TextInput.erase
-  callee +40:20 TextInput.nextTo -> @nish.TextInput.nextTo
-  callee +46:9 TextInput.breakLine -> @nish.TextInput.breakLine
+  callee +0:5 TextInput.sync -> @nish.TextInput.sync
+  local +1:11 isCtrl: boolean (const)
+  local +2:11 isAlt: boolean (const)
+  local +3:11 isSuper: boolean (const)
+  local +4:11 isShift: boolean (const)
+  local +5:11 text: TextBuf (const)
+  callee +5:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  local +6:11 at: i32 (const)
+  callee +6:16 cutOf -> @nish.cutOf
+  callee +6:28 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +9:9 TextInput.copy -> @nish.TextInput.copy
+  callee +13:18 TextInput.command -> @nish.TextInput.command
+  callee +21:9 TextInput.sideways -> @nish.TextInput.sideways
+  callee +24:9 TextInput.moveTo -> @nish.TextInput.moveTo
+  callee +24:34 TextInput.lineEnd -> @nish.TextInput.lineEnd
+  callee +27:9 TextInput.moveTo -> @nish.TextInput.moveTo
+  callee +27:44 TextInput.lineEnd -> @nish.TextInput.lineEnd
+  callee +30:32 TextInput.vertical -> @nish.TextInput.vertical
+  callee +32:32 TextInput.vertical -> @nish.TextInput.vertical
+  callee +34:32 TextInput.vertical -> @nish.TextInput.vertical
+  callee +34:56 TextInput.page -> @nish.TextInput.page
+  callee +36:32 TextInput.vertical -> @nish.TextInput.vertical
+  callee +36:57 TextInput.page -> @nish.TextInput.page
+  callee +38:9 TextInput.erase -> @nish.TextInput.erase
+  callee +38:20 TextInput.nextTo -> @nish.TextInput.nextTo
+  callee +41:9 TextInput.erase -> @nish.TextInput.erase
+  callee +41:20 TextInput.nextTo -> @nish.TextInput.nextTo
+  callee +47:9 TextInput.breakLine -> @nish.TextInput.breakLine
 function TextInput.breakLine(this: TextInput): void -> @nish.TextInput.breakLine [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuf.clear
@@ -20916,12 +20989,11 @@ function TextInput.command(this: TextInput, code: i32, isShift: boolean): boolea
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: code
-  calls: nish.Ref$$TextBuf.peek nish.TextInput.copy nish.TextInput.erase nish.TextInput.moveTo nish.TextInput.redo nish.TextInput.undo nish.gfxNextCount
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.moveTo#0 nish.TextInput.moveTo#0 nish.TextInput.copy#0 nish.TextInput.copy#0 nish.TextInput.erase#0 nish.TextInput.redo#0 nish.TextInput.redo#0 nish.TextInput.undo#0
+  calls: nish.Ref$$TextBuf.peek nish.TextInput.copy nish.TextInput.erase nish.TextInput.redo nish.TextInput.select nish.TextInput.undo nish.gfxNextCount
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.select#0 nish.TextInput.copy#0 nish.TextInput.copy#0 nish.TextInput.erase#0 nish.TextInput.redo#0 nish.TextInput.redo#0 nish.TextInput.undo#0
   stackSites=0 stackLocals=0
-  callee -9:9 TextInput.moveTo -> @nish.TextInput.moveTo
-  callee -8:9 TextInput.moveTo -> @nish.TextInput.moveTo
-  callee -8:21 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  callee -8:9 TextInput.select -> @nish.TextInput.select
+  callee -8:24 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
   callee -4:9 TextInput.copy -> @nish.TextInput.copy
   callee +0:35 gfxNextCount -> @nish.gfxNextCount
   callee +4:13 TextInput.copy -> @nish.TextInput.copy
@@ -20986,14 +21058,14 @@ function TextInput.lineEnd(this: TextInput, at: i32, isRight: boolean): i32 -> @
   callee +0:15 TextInput.toShown -> @nish.TextInput.toShown
   callee +1:12 TextInput.toValue -> @nish.TextInput.toValue
 function TextInput.page(this: TextInput): i32 -> @nish.TextInput.page [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TextInput.find
-  calls: nish.TextInput.find nish._________std_ui_text_input$.most nish.px
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.find#0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.TextInput.lineHigh nish._________std_ui_text_input$.most nish.px
+  pointer this: size=264 writesThrough=false captured=false passedTo=nish.TextInput.lineHigh#0
   stackSites=0 stackLocals=0
-  callee +0:5 TextInput.find -> @nish.TextInput.find
-  callee +1:34 most -> @nish._________std_ui_text_input$.most
-  callee +1:42 px -> @nish.px
+  local +0:11 line: f64 (const)
+  callee +0:18 TextInput.lineHigh -> @nish.TextInput.lineHigh
+  callee +1:23 most -> @nish._________std_ui_text_input$.most
+  callee +1:31 px -> @nish.px
 function TextInput.vertical(this: TextInput, at: i32, isUp: boolean, by: i32, isShift: boolean): boolean -> @nish.TextInput.vertical [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -21102,8 +21174,8 @@ function dress(t: TextInput): void -> @nish.dress
 function follow(t: TextInput): void -> @nish.follow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.Signal$i32.get nish.Text.get nish.TextInput.draw nish.TextInput.due nish.TextInput.put nish.TextInput.sync nish.UiNode.showBytes nish.cutOf
-  pointer t: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.put#0 nish.TextInput.draw#0 nish.TextInput.due#0
+  calls: nish.Signal$i32.get nish.Text.get nish.TextInput.draw nish.TextInput.due nish.TextInput.isStale nish.TextInput.put nish.TextInput.sync nish.UiNode.showBytes nish.cutOf
+  pointer t: size=264 writesThrough=true captured=false passedTo=nish.TextInput.sync#0 nish.TextInput.put#0 nish.TextInput.isStale#0 nish.TextInput.draw#0 nish.TextInput.due#0
   stackSites=0 stackLocals=0
   callee -9:3 Signal<i32>.get -> @nish.Signal$i32.get
   local -8:9 text: TextBuf (const)
@@ -21116,7 +21188,8 @@ function follow(t: TextInput): void -> @nish.follow
   callee -4:3 TextInput.put -> @nish.TextInput.put
   callee -4:9 cutOf -> @nish.cutOf
   callee -4:30 cutOf -> @nish.cutOf
-  callee -3:7 TextInput.draw -> @nish.TextInput.draw
+  callee -3:7 TextInput.isStale -> @nish.TextInput.isStale
+  callee -3:22 TextInput.draw -> @nish.TextInput.draw
   callee -2:5 UiNode.showBytes -> @nish.UiNode.showBytes
   callee +2:3 TextInput.due -> @nish.TextInput.due
 function slide(t: TextInput): void -> @nish.slide
@@ -21238,14 +21311,14 @@ function Desk.constructor(this: Desk, ui: Ui, before: Desk | null): void -> @nis
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: before ui
   calls: nish.TextBuf.constructor nish_alloc_struct
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer ui: size=160 writesThrough=true captured=true
-  pointer before: size=64 writesThrough=true captured=true
+  pointer before: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Desk.now(this: Desk): TextInput | null -> @nish.Desk.now [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Ref$i32.live nish.isNode
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 field: TextInput | null (const)
   callee +1:28 Ref<i32>.live -> @nish.Ref$i32.live
@@ -21254,7 +21327,7 @@ function Desk.lose(this: Desk, field: TextInput): void -> @nish.Desk.lose [metho
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Desk.now
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Desk.now#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.now#0
   pointer field: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 now: TextInput | null (const)
@@ -21262,14 +21335,14 @@ function Desk.lose(this: Desk, field: TextInput): void -> @nish.Desk.lose [metho
 function Desk.leave(this: Desk, field: TextInput): void -> @nish.Desk.leave [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer field: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 had: TextInput | null (const)
 function Desk.fits(this: Desk, text: TextBuf): boolean -> @nish.Desk.fits [method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TextBuf.byte nish.byteIn nish.sum
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer text: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.byte#0
   stackSites=0 stackLocals=0
   local +0:11 count: i32 (const)
@@ -21282,7 +21355,7 @@ function Desk.holds(this: Desk, text: TextBuf, at: i32, edge: i32): boolean -> @
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at edge
   calls: nish.sum
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer text: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
@@ -21293,41 +21366,45 @@ function Desk.holds(this: Desk, text: TextBuf, at: i32, edge: i32): boolean -> @
 function Desk.listen(this: Desk): void -> @nish.Desk.listen [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Desk.aim nish.Desk.area nish.Desk.fill nish.Desk.fits nish.Desk.holds nish.Desk.now nish.Signal$i32.peek nish.TextInput.shownCursor nish.TextInput.toShown nish._________std_ui_text_input$.least nish._________std_ui_text_input$.less nish._________std_ui_text_input$.most nish.gfxListenText
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Desk.now#0 nish.Desk.holds#0 nish.Desk.holds#0 nish.Desk.fits#0 nish.Desk.fill#0 nish.Desk.aim#0 nish.Desk.area#0
+  calls: nish.Desk.aim nish.Desk.area nish.Desk.fill nish.Desk.fits nish.Desk.holds nish.Desk.now nish.Signal$i32.peek nish.TextInput.commit nish.TextInput.composedSize nish.TextInput.endComposing nish.TextInput.shownCursor nish.TextInput.toShown nish._________std_ui_text_input$.least nish._________std_ui_text_input$.less nish._________std_ui_text_input$.most nish.gfxListenText
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.now#0 nish.Desk.holds#0 nish.Desk.holds#0 nish.Desk.fits#0 nish.Desk.fill#0 nish.Desk.aim#0 nish.Desk.area#0
   stackSites=0 stackLocals=0
   local -1:11 held: UiNode | null (const)
   local +1:11 field: TextInput | null (const)
   callee +1:19 Desk.now -> @nish.Desk.now
   callee +4:9 gfxListenText -> @nish.gfxListenText
-  local +9:11 isNew: boolean (const)
-  callee +12:7 gfxListenText -> @nish.gfxListenText
-  local +14:11 text: TextBuf (const)
-  local +15:11 cursor: i32 (const)
-  callee +15:20 TextInput.shownCursor -> @nish.TextInput.shownCursor
-  local +16:11 anchor: i32 (const)
-  callee +16:67 TextInput.toShown -> @nish.TextInput.toShown
-  callee +16:81 Signal<i32>.peek -> @nish.Signal$i32.peek
-  local +17:11 isLong: boolean (const)
-  callee +17:20 most -> @nish._________std_ui_text_input$.most
-  callee +17:25 less -> @nish._________std_ui_text_input$.less
-  callee +17:47 less -> @nish._________std_ui_text_input$.less
-  local +18:11 edge: i32 (const)
-  local +19:11 isHeld: boolean (const)
-  callee +19:20 Desk.holds -> @nish.Desk.holds
-  callee +19:65 Desk.holds -> @nish.Desk.holds
-  callee +20:30 Desk.fits -> @nish.Desk.fits
-  callee +21:7 Desk.fill -> @nish.Desk.fill
-  callee +21:41 least -> @nish._________std_ui_text_input$.least
-  callee +21:82 most -> @nish._________std_ui_text_input$.most
-  callee +23:5 Desk.aim -> @nish.Desk.aim
-  callee +24:5 Desk.area -> @nish.Desk.area
+  local +10:11 isOff: boolean (const)
+  callee +13:7 TextInput.commit -> @nish.TextInput.commit
+  local +16:11 isNew: boolean (const)
+  callee +19:7 gfxListenText -> @nish.gfxListenText
+  callee +21:7 TextInput.endComposing -> @nish.TextInput.endComposing
+  local +23:11 text: TextBuf (const)
+  local +24:11 cursor: i32 (const)
+  callee +24:20 TextInput.shownCursor -> @nish.TextInput.shownCursor
+  local +25:11 anchor: i32 (const)
+  callee +25:20 TextInput.composedSize -> @nish.TextInput.composedSize
+  callee +25:56 TextInput.toShown -> @nish.TextInput.toShown
+  callee +25:70 Signal<i32>.peek -> @nish.Signal$i32.peek
+  local +26:11 isLong: boolean (const)
+  callee +26:20 most -> @nish._________std_ui_text_input$.most
+  callee +26:25 less -> @nish._________std_ui_text_input$.less
+  callee +26:47 less -> @nish._________std_ui_text_input$.less
+  local +27:11 edge: i32 (const)
+  local +28:11 isHeld: boolean (const)
+  callee +28:20 Desk.holds -> @nish.Desk.holds
+  callee +28:65 Desk.holds -> @nish.Desk.holds
+  callee +29:30 Desk.fits -> @nish.Desk.fits
+  callee +30:7 Desk.fill -> @nish.Desk.fill
+  callee +30:41 least -> @nish._________std_ui_text_input$.least
+  callee +30:82 most -> @nish._________std_ui_text_input$.most
+  callee +32:5 Desk.aim -> @nish.Desk.aim
+  callee +33:5 Desk.area -> @nish.Desk.area
 function Desk.fill(this: Desk, text: TextBuf, low: i32, top: i32): void -> @nish.Desk.fill [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: low top
   calls: nish.TextBuf.byte nish._________std_ui_text_input$.least nish._________std_ui_text_input$.less nish.cutOf nish.gfxNextCount nish.putByte nish.sum
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer text: size=16 writesThrough=false captured=false passedTo=nish.cutOf#0 nish.cutOf#0 nish.TextBuf.byte#0
   stackSites=0 stackLocals=0
   local -9:11 half: i32 (const)
@@ -21356,7 +21433,7 @@ function Desk.aim(this: Desk, anchor: i32, cursor: i32): void -> @nish.Desk.aim 
   sharedWrite: +0:5
   escaping: anchor cursor
   calls: nish._________std_ui_text_input$.least nish._________std_ui_text_input$.less nish.gfxNextCount nish.sum
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:11 count: i32 (const)
   local -2:11 toAnchor: i32 (const)
@@ -21371,7 +21448,7 @@ function Desk.area(this: Desk, caret: UiNode): void -> @nish.Desk.area [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.UiNode.h nish.UiNode.w nish.UiNode.x nish.UiNode.y nish._________std_ui_text_input$.most nish.gfxNextCount nish.px
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer caret: size=184 writesThrough=false captured=false passedTo=nish.UiNode.x#0 nish.UiNode.y#0 nish.UiNode.w#0 nish.UiNode.h#0
   stackSites=0 stackLocals=0
   local -7:11 stretchX: f64 (const)
@@ -21396,7 +21473,7 @@ function Desk.hear(this: Desk): void -> @nish.Desk.hear [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Desk.edit nish.Desk.move nish.Desk.now nish.GfxWritten.byte nish.GfxWritten.take nish.TextBuf.clear nish.TextBuf.put nish.TextInput.compose nish.TextInput.holdKeys nish.TextInput.stop nish.TextInput.type
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Desk.now#0 nish.Desk.edit#0 nish.Desk.move#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.now#0 nish.Desk.edit#0 nish.Desk.move#0
   stackSites=0 stackLocals=0
   local -23:11 raw: TextBuf (const)
   local -23:18 said: GfxWritten (const)
@@ -21421,55 +21498,94 @@ function Desk.edit(this: Desk, field: TextInput, from: i32, to: i32): void -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from to
-  calls: nish.Desk.settle nish.TextInput.change nish.TextInput.low nish.TextInput.toValue nish.TextInput.top nish.cleanText nish.keep nish.kindOfEdit nish.sum
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.Desk.settle#0
-  pointer field: size=264 writesThrough=true captured=false passedTo=nish.TextInput.low#0 nish.TextInput.toValue#0 nish.TextInput.top#0 nish.TextInput.toValue#0 nish.TextInput.change#0 nish.kindOfEdit#0 nish.Desk.settle#1
+  calls: nish.Desk.settle nish.Desk.valueAt nish.TextInput.change nish.TextInput.low nish.TextInput.top nish.cleanText nish.countOf nish.keep nish.kindOfEdit
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.valueAt#0 nish.Desk.valueAt#0 nish.Desk.settle#0
+  pointer field: size=264 writesThrough=true captured=false passedTo=nish.TextInput.low#0 nish.Desk.valueAt#1 nish.TextInput.top#0 nish.Desk.valueAt#1 nish.TextInput.change#0 nish.kindOfEdit#0 nish.Desk.settle#1
   stackSites=0 stackLocals=0
   local -9:11 clean: TextBuf (const)
   local -9:20 raw: TextBuf (const)
   local -8:11 had: i32 (const)
   local -3:11 low: i32 (const)
   callee -3:30 TextInput.low -> @nish.TextInput.low
-  callee -3:44 TextInput.toValue -> @nish.TextInput.toValue
-  callee -3:58 sum -> @nish.sum
+  callee -3:44 Desk.valueAt -> @nish.Desk.valueAt
   local -2:11 top: i32 (const)
   callee -2:30 TextInput.top -> @nish.TextInput.top
-  callee -2:44 TextInput.toValue -> @nish.TextInput.toValue
-  callee -2:58 sum -> @nish.sum
+  callee -2:44 Desk.valueAt -> @nish.Desk.valueAt
   callee -1:10 keep -> @nish.keep
   callee +2:5 cleanText -> @nish.cleanText
-  callee +3:5 TextInput.change -> @nish.TextInput.change
-  callee +3:35 kindOfEdit -> @nish.kindOfEdit
-  callee +4:5 Desk.settle -> @nish.Desk.settle
+  callee +3:54 countOf -> @nish.countOf
+  callee +3:73 countOf -> @nish.countOf
+  callee +7:5 TextInput.change -> @nish.TextInput.change
+  callee +7:35 kindOfEdit -> @nish.kindOfEdit
+  callee +8:5 Desk.settle -> @nish.Desk.settle
 function Desk.move(this: Desk, field: TextInput, anchor: i32, cursor: i32): void -> @nish.Desk.move [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: anchor cursor
-  calls: nish.Signal$i32.peek nish.TextInput.put nish.TextInput.toValue nish.sum
-  pointer this: size=64 writesThrough=true captured=false
-  pointer field: size=264 writesThrough=true captured=false passedTo=nish.TextInput.toValue#0 nish.TextInput.toValue#0 nish.TextInput.put#0
+  calls: nish.Desk.valueAt nish.Signal$i32.peek nish.TextInput.put
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.valueAt#0 nish.Desk.valueAt#0
+  pointer field: size=264 writesThrough=true captured=false passedTo=nish.Desk.valueAt#1 nish.Desk.valueAt#1 nish.TextInput.put#0
   stackSites=0 stackLocals=0
   local -5:11 had: i32 (const)
   local -4:11 isTold: boolean (const)
   local +2:11 from: i32 (const)
-  callee +2:18 TextInput.toValue -> @nish.TextInput.toValue
-  callee +2:32 sum -> @nish.sum
+  callee +2:18 Desk.valueAt -> @nish.Desk.valueAt
   local +3:11 to: i32 (const)
-  callee +3:16 TextInput.toValue -> @nish.TextInput.toValue
-  callee +3:30 sum -> @nish.sum
+  callee +3:16 Desk.valueAt -> @nish.Desk.valueAt
   callee +5:18 Signal<i32>.peek -> @nish.Signal$i32.peek
   callee +5:48 Signal<i32>.peek -> @nish.Signal$i32.peek
   callee +9:7 TextInput.put -> @nish.TextInput.put
 function Desk.settle(this: Desk, field: TextInput): void -> @nish.Desk.settle [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TextInput.shownCursor nish._________std_ui_text_input$.less
-  pointer this: size=64 writesThrough=true captured=false
-  pointer field: size=264 writesThrough=false captured=false passedTo=nish.TextInput.shownCursor#0
+  calls: nish.Desk.boxAt
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Desk.boxAt#0
+  pointer field: size=264 writesThrough=false captured=false passedTo=nish.Desk.boxAt#1
   stackSites=0 stackLocals=0
   local -1:11 at: i32 (const)
-  callee -1:16 less -> @nish._________std_ui_text_input$.less
-  callee -1:21 TextInput.shownCursor -> @nish.TextInput.shownCursor
+  callee -1:16 Desk.boxAt -> @nish.Desk.boxAt
+function Desk.valueAt(this: Desk, field: TextInput, at: i32): i32 -> @nish.Desk.valueAt [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextInput.toValue
+  escaping: at
+  calls: nish.Ref$$TextBuf.peek nish.TextInput.toValue nish._________std_ui_text_input$.least nish.byteIn nish.endOf nish.isRest nish.sum
+  pointer this: size=56 writesThrough=false captured=false
+  pointer field: size=264 writesThrough=false captured=false passedTo=nish.TextInput.toValue#0 nish.TextInput.toValue#0
+  stackSites=0 stackLocals=0
+  callee +0:14 TextInput.toValue -> @nish.TextInput.toValue
+  callee +0:28 sum -> @nish.sum
+  local +2:11 text: TextBuf (const)
+  callee +2:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  local +3:11 count: i32 (const)
+  callee +3:19 least -> @nish._________std_ui_text_input$.least
+  local +4:9 to: i32 (let)
+  callee +4:14 TextInput.toValue -> @nish.TextInput.toValue
+  local +5:14 i: i32 (let)
+  callee +6:12 isRest -> @nish.isRest
+  callee +6:25 byteIn -> @nish.byteIn
+  callee +7:14 endOf -> @nish.endOf
+function Desk.boxAt(this: Desk, field: TextInput): i32 -> @nish.Desk.boxAt [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextInput.shownCursor
+  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.shownCursor nish.TextInput.toValue nish._________std_ui_text_input$.less nish.byteIn nish.endOf nish.isRest nish.sum
+  pointer this: size=56 writesThrough=false captured=false
+  pointer field: size=264 writesThrough=false captured=false passedTo=nish.TextInput.shownCursor#0 nish.TextInput.toValue#0
+  stackSites=0 stackLocals=0
+  callee +0:14 less -> @nish._________std_ui_text_input$.less
+  callee +0:19 TextInput.shownCursor -> @nish.TextInput.shownCursor
+  local +2:11 text: TextBuf (const)
+  callee +2:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  local +3:11 cursor: i32 (const)
+  callee +3:20 Signal<i32>.peek -> @nish.Signal$i32.peek
+  local +4:11 count: i32 (const)
+  local +5:9 to: i32 (let)
+  callee +5:14 TextInput.toValue -> @nish.TextInput.toValue
+  local +6:9 at: i32 (let)
+  callee +8:12 endOf -> @nish.endOf
+  callee +9:12 sum -> @nish.sum
+  callee +10:28 isRest -> @nish.isRest
+  callee +10:41 byteIn -> @nish.byteIn
+  callee +11:14 sum -> @nish.sum
 function kindOfEdit(field: TextInput, isInsert: boolean, isErase: boolean): Edit -> @nish.kindOfEdit
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer field: size=264 writesThrough=false captured=false
@@ -21518,14 +21634,14 @@ function hear(d: Desk): void -> @nish.hear
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Desk.hear
   calls: nish.Desk.hear
-  pointer d: size=64 writesThrough=true captured=false passedTo=nish.Desk.hear#0
+  pointer d: size=56 writesThrough=true captured=false passedTo=nish.Desk.hear#0
   stackSites=0 stackLocals=0
   callee +0:3 Desk.hear -> @nish.Desk.hear
 function listen(d: Desk): void -> @nish.listen
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Desk.listen
   calls: nish.Desk.listen
-  pointer d: size=64 writesThrough=true captured=false passedTo=nish.Desk.listen#0
+  pointer d: size=56 writesThrough=true captured=false passedTo=nish.Desk.listen#0
   stackSites=0 stackLocals=0
   callee +0:3 Desk.listen -> @nish.Desk.listen
 function Fields.constructor(this: Fields, rt: Rt): void -> @nish.Fields.constructor [constructor]
@@ -21543,7 +21659,7 @@ function Fields.constructor(this: Fields, rt: Rt): void -> @nish.Fields.construc
   callee +2:18 new Store<Desk> -> @nish.Store$$Desk.constructor
   callee +2:38 Rt.addStore -> @nish.Rt.addStore
 function Fields.deskOf(this: Fields, ui: Ui): Desk -> @nish.Fields.deskOf [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:5
   calls: nish.Desk.constructor nish.Scope.leave nish.Store$$Desk.handler nish.Ui.enterOwner nish_alloc_struct
   pointer this: size=48 writesThrough=true captured=false

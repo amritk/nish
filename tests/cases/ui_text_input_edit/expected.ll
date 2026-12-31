@@ -6,10 +6,10 @@
 %struct.Font = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.Input = type { %struct.Ui*, %struct.UiEvent*, %struct.Focus*, %struct.nish_array*, %struct.nish_array*, double, double, %struct.Sides*, double, double, %struct.UiNode*, i32, i1, %struct.UiNode* }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, %struct.NodeInput*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, %struct.Face*, %struct.Picture*, i32, i32, i32, i32, i32, i32, i32, i32, i32, double, double, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1 }
-%struct.TextInput = type { %struct.UiNode*, %struct.UiNode*, %struct.Signal$i32*, %struct.Signal$i32*, %struct.Signal$f64*, %struct.Ui*, %struct.Desk*, %struct.Text*, %struct.Signal$i32*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.Draft*, %struct.Log*, %struct.TextBuf*, double, double, double, double, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
+%struct.TextInput = type { %struct.UiNode*, %struct.UiNode*, %struct.Signal$i32*, %struct.Signal$i32*, %struct.Signal$f64*, %struct.Ui*, %struct.Desk*, %struct.Text*, %struct.Signal$i32*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.Draft*, %struct.Log*, %struct.TextBuf*, double, double, double, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Signal$f64 = type { %struct.Ref$f64* }
-%struct.Desk = type { %struct.Ui*, %struct.Desk*, %struct.TextInput*, %struct.GfxWritten*, %struct.TextBuf*, %struct.TextBuf*, %struct.TextBuf*, i32, i1, i1 }
+%struct.Desk = type { %struct.Ui*, %struct.Desk*, %struct.TextInput*, %struct.GfxWritten*, %struct.TextBuf*, %struct.TextBuf*, i32, i1, i1 }
 %struct.Text = type { %struct.Ref$$TextBuf*, i32 }
 %struct.Draft = type { %struct.TextBuf*, i32, i1 }
 %struct.Log = type { %struct.TextBuf*, %struct.nish_array*, i32, i32, i32, i32, i32 }
@@ -171,55 +171,79 @@
 @.str.90 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"the font\00" }, align 8
 @.str.91 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"was not read\00" }, align 8
 @.str.92 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"one\0Atwo longer\0A\0Aend\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a place in the second line\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo l|onger\0A\0Aend\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"Up goes to the end of a shorter line\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one|\0Atwo longer\0A\0Aend\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"and Down back to the same column\00" }, align 8
-@.str.98 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"an empty line is a line\00" }, align 8
-@.str.99 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo longer\0A\0Aend|\00" }, align 8
-@.str.100 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"Home goes to the start of the line\00" }, align 8
-@.str.101 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo longer\0A\0A|end\00" }, align 8
-@.str.102 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"Enter breaks the line\00" }, align 8
-@.str.103 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"one\0Atwo longer\0A\0A\0A|end\00" }, align 8
-@.str.104 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Ctrl+Home goes to the start of the text\00" }, align 8
-@.str.105 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"|one\0Atwo longer\0A\0A\0Aend\00" }, align 8
-@.str.106 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"Shift+Down selects a line\00" }, align 8
-@.str.107 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"^one\0A|two longer\0A\0A\0Aend\00" }, align 8
-@.str.108 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"hello big world\00" }, align 8
-@.str.109 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a click puts the cursor there\00" }, align 8
-@.str.110 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"he|llo big world\00" }, align 8
-@.str.111 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and gives the field the focus\00" }, align 8
-@.str.112 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"Shift and a click select\00" }, align 8
-@.str.113 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"he^llo |big world\00" }, align 8
-@.str.114 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a drag selects\00" }, align 8
-@.str.115 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"hello ^big| world\00" }, align 8
-@.str.116 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"until the button is up\00" }, align 8
-@.str.117 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a double click selects a word\00" }, align 8
-@.str.118 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"hello big ^world|\00" }, align 8
-@.str.119 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and a third the line\00" }, align 8
-@.str.120 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"^hello big world|\00" }, align 8
-@.str.121 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
-@.str.122 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"Tab goes to the next field\00" }, align 8
-@.str.123 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"c\00" }, align 8
-@.str.124 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"which is typed in\00" }, align 8
-@.str.125 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"bc|\00" }, align 8
-@.str.126 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and the other is not\00" }, align 8
-@.str.127 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a|\00" }, align 8
-@.str.128 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"one \00" }, align 8
-@.str.129 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"two \00" }, align 8
-@.str.130 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"six \00" }, align 8
-@.str.131 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ten \00" }, align 8
-@.str.132 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"undo within its bytes has the last changes\00" }, align 8
-@.str.133 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"from the newest back\00" }, align 8
-@.str.134 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"one two |\00" }, align 8
-@.str.135 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and has forgotten the oldest\00" }, align 8
-@.str.136 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"nine\00" }, align 8
-@.str.137 = private unnamed_addr constant { i64, [101 x i8] } { i64 100, [101 x i8] c"a text that is on its own longer than all of the bytes that undo may take for this field of one line\00" }, align 8
-@.str.138 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"a change that is larger than all of it is not kept\00" }, align 8
-@.str.139 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and with no bytes nothing is\00" }, align 8
-@.str.140 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"then or later\00" }, align 8
-@.str.141 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"ui_text_input_edit\00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a\0A\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"an empty last line has room in the field\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"so there is nothing to scroll\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"a place in the second line\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo l|onger\0A\0Aend\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"Up goes to the end of a shorter line\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one|\0Atwo longer\0A\0Aend\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"and Down back to the same column\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"an empty line is a line\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo longer\0A\0Aend|\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"Home goes to the start of the line\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"one\0Atwo longer\0A\0A|end\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"Enter breaks the line\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"one\0Atwo longer\0A\0A\0A|end\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Ctrl+Home goes to the start of the text\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"|one\0Atwo longer\0A\0A\0Aend\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"Shift+Down selects a line\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"^one\0A|two longer\0A\0A\0Aend\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"hello big world\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a click puts the cursor there\00" }, align 8
+@.str.113 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"he|llo big world\00" }, align 8
+@.str.114 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and gives the field the focus\00" }, align 8
+@.str.115 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"Shift and a click select\00" }, align 8
+@.str.116 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"he^llo |big world\00" }, align 8
+@.str.117 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"a drag selects\00" }, align 8
+@.str.118 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"hello ^big| world\00" }, align 8
+@.str.119 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"until the button is up\00" }, align 8
+@.str.120 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"a double click selects a word\00" }, align 8
+@.str.121 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"hello big ^world|\00" }, align 8
+@.str.122 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and a third the line\00" }, align 8
+@.str.123 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"^hello big world|\00" }, align 8
+@.str.124 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
+@.str.125 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"Tab goes to the next field\00" }, align 8
+@.str.126 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"c\00" }, align 8
+@.str.127 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"which is typed in\00" }, align 8
+@.str.128 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"bc|\00" }, align 8
+@.str.129 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and the other is not\00" }, align 8
+@.str.130 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"a|\00" }, align 8
+@.str.131 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"one \00" }, align 8
+@.str.132 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"two \00" }, align 8
+@.str.133 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"six \00" }, align 8
+@.str.134 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ten \00" }, align 8
+@.str.135 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"undo within its bytes has the last changes\00" }, align 8
+@.str.136 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"from the newest back\00" }, align 8
+@.str.137 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"one two |\00" }, align 8
+@.str.138 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and has forgotten the oldest\00" }, align 8
+@.str.139 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"nine\00" }, align 8
+@.str.140 = private unnamed_addr constant { i64, [101 x i8] } { i64 100, [101 x i8] c"a text that is on its own longer than all of the bytes that undo may take for this field of one line\00" }, align 8
+@.str.141 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"a change that is larger than all of it is not kept\00" }, align 8
+@.str.142 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and with no bytes nothing is\00" }, align 8
+@.str.143 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"then or later\00" }, align 8
+@.str.144 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"abcdefghij\00" }, align 8
+@.str.145 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"four words are taken back\00" }, align 8
+@.str.146 = private unnamed_addr constant { i64, [58 x i8] } { i64 57, [58 x i8] c"a step whose text needs a forgotten one is not made again\00" }, align 8
+@.str.147 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"and nothing goes to a wrong place\00" }, align 8
+@.str.148 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"|abcdefghij\00" }, align 8
+@.str.149 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"hello\00" }, align 8
+@.str.150 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"text goes into what the program has just emptied\00" }, align 8
+@.str.151 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"new\00" }, align 8
+@.str.152 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"and is all there is\00" }, align 8
+@.str.153 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"new|\00" }, align 8
+@.str.154 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"n\C3\A9\00" }, align 8
+@.str.155 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"a cursor that is now inside a character moves out of it\00" }, align 8
+@.str.156 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"to its start\00" }, align 8
+@.str.157 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"nx|\C3\A9\00" }, align 8
+@.str.158 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"one\00" }, align 8
+@.str.159 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" two\00" }, align 8
+@.str.160 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"the text that is gone has nothing to undo\00" }, align 8
+@.str.161 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"correct \00" }, align 8
+@.str.162 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"horse\00" }, align 8
+@.str.163 = private unnamed_addr constant { i64, [53 x i8] } { i64 52, [53 x i8] c"undo does not show where the words of a password are\00" }, align 8
+@.str.164 = private unnamed_addr constant { i64, [57 x i8] } { i64 56, [57 x i8] c"a selection is as high as its text, however high that is\00" }, align 8
+@.str.165 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"ui_text_input_edit\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.Rt.constructor(%struct.Rt* noundef nonnull noalias align 8 dereferenceable(288) nocapture) #0
@@ -565,7 +589,7 @@ declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly
 declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(184) nocapture, i32 noundef) #2
 declare noundef align 8 %struct.TextLines* @nish.UiNode.lines(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(184) nocapture, double noundef) #0
 declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(184) nocapture) #0
-declare void @nish.TextInput.constructor(%struct.TextInput* noundef nonnull noalias align 8 dereferenceable(264) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(160), %struct.Desk* noundef nonnull align 8 dereferenceable(64), %struct.Text* noundef nonnull align 8 dereferenceable(16)) #0
+declare void @nish.TextInput.constructor(%struct.TextInput* noundef nonnull noalias align 8 dereferenceable(264) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(160), %struct.Desk* noundef nonnull align 8 dereferenceable(56), %struct.Text* noundef nonnull align 8 dereferenceable(16)) #0
 declare noundef nonnull align 8 dereferenceable(264) %struct.TextInput* @nish.TextInput.multiline(%struct.TextInput* noundef nonnull align 8 dereferenceable(264)) #0
 declare noundef nonnull align 8 dereferenceable(264) %struct.TextInput* @nish.TextInput.password(%struct.TextInput* noundef nonnull align 8 dereferenceable(264)) #0
 declare noundef nonnull align 8 dereferenceable(264) %struct.TextInput* @nish.TextInput.undoBytes(%struct.TextInput* noundef nonnull align 8 dereferenceable(264), i32 noundef) #0
@@ -575,8 +599,10 @@ declare noundef zeroext i1 @nish.TextInput.redo(%struct.TextInput* noundef nonnu
 declare void @nish.TextInput.select(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
 declare noundef zeroext i1 @nish.TextInput.insert(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.TextInput.turn(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
-declare void @nish.TextInput.sync(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #1
+declare void @nish.TextInput.redraw(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
+declare void @nish.TextInput.sync(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
 declare void @nish.TextInput.own(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #1
+declare noundef zeroext i1 @nish.TextInput.canWrite(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare void @nish.TextInput.put(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.TextInput.low(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare noundef i32 @nish.TextInput.top(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
@@ -587,16 +613,20 @@ declare void @nish.TextInput.erase(%struct.TextInput* noundef nonnull align 8 de
 declare void @nish.TextInput.moveTo(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i1 noundef zeroext) #0
 declare void @nish.TextInput.compose(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #0
 declare void @nish.TextInput.commit(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
+declare void @nish.TextInput.endComposing(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #1
 declare void @nish.TextInput.holdKeys(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #1
 declare void @nish.TextInput.stop(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
+declare noundef zeroext i1 @nish.TextInput.isStale(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare noundef zeroext i1 @nish.TextInput.draw(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
 declare void @nish.TextInput.drawComposing(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
 declare void @nish.TextInput.drawUnit(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.TextInput.unitSize(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.TextInput.composedSize(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare noundef i32 @nish.TextInput.toShown(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef) #0
 declare noundef i32 @nish.TextInput.toValue(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef) #0
 declare noundef i32 @nish.TextInput.shownCursor(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
 declare void @nish.TextInput.find(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef double @nish.TextInput.lineHigh(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare noundef i32 @nish.TextInput.under(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, double noundef, double noundef) #0
 declare noundef zeroext i1 @nish.TextInput.place(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
 declare noundef double @nish.TextInput.near(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, double noundef) #2
@@ -612,7 +642,7 @@ declare noundef zeroext i1 @nish.TextInput.copy(%struct.TextInput* noundef nonnu
 declare noundef i32 @nish.TextInput.nextTo(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #3
 declare void @nish.TextInput.sideways(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext, i1 noundef zeroext, i1 noundef zeroext) #0
 declare noundef i32 @nish.TextInput.lineEnd(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.TextInput.page(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture) #0
+declare noundef i32 @nish.TextInput.page(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #2
 declare noundef zeroext i1 @nish.TextInput.vertical(%struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i1 noundef zeroext, i32 noundef, i1 noundef zeroext) #0
 declare void @nish.TextInput.pickWord(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef) #0
 declare void @nish.TextInput.pickLine(%struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef) #0
@@ -626,20 +656,22 @@ declare noundef double @nish.Signal$f64.get(%struct.Signal$f64* noundef nonnull 
 declare noundef double @nish.Signal$f64.peek(%struct.Signal$f64* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #2
 declare noundef zeroext i1 @nish.Signal$f64.set(%struct.Signal$f64* noundef nonnull readonly align 8 dereferenceable(8) nocapture, double noundef) #0
 declare noundef zeroext i1 @nish.Signal$f64.dispose(%struct.Signal$f64* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
-declare void @nish.Desk.constructor(%struct.Desk* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(160), %struct.Desk* noundef align 8) #1
-declare noundef align 8 %struct.TextInput* @nish.Desk.now(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare void @nish.Desk.lose(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #1
-declare void @nish.Desk.leave(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #1
-declare noundef zeroext i1 @nish.Desk.fits(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
-declare noundef zeroext i1 @nish.Desk.holds(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.Desk.listen(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.Desk.fill(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.Desk.aim(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare void @nish.Desk.area(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(184) nocapture) #1
-declare void @nish.Desk.hear(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.Desk.edit(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.Desk.move(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.Desk.settle(%struct.Desk* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
+declare void @nish.Desk.constructor(%struct.Desk* noundef nonnull noalias align 8 dereferenceable(56) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(160), %struct.Desk* noundef align 8) #1
+declare noundef align 8 %struct.TextInput* @nish.Desk.now(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture) #2
+declare void @nish.Desk.lose(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #1
+declare void @nish.Desk.leave(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #1
+declare noundef zeroext i1 @nish.Desk.fits(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
+declare noundef zeroext i1 @nish.Desk.holds(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.Desk.listen(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture) #0
+declare void @nish.Desk.fill(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Desk.aim(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, i32 noundef, i32 noundef) #1
+declare void @nish.Desk.area(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(184) nocapture) #1
+declare void @nish.Desk.hear(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture) #0
+declare void @nish.Desk.edit(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Desk.move(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull align 8 dereferenceable(264) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Desk.settle(%struct.Desk* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
+declare noundef i32 @nish.Desk.valueAt(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture, i32 noundef) #0
+declare noundef i32 @nish.Desk.boxAt(%struct.Desk* noundef nonnull readonly align 8 dereferenceable(56) nocapture, %struct.TextInput* noundef nonnull readonly align 8 dereferenceable(264) nocapture) #0
 declare void @nish.Text.constructor(%struct.Text* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.splice(%struct.Text* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.spliceBytes(%struct.Text* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef) #0
@@ -652,6 +684,7 @@ declare void @nish.Draft.put(%struct.Draft* noundef nonnull align 8 dereferencea
 declare void @nish.Draft.close(%struct.Draft* noundef nonnull align 8 dereferenceable(16) nocapture) #1
 declare void @nish.Log.constructor(%struct.Log* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #1
 declare void @nish.Log.clear(%struct.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #1
+declare noundef i32 @nish.Log.place(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #4
 declare noundef i32 @nish.Log.word(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #2
 declare void @nish.Log.write(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Log.size(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
@@ -1038,6 +1071,7 @@ declare void @nish.Binding$i32.constructor(%struct.Binding$i32* noundef nonnull 
 declare void @nish.Frame.constructor(%struct.Frame* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(184)) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #1
+declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #6
 declare i32 @llvm.fptosi.sat.i32.f64(double) #4
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
@@ -1348,6 +1382,7 @@ entry:
   %w.addr = alloca %struct.World*, align 8
   %World.obj = alloca %struct.World, align 8
   %f.addr = alloca %struct.TextInput*, align 8
+  %ended.addr = alloca %struct.TextInput*, align 8
   %0 = call %struct.Font* @fixture()
   store %struct.Font* %0, %struct.Font** %font.addr, align 8
   %1 = load %struct.Font*, %struct.Font** %font.addr, align 8
@@ -1380,52 +1415,73 @@ if.end:
   %15 = call %struct.TextInput* @nish.TextInput.multiline(%struct.TextInput* %14)
   store %struct.TextInput* %15, %struct.TextInput** %f.addr, align 8
   %16 = load %struct.World*, %struct.World** %w.addr, align 8
-  %17 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.focus(%struct.World* %16, %struct.TextInput* %17)
-  %18 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @nish.TextInput.select(%struct.TextInput* %18, i32 9, i32 9)
+  %17 = call %struct.TextInput* @World.field(%struct.World* %16, i8* bitcast ({ i64, [3 x i8] }* @.str.93 to i8*), i32 200, i32 200)
+  %18 = call %struct.TextInput* @nish.TextInput.multiline(%struct.TextInput* %17)
+  store %struct.TextInput* %18, %struct.TextInput** %ended.addr, align 8
   %19 = load %struct.World*, %struct.World** %w.addr, align 8
   call void @World.draw(%struct.World* %19)
   %20 = load %struct.World*, %struct.World** %w.addr, align 8
-  %21 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %20, i8* bitcast ({ i64, [27 x i8] }* @.str.93 to i8*), %struct.TextInput* %21, i8* bitcast ({ i64, [21 x i8] }* @.str.94 to i8*))
-  %22 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %22, i32 2, i32 0)
-  %23 = load %struct.World*, %struct.World** %w.addr, align 8
-  %24 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %23, i8* bitcast ({ i64, [37 x i8] }* @.str.95 to i8*), %struct.TextInput* %24, i8* bitcast ({ i64, [21 x i8] }* @.str.96 to i8*))
-  %25 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %25, i32 3, i32 0)
-  %26 = load %struct.World*, %struct.World** %w.addr, align 8
-  %27 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %26, i8* bitcast ({ i64, [33 x i8] }* @.str.97 to i8*), %struct.TextInput* %27, i8* bitcast ({ i64, [21 x i8] }* @.str.94 to i8*))
-  %28 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %28, i32 3, i32 0)
-  %29 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %29, i32 3, i32 0)
-  %30 = load %struct.World*, %struct.World** %w.addr, align 8
-  %31 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %30, i8* bitcast ({ i64, [24 x i8] }* @.str.98 to i8*), %struct.TextInput* %31, i8* bitcast ({ i64, [21 x i8] }* @.str.99 to i8*))
-  %32 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %32, i32 26, i32 0)
-  %33 = load %struct.World*, %struct.World** %w.addr, align 8
-  %34 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %33, i8* bitcast ({ i64, [35 x i8] }* @.str.100 to i8*), %struct.TextInput* %34, i8* bitcast ({ i64, [21 x i8] }* @.str.101 to i8*))
-  %35 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %35, i32 6, i32 0)
-  %36 = load %struct.World*, %struct.World** %w.addr, align 8
-  %37 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %36, i8* bitcast ({ i64, [22 x i8] }* @.str.102 to i8*), %struct.TextInput* %37, i8* bitcast ({ i64, [22 x i8] }* @.str.103 to i8*))
+  call void @World.draw(%struct.World* %20)
+  %21 = load %struct.TextInput*, %struct.TextInput** %ended.addr, align 8
+  %22 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %21, i32 0, i32 0
+  %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !24
+  %24 = call double @nish.UiNode.h(%struct.UiNode* %23)
+  %25 = load %struct.TextInput*, %struct.TextInput** %ended.addr, align 8
+  %26 = call double @nish.TextInput.lineHigh(%struct.TextInput* %25)
+  %27 = fmul double 0x4000000000000000, %26
+  %28 = fcmp oge double %24, %27
+  %29 = call i1 @nish.Suite.ok(%struct.Suite* %t, i8* bitcast ({ i64, [41 x i8] }* @.str.94 to i8*), i1 %28)
+  %30 = load %struct.TextInput*, %struct.TextInput** %ended.addr, align 8
+  %31 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %30, i32 0, i32 22
+  %32 = load double, double* %31, align 8, !tbaa !25
+  %33 = call i1 @nish.Suite.eqF64(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.95 to i8*), double %32, double 0x0000000000000000)
+  %34 = load %struct.World*, %struct.World** %w.addr, align 8
+  %35 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.focus(%struct.World* %34, %struct.TextInput* %35)
+  %36 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @nish.TextInput.select(%struct.TextInput* %36, i32 9, i32 9)
+  %37 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.draw(%struct.World* %37)
   %38 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %38, i32 26, i32 4)
-  %39 = load %struct.World*, %struct.World** %w.addr, align 8
-  %40 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %39, i8* bitcast ({ i64, [40 x i8] }* @.str.104 to i8*), %struct.TextInput* %40, i8* bitcast ({ i64, [22 x i8] }* @.str.105 to i8*))
+  %39 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %38, i8* bitcast ({ i64, [27 x i8] }* @.str.96 to i8*), %struct.TextInput* %39, i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*))
+  %40 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %40, i32 2, i32 0)
   %41 = load %struct.World*, %struct.World** %w.addr, align 8
-  call void @World.key(%struct.World* %41, i32 3, i32 1)
-  %42 = load %struct.World*, %struct.World** %w.addr, align 8
-  %43 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %42, i8* bitcast ({ i64, [26 x i8] }* @.str.106 to i8*), %struct.TextInput* %43, i8* bitcast ({ i64, [23 x i8] }* @.str.107 to i8*))
+  %42 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %41, i8* bitcast ({ i64, [37 x i8] }* @.str.98 to i8*), %struct.TextInput* %42, i8* bitcast ({ i64, [21 x i8] }* @.str.99 to i8*))
+  %43 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %43, i32 3, i32 0)
+  %44 = load %struct.World*, %struct.World** %w.addr, align 8
+  %45 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %44, i8* bitcast ({ i64, [33 x i8] }* @.str.100 to i8*), %struct.TextInput* %45, i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*))
+  %46 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %46, i32 3, i32 0)
+  %47 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %47, i32 3, i32 0)
+  %48 = load %struct.World*, %struct.World** %w.addr, align 8
+  %49 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %48, i8* bitcast ({ i64, [24 x i8] }* @.str.101 to i8*), %struct.TextInput* %49, i8* bitcast ({ i64, [21 x i8] }* @.str.102 to i8*))
+  %50 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %50, i32 26, i32 0)
+  %51 = load %struct.World*, %struct.World** %w.addr, align 8
+  %52 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %51, i8* bitcast ({ i64, [35 x i8] }* @.str.103 to i8*), %struct.TextInput* %52, i8* bitcast ({ i64, [21 x i8] }* @.str.104 to i8*))
+  %53 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %53, i32 6, i32 0)
+  %54 = load %struct.World*, %struct.World** %w.addr, align 8
+  %55 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %54, i8* bitcast ({ i64, [22 x i8] }* @.str.105 to i8*), %struct.TextInput* %55, i8* bitcast ({ i64, [22 x i8] }* @.str.106 to i8*))
+  %56 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %56, i32 26, i32 4)
+  %57 = load %struct.World*, %struct.World** %w.addr, align 8
+  %58 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %57, i8* bitcast ({ i64, [40 x i8] }* @.str.107 to i8*), %struct.TextInput* %58, i8* bitcast ({ i64, [22 x i8] }* @.str.108 to i8*))
+  %59 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.key(%struct.World* %59, i32 3, i32 1)
+  %60 = load %struct.World*, %struct.World** %w.addr, align 8
+  %61 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %60, i8* bitcast ({ i64, [26 x i8] }* @.str.109 to i8*), %struct.TextInput* %61, i8* bitcast ({ i64, [23 x i8] }* @.str.110 to i8*))
   ret void
 }
 
@@ -1435,18 +1491,18 @@ entry:
   %x.addr = alloca i32, align 4
   %y.addr = alloca i32, align 4
   %each.addr = alloca i32, align 4
-  %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [16 x i8] }* @.str.108 to i8*), i32 100, i32 300)
+  %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [16 x i8] }* @.str.111 to i8*), i32 100, i32 300)
   store %struct.TextInput* %0, %struct.TextInput** %f.addr, align 8
   call void @World.draw(%struct.World* %w)
   %1 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %2 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %1, i32 0, i32 1
-  %3 = load %struct.UiNode*, %struct.UiNode** %2, align 8, !tbaa !24
+  %3 = load %struct.UiNode*, %struct.UiNode** %2, align 8, !tbaa !26
   %4 = call double @nish.UiNode.x(%struct.UiNode* %3)
   %5 = call i32 @llvm.fptosi.sat.i32.f64(double %4)
   store i32 %5, i32* %x.addr, align 4
   %6 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %7 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %6, i32 0, i32 1
-  %8 = load %struct.UiNode*, %struct.UiNode** %7, align 8, !tbaa !24
+  %8 = load %struct.UiNode*, %struct.UiNode** %7, align 8, !tbaa !26
   %9 = call double @nish.UiNode.y(%struct.UiNode* %8)
   %10 = call i32 @llvm.fptosi.sat.i32.f64(double %9)
   %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %10, i32 4)
@@ -1458,9 +1514,9 @@ ovf.ok:
   store i32 %12, i32* %y.addr, align 4
   %14 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %15 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %14, i32 0, i32 1
-  %16 = load %struct.UiNode*, %struct.UiNode** %15, align 8, !tbaa !24
+  %16 = load %struct.UiNode*, %struct.UiNode** %15, align 8, !tbaa !26
   %17 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %16, i32 0, i32 18
-  %18 = load i32, i32* %17, align 4, !tbaa !26
+  %18 = load i32, i32* %17, align 4, !tbaa !28
   %19 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %18, i32 6)
   %20 = extractvalue { i32, i1 } %19, 0
   %21 = extractvalue { i32, i1 } %19, 1
@@ -1487,17 +1543,17 @@ ovf.ok.3:
   %32 = load i32, i32* %y.addr, align 4
   call void @World.click(%struct.World* %w, i32 %30, i32 %32)
   %33 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [30 x i8] }* @.str.109 to i8*), %struct.TextInput* %33, i8* bitcast ({ i64, [17 x i8] }* @.str.110 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [30 x i8] }* @.str.112 to i8*), %struct.TextInput* %33, i8* bitcast ({ i64, [17 x i8] }* @.str.113 to i8*))
   %34 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
   %35 = load %struct.Suite*, %struct.Suite** %34, align 8, !tbaa !4
   %36 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %37 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %36, i32 0, i32 0
-  %38 = load %struct.UiNode*, %struct.UiNode** %37, align 8, !tbaa !27
+  %38 = load %struct.UiNode*, %struct.UiNode** %37, align 8, !tbaa !24
   %39 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %38)
   %40 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %39, i32 0, i32 2
-  %41 = load %struct.Signal$bool*, %struct.Signal$bool** %40, align 8, !tbaa !29
+  %41 = load %struct.Signal$bool*, %struct.Signal$bool** %40, align 8, !tbaa !30
   %42 = call i1 @nish.Signal$bool.get(%struct.Signal$bool* %41)
-  %43 = call i1 @nish.Suite.ok(%struct.Suite* %35, i8* bitcast ({ i64, [30 x i8] }* @.str.111 to i8*), i1 %42)
+  %43 = call i1 @nish.Suite.ok(%struct.Suite* %35, i8* bitcast ({ i64, [30 x i8] }* @.str.114 to i8*), i1 %42)
   %44 = load i32, i32* %x.addr, align 4
   %45 = load i32, i32* %each.addr, align 4
   %46 = mul nsw i32 %45, 6
@@ -1533,7 +1589,7 @@ ovf.ok.7:
   %63 = load i32, i32* %y.addr, align 4
   call void @World.mouse(%struct.World* %w, i32 3, i32 %61, i32 %63, i32 0)
   %64 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [25 x i8] }* @.str.112 to i8*), %struct.TextInput* %64, i8* bitcast ({ i64, [18 x i8] }* @.str.113 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [25 x i8] }* @.str.115 to i8*), %struct.TextInput* %64, i8* bitcast ({ i64, [18 x i8] }* @.str.116 to i8*))
   %65 = load i32, i32* %x.addr, align 4
   %66 = load i32, i32* %each.addr, align 4
   %67 = mul nsw i32 %66, 6
@@ -1602,7 +1658,7 @@ ovf.ok.16:
   %101 = load i32, i32* %y.addr, align 4
   call void @World.mouse(%struct.World* %w, i32 3, i32 %99, i32 %101, i32 0)
   %102 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [15 x i8] }* @.str.114 to i8*), %struct.TextInput* %102, i8* bitcast ({ i64, [18 x i8] }* @.str.115 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [15 x i8] }* @.str.117 to i8*), %struct.TextInput* %102, i8* bitcast ({ i64, [18 x i8] }* @.str.118 to i8*))
   %103 = load i32, i32* %x.addr, align 4
   %104 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %103, i32 1)
   %105 = extractvalue { i32, i1 } %104, 0
@@ -1613,7 +1669,7 @@ ovf.ok.17:
   %107 = load i32, i32* %y.addr, align 4
   call void @World.mouse(%struct.World* %w, i32 4, i32 %105, i32 %107, i32 0)
   %108 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [23 x i8] }* @.str.116 to i8*), %struct.TextInput* %108, i8* bitcast ({ i64, [18 x i8] }* @.str.115 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [23 x i8] }* @.str.119 to i8*), %struct.TextInput* %108, i8* bitcast ({ i64, [18 x i8] }* @.str.118 to i8*))
   %109 = load i32, i32* %x.addr, align 4
   %110 = load i32, i32* %each.addr, align 4
   %111 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %110, i32 11)
@@ -1659,7 +1715,7 @@ ovf.ok.23:
   %132 = load i32, i32* %y.addr, align 4
   call void @World.click(%struct.World* %w, i32 %130, i32 %132)
   %133 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [30 x i8] }* @.str.117 to i8*), %struct.TextInput* %133, i8* bitcast ({ i64, [18 x i8] }* @.str.118 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [30 x i8] }* @.str.120 to i8*), %struct.TextInput* %133, i8* bitcast ({ i64, [18 x i8] }* @.str.121 to i8*))
   %134 = load i32, i32* %x.addr, align 4
   %135 = load i32, i32* %each.addr, align 4
   %136 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %135, i32 11)
@@ -1683,7 +1739,7 @@ ovf.ok.26:
   %145 = load i32, i32* %y.addr, align 4
   call void @World.click(%struct.World* %w, i32 %143, i32 %145)
   %146 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.119 to i8*), %struct.TextInput* %146, i8* bitcast ({ i64, [18 x i8] }* @.str.120 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.122 to i8*), %struct.TextInput* %146, i8* bitcast ({ i64, [18 x i8] }* @.str.123 to i8*))
   ret void
 
 ovf.fail:
@@ -1698,7 +1754,7 @@ entry:
   %g.addr = alloca %struct.TextInput*, align 8
   %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i32 0, i32 200)
   store %struct.TextInput* %0, %struct.TextInput** %f.addr, align 8
-  %1 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*), i32 100, i32 200)
+  %1 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.124 to i8*), i32 100, i32 200)
   store %struct.TextInput* %1, %struct.TextInput** %g.addr, align 8
   %2 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   call void @World.focus(%struct.World* %w, %struct.TextInput* %2)
@@ -1707,32 +1763,33 @@ entry:
   %4 = load %struct.Suite*, %struct.Suite** %3, align 8, !tbaa !4
   %5 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
   %6 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %5, i32 0, i32 0
-  %7 = load %struct.UiNode*, %struct.UiNode** %6, align 8, !tbaa !27
+  %7 = load %struct.UiNode*, %struct.UiNode** %6, align 8, !tbaa !24
   %8 = call %struct.NodeStates* @nish.UiNode.states(%struct.UiNode* %7)
   %9 = getelementptr inbounds %struct.NodeStates, %struct.NodeStates* %8, i32 0, i32 2
-  %10 = load %struct.Signal$bool*, %struct.Signal$bool** %9, align 8, !tbaa !29
+  %10 = load %struct.Signal$bool*, %struct.Signal$bool** %9, align 8, !tbaa !30
   %11 = call i1 @nish.Signal$bool.get(%struct.Signal$bool* %10)
-  %12 = call i1 @nish.Suite.ok(%struct.Suite* %4, i8* bitcast ({ i64, [27 x i8] }* @.str.122 to i8*), i1 %11)
-  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.123 to i8*))
+  %12 = call i1 @nish.Suite.ok(%struct.Suite* %4, i8* bitcast ({ i64, [27 x i8] }* @.str.125 to i8*), i1 %11)
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.126 to i8*))
   %13 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [18 x i8] }* @.str.124 to i8*), %struct.TextInput* %13, i8* bitcast ({ i64, [4 x i8] }* @.str.125 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [18 x i8] }* @.str.127 to i8*), %struct.TextInput* %13, i8* bitcast ({ i64, [4 x i8] }* @.str.128 to i8*))
   %14 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.126 to i8*), %struct.TextInput* %14, i8* bitcast ({ i64, [3 x i8] }* @.str.127 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.129 to i8*), %struct.TextInput* %14, i8* bitcast ({ i64, [3 x i8] }* @.str.130 to i8*))
   ret void
 }
 
 define internal void @bounding(%struct.World* noundef nonnull readonly align 8 dereferenceable(32) nocapture %w) #0 {
 entry:
   %f.addr = alloca %struct.TextInput*, align 8
+  %g.addr = alloca %struct.TextInput*, align 8
   %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i32 0, i32 400)
   %1 = call %struct.TextInput* @nish.TextInput.undoBytes(%struct.TextInput* %0, i32 128)
   store %struct.TextInput* %1, %struct.TextInput** %f.addr, align 8
   %2 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   call void @World.focus(%struct.World* %w, %struct.TextInput* %2)
-  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.128 to i8*))
-  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.129 to i8*))
-  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.130 to i8*))
   call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.131 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.132 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.133 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.134 to i8*))
   %3 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
   %4 = load %struct.Suite*, %struct.Suite** %3, align 8, !tbaa !4
   %5 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
@@ -1746,25 +1803,25 @@ land.rhs:
 
 land.end:
   %9 = phi i1 [ false, %entry ], [ %8, %land.rhs ]
-  %10 = call i1 @nish.Suite.ok(%struct.Suite* %4, i8* bitcast ({ i64, [43 x i8] }* @.str.132 to i8*), i1 %9)
+  %10 = call i1 @nish.Suite.ok(%struct.Suite* %4, i8* bitcast ({ i64, [43 x i8] }* @.str.135 to i8*), i1 %9)
   %11 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.133 to i8*), %struct.TextInput* %11, i8* bitcast ({ i64, [10 x i8] }* @.str.134 to i8*))
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [21 x i8] }* @.str.136 to i8*), %struct.TextInput* %11, i8* bitcast ({ i64, [10 x i8] }* @.str.137 to i8*))
   %12 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
   %13 = load %struct.Suite*, %struct.Suite** %12, align 8, !tbaa !4
   %14 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %15 = call i1 @nish.TextInput.undo(%struct.TextInput* %14)
   %16 = xor i1 %15, true
-  %17 = call i1 @nish.Suite.ok(%struct.Suite* %13, i8* bitcast ({ i64, [29 x i8] }* @.str.135 to i8*), i1 %16)
+  %17 = call i1 @nish.Suite.ok(%struct.Suite* %13, i8* bitcast ({ i64, [29 x i8] }* @.str.138 to i8*), i1 %16)
   %18 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  %19 = call i1 @nish.TextInput.insert(%struct.TextInput* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.136 to i8*))
+  %19 = call i1 @nish.TextInput.insert(%struct.TextInput* %18, i8* bitcast ({ i64, [5 x i8] }* @.str.139 to i8*))
   %20 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  %21 = call i1 @nish.TextInput.insert(%struct.TextInput* %20, i8* bitcast ({ i64, [101 x i8] }* @.str.137 to i8*))
+  %21 = call i1 @nish.TextInput.insert(%struct.TextInput* %20, i8* bitcast ({ i64, [101 x i8] }* @.str.140 to i8*))
   %22 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
   %23 = load %struct.Suite*, %struct.Suite** %22, align 8, !tbaa !4
   %24 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %25 = call i1 @nish.TextInput.undo(%struct.TextInput* %24)
   %26 = xor i1 %25, true
-  %27 = call i1 @nish.Suite.ok(%struct.Suite* %23, i8* bitcast ({ i64, [51 x i8] }* @.str.138 to i8*), i1 %26)
+  %27 = call i1 @nish.Suite.ok(%struct.Suite* %23, i8* bitcast ({ i64, [51 x i8] }* @.str.141 to i8*), i1 %26)
   %28 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %29 = call i1 @nish.TextInput.insert(%struct.TextInput* %28, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %30 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
@@ -1774,15 +1831,261 @@ land.end:
   %34 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %35 = call i1 @nish.TextInput.undo(%struct.TextInput* %34)
   %36 = xor i1 %35, true
-  %37 = call i1 @nish.Suite.ok(%struct.Suite* %33, i8* bitcast ({ i64, [29 x i8] }* @.str.139 to i8*), i1 %36)
+  %37 = call i1 @nish.Suite.ok(%struct.Suite* %33, i8* bitcast ({ i64, [29 x i8] }* @.str.142 to i8*), i1 %36)
   %38 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
-  %39 = call i1 @nish.TextInput.insert(%struct.TextInput* %38, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
+  %39 = call i1 @nish.TextInput.insert(%struct.TextInput* %38, i8* bitcast ({ i64, [2 x i8] }* @.str.124 to i8*))
   %40 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
   %41 = load %struct.Suite*, %struct.Suite** %40, align 8, !tbaa !4
   %42 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
   %43 = call i1 @nish.TextInput.undo(%struct.TextInput* %42)
   %44 = xor i1 %43, true
-  %45 = call i1 @nish.Suite.ok(%struct.Suite* %41, i8* bitcast ({ i64, [14 x i8] }* @.str.140 to i8*), i1 %44)
+  %45 = call i1 @nish.Suite.ok(%struct.Suite* %41, i8* bitcast ({ i64, [14 x i8] }* @.str.143 to i8*), i1 %44)
+  %46 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [11 x i8] }* @.str.144 to i8*), i32 30, i32 400)
+  store %struct.TextInput* %46, %struct.TextInput** %g.addr, align 8
+  %47 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  call void @World.focus(%struct.World* %w, %struct.TextInput* %47)
+  call void @World.key(%struct.World* %w, i32 26, i32 0)
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.131 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.132 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.133 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.134 to i8*))
+  %48 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
+  %49 = load %struct.Suite*, %struct.Suite** %48, align 8, !tbaa !4
+  %50 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %51 = call i1 @nish.TextInput.undo(%struct.TextInput* %50)
+  br i1 %51, label %land.rhs.3, label %land.end.3
+
+land.rhs.3:
+  %52 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %53 = call i1 @nish.TextInput.undo(%struct.TextInput* %52)
+  br label %land.end.3
+
+land.end.3:
+  %54 = phi i1 [ false, %land.end ], [ %53, %land.rhs.3 ]
+  br i1 %54, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %55 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %56 = call i1 @nish.TextInput.undo(%struct.TextInput* %55)
+  br label %land.end.2
+
+land.end.2:
+  %57 = phi i1 [ false, %land.end.3 ], [ %56, %land.rhs.2 ]
+  br i1 %57, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %58 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %59 = call i1 @nish.TextInput.undo(%struct.TextInput* %58)
+  br label %land.end.1
+
+land.end.1:
+  %60 = phi i1 [ false, %land.end.2 ], [ %59, %land.rhs.1 ]
+  %61 = call i1 @nish.Suite.ok(%struct.Suite* %49, i8* bitcast ({ i64, [26 x i8] }* @.str.145 to i8*), i1 %60)
+  %62 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %63 = call %struct.TextInput* @nish.TextInput.undoBytes(%struct.TextInput* %62, i32 128)
+  %64 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
+  %65 = load %struct.Suite*, %struct.Suite** %64, align 8, !tbaa !4
+  %66 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  %67 = call i1 @nish.TextInput.redo(%struct.TextInput* %66)
+  %68 = xor i1 %67, true
+  %69 = call i1 @nish.Suite.ok(%struct.Suite* %65, i8* bitcast ({ i64, [58 x i8] }* @.str.146 to i8*), i1 %68)
+  %70 = load %struct.TextInput*, %struct.TextInput** %g.addr, align 8
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [34 x i8] }* @.str.147 to i8*), %struct.TextInput* %70, i8* bitcast ({ i64, [12 x i8] }* @.str.148 to i8*))
+  ret void
+}
+
+define internal void @writing(%struct.World* noundef nonnull readonly align 8 dereferenceable(32) nocapture %w) #0 {
+entry:
+  %f.addr = alloca %struct.TextInput*, align 8
+  %rt.addr = alloca %struct.Rt*, align 8
+  %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [6 x i8] }* @.str.149 to i8*), i32 0, i32 400)
+  store %struct.TextInput* %0, %struct.TextInput** %f.addr, align 8
+  %1 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 1
+  %2 = load %struct.Ui*, %struct.Ui** %1, align 8, !tbaa !5
+  %3 = getelementptr inbounds %struct.Ui, %struct.Ui* %2, i32 0, i32 0
+  %4 = load %struct.Rt*, %struct.Rt** %3, align 8, !tbaa !32
+  store %struct.Rt* %4, %struct.Rt** %rt.addr, align 8
+  %5 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.focus(%struct.World* %w, %struct.TextInput* %5)
+  %6 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Rt.begin(%struct.Rt* %6)
+  %7 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %8 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %7, i32 0, i32 7
+  %9 = load %struct.Text*, %struct.Text** %8, align 8, !tbaa !23
+  %10 = call i1 @nish.Text.set(%struct.Text* %9, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
+  %11 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
+  %12 = load %struct.Suite*, %struct.Suite** %11, align 8, !tbaa !4
+  %13 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %14 = call i1 @nish.TextInput.insert(%struct.TextInput* %13, i8* bitcast ({ i64, [4 x i8] }* @.str.151 to i8*))
+  %15 = call i1 @nish.Suite.ok(%struct.Suite* %12, i8* bitcast ({ i64, [49 x i8] }* @.str.150 to i8*), i1 %14)
+  %16 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Rt.end(%struct.Rt* %16)
+  call void @World.draw(%struct.World* %w)
+  %17 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [20 x i8] }* @.str.152 to i8*), %struct.TextInput* %17, i8* bitcast ({ i64, [5 x i8] }* @.str.153 to i8*))
+  %18 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @nish.TextInput.select(%struct.TextInput* %18, i32 2, i32 2)
+  call void @World.draw(%struct.World* %w)
+  %19 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Rt.begin(%struct.Rt* %19)
+  %20 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %21 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %20, i32 0, i32 7
+  %22 = load %struct.Text*, %struct.Text** %21, align 8, !tbaa !23
+  %23 = call i1 @nish.Text.set(%struct.Text* %22, i8* bitcast ({ i64, [4 x i8] }* @.str.154 to i8*))
+  %24 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
+  %25 = load %struct.Suite*, %struct.Suite** %24, align 8, !tbaa !4
+  %26 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %27 = call i1 @nish.TextInput.insert(%struct.TextInput* %26, i8* bitcast ({ i64, [2 x i8] }* @.str.76 to i8*))
+  %28 = call i1 @nish.Suite.ok(%struct.Suite* %25, i8* bitcast ({ i64, [56 x i8] }* @.str.155 to i8*), i1 %27)
+  %29 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  call void @nish.Rt.end(%struct.Rt* %29)
+  call void @World.draw(%struct.World* %w)
+  %30 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [13 x i8] }* @.str.156 to i8*), %struct.TextInput* %30, i8* bitcast ({ i64, [6 x i8] }* @.str.157 to i8*))
+  %31 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %32 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %31, i32 0, i32 7
+  %33 = load %struct.Text*, %struct.Text** %32, align 8, !tbaa !23
+  %34 = call i1 @nish.Text.set(%struct.Text* %33, i8* bitcast ({ i64, [4 x i8] }* @.str.158 to i8*))
+  %35 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %36 = call i1 @nish.TextInput.insert(%struct.TextInput* %35, i8* bitcast ({ i64, [5 x i8] }* @.str.159 to i8*))
+  call void @World.draw(%struct.World* %w)
+  %37 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %38 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %37, i32 0, i32 7
+  %39 = load %struct.Text*, %struct.Text** %38, align 8, !tbaa !23
+  %40 = call i1 @nish.Text.dispose(%struct.Text* %39)
+  %41 = getelementptr inbounds %struct.World, %struct.World* %w, i32 0, i32 0
+  %42 = load %struct.Suite*, %struct.Suite** %41, align 8, !tbaa !4
+  %43 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %44 = call i1 @nish.TextInput.undo(%struct.TextInput* %43)
+  %45 = xor i1 %44, true
+  %46 = call i1 @nish.Suite.ok(%struct.Suite* %42, i8* bitcast ({ i64, [42 x i8] }* @.str.160 to i8*), i1 %45)
+  ret void
+}
+
+define internal void @password(%struct.World* noundef nonnull readonly align 8 dereferenceable(32) nocapture %w) #0 {
+entry:
+  %f.addr = alloca %struct.TextInput*, align 8
+  %0 = call %struct.TextInput* @World.field(%struct.World* %w, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i32 0, i32 400)
+  %1 = call %struct.TextInput* @nish.TextInput.password(%struct.TextInput* %0)
+  store %struct.TextInput* %1, %struct.TextInput** %f.addr, align 8
+  %2 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.focus(%struct.World* %w, %struct.TextInput* %2)
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [9 x i8] }* @.str.161 to i8*))
+  call void @World.type(%struct.World* %w, i8* bitcast ({ i64, [6 x i8] }* @.str.162 to i8*))
+  call void @World.ctrl(%struct.World* %w, i8* bitcast ({ i64, [2 x i8] }* @.str.57 to i8*))
+  %3 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.is(%struct.World* %w, i8* bitcast ({ i64, [53 x i8] }* @.str.163 to i8*), %struct.TextInput* %3, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  ret void
+}
+
+define internal void @tall(%struct.Suite* noundef nonnull align 8 dereferenceable(32) %t) #0 {
+entry:
+  %font.addr = alloca %struct.Font*, align 8
+  %ui.addr = alloca %struct.Ui*, align 8
+  %w.addr = alloca %struct.World*, align 8
+  %World.obj = alloca %struct.World, align 8
+  %f.addr = alloca %struct.TextInput*, align 8
+  %bytes.addr = alloca %struct.nish_array*, align 8
+  %i.addr = alloca i32, align 4
+  %0 = call %struct.Font* @fixture()
+  store %struct.Font* %0, %struct.Font** %font.addr, align 8
+  %1 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %2 = icmp eq %struct.Font* %1, null
+  br i1 %2, label %if.then, label %if.end
+
+if.then:
+  %3 = call i1 @nish.Suite.fail(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.90 to i8*), i8* bitcast ({ i64, [13 x i8] }* @.str.91 to i8*))
+  ret void
+
+if.end:
+  %4 = call i8* @nish_alloc_struct(i64 288)
+  %5 = bitcast i8* %4 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %5)
+  %6 = call %struct.Ui* @nish.makeUi(%struct.Rt* %5)
+  store %struct.Ui* %6, %struct.Ui** %ui.addr, align 8
+  %7 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %8 = call i8* @nish_alloc_struct(i64 32)
+  %9 = bitcast i8* %8 to %struct.Face*
+  %10 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  call void @nish.Face.constructor(%struct.Face* %9, %struct.Font* %10)
+  call void @nish.Ui.font(%struct.Ui* %7, %struct.Face* %9)
+  %11 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  call void @World.constructor(%struct.World* %World.obj, %struct.Suite* %t, %struct.Ui* %11)
+  store %struct.World* %World.obj, %struct.World** %w.addr, align 8
+  %12 = load %struct.World*, %struct.World** %w.addr, align 8
+  %13 = call %struct.TextInput* @World.field(%struct.World* %12, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i32 0, i32 400)
+  %14 = call %struct.TextInput* @nish.TextInput.multiline(%struct.TextInput* %13)
+  store %struct.TextInput* %14, %struct.TextInput** %f.addr, align 8
+  %15 = call i8* @nish_alloc_struct(i64 24)
+  %16 = bitcast i8* %15 to %struct.nish_array*
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
+  store i64 70000, i64* %17, align 8, !alias.scope !9, !noalias !10, !tbaa !14
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 1
+  store i64 70000, i64* %18, align 8, !alias.scope !9, !noalias !10, !tbaa !15
+  %19 = call i8* @nish_alloc_struct(i64 70000)
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 2
+  store i8* %19, i8** %20, align 8, !alias.scope !9, !noalias !10, !tbaa !16
+  store %struct.nish_array* %16, %struct.nish_array** %bytes.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  %21 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
+  %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 2
+  %25 = load i8*, i8** %24, align 8, !alias.scope !9, !noalias !10, !tbaa !16
+  br label %for.cond
+
+for.cond:
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = trunc i64 %23 to i32
+  %28 = icmp slt i32 %26, %27
+  br i1 %28, label %for.body, label %for.end
+
+for.body:
+  %29 = load i32, i32* %i.addr, align 4
+  %30 = sext i32 %29 to i64
+  %31 = bitcast i8* %25 to i8*
+  %32 = getelementptr inbounds i8, i8* %31, i64 %30
+  store i8 10, i8* %32, align 1, !alias.scope !10, !noalias !9, !tbaa !34
+  br label %for.inc
+
+for.inc:
+  %33 = load i32, i32* %i.addr, align 4
+  %34 = add nsw i32 %33, 1
+  store i32 %34, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %35 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %36 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %35, i32 0, i32 7
+  %37 = load %struct.Text*, %struct.Text** %36, align 8, !tbaa !23
+  %38 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %39 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 0
+  %41 = load i64, i64* %40, align 8, !alias.scope !9, !noalias !10, !tbaa !14
+  %42 = trunc i64 %41 to i32
+  %43 = sext i32 %42 to i64
+  %44 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
+  %45 = load i8*, i8** %44, align 8, !alias.scope !9, !noalias !10, !tbaa !16
+  %46 = getelementptr inbounds i8, i8* %45, i64 0
+  %47 = sub i64 %43, 0
+  %48 = call i8* @nish_str_new(i8* %46, i64 %47)
+  %49 = call i1 @nish.Text.set(%struct.Text* %37, i8* %48)
+  %50 = load %struct.World*, %struct.World** %w.addr, align 8
+  %51 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @World.focus(%struct.World* %50, %struct.TextInput* %51)
+  %52 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  call void @nish.TextInput.select(%struct.TextInput* %52, i32 0, i32 70000)
+  %53 = load %struct.World*, %struct.World** %w.addr, align 8
+  call void @World.draw(%struct.World* %53)
+  %54 = load %struct.World*, %struct.World** %w.addr, align 8
+  %55 = getelementptr inbounds %struct.World, %struct.World* %54, i32 0, i32 0
+  %56 = load %struct.Suite*, %struct.Suite** %55, align 8, !tbaa !4
+  %57 = load %struct.TextInput*, %struct.TextInput** %f.addr, align 8
+  %58 = getelementptr inbounds %struct.TextInput, %struct.TextInput* %57, i32 0, i32 13
+  %59 = load %struct.UiNode*, %struct.UiNode** %58, align 8, !tbaa !35
+  %60 = call double @nish.UiNode.h(%struct.UiNode* %59)
+  %61 = fcmp ogt double %60, 0x412E848000000000
+  %62 = call i1 @nish.Suite.ok(%struct.Suite* %56, i8* bitcast ({ i64, [57 x i8] }* @.str.164 to i8*), i1 %61)
   ret void
 }
 
@@ -1796,9 +2099,11 @@ entry:
   %World.obj.4 = alloca %struct.World, align 8
   %World.obj.5 = alloca %struct.World, align 8
   %World.obj.6 = alloca %struct.World, align 8
+  %World.obj.7 = alloca %struct.World, align 8
+  %World.obj.8 = alloca %struct.World, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [19 x i8] }* @.str.141 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [19 x i8] }* @.str.165 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = call i8* @nish_alloc_struct(i64 288)
@@ -1836,24 +2141,40 @@ entry:
   call void @World.constructor(%struct.World* %World.obj.4, %struct.Suite* %18, %struct.Ui* %21)
   call void @bounding(%struct.World* %World.obj.4)
   %22 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  call void @lines(%struct.Suite* %22)
-  %23 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %24 = call i8* @nish_alloc_struct(i64 288)
-  %25 = bitcast i8* %24 to %struct.Rt*
-  call void @nish.Rt.constructor(%struct.Rt* %25)
-  %26 = call %struct.Ui* @nish.makeUi(%struct.Rt* %25)
-  call void @World.constructor(%struct.World* %World.obj.5, %struct.Suite* %23, %struct.Ui* %26)
-  call void @pointing(%struct.World* %World.obj.5)
-  %27 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %28 = call i8* @nish_alloc_struct(i64 288)
-  %29 = bitcast i8* %28 to %struct.Rt*
-  call void @nish.Rt.constructor(%struct.Rt* %29)
-  %30 = call %struct.Ui* @nish.makeUi(%struct.Rt* %29)
-  call void @World.constructor(%struct.World* %World.obj.6, %struct.Suite* %27, %struct.Ui* %30)
-  call void @passing(%struct.World* %World.obj.6)
+  %23 = call i8* @nish_alloc_struct(i64 288)
+  %24 = bitcast i8* %23 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %24)
+  %25 = call %struct.Ui* @nish.makeUi(%struct.Rt* %24)
+  call void @World.constructor(%struct.World* %World.obj.5, %struct.Suite* %22, %struct.Ui* %25)
+  call void @writing(%struct.World* %World.obj.5)
+  %26 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %27 = call i8* @nish_alloc_struct(i64 288)
+  %28 = bitcast i8* %27 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %28)
+  %29 = call %struct.Ui* @nish.makeUi(%struct.Rt* %28)
+  call void @World.constructor(%struct.World* %World.obj.6, %struct.Suite* %26, %struct.Ui* %29)
+  call void @password(%struct.World* %World.obj.6)
+  %30 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  call void @tall(%struct.Suite* %30)
   %31 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %32 = call i32 @nish.Suite.done(%struct.Suite* %31)
-  ret i32 %32
+  call void @lines(%struct.Suite* %31)
+  %32 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %33 = call i8* @nish_alloc_struct(i64 288)
+  %34 = bitcast i8* %33 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %34)
+  %35 = call %struct.Ui* @nish.makeUi(%struct.Rt* %34)
+  call void @World.constructor(%struct.World* %World.obj.7, %struct.Suite* %32, %struct.Ui* %35)
+  call void @pointing(%struct.World* %World.obj.7)
+  %36 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %37 = call i8* @nish_alloc_struct(i64 288)
+  %38 = bitcast i8* %37 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %38)
+  %39 = call %struct.Ui* @nish.makeUi(%struct.Rt* %38)
+  call void @World.constructor(%struct.World* %World.obj.8, %struct.Suite* %36, %struct.Ui* %39)
+  call void @passing(%struct.World* %World.obj.8)
+  %40 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %41 = call i32 @nish.Suite.done(%struct.Suite* %40)
+  ret i32 %41
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
@@ -1872,7 +2193,7 @@ attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #6 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!30, !31, !32, !33, !34}
+!llvm.module.flags = !{!36, !37, !38, !39, !40}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -1895,16 +2216,22 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !19 = !{!"double", !1, i64 0}
 !20 = !{!"i32", !1, i64 0}
 !21 = !{!"i1", !1, i64 0}
-!22 = !{!"TextInput", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !2, i64 56, !2, i64 64, !2, i64 72, !2, i64 80, !2, i64 88, !2, i64 96, !2, i64 104, !2, i64 112, !2, i64 120, !2, i64 128, !2, i64 136, !19, i64 144, !19, i64 152, !19, i64 160, !19, i64 168, !19, i64 176, !19, i64 184, !20, i64 192, !20, i64 196, !20, i64 200, !20, i64 204, !20, i64 208, !20, i64 212, !20, i64 216, !20, i64 220, !20, i64 224, !20, i64 228, !20, i64 232, !20, i64 236, !20, i64 240, !20, i64 244, !20, i64 248, !21, i64 252, !21, i64 253, !21, i64 254, !21, i64 255, !21, i64 256, !21, i64 257, !21, i64 258, !21, i64 259, !21, i64 260, !21, i64 261}
+!22 = !{!"TextInput", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !2, i64 56, !2, i64 64, !2, i64 72, !2, i64 80, !2, i64 88, !2, i64 96, !2, i64 104, !2, i64 112, !2, i64 120, !2, i64 128, !2, i64 136, !19, i64 144, !19, i64 152, !19, i64 160, !19, i64 168, !19, i64 176, !20, i64 184, !20, i64 188, !20, i64 192, !20, i64 196, !20, i64 200, !20, i64 204, !20, i64 208, !20, i64 212, !20, i64 216, !20, i64 220, !20, i64 224, !20, i64 228, !20, i64 232, !20, i64 236, !20, i64 240, !20, i64 244, !20, i64 248, !21, i64 252, !21, i64 253, !21, i64 254, !21, i64 255, !21, i64 256, !21, i64 257, !21, i64 258, !21, i64 259, !21, i64 260, !21, i64 261}
 !23 = !{!22, !2, i64 56}
-!24 = !{!22, !2, i64 8}
-!25 = !{!"UiNode", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !2, i64 56, !2, i64 64, !19, i64 72, !20, i64 80, !20, i64 84, !2, i64 88, !2, i64 96, !20, i64 104, !20, i64 108, !20, i64 112, !20, i64 116, !20, i64 120, !20, i64 124, !20, i64 128, !20, i64 132, !20, i64 136, !19, i64 144, !19, i64 152, !20, i64 160, !20, i64 164, !20, i64 168, !20, i64 172, !21, i64 176, !21, i64 177, !21, i64 178, !21, i64 179, !21, i64 180, !21, i64 181}
-!26 = !{!25, !20, i64 120}
-!27 = !{!22, !2, i64 0}
-!28 = !{!"NodeStates", !2, i64 0, !2, i64 8, !2, i64 16}
-!29 = !{!28, !2, i64 16}
-!30 = !{i32 8, !"cf-protection-branch", i32 1}
-!31 = !{i32 8, !"cf-protection-return", i32 1}
-!32 = !{i32 8, !"branch-target-enforcement", i32 1}
-!33 = !{i32 8, !"sign-return-address", i32 1}
-!34 = !{i32 4, !"probe-stack", !"inline-asm"}
+!24 = !{!22, !2, i64 0}
+!25 = !{!22, !19, i64 176}
+!26 = !{!22, !2, i64 8}
+!27 = !{!"UiNode", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !2, i64 56, !2, i64 64, !19, i64 72, !20, i64 80, !20, i64 84, !2, i64 88, !2, i64 96, !20, i64 104, !20, i64 108, !20, i64 112, !20, i64 116, !20, i64 120, !20, i64 124, !20, i64 128, !20, i64 132, !20, i64 136, !19, i64 144, !19, i64 152, !20, i64 160, !20, i64 164, !20, i64 168, !20, i64 172, !21, i64 176, !21, i64 177, !21, i64 178, !21, i64 179, !21, i64 180, !21, i64 181}
+!28 = !{!27, !20, i64 120}
+!29 = !{!"NodeStates", !2, i64 0, !2, i64 8, !2, i64 16}
+!30 = !{!29, !2, i64 16}
+!31 = !{!"Ui", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !2, i64 56, !20, i64 64, !20, i64 68, !19, i64 72, !21, i64 80, !2, i64 88, !2, i64 96, !2, i64 104, !2, i64 112, !2, i64 120, !2, i64 128, !2, i64 136, !2, i64 144, !2, i64 152}
+!32 = !{!31, !2, i64 0}
+!33 = !{!"element i8", !1, i64 0}
+!34 = !{!33, !33, i64 0}
+!35 = !{!22, !2, i64 104}
+!36 = !{i32 8, !"cf-protection-branch", i32 1}
+!37 = !{i32 8, !"cf-protection-return", i32 1}
+!38 = !{i32 8, !"branch-target-enforcement", i32 1}
+!39 = !{i32 8, !"sign-return-address", i32 1}
+!40 = !{i32 4, !"probe-stack", !"inline-asm"}

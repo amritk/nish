@@ -295,6 +295,7 @@ import GFX_TEXT_Y from "nish/gfx/text" -> const GFX_TEXT_Y
 import GFX_WROTE_PASTED from "nish/gfx/text" -> const GFX_WROTE_PASTED
 import GFX_WROTE_REFUSED from "nish/gfx/text" -> const GFX_WROTE_REFUSED
 import GFX_WROTE_TYPED from "nish/gfx/text" -> const GFX_WROTE_TYPED
+import gfxListenText from "nish/gfx/text" -> function @nish.gfxListenText
 import gfxPushComposed from "nish/gfx/text" -> function @nish.gfxPushComposed
 import gfxPushText from "nish/gfx/text" -> function @nish.gfxPushText
 const GFX_MAX_FRAMES_IN_FLIGHT: i32 = 3 [exported]
@@ -700,7 +701,7 @@ function appScheduler(app: App): FrameScheduler -> @nish.appScheduler [exported]
 function runApp(app: App): i32 -> @nish.runApp [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxStoreSettings
-  calls: nish.gfxLockPointer nish.gfxPointerLocked nish.gfxRun nish.gfxStoreSettings nish.gfxWindowKnown nish_str_concat nish_str_from_i32 nish_write
+  calls: nish.gfxListenText nish.gfxLockPointer nish.gfxPointerLocked nish.gfxRun nish.gfxStoreSettings nish.gfxWindowKnown nish_str_concat nish_str_from_i32 nish_write
   pointer app: size=176 writesThrough=true captured=false passedTo=nish.gfxStoreSettings#0 nish.gfxRun#0
   stackSites=0 stackLocals=0
   callee +0:3 gfxStoreSettings -> @nish.gfxStoreSettings
@@ -709,7 +710,8 @@ function runApp(app: App): i32 -> @nish.runApp [exported]
   callee +5:13 gfxRun -> @nish.gfxRun
   callee +7:3 gfxLockPointer -> @nish.gfxLockPointer
   callee +8:3 gfxPointerLocked -> @nish.gfxPointerLocked
-  local +10:11 e: GpuError (const)
+  callee +10:3 gfxListenText -> @nish.gfxListenText
+  local +12:11 e: GpuError (const)
 function gfxTakeRefresh(app: App, controller: ScaleController, millihz: u32): void -> @nish.gfxTakeRefresh
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

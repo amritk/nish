@@ -13,6 +13,8 @@ PASS  a composition erases the selection
 PASS  and goes in its place
 PASS  one undo takes both back
 PASS  and one redo makes both
+PASS  one that comes to nothing has still erased the selection
+PASS  and undo takes back what came later on its own
 PASS  what is typed before a Tab in one frame is for the first field
 PASS  and what is typed after it for the next
 PASS  a field that loses the focus keeps what was composed
@@ -31,6 +33,8 @@ PASS  until it is done
 PASS  or until the program ends it
 PASS  or types over it
 PASS  in the box of a page too
+PASS  a composition longer than the box is all in the text
+PASS  and the keys are the field's again
 PASS  the text is what the box has
 PASS  which is left as it is
 PASS  undo takes back what was typed after
@@ -71,8 +75,14 @@ PASS  or cut
 PASS  the cursor of the box is after two characters
 PASS  and an edit is of the character
 PASS  which the box has as it was typed until it is told
+PASS  two edits and a move before the next frame are where they were made
 PASS  a move by a word goes over all of it
 PASS  what is composed is masked too
+PASS  what was composed when the window closed is in the text
+PASS  and is composed no more
+PASS  the next window is told of the field
+PASS  and what it has
+PASS  whose keys work
 PASS  the host is told of a field
 PASS  of one line
 PASS  and what it has
@@ -93,4 +103,4 @@ PASS  a selection longer than the box goes whole
 PASS  the cursor after two characters
 PASS  without one it is at the end
 PASS  and never past it
-ui_text_input_outside: 95 passed, 0 failed, 0 skipped
+ui_text_input_outside: 105 passed, 0 failed, 0 skipped
