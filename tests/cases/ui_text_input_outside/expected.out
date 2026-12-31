@@ -24,6 +24,13 @@ PASS  with nothing before it
 PASS  undo from the program
 PASS  takes back what was composed
 PASS  all of it
+PASS  a key of the input method does not reach the program
+PASS  and the first one after it does
+PASS  nor does one while the box of a page composes
+PASS  until it is done
+PASS  or until the program ends it
+PASS  or types over it
+PASS  in the box of a page too
 PASS  the text is what the box has
 PASS  which is left as it is
 PASS  undo takes back what was typed after
@@ -86,4 +93,4 @@ PASS  a selection longer than the box goes whole
 PASS  the cursor after two characters
 PASS  without one it is at the end
 PASS  and never past it
-ui_text_input_outside: 88 passed, 0 failed, 0 skipped
+ui_text_input_outside: 95 passed, 0 failed, 0 skipped

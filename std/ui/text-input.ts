@@ -536,9 +536,11 @@ export class TextInput {
   readonly body: UiNode
   /** @internal */
   readonly caret: UiNode
-  /** The first line of the selection, the whole lines in it and the last one. @internal */
+  /** The tint on the first line of the selection. @internal */
   readonly first: UiNode
+  /** The tint on the whole lines of the selection. @internal */
   readonly middle: UiNode
+  /** The tint on the last line of the selection. @internal */
   readonly last: UiNode
   /** What the field shows, which is not the text itself for a password. @internal */
   readonly shown: Draft = new Draft()

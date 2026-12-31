@@ -1,34 +1,30 @@
 /**
- * @module nish/gfx/text
- *
- * The clipboard, and what a keyboard writes: the characters of a key, a word an
- * input method made of many keys, and a text that was pasted.
+ * `nish/gfx/text` — the clipboard, and what a keyboard writes: the characters of a
+ * key, a word an input method made of many keys, and a text that was pasted.
  *
  * `nish/ui/text-input` reads what was written, so a program with a user interface
  * calls only `gfxSetClipboard`, for a button that copies something. It can be used
- * from any code the loop runs:
+ * from any code the loop runs.
  *
- * ```ts
- * import { gfxSetClipboard } from 'nish/gfx/text'
+ *     import { gfxSetClipboard } from "nish/gfx/text"
  *
- * const main = (): void => {
- *   if (!gfxSetClipboard('https://example.com/room/4821')) {
- *     console.log('that is too long to copy')
- *   }
- * }
- * ```
- *
- * A window and a page share the storage below with this module, so it is one file
- * for both, and a test can be the host. The program writes `GFX_TEXT`,
- * `GFX_TEXT_BOX` and `GFX_TEXT_CLIP`, and the host answers with records in
- * `GFX_TEXT_RING`. Those come from outside the program: a record is refused here
- * when it is too long or its numbers are out of range, and its text is not yet known
- * to be UTF-8.
+ *     const main = (): void => {
+ *       if (!gfxSetClipboard("https://example.com/room/4821")) {
+ *         console.log("that is too long to copy")
+ *       }
+ *     }
  */
 
 import { byteRingFree, byteRingPush, byteRingShift, ringFree } from "../host/ring"
 import { textWrite } from "../host/text"
 import { GFX_EVENT_TEXT, GFX_EVENT_WORDS, GFX_INPUT, gfxPushInput } from "./input"
+
+// A window and a page share the storage below with this module, so it is one file
+// for both, and a test can be the host. The program writes `GFX_TEXT`,
+// `GFX_TEXT_BOX` and `GFX_TEXT_CLIP`, and the host answers with records in
+// `GFX_TEXT_RING`. Those come from outside the program: a record is refused here
+// when it is too long or its numbers are out of range, and its text is not yet known
+// to be UTF-8.
 
 /** The longest text that is copied or pasted, in bytes. A longer one is refused, not cut. */
 export const GFX_CLIPBOARD_BYTES: i32 = 65536

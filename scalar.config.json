@@ -2638,6 +2638,21 @@
                               ]
                             }
                           },
+                          "/text": {
+                            "type": "page",
+                            "title": "text",
+                            "filepath": "docs/reference/gfx/text.md",
+                            "head": {
+                              "title": "text · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "text · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/text"
+                                }
+                              ]
+                            }
+                          },
                           "/texture": {
                             "type": "page",
                             "title": "texture",
@@ -3414,6 +3429,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/text"
+                                }
+                              ]
+                            }
+                          },
+                          "/text-input": {
+                            "type": "page",
+                            "title": "text-input",
+                            "filepath": "docs/reference/ui/text-input.md",
+                            "head": {
+                              "title": "text-input · Nish",
+                              "meta": [{ "property": "og:title", "content": "text-input" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/text-input"
                                 }
                               ]
                             }
