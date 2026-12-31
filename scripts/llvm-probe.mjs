@@ -25,8 +25,8 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-
-const root = path.resolve(import.meta.dirname, "..")
+import { ALLOW_PANICS } from "../tests/allow-panics.js"
+import { extraArgs, root } from "../tests/self/corpus.js"
 
 const fail = (message) => {
   console.error(`llvm-probe: ${message}`)
@@ -166,15 +166,6 @@ const golden = sources("tests/cases").filter((f) => fs.existsSync(path.join(root
 const step = Math.max(1, golden.length / caseCount)
 const sample = golden.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
 const inputs = [...sources("examples"), ...sample]
-// What compiles most of them: panics kept, a case's own flags, and f64 for an
-// example that i32 refuses.
-const attempts = (input) => {
-  const args = path.join(root, input.replace(/\.ts$/, ".args"))
-  const own = fs.existsSync(args) ? fs.readFileSync(args, "utf8").split(/\s+/).filter(Boolean) : []
-  const first = ["--allow-panics", ...own]
-  return [first, [...first, "--number-mode", "f64"]]
-}
-
 say("\n## IR `llvm-as` reads\n")
 for (const compiler of compilers) {
   const refused = []
@@ -183,11 +174,8 @@ for (const compiler of compilers) {
     // A module per file: a program with imports writes several.
     const out = path.join(scratch, `${path.basename(path.dirname(compiler))}-${i}`)
     fs.mkdirSync(out)
-    if (
-      !attempts(input).some(
-        (flags) => run(path.join(root, compiler), [...flags, input, "-o", `${out}/`]).status === 0
-      )
-    ) {
+    const flags = [ALLOW_PANICS, ...extraArgs(path.join(root, input))]
+    if (run(path.join(root, compiler), [...flags, input, "-o", `${out}/`]).status !== 0) {
       notCompiled.push(input)
       continue
     }

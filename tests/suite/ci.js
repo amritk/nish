@@ -2145,6 +2145,27 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         ndkSteps[0].includes(`if: runner.os == 'Linux' && contains(${planned}.needs, 'ndk')\n`),
       ndkSteps.map((st) => st.split("\n")[0]).join("\n") || "no step runs scripts/fetch-android.sh"
     )
+    // llvm-next.yml has no plan to read, so its installs name their shard.
+    const nextSteps = ciJob(
+      fs.readFileSync(path.join(root, ".github/workflows/llvm-next.yml"), "utf8"),
+      "test"
+    ).split(/\n {6}- /)
+    const misplaced = Object.entries({
+      wine: "wine wine64",
+      ndk: "scripts/fetch-android.sh",
+      browser: "playwright install",
+    }).filter(([need, text]) => {
+      const steps = nextSteps.filter((st) => st.includes(text))
+      return (
+        steps.length !== 1 ||
+        !steps[0].includes(`\n        if: matrix.shard == ${ciScope.NEEDS[need].shard}\n`)
+      )
+    })
+    check(
+      "llvm-next.yml: Wine, the NDK and Chromium are each installed once, in the shard that needs them",
+      misplaced.length === 0,
+      misplaced.map(([need]) => need).join("\n")
+    )
     const focusStep = stepNamed("Test the sections that read the CI files")
     const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
     fs.writeFileSync(
