@@ -292,10 +292,14 @@ Every write of a frame lands before any draw of that frame, whichever was
 called first. Of two writes to one place the second is what every draw of
 the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
 
-The cheapest write is a whole array of at most 65,536 floats, which crosses in
-one call. Part of an array, or a longer one, is copied through small windows
-on the stack, of 1,024 floats at most, each a call. Neither allocates. A page
-built with two memories, the default, also copies what crosses between them.
+A whole array of at most 65,536 floats is sent as it is, and part of an array
+of at most 1,024 is copied on the stack, so neither allocates. A longer write
+is copied through temporary memory, 65,536 floats at a time, each freed in the
+call.
+
+On a page with two memories, the default, each call this makes to the page
+also copies the module's storage out and back, so a few large writes cost less
+than many small ones.
 
 ```ts
 const gfxMeshWrite: (

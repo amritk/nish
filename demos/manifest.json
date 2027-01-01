@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 137400,
-      "gzip": 56615,
-      "gzipSha256": "0f1ec925b5dd31f85eb9d35eaf2389ef44b7405734d970538fabff5a6bb717a5"
+      "raw": 137461,
+      "gzip": 56681,
+      "gzipSha256": "22d2702e2649655819aac81d33aa2405a0679932ff732d6847901a4ae07b5942"
     }
   ],
   "inputs": {
@@ -120,7 +120,7 @@
     "std/gfx/image.ts": "b40349df453cb4d722d4e12a3f5654098026d776627e634965b73d667fb4bb7a",
     "std/gfx/input.ts": "00b95e333a846737b3670118955eed6c8f728214c66ea17c03f64c8aee5275b5",
     "std/gfx/mat4.ts": "1932da13e3271145a8c3e4089b2ca9dab2123d3e4a81f8ae6884c6fe74726b54",
-    "std/gfx/mesh.ts": "a395e8122be785822b9ec6efafe74a07ca62b738a61502289c41e5e6468b1ed2",
+    "std/gfx/mesh.ts": "b139462eee303bc57fd957ea82167e2b539a5a1a210cdcc8f9a1a528a42b9de5",
     "std/gfx/pass.ts": "fffd7c2e5e7a8075adf9531260fdef80256e7685d09cd0356ed02f704910837b",
     "std/gfx/picture.ts": "ff8711cbf5e186e91ae49b5e2882d200940df648af4878287f86ac461600ea71",
     "std/gfx/quat.ts": "bbe3ce483ee566d6761c65d6decca0f480d9cea62b0baf7a057a6a6574f35391",
@@ -150,13 +150,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "f30bef15b1bd5ea1a2be1efd1da933122662070eecbc9e3e2077dd04c49576c4",
-    "fluid.html": "f80cafeb16cda67fe1628d312b96df73046229575d33acc6cf4cc2e83bd4edcf",
-    "raytrace.html": "37ceb50c8de48892515071a12660e2bb09846c478004198e74b97646df269643",
-    "nave.html": "eb68af1e961f747d4d05cc2f58a807619ae9d15867aee966c4c5d706a02d5afb",
-    "arena.html": "7783871f32174844845b6c8d177834cd1af8aa311748ed76b54ec8cb245cb8fb",
-    "trails.html": "9ecf69692f15cb6d74d354c25d5c1edfcc92ad736cc1ad68a24608c9783a00cd",
-    "courtyard.html": "7f51326aa4fda9fec7eb30f0320f21252aa4f53941a8d722aab053998a9f2877",
+    "index.html": "03968b2fd27707f504584d6787264b03191762320c29f680cbe4a555666c0430",
+    "fluid.html": "63d3d895168b9584d664e63965b6dada9d011c223010f8c29f6c0a1ebeb839bd",
+    "raytrace.html": "9e90fe60ef9910391dab71d98c5dee40efbb7762c5bdff64d8231bb00793c9c1",
+    "nave.html": "c423542ec5b54e6f6876667376510579480bfd1aa4eb21b92d1d83f44dbb24b9",
+    "arena.html": "8a12f8997e79b288859bcba9e74a18688890fe16755bc9f2e05dec0c89f41249",
+    "trails.html": "c663d909d0a69d504c7a7a721b316add7611ed11061022cfe6a1bdc1f46fdad1",
+    "courtyard.html": "fc617e76b5df0c0207301cd01d42a86f942452c933f43882a12db88cd932309c",
     "gallery.mjs": "b49791a2ab64904ecf5262ca9c298aabce5d9d7d60dd2534b7b8185953a64a3d",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5e5d11e6284b20374890d549007d9c3f9d49adc69220194964c1ab04cd71b2bc",
@@ -196,7 +196,7 @@
     "arena.mjs": "c65a26e8ebf4556bf1037a2ecead9ab145f8a08a988d9c325ebc2b1c11b5b12a",
     "trails.wasm": "e0f6c0e93d80aaf046c32812975a00f7a1077d16aab2682d2c5d5c8beb0f9336",
     "trails.mjs": "304d7d088ce81cda16760ce24904cabfa37ff7291a67d60a73a55f4f0da5fe1c",
-    "courtyard.wasm": "9c6a17ba98587a8de9f2d4ebb896e301df3c649e977792bd788b8a2081a09a40",
+    "courtyard.wasm": "a3f980dc8e12358719a47c04f1584b93da8dacde1d001b32b7b92ca97010df17",
     "courtyard.mjs": "7b9c67d182a7c6cde403c400e12d1350beb8a47dbd57c520fb05fb6f89c10fc1"
   }
 }
