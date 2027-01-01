@@ -5,19 +5,19 @@ import { sleep } from "nish:async"
 
 declare function strlen(s: string): i64
 
-async function total(s: string): Promise<i64> {
+const total = async (s: string): Promise<i64> => {
   let sum: i64 = 0
   for (let i = 0; i < 3; i++) {
     await sleep(1)
     sum = sum + strlen(s)
   }
   return sum
-}
+};
 
-export async function main(): Promise<number> {
+export const main = async (): Promise<number> => {
   // Built at run time, so the compiler cannot prove it holds no NUL.
   const word = `abcd${process.argv.length}`
   const sum = await total(word)
   console.log(`${sum}`)
   return 0
-}
+};

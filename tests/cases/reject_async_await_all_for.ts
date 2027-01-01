@@ -2,14 +2,14 @@
 // initializer is not one.
 import { awaitAll } from "nish:async"
 
-async function f(x: number): Promise<number> {
+const f = async (x: number): Promise<number> => {
   return x
-}
+};
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   for (const [a, b] = await awaitAll(f(1), f(2)); a < b; ) {
     return
   }
-}
+};
 
 const main = (): void => {};

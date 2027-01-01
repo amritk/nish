@@ -30,12 +30,12 @@ const PACE: i32 = 4096
 /** The most the peak may rise for each idle connection, in KiB: half `BODY`. */
 const PER_IDLE: i64 = 32
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text(`item ${req.paramNumber(0)} of ${req.text().length} bytes`)
   }
   return refuse(req)
-}
+};
 
 declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
@@ -68,7 +68,7 @@ const peakKib = (): i64 => {
   return toI64(parseInt(status.substring(from, status.indexOf(" kB", at))))
 };
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const open: i32[] = new Array<i32>(WARM + IDLE)
   let chunk: string = "0123456789abcdef"
   while (chunk.length < PACE) {
@@ -109,9 +109,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   }
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("POST", "/items/:id")
   const limits: ServeLimits = new ServeLimits()
@@ -132,4 +132,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}`)
   return 0
-}
+};

@@ -53,6 +53,12 @@ PASS  traversal refused: /static/site.css%00.js is 404 and refused
 PASS  traversal refused: /static/sub//index.html is 404 and refused
 PASS  traversal refused: /static/%ZZ is 404 and refused
 PASS  a missing file is 404, not refused
+PASS  a path whose start is -1 is 404 and refused
+PASS  and on the handler
+PASS  a path whose end is -1 is 404 and refused
+PASS  and on the handler
+PASS  a path whose start and end is -1 is 404 and refused
+PASS  and on the handler
 PASS  no Accept-Encoding: the file as it is, with Vary
 PASS  br offered: app.js.br as br, the type of app.js
 PASS  each variant has its own ETag
@@ -149,4 +155,4 @@ PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 151 passed, 0 failed, 0 skipped
+static files: 157 passed, 0 failed, 0 skipped

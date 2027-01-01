@@ -3,10 +3,10 @@
 // message names the comparison to write (NL2957).
 import { readableWithin } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const ready = await readableWithin(0, 5)
   if (ready) {
     console.log("ready")
   }
   return 0
-}
+};

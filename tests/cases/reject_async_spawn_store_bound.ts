@@ -22,7 +22,7 @@ const each = (xs: string[], f: (n: string) => void): void => {
   }
 };
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   await sleep(ms)
   const made = [`a ${ms}`, `b ${ms}`]
   for (const n of made) {
@@ -36,9 +36,9 @@ async function work(tally: Tally, ms: i32): Promise<void> {
   if (maybe !== null) {
     tally.label = maybe
   }
-}
-export async function main(): Promise<i32> {
+};
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   spawn(work(tally, 1))
   return 0
-}
+};

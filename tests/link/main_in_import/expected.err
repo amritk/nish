@@ -1,1 +1,1 @@
-Only the entry module may declare `export function main`
+Only the entry module may declare `export const main`

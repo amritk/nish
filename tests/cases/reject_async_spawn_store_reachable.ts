@@ -24,15 +24,15 @@ class Tally {
   }
 }
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   await sleep(ms)
   const c = tally.child
   if (c !== null) {
     c.item = new Item()
   }
-}
-export async function main(): Promise<i32> {
+};
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   spawn(work(tally, 1))
   return 0
-}
+};

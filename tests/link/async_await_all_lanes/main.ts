@@ -10,7 +10,7 @@ import { awaitAll } from "nish:async"
 import { nested, numbers, text, total, wrong } from "./lib"
 
 /** One round: four lanes, finishing in a different order than they started. */
-async function round(n: i32): Promise<i32> {
+const round = async (n: i32): Promise<i32> => {
   const [s, xs, inner, t] = await awaitAll(text(n, 3), numbers(n, 2), nested(n, 2), total(n, 0))
   let bad = wrong(xs, 11) + t
   if (s !== `text ${n} 0`) {
@@ -20,9 +20,9 @@ async function round(n: i32): Promise<i32> {
     bad = bad + 1
   }
   return bad
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const n = 40000
   const first = await round(n)
   console.log(`first round: ${first} wrong`)
@@ -40,4 +40,4 @@ export async function main(): Promise<i32> {
   console.log(`twenty more rounds: ${bad} wrong`)
   console.log(`Arena.mark() and Arena.used() flat over the rounds: ${markAfter === mark && after === used ? "yes" : "no"}`)
   return first + bad
-}
+};

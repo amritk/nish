@@ -189,7 +189,7 @@ export class Out {
 }
 
 /** Accepts one connection, polling every 2 ms for at most two seconds; -1 when none came. */
-async function acceptOne(listen: i32): Promise<i32> {
+const acceptOne = async (listen: i32): Promise<i32> => {
   const peer: u8[] = new Array<u8>(32)
   for (let waited: i32 = 0; waited < 2000; waited += 2) {
     const fd: i32 = tcpAccept(listen, peer)
@@ -199,10 +199,10 @@ async function acceptOne(listen: i32): Promise<i32> {
     await sleep(2)
   }
   return -1
-}
+};
 
 /** The next message into `w` (its type, 0 for the untyped startup), or -1 when the peer left. */
-export async function nextMessage(fd: i32, w: Wire, typed: boolean): Promise<i32> {
+export const nextMessage = async (fd: i32, w: Wire, typed: boolean): Promise<i32> => {
   w.start = w.stop
   while (true) {
     const total: i32 = w.whole(typed)
@@ -224,17 +224,17 @@ export async function nextMessage(fd: i32, w: Wire, typed: boolean): Promise<i32
       w.end += n
     }
   }
-}
+};
 
 /** Writes `o`'s bytes to `fd` and empties it; false when the peer left. */
-export async function flush(fd: i32, o: Out): Promise<boolean> {
+export const flush = async (fd: i32, o: Out): Promise<boolean> => {
   const sent: boolean = await flushRange(fd, o, 0, o.n)
   o.n = 0
   return sent
-}
+};
 
 /** Writes `o`'s bytes `[from, to)` to `fd`; false when the peer left. */
-async function flushRange(fd: i32, o: Out, from: i32, to: i32): Promise<boolean> {
+const flushRange = async (fd: i32, o: Out, from: i32, to: i32): Promise<boolean> => {
   let at: i32 = from
   while (at < to) {
     const n: i32 = netWrite(fd, o.bytes, at, to - at)
@@ -250,10 +250,10 @@ async function flushRange(fd: i32, o: Out, from: i32, to: i32): Promise<boolean>
     }
   }
   return true
-}
+};
 
 /** Reads the startup message and answers it as a `trust` server; false when the peer left. */
-async function handshake(fd: i32, w: Wire, o: Out): Promise<boolean> {
+const handshake = async (fd: i32, w: Wire, o: Out): Promise<boolean> => {
   const first: i32 = await nextMessage(fd, w, false)
   if (first < 0) {
     return false
@@ -271,7 +271,7 @@ async function handshake(fd: i32, w: Wire, o: Out): Promise<boolean> {
   o.finish()
   o.ready(73)
   return await flush(fd, o)
-}
+};
 
 /** Writes an ErrorResponse of SQLSTATE `code` and `message` into `o`. */
 const refuse = (o: Out, code: string, message: string): void => {
@@ -302,7 +302,7 @@ const find = (names: string[], name: string): i32 => {
  * `texts` are the connection's statements. It reads `board` and writes
  * nothing into it.
  */
-async function serveQuery(fd: i32, w: Wire, o: Out, board: Board, names: string[], texts: string[]): Promise<i32> {
+const serveQuery = async (fd: i32, w: Wire, o: Out, board: Board, names: string[], texts: string[]): Promise<i32> => {
   let sql: string = ""
   let parsed: boolean = false
   let failed: boolean = false
@@ -555,13 +555,13 @@ async function serveQuery(fd: i32, w: Wire, o: Out, board: Board, names: string[
   }
   const sent: boolean = await flush(fd, o)
   return (sent ? 0 : 1) + flags
-}
+};
 
 /**
  * Accepts one connection on `listen` and serves it until the peer leaves, a
  * Terminate, or a `die`; counts each statement in `board.seen`.
  */
-export async function backend(listen: i32, board: Board): Promise<void> {
+export const backend = async (listen: i32, board: Board): Promise<void> => {
   const fd: i32 = await acceptOne(listen)
   if (fd < 0) {
     return
@@ -584,4 +584,4 @@ export async function backend(listen: i32, board: Board): Promise<void> {
     }
   }
   netClose(fd)
-}
+};

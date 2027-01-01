@@ -296,11 +296,13 @@ class HttpServerRequest
 | `methodIs(method: string): boolean` | Whether the method is exactly `method` (methods are case-sensitive, RFC 9110 §9.1). |
 | `param(k: i32, out: u8[]): i32` | Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM` when `out` is too short, or `HANDLER_ABSENT` when the route has no parameter `k`. Nothing is written on a code. |
 | `paramDecimal(k: i32): i32` | Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1, which is also the answer when the route has no parameter `k`. |
+| `paramEnd(k: i32): i32` | Where parameter `k` ends in `head`, or -1 when the route has no parameter `k`. |
 | `paramIs(k: i32, text: string): boolean` | Whether parameter `k`, raw, is exactly `text`: false when the route has no parameter `k`. |
+| `paramStart(k: i32): i32` | Where parameter `k` starts in `head`, or -1 when the route has no parameter `k`. |
 | `pathIs(path: string): boolean` | Whether the path, the target up to its `?`, is exactly `path`. |
 | `query(name: string, out: u8[]): i32` | The first query parameter named `name`, its value decoded into `out` from 0 — `+` as a space and `%XX` as its byte, the form encoding (application/x-www-form-urlencoded) — and its length; a name is compared decoded too. `HANDLER_ABSENT` when no parameter has the name, `ROUTER_BAD_ESCAPE` for a malformed escape in its value, `ROUTER_NO_ROOM` when `out` is too short. A name with no `=` has an empty value. |
 | `queryIndex(name: string): i32` | Finds the first parameter named `name`: where its pair starts, or -1; its raw value goes to `queryValue...`. |
-| `tryParamEnd(k: i32): Result<i32, string>` | Where parameter `k` ends in `head`, or an error naming the parameter the route does not have. |
-| `tryParamStart(k: i32): Result<i32, string>` | Where parameter `k` starts in `head`, or an error naming the parameter the route does not have. |
+| `tryParamEnd(k: i32): Result<i32, string>` | Where parameter `k` ends in `head`, or an error naming the parameter the route does not have. The `Result` is an allocation that stays after the request; `paramEnd` keeps nothing. |
+| `tryParamStart(k: i32): Result<i32, string>` | Where parameter `k` starts in `head`, or an error naming the parameter the route does not have. The `Result` is an allocation that stays after the request; `paramStart` keeps nothing. |
 | `valueEnd(i: i32): i32` | Where field `i`'s value ends in `head`, or -1 when the request holds no field `i`. |
 | `valueStart(i: i32): i32` | Where field `i`'s value starts in `head`, or -1 when the request holds no field `i`. |
