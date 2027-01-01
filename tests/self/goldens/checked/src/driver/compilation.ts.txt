@@ -335,6 +335,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4510,6 +4518,7 @@ import isCReservedSymbol from "../capabilities/c-symbols" -> function @isCReserv
 import AsyncRegistry from "../features/async/emit" -> struct AsyncRegistry
 import finalizeAsync from "../features/async/emit" -> function @finalizeAsync
 import emitProgram from "../codegen/emit" -> function @emitProgram
+import hideFromHost from "../checker/generics" -> function @hideFromHost
 import implementsDeclaration from "../checker/generics" -> function @implementsDeclaration
 import spellCSymbolsApart from "../checker/generics" -> function @spellCSymbolsApart
 import templateSymbol from "../checker/generics" -> function @templateSymbol
@@ -4727,6 +4736,7 @@ import hostDescribesExports from "../checker/visibility" -> function @hostDescri
 import hostVisible from "../checker/visibility" -> function @hostVisible
 import isFreestandingWasmBuild from "../checker/visibility" -> function @isFreestandingWasmBuild
 import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
+import offersToHost from "../checker/visibility" -> function @offersToHost
 import dataModelRefusal from "../tools/c-import/model" -> function @dataModelRefusal
 import CheckContext from "../checker/context" -> struct CheckContext
 import NUMBER_MODE_F64 from "../checker/context" -> const NUMBER_MODE_F64
@@ -4985,6 +4995,7 @@ struct Compilation (class) size=344 align=8 exported
   method sandboxWidened -> @Compilation.sandboxWidened
   method narrowSandbox -> @Compilation.narrowSandbox
   method compressesLinks -> @Compilation.compressesLinks
+  method spellProgramOnly -> @Compilation.spellProgramOnly
   method emit -> @Compilation.emit
   method outputStems -> @Compilation.outputStems
 function collectBareNumbers(node: Node, sites: Node[]): void -> @collectBareNumbers
@@ -5306,22 +5317,26 @@ function Compilation.collectUnitSignatures(this: Compilation, unit: ModuleUnit):
   callee +7:16 DiagnosticSink.count -> @DiagnosticSink.count
 function Compilation.loadAll(this: Compilation, roots: string[], keepGoing: boolean): boolean -> @Compilation.loadAll [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.settleDialect
+  sharedWrite: +0:9
   escaping: this
-  calls: Compilation.collectRoot Compilation.qualifyClashingStructs Compilation.settleDialect Compilation.settleOwners nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0
-  pointer this: size=344 writesThrough=true captured=true passedTo=Compilation.settleDialect#0 Compilation.settleOwners#0 Compilation.qualifyClashingStructs#0 Compilation.collectRoot#0
+  calls: Compilation.collectRoot Compilation.identityOf Compilation.qualifyClashingStructs Compilation.settleDialect Compilation.settleOwners StringMap.get nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0
+  pointer this: size=344 writesThrough=true captured=true passedTo=Compilation.settleDialect#0 Compilation.identityOf#0 Compilation.settleOwners#0 Compilation.qualifyClashingStructs#0 Compilation.collectRoot#0
   pointer roots: size=0 writesThrough=true captured=false passedTo=nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0#0
   stackSites=0 stackLocals=0
-  callee +0:7 Compilation.settleDialect -> @Compilation.settleDialect
-  local +2:11 self: Compilation (const)
-  local +3:11 loads: RootLoad[] (const)
-  callee +3:19 map<string, RootLoad, (root) => ...> -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0
-  callee +3:39 Compilation.discoverRoot -> @Compilation.discoverRoot
-  callee +4:5 Compilation.settleOwners -> @Compilation.settleOwners
-  callee +5:5 Compilation.qualifyClashingStructs -> @Compilation.qualifyClashingStructs
-  local +6:9 loaded: boolean (let)
-  local +7:16 load: RootLoad (const)
-  callee +8:12 Compilation.collectRoot -> @Compilation.collectRoot
+  callee -8:7 Compilation.settleDialect -> @Compilation.settleDialect
+  local -6:11 self: Compilation (const)
+  local -5:11 loads: RootLoad[] (const)
+  callee -5:19 map<string, RootLoad, (root) => ...> -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0
+  callee -5:39 Compilation.discoverRoot -> @Compilation.discoverRoot
+  local -3:16 root: string (const)
+  local -2:13 at: i32 (const)
+  callee -2:18 StringMap.get -> @StringMap.get
+  callee -2:34 Compilation.identityOf -> @Compilation.identityOf
+  callee +3:5 Compilation.settleOwners -> @Compilation.settleOwners
+  callee +4:5 Compilation.qualifyClashingStructs -> @Compilation.qualifyClashingStructs
+  local +5:9 loaded: boolean (let)
+  local +6:16 load: RootLoad (const)
+  callee +7:12 Compilation.collectRoot -> @Compilation.collectRoot
 function Compilation.discoverRoot(this: Compilation, path: string): RootLoad -> @Compilation.discoverRoot [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
@@ -5842,18 +5857,19 @@ function Compilation.findPackageDir(this: Compilation, from: string, name: strin
 function Compilation.markHostDescribed(this: Compilation): void -> @Compilation.markHostDescribed [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: FunctionSig.definedIn FunctionSig.foreign nish_str_eq
+  calls: FunctionSig.definedIn FunctionSig.foreign offersToHost
   pointer this: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:16 unit: ModuleUnit (const)
   local -6:13 program: CheckedProgram (const)
+  callee -5:12 offersToHost -> @offersToHost
   local -2:18 sig: FunctionSig (const)
   callee -1:13 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee -1:47 FunctionSig.foreign -> @FunctionSig.foreign
 function Compilation.check(this: Compilation): boolean -> @Compilation.check [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: Checker.bindImports Checker.checkBodies Checker.checkCPtrParams Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.dropUnusedCase Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseTargetBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnBareNumbers Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
+  calls: Checker.bindImports Checker.checkBodies Checker.checkCPtrParams Checker.checkInitializerCycles Checker.checkJsonRests Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.dropUnusedCase Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseTargetBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses Compilation.warnBareNumbers Compilation.warnUnsafeImports DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor TypeTable.anyClosure TypeTable.fnRefWidth TypeTable.typeName buildModeOf closureCompareMessage computeLayout forgetProofs handleDisposes handleFindings handleTies hideFromHost isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseCGlobals refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
   pointer this: size=344 writesThrough=true captured=true passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.warnUnsafeImports#0 Compilation.warnBareNumbers#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.dropUnusedCase#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseTargetBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
   stackSites=6 stackLocals=6
   callee -27:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
@@ -5990,37 +6006,38 @@ function Compilation.check(this: Compilation): boolean -> @Compilation.check [ex
   local +264:16 unit: ModuleUnit (const)
   local +268:11 mode: BuildMode (const)
   callee +268:18 buildModeOf -> @buildModeOf
-  callee +270:5 refuseHostReferences -> @refuseHostReferences
-  callee +271:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  local +280:18 program: CheckedProgram (const)
-  callee +281:9 forgetProofs -> @forgetProofs
-  callee +284:7 layoutInlineArrays -> @layoutInlineArrays
-  callee +285:7 proveCallSiteRanges -> @proveCallSiteRanges
-  callee +290:5 Compilation.settleCompactClasses -> @Compilation.settleCompactClasses
-  callee +292:5 Compilation.reportArenaLoops -> @Compilation.reportArenaLoops
-  callee +293:5 Compilation.reportContractBreaks -> @Compilation.reportContractBreaks
-  callee +294:5 Compilation.reportUnboundedPasses -> @Compilation.reportUnboundedPasses
-  callee +295:5 Compilation.denyRetention -> @Compilation.denyRetention
-  callee +296:5 Compilation.checkParallel -> @Compilation.checkParallel
-  callee +297:5 Compilation.keyEnumsBySymbol -> @Compilation.keyEnumsBySymbol
-  callee +298:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +303:9 Options.recordsPanics -> @Options.recordsPanics
-  local +304:13 facts: FactsTable (const)
-  callee +304:21 Compilation.analyze -> @Compilation.analyze
-  callee +305:7 resolvePanicSites -> @resolvePanicSites
-  callee +306:7 Compilation.denyPanicSites -> @Compilation.denyPanicSites
-  callee +307:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +311:5 Compilation.refuseCapabilities -> @Compilation.refuseCapabilities
-  callee +312:5 Compilation.refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
-  callee +313:5 Compilation.refuseNarrowGrants -> @Compilation.refuseNarrowGrants
-  callee +314:5 Compilation.refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
-  callee +315:5 Compilation.refuseTargetBuiltins -> @Compilation.refuseTargetBuiltins
-  callee +316:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +319:5 Compilation.checkCapabilityLock -> @Compilation.checkCapabilityLock
+  callee +271:7 hideFromHost -> @hideFromHost
+  callee +274:5 refuseHostReferences -> @refuseHostReferences
+  callee +275:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local +284:18 program: CheckedProgram (const)
+  callee +285:9 forgetProofs -> @forgetProofs
+  callee +288:7 layoutInlineArrays -> @layoutInlineArrays
+  callee +289:7 proveCallSiteRanges -> @proveCallSiteRanges
+  callee +294:5 Compilation.settleCompactClasses -> @Compilation.settleCompactClasses
+  callee +296:5 Compilation.reportArenaLoops -> @Compilation.reportArenaLoops
+  callee +297:5 Compilation.reportContractBreaks -> @Compilation.reportContractBreaks
+  callee +298:5 Compilation.reportUnboundedPasses -> @Compilation.reportUnboundedPasses
+  callee +299:5 Compilation.denyRetention -> @Compilation.denyRetention
+  callee +300:5 Compilation.checkParallel -> @Compilation.checkParallel
+  callee +301:5 Compilation.keyEnumsBySymbol -> @Compilation.keyEnumsBySymbol
+  callee +302:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +307:9 Options.recordsPanics -> @Options.recordsPanics
+  local +308:13 facts: FactsTable (const)
+  callee +308:21 Compilation.analyze -> @Compilation.analyze
+  callee +309:7 resolvePanicSites -> @resolvePanicSites
+  callee +310:7 Compilation.denyPanicSites -> @Compilation.denyPanicSites
+  callee +311:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +315:5 Compilation.refuseCapabilities -> @Compilation.refuseCapabilities
+  callee +316:5 Compilation.refuseDependencyCapabilities -> @Compilation.refuseDependencyCapabilities
+  callee +317:5 Compilation.refuseNarrowGrants -> @Compilation.refuseNarrowGrants
+  callee +318:5 Compilation.refuseHostlessBuiltins -> @Compilation.refuseHostlessBuiltins
+  callee +319:5 Compilation.refuseTargetBuiltins -> @Compilation.refuseTargetBuiltins
   callee +320:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +323:5 Compilation.reportHygiene -> @Compilation.reportHygiene
+  callee +323:5 Compilation.checkCapabilityLock -> @Compilation.checkCapabilityLock
   callee +324:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +328:7 Compilation.reportPortability -> @Compilation.reportPortability
+  callee +327:5 Compilation.reportHygiene -> @Compilation.reportHygiene
+  callee +328:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +332:7 Compilation.reportPortability -> @Compilation.reportPortability
 function Compilation.reportHygiene(this: Compilation): void -> @Compilation.reportHygiene [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.add
@@ -7284,14 +7301,16 @@ function Compilation.rejectRootInShim(this: Compilation): void -> @Compilation.r
 function Compilation.rejectOverloadsInInterop(this: Compilation): void -> @Compilation.rejectOverloadsInInterop [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseOverloadedExport
-  calls: Compilation.refuseOverloadedExport
+  calls: Compilation.refuseOverloadedExport FunctionSig.definedIn offersToHost
   pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.refuseOverloadedExport#0
   stackSites=0 stackLocals=0
   local +0:11 opts: Options (const)
   local +9:16 unit: ModuleUnit (const)
   local +10:13 program: CheckedProgram (const)
-  local +11:18 sig: FunctionSig (const)
-  callee +13:11 Compilation.refuseOverloadedExport -> @Compilation.refuseOverloadedExport
+  callee +11:12 offersToHost -> @offersToHost
+  local +14:18 sig: FunctionSig (const)
+  callee +15:29 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +16:11 Compilation.refuseOverloadedExport -> @Compilation.refuseOverloadedExport
 function Compilation.refuseOverloadedExport(this: Compilation, source: SourceFile, sig: FunctionSig, shown: string): void -> @Compilation.refuseOverloadedExport [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
@@ -7914,14 +7933,27 @@ function Compilation.compressesLinks(this: Compilation): boolean -> @Compilation
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +4:18 info: StructInfo (const)
+function Compilation.spellProgramOnly(this: Compilation, facts: FactsTable): void -> @Compilation.spellProgramOnly [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: FactsTable.indexOf StringMap.set nish_str_concat nish_str_index_of nish_str_index_of_from
+  pointer this: size=344 writesThrough=false captured=false
+  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.indexOf#0
+  stackSites=0 stackLocals=0
+  local -6:16 unit: ModuleUnit (const)
+  local -5:18 sig: FunctionSig (const)
+  local -1:15 at: i32 (const)
+  callee -1:20 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +2:11 StringMap.set -> @StringMap.set
 function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.emit [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: AsyncRegistry.constructor Compilation.analyze Compilation.compressesLinks Compilation.entry Compilation.guardsPanics Compilation.libraryUnits Compilation.narrowSandbox Compilation.outputStems Compilation.rootSymbols Compilation.sandboxWidened Compilation.writesOutput EmittedModule.constructor FactsTable.get capabilityIndex emitProgram finalizeAsync nish_alloc_struct nish_array_grow
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
+  calls: AsyncRegistry.constructor Compilation.analyze Compilation.compressesLinks Compilation.entry Compilation.guardsPanics Compilation.libraryUnits Compilation.narrowSandbox Compilation.outputStems Compilation.rootSymbols Compilation.sandboxWidened Compilation.spellProgramOnly Compilation.writesOutput EmittedModule.constructor FactsTable.get capabilityIndex emitProgram finalizeAsync nish_alloc_struct nish_array_grow
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.spellProgramOnly#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
   stackSites=0 stackLocals=0
-  local -7:11 facts: FactsTable (const)
-  callee -7:19 Compilation.analyze -> @Compilation.analyze
+  local -8:11 facts: FactsTable (const)
+  callee -8:19 Compilation.analyze -> @Compilation.analyze
+  callee -7:5 Compilation.spellProgramOnly -> @Compilation.spellProgramOnly
   local -3:11 main: FunctionSig | null (const)
   callee -3:18 Compilation.entry -> @Compilation.entry
   local -1:13 fact: FunctionFacts | null (const)

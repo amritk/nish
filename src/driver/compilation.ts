@@ -6247,9 +6247,36 @@ export class Compilation {
     return false
   }
 
+  /**
+   * Give every function `hideFromHost` marked the `$` a `hidden` one has
+   * (`spellCSymbolsApart`), so that it meets no C symbol of the library or of
+   * the host it is linked into. An instantiation's symbol already has one, and
+   * a method's its owner's `.`. The facts stay under the old symbol too, which
+   * is how a caller's facts name the function.
+   *
+   * It runs long after the names C reserves and the ones a `declare function`
+   * binds are refused, which holds for an export of any root-package file:
+   * naming that file on the command line makes its exports C symbols.
+   */
+  spellProgramOnly(facts: FactsTable): void {
+    for (const unit of this.modules) {
+      for (const sig of unit.checker.program.functions) {
+        if (!sig.programOnly || sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0) {
+          continue
+        }
+        const at = facts.indexOf(sig.name)
+        sig.name = `${sig.name}$`
+        if (at >= 0) {
+          facts.index.set(sig.name, at)
+        }
+      }
+    }
+  }
+
   /** Program-wide attribute analysis, then one IR module per source module. */
   emit(): EmittedModule[] {
     const facts = this.analyze()
+    this.spellProgramOnly(facts)
     // `--sandbox` confines the program to what `main` reaches, the set the
     // capability report prints, so the filter the wrapper installs is the
     // one the report promised (docs/wp37-os-sandbox.md §3).

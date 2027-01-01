@@ -23271,12 +23271,12 @@ export const main = (): i32 => square(7)
 ```
 
 ```llvm
-declare noundef i32 @square(i32 noundef) #0
+declare noundef i32 @square$(i32 noundef) #0
 declare void @nish_free_arena() #1
 
 define noundef i32 @nish_main() #0 {
 entry:
-  %0 = tail call i32 @square(i32 7)
+  %0 = tail call i32 @square$(i32 7)
   ret i32 %0
 }
 

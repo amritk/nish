@@ -385,6 +385,14 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
@@ -4482,6 +4490,7 @@ import T_ERROR from "../../checker/types" -> const T_ERROR
 import TypeTable from "../../checker/types" -> struct TypeTable
 import BuildMode from "../../checker/visibility" -> struct BuildMode
 import hostVisible from "../../checker/visibility" -> function @hostVisible
+import offersToHost from "../../checker/visibility" -> function @offersToHost
 import isGuardType from "../parallel/parallel" -> function @isGuardType
 import rejectDynAcrossAbi from "../dyn/refuse" -> function @rejectDynAcrossAbi
 import FLAG_ASYNC from "../../syntax/nodes" -> const FLAG_ASYNC
@@ -4490,7 +4499,6 @@ import FLAG_OPTIONAL from "../../syntax/nodes" -> const FLAG_OPTIONAL
 import FLAG_REST from "../../syntax/nodes" -> const FLAG_REST
 import Node from "../../syntax/nodes" -> struct Node
 import StringSet from "../../support/map" -> struct StringSet
-import ROOT_PACKAGE from "../../driver/packages" -> const ROOT_PACKAGE
 import C_ABI_WIN64 from "../../codegen/c-abi" -> const C_ABI_WIN64
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import charSignMessage from "../../tools/c-import/model" -> function @charSignMessage
@@ -5024,7 +5032,7 @@ function refuseWindowsLayouts(contexts: CheckContext[], mode: BuildMode): void -
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign
-  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher HintedReach.constructor TypeTable.isCallback classesOf closeOverFields fieldNode hintAt holdsFnRef hostExportHint hostReferenceMessage hostVisible nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq paramList reachMore refuseCharSign refuseVariadics refuseWindowsLayouts rejectDynAcrossAbi
+  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.isDispatcher HintedReach.constructor TypeTable.isCallback classesOf closeOverFields fieldNode hintAt holdsFnRef hostExportHint hostReferenceMessage hostVisible nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq offersToHost paramList reachMore refuseCharSign refuseVariadics refuseWindowsLayouts rejectDynAcrossAbi
   pointer contexts: size=0 writesThrough=false captured=false passedTo=refuseCharSign#0 refuseWindowsLayouts#0 refuseVariadics#0 closeOverFields#0 reachMore#0
   pointer mode: size=16 writesThrough=false captured=false passedTo=refuseCharSign#1 refuseWindowsLayouts#1 refuseVariadics#1 hostVisible#0
   stackSites=2 stackLocals=2
@@ -5036,54 +5044,55 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   local +5:14 ctx: CheckContext (const)
   local +6:11 program: CheckedProgram (const)
   local +7:11 table: TypeTable (const)
-  local +11:11 rootPackage: boolean (const)
-  local +12:16 sig: FunctionSig (const)
-  local +13:13 owner: StructInfo | null (const)
-  local +14:13 exported: boolean (const)
-  local +15:13 main: FunctionSig | null (const)
-  local +16:13 entry: boolean (const)
-  callee +18:10 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +19:9 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
-  callee +20:9 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
-  callee +21:11 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +21:46 hostVisible -> @hostVisible
-  local +25:13 why: string (const)
-  callee +25:19 hostExportHint -> @hostExportHint
-  local +26:13 into: i32[] (const)
-  local +27:13 params: Node | null (const)
-  callee +27:22 paramList -> @paramList
-  local +28:11 i: i32 (let)
-  callee +30:14 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  local +31:17 at: Node (const)
-  local +34:17 callback: boolean (const)
-  callee +34:28 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +34:45 TypeTable.isCallback -> @TypeTable.isCallback
-  callee +35:28 holdsFnRef -> @holdsFnRef
-  callee +36:13 CheckContext.error -> @CheckContext.error
-  callee +38:15 hostReferenceMessage -> @hostReferenceMessage
-  callee +43:13 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +50:11 classesOf -> @classesOf
-  local +54:13 returnAt: Node (const)
-  callee +58:11 holdsFnRef -> @holdsFnRef
-  callee +59:9 CheckContext.error -> @CheckContext.error
-  callee +59:29 hostReferenceMessage -> @hostReferenceMessage
-  callee +62:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +64:7 classesOf -> @classesOf
-  callee +66:21 new HintedReach -> @HintedReach.constructor
-  callee +71:3 closeOverFields -> @closeOverFields
-  local +72:9 own: i32 (const)
-  local +73:9 stretches: HintStretch[] (const)
-  local +74:14 reach: HintedReach (const)
-  callee +75:5 reachMore -> @reachMore
-  local +77:14 ctx: CheckContext (const)
-  local +78:16 info: StructInfo (const)
-  local +79:13 at: i32 (const)
-  local +83:18 field: FieldInfo (const)
-  callee +84:13 holdsFnRef -> @holdsFnRef
-  callee +85:11 CheckContext.error -> @CheckContext.error
-  callee +86:13 fieldNode -> @fieldNode
-  callee +87:13 hostReferenceMessage -> @hostReferenceMessage
-  callee +87:81 hintAt -> @hintAt
+  local +12:11 offered: boolean (const)
+  callee +12:21 offersToHost -> @offersToHost
+  local +13:16 sig: FunctionSig (const)
+  local +14:13 owner: StructInfo | null (const)
+  local +15:13 exported: boolean (const)
+  local +16:13 main: FunctionSig | null (const)
+  local +17:13 entry: boolean (const)
+  callee +19:10 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +20:9 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
+  callee +21:9 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
+  callee +22:11 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +22:42 hostVisible -> @hostVisible
+  local +26:13 why: string (const)
+  callee +26:19 hostExportHint -> @hostExportHint
+  local +27:13 into: i32[] (const)
+  local +28:13 params: Node | null (const)
+  callee +28:22 paramList -> @paramList
+  local +29:11 i: i32 (let)
+  callee +31:14 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  local +32:17 at: Node (const)
+  local +35:17 callback: boolean (const)
+  callee +35:28 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +35:45 TypeTable.isCallback -> @TypeTable.isCallback
+  callee +36:28 holdsFnRef -> @holdsFnRef
+  callee +37:13 CheckContext.error -> @CheckContext.error
+  callee +39:15 hostReferenceMessage -> @hostReferenceMessage
+  callee +44:13 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +51:11 classesOf -> @classesOf
+  local +55:13 returnAt: Node (const)
+  callee +59:11 holdsFnRef -> @holdsFnRef
+  callee +60:9 CheckContext.error -> @CheckContext.error
+  callee +60:29 hostReferenceMessage -> @hostReferenceMessage
+  callee +63:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +65:7 classesOf -> @classesOf
+  callee +67:21 new HintedReach -> @HintedReach.constructor
+  callee +72:3 closeOverFields -> @closeOverFields
+  local +73:9 own: i32 (const)
+  local +74:9 stretches: HintStretch[] (const)
+  local +75:14 reach: HintedReach (const)
+  callee +76:5 reachMore -> @reachMore
+  local +78:14 ctx: CheckContext (const)
+  local +79:16 info: StructInfo (const)
+  local +80:13 at: i32 (const)
+  local +84:18 field: FieldInfo (const)
+  callee +85:13 holdsFnRef -> @holdsFnRef
+  callee +86:11 CheckContext.error -> @CheckContext.error
+  callee +87:13 fieldNode -> @fieldNode
+  callee +88:13 hostReferenceMessage -> @hostReferenceMessage
+  callee +88:81 hintAt -> @hintAt
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq

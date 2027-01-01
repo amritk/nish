@@ -385,6 +385,14 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
@@ -4468,6 +4476,7 @@ import C_ABI_WASM32 from "../codegen/c-abi" -> const C_ABI_WASM32
 import cAbiOf from "../codegen/c-abi" -> function @cAbiOf
 import resolveTarget from "../codegen/target" -> function @resolveTarget
 import Options from "../driver/options" -> struct Options
+import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
 import charSignOf from "../tools/c-import/model" -> function @charSignOf
 import CheckedProgram from "./program" -> struct CheckedProgram
 struct BuildMode (class) size=16 align=8 exported
@@ -4579,4 +4588,9 @@ function hostVisible(mode: BuildMode, exported: boolean, isEntry: boolean): bool
 function openWorldVisible(mode: BuildMode, exported: boolean): boolean -> @openWorldVisible [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer mode: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function offersToHost(program: CheckedProgram, strictExports: boolean): boolean -> @offersToHost [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer program: size=1176 writesThrough=false captured=false
   stackSites=0 stackLocals=0

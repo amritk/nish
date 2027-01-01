@@ -288,6 +288,14 @@ function some<FieldInfo, (other) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (other) => ... -> @tagsPointer$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -4502,6 +4510,8 @@ import isWithRecordTemplate from "../features/shm-window/window" -> function @is
 import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
 import moduleSymbolQualifier from "../driver/packages" -> function @moduleSymbolQualifier
+import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
+import offersToHost from "./visibility" -> function @offersToHost
 import CAPTURE_CALL from "../features/parallel/parallel" -> const CAPTURE_CALL
 import CAPTURE_NONE from "../features/parallel/parallel" -> const CAPTURE_NONE
 import CAPTURE_PARALLEL from "../features/parallel/parallel" -> const CAPTURE_PARALLEL
@@ -5646,6 +5656,18 @@ function spellCSymbolsApart(programs: CheckedProgram[], strictExports: boolean):
   callee -5:71 FunctionSig.foreign -> @FunctionSig.foreign
   local -2:13 internal: boolean (const)
   callee -1:38 isCReservedSymbol -> @isCReservedSymbol
+function hideFromHost(programs: CheckedProgram[], strictExports: boolean): void -> @hideFromHost [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: strictExports
+  calls: FunctionSig.definedIn FunctionSig.foreign nish_str_eq offersToHost
+  pointer programs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:14 program: CheckedProgram (const)
+  callee -5:49 offersToHost -> @offersToHost
+  local -2:16 sig: FunctionSig (const)
+  callee -1:27 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee -1:61 FunctionSig.foreign -> @FunctionSig.foreign
 function noteJsonRoute(ctx: CheckContext, home: CheckContext, sig: FunctionSig): void -> @noteJsonRoute
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonRouteCallees

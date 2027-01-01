@@ -2223,13 +2223,9 @@ export const spellCSymbolsApart = (programs: CheckedProgram[], strictExports: bo
 
 /**
  * Hide every export of the root package that no host is offered
- * (`offersToHost`), and give it the `$` a `hidden` function gets above, so that
- * it meets no C symbol of the library or of the host it is linked into. An
- * instantiation's symbol already has one, and a method's its owner's `.`.
- *
- * It runs after the driver has refused the names C reserves and the ones a
- * `declare function` binds, which hold for an export of any root-package file:
- * naming that file on the command line makes its exports C symbols.
+ * (`offersToHost`). Only the marking is done here: the symbol changes in
+ * `Compilation.emit`, so that `--emit-checked` prints one name for a function
+ * whichever files the command line gives.
  */
 export const hideFromHost = (programs: CheckedProgram[], strictExports: boolean): void => {
   for (const program of programs) {
@@ -2237,12 +2233,8 @@ export const hideFromHost = (programs: CheckedProgram[], strictExports: boolean)
       continue
     }
     for (const sig of program.functions) {
-      if (!sig.exported || !sig.definedIn(program.source) || sig.foreign()) {
-        continue
-      }
-      sig.programOnly = true
-      if (sig.name.indexOf("$") < 0 && sig.name.indexOf(".") < 0) {
-        sig.name = `${sig.name}$`
+      if (sig.exported && sig.definedIn(program.source) && !sig.foreign()) {
+        sig.programOnly = true
       }
     }
   }

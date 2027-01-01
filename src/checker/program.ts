@@ -120,9 +120,11 @@ export class FunctionSig {
   /**
    * An export no host is offered (`offersToHost` in
    * `src/checker/visibility.ts`): only this program's modules call it, so it
-   * takes `hidden` linkage and a symbol C cannot spell (`hideFromHost` in
-   * `src/checker/generics.ts`). Kept apart from `hidden`, which also says every caller is unseen and the public
-   * `Result` ABI is needed for a function nobody exported.
+   * takes `hidden` linkage and, when the IR is emitted, a symbol C cannot
+   * spell (`Compilation.spellProgramOnly`). `hideFromHost` in
+   * `src/checker/generics.ts` sets it. Kept apart from `hidden`, which also
+   * says every caller is unseen and the public `Result` ABI is needed for a
+   * function nobody exported.
    */
   programOnly: boolean
   /**
@@ -726,6 +728,23 @@ export const capturedReads = (program: CheckedProgram, node: Node, out: Node[]):
   for (const child of node.children) {
     capturedReads(program, child, out)
   }
+}
+
+/**
+ * Whether `call` calls the value a local holds: `f(x)`, where `f` is a `const`
+ * arrow, a parameter or a capture. Such a call gets its callee only once every
+ * body has checked (`resolveReferences`), so until then it looks like a builtin
+ * called by its own name, and a test that matches a builtin by its spelling
+ * asks this first: a local may be called `panic` or `uncheckedGet`, and taking
+ * it for the builtin drops a bounds check the program needs
+ * (`tests/cases/bounds_guard_local_panic`, `bounds_local_unchecked`).
+ */
+export const callsLocal = (program: CheckedProgram, call: Node): boolean => {
+  let callee = call.children[0]
+  while (callee.kind === NodeKind.Paren) {
+    callee = callee.children[0]
+  }
+  return callee.kind === NodeKind.Ident && program.nodeLocals[callee.id] !== null
 }
 
 /**

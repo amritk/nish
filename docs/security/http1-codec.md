@@ -44,7 +44,7 @@ with its own `WS_HS_*` code; it adds no finding.
 | --- | --- |
 | `std/net/http1-codec.ts` | `Http1Parser` (`feed`, `reserveInput`, `inputBytes`, `inputEnd`, `commitInput`, `next`, `restart`, the span accessors `header`, `headerIndex`, `headerIs`, `methodIs`, `targetIs`, `upgradeIs`, `buffered`, `resting`) and its helpers (`http1ReserveInput`, `http1Commit`, `http1TakeLine`, `http1RequestLine`, `http1FieldLine`, `http1EndOfHead` (with `nish/net/url`'s `urlIsHostPort` for the `Host` value), `http1Tally`, `http1ContentLength`, `http1ChunkSize`, `http1ChunkExtValid`, `http1QuotedStringEnd`, `http1SkipOws`, `http1BodyWindow`, `http1HeadAppend`, `http1HeadGrow`, `http1FramingField`); the writers `http1ResponseHead`, `http1WriteResponseHead`, `http1Chunk`, `http1WriteChunk`, `http1LastChunk` |
 | `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a chunk size, through `http1HexValue`, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
-| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `fillFrom`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
+| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `fillFrom`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.acceptFrom`, `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
 | `std/net/http-fields.ts` | `httpDateWrite` and its helpers (`httpFieldsPutName`, `httpFieldsPutTwo`) — the date alone; the header model is `docs/security/http2.md`'s |
 | `std/net/websocket.ts` | `WsDecoder` (`feed`, `next`, `reset`), `websocketWriteFrame`, `websocketFrame`, `websocketRequestKey`, `websocketUpgradeResponse`, the allocation-free `WsAcceptKey`, `websocketRequestKeyField` and `websocketWriteUpgradeResponse` they are built on, `websocketClosePayload`, `websocketIsUtf8`; the handshake's `websocketAcceptKey`, `websocketKeyIsValid`, `websocketOfferedProtocols`, `websocketOriginAllowed` (with `websocketSpanFolds`); the client's `websocketClientKey`, `websocketUpgradeRequest`, `WsHandshake`, `websocketCheckResponse` and their helpers (`websocketSpanIs`, `websocketListInto`, `websocketListHas`) |
 
@@ -133,6 +133,21 @@ buffered 0`, `negative refused: true, buffered 0`), then reads a request in
 two windows. It fails when the guard is loosened by one byte
 (`toU32(n) > room + toU32(1)` in `http1Commit`): the end moves to 1025 in a
 buffer of 1024 and the request is never read.
+
+**The address `Http1Server.acceptFrom` gives is the accepted client's**
+(`tests/link/net_http1_accept_from`): it is what the kernel's accept answered,
+written into the caller's array and nowhere the program can see otherwise. The
+case accepts two loopback clients and expects each one's 127.0.0.1 and its own
+socket's port (`second: its address and port`, `second: not the first's`), the
+address of a client turned away by a full pool (`full pool: the address of the
+client turned away`), and an array of 17 bytes refused with -22 and no slot
+taken. It fails when the address goes to the server's own array instead.
+
+It is the address of whoever opened the TCP connection, so behind a proxy it is the
+proxy's, and a program that limits or logs clients by it there limits or logs
+the proxy. A `NET_LISTEN_RING` listener does not learn the address and writes 18
+zeros for every client (`nr_accept` in `runtime/runtime-net.c`), so a per-client
+limit there counts all clients as one.
 
 **A read in place grows the buffer only for bytes that came**
 (`tests/link/net_http1_commit_window`): when a read in place fills the

@@ -175,18 +175,6 @@ function exportsOf(instance, state) {
     const { len, data } = header(hdr);
     return new Ctor(memory.buffer, data, len).slice();
   };
-  const encoder = new TextEncoder();
-  /** Encode a JS string into a fresh arena string; returns its pointer. */
-  const stringIn = (value, what) => {
-    if (typeof value !== "string") throw refuse(new TypeError(what + " must be a string"));
-    const room = value.length * 3;
-    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;
-    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;
-    const view = new DataView(memory.buffer);
-    view.setBigUint64(at, BigInt(n), true);
-    view.setUint8(at + 8 + n, 0);
-    return at;
-  };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
@@ -344,108 +332,5 @@ function exportsOf(instance, state) {
     }),
     /** examples/gfx/demos/web/fluid.ts: start(): number */
     start: () => guarded(() => raw.start()),
-    /** examples/gfx/demos/harness.ts: demoPageSize(width: number, height: number): void */
-    demoPageSize: (width, height) => guarded(() => raw.demoPageSize(typedIn(width, "number", "demoPageSize: argument 1 (width)"), typedIn(height, "number", "demoPageSize: argument 2 (height)"))),
-    /** examples/gfx/demos/harness.ts: demoReset(): void */
-    demoReset: () => guarded(() => raw.demoReset()),
-    /** examples/gfx/demos/harness.ts: demoStart(width: number, height: number): void */
-    demoStart: (width, height) => guarded(() => raw.demoStart(typedIn(width, "number", "demoStart: argument 1 (width)"), typedIn(height, "number", "demoStart: argument 2 (height)"))),
-    /** examples/gfx/demos/harness.ts: demoOffscreen(): boolean */
-    demoOffscreen: () => guarded(() => raw.demoOffscreen()),
-    /** examples/gfx/demos/harness.ts: demoFullscreen(): boolean */
-    demoFullscreen: () => guarded(() => raw.demoFullscreen()),
-    /** examples/gfx/demos/harness.ts: demoVsync(): boolean */
-    demoVsync: () => guarded(() => raw.demoVsync()),
-    /** examples/gfx/demos/harness.ts: demoFrames(): number */
-    demoFrames: () => guarded(() => raw.demoFrames()),
-    /** examples/gfx/demos/harness.ts: demoTime(): number */
-    demoTime: () => guarded(() => raw.demoTime()),
-    /** examples/gfx/demos/harness.ts: demoHud(): boolean */
-    demoHud: () => guarded(() => raw.demoHud()),
-    /** examples/gfx/demos/harness.ts: demoResized(width: number, height: number): void */
-    demoResized: (width, height) => guarded(() => raw.demoResized(typedIn(width, "number", "demoResized: argument 1 (width)"), typedIn(height, "number", "demoResized: argument 2 (height)"))),
-    /** examples/gfx/demos/harness.ts: demoWidth(): number */
-    demoWidth: () => guarded(() => raw.demoWidth()),
-    /** examples/gfx/demos/harness.ts: demoHeight(): number */
-    demoHeight: () => guarded(() => raw.demoHeight()),
-    /** examples/gfx/demos/harness.ts: demoFrame(): void */
-    demoFrame: () => guarded(() => raw.demoFrame()),
-    /** examples/gfx/demos/harness.ts: demoFrameEnd(): void */
-    demoFrameEnd: () => guarded(() => raw.demoFrameEnd()),
-    /** examples/gfx/demos/harness.ts: demoFrameMs(back: number): number */
-    demoFrameMs: (back) => guarded(() => raw.demoFrameMs(typedIn(back, "number", "demoFrameMs: argument 1 (back)"))),
-    /** examples/gfx/demos/harness.ts: demoFrameCount(): number */
-    demoFrameCount: () => guarded(() => raw.demoFrameCount()),
-    /** examples/gfx/demos/harness.ts: frameStats(times: number[], count: number): void */
-    frameStats: (times, count) => guarded(() => {
-      const times$ = arrayIn(times, Float64Array, 8, "frameStats: argument 1 (times)");
-      raw.frameStats(times$, typedIn(count, "number", "frameStats: argument 2 (count)"));
-    }),
-    /** examples/gfx/demos/harness.ts: demoStat(which: number): number */
-    demoStat: (which) => guarded(() => raw.demoStat(typedIn(which, "number", "demoStat: argument 1 (which)"))),
-    /** examples/gfx/demos/harness.ts: presentModeName(mode: number): string */
-    presentModeName: (mode) => guarded(() => {
-      return stringOut(raw.presentModeName(typedIn(mode, "number", "presentModeName: argument 1 (mode)")));
-    }),
-    /** examples/gfx/demos/harness.ts: demoAdapter(): string */
-    demoAdapter: () => guarded(() => {
-      return stringOut(raw.demoAdapter());
-    }),
-    /** examples/gfx/demos/harness.ts: demoBenchLine(demo: string): string */
-    demoBenchLine: (demo) => guarded(() => {
-      const demo$ = stringIn(demo, "demoBenchLine: argument 1 (demo)");
-      return stringOut(raw.demoBenchLine(demo$));
-    }),
-    /** examples/gfx/demos/hud.ts: hudSetup(shown: boolean): void */
-    hudSetup: (shown) => guarded(() => raw.hudSetup(typedIn(shown, "boolean", "hudSetup: argument 1 (shown)"))),
-    /** examples/gfx/demos/hud.ts: hudCount(drawn: number, of: number): void */
-    hudCount: (drawn, of) => guarded(() => raw.hudCount(typedIn(drawn, "number", "hudCount: argument 1 (drawn)"), typedIn(of, "number", "hudCount: argument 2 (of)"))),
-    /** examples/gfx/demos/hud.ts: hudShown(): boolean */
-    hudShown: () => guarded(() => raw.hudShown()),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunCells(nx: number, ny: number): boolean */
-    fluidRunCells: (nx, ny) => guarded(() => raw.fluidRunCells(typedIn(nx, "number", "fluidRunCells: argument 1 (nx)"), typedIn(ny, "number", "fluidRunCells: argument 2 (ny)"))),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunFit(width: number, height: number): boolean */
-    fluidRunFit: (width, height) => guarded(() => raw.fluidRunFit(typedIn(width, "number", "fluidRunFit: argument 1 (width)"), typedIn(height, "number", "fluidRunFit: argument 2 (height)"))),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunSetup(): void */
-    fluidRunSetup: () => guarded(() => raw.fluidRunSetup()),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunTick(): void */
-    fluidRunTick: () => guarded(() => raw.fluidRunTick()),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunTickOnce(_seconds: number): void */
-    fluidRunTickOnce: (_seconds) => guarded(() => raw.fluidRunTickOnce(typedIn(_seconds, "number", "fluidRunTickOnce: argument 1 (_seconds)"))),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunScene(alpha: number): void */
-    fluidRunScene: (alpha) => guarded(() => raw.fluidRunScene(typedIn(alpha, "number", "fluidRunScene: argument 1 (alpha)"))),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunFrame(alpha: number): void */
-    fluidRunFrame: (alpha) => guarded(() => raw.fluidRunFrame(typedIn(alpha, "number", "fluidRunFrame: argument 1 (alpha)"))),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunDrive(): void */
-    fluidRunDrive: () => guarded(() => raw.fluidRunDrive()),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunGridLines(): string */
-    fluidRunGridLines: () => guarded(() => {
-      return stringOut(raw.fluidRunGridLines());
-    }),
-    /** examples/gfx/demos/fluid-run.ts: fluidRunHeldLine(): string */
-    fluidRunHeldLine: () => guarded(() => {
-      return stringOut(raw.fluidRunHeldLine());
-    }),
-    /** examples/gfx/demos/fluid-kernel.ts: fluidSolverWgsl(): string */
-    fluidSolverWgsl: () => guarded(() => {
-      return stringOut(raw.fluidSolverWgsl());
-    }),
-    /** examples/gfx/demos/fluid-kernel.ts: fluidUniforms(u: f32[], at: number, nx: number, ny: number, dt: number, flag: number, stir: number[]): void */
-    fluidUniforms: (u, at, nx, ny, dt, flag, stir) => guarded(() => {
-      const u$ = arrayIn(u, Float32Array, 4, "fluidUniforms: argument 1 (u)");
-      const stir$ = arrayIn(stir, Float64Array, 8, "fluidUniforms: argument 7 (stir)");
-      raw.fluidUniforms(u$, typedIn(at, "number", "fluidUniforms: argument 2 (at)"), typedIn(nx, "number", "fluidUniforms: argument 3 (nx)"), typedIn(ny, "number", "fluidUniforms: argument 4 (ny)"), typedIn(dt, "number", "fluidUniforms: argument 5 (dt)"), typedIn(flag, "number", "fluidUniforms: argument 6 (flag)"), stir$);
-      copyBack(u$, u);
-    }),
-    /** examples/gfx/demos/fluid-kernel.ts: fluidDrawWgsl(): string */
-    fluidDrawWgsl: () => guarded(() => {
-      return stringOut(raw.fluidDrawWgsl());
-    }),
-    /** examples/gfx/demos/fluid-kernel.ts: fluidDrawUniforms(u: f32[], at: number, nx: number, ny: number, width: number, height: number, state: number): void */
-    fluidDrawUniforms: (u, at, nx, ny, width, height, state_) => guarded(() => {
-      const u$ = arrayIn(u, Float32Array, 4, "fluidDrawUniforms: argument 1 (u)");
-      raw.fluidDrawUniforms(u$, typedIn(at, "number", "fluidDrawUniforms: argument 2 (at)"), typedIn(nx, "number", "fluidDrawUniforms: argument 3 (nx)"), typedIn(ny, "number", "fluidDrawUniforms: argument 4 (ny)"), typedIn(width, "number", "fluidDrawUniforms: argument 5 (width)"), typedIn(height, "number", "fluidDrawUniforms: argument 6 (height)"), typedIn(state_, "number", "fluidDrawUniforms: argument 7 (state)"));
-      copyBack(u$, u);
-    }),
   };
 }

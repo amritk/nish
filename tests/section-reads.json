@@ -7349,6 +7349,8 @@
         "runtime/page-fetch.mjs",
         "runtime/page-frame.mjs",
         "runtime/page-game.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-help.mjs",
         "runtime/page-parts.mjs",
         "runtime/page-save.mjs",
         "runtime/page-socket.mjs",
@@ -7365,6 +7367,7 @@
         "src/break/menu.ts",
         "src/break/voices.ts",
         "src/compile.ts",
+        "std/atoms/hex.ts",
         "std/base64.ts",
         "std/host/game.ts",
         "std/host/ring.ts",
@@ -7377,7 +7380,7 @@
         "std/term.ts",
         "tests/break-web/check.mjs",
         "tests/link/break_core_wasm/expected.out",
-        "tests/link/break_core_wasm/main.ts"
+        "tests/speed-link.txt"
       ]
     },
     "buildId": {
@@ -32061,9 +32064,12 @@
         "runtime/page-fetch.mjs",
         "runtime/page-frame.mjs",
         "runtime/page-game.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-help.mjs",
         "runtime/page-libc.c",
         "runtime/page-libc/**",
         "runtime/page-parts.mjs",
+        "runtime/page-save.mjs",
         "runtime/page-socket.mjs",
         "runtime/page.mjs",
         "runtime/runtime-text.c",
@@ -32080,7 +32086,10 @@
         "std/term.ts",
         "tests/game-install/check.mjs",
         "tests/game-page/check.mjs",
-        "tests/page-frame/fakes.mjs"
+        "tests/gfx/chromium.js",
+        "tests/page-frame/fakes.mjs",
+        "tests/page-frame/offscreen.mjs",
+        "tests/speed-link.txt"
       ]
     },
     "gatheredGuard": {
@@ -32247,6 +32256,9 @@
         "std/ui/app.ts",
         "std/ui/controls.ts",
         "tests/gfx/**",
+        "tests/host-save/browser.mjs",
+        "tests/link/std_host_save_wasm32/**",
+        "tests/page-frame/offscreen.mjs",
         "tests/typecheck.js",
         "tsconfig.json"
       ],
@@ -32305,6 +32317,7 @@
         "runtime/page.mjs",
         "runtime/runtime-cross.c",
         "runtime/runtime-parallel.c",
+        "runtime/runtime-simd.c",
         "runtime/runtime-text.c",
         "runtime/runtime-wasm.c",
         "runtime/wasm-memories.mjs",
@@ -32358,7 +32371,8 @@
         "std/text.ts",
         "std/threads.ts",
         "tests/gfx-demos/check.mjs",
-        "tests/gfx/chromium.js"
+        "tests/gfx/chromium.js",
+        "tests/speed-link.txt"
       ]
     },
     "gfxMat4Alloc": {
@@ -32660,9 +32674,13 @@
         "runtime/wasm-memories.mjs",
         "scripts/build.sh",
         "std/array.ts",
+        "std/atoms/hex.ts",
         "std/bytes.ts",
         "std/collections.ts",
-        "std/compress/**",
+        "std/compress/checksum.ts",
+        "std/compress/deflate.ts",
+        "std/compress/gzip.ts",
+        "std/compress/zlib.ts",
         "std/crypto/aes.ts",
         "std/crypto/base64url.ts",
         "std/crypto/chacha20poly1305.ts",
@@ -32670,6 +32688,7 @@
         "std/crypto/ed25519.ts",
         "std/crypto/hkdf.ts",
         "std/crypto/hmac.ts",
+        "std/crypto/mldsa.ts",
         "std/crypto/mlkem.ts",
         "std/crypto/p256.ts",
         "std/crypto/p384.ts",
@@ -32718,13 +32737,26 @@
         "std/net/quic.ts",
         "std/net/tls-tcp.ts",
         "std/net/tls.ts",
-        "std/net/tls/**",
+        "std/net/tls/client.ts",
+        "std/net/tls/client12.ts",
+        "std/net/tls/codec.ts",
+        "std/net/tls/prf12.ts",
+        "std/net/tls/record-client.ts",
+        "std/net/tls/record-server.ts",
+        "std/net/tls/record.ts",
+        "std/net/tls/record12.ts",
+        "std/net/tls/schedule.ts",
+        "std/net/tls/ticket.ts",
+        "std/net/tls/verify.ts",
         "std/net/url.ts",
         "std/net/websocket.ts",
         "std/net/webtransport.ts",
         "std/secret.ts",
         "std/term.ts",
-        "tests/host-datagram/e2e/**"
+        "tests/gfx/chromium.js",
+        "tests/host-datagram/e2e/**",
+        "tests/page-frame/offscreen.mjs",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime"
@@ -32745,6 +32777,8 @@
         "runtime/page-fetch.mjs",
         "runtime/page-frame.mjs",
         "runtime/page-game.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-help.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",
@@ -39277,6 +39311,14 @@
       ],
       "resolves": [
         "docs/AI.md"
+      ]
+    },
+    "localNames": {
+      "files": [
+        "package.json",
+        "scripts/build.sh",
+        "src/**",
+        "std/failure.ts"
       ]
     },
     "mapSeed": {
@@ -49649,7 +49691,8 @@
         "runtime/page-save.mjs",
         "runtime/page-socket.mjs",
         "runtime/page.mjs",
-        "scripts/page-sizes.mjs"
+        "scripts/page-sizes.mjs",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime"
@@ -63590,6 +63633,8 @@
         "runtime/page-frame.mjs",
         "runtime/page-game.d.ts",
         "runtime/page-game.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-help.mjs",
         "runtime/page-parts.mjs",
         "runtime/page-save.mjs",
         "runtime/page-socket.d.ts",
@@ -63627,7 +63672,8 @@
         "std/synth.ts",
         "std/term.ts",
         "tests/game-page/check.mjs",
-        "tests/page-frame/*.mjs",
+        "tests/page-frame/check.mjs",
+        "tests/page-frame/fakes.mjs",
         "tests/speed-link.txt",
         "tsconfig.json"
       ],
