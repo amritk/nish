@@ -182,7 +182,9 @@ This ends after a millisecond, not a minute.
   The function that wrote it carries on, and so does a task one of them
   started with `spawn`. A spawned function with no `await` in it is not a task:
   it runs at once, inside the call that spawned it, so `cancelled()` reads
-  `true` there too once that call is cancelled.
+  `true` there too once that call is cancelled. The exception is a Node addon:
+  an exported `async` function that itself calls `spawn` is a task there, with
+  or without an `await`.
 - To let the others run to their end, make one call answer something other
   than a `Result`: then nothing is cancelled.
 
@@ -674,6 +676,16 @@ export const main = async (): Promise<void> => {
   console.log(both);   // call 1, call 2
 };
 ```
+
+## Exporting one to Node
+
+In a [Node addon](../using-nish/interop.md#exporting-an-async-function) an exported
+`async` function runs until it and every task it spawned have ended, then answers.
+Called as `<name>` it returns the plain value and blocks Node until then; called as
+`<name>Async` it answers a promise and waits on another thread.
+
+Each call runs apart from the others. Tasks take turns only with the tasks of their
+own call, and a task cannot outlive the call that spawned it.
 
 ## Not on WebAssembly
 

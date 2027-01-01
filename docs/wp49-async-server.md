@@ -196,6 +196,9 @@ the thread that runs `main`. `nish/net/prefork` (WP42) gives the cores,
 exactly as today. Tasks never move between threads or processes. A task that
 waits holds no thread, so the process serves its other requests in the
 meantime. Spreading load across processes is §6's job, not the executor's.
+A Node addon is the exception: an exported `async` function runs on whichever
+thread calls it, and each such thread has its own executor (WP97 S15,
+[security/async.md](security/async.md)).
 That is the thread-per-core shape the fastest TFB entries use. Since tasks
 in a process take turns and never run at once, module state needs no lock
 between two `await`s, as in Node.
