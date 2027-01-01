@@ -85,15 +85,6 @@ function logRefusal(h: HttpHandler, req: HttpRequest, sent: Result<i32, string>)
   stackSites=0 stackLocals=0
   local +0:9 fallback: Result<i32, string> (const)
   callee +0:41 HttpHandler.tryEmpty -> @nish.HttpHandler.tryEmpty
-function routeFault(h: HttpHandler, req: HttpRequest, error: string): i32 -> @routeFault
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via logRefusal
-  escaping: error
-  calls: logRefusal
-  pointer h: size=376 writesThrough=true captured=false passedTo=logRefusal#0
-  pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1
-  stackSites=1 stackLocals=0
-  callee +0:3 logRefusal -> @logRefusal
 function App.constructor(this: App, h: HttpHandler, config: Config): void -> @App.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.StaticFiles.constructor
@@ -120,9 +111,9 @@ function App.answer(this: App, req: HttpRequest): void -> @App.answer [exported 
 function App.dispatch(this: App, req: HttpRequest): i32 -> @App.dispatch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.json
-  calls: Notes.add Notes.count Notes.find Notes.remove logRefusal nish.HttpHandler.json nish.HttpHandler.tryEmpty nish.HttpHandler.tryProblem nish.HttpHandler.tryRefuse nish.HttpHandler.trySendJson nish.HttpRequest.tryParamDecimal nish.HttpRequest.tryParamEnd nish.HttpRequest.tryParamStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.StaticFiles.tryServeHandler nish.jsonField nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_new routeFault writeNote
+  calls: Notes.add Notes.count Notes.find Notes.remove logRefusal nish.HttpHandler.json nish.HttpHandler.tryEmpty nish.HttpHandler.tryProblem nish.HttpHandler.tryRefuse nish.HttpHandler.trySendJson nish.HttpRequest.paramDecimal nish.HttpRequest.paramEnd nish.HttpRequest.paramStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.StaticFiles.tryServeHandler nish.jsonField nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_new writeNote
   pointer this: size=32 writesThrough=false captured=false
-  pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryEmpty#1 nish.HttpRequest.tryParamStart#0 routeFault#1 nish.HttpRequest.tryParamEnd#0 routeFault#1 nish.StaticFiles.tryServeHandler#2 logRefusal#1 logRefusal#1 nish.HttpHandler.tryRefuse#1 logRefusal#1 nish.HttpHandler.tryRefuse#1
+  pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.paramDecimal#0 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.paramDecimal#0 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryEmpty#1 nish.StaticFiles.tryServeHandler#2 nish.HttpRequest.paramStart#0 nish.HttpRequest.paramEnd#0 logRefusal#1 logRefusal#1 nish.HttpHandler.tryRefuse#1 logRefusal#1 nish.HttpHandler.tryRefuse#1
   stackSites=0 stackLocals=0
   local +0:11 h: HttpHandler (const)
   local +3:15 w: JsonWriter (const)
@@ -158,40 +149,32 @@ function App.dispatch(this: App, req: HttpRequest): i32 -> @App.dispatch [export
   callee +55:19 HttpHandler.json -> @nish.HttpHandler.json
   callee +56:9 logRefusal -> @logRefusal
   callee +56:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
-  local +62:15 id: Result<i32, string> (const)
-  callee +62:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
-  callee +64:18 routeFault -> @routeFault
-  local +66:15 at: i32 (const)
-  callee +66:25 Notes.find -> @Notes.find
-  callee +68:11 logRefusal -> @logRefusal
-  callee +68:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  callee +71:9 writeNote -> @writeNote
-  callee +71:19 HttpHandler.json -> @nish.HttpHandler.json
-  callee +72:9 logRefusal -> @logRefusal
-  callee +72:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
-  local +76:15 id: Result<i32, string> (const)
-  callee +76:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
-  callee +78:18 routeFault -> @routeFault
-  callee +80:14 Notes.remove -> @Notes.remove
-  callee +81:11 logRefusal -> @logRefusal
-  callee +81:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  callee +84:9 logRefusal -> @logRefusal
-  callee +84:28 HttpHandler.tryEmpty -> @nish.HttpHandler.tryEmpty
-  local +88:15 files: StaticFiles | null (const)
-  local +90:15 start: Result<i32, string> (const)
-  callee +90:44 HttpRequest.tryParamStart -> @nish.HttpRequest.tryParamStart
-  callee +92:18 routeFault -> @routeFault
-  local +94:15 end: Result<i32, string> (const)
-  callee +94:42 HttpRequest.tryParamEnd -> @nish.HttpRequest.tryParamEnd
-  callee +96:18 routeFault -> @routeFault
-  local +100:17 served: Result<i32, string> (const)
-  callee +100:47 StaticFiles.tryServeHandler -> @nish.StaticFiles.tryServeHandler
-  callee +102:13 logRefusal -> @logRefusal
-  callee +109:9 logRefusal -> @logRefusal
-  callee +109:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
-  local +114:15 status: i32 (const)
-  callee +115:9 logRefusal -> @logRefusal
-  callee +115:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
+  local +61:15 at: i32 (const)
+  callee +61:25 Notes.find -> @Notes.find
+  callee +61:41 HttpRequest.paramDecimal -> @nish.HttpRequest.paramDecimal
+  callee +63:11 logRefusal -> @logRefusal
+  callee +63:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  callee +66:9 writeNote -> @writeNote
+  callee +66:19 HttpHandler.json -> @nish.HttpHandler.json
+  callee +67:9 logRefusal -> @logRefusal
+  callee +67:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
+  callee +71:14 Notes.remove -> @Notes.remove
+  callee +71:32 HttpRequest.paramDecimal -> @nish.HttpRequest.paramDecimal
+  callee +72:11 logRefusal -> @logRefusal
+  callee +72:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  callee +75:9 logRefusal -> @logRefusal
+  callee +75:28 HttpHandler.tryEmpty -> @nish.HttpHandler.tryEmpty
+  local +79:15 files: StaticFiles | null (const)
+  local +82:17 served: Result<i32, string> (const)
+  callee +82:47 StaticFiles.tryServeHandler -> @nish.StaticFiles.tryServeHandler
+  callee +85:13 HttpRequest.paramStart -> @nish.HttpRequest.paramStart
+  callee +86:13 HttpRequest.paramEnd -> @nish.HttpRequest.paramEnd
+  callee +89:13 logRefusal -> @logRefusal
+  callee +96:9 logRefusal -> @logRefusal
+  callee +96:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
+  local +101:15 status: i32 (const)
+  callee +102:9 logRefusal -> @logRefusal
+  callee +102:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
 function serveTurn(app: App, timeoutMs: i32): void -> @serveTurn [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.wait

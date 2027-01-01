@@ -711,6 +711,8 @@ struct HttpRequest (class) size=168 align=8 exported
   method paramIs -> @nish.HttpRequest.paramIs
   method param -> @nish.HttpRequest.param
   method paramDecimal -> @nish.HttpRequest.paramDecimal
+  method paramStart -> @nish.HttpRequest.paramStart
+  method paramEnd -> @nish.HttpRequest.paramEnd
   method tryParamStart -> @nish.HttpRequest.tryParamStart
   method tryParamEnd -> @nish.HttpRequest.tryParamEnd
   method tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
@@ -1041,6 +1043,20 @@ function HttpRequest.paramDecimal(this: HttpRequest, k: i32): i32 -> @nish.HttpR
   local +1:11 end: i32 (const)
   callee +1:22 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
   callee +5:12 handlerDecimal -> @nish.handlerDecimal
+function HttpRequest.paramStart(this: HttpRequest, k: i32): i32 -> @nish.HttpRequest.paramStart [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: k
+  calls: nish.HttpRequest.paramAt
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0
+  stackSites=0 stackLocals=0
+  callee +0:12 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+function HttpRequest.paramEnd(this: HttpRequest, k: i32): i32 -> @nish.HttpRequest.paramEnd [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: k
+  calls: nish.HttpRequest.paramAt
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0
+  stackSites=0 stackLocals=0
+  callee +0:12 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
 function HttpRequest.tryParamStart(this: HttpRequest, k: i32): Result<i32, string> -> @nish.HttpRequest.tryParamStart [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: k
