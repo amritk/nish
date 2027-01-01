@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 137465,
-      "gzip": 56720,
-      "gzipSha256": "a5f09b576fe2028938bda6004d699072f2f8e228af5082a84c3608dfe6a63572"
+      "raw": 137400,
+      "gzip": 56615,
+      "gzipSha256": "0f1ec925b5dd31f85eb9d35eaf2389ef44b7405734d970538fabff5a6bb717a5"
     }
   ],
   "inputs": {
@@ -87,7 +87,7 @@
     "runtime/page-gfx-help.mjs": "ff0407a5bb5bfe1ea6e9afdd5a83beed694b64bb1f5610d1eb18b92b5575d733",
     "runtime/page-gfx-image.mjs": "ccb4ed25041d236166d144be8b28c1b4f2e3869e2f0851dd84fc825570a3f262",
     "runtime/page-gfx-input.mjs": "216bea674962368e6a1419d1b0237b09145508295e3d4e0e5f780ebad1e09387",
-    "runtime/page-gfx-mesh.mjs": "3047f27b3310834b563c48f9a054efc3e245c0d275d7932475502f377e0b24c6",
+    "runtime/page-gfx-mesh.mjs": "ce2a6552985776e8d347840f7c0d83394201cb1c3a600a0c703e3bd07181b764",
     "runtime/page-gfx-picture.mjs": "d5f9e79c485cd6ae94ec5e685ffe2c0049c2193551cdb943459d7171af057b0d",
     "runtime/page-gfx-screen.mjs": "184c3c97d3a4ae1174a8b43434067b2a4a00eec971bdfd5df7724bbbeb192a9f",
     "runtime/page-gfx-sprite.mjs": "47e925665eda5e36c733e487a64bfc448352011ae426ace271fa16a569c8d242",
@@ -120,7 +120,7 @@
     "std/gfx/image.ts": "b40349df453cb4d722d4e12a3f5654098026d776627e634965b73d667fb4bb7a",
     "std/gfx/input.ts": "00b95e333a846737b3670118955eed6c8f728214c66ea17c03f64c8aee5275b5",
     "std/gfx/mat4.ts": "1932da13e3271145a8c3e4089b2ca9dab2123d3e4a81f8ae6884c6fe74726b54",
-    "std/gfx/mesh.ts": "904af77d9c2f8e6c229946ccd1c6e47cbfed66ceb29a8ca8e8edd5e0ed654da2",
+    "std/gfx/mesh.ts": "a395e8122be785822b9ec6efafe74a07ca62b738a61502289c41e5e6468b1ed2",
     "std/gfx/pass.ts": "fffd7c2e5e7a8075adf9531260fdef80256e7685d09cd0356ed02f704910837b",
     "std/gfx/picture.ts": "ff8711cbf5e186e91ae49b5e2882d200940df648af4878287f86ac461600ea71",
     "std/gfx/quat.ts": "bbe3ce483ee566d6761c65d6decca0f480d9cea62b0baf7a057a6a6574f35391",
@@ -150,13 +150,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "5f49f98b73fdd5987903a5fd035897e028ca996ab22ca3608d4836f4199f63f1",
-    "fluid.html": "459778b98d4ca41952fecad0dca67ece6a22ae5861a703927734031a32aff7be",
-    "raytrace.html": "30f45d9b0b5fee6e8f1c5724b959c6cf757cf176933d0d594956392e07efa51c",
-    "nave.html": "a1d8e2d88d2bcb0a1c47d39249c0f942fc983f288fd1b28cec65a8ded30c5924",
-    "arena.html": "c3f48181f46b698c4f29b2b89b713e3f7acbac7cbce010e1e4f21a64dc72b396",
-    "trails.html": "b3f8578483adf004f09ed4aa4cfcd4685e45b90fd6c2a3f0103823ce4bc96e9b",
-    "courtyard.html": "1f34bb9dfb9b60f4e5511f46b71b9985ac3120b5786df73a984d716696e5abc8",
+    "index.html": "f30bef15b1bd5ea1a2be1efd1da933122662070eecbc9e3e2077dd04c49576c4",
+    "fluid.html": "f80cafeb16cda67fe1628d312b96df73046229575d33acc6cf4cc2e83bd4edcf",
+    "raytrace.html": "37ceb50c8de48892515071a12660e2bb09846c478004198e74b97646df269643",
+    "nave.html": "eb68af1e961f747d4d05cc2f58a807619ae9d15867aee966c4c5d706a02d5afb",
+    "arena.html": "7783871f32174844845b6c8d177834cd1af8aa311748ed76b54ec8cb245cb8fb",
+    "trails.html": "9ecf69692f15cb6d74d354c25d5c1edfcc92ad736cc1ad68a24608c9783a00cd",
+    "courtyard.html": "7f51326aa4fda9fec7eb30f0320f21252aa4f53941a8d722aab053998a9f2877",
     "gallery.mjs": "b49791a2ab64904ecf5262ca9c298aabce5d9d7d60dd2534b7b8185953a64a3d",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5e5d11e6284b20374890d549007d9c3f9d49adc69220194964c1ab04cd71b2bc",
@@ -174,7 +174,7 @@
     "nish/page-gfx-help.mjs": "ff0407a5bb5bfe1ea6e9afdd5a83beed694b64bb1f5610d1eb18b92b5575d733",
     "nish/page-gfx-image.mjs": "ccb4ed25041d236166d144be8b28c1b4f2e3869e2f0851dd84fc825570a3f262",
     "nish/page-gfx-input.mjs": "216bea674962368e6a1419d1b0237b09145508295e3d4e0e5f780ebad1e09387",
-    "nish/page-gfx-mesh.mjs": "3047f27b3310834b563c48f9a054efc3e245c0d275d7932475502f377e0b24c6",
+    "nish/page-gfx-mesh.mjs": "ce2a6552985776e8d347840f7c0d83394201cb1c3a600a0c703e3bd07181b764",
     "nish/page-gfx-picture.mjs": "d5f9e79c485cd6ae94ec5e685ffe2c0049c2193551cdb943459d7171af057b0d",
     "nish/page-gfx-screen.mjs": "184c3c97d3a4ae1174a8b43434067b2a4a00eec971bdfd5df7724bbbeb192a9f",
     "nish/page-gfx-sprite.mjs": "47e925665eda5e36c733e487a64bfc448352011ae426ace271fa16a569c8d242",
@@ -196,7 +196,7 @@
     "arena.mjs": "c65a26e8ebf4556bf1037a2ecead9ab145f8a08a988d9c325ebc2b1c11b5b12a",
     "trails.wasm": "e0f6c0e93d80aaf046c32812975a00f7a1077d16aab2682d2c5d5c8beb0f9336",
     "trails.mjs": "304d7d088ce81cda16760ce24904cabfa37ff7291a67d60a73a55f4f0da5fe1c",
-    "courtyard.wasm": "95f0e2be1d56a33a7b73ead1d4a26401d21af80e00ceed8c36f49cdadf4c5228",
+    "courtyard.wasm": "9c6a17ba98587a8de9f2d4ebb896e301df3c649e977792bd788b8a2081a09a40",
     "courtyard.mjs": "7b9c67d182a7c6cde403c400e12d1350beb8a47dbd57c520fb05fb6f89c10fc1"
   }
 }

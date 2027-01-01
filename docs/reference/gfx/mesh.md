@@ -292,9 +292,10 @@ Every write of a frame lands before any draw of that frame, whichever was
 called first. Of two writes to one place the second is what every draw of
 the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
 
-A whole array of at most 65,536 floats goes to the GPU as it is. Part of an
-array, or a longer one, is copied in the call, 65,536 floats at a time, and
-each copy is freed before the next.
+The cheapest write is a whole array of at most 65,536 floats, which crosses in
+one call. Part of an array, or a longer one, is copied through small windows
+on the stack, of 1,024 floats at most, each a call. Neither allocates. A page
+built with two memories, the default, also copies what crosses between them.
 
 ```ts
 const gfxMeshWrite: (
@@ -331,9 +332,10 @@ how many of them to write, at least 1
 
 <scalar-field name="returns" type="boolean">
 
-false, and the frame is not ready, for a mesh `gfxMeshMoving` did
-not declare, `to` below 0, `count` below 1 or past the end of `data`, or
-floats past the mesh's end. Nothing is written then
+false for a mesh `gfxMeshMoving` did not declare, `to` below 0,
+`count` below 1 or past the end of `data`, or floats past the mesh's end.
+Nothing is written then. Refused in `App.scene` or `App.post`, the frame is
+not ready either; anywhere else, this answer is the only sign
 
 </scalar-field>
 

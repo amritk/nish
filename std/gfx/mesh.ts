@@ -645,13 +645,7 @@ export const gfxMeshMoving = (floats: i32, indices: Int32Array): i32 => {
  * window ends where the floats do, so it can send some of the one before it
  * again.
  */
-const writeWindows = (
-  id: i32,
-  to: i32,
-  data: Float32Array,
-  count: i32,
-  part: Float32Array
-): boolean => {
+const writeWindows = (id: i32, to: i32, data: Float32Array, count: i32, part: Float32Array): boolean => {
   const size: i32 = toI32(part.length)
   if (to < 0 || to > MESH_FLOATS || size < 1 || size > 1024 || size > count) {
     return false
