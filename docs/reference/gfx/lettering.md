@@ -64,7 +64,7 @@ class GfxLettering
 | --- | --- |
 | `new GfxLettering(face: Face)` | Lettering in a font. |
 | `readonly face: Face` | The font of the letters. |
-| `add(drawing: GfxDrawing, text: string, x: f64, y: f64, size: f64, side: i32): boolean` | Adds the outlines of a line of text to the path of a drawing. A glyph that the font cannot give is left out. When the path has no room left for them, `fill`, `stroke` and `clip` refuse it until the next `begin`. |
+| `add(drawing: GfxDrawing, text: string, x: f64, y: f64, size: f64, side: i32): boolean` | Adds the outlines of a line of text to the path of a drawing. A glyph that the font cannot give is left out. |
 | `drop(size: f64): f64` | How far below the middle of a line its letters stand, from the height that the font says it has above and below them. Add it to the middle of a sign for the `y` of `add`. |
 | `sizeToFit(text: string, size: f64, room: f64): f64` | The largest size at which a text is no wider than some room. |
 | `width(text: string, size: f64): f64` | How wide a text is. Spaces at its end do not count. |

@@ -1059,7 +1059,7 @@ const AT_CLOSED: i32 = 2
 const PLAIN: i32 = 0
 const LINEAR: i32 = 1
 const RADIAL: i32 = 2
-struct Path (class) size=72 align=8
+struct Path (class) size=120 align=8
   field xs: f64[] index=0 offset=0 readonly initialized
   field ys: f64[] index=1 offset=8 readonly initialized
   field marks: u8[] index=2 offset=16 readonly initialized
@@ -1071,6 +1071,13 @@ struct Path (class) size=72 align=8
   field bottom: f64 index=8 offset=56 initialized
   field state: i32 index=9 offset=64
   field first: i32 index=10 offset=68 initialized
+  field heldCount: i32 index=11 offset=72 initialized
+  field heldState: i32 index=12 offset=76
+  field heldFirst: i32 index=13 offset=80 initialized
+  field heldLeft: f64 index=14 offset=88 initialized
+  field heldTop: f64 index=15 offset=96 initialized
+  field heldRight: f64 index=16 offset=104 initialized
+  field heldBottom: f64 index=17 offset=112 initialized
   constructor -> @nish.Path.constructor
   method clear -> @nish.Path.clear
   method x -> @nish.Path.x
@@ -1082,6 +1089,8 @@ struct Path (class) size=72 align=8
   method move -> @nish.Path.move
   method line -> @nish.Path.line
   method close -> @nish.Path.close
+  method hold -> @nish.Path.hold
+  method keep -> @nish.Path.keep
   method bendTo -> @nish.Path.bendTo
   method push -> @nish.Path.push
 struct Cut (class) size=72 align=8
@@ -1179,6 +1188,8 @@ struct GfxDrawing (class) size=112 align=8 exported
   method arc -> @nish.GfxDrawing.arc
   method rect -> @nish.GfxDrawing.rect
   method close -> @nish.GfxDrawing.close
+  method holdPath -> @nish.GfxDrawing.holdPath
+  method keepPath -> @nish.GfxDrawing.keepPath
   method at -> @nish.GfxDrawing.at
   method color -> @nish.GfxDrawing.color
   method linear -> @nish.GfxDrawing.linear
@@ -1259,38 +1270,38 @@ function before(i: i32): i32 -> @nish.before
 function Path.clear(this: Path): void -> @nish.Path.clear [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Path.x(this: Path, i: i32): f64 -> @nish.Path.x [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 xs: f64[] (const)
 function Path.y(this: Path, i: i32): f64 -> @nish.Path.y [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ys: f64[] (const)
 function Path.mark(this: Path, i: i32): u8 -> @nish.Path.mark [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 marks: u8[] (const)
 function Path.isClosed(this: Path, first: i32): boolean -> @nish.Path.isClosed [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: first
   calls: nish.Path.mark
-  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Path.mark#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.Path.mark#0
   stackSites=0 stackLocals=0
   callee +0:13 Path.mark -> @nish.Path.mark
 function Path.end(this: Path, first: i32): i32 -> @nish.Path.end [method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: first
   calls: nish.Path.mark
-  pointer this: size=72 writesThrough=false captured=false passedTo=nish.Path.mark#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.Path.mark#0
   stackSites=0 stackLocals=0
   local +0:11 count: i32 (const)
   local +1:14 i: i32 (let)
@@ -1300,7 +1311,7 @@ function Path.ready(this: Path, x: f64, y: f64): void -> @nish.Path.ready [metho
   sharedWrite: via nish.Path.move
   escaping: x y
   calls: nish.Path.move nish.Path.x nish.Path.y
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Path.move#0 nish.Path.move#0 nish.Path.x#0 nish.Path.y#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.Path.move#0 nish.Path.move#0 nish.Path.x#0 nish.Path.y#0
   stackSites=0 stackLocals=0
   callee +0:7 Path.move -> @nish.Path.move
   callee +2:7 Path.move -> @nish.Path.move
@@ -1311,7 +1322,7 @@ function Path.move(this: Path, x: f64, y: f64): void -> @nish.Path.move [method]
   sharedWrite: +0:5
   escaping: x y
   calls: nish.Path.push
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Path.push#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.Path.push#0
   stackSites=0 stackLocals=0
   callee +2:5 Path.push -> @nish.Path.push
 function Path.line(this: Path, x: f64, y: f64): void -> @nish.Path.line [method]
@@ -1319,7 +1330,7 @@ function Path.line(this: Path, x: f64, y: f64): void -> @nish.Path.line [method]
   sharedWrite: via nish.Path.move
   escaping: x y
   calls: nish.Path.move nish.Path.push nish.Path.ready
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Path.move#0 nish.Path.ready#0 nish.Path.push#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.Path.move#0 nish.Path.ready#0 nish.Path.push#0
   stackSites=0 stackLocals=0
   callee +0:7 Path.move -> @nish.Path.move
   callee +3:5 Path.ready -> @nish.Path.ready
@@ -1327,16 +1338,26 @@ function Path.line(this: Path, x: f64, y: f64): void -> @nish.Path.line [method]
 function Path.close(this: Path): void -> @nish.Path.close [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 first: i32 (const)
   local -2:20 marks: u8[] (const)
+function Path.hold(this: Path): boolean -> @nish.Path.hold [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Path.keep(this: Path): boolean -> @nish.Path.keep [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function Path.bendTo(this: Path, x: f64, y: f64): void -> @nish.Path.bendTo [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: x y
   calls: nish.isPoint
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:10 isPoint -> @nish.isPoint
 function Path.push(this: Path, x: f64, y: f64, mark: u8): void -> @nish.Path.push [method]
@@ -1344,7 +1365,7 @@ function Path.push(this: Path, x: f64, y: f64, mark: u8): void -> @nish.Path.pus
   sharedWrite: +0:7
   escaping: mark x y
   calls: nish.___std_gfx_drawing$.larger nish.___std_gfx_drawing$.lesser nish.isPoint nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 xs: f64[] (const)
   local -2:17 ys: f64[] (const)
@@ -1358,7 +1379,7 @@ function Path.push(this: Path, x: f64, y: f64, mark: u8): void -> @nish.Path.pus
 function Path.constructor(this: Path): void -> @nish.Path.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Cut.limit(this: Cut, left: i32, top: i32, right: i32, bottom: i32): void -> @nish.Cut.limit [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -1432,7 +1453,7 @@ function Pen.trace(this: Pen, path: Path, half: f64, isRound: boolean): void -> 
   escaping: half isRound
   calls: nish.Path.end nish.Path.isClosed nish.___std_gfx_drawing$.Pen.part
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.___std_gfx_drawing$.Pen.part#0
-  pointer path: size=72 writesThrough=false captured=false passedTo=nish.Path.end#0 nish.___std_gfx_drawing$.Pen.part#1 nish.Path.isClosed#0
+  pointer path: size=120 writesThrough=false captured=false passedTo=nish.Path.end#0 nish.___std_gfx_drawing$.Pen.part#1 nish.Path.isClosed#0
   stackSites=0 stackLocals=0
   local +2:9 first: i32 (let)
   local +4:13 end: i32 (const)
@@ -1445,7 +1466,7 @@ function Pen.part(this: Pen, path: Path, first: i32, end: i32, isClosed: boolean
   escaping: end first
   calls: nish.Path.x nish.Path.y nish.___std_gfx_drawing$.Pen.cap nish.___std_gfx_drawing$.Pen.corner nish.___std_gfx_drawing$.Pen.join nish.___std_gfx_drawing$.Pen.sides nish.before nish.long
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.___std_gfx_drawing$.Pen.corner#0 nish.___std_gfx_drawing$.Pen.join#0 nish.___std_gfx_drawing$.Pen.sides#0 nish.___std_gfx_drawing$.Pen.corner#0 nish.___std_gfx_drawing$.Pen.cap#0 nish.___std_gfx_drawing$.Pen.cap#0 nish.___std_gfx_drawing$.Pen.cap#0 nish.___std_gfx_drawing$.Pen.corner#0 nish.___std_gfx_drawing$.Pen.join#0 nish.___std_gfx_drawing$.Pen.cap#0 nish.___std_gfx_drawing$.Pen.sides#0
-  pointer path: size=72 writesThrough=false captured=false passedTo=nish.Path.x#0 nish.Path.y#0 nish.Path.x#0 nish.Path.y#0 nish.Path.x#0 nish.Path.y#0
+  pointer path: size=120 writesThrough=false captured=false passedTo=nish.Path.x#0 nish.Path.y#0 nish.Path.x#0 nish.Path.y#0 nish.Path.x#0 nish.Path.y#0
   stackSites=0 stackLocals=0
   local -60:11 half: f64 (const)
   local -59:11 startX: f64 (const)
@@ -1895,6 +1916,20 @@ function GfxDrawing.close(this: GfxDrawing): void -> @nish.GfxDrawing.close [exp
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 Path.close -> @nish.Path.close
+function GfxDrawing.holdPath(this: GfxDrawing): boolean -> @nish.GfxDrawing.holdPath [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Path.hold
+  calls: nish.Path.hold
+  pointer this: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Path.hold -> @nish.Path.hold
+function GfxDrawing.keepPath(this: GfxDrawing): boolean -> @nish.GfxDrawing.keepPath [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Path.keep
+  calls: nish.Path.keep
+  pointer this: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 Path.keep -> @nish.Path.keep
 function GfxDrawing.at(this: GfxDrawing, x: f64, y: f64, turn: f64, across: f64, down: f64): void -> @nish.GfxDrawing.at [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3131,13 +3166,14 @@ function GfxLettering.constructor(this: GfxLettering, face: Face): void -> @nish
   stackSites=0 stackLocals=0
 function GfxLettering.add(this: GfxLettering, drawing: GfxDrawing, text: string, x: f64, y: f64, size: f64, side: i32): boolean -> @nish.GfxLettering.add [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxLettering.set
+  sharedWrite: via nish.GfxDrawing.holdPath
   escaping: size text y
-  calls: nish.Font.outline nish.GfxLettering.set nish.TextLines.glyph nish.TextLines.start nish.TextLines.x nish.isSize nish.trace
+  calls: nish.Font.outline nish.GfxDrawing.holdPath nish.GfxDrawing.keepPath nish.GfxLettering.set nish.TextLines.glyph nish.TextLines.start nish.TextLines.x nish.isSize nish.trace
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.GfxLettering.set#0
-  pointer drawing: size=112 writesThrough=false captured=false passedTo=nish.trace#0
+  pointer drawing: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.holdPath#0 nish.trace#0 nish.GfxDrawing.keepPath#0
   stackSites=0 stackLocals=0
   callee +0:10 isSize -> @nish.isSize
+  callee +0:78 GfxDrawing.holdPath -> @nish.GfxDrawing.holdPath
   local +3:11 line: TextLines (const)
   local +3:19 outline: Outline (const)
   local +4:11 font: Font (const)
@@ -3151,6 +3187,7 @@ function GfxLettering.add(this: GfxLettering, drawing: GfxDrawing, text: string,
   callee +10:24 TextLines.glyph -> @nish.TextLines.glyph
   callee +11:9 trace -> @nish.trace
   callee +11:47 TextLines.x -> @nish.TextLines.x
+  callee +14:12 GfxDrawing.keepPath -> @nish.GfxDrawing.keepPath
 function GfxLettering.width(this: GfxLettering, text: string, size: f64): f64 -> @nish.GfxLettering.width [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxLettering.set

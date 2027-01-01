@@ -124,8 +124,7 @@ export class GfxLettering {
 
   /**
    * Adds the outlines of a line of text to the path of a drawing. A glyph that the font
-   * cannot give is left out. When the path has no room left for them, `fill`, `stroke`
-   * and `clip` refuse it until the next `begin`.
+   * cannot give is left out.
    *
    * @param drawing - the drawing.
    * @param text - the text, in UTF-8.
@@ -133,10 +132,12 @@ export class GfxLettering {
    * @param y - how far down the line is that the letters stand on.
    * @param size - the size of the font in pixels, above 0 and up to `LETTERING_MAX_SIZE`.
    * @param side - `LETTERING_LEFT`, `LETTERING_MIDDLE` or `LETTERING_RIGHT`.
-   * @returns whether the size and the side are ones there are. If not, nothing is added.
+   * @returns `true`, or `false` when it refused, and then the path is as it was: the size
+   *   or the side is not one there is, the outlines do not fit the path or land on a
+   *   point that is not a place, or the path was refused already.
    */
   add(drawing: GfxDrawing, text: string, x: f64, y: f64, size: f64, side: i32): boolean {
-    if (!isSize(size) || side < LETTERING_LEFT || side > LETTERING_RIGHT) {
+    if (!isSize(size) || side < LETTERING_LEFT || side > LETTERING_RIGHT || !drawing.holdPath()) {
       return false
     }
     const { line, outline } = this
@@ -150,7 +151,7 @@ export class GfxLettering {
         trace(drawing, outline, scale, left + line.x(i), y)
       }
     }
-    return true
+    return drawing.keepPath()
   }
 
   /**
