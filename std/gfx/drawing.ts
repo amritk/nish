@@ -605,7 +605,7 @@ class Ink {
     const grows = radius1 - radius0
     const room = grows * grows - dx * dx - dy * dy
     const isSound = isPlace(x0) && isPlace(y0) && isPlace(x1) && isPlace(y1) && isPlace(radius1)
-    if (!(isSound && radius0 >= 0 && grows >= 0 && room >= -SLACK * grows * grows)) {
+    if (!(isSound && radius0 >= 0 && grows > 0 && room >= -SLACK * grows * grows)) {
       return false
     }
     this.start(RADIAL, x0, y0)
@@ -995,7 +995,7 @@ export class GfxDrawing {
    * @param y1 - how far down the middle of the second circle is.
    * @param radius1 - its radius.
    * @returns `true`, or `false` when the first circle does not lie inside the second or
-   *   touch it from inside, and then the colour stays as it was.
+   *   touch it from inside, or is the second, and then the colour stays as it was.
    */
   radial(x0: f64, y0: f64, radius0: f64, x1: f64, y1: f64, radius1: f64): boolean {
     return this.ink.radial(x0, y0, radius0, x1, y1, radius1)

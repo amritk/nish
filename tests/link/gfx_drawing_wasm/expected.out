@@ -1,0 +1,137 @@
+PASS size: four bytes a pixel
+PASS size: it starts empty
+PASS size: the largest
+PASS size: too wide has no pixels
+PASS size: nothing high has no pixels
+PASS size: no pixels, nothing to paint
+PASS clear: every pixel
+PASS rectangle: painted
+PASS rectangle: its first pixel
+PASS rectangle: its last pixel
+PASS rectangle: nothing outside it
+PASS rectangle: a quarter of a pixel
+PASS rectangle: half a pixel
+PASS rectangle: a whole pixel
+PASS rectangle: its far corner
+PASS rectangle: the path gives the same bytes
+PASS rectangle: from its other corner
+PASS rectangle: cut to the picture
+PASS rectangle: turned, it keeps its area
+PASS rectangle: turned clockwise, it reaches down on the right
+PASS rectangle: and not up there
+PASS disc: filled
+PASS disc: its area
+PASS disc: soft at its edge
+PASS disc: soft on the slope
+PASS arc: two radii
+PASS arc: the first is across
+PASS arc: clockwise from the right
+PASS hole: the other way round
+PASS hole: nothing in the middle
+PASS hole: none the same way round
+PASS quadTo: its area
+PASS cubicTo: its area
+PASS at: scaled
+PASS at: turned, then moved
+PASS at: undone
+PASS at: the width of a stroke stays
+PASS close: the next part starts where that one did
+PASS begin: the path is gone
+PASS outside: past the left
+PASS outside: past the right
+PASS outside: past the top
+PASS outside: past the bottom
+PASS outside: past a corner
+PASS outside: far past every side
+PASS outside: nothing to paint
+PASS stroke: painted
+PASS stroke: where it crosses itself, once
+PASS stroke: and beside that
+PASS stroke: flat ends stop at the points
+PASS stroke: as wide above
+PASS stroke: as below
+PASS stroke: round ends are half a disc each
+PASS stroke: a round end, past the point
+PASS stroke: a pointed corner
+PASS stroke: a round corner
+PASS stroke: no more than the disc in its corner
+PASS stroke: a sharp corner is cut off
+PASS stroke: at its point
+PASS stroke: a closed part has a corner where it starts
+PASS stroke: a flat dot is nothing
+PASS stroke: a round dot is a disc
+PASS over: on a solid colour
+PASS over: on a see-through one
+PASS over: on nothing
+PASS mode: taken
+PASS erase: by the alpha painted
+PASS erase: all of it, and the colour stays
+PASS erase: nowhere else
+PASS inside: mixed, and the alpha stays
+PASS inside: covered, and the alpha stays
+PASS inside: nothing where there was nothing
+PASS mode: another number refused
+PASS mode: and the last one stays
+PASS linear: taken
+PASS linear: no stops, no colour
+PASS stop: taken
+PASS linear: before its start
+PASS linear: at its first stop
+PASS linear: in the middle of two
+PASS linear: before a sharp edge
+PASS linear: after it
+PASS linear: at its last stop
+PASS linear: past its end
+PASS linear: alpha goes too, and `at` does not move it
+PASS radial: inside the first circle
+PASS radial: halfway, across
+PASS radial: halfway, up
+PASS radial: on the second
+PASS radial: outside it
+PASS radial: two middles, at the first
+PASS radial: two middles, halfway on the far side
+PASS radial: two middles, halfway on the near side
+PASS radial: two middles, at the second
+PASS radial: two that touch
+PASS radial: halfway away from where they touch
+PASS radial: past where they touch
+PASS linear: refused between one point
+PASS linear: refused at no place
+PASS radial: refused when the first reaches out
+PASS radial: refused below 0
+PASS radial: refused for two that are one
+PASS stop: refused for a plain colour
+PASS colour: the last one stays
+PASS stop: refused below 0
+PASS stop: refused above 1
+PASS stop: refused at no number
+PASS stop: refused before the last one
+PASS stop: refused when there are 8
+PASS stop: a refused one adds nothing
+PASS clip: taken
+PASS clip: nothing outside it
+PASS clip: a soft edge
+PASS clip: a second one narrows it
+PASS clip: only where both are
+PASS clip: two soft edges multiply
+PASS clip: an older one left nothing
+PASS clip: refused
+PASS clip: a refused one changes nothing
+PASS clip: nor ends the last one
+PASS clip: an empty path
+PASS clip: leaves nothing
+PASS unclip: all of it again
+PASS stroke: refused without a width
+PASS stroke: refused for other ends
+PASS fillRect: refused at no place
+PASS fillRect: refused too far
+PASS fill: refused for a point at no place
+PASS refused: nothing was painted
+PASS fill: refused for too much
+PASS stroke: refused for too much
+PASS clip: refused for too much
+PASS refused: and again nothing was painted
+PASS path: as many points as it has
+PASS path: refused with one more
+PASS path: begin starts afresh
+picture: 3698722364

@@ -1,0 +1,610 @@
+// `nish/gfx/drawing`. The colours were worked by hand from the blend, and the areas
+// are those of the shapes. The last check is a hash of every byte of one picture with
+// a little of everything, which the native build and the wasm32 one both have to give.
+import {
+  DRAWING_ERASE,
+  DRAWING_FLAT,
+  DRAWING_INSIDE,
+  DRAWING_MAX_POINTS,
+  DRAWING_MAX_SIDE,
+  DRAWING_MAX_STOPS,
+  DRAWING_OVER,
+  DRAWING_ROUND,
+  GfxDrawing
+} from "nish/gfx/drawing"
+
+const HALF_TURN: f64 = 3.141592653589793
+const FULL_TURN: f64 = 6.283185307179586
+const RED: u32 = 0xffff0000
+const BLUE: u32 = 0xff0000ff
+const BLACK: u32 = 0xff000000
+const WHITE: u32 = 0xffffffff
+
+// How many checks failed.
+const failures = new Float64Array(1)
+
+const verdict = (name: string, ok: boolean): void => {
+  if (!ok) {
+    failures[0] = failures[0] + 1.0
+  }
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}`)
+}
+
+const byte = (picture: GfxDrawing, i: i32): u32 => {
+  const { pixels } = picture
+  return i >= 0 && i < toI32(pixels.length) ? toU32(pixels[i]) : 0
+}
+
+// Where a pixel starts in the bytes, or -1 outside the picture.
+const indexOf = (picture: GfxDrawing, x: i32, y: i32): i32 => {
+  const { width, height } = picture
+  if (x < 0 || x >= width || y < 0 || y >= height) {
+    return -1
+  }
+  // The most a picture has, which is what shows the sum below fits.
+  if (x >= 2048 || y >= 2048 || width < 0 || width > 2048) {
+    return -1
+  }
+  return (y * width + x) * 4
+}
+
+const alphaAt = (picture: GfxDrawing, x: i32, y: i32): i32 => {
+  const i = indexOf(picture, x, y)
+  return i >= 0 && i < 16777216 ? toI32(byte(picture, i + 3)) : -1
+}
+
+// The colour of a pixel, `0xAARRGGBB`.
+const pixelAt = (picture: GfxDrawing, x: i32, y: i32): u32 => {
+  const i = indexOf(picture, x, y)
+  if (i < 0 || i >= 16777216) {
+    return 0
+  }
+  const red = byte(picture, i) << 16
+  const green = byte(picture, i + 1) << 8
+  return (byte(picture, i + 3) << 24) | red | green | byte(picture, i + 2)
+}
+
+const checkPixel = (name: string, picture: GfxDrawing, x: i32, y: i32, want: u32): void => {
+  const got = pixelAt(picture, x, y)
+  verdict(got === want ? name : `${name}: ${got}, want ${want}`, got === want)
+}
+
+const checkAlpha = (name: string, picture: GfxDrawing, x: i32, y: i32, want: i32): void => {
+  const got = alphaAt(picture, x, y)
+  verdict(got === want ? name : `${name}: ${got}, want ${want}`, got === want)
+}
+
+// How many pixels are painted, with a share of one for a soft one.
+const areaOf = (picture: GfxDrawing): f64 => {
+  const { pixels } = picture
+  let sum: f64 = 0.0
+  for (let i: i32 = 3; i < 16777216 && i < toI32(pixels.length); i += 4) {
+    sum += toF64(pixels[i])
+  }
+  return sum / 255.0
+}
+
+const checkArea = (name: string, picture: GfxDrawing, want: f64, share: f64): void => {
+  const got = areaOf(picture)
+  const ok = Math.abs(got - want) <= want * share
+  verdict(ok ? name : `${name}: ${got}, want ${want}`, ok)
+}
+
+const isSame = (a: GfxDrawing, b: GfxDrawing): boolean => {
+  if (a.pixels.length !== b.pixels.length) {
+    return false
+  }
+  for (let i: i32 = 0; i < 16777216 && i < toI32(a.pixels.length); i++) {
+    if (byte(a, i) !== byte(b, i)) {
+      return false
+    }
+  }
+  return true
+}
+
+const sizes = (): void => {
+  const picture = new GfxDrawing(3, 2)
+  verdict("size: four bytes a pixel", picture.pixels.length === 24 && picture.width === 3 && picture.height === 2)
+  verdict("size: it starts empty", areaOf(picture) === 0.0)
+  verdict("size: the largest", new GfxDrawing(DRAWING_MAX_SIDE, 1).pixels.length === 8192)
+  const none = new GfxDrawing(DRAWING_MAX_SIDE + 1, 1)
+  verdict("size: too wide has no pixels", none.pixels.length === 0 && none.width === 0 && none.height === 0)
+  verdict("size: nothing high has no pixels", new GfxDrawing(4, 0).pixels.length === 0)
+  none.clear(RED)
+  none.rect(0.0, 0.0, 4.0, 4.0)
+  const painted = none.fill() && none.stroke(1.0, DRAWING_FLAT) && none.fillRect(0.0, 0.0, 4.0, 4.0) && none.clip()
+  verdict("size: no pixels, nothing to paint", painted && none.pixels.length === 0)
+  picture.clear(0x80102030)
+  checkPixel("clear: every pixel", picture, 2, 1, 0x80102030)
+}
+
+const rectangles = (): void => {
+  const whole = new GfxDrawing(8, 8)
+  whole.color(RED)
+  verdict("rectangle: painted", whole.fillRect(2.0, 2.0, 3.0, 2.0))
+  checkPixel("rectangle: its first pixel", whole, 2, 2, RED)
+  checkPixel("rectangle: its last pixel", whole, 4, 3, RED)
+  checkArea("rectangle: nothing outside it", whole, 6.0, 0.0)
+
+  const half = new GfxDrawing(8, 8)
+  half.fillRect(1.5, 1.5, 2.0, 2.0)
+  checkAlpha("rectangle: a quarter of a pixel", half, 1, 1, 64)
+  checkAlpha("rectangle: half a pixel", half, 2, 1, 128)
+  checkAlpha("rectangle: a whole pixel", half, 2, 2, 255)
+  checkAlpha("rectangle: its far corner", half, 3, 3, 64)
+
+  const path = new GfxDrawing(8, 8)
+  path.rect(1.5, 1.5, 2.0, 2.0)
+  path.fill()
+  verdict("rectangle: the path gives the same bytes", isSame(half, path))
+
+  const back = new GfxDrawing(8, 8)
+  back.fillRect(3.5, 3.5, -2.0, -2.0)
+  verdict("rectangle: from its other corner", isSame(half, back))
+
+  const outside = new GfxDrawing(4, 4)
+  outside.fillRect(-100.0, 1.0, 1000.0, 2.0)
+  checkArea("rectangle: cut to the picture", outside, 8.0, 0.0)
+
+  const turned = new GfxDrawing(40, 40)
+  turned.at(20.0, 20.0, HALF_TURN / 4.0, 1.0, 1.0)
+  turned.fillRect(-10.0, -5.0, 20.0, 10.0)
+  checkArea("rectangle: turned, it keeps its area", turned, 200.0, 0.005)
+  checkAlpha("rectangle: turned clockwise, it reaches down on the right", turned, 26, 26, 255)
+  checkAlpha("rectangle: and not up there", turned, 26, 13, 0)
+}
+
+const shapes = (): void => {
+  const disc = new GfxDrawing(100, 100)
+  disc.arc(50.0, 50.0, 40.0, 40.0, 0.0, FULL_TURN)
+  verdict("disc: filled", disc.fill())
+  checkArea("disc: its area", disc, HALF_TURN * 1600.0, 0.005)
+  checkAlpha("disc: soft at its edge", disc, 50, 90, 0)
+  const edge = alphaAt(disc, 78, 78)
+  verdict("disc: soft on the slope", edge > 0 && edge < 255)
+
+  const ellipse = new GfxDrawing(100, 100)
+  ellipse.arc(50.0, 50.0, 45.0, 15.0, 0.0, FULL_TURN)
+  ellipse.fill()
+  checkArea("arc: two radii", ellipse, HALF_TURN * 675.0, 0.005)
+  checkAlpha("arc: the first is across", ellipse, 90, 50, 255)
+
+  const quarter = new GfxDrawing(50, 50)
+  quarter.moveTo(0.0, 0.0)
+  quarter.arc(0.0, 0.0, 40.0, 40.0, 0.0, HALF_TURN / 2.0)
+  quarter.fill()
+  checkArea("arc: clockwise from the right", quarter, HALF_TURN * 400.0, 0.005)
+
+  const ring = new GfxDrawing(100, 100)
+  ring.arc(50.0, 50.0, 40.0, 40.0, 0.0, FULL_TURN)
+  ring.close()
+  ring.moveTo(70.0, 50.0)
+  ring.arc(50.0, 50.0, 20.0, 20.0, FULL_TURN, 0.0)
+  ring.fill()
+  checkArea("hole: the other way round", ring, HALF_TURN * 1200.0, 0.005)
+  checkAlpha("hole: nothing in the middle", ring, 50, 50, 0)
+
+  const both = new GfxDrawing(100, 100)
+  both.arc(50.0, 50.0, 40.0, 40.0, 0.0, FULL_TURN)
+  both.close()
+  both.moveTo(70.0, 50.0)
+  both.arc(50.0, 50.0, 20.0, 20.0, 0.0, FULL_TURN)
+  both.fill()
+  verdict("hole: none the same way round", isSame(both, disc))
+
+  // Two thirds of the triangle of its three points, which is 1,800.
+  const quad = new GfxDrawing(64, 64)
+  quad.moveTo(2.0, 2.0)
+  quad.quadTo(32.0, 62.0, 62.0, 2.0)
+  quad.fill()
+  checkArea("quadTo: its area", quad, 1200.0, 0.005)
+
+  const cubic = new GfxDrawing(64, 64)
+  cubic.moveTo(2.0, 2.0)
+  cubic.cubicTo(2.0, 42.0, 62.0, 42.0, 62.0, 2.0)
+  cubic.fill()
+  checkArea("cubicTo: its area", cubic, 1440.0, 0.005)
+}
+
+const places = (): void => {
+  const moved = new GfxDrawing(40, 40)
+  // A quarter turn clockwise sends what is on the right down, after it was scaled.
+  moved.at(10.0, 5.0, HALF_TURN / 2.0, 3.0, 2.0)
+  moved.rect(0.0, 0.0, 10.0, -2.0)
+  moved.at(0.0, 0.0, 0.0, 1.0, 1.0)
+  moved.rect(30.0, 30.0, 2.0, 2.0)
+  moved.fill()
+  checkArea("at: scaled", moved, 120.0 + 4.0, 0.001)
+  checkAlpha("at: turned, then moved", moved, 11, 33, 255)
+  checkAlpha("at: undone", moved, 31, 31, 255)
+
+  const wide = new GfxDrawing(40, 40)
+  wide.at(0.0, 0.0, 0.0, 10.0, 10.0)
+  wide.moveTo(1.0, 2.0)
+  wide.lineTo(3.0, 2.0)
+  wide.stroke(4.0, DRAWING_FLAT)
+  checkArea("at: the width of a stroke stays", wide, 80.0, 0.001)
+
+  const next = new GfxDrawing(20, 20)
+  next.lineTo(2.0, 2.0)
+  next.lineTo(6.0, 2.0)
+  next.lineTo(6.0, 6.0)
+  next.close()
+  // From 2, 2 again, where the closed part started.
+  next.lineTo(2.0, 10.0)
+  next.lineTo(-2.0, 10.0)
+  next.fill()
+  checkArea("close: the next part starts where that one did", next, 8.0 + 12.0, 0.01)
+  next.begin()
+  next.clear(0)
+  next.fill()
+  checkArea("begin: the path is gone", next, 0.0, 0.0)
+}
+
+// A disc that runs out of a small picture has the same pixels there as in a large one.
+const checkCut = (name: string, x: f64, y: f64, acrossBig: i32, downBig: i32): void => {
+  const big = new GfxDrawing(120, 120)
+  big.arc(x + 50.0, y + 50.0, 30.0, 34.0, 0.0, FULL_TURN)
+  big.fill()
+  const small = new GfxDrawing(20, 20)
+  small.arc(x, y, 30.0, 34.0, 0.0, FULL_TURN)
+  small.fill()
+  let furthest: f64 = 0.0
+  for (let row: i32 = 0; row < 20; row++) {
+    for (let column: i32 = 0; column < 20; column++) {
+      const wide = toF64(alphaAt(big, column + acrossBig, row + downBig))
+      furthest = Math.max(furthest, Math.abs(toF64(alphaAt(small, column, row)) - wide))
+    }
+  }
+  const area = areaOf(small)
+  verdict(name, furthest <= 1.0 && area > 20.0 && area < 380.0)
+}
+
+const outside = (): void => {
+  checkCut("outside: past the left", -14.0, 10.0, 50, 50)
+  checkCut("outside: past the right", 34.0, 10.0, 50, 50)
+  checkCut("outside: past the top", 10.0, -22.0, 50, 50)
+  checkCut("outside: past the bottom", 10.0, 42.0, 50, 50)
+  checkCut("outside: past a corner", -8.0, 30.0, 50, 50)
+
+  const around = new GfxDrawing(16, 16)
+  around.moveTo(-100000.0, 8.0)
+  around.lineTo(8.0, -100000.0)
+  around.lineTo(100000.0, 8.0)
+  around.lineTo(8.0, 100000.0)
+  around.fill()
+  checkArea("outside: far past every side", around, 256.0, 0.0)
+
+  const away = new GfxDrawing(16, 16)
+  away.rect(100.0, 3.0, 20.0, 5.0)
+  away.rect(-100.0, 3.0, 20.0, 5.0)
+  verdict("outside: nothing to paint", away.fill() && areaOf(away) === 0.0)
+}
+
+const strokes = (): void => {
+  const cross = new GfxDrawing(32, 32)
+  cross.color(0x80ffffff)
+  cross.moveTo(4.0, 4.0)
+  cross.lineTo(28.0, 28.0)
+  cross.lineTo(28.0, 4.0)
+  cross.lineTo(4.0, 28.0)
+  verdict("stroke: painted", cross.stroke(4.0, DRAWING_ROUND))
+  checkAlpha("stroke: where it crosses itself, once", cross, 16, 16, 128)
+  checkAlpha("stroke: and beside that", cross, 10, 10, 128)
+
+  const flat = new GfxDrawing(20, 20)
+  flat.moveTo(4.0, 8.0)
+  flat.lineTo(12.0, 8.0)
+  flat.stroke(4.0, DRAWING_FLAT)
+  checkArea("stroke: flat ends stop at the points", flat, 32.0, 0.0)
+  checkAlpha("stroke: as wide above", flat, 4, 6, 255)
+  checkAlpha("stroke: as below", flat, 11, 9, 255)
+
+  const round = new GfxDrawing(20, 20)
+  round.moveTo(4.0, 8.0)
+  round.lineTo(12.0, 8.0)
+  round.stroke(4.0, DRAWING_ROUND)
+  checkArea("stroke: round ends are half a disc each", round, 32.0 + HALF_TURN * 4.0, 0.01)
+  const end = alphaAt(round, 2, 7)
+  verdict("stroke: a round end, past the point", end > 128 && end < 255)
+
+  const corner = new GfxDrawing(20, 20)
+  corner.moveTo(4.0, 16.0)
+  corner.lineTo(4.0, 4.0)
+  corner.lineTo(16.0, 4.0)
+  corner.stroke(4.0, DRAWING_FLAT)
+  checkArea("stroke: a pointed corner", corner, 4.0 * 14.0 + 4.0 * 10.0, 0.0)
+  corner.clear(0)
+  corner.stroke(4.0, DRAWING_ROUND)
+  checkArea("stroke: a round corner", corner, 92.0 + HALF_TURN * 5.0, 0.01)
+  // The disc of the corner covers 0.3152 of this pixel. The lines that stand for it
+  // run inside it, by no more than a fortieth of a pixel.
+  const share = alphaAt(corner, 2, 2)
+  verdict("stroke: no more than the disc in its corner", share >= 74 && share <= 81)
+
+  const sharp = new GfxDrawing(40, 20)
+  sharp.moveTo(4.0, 9.0)
+  sharp.lineTo(24.0, 10.0)
+  sharp.lineTo(4.0, 11.0)
+  sharp.stroke(2.0, DRAWING_FLAT)
+  checkAlpha("stroke: a sharp corner is cut off", sharp, 25, 10, 0)
+  checkAlpha("stroke: at its point", sharp, 23, 10, 255)
+
+  const box = new GfxDrawing(20, 20)
+  box.rect(4.0, 4.0, 8.0, 8.0)
+  box.stroke(2.0, DRAWING_FLAT)
+  checkArea("stroke: a closed part has a corner where it starts", box, 64.0, 0.0)
+
+  const dot = new GfxDrawing(20, 20)
+  dot.moveTo(10.0, 10.0)
+  dot.lineTo(10.0, 10.0)
+  verdict("stroke: a flat dot is nothing", dot.stroke(8.0, DRAWING_FLAT) && areaOf(dot) === 0.0)
+  dot.stroke(8.0, DRAWING_ROUND)
+  checkArea("stroke: a round dot is a disc", dot, HALF_TURN * 16.0, 0.01)
+}
+
+const modes = (): void => {
+  const picture = new GfxDrawing(4, 1)
+  picture.fillRect(1.0, 0.0, 1.0, 1.0)
+  picture.clear(0)
+  // 128 / 255 of red and the rest of blue.
+  picture.color(BLUE)
+  picture.fillRect(0.0, 0.0, 1.0, 1.0)
+  picture.color(0x800000ff)
+  picture.fillRect(1.0, 0.0, 1.0, 1.0)
+  picture.color(0x80ff0000)
+  picture.fillRect(0.0, 0.0, 3.0, 1.0)
+  checkPixel("over: on a solid colour", picture, 0, 0, 0xff80007f)
+  checkPixel("over: on a see-through one", picture, 1, 0, 0xc0aa0055)
+  checkPixel("over: on nothing", picture, 2, 0, 0x80ff0000)
+
+  verdict("mode: taken", picture.mode(DRAWING_ERASE))
+  picture.clear(0xff123456)
+  picture.fillRect(0.0, 0.0, 1.0, 1.0)
+  checkPixel("erase: by the alpha painted", picture, 0, 0, 0x7f123456)
+  picture.color(WHITE)
+  picture.fillRect(1.0, 0.0, 1.0, 1.0)
+  checkPixel("erase: all of it, and the colour stays", picture, 1, 0, 0x00123456)
+  checkPixel("erase: nowhere else", picture, 2, 0, 0xff123456)
+
+  picture.mode(DRAWING_INSIDE)
+  picture.clear(0)
+  picture.mode(DRAWING_OVER)
+  picture.color(0x800000ff)
+  picture.fillRect(0.0, 0.0, 2.0, 1.0)
+  picture.mode(DRAWING_INSIDE)
+  picture.color(RED)
+  picture.fillRect(0.0, 0.0, 0.5, 1.0)
+  picture.fillRect(1.0, 0.0, 2.0, 1.0)
+  checkPixel("inside: mixed, and the alpha stays", picture, 0, 0, 0x8080007f)
+  checkPixel("inside: covered, and the alpha stays", picture, 1, 0, 0x80ff0000)
+  checkPixel("inside: nothing where there was nothing", picture, 2, 0, 0)
+
+  verdict("mode: another number refused", !picture.mode(3) && !picture.mode(-1))
+  picture.fillRect(3.0, 0.0, 1.0, 1.0)
+  checkPixel("mode: and the last one stays", picture, 3, 0, 0)
+}
+
+const gradients = (): void => {
+  const row = new GfxDrawing(16, 1)
+  verdict("linear: taken", row.linear(4.5, 0.0, 12.5, 0.0))
+  row.fillRect(0.0, 0.0, 16.0, 1.0)
+  checkArea("linear: no stops, no colour", row, 0.0, 0.0)
+  verdict("stop: taken", row.stop(0.0, BLACK) && row.stop(0.5, RED) && row.stop(0.5, BLUE) && row.stop(1.0, WHITE))
+  row.fillRect(0.0, 0.0, 16.0, 1.0)
+  checkPixel("linear: before its start", row, 0, 0, BLACK)
+  checkPixel("linear: at its first stop", row, 4, 0, BLACK)
+  checkPixel("linear: in the middle of two", row, 6, 0, 0xff800000)
+  checkPixel("linear: before a sharp edge", row, 7, 0, 0xffbf0000)
+  checkPixel("linear: after it", row, 9, 0, 0xff4040ff)
+  checkPixel("linear: at its last stop", row, 12, 0, WHITE)
+  checkPixel("linear: past its end", row, 15, 0, WHITE)
+
+  const faded = new GfxDrawing(16, 1)
+  faded.linear(4.5, 0.0, 12.5, 0.0)
+  faded.stop(0.0, 0x00ff0000)
+  faded.stop(1.0, RED)
+  faded.at(3.0, 0.0, 0.0, 1.0, 1.0)
+  faded.fillRect(-3.0, 0.0, 16.0, 1.0)
+  checkPixel("linear: alpha goes too, and `at` does not move it", faded, 8, 0, 0x80ff0000)
+
+  const discs = new GfxDrawing(17, 17)
+  discs.radial(8.5, 8.5, 2.0, 8.5, 8.5, 6.0)
+  discs.stop(0.0, BLACK)
+  discs.stop(1.0, WHITE)
+  discs.fillRect(0.0, 0.0, 17.0, 17.0)
+  checkPixel("radial: inside the first circle", discs, 9, 8, BLACK)
+  checkPixel("radial: halfway, across", discs, 12, 8, 0xff808080)
+  checkPixel("radial: halfway, up", discs, 8, 4, 0xff808080)
+  checkPixel("radial: on the second", discs, 14, 8, WHITE)
+  checkPixel("radial: outside it", discs, 16, 16, WHITE)
+
+  // The middle goes 4 to the right while the radius goes to 8, so a place on the right
+  // is 12 a whole way and one on the left is 4.
+  const ball = new GfxDrawing(17, 17)
+  ball.radial(4.5, 8.5, 0.0, 8.5, 8.5, 8.0)
+  ball.stop(0.0, BLACK)
+  ball.stop(1.0, WHITE)
+  ball.fillRect(0.0, 0.0, 17.0, 17.0)
+  checkPixel("radial: two middles, at the first", ball, 4, 8, BLACK)
+  checkPixel("radial: two middles, halfway on the far side", ball, 10, 8, 0xff808080)
+  checkPixel("radial: two middles, halfway on the near side", ball, 2, 8, 0xff808080)
+  checkPixel("radial: two middles, at the second", ball, 16, 8, WHITE)
+
+  const touching = new GfxDrawing(17, 17)
+  verdict("radial: two that touch", touching.radial(4.5, 8.5, 0.0, 8.5, 8.5, 4.0))
+  touching.stop(0.0, BLACK)
+  touching.stop(1.0, WHITE)
+  touching.fillRect(0.0, 0.0, 17.0, 17.0)
+  checkPixel("radial: halfway away from where they touch", touching, 8, 8, 0xff808080)
+  checkPixel("radial: past where they touch", touching, 0, 8, WHITE)
+}
+
+const refusedColours = (): void => {
+  const picture = new GfxDrawing(4, 1)
+  picture.color(RED)
+  verdict("linear: refused between one point", !picture.linear(3.0, 3.0, 3.0, 3.0))
+  verdict("linear: refused at no place", !picture.linear(0.0 / 0.0, 0.0, 4.0, 0.0))
+  verdict("radial: refused when the first reaches out", !picture.radial(0.0, 0.0, 1.0, 4.0, 0.0, 4.5))
+  verdict("radial: refused below 0", !picture.radial(0.0, 0.0, -1.0, 0.0, 0.0, 4.0))
+  verdict("radial: refused for two that are one", !picture.radial(0.0, 0.0, 4.0, 0.0, 0.0, 4.0))
+  verdict("stop: refused for a plain colour", !picture.stop(0.0, BLUE))
+  picture.fillRect(0.0, 0.0, 1.0, 1.0)
+  checkPixel("colour: the last one stays", picture, 0, 0, RED)
+
+  picture.linear(0.0, 0.0, 4.0, 0.0)
+  verdict("stop: refused below 0", !picture.stop(-0.1, RED))
+  verdict("stop: refused above 1", !picture.stop(1.1, RED))
+  verdict("stop: refused at no number", !picture.stop(0.0 / 0.0, RED))
+  picture.stop(0.5, BLUE)
+  verdict("stop: refused before the last one", !picture.stop(0.25, RED))
+  let added: i32 = 1
+  for (let i: i32 = 0; i < 20; i++) {
+    added += picture.stop(1.0, BLUE) ? 1 : 0
+  }
+  verdict("stop: refused when there are 8", added === DRAWING_MAX_STOPS)
+  picture.fillRect(0.0, 0.0, 4.0, 1.0)
+  checkPixel("stop: a refused one adds nothing", picture, 0, 0, BLUE)
+}
+
+const clips = (): void => {
+  const picture = new GfxDrawing(12, 12)
+  picture.rect(2.0, 2.0, 6.5, 6.0)
+  verdict("clip: taken", picture.clip())
+  picture.color(RED)
+  picture.fillRect(0.0, 0.0, 12.0, 12.0)
+  checkArea("clip: nothing outside it", picture, 36.0 + 6.0 * (128.0 / 255.0), 0.000001)
+  checkAlpha("clip: a soft edge", picture, 8, 4, 128)
+
+  picture.clear(0)
+  picture.begin()
+  picture.rect(4.0, 4.0, 8.0, 8.0)
+  picture.clip()
+  picture.fill()
+  checkArea("clip: a second one narrows it", picture, 16.0 + 4.0 * (128.0 / 255.0), 0.000001)
+  checkAlpha("clip: only where both are", picture, 3, 3, 0)
+
+  // Two edges that are half a pixel each leave a quarter.
+  picture.unclip()
+  picture.clear(0)
+  picture.begin()
+  picture.rect(1.5, 0.0, 4.0, 4.0)
+  picture.clip()
+  picture.clip()
+  picture.fillRect(0.0, 0.0, 12.0, 12.0)
+  checkAlpha("clip: two soft edges multiply", picture, 1, 1, 64)
+  checkAlpha("clip: an older one left nothing", picture, 5, 3, 64)
+
+  picture.begin()
+  picture.lineTo(0.0 / 0.0, 1.0)
+  verdict("clip: refused", !picture.clip())
+  picture.clear(0)
+  picture.fillRect(0.0, 0.0, 12.0, 12.0)
+  checkAlpha("clip: a refused one changes nothing", picture, 2, 2, 255)
+  checkAlpha("clip: nor ends the last one", picture, 8, 8, 0)
+
+  picture.begin()
+  picture.clear(0)
+  verdict("clip: an empty path", picture.clip())
+  picture.fillRect(0.0, 0.0, 12.0, 12.0)
+  checkArea("clip: leaves nothing", picture, 0.0, 0.0)
+  picture.unclip()
+  picture.fillRect(0.0, 0.0, 12.0, 12.0)
+  checkArea("unclip: all of it again", picture, 144.0, 0.0)
+}
+
+const refusals = (): void => {
+  const picture = new GfxDrawing(1024, 16)
+  picture.color(RED)
+  picture.rect(0.0, 0.0, 4.0, 4.0)
+  const isStroked = picture.stroke(0.0, DRAWING_FLAT) || picture.stroke(-1.0, DRAWING_FLAT)
+  verdict("stroke: refused without a width", !isStroked && !picture.stroke(0.0 / 0.0, DRAWING_FLAT))
+  verdict("stroke: refused for other ends", !picture.stroke(1.0, 2))
+  verdict("fillRect: refused at no place", !picture.fillRect(0.0, 0.0 / 0.0, 1.0, 1.0))
+  verdict("fillRect: refused too far", !picture.fillRect(0.0, 0.0, 1e300, 1.0))
+  picture.moveTo(1e300, 0.0)
+  verdict("fill: refused for a point at no place", !picture.fill() && !picture.stroke(1.0, DRAWING_FLAT))
+  checkArea("refused: nothing was painted", picture, 0.0, 0.0)
+
+  // 1,100 lines from side to side cross more than 1,048,576 pixels.
+  picture.begin()
+  for (let i: i32 = 0; i < 550; i++) {
+    picture.lineTo(0.0, 1.0)
+    picture.lineTo(1024.0, 15.0)
+  }
+  verdict("fill: refused for too much", !picture.fill())
+  verdict("stroke: refused for too much", !picture.stroke(2.0, DRAWING_ROUND))
+  verdict("clip: refused for too much", !picture.clip())
+  checkArea("refused: and again nothing was painted", picture, 0.0, 0.0)
+
+  picture.begin()
+  for (let i: i32 = 0; i < DRAWING_MAX_POINTS; i++) {
+    picture.lineTo(i % 2 === 0 ? 1.0 : 3.0, i % 4 < 2 ? 1.0 : 3.0)
+  }
+  verdict("path: as many points as it has", picture.fill())
+  picture.lineTo(5.0, 5.0)
+  picture.clear(0)
+  verdict("path: refused with one more", !picture.fill() && !picture.clip() && areaOf(picture) === 0.0)
+  picture.begin()
+  picture.rect(0.0, 0.0, 2.0, 2.0)
+  verdict("path: begin starts afresh", picture.fill() && areaOf(picture) === 4.0)
+}
+
+// One picture with a little of everything.
+const scene = (): void => {
+  const sign = new GfxDrawing(96, 64)
+  sign.clear(0xff1c3a5e)
+  sign.linear(0.0, 0.0, 30.0, 64.0)
+  sign.stop(0.0, 0xffffd27a)
+  sign.stop(0.3, 0x80c08040)
+  sign.stop(1.0, 0xffe0762f)
+  sign.arc(30.3, 32.1, 25.7, 21.2, 0.3, 6.1)
+  sign.fill()
+  sign.radial(64.0, 24.0, 1.5, 70.0, 32.0, 24.0)
+  sign.stop(0.0, WHITE)
+  sign.stop(1.0, 0x402040ff)
+  sign.begin()
+  sign.at(70.0, 32.0, 0.7, 20.0, 14.0)
+  sign.moveTo(-1.0, 0.0)
+  sign.cubicTo(-0.5, -1.4, 0.4, 1.2, 1.0, 0.0)
+  sign.quadTo(0.2, 1.9, -1.0, 0.0)
+  sign.fill()
+  sign.color(0xc0103020)
+  sign.stroke(3.3, DRAWING_ROUND)
+  sign.at(0.0, 0.0, 0.0, 1.0, 1.0)
+  sign.begin()
+  sign.arc(48.0, 32.0, 30.0, 28.0, 0.0, 6.2832)
+  sign.clip()
+  sign.mode(DRAWING_ERASE)
+  sign.color(0x90000000)
+  sign.begin()
+  sign.moveTo(10.0, 60.0)
+  sign.lineTo(40.0, 20.0)
+  sign.lineTo(44.0, 58.0)
+  sign.lineTo(90.0, 8.0)
+  sign.stroke(5.5, DRAWING_FLAT)
+  sign.mode(DRAWING_INSIDE)
+  sign.color(0x60ff80ff)
+  sign.fillRect(20.25, 12.5, 50.5, 40.125)
+  let hash: u32 = 2166136261
+  for (let i: i32 = 0; i < 16777216 && i < toI32(sign.pixels.length); i++) {
+    hash = (hash ^ byte(sign, i)) * 16777619
+  }
+  console.log(`picture: ${hash}`)
+}
+
+export const main = (): i32 => {
+  sizes()
+  rectangles()
+  shapes()
+  places()
+  outside()
+  strokes()
+  modes()
+  gradients()
+  refusedColours()
+  clips()
+  refusals()
+  scene()
+  return failures[0] === 0.0 ? 0 : 1
+}
