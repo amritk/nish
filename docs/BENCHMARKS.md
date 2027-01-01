@@ -4814,6 +4814,40 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
 
+<!-- http1-not-kept:begin -->
+## HTTP/1.1 and WebSocket server: three changes tried and not kept
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Three changes to the plain HTTP/1.1 and WebSocket server, each measured against `main` and an identical copy of `main` (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 37f7efa07 for the empty pass and the compressor, `--profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+
+**Passing by a finished connection at the end of a turn.** The server goes over each active connection once more at the end of a turn, and most have nothing left to send. A flag that skips them saves instructions: 3,232 to 2,737 for a WebSocket echo (15.3% fewer) and 11,809 to 11,150 for a request to an app (5.6% fewer), under callgrind, with the same system calls. CPU time does not follow. The table is server CPU for one message or request, over 9 interleaved rounds at a fixed 10,000 a second on 16 connections; each change is the median of the rounds' own changes, with its range.
+
+| shape | changed against `main` | copy of `main` against `main` |
+| --- | ---: | ---: |
+| WebSocket, 7 B | -5.1% (-8.1 to 5.1) | -2.2% (-9.9 to 15.1) |
+| WebSocket, 125 B | -1.5% (-12.7 to 14.2) | 0.4% (-7.2 to 32.0) |
+| WebSocket, 1 KiB | 0.5% (-6.9 to 13.6) | 2.7% (-6.4 to 33.2) |
+| WebSocket, 4 KiB | 3.7% (-4.4 to 13.1) | -1.9% (-6.6 to 29.2) |
+| WebSocket, 7 B, 16 at once | -4.9% (-15.0 to 16.3) | -1.5% (-9.9 to 30.6) |
+| GET, browser headers | -3.0% (-10.8 to 17.6) | -2.5% (-5.8 to 13.6) |
+
+Every row is inside the copy's range. The identical copy was the faster side in up to 8 of 9 rounds, so a count of rounds won proves nothing here.
+
+**Looking a connection up once a turn instead of once a step.** Instructions for a request fell from 9,180 to 8,864 (3.4%), and from 6,175 to 5,953 (3.6%) with 16 pipelined. Simulated cache misses did not move. CPU for a request on 128 kept-alive connections at 40,000 a second, with browser headers and mixed routes, was 12.52 µs on `main`, 12.45 on its copy and 12.34 with the change, over 5 rounds. That is inside the noise, and the lookups it removes are the checks that a connection is still alive after a handler has run.
+
+**Allocating a compressor's 1 MiB output buffer at its first use.** A process that builds a compressor and never uses it peaks about 1 MiB lower (1,744 to 1,748 KiB, from 2,768 to 2,772). There is one compressor for a worker, not for a connection, so that is the whole saving. Building one takes 124 µs (108 to 187) instead of 265 (227 to 415), and the first message compressed takes 167 µs (128 to 237) instead of 28 (19 to 79). Two things rule it out:
+
+- A first use inside a `using a = arena()` block no longer compiles, because the allocation would outlive the block. That breaks programs that compile today.
+- A program that compresses in a bounded loop keeps more on each pass. At 20,000 passes it peaked at 13,780 to 13,796 KiB, against 1,744 to 1,784 on `main`.
+
+The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
+<!-- http1-not-kept:end -->
+
 <!-- http-conn-soa:begin -->
 ## Http1Server with a slot-indexed struct-of-arrays hot block
 
