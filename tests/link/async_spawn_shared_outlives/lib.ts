@@ -14,7 +14,7 @@ export class Tally {
   }
 }
 
-export async function work(tally: Tally, totals: Totals, counts: i32[], i: i32): Promise<void> {
+export const work = async (tally: Tally, totals: Totals, counts: i32[], i: i32): Promise<void> => {
   await sleep(5 * (i + 1))
   let line = ""
   for (let k = 0; k < 50; k++) {
@@ -25,4 +25,4 @@ export async function work(tally: Tally, totals: Totals, counts: i32[], i: i32):
   totals.sum = totals.sum + 100
   counts[i] = counts[i] + line.length
   console.log(`task ${i}: hits ${tally.hits}, ${line.length} chars`)
-}
+};

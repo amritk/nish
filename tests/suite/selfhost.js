@@ -220,15 +220,15 @@ export const diagnosticsSections = async () => {
       { cwd: root }
     )
     const mmLines = String(mm.stderr).split("\n")
-    // `a + true` (8 chars) starts at column 40 of line 1, so the caret sits after 39 spaces.
+    // `a + true` (8 chars) starts at column 43 of line 1, so the caret sits after 42 spaces.
     check(
       "diagnostics: excerpt shows the offending source line",
-      mmLines[1] === "  1 | function f(a: number): number { return a + true; }",
+      mmLines[1] === "  1 | const f = (a: number): number => { return a + true; };",
       mm.stderr
     )
     check(
-      "diagnostics: caret line marks `a + true` under column 40",
-      mmLines[2] === "    | " + " ".repeat(39) + "^~~~~~~~",
+      "diagnostics: caret line marks `a + true` under column 43",
+      mmLines[2] === "    | " + " ".repeat(42) + "^~~~~~~~",
       mm.stderr
     )
 
@@ -4364,7 +4364,7 @@ export const selfHostingSections = async () => {
     // re-run module by module so the failure is attributed rather than dumped.
     //
     // The entry points are compiled apart from the rest because only the entry
-    // module may declare `export function main`, so naming two of them in one
+    // module may declare `export const main`, so naming two of them in one
     // command produces that diagnostic instead of a build. They are found the
     // way scripts/smoke.sh finds them, and for the same reason: both spellings
     // are legal (docs/wp22-arrow-functions.md).
@@ -6785,8 +6785,7 @@ export const arrowCorpusSections = () => {
   // and a listed file that no longer holds one fails too, so the list only
   // shrinks. A file the codemod cannot parse counts as holding one: the check
   // fails closed. The forms the codemod refuses by design (`declare function`,
-  // `async`, `function*`, `export default`, a bodiless signature) are not
-  // definitions here, the same as `node scripts/arrowify.mjs --check`; but a
+  // `function*`, `export default`, a bodiless signature) are not definitions here, the same as `node scripts/arrowify.mjs --check`; but a
   // "bodiless" signature whose line does not end in `;` counts, because that is
   // the codemod misreading a body (`function made(): keyof {`).
   if (selects("arrow-corpus")) {
@@ -6880,10 +6879,7 @@ export const arrowCorpusSections = () => {
       put("tests/cases/kept.ts", "function kept(): number {\n  return 1\n}\n")
       put("tests/cases/arrow.ts", "const arrow = (): number => {\n  return 1\n};\n")
       // nish-function: the arrow-corpus proof's fixtures
-      put(
-        "tests/cases/declared.ts",
-        "declare function puts(s: string): number\nasync function later(): Promise<void> {}\nfunction sig(): number;\n"
-      )
+      put("tests/cases/declared.ts", "declare function puts(s: string): number\nfunction sig(): number;\n")
       const list = "tests/cases/kept.ts  # the subject\n"
       const base = ["tests/cases/kept.ts", "tests/cases/arrow.ts", "tests/cases/declared.ts"]
       const clean = arrowCorpusProblems(scratch, base, list)
@@ -6892,6 +6888,9 @@ export const arrowCorpusSections = () => {
       const added = arrowCorpusProblems(scratch, [...base, "tests/cases/probe.ts"], list)
       fs.rmSync(path.join(scratch, "tests/cases/probe.ts"))
       const removed = arrowCorpusProblems(scratch, base, list)
+      // nish-function: the arrow-corpus proof's fixtures
+      put("tests/cases/later.ts", "export async function later(): Promise<void> {\n  return\n}\n")
+      const addedAsync = arrowCorpusProblems(scratch, [...base, "tests/cases/later.ts"], list)
       put("tests/cases/kept.ts", "const kept = (): number => {\n  return 1\n};\n")
       const stale = arrowCorpusProblems(scratch, base, list)
       // nish-function: the arrow-corpus proof's fixtures
@@ -6909,6 +6908,11 @@ export const arrowCorpusSections = () => {
           added[0].includes("node scripts/arrowify.mjs tests/cases/probe.ts") &&
           removed.length === 0,
         JSON.stringify({ clean, added, removed }, null, 2)
+      )
+      check(
+        "WP22 arrow-corpus: an unlisted `async function` definition fails the same way",
+        addedAsync.length === 1 && addedAsync[0].includes("node scripts/arrowify.mjs tests/cases/later.ts"),
+        JSON.stringify(addedAsync, null, 2)
       )
       check(
         "WP22 arrow-corpus: a stale listing, a reasonless listing, an unparsable file and a misread body each fail",
@@ -6967,6 +6971,7 @@ export const arrowCorpusSections = () => {
       const clean = run(original)
       const added = run(`${original}${sep}${probe}`)
       const removed = run(original)
+      const addedAsync = run(`${original}${sep}${probe.replace("export function", "export async function")}`)
       const marked = run(`${original}${sep}// nish-function: the probe's reason\n${probe}`)
       const noReason = run(`${original}${sep}// nish-function:\n${probe}`)
       const stale = run(
@@ -6984,6 +6989,11 @@ export const arrowCorpusSections = () => {
           removed.status === 0 &&
           marked.status === 0,
         JSON.stringify({ init: init.stderr, clean, added, removed, marked }, null, 2)
+      )
+      check(
+        "WP22 arrow-corpus: an inline `async function` program fails the same way",
+        addedAsync.status === 1 && addedAsync.stderr.includes(`tests/ffi-string.js:${probeLine}: `),
+        JSON.stringify(addedAsync, null, 2)
       )
       check(
         "WP22 arrow-corpus: a reasonless marker, a stale marker and an unparsable harness each fail the inline check",

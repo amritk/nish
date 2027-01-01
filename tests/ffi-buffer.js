@@ -205,16 +205,11 @@ export const runFfiBufferChecks = ({ only, has, check, skip, shown, nish, root, 
     )
     // A host module is the page's, not C's, so `CountedBy` on its function is
     // refused before the checker reads it (NL2661), never silently ignored.
-    // Written here, not under tests/link: a host module keeps its
-    // `export function` spelling, which the arrow-corpus check refuses.
-    // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
     const countedHost = write(
       "counted-host.ts",
       [
         'import type { i32, u8, u32 } from "nish"',
-        'export function fill(dst: CountedBy<u8[], "n">, n: u32): i32 {',
-        "  return 0",
-        "}",
+        'export const fill = (dst: CountedBy<u8[], "n">, n: u32): i32 => 0',
         "",
       ].join("\n")
     )

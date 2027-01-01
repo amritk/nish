@@ -72,7 +72,7 @@ import {
   TypeTable,
 } from "./types"
 
-/** Symbol the entry module's `export function main` is emitted under. */
+/** Symbol the entry module's `export const main` is emitted under. */
 const ENTRY_MAIN_SYMBOL: string = "nish_main"
 
 export const isExported = (node: Node): boolean => (node.flags & FLAG_EXPORTED) !== 0
@@ -1146,7 +1146,7 @@ const refuseForeignRange = (ctx: CheckContext, at: Node, name: string, what: str
 }
 
 /**
- * The entry module's `export function main`, renamed to `@nish_main` so the
+ * The entry module's `export const main`, renamed to `@nish_main` so the
  * emitter's C-ABI wrapper can own `@main`. The wrapper hands an `i32` to the
  * OS, so `main` returns `void` or an `i32`-lowered number.
  */

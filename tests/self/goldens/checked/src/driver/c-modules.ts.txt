@@ -5445,6 +5445,7 @@ import fileFingerprint from "./run-cache" -> function @fileFingerprint
 import makeRulePaths from "./run-cache" -> function @makeRulePaths
 import sha256Hex from "./run-cache" -> function @sha256Hex
 import SourceFile from "../diagnostics/diagnostics" -> struct SourceFile
+import pushAll from "../interop/abi" -> function @pushAll
 import basename from "../support/paths" -> function @basename
 import dirname from "../support/paths" -> function @dirname
 import joinPath from "../support/paths" -> function @joinPath
@@ -5509,6 +5510,10 @@ struct HeaderScan (class) size=24 align=8
   field files: string[] index=1 offset=8
   field problem: string index=2 offset=16
   constructor -> @HeaderScan.constructor
+struct ProofForm (class) size=16 align=8
+  field flags: string index=0 offset=0
+  field words: string[] index=1 offset=8
+  constructor -> @ProofForm.constructor
 struct ClaimCheck (class) size=16 align=8
   field proof: string index=0 offset=0
   field why: string index=1 offset=8
@@ -5727,15 +5732,16 @@ function HeaderScan.constructor(this: HeaderScan): void -> @HeaderScan.construct
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function readCommand(args: CImportArgs, triple: string, words: string): string[] -> @readCommand
+function readCommand(args: CImportArgs, triple: string, words: string[]): string[] -> @readCommand
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: importCompiler nish_array_grow nish_str_concat splitByte
+  sharedWrite: via importCompiler
+  calls: importCompiler nish_array_grow nish_str_concat pushAll
   pointer args: size=88 writesThrough=false captured=false
+  pointer words: size=0 writesThrough=false captured=false passedTo=pushAll#1
   stackSites=0 stackLocals=0
-  local -3:9 argv: string[] (const)
-  callee -3:16 splitByte -> @splitByte
-  callee +0:15 importCompiler -> @importCompiler
+  local +0:9 argv: string[] (const)
+  callee +0:27 importCompiler -> @importCompiler
+  callee +1:3 pushAll -> @pushAll
   local +2:14 dir: string (const)
   local +6:14 define: string (const)
 function scanHeader(args: CImportArgs, site: CImportSite, entry: CImportEntry, triple: string, scratch: string): HeaderScan -> @scanHeader
@@ -5746,7 +5752,7 @@ function scanHeader(args: CImportArgs, site: CImportSite, entry: CImportEntry, t
   pointer args: size=88 writesThrough=false captured=false passedTo=readCommand#0
   pointer site: size=104 writesThrough=false captured=false passedTo=packageFile#0
   pointer entry: size=64 writesThrough=false captured=false
-  stackSites=2 stackLocals=1
+  stackSites=3 stackLocals=1
   local -13:9 out: HeaderScan (const)
   callee -13:15 new HeaderScan -> @HeaderScan.constructor
   local -12:9 own: string | null (const)
@@ -5809,7 +5815,7 @@ function moduleKey(args: CImportArgs, entry: CImportEntry, triple: string, scan:
   pointer args: size=88 writesThrough=false captured=false passedTo=readCommand#0
   pointer entry: size=64 writesThrough=false captured=false
   pointer scan: size=24 writesThrough=false captured=false
-  stackSites=2 stackLocals=2
+  stackSites=3 stackLocals=2
   local +0:9 key: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   callee +1:3 StringBuilder.add -> @StringBuilder.add
@@ -5895,13 +5901,26 @@ function inertDefine(define: string): boolean -> @inertDefine
   local +0:9 at: i32 (const)
   local +4:12 i: i32 (let)
   local +5:11 c: i32 (const)
-function proofForms(triple: string): string[] -> @proofForms
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from
+function ProofForm.constructor(this: ProofForm, flags: string): void -> @ProofForm.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: flags
+  calls: splitByte
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +0:7 every: string (let)
-  local +1:7 arch: string (let)
-  local +8:9 release: string (const)
+  callee +0:18 splitByte -> @splitByte
+function proofForms(triple: string): ProofForm[] -> @proofForms
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: ProofForm.constructor nish_alloc_struct nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from
+  stackSites=0 stackLocals=0
+  callee +0:7 new ProofForm -> @ProofForm.constructor
+  callee +1:7 new ProofForm -> @ProofForm.constructor
+  callee +2:7 new ProofForm -> @ProofForm.constructor
+  local +5:7 every: string (let)
+  local +6:7 arch: string (let)
+  local +13:9 release: string (const)
+  callee +15:5 new ProofForm -> @ProofForm.constructor
+  callee +16:5 new ProofForm -> @ProofForm.constructor
+  callee +17:5 new ProofForm -> @ProofForm.constructor
 function sourceFlags(site: CImportSite): CImportArgs -> @sourceFlags
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via addLinkFlags
@@ -5911,13 +5930,14 @@ function sourceFlags(site: CImportSite): CImportArgs -> @sourceFlags
   local +0:9 flags: CImportArgs (const)
   callee +0:17 new CImportArgs -> @CImportArgs.constructor
   callee +2:3 addLinkFlags -> @addLinkFlags
-function definedAs(site: CImportSite, flags: string, triple: string, scratch: string): DefinedForm -> @definedAs
+function definedAs(site: CImportSite, form: ProofForm, triple: string, scratch: string): DefinedForm -> @definedAs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
-  escaping: flags scratch triple
-  calls: DefinedForm.constructor StringSet.add clangText firstError nish_alloc_struct nish_array_grow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new ownSources readCommand runClang sourceFlags splitByte
+  escaping: scratch triple
+  calls: DefinedForm.constructor StringSet.add clangText firstError nish_alloc_struct nish_array_grow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new ownSources pushAll readCommand runClang sourceFlags splitByte
   pointer site: size=104 writesThrough=false captured=false passedTo=sourceFlags#0 ownSources#0
-  stackSites=0 stackLocals=0
+  pointer form: size=16 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
   local -6:14 known: DefinedForm (const)
   local -1:9 out: DefinedForm (const)
   callee -1:15 new DefinedForm -> @DefinedForm.constructor
@@ -5927,49 +5947,51 @@ function definedAs(site: CImportSite, flags: string, triple: string, scratch: st
   callee +2:24 ownSources -> @ownSources
   local +3:11 argv: string[] (const)
   callee +3:18 readCommand -> @readCommand
-  local +6:11 run: ClangRun (const)
-  callee +6:17 runClang -> @runClang
-  callee +8:75 firstError -> @firstError
-  callee +8:86 clangText -> @clangText
-  local +11:16 line: string (const)
-  callee +11:24 splitByte -> @splitByte
-  callee +11:34 clangText -> @clangText
-  local +12:13 at: i32 (const)
-  local +13:13 end: i32 (const)
-  local +15:13 kept: boolean (const)
-  callee +20:9 StringSet.add -> @StringSet.add
+  callee +4:5 pushAll -> @pushAll
+  local +5:11 run: ClangRun (const)
+  callee +5:17 runClang -> @runClang
+  callee +7:75 firstError -> @firstError
+  callee +7:86 clangText -> @clangText
+  local +10:16 line: string (const)
+  callee +10:24 splitByte -> @splitByte
+  callee +10:34 clangText -> @clangText
+  local +11:13 at: i32 (const)
+  local +12:13 end: i32 (const)
+  local +14:13 kept: boolean (const)
+  callee +19:9 StringSet.add -> @StringSet.add
 function proofOf(site: CImportSite, triple: string, scratch: string): string -> @proofOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:3
   escaping: scratch triple
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor addFileLines clangText makeRulePaths nish_array_grow nish_str_concat nish_str_from_i32 ownSources proofForms readCommand runClang sha256Hex sourceFlags
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor addFileLines clangText makeRulePaths nish_array_grow nish_str_concat nish_str_from_i32 ownSources proofForms pushAll readCommand runClang sha256Hex sourceFlags
   pointer site: size=104 writesThrough=true captured=false passedTo=sourceFlags#0 ownSources#0
-  stackSites=3 stackLocals=3
-  local -7:9 key: StringBuilder (const)
-  callee -7:15 new StringBuilder -> @StringBuilder.constructor
-  local -6:9 own: CImportArgs (const)
-  callee -6:15 sourceFlags -> @sourceFlags
-  local -5:9 seen: StringSet (const)
-  callee -5:16 new StringSet -> @StringSet.constructor
-  local -4:9 files: string[] (const)
-  local -3:14 form: string (const)
-  callee -3:22 proofForms -> @proofForms
-  local -2:16 source: string (const)
-  callee -2:26 ownSources -> @ownSources
-  local -1:13 argv: string[] (const)
-  callee -1:20 readCommand -> @readCommand
-  local +2:13 run: ClangRun (const)
-  callee +2:19 runClang -> @runClang
-  local +3:13 paths: string[] | null (const)
-  callee +3:57 makeRulePaths -> @makeRulePaths
-  callee +3:71 clangText -> @clangText
-  callee +7:7 StringBuilder.add -> @StringBuilder.add
-  local +8:18 path: string (const)
-  callee +9:9 StringBuilder.add -> @StringBuilder.add
-  callee +10:13 StringSet.add -> @StringSet.add
-  callee +16:3 addFileLines -> @addFileLines
-  callee +17:16 sha256Hex -> @sha256Hex
-  callee +17:26 StringBuilder.toText -> @StringBuilder.toText
+  stackSites=4 stackLocals=3
+  local -23:9 key: StringBuilder (const)
+  callee -23:15 new StringBuilder -> @StringBuilder.constructor
+  local -22:9 own: CImportArgs (const)
+  callee -22:15 sourceFlags -> @sourceFlags
+  local -21:9 seen: StringSet (const)
+  callee -21:16 new StringSet -> @StringSet.constructor
+  local -20:9 files: string[] (const)
+  local -19:14 form: ProofForm (const)
+  callee -19:22 proofForms -> @proofForms
+  local -18:16 source: string (const)
+  callee -18:26 ownSources -> @ownSources
+  local -17:13 argv: string[] (const)
+  callee -17:20 readCommand -> @readCommand
+  callee -16:7 pushAll -> @pushAll
+  local -15:13 run: ClangRun (const)
+  callee -15:19 runClang -> @runClang
+  local -14:13 paths: string[] | null (const)
+  callee -14:57 makeRulePaths -> @makeRulePaths
+  callee -14:71 clangText -> @clangText
+  callee -10:7 StringBuilder.add -> @StringBuilder.add
+  local -9:18 path: string (const)
+  callee -8:9 StringBuilder.add -> @StringBuilder.add
+  callee -7:13 StringSet.add -> @StringSet.add
+  callee -1:3 addFileLines -> @addFileLines
+  callee +0:16 sha256Hex -> @sha256Hex
+  callee +0:26 StringBuilder.toText -> @StringBuilder.toText
 function ClaimCheck.constructor(this: ClaimCheck, proof: string, why: string): void -> @ClaimCheck.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: proof why
@@ -6006,7 +6028,7 @@ function checkClaims(claims: MemoryClaim[], use: CImportUse, read: string[], ans
   local +11:9 proof: string (const)
   callee +11:17 proofOf -> @proofOf
   local +13:7 plain: boolean (let)
-  local +14:14 form: string (const)
+  local +14:14 form: ProofForm (const)
   callee +14:22 proofForms -> @proofForms
   local +15:11 defined: DefinedForm (const)
   callee +15:21 definedAs -> @definedAs
