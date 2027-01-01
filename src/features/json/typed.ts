@@ -3051,8 +3051,8 @@ const jsonRouteNames = (
     }
   }
   if (role === JSON_DECODE_TABLE) {
-    // What a table keeps of text is where it is, and a rest field's own room.
-    for (const name of ["stringSpan", "textSpan", "rawSpan", "numberSpan", "mapRoom"]) {
+    // The two span readers that convert, of a coerce decoder, and a rest field's own room.
+    for (const name of ["stringSpan", "numberSpan", "mapRoom"]) {
       names.add(name)
     }
   }
@@ -3272,6 +3272,10 @@ const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionS
     "entry",
     "closeMap",
     "text",
+    "stringSpan",
+    "textSpan",
+    "rawSpan",
+    "numberSpan",
     "numberAt",
     "count",
     "listI32",

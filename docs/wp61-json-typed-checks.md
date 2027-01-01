@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:5140`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:5129`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:538`);
@@ -84,8 +84,8 @@ fails at `this.tok.tokStart`. That stays the default.
 
 **The library**, `std/json-typed.ts`:
 
-- `jsonDecode(d, out)` (`:3054`), `jsonDecodeUnion(d, prev)` (`:3075`) and
-  `jsonEncode(w, v)` (`:3090`) are generic functions. The compiler lowers each
+- `jsonDecode(d, out)` (`:2971`), `jsonDecodeUnion(d, prev)` (`:2992`) and
+  `jsonEncode(w, v)` (`:3007`) are generic functions. The compiler lowers each
   in place, per module, into one internal function (a "part") per class,
   array, map and union it meets. Under Node, where the types are erased, the
   three end the program with an error.
@@ -98,8 +98,8 @@ fails at `this.tok.tokStart`. That stays the default.
   unknown key's value with the tokenizer's `skipValue` when `ignoreUnknown` is
   set (`:2002`).
 - The value reads are methods: `i32()` (`:2279`), `u32()`, `i64()` (`:2307`),
-  `u64()`, `number(n)` (`:2367`), `f64()` (`:2576`), `boolean()` (`:2598`),
-  `string(cur)` (`:2622`), and the array and `| null` variants after them. The
+  `u64()`, `number(n)` (`:2367`), `f64()` (`:2493`), `boolean()` (`:2515`),
+  `string(cur)` (`:2539`), and the array and `| null` variants after them. The
   four integer reads share `integer(lo, hi, bounded)` (`:2260`). It already
   compares a value with a range and fails with `JSON_DECODE_RANGE` at
   `tok.tokStart`.
@@ -243,7 +243,7 @@ Why the class literal:
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
 | `pattern` | `string` | `test` of the `Regex` the decoder compiled at its first check of that pattern (#3558) |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
-| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/features/json/emit.ts:1040`); on value for integers |
+| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/features/json/emit.ts:1048`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
 | `uniqueItems` | arrays of integers, strings, booleans | a sorted copy of the decoded array, compared neighbour to neighbour |
 | `minProperties`, `maxProperties` | `Map<string, V>` | the map's size |
@@ -266,7 +266,7 @@ check, written after the decode as today.
 
 ### 4.2 Where the check goes, and the strict error
 
-For a field with constraints, `emitJsonDecodeValue` (`src/features/json/emit.ts:1607`)
+For a field with constraints, `emitJsonDecodeValue` (`src/features/json/emit.ts:1609`)
 writes the read as today and then the checks, in the order the class's
 `constraints` literal gives them (`emitJsonDecodeField`, `src/features/json/emit.ts`). Each
 check branches to one block. In strict mode that block calls a new
@@ -373,7 +373,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:5161`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:5150`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -405,7 +405,7 @@ object it concerns:
 
 - a conversion inside the read;
 - a field's default in the existing after-the-loop block, where a missing
-  `optional` field takes its initializer today (`src/features/json/emit.ts:1206`);
+  `optional` field takes its initializer today (`src/features/json/emit.ts:1214`);
 - a constraint's default straight after the check.
 
 Nothing reads the document twice or walks the decoded object.
@@ -630,13 +630,13 @@ bounded by one sticky field:
 - `take` returns at once once `failed` is not `OK` (`:1781`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
-  (`src/features/json/emit.ts:464`), for example in `emitJsonEnumCheck` (`:1244`).
+  (`src/features/json/emit.ts:472`), for example in `emitJsonEnumCheck` (`:1252`).
 
 Coercion mode keeps that machinery exactly and changes only what reaches it:
 
 - **A stop goes through `fail`, as today.** A tokenizer error, a
   `JsonLimits` limit, the depth limit and `maxMapKeys` set `failed`. From
-  then on `take`, `skipValue` (`:1571`) and every generated `failed` branch
+  then on `take`, `skipValue` (`:1579`) and every generated `failed` branch
   read nothing, as after a strict failure.
 - **A value-level problem does not.** A coerce class's parts call a new
   method, `repair(code, at)`, for `TYPE`, `RANGE`, `CONSTRAINT`,
@@ -1165,7 +1165,7 @@ where each landed.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:5293`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:5282`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options

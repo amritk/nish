@@ -416,7 +416,7 @@ exactly once, unconditionally and at the constructor's top level, one of:
 
 A missing key then resets the field in place to that value, in the
 after-the-loop block where a missing `optional` field takes its initializer
-today (`src/features/json/emit.ts:1206`):
+today (`src/features/json/emit.ts:1214`):
 
 - an array's length is set to 0 and its buffer kept;
 - a map is cleared;
@@ -491,7 +491,7 @@ decoder today:
 
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
-branch calls `unknownField` today (`src/features/json/emit.ts:1171`,
+branch calls `unknownField` today (`src/features/json/emit.ts:1179`,
 `std/json-typed.ts:1471`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;

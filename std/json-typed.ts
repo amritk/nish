@@ -647,7 +647,7 @@ export const JSON_REPAIR_LOG_CAP: i32 = 65536
 
 /** What a program running under Node is told, where the compiler would have written the code. */
 const JSON_TYPED_ERASED: string =
-  "nish/json-typed: jsonDecode, jsonDecodeUnion, jsonDecodeTable and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
+  "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
 
 /**
  * `n` zeroed bytes, `n` at least `0`. A length that fits a `u16`, a number's
@@ -2485,89 +2485,6 @@ export class JsonDecoder {
     const fresh: string[] = []
     return this.stringArray(fresh)
   }
-
-  // Readers of the table decoder: where a value's text lies, not a copy of it.
-
-  /**
-   * The next value's string as a place in the input, into `w.spanAt` and
-   * `w.spanWord`: what `string` reads, with nothing copied.
-   *
-   * @param w The table's writer, which takes the span.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeTable`, src/features/json/table.ts.
-   */
-  stringSpan(w: JsonTableWriter): void {
-    const k: i32 = this.take()
-    if (k === JSON_TOK_STRING) {
-      this.textSpan(w)
-    } else if (k >= 0) {
-      this.wrongType()
-    }
-  }
-
-  /**
-   * The current key or string as a place in the input: the bytes between its
-   * quotes, marked when they hold an escape.
-   *
-   * @param w The table's writer, which takes the span.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeTable`, src/features/json/table.ts.
-   */
-  textSpan(w: JsonTableWriter): void {
-    const tok: JsonTokenizer = this.tok
-    const start: i32 = tok.tokStart
-    const end: i32 = tok.tokEnd
-    if (start >= 0 && end > 0 && start < end) {
-      const from: i32 = start + 1
-      const to: i32 = end - 1
-      // Every escape decodes to fewer bytes than it is written with, so a
-      // string whose decoded length is its raw length has none.
-      w.span(from, to, toI64(tok.stringLength()) !== toI64(to) - toI64(from))
-    }
-  }
-
-  /**
-   * The next value's text, whatever it is, as a place in the input: what
-   * `raw` reads, with nothing copied.
-   *
-   * @param w The table's writer, which takes the span.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeTable`, src/features/json/table.ts.
-   */
-  rawSpan(w: JsonTableWriter): void {
-    if (this.take() < 0) {
-      return
-    }
-    const tok: JsonTokenizer = this.tok
-    const start: i32 = tok.tokStart
-    const last: i32 = tok.skipValue()
-    if (last < 0) {
-      this.fail(last, tok.errorAt)
-      return
-    }
-    w.span(start, tok.tokEnd, false)
-  }
-
-  /**
-   * The next value's number text as a place in the input: what `number`
-   * reads, with nothing copied.
-   *
-   * @param w The table's writer, which takes the span.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeTable`, src/features/json/table.ts.
-   */
-  numberSpan(w: JsonTableWriter): void {
-    const k: i32 = this.take()
-    if (k === JSON_TOK_NUMBER) {
-      w.span(this.tok.tokStart, this.tok.tokEnd, false)
-    } else if (k >= 0) {
-      this.wrongType()
-    }
-  }
 }
 
 /**
@@ -3757,7 +3674,7 @@ export class JsonCoerceDecoder {
     const d: JsonDecoder = this.d
     const k: i32 = d.take()
     if (k === JSON_TOK_STRING) {
-      d.textSpan(w)
+      w.textSpan(d)
     } else if (k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE) {
       this.repair(JSON_DECODE_TYPE, d.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
       w.span(d.tok.tokStart, d.tok.tokEnd, false)
@@ -4546,6 +4463,78 @@ export class JsonTableWriter {
     this.spanAt = from
     this.spanWord =
       toI32(n) | (escaped ? JSON_TABLE_ESCAPED : 0) | (this.high < to ? JSON_TABLE_NON_ASCII : 0)
+  }
+
+  // What a `JsonDecoder` reads next, as a place in its input. Methods of the
+  // writer, so a program that decodes only into objects declares none of them.
+
+  /**
+   * The next value's string, into `spanAt` and `spanWord`: what
+   * `JsonDecoder.string` reads, with nothing copied.
+   *
+   * @param d The decoder to read from.
+   */
+  stringSpan(d: JsonDecoder): void {
+    const k: i32 = d.take()
+    if (k === JSON_TOK_STRING) {
+      this.textSpan(d)
+    } else if (k >= 0) {
+      d.wrongType()
+    }
+  }
+
+  /**
+   * The current key or string: the bytes between its quotes, marked when they
+   * hold an escape.
+   *
+   * @param d The decoder whose token it is.
+   */
+  textSpan(d: JsonDecoder): void {
+    const tok: JsonTokenizer = d.tok
+    const start: i32 = tok.tokStart
+    const end: i32 = tok.tokEnd
+    if (start >= 0 && end > 0 && start < end) {
+      const from: i32 = start + 1
+      const to: i32 = end - 1
+      // Every escape decodes to fewer bytes than it is written with, so a
+      // string whose decoded length is its raw length has none.
+      this.span(from, to, toI64(tok.stringLength()) !== toI64(to) - toI64(from))
+    }
+  }
+
+  /**
+   * The next value's text, whatever it is: what `JsonDecoder.raw` reads, with
+   * nothing copied.
+   *
+   * @param d The decoder to read from.
+   */
+  rawSpan(d: JsonDecoder): void {
+    if (d.take() < 0) {
+      return
+    }
+    const tok: JsonTokenizer = d.tok
+    const start: i32 = tok.tokStart
+    const last: i32 = tok.skipValue()
+    if (last < 0) {
+      d.fail(last, tok.errorAt)
+      return
+    }
+    this.span(start, tok.tokEnd, false)
+  }
+
+  /**
+   * The next value's number text: what `JsonDecoder.number` reads, with
+   * nothing copied.
+   *
+   * @param d The decoder to read from.
+   */
+  numberSpan(d: JsonDecoder): void {
+    const k: i32 = d.take()
+    if (k === JSON_TOK_NUMBER) {
+      this.span(d.tok.tokStart, d.tok.tokEnd, false)
+    } else if (k >= 0) {
+      d.wrongType()
+    }
   }
 
   /**

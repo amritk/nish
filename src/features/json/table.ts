@@ -42,6 +42,7 @@ import {
   jsonPartName,
   jsonPartValue,
   jsonQueuePart,
+  jsonStrictDecoder,
   jsonUnionSubject,
   jsonValueClass,
   jsonValueMap,
@@ -343,6 +344,11 @@ const hashReached = (
   }
 }
 
+/** A type's name, whose text is released here: `hashClass` keeps memory in its loop, so nothing there could be. */
+const hashType = (emitter: Emitter, h: JsonTableHash, type: i32): void => {
+  h.text(emitter.table.typeName(type))
+}
+
 /** The walk `docs/json-views.md` describes, which also numbers the default texts. */
 const hashClass = (
   emitter: Emitter,
@@ -373,7 +379,7 @@ const hashClass = (
       h.word(0)
     }
     h.word(slot.f.nullable ? 1 : 0)
-    h.text(emitter.table.typeName(field.type))
+    hashType(emitter, h, field.type)
     h.word(slot.at)
     h.word(slot.mask)
     const text = jsonTableText(slot.f)
@@ -491,9 +497,16 @@ const writerField = (emitter: Emitter, part: JsonPart, name: string): string => 
   return loadField(emitter, writer, "%w", field)
 }
 
-/** Read a text through `method`, which leaves its two words in the writer. */
+/**
+ * Read a text through `method`, which leaves its two words in the writer: the
+ * writer's own, or the coerce decoder's where it has one that converts.
+ */
 const spanWords = (emitter: Emitter, part: JsonPart, method: string): JsonWords => {
-  decoderCall(emitter, part, method, [`${jsonObjectType(writerOf(emitter, part))} %w`])
+  if (part.receiver.method(method) !== null) {
+    decoderCall(emitter, part, method, [`${jsonObjectType(writerOf(emitter, part))} %w`])
+  } else {
+    jsonTableCall(emitter, part, method, [jsonStrictDecoder(emitter, part)])
+  }
   const at = writerField(emitter, part, "spanAt")
   return new JsonWords(at, writerField(emitter, part, "spanWord"), "")
 }

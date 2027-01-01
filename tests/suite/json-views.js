@@ -145,16 +145,26 @@ export const jsonViewsSections = () => {
     )
     const lists = /^const listMethod = [\s\S]*?^}/m.exec(emitted)?.[0].match(/(?<=")list\w+/g) ?? []
     const ends = [...emitted.matchAll(/jsonCallMethod\(\s*emitter,\s*writer,\s*[^,]*\? "(\w+)" : "(\w+)"/g)]
+    const spans = [...emitted.matchAll(/spanWords\(emitter, part, ([^)]+)\)/g)].flatMap(
+      (call) => call[1].match(/\w+Span/g) ?? []
+    )
     const called = [
       ...names.map((name) => name.replaceAll('"', "")),
       ...lists,
       ...ends.flatMap((end) => end.slice(1)),
+      ...spans,
     ]
-    const unlisted = called.filter((name) => name !== "listMethod(f)" && !listed.has(name))
+    const unlisted = called.filter(
+      (name) => name !== "listMethod(f)" && name !== "method" && !listed.has(name)
+    )
     check(
       "json-views: jsonAddTableMethods lists every writer method the emitter calls",
-      names.length > 20 && lists.length === 7 && ends.length === 2 && unlisted.length === 0,
-      `${names.length} calls, ${lists.length} list methods and ${ends.length} ends read; not listed: ${unlisted.join(", ")}`
+      names.length > 20 &&
+        lists.length === 7 &&
+        ends.length === 2 &&
+        spans.length === 6 &&
+        unlisted.length === 0,
+      `${names.length} calls, ${lists.length} list methods, ${ends.length} ends and ${spans.length} spans read; not listed: ${unlisted.join(", ")}`
     )
 
     // --- JSON views S3: what the checks over the table decoder would miss ---

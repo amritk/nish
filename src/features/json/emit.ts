@@ -358,6 +358,14 @@ export const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonIn
   return field === null ? null : new JsonInner(field, structInfoOf(emitter, field.type))
 }
 
+/** `part`'s decoder as an operand: of a `JsonCoerceDecoder`, the `JsonDecoder` it reads through. */
+export const jsonStrictDecoder = (emitter: Emitter, part: JsonPart): string => {
+  const inner = jsonInnerDecoder(emitter, part.receiver)
+  return inner === null
+    ? `${jsonObjectType(part.receiver)} %r`
+    : `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
+}
+
 /**
  * A call of the method `name` of `receiver` on `self` with `args` already
  * typed (`<type> <value>`), answering its value, or `"void"`. A method that
@@ -1578,13 +1586,7 @@ const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args
     jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
     return "void"
   }
-  // A check takes the `JsonDecoder` a coerced decode reads through.
-  const inner = jsonInnerDecoder(emitter, part.receiver)
-  const operand =
-    inner === null
-      ? `${jsonObjectType(part.receiver)} %r`
-      : `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
-  const operands: string[] = [operand]
+  const operands: string[] = [jsonStrictDecoder(emitter, part)]
   for (const arg of args) {
     operands.push(arg)
   }
