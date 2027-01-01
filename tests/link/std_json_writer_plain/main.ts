@@ -16,6 +16,10 @@
 //
 //   node tests/link/std_json_writer_plain/generate.mjs
 //
+// The writes that copy in overlapping words, a quoted key of 0 to 80 bytes and
+// `true`, `false` and `null`, also go into every buffer from empty to nine bytes
+// over, each byte of it compared: nothing may be written outside the text.
+//
 // `tests/run.js` also runs this file under Node, where a `u32` is a number.
 import { JSON_WRITE_FULL, JSON_WRITE_OK, JsonWriter } from "nish/json"
 
@@ -150,6 +154,53 @@ const checkInteger = (t: Tally, v: i32): void => {
   }
 }
 
+/** What no write leaves behind, so a byte that changed shows. */
+const UNTOUCHED: i32 = 165
+
+/**
+ * `want` written by `which` (`true`, `false`, `null`, or `want` as a quoted
+ * key) into every buffer of up to nine bytes more than it needs: whole, or
+ * refused with the cursor after the last piece that fits, and no byte outside
+ * the text changed.
+ */
+const checkRoom = (t: Tally, which: i32, want: string): void => {
+  const first: i32 = which === 3 ? START + 1 : START
+  const size: i32 = first + toI32(want.length)
+  for (let cap: i32 = first; cap <= size + 9; cap += 1) {
+    const buf = new Array<u8>(cap)
+    for (let i: i32 = 0; i < toI32(buf.length); i += 1) {
+      buf[i] = toU8(UNTOUCHED)
+    }
+    const w = new JsonWriter(buf, START)
+    if (which === 3) {
+      w.beginObject()
+      w.keyQuoted(want)
+    } else if (which === 2) {
+      w.nullValue()
+    } else {
+      w.boolean(which === 0)
+    }
+    const fits: boolean = cap >= size
+    // The colon is a piece of its own, so a key that has room for all but that stays.
+    const refused: i32 = which === 3 && cap === size - 1 ? cap : first
+    let right: boolean = w.end === (fits ? size : refused) && w.failed === (fits ? JSON_WRITE_OK : JSON_WRITE_FULL)
+    for (let i: i32 = 0; i < toI32(buf.length); i += 1) {
+      const k: i32 = i - first
+      const b: i32 = toI32(buf[i])
+      if (which === 3 && i === START) {
+        right = right && b === 123
+      } else if (k >= 0 && k < toI32(want.length) && (fits || which === 3)) {
+        // A refused key may leave some of its own bytes past the cursor.
+        right = right && (b === toI32(want.charCodeAt(k)) || (!fits && b === UNTOUCHED))
+      } else {
+        right = right && b === UNTOUCHED
+      }
+    }
+    t.cases += 1
+    t.wrong += right ? 0 : 1
+  }
+}
+
 export const main = (): i32 => {
   const codes: i32[] = kinds()
   let wrong: i32 = 0
@@ -175,6 +226,14 @@ export const main = (): i32 => {
     checkInteger(t, v)
   }
   console.log(`integers: ${t.cases} writes, hash ${t.hash}`)
-  console.log(`${wrong + t.wrong} wrong`)
+  const room = new Tally()
+  checkRoom(room, 0, "true")
+  checkRoom(room, 1, "false")
+  checkRoom(room, 2, "null")
+  for (let n: i32 = 0; n <= 80; n += 1) {
+    checkRoom(room, 3, text(n, -1, 0))
+  }
+  console.log(`room: ${room.cases} writes`)
+  console.log(`${wrong + t.wrong + room.wrong} wrong`)
   return 0
 }

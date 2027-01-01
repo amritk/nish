@@ -1303,7 +1303,7 @@ export class JsonWriter {
       buf[j] = toU8(JSON_COMMA)
       j += 1
     }
-    this.end = copyText(buf, j, quoted)
+    this.end = copyShort(buf, j, quoted)
     this.afterKey = true
   }
 
@@ -1882,6 +1882,50 @@ const copyText = (buf: u8[], at: i32, text: string): i32 => {
     k += 1
   }
   return j
+}
+
+/**
+ * `copyText` for a text of a few words, the whole of which fits: eight bytes
+ * at a time and the last eight, which overlap the word before them, so there
+ * is no tail of single bytes to loop over. One of four to seven bytes is the
+ * same with words of four. It writes the text's own bytes and nothing past them.
+ */
+const copyShort = (buf: u8[], at: i32, text: string): i32 => {
+  const n: i32 = toI32(text.length)
+  const cap: i32 = toI32(buf.length)
+  const fit: i32 = cap - n
+  if (n < 4 || at < 0 || at > fit) {
+    return copyText(buf, at, text)
+  }
+  // `at + n`, counted back from the end of `buf` because the compiler can prove
+  // that one; `rest` is not negative, by the test above.
+  const rest: i32 = fit - at
+  if (rest < 0) {
+    return at
+  }
+  const stop: i32 = cap - rest
+  if (n === 4) {
+    // A one-letter key, which the two words below would write twice.
+    return trySetU32LE(buf, at, wordAt(text, 0)) ? stop : at
+  }
+  if (n < 8) {
+    if (
+      stop < 4 ||
+      !trySetU32LE(buf, at, wordAt(text, 0)) ||
+      !trySetU32LE(buf, stop - 4, wordAt(text, n - 4))
+    ) {
+      return at
+    }
+    return stop
+  }
+  let j: i32 = at
+  for (let k: i32 = 0; k < n - 8 && j < cap - 8; k += 8) {
+    if (!trySetU64LE(buf, j, longAt(text, k))) {
+      return at
+    }
+    j += 8
+  }
+  return stop >= 8 && trySetU64LE(buf, stop - 8, longAt(text, n - 8)) ? stop : at
 }
 
 /**

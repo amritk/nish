@@ -3432,7 +3432,8 @@ export const main = (): number => {
       ["copyText", ["wordAt", "trySetU32LE"]],
       ["putPlain", ["longAt", "longEscapes", "trySetU64LE", "wordAt", "wordEscapes", "trySetU32LE"]],
       ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
-      ["JsonWriter.keyQuoted", ["copyText"]],
+      ["JsonWriter.keyQuoted", ["copyShort"]],
+      ["copyShort", ["copyText", "wordAt", "trySetU32LE", "longAt", "trySetU64LE"]],
       ["jsonWriterPutText", ["copyText"]],
     ]) {
       const start = jsonIr

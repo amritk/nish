@@ -42,5 +42,8 @@ for (const v of ints) {
     writes += 2
   }
 }
-lines.push(`integers: ${writes} writes, hash ${hash}`, "0 wrong")
+// A text of n bytes is written into every buffer from none of it to nine bytes over.
+const lengths = [4, 5, 4, ...Array.from({ length: 81 }, (_, n) => n)]
+const room = lengths.reduce((sum, n) => sum + n + 10, 0)
+lines.push(`integers: ${writes} writes, hash ${hash}`, `room: ${room} writes`, "0 wrong")
 fs.writeFileSync(path.join(import.meta.dirname, "expected.out"), `${lines.join("\n")}\n`)
