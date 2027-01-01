@@ -11733,20 +11733,21 @@
       "files": [
         ".claude/plans/*.plan.md",
         "package.json",
+        "scripts/*.mjs",
+        "scripts/*.test.mjs",
         "scripts/codes-registry.js",
-        "scripts/gen-diagnostic-codes.mjs",
-        "scripts/gen-reference.mjs",
         "src/diagnostics/codes.ts",
-        "tests/diagnostic-coverage.js",
-        "tests/differential/emit-ts.js",
+        "tests/*.js",
+        "tests/check-links.test.mjs",
+        "tests/differential/*.js",
         "tests/speed-link.txt",
-        "tests/suite/cli.js",
-        "tests/suite/docs.js",
-        "tests/suite/release.js",
-        "tests/suite/selfhost.js"
+        "tests/suite/**"
       ],
       "lists": [
-        ".claude/plans"
+        ".claude/plans",
+        "scripts",
+        "tests",
+        "tests/differential"
       ]
     },
     "computedSkip": {

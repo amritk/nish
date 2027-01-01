@@ -2012,7 +2012,7 @@ const unreachableCodes = (text) =>
   new Map(
     text
       .split("\n")
-      .map((l) => /^(NL\d{4,5}) {2}(.*)$/.exec(l))
+      .map((l) => /^(NL\d{4,5}) {2}(.*)/.exec(l))
       .filter((m) => m !== null)
       .map((m) => [m[1], m[2].trim()])
   )
