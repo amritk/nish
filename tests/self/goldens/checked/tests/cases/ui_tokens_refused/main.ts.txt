@@ -2508,6 +2508,10 @@ const JSON_COMMA: i32 = 44
 const JSON_COLON: i32 = 58
 const JSON_BACKSLASH: i32 = 92
 const JSON_LETTER_U: i32 = 117
+const JSON_LETTER_E: i32 = 101
+const JSON_WORD_TRUE: i32 = 1702195828
+const JSON_WORD_FALS: i32 = 1936482662
+const JSON_WORD_NULL: i32 = 1819047278
 const JSON_OPEN_BRACKET: i32 = 91
 const JSON_CLOSE_BRACKET: i32 = 93
 const JSON_OPEN_BRACE: i32 = 123
@@ -2885,7 +2889,7 @@ function JsonWriter.keyQuoted(this: JsonWriter, quoted: string): void -> @nish.J
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: quoted
-  calls: nish.copyText nish.jsonWriterInObject nish.writeQuotedKeySlow
+  calls: nish.copyShort nish.jsonWriterInObject nish.writeQuotedKeySlow
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.writeQuotedKeySlow#0
   stackSites=0 stackLocals=0
   local -22:11 buf: u8[] (const)
@@ -2896,7 +2900,7 @@ function JsonWriter.keyQuoted(this: JsonWriter, quoted: string): void -> @nish.J
   callee -14:8 jsonWriterInObject -> @nish.jsonWriterInObject
   callee -6:7 writeQuotedKeySlow -> @nish.writeQuotedKeySlow
   local -2:9 j: i32 (let)
-  callee +3:16 copyText -> @nish.copyText
+  callee +3:16 copyShort -> @nish.copyShort
 function JsonWriter.string(this: JsonWriter, s: string): void -> @nish.JsonWriter.string [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
@@ -2990,11 +2994,12 @@ function JsonWriter.boolean(this: JsonWriter, v: boolean): void -> @nish.JsonWri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   calls: nish.jsonWriterPutText nish.jsonWriterValueDone nish.jsonWriterValueDue
-  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterPutText#0 nish.jsonWriterValueDone#0
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterPutText#0 nish.jsonWriterPutText#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
-  callee +0:9 jsonWriterValueDue -> @nish.jsonWriterValueDue
-  callee +0:37 jsonWriterPutText -> @nish.jsonWriterPutText
-  callee +1:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
+  callee +0:7 jsonWriterValueDue -> @nish.jsonWriterValueDue
+  callee +2:11 jsonWriterPutText -> @nish.jsonWriterPutText
+  callee +3:11 jsonWriterPutText -> @nish.jsonWriterPutText
+  callee +5:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.nullValue(this: JsonWriter): void -> @nish.JsonWriter.nullValue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
@@ -3153,17 +3158,18 @@ function fillQuotedKey(buf: u8[], at: i32, quoted: string): void -> @nish.fillQu
   local -11:12 i: i32 (let)
   local -10:11 code: i32 (const)
   local -6:13 width: i32 (const)
-function jsonWriterPutText(w: JsonWriter, text: string): boolean -> @nish.jsonWriterPutText
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: text
-  calls: nish.copyText
+function jsonWriterPutText(w: JsonWriter, text: i32, last: i32): boolean -> @nish.jsonWriterPutText
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.trySetU32LE
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:9 buf: u8[] (const)
-  local -3:9 n: i32 (const)
-  local -2:9 at: i32 (const)
-  callee +3:11 copyText -> @nish.copyText
+  local -6:9 buf: u8[] (const)
+  local -5:9 cap: i32 (const)
+  local -4:9 at: i32 (const)
+  local -3:9 word: u32 (const)
+  callee -2:34 trySetU32LE -> @nish.trySetU32LE
+  callee +8:49 trySetU32LE -> @nish.trySetU32LE
 function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3177,6 +3183,31 @@ function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
   local -6:7 k: i32 (let)
   callee -5:38 trySetU32LE -> @nish.trySetU32LE
   callee -5:58 wordAt -> @nish.wordAt
+function copyShort(buf: u8[], at: i32, text: string): i32 -> @nish.copyShort
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyText
+  escaping: at text
+  calls: nish.copyText nish.longAt nish.trySetU32LE nish.trySetU64LE nish.wordAt
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.copyText#0 nish.trySetU32LE#0 nish.trySetU32LE#0 nish.trySetU32LE#0 nish.trySetU64LE#0 nish.trySetU64LE#0
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:9 cap: i32 (const)
+  local +2:9 fit: i32 (const)
+  callee +4:12 copyText -> @nish.copyText
+  local +8:9 rest: i32 (const)
+  local +12:9 stop: i32 (const)
+  callee +15:12 trySetU32LE -> @nish.trySetU32LE
+  callee +15:33 wordAt -> @nish.wordAt
+  callee +20:8 trySetU32LE -> @nish.trySetU32LE
+  callee +20:29 wordAt -> @nish.wordAt
+  callee +21:8 trySetU32LE -> @nish.trySetU32LE
+  callee +21:35 wordAt -> @nish.wordAt
+  local +27:7 j: i32 (let)
+  local +28:12 k: i32 (let)
+  callee +29:10 trySetU64LE -> @nish.trySetU64LE
+  callee +29:30 longAt -> @nish.longAt
+  callee +34:23 trySetU64LE -> @nish.trySetU64LE
+  callee +34:50 longAt -> @nish.longAt
 function wordAt(s: string, k: i32): u32 -> @nish.wordAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
