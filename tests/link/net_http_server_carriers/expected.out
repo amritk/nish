@@ -27,6 +27,15 @@ PASS  turns that serve the connection meanwhile offer the full stream nothing
 PASS  and each reads the clock for the Date once
 PASS  MAX_STREAM_DATA: the rest of the body, and the stream ended
 PASS  200 with every byte of it
+PASS  HTTP/3, late answers: the handshake
+PASS  two requests held and one deferred
+PASS  a streamed answer's body and end read no clock
+PASS  and a whole answer outside the loop reads it once
+PASS  the three answered and ended
+PASS  each 200 hello
+PASS  send from outside the loop: the Date is the second it left in
+PASS  start from outside the loop: likewise
+PASS  send ahead of the next turn: likewise
 PASS  a server with a pool of one: the TLS handshake
 PASS  a GET of /big: 200, and the body waits for window
 PASS  the reset handed the request back: the next stream is answered, not refused
@@ -62,4 +71,4 @@ PASS  trailers after a reset: an h2c connection
 PASS  a GET of /trailers-hold: the head, and the stream left open
 PASS  once the client resets the stream, the held request reads hungUp
 PASS  and trailers answers HANDLER_DROPPED
-http server carriers: 64 passed, 0 failed, 0 skipped
+http server carriers: 73 passed, 0 failed, 0 skipped

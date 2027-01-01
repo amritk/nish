@@ -2195,8 +2195,9 @@ export class HttpServer {
     const h3: Http3Server | null = this.h3
     if (h3 !== null) {
       for (let s: i32 = 0; s < h3.size(); s++) {
-        if (h3.holds(s)) {
-          h3.connection(s).goaway()
+        const conn: Http3Connection | null = h3.holds(s) ? this.h3Conn(h3, s) : null
+        if (conn !== null) {
+          conn.goaway()
           h3.touch(s)
         }
       }
@@ -3779,7 +3780,11 @@ export class HttpServer {
       return this.h2Holds(r.slot) && httpServerAt(this.h2Gen, r.slot) === r.gen
     }
     const h3: Http3Server | null = this.h3
-    return h3 !== null && h3.holds(r.slot) && h3.connection(r.slot).generation === r.gen
+    if (h3 === null || !h3.holds(r.slot)) {
+      return false
+    }
+    const conn: Http3Connection | null = this.h3Conn(h3, r.slot)
+    return conn !== null && conn.generation === r.gen
   }
 
   /** Frees the HTTP/2 or HTTP/3 stream entry `r` holds, if it still holds it. */
@@ -4150,9 +4155,12 @@ export class HttpServer {
       return
     }
     const h3: Http3Server | null = this.h3
-    if (h3 !== null && h3.holds(r.slot) && h3.connection(r.slot).generation === r.gen) {
-      h3.connection(r.slot).reset(r.stream, H3_INTERNAL_ERROR)
-      h3.touch(r.slot)
+    if (h3 !== null && h3.holds(r.slot)) {
+      const conn: Http3Connection | null = this.h3Conn(h3, r.slot)
+      if (conn !== null && conn.generation === r.gen) {
+        conn.reset(r.stream, H3_INTERNAL_ERROR)
+        h3.touch(r.slot)
+      }
     }
   }
 
@@ -4274,7 +4282,7 @@ export class HttpServer {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
         this.h3Offers += toU64(1)
-        taken = h3.connection(r.slot).writeData(r.stream, buf, off, len, last)
+        taken = this.h3Conn(h3, r.slot)?.writeData(r.stream, buf, off, len, last) ?? -1
       }
       r.blocked = taken === H3_AGAIN || (taken >= 0 && taken < len)
       if (taken === H3_AGAIN) {
@@ -4509,7 +4517,7 @@ export class HttpServer {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
         this.h3Offers += toU64(1)
-        done = h3.connection(r.slot).writeData(r.stream, r.body, zero, zero, true)
+        done = this.h3Conn(h3, r.slot)?.writeData(r.stream, r.body, zero, zero, true) ?? -1
       }
       r.blocked = done === H3_AGAIN
       if (done === H3_AGAIN) {
@@ -5803,11 +5811,22 @@ export class HttpServer {
 
   // ---- HTTP/3 ---------------------------------------------------------------------
 
+  /**
+   * Slot `slot`'s HTTP/3 connection for a caller that sends no response head,
+   * or null when the slot was never opened. `Http3Server.connection` brings the
+   * date up to now for the head `respond` then writes, which costs a clock read
+   * outside `h3Turn`; a body, a reset or a check of the generation needs none.
+   */
+  private h3Conn(h3: Http3Server, slot: i32): Http3Connection | null {
+    const conns: Http3Connection[] = h3.conns
+    return slot >= 0 && slot < toI32(conns.length) ? conns[slot] : null
+  }
+
   /** One turn of the HTTP/3 carrier: datagrams read, timers run, each connection with news served, and the output sent. */
   private h3Turn(h3: Http3Server, now: i64, key: Secret<u8[]>): void {
     const ms: i64 = now / HTTP_SERVER_NANOS_PER_MS
     h3.clock(now / toI64(1000))
-    // Every lookup of a connection brings the date up to now: one clock read serves the turn.
+    // `connection` brings the date up to now at each lookup: one clock read serves the turn.
     h3.date.hold()
     if (this.h3Readable) {
       let round: i32 = 0
@@ -6202,11 +6221,11 @@ export class HttpServer {
 
   /** `expireAll` for HTTP/3 slot `s`. */
   private h3Expire(h3: Http3Server, s: i32, now: i64): void {
-    if (!h3.holds(s) || h3.connection(s).generation !== httpServerAt(this.h3Gen, s)) {
-      this.h3Clear(s, h3.holds(s) ? h3.connection(s).generation : httpServerAt(this.h3Gen, s))
+    const conn: Http3Connection | null = h3.holds(s) ? this.h3Conn(h3, s) : null
+    if (conn === null || conn.generation !== httpServerAt(this.h3Gen, s)) {
+      this.h3Clear(s, conn !== null ? conn.generation : httpServerAt(this.h3Gen, s))
       return
     }
-    const conn: Http3Connection = h3.connection(s)
     const streams: i64[] = this.h3Streams
     const reqs: i32[] = this.h3Reqs
     const end: i32 = this.h3End(s)
