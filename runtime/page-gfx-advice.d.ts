@@ -6,6 +6,18 @@
 
 import type { GfxUnsupportedReason } from "./page-gfx.js";
 
+/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
+
+/**
+ * The browser family a page's no-WebGPU advice is worded for. It decides only
+ * the wording: support is tested by asking the browser, never by family.
+ *
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns the family
+ */
+export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
+
 /**
  * What a page tells its viewer when a nish/gfx game cannot run: what is
  * missing, then what the viewer can do about it in the browser `userAgent`

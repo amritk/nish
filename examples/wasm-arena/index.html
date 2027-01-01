@@ -6,7 +6,7 @@
     <link rel="icon" href="data:," />
     <title>wasm-arena</title>
     <style>
-      body { margin: 0; background: #05050f; display: grid; place-items: center; height: 100vh; }
+      body { margin: 0; background: #05050f; color: #ccd; display: grid; place-items: center; height: 100vh; }
       canvas { width: 960px; height: 540px; }
     </style>
   </head>
@@ -18,10 +18,12 @@
       const options = {
         seed: Number(query.get("seed") ?? "1"),
         logCap: 1 << 18,
-        webgpu: query.get("gl") === null,
         afterFrame: globalThis.arenaAfterFrame,
       }
       globalThis.arena = main(document.getElementById("arena"), "./client.wasm", options)
+      globalThis.arena.catch((e) => {
+        document.body.textContent = e.message
+      })
     </script>
   </body>
 </html>
