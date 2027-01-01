@@ -4473,6 +4473,7 @@ import T_STRING from "../../checker/types" -> const T_STRING
 import TypeTable from "../../checker/types" -> struct TypeTable
 import Node from "../../syntax/nodes" -> struct Node
 import ParentTable from "../../syntax/parents" -> struct ParentTable
+import signatureHandle from "../handles/handles" -> function @signatureHandle
 import capturesOf from "../parallel/parallel" -> function @capturesOf
 import parallelBodyOf from "../parallel/parallel" -> function @parallelBodyOf
 import ScopeFinding from "../parallel/parallel" -> struct ScopeFinding
@@ -4510,6 +4511,29 @@ function markBuilderClass(program: CheckedProgram, info: StructInfo): void -> @m
   pointer info: size=232 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:7 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
+function reachesFileWriter(program: CheckedProgram, table: TypeTable, callee: FunctionSig): boolean -> @reachesFileWriter [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq signatureHandle
+  pointer program: size=1176 writesThrough=false captured=false passedTo=signatureHandle#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=signatureHandle#1
+  pointer callee: size=360 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 owner: StructInfo | null (const)
+  local +4:9 origin: SourceFile | null (const)
+  local +5:9 made: StructInfo | null (const)
+  callee +5:16 signatureHandle -> @signatureHandle
+function namesFileWriter(program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean -> @namesFileWriter [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: signatureHandle
+  pointer program: size=1176 writesThrough=false captured=false passedTo=signatureHandle#0 signatureHandle#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=signatureHandle#1 signatureHandle#1
+  pointer sig: size=360 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 made: StructInfo | null (const)
+  callee +0:16 signatureHandle -> @signatureHandle
+  local +4:14 type: i32 (const)
+  local +5:11 taken: StructInfo | null (const)
+  callee +5:19 signatureHandle -> @signatureHandle
 function isBuilderType(program: CheckedProgram, table: TypeTable, type: i32): boolean -> @isBuilderType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -4564,6 +4588,9 @@ function isAppendOfText(program: CheckedProgram, sig: FunctionSig): boolean -> @
   callee +0:3 isBuilderAppend -> @isBuilderAppend
   callee +0:27 builderRoleIn -> @builderRoleIn
 function builderNewMessage(): string -> @builderNewMessage [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function fileWriterNewMessage(): string -> @fileWriterNewMessage [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function hidesBuilderField(program: CheckedProgram, info: StructInfo, name: string): boolean -> @hidesBuilderField [exported]

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 990 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 991 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -6817,6 +6817,14 @@ export const main = (): i32 => {
 
 ```log
 `udpRecvFrom` fills an `i32[]`, got f64[]
+```
+
+## NL2407
+
+The message of an error contains:
+
+```log
+A `FileWriter` is made by `fileCreate(path)` from `nish:fs`, which opens the file the handle closes, not by `new` or an object literal
 ```
 
 ## NL2415

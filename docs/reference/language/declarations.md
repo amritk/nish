@@ -7243,7 +7243,8 @@ it is, `null` included (`ffi_handle_shapes`). The `using` is where the program r
 `--deny ffi` refuses it and names the close (`caps_ffi_handle`,
 `reject_ffi_handle_deny`). `nish:fs`'s `FileWriter` is the one handle class
 that owns a file descriptor and no C pointer, and its `using` reaches
-`fs.write` instead ([File I/O](builtins.md#file-io)).
+`fs.write` instead ([File I/O](builtins.md#file-io)); only `fileCreate` makes one, and it
+does not cross an export to C.
 
 A panic and `process.exit` do not close: the process ends, and the operating
 system takes back the descriptor. What it does not take back is what a C

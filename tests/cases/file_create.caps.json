@@ -22,8 +22,7 @@
                 ],
                 "fs.write": [
                   { "function": "main", "at": "file_create.ts:24:17", "calls": "save" },
-                  { "function": "save", "at": "file_create.ts:11:16", "calls": "fileCreate" },
-                  { "function": "fileCreate", "at": "std/string.ts:85:13", "calls": "fileCreate" }
+                  { "function": "save", "at": "file_create.ts:11:16", "calls": "fileCreate" }
                 ]
               },
               "panics": [
@@ -44,11 +43,11 @@
     },
     {
       "name": "nish",
-      "capabilities": ["fs.write"],
+      "capabilities": [],
       "modules": [
         {
           "path": "std/string.ts",
-          "capabilities": ["fs.write"],
+          "capabilities": [],
           "functions": [
             {
               "name": "Builder.append",
@@ -105,25 +104,15 @@
             {
               "name": "FileWriter.write",
               "exported": true,
-              "capabilities": ["fs.write"],
-              "witnesses": {
-                "fs.write": [
-                  { "function": "FileWriter.write", "at": "std/string.ts:51:18", "calls": "writeOut" },
-                  { "function": "writeOut", "at": "std/string.ts:75:1", "calls": "fileCreate" }
-                ]
-              },
+              "capabilities": [],
+              "witnesses": {},
               "panics": []
             },
             {
               "name": "FileWriter.writeBytes",
               "exported": true,
-              "capabilities": ["fs.write"],
-              "witnesses": {
-                "fs.write": [
-                  { "function": "FileWriter.writeBytes", "at": "std/string.ts:62:18", "calls": "writeRange" },
-                  { "function": "writeRange", "at": "std/string.ts:76:1", "calls": "fileCreate" }
-                ]
-              },
+              "capabilities": [],
+              "witnesses": {},
               "panics": [
                 { "kind": "panic", "at": "std/string.ts:60:7", "proven": true },
                 { "kind": "oom", "at": "std/string.ts:60:13", "allowed": true }
@@ -141,12 +130,8 @@
             {
               "name": "fileCreate",
               "exported": true,
-              "capabilities": ["fs.write"],
-              "witnesses": {
-                "fs.write": [
-                  { "function": "fileCreate", "at": "std/string.ts:85:13", "calls": "fileCreate" }
-                ]
-              },
+              "capabilities": [],
+              "witnesses": {},
               "panics": [
                 { "kind": "oom", "at": "std/string.ts:83:12", "allowed": true },
                 { "kind": "overflow", "at": "std/string.ts:83:16", "proven": true },

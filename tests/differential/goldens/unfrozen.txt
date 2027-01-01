@@ -469,6 +469,7 @@ cases/ffi_variadic_apple added after R6: no rewriter to freeze it with
 cases/ffi_variadic_wasm added after R6: no rewriter to freeze it with
 cases/ffi_variadic_windows added after R6: no rewriter to freeze it with
 cases/file_create added after R6: no rewriter to freeze it with
+cases/file_create_denied_builder added after R6: no rewriter to freeze it with
 cases/file_fd_results added after R6: no rewriter to freeze it with
 cases/file_open_errors added after R6: no rewriter to freeze it with
 cases/file_read_at added after R6: no rewriter to freeze it with

@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 23 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 24 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -442,4 +442,12 @@ export const nl4023_namespace = (n: i32): i32 => n;
 
 ```log
 `nl4023_namespace` is `nl4023_namespace` in C, and so is the namespace nl4023_namespace.hpp is named after, so the C++ header `--emit-hpp` writes would not compile: give the file another name
+```
+
+## NL4024
+
+The message of an error contains:
+
+```log
+` takes or answers a `FileWriter`, which a C header has no close for: open the file and do the writes in one exported function
 ```
