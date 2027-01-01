@@ -103,7 +103,9 @@ next `pollWait`.
 To log a client or limit how many connections it holds, accept with
 `Http1Server`'s `acceptFrom(peer)` instead of `accept()`. It writes the
 client's address into `peer`, an array of at least 18 bytes, in the form
-`netAddress` writes. Behind a proxy that is the proxy's address.
+`netAddress` writes. Behind a proxy that is the proxy's address, and a
+`NET_LISTEN_RING` listener writes 18 zeros for every client, so neither can
+tell clients apart.
 
 The protocol servers in `nish/net` keep no timer of their own: your loop owns
 the clock. Call their `expire(monotonicNanos())` once a turn, with a

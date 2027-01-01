@@ -145,7 +145,9 @@ taken. It fails when the address goes to the server's own array instead.
 
 It is the address of whoever opened the TCP connection, so behind a proxy it is the
 proxy's, and a program that limits or logs clients by it there limits or logs
-the proxy.
+the proxy. A `NET_LISTEN_RING` listener does not learn the address and writes 18
+zeros for every client (`nr_accept` in `runtime/runtime-net.c`), so a per-client
+limit there counts all clients as one.
 
 **A read in place grows the buffer only for bytes that came**
 (`tests/link/net_http1_commit_window`): when a read in place fills the
