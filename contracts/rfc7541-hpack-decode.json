@@ -1,0 +1,1765 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc7541-hpack-decode",
+  "source": {
+    "title": "nish/net/hpack — HPACK Integer and Huffman Decoding",
+    "main": "rfc7541-hpack-decode",
+    "sha256": "3c6b4e646a2029a0b09659042236ad428b76713c11caa9ce2071968bd810692f"
+  },
+  "sources": [
+    {
+      "id": "rfc7541-hpack-decode",
+      "path": "../specs/rfc7541-hpack-decode.xml"
+    },
+    {
+      "id": "rfc7541",
+      "rfc": 7541,
+      "path": "../rfcs/rfc7541.txt",
+      "file": "rfcs/rfc7541.txt",
+      "sha256": "2239d7f8fb839b69ae2e928e685559b11376888269f131512197a0e3bacf7f7a"
+    }
+  ],
+  "target": {
+    "module": "nish/net/hpack"
+  },
+  "requirements": [
+    {
+      "id": "R-INTEGER-LIST",
+      "source": "rfc7541",
+      "section": "5.1",
+      "level": "DEFINITION",
+      "quote": "Otherwise, all the bits of the prefix are set to 1, and the value, decreased by 2^N-1, is encoded using a list of one or more octets."
+    },
+    {
+      "id": "R-INTEGER-VALUE",
+      "source": "rfc7541",
+      "section": "5.1",
+      "level": "DEFINITION",
+      "quote": "The remaining bits of the octets are concatenated, and the resulting value is increased by 2^N-1 to obtain the integer value."
+    },
+    {
+      "id": "R-INTEGER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "hpackDecodeInteger MUST return the integer that starts at the first byte of the window, read with a prefix of prefixBits bits, for every integer of up to five octets after the prefix whose value is at most 2^31-1."
+    },
+    {
+      "id": "R-PREFIX-SIZE",
+      "source": "rfc7541",
+      "section": "5.1",
+      "level": "DEFINITION",
+      "quote": "The prefix size, N, is always between 1 and 8 bits."
+    },
+    {
+      "id": "R-INTEGER-LIMITS",
+      "source": "rfc7541",
+      "section": "5.1",
+      "level": "MUST",
+      "quote": "Integer encodings that exceed implementation limits -- in value or octet length -- MUST be treated as decoding errors."
+    },
+    {
+      "id": "R-INTEGER-TRUNCATED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window ends before the integer does, when it is empty, and when it is not inside the array."
+    },
+    {
+      "id": "R-INTEGER-OVERFLOW",
+      "section": "4",
+      "level": "MUST",
+      "quote": "hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a value above 2^31-1, and when the fifth octet after the prefix still has its continuation flag set, even if the octets after it add nothing."
+    },
+    {
+      "id": "R-INTEGER-ARGUMENT",
+      "section": "4",
+      "level": "MUST",
+      "quote": "hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits is outside 1 to 8."
+    },
+    {
+      "id": "R-HUFFMAN-CODES",
+      "source": "rfc7541",
+      "section": "5.2",
+      "level": "DEFINITION",
+      "quote": "The encoded data is the bitwise concatenation of the codes corresponding to each octet of the string literal."
+    },
+    {
+      "id": "R-HUFFMAN-PADDING",
+      "source": "rfc7541",
+      "section": "5.2",
+      "level": "DEFINITION",
+      "quote": "Upon decoding, an incomplete code at the end of the encoded data is to be considered as padding and discarded."
+    },
+    {
+      "id": "R-HUFFMAN-OK",
+      "section": "5",
+      "level": "MUST",
+      "quote": "hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole codes of Appendix B, none of them the EOS symbol's, followed by at most 7 bits that are all ones."
+    },
+    {
+      "id": "R-PADDING-LONG",
+      "source": "rfc7541",
+      "section": "5.2",
+      "level": "MUST",
+      "quote": "A padding strictly longer than 7 bits MUST be treated as a decoding error."
+    },
+    {
+      "id": "R-PADDING-EOS",
+      "source": "rfc7541",
+      "section": "5.2",
+      "level": "MUST",
+      "quote": "A padding not corresponding to the most significant bits of the code for the EOS symbol MUST be treated as a decoding error."
+    },
+    {
+      "id": "R-EOS",
+      "source": "rfc7541",
+      "section": "5.2",
+      "level": "MUST",
+      "quote": "A Huffman-encoded string literal containing the EOS symbol MUST be treated as a decoding error."
+    },
+    {
+      "id": "R-HUFFMAN-PADDING-REFUSED",
+      "section": "6",
+      "level": "MUST",
+      "quote": "hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a padding longer than 7 bits or not all ones."
+    },
+    {
+      "id": "R-HUFFMAN-EOS-REFUSED",
+      "section": "6",
+      "level": "MUST",
+      "quote": "hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol."
+    },
+    {
+      "id": "R-HUFFMAN-WINDOW",
+      "section": "6",
+      "level": "MUST",
+      "quote": "hpackHuffmanDecode MUST return -10, HPACK_ERR_WINDOW, when the window is not inside the array."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "hpackDecodeInteger",
+      "params": [
+        {
+          "name": "buf",
+          "type": "bytes"
+        },
+        {
+          "name": "off",
+          "type": "i32"
+        },
+        {
+          "name": "len",
+          "type": "i32"
+        },
+        {
+          "name": "prefixBits",
+          "type": "i32"
+        }
+      ],
+      "returns": "i32",
+      "objects": [
+        {
+          "name": "c",
+          "class": "HpackCursor",
+          "make": "new",
+          "at": 0,
+          "count": 3
+        }
+      ]
+    },
+    {
+      "name": "hpackHuffmanDecode",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes"
+        },
+        {
+          "name": "off",
+          "type": "i32"
+        },
+        {
+          "name": "len",
+          "type": "i32"
+        },
+        {
+          "name": "out",
+          "type": "bytes"
+        }
+      ],
+      "returns": "i32",
+      "objects": [
+        {
+          "name": "h",
+          "class": "HpackHuffman",
+          "make": "new",
+          "at": 0,
+          "count": 0
+        }
+      ]
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "INT-C11",
+      "title": "Appendix C.1.1: 10 with a 5-bit prefix",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 0a 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 10
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-C12",
+      "title": "Appendix C.1.2: 1337 with a 5-bit prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f9a0a 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f9a0a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 1337
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-C13",
+      "title": "Appendix C.1.3: 42 with an 8-bit prefix",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 2a 8"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "2a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "int": 42
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-FLAGS",
+      "title": "the bits above the prefix are set and are not read",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ea 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "ea"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 10
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-BELOW-LIST",
+      "title": "30, the largest integer a 5-bit prefix holds",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1e 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1e"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 30
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-LIST",
+      "title": "31, the first integer with an octet after the prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f00 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f00"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 31
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-1",
+      "title": "0 with a 1-bit prefix",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 00 1"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "00"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-1-LIST",
+      "title": "1 with a 1-bit prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 0100 1"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0100"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-8",
+      "title": "254, the largest integer an 8-bit prefix holds",
+      "covers": ["R-INTEGER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer fe 8"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "fe"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "int": 254
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-8-LIST",
+      "title": "255 with an 8-bit prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff00 8"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "ff00"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "int": 255
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-ZERO-OCTET",
+      "title": "31 in one octet more than it needs",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f8000 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f8000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 31
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-MAX",
+      "title": "2^31-1, in five octets after the prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1fe0ffffff07 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1fe0ffffff07"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 2147483647
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-FIVE-ZEROS",
+      "title": "31 in five octets after the prefix",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f8080808000 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f8080808000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 31
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW",
+      "title": "1337 in the middle of an array",
+      "covers": ["R-INTEGER", "R-INTEGER-LIST", "R-INTEGER-VALUE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f9a0a 5"
+      },
+      "section": "8",
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "ff1f9a0aff"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 3
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": 1337
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-EMPTY",
+      "title": "an empty array",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-ONLY",
+      "title": "a full prefix and nothing after it",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f",
+          "label": "prefix"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-CUT",
+      "title": "an octet with its continuation flag set is the last",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f9a",
+          "label": "cut"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-CUT",
+      "title": "the window ends before the integer and the array does not",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f9a0a",
+          "label": "whole"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-EMPTY",
+      "title": "an empty window in an array that holds an integer",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-AT-END",
+      "title": "an empty window at the end of the array",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-NEGATIVE",
+      "title": "a window that starts below 0",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": -1
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-LENGTH",
+      "title": "a window of a negative length",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": -1
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-PAST",
+      "title": "a window one byte past the array",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-LARGE",
+      "title": "2^32+30, above 2^31-1",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1fffffffff0f",
+          "label": "large"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PAST-MAX",
+      "title": "2^31, one above the largest integer",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1fe1ffffff07",
+          "label": "past"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-FLAG-RUN",
+      "title": "five octets after the prefix, every bit set",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1fffffffffff",
+          "label": "flags"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-ZERO-RUN",
+      "title": "31 in six octets after the prefix",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f808080808000",
+          "label": "zeros"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 7
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-0",
+      "title": "a prefix of 0 bits",
+      "covers": ["R-INTEGER-ARGUMENT", "R-PREFIX-SIZE"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -11
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-9",
+      "title": "a prefix of 9 bits",
+      "covers": ["R-INTEGER-ARGUMENT", "R-PREFIX-SIZE"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "0a",
+          "label": "small"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 9
+        }
+      ],
+      "expect": {
+        "int": -11
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-PREFIX-FIRST",
+      "title": "a prefix of 0 bits and an empty array",
+      "covers": ["R-INTEGER-ARGUMENT", "R-PREFIX-SIZE"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -11
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-C41",
+      "title": "Appendix C.4.1: www.example.com",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman f1e3c2e5f23a6ba0ab90f4ff"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "f1e3c2e5f23a6ba0ab90f4ff"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 12
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-C42",
+      "title": "Appendix C.4.2: no-cache",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman a8eb10649cbf"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-C43-NAME",
+      "title": "Appendix C.4.3: custom-key",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 25a849e95ba97d7f"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "25a849e95ba97d7f"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 8
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-C43-VALUE",
+      "title": "Appendix C.4.3: custom-value",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 25a849e95bb8e8b4bf"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "25a849e95bb8e8b4bf"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 9
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-EMPTY",
+      "title": "no octets are the empty string",
+      "covers": ["R-HUFFMAN-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman \"\""
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-NO-PADDING",
+      "title": "eight 5-bit codes end on an octet and need no padding",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 0000000000"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "0000000000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-7",
+      "title": "five 5-bit codes and the longest padding, 7 ones",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 0000007f"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "0000007f"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-FIRST-CODES",
+      "title": "the lowest code of each length of Appendix B, shortest first",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 02973e3f8ff5ff5ff8fff3ffe7fff0fffe6fffee7fffa5ffff63ffffabffffd9fffff07ffffdefffffe2fffffff3"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "02973e3f8ff5ff5ff8fff3ffe7fff0fffe6fffee7fffa5ffff63ffffabffffd9fffff07ffffdefffffe2fffffff3"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 46
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-LAST-CODES",
+      "title": "the highest code of each length of Appendix B but the EOS symbol's, shortest first",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 4dbeff7fcff9ff7ffdfff7fff7fff2fffedffff47fffd7ffffd3ffffd7ffffdffffff77fffff0ffffffefffffffb"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "4dbeff7fcff9ff7ffdfff7fff7fff2fffedffff47fffd7ffffd3ffffd7ffffdffffff77fffff0ffffffefffffffb"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 46
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW",
+      "title": "no-cache in the middle of an array",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman a8eb10649cbf"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "ffa8eb10649cbf00"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 6
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-8",
+      "title": "a padding of 8 ones",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-LONG"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "ff",
+          "label": "eight"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-16",
+      "title": "a padding of 16 ones",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-LONG"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "ffff",
+          "label": "sixteen"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-24",
+      "title": "a padding of 24 ones",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-LONG"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "ffffff",
+          "label": "long"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-ZEROS",
+      "title": "a 5-bit code and a padding of zeros",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "18",
+          "label": "zero-pad"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-ZERO-LAST",
+      "title": "a 5-bit code and a padding whose last bit is 0",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "1e",
+          "label": "one-zero"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-EOS",
+      "title": "the EOS symbol and two zero bits",
+      "covers": ["R-HUFFMAN-EOS-REFUSED", "R-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "fffffffc",
+          "label": "eos"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -5
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-EOS-ONES",
+      "title": "the EOS symbol and two ones",
+      "covers": ["R-HUFFMAN-EOS-REFUSED", "R-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "ffffffff",
+          "label": "eos-ones"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -5
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-EOS-AFTER",
+      "title": "the EOS symbol after a 5-bit code",
+      "covers": ["R-HUFFMAN-EOS-REFUSED", "R-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "1fffffffff",
+          "label": "eos-after"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -5
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW-AT",
+      "title": "a window that starts below 0",
+      "covers": ["R-HUFFMAN-WINDOW"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf",
+          "label": "no-cache"
+        },
+        {
+          "int": -1
+        },
+        {
+          "int": 6
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -10
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW-LENGTH",
+      "title": "a window of a negative length",
+      "covers": ["R-HUFFMAN-WINDOW"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf",
+          "label": "no-cache"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": -1
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -10
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW-START",
+      "title": "a window that starts one past the end of the array",
+      "covers": ["R-HUFFMAN-WINDOW"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf",
+          "label": "no-cache"
+        },
+        {
+          "int": 7
+        },
+        {
+          "int": 0
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -10
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW-PAST",
+      "title": "a window one byte past the array",
+      "covers": ["R-HUFFMAN-WINDOW"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf",
+          "label": "no-cache"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 6
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -10
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "hpackDecodeString",
+      "reason": "whose answer is a status and whose decoded octets are appended to an array a vector cannot read, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackHuffmanLength",
+      "reason": "part of encoding a string, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackHuffmanEncode",
+      "reason": "part of encoding a string, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackHuffmanAppend",
+      "reason": "part of encoding a string, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackEncodeInteger",
+      "reason": "which encodes, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackEncodeString",
+      "reason": "which encodes, held by tests/link/net_hpack"
+    },
+    {
+      "name": "hpackEncodeStaticField",
+      "reason": "which encodes, held by tests/link/net_hpack"
+    },
+    {
+      "name": "HpackTable",
+      "reason": "the dynamic table of RFC 7541 Section 2.3.2, held by tests/link/net_hpack"
+    },
+    {
+      "name": "HpackWork",
+      "reason": "a class that counts what a decoder copies and encodes nothing"
+    },
+    {
+      "name": "HpackDecoder",
+      "reason": "a whole header block and its dynamic table, held by tests/link/net_hpack"
+    },
+    {
+      "name": "HpackEncoder",
+      "reason": "which encodes, held by tests/link/net_hpack"
+    },
+    {
+      "name": "HpackRepeat",
+      "reason": "which encodes, held by tests/link/net_hpack"
+    }
+  ]
+}
