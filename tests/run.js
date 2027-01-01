@@ -43,7 +43,6 @@ import {
   DEALT_SECTIONS,
   SHARD,
   buildDir,
-  check,
   delegate,
   irDelegated,
   linkDir,
