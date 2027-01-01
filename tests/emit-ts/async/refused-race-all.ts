@@ -4,11 +4,11 @@
 // so it is not the `awaitAll` rule that refuses them.
 import { raceAll } from "nish:async"
 
-async function plain(x: i32): Promise<i32> {
+const plain = async (x: i32): Promise<i32> => {
   return x
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [i, a, b] = await raceAll(plain(1), plain(2))
   return i + a + b > 0 ? 0 : 1
-}
+};

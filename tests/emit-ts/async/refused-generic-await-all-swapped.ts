@@ -4,21 +4,21 @@
 // last.
 import { awaitAll } from "nish:async"
 
-async function echo<T>(x: T): Promise<T> {
+const echo = async <T>(x: T): Promise<T> => {
   return x
-}
+};
 
-async function join<T>(x: T, y: T): Promise<T> {
+const join = async <T>(x: T, y: T): Promise<T> => {
   const [a, b] = await awaitAll(echo(x), echo(y))
   console.log("joined")
   return a
-}
+};
 
 const parse = (x: i32): Result<i32, string> => (x > 0 ? Ok(x) : Err("not positive"))
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const n = await join(3, 4)
   const r = await join(parse(1), parse(2))
   console.log(n)
   return r.isOk() ? 0 : 1
-}
+};

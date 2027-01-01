@@ -4,20 +4,20 @@
 // sleeps; the task prints the name after `start` is gone.
 import { sleep, spawn } from "nish:async"
 
-async function greet(name: string, ms: i32): Promise<void> {
+const greet = async (name: string, ms: i32): Promise<void> => {
   await sleep(ms)
   console.log(`hello ${name}`)
-}
+};
 
-async function start(n: i32): Promise<void> {
+const start = async (n: i32): Promise<void> => {
   const name = `task-${n}`
   spawn(greet(name, 5))
   console.log(`started ${n}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await start(1)
   await start(2)
   console.log("main done")
   return 0
-}
+};

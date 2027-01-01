@@ -3,7 +3,7 @@
 import { awaitAll, spawn } from "nish:async"
 import { label, report, sum } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const one = await sum(2, 3)
   console.log(one)
   const [p, q] = await awaitAll(label("a", 1), sum(4, 5))
@@ -11,4 +11,4 @@ export async function main(): Promise<i32> {
   console.log(q)
   spawn(report(6))
   return 3
-}
+};

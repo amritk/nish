@@ -11,18 +11,18 @@ class Tally {
   }
 }
 
-async function mk(ms: i32): Promise<string> {
+const mk = async (ms: i32): Promise<string> => {
   await sleep(ms)
   return `task ${ms}`
-}
+};
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   const [a, b] = await awaitAll(mk(ms), mk(ms + 1))
   tally.label = a
   tally.names[0] = b
-}
-export async function main(): Promise<i32> {
+};
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   spawn(work(tally, 1))
   return 0
-}
+};

@@ -57,7 +57,7 @@ const describe = (label: string, r: PgAsyncResult): string => {
 }
 
 /** Claims, runs `sql` with no parameters, releases, prints, and counts itself done. */
-async function client(pool: PgAsyncPool, board: Board, sql: string, label: string): Promise<void> {
+const client = async (pool: PgAsyncPool, board: Board, sql: string, label: string): Promise<void> => {
   const ticket: i32 = await pgAsyncClaim(pool)
   if (ticket < 0) {
     console.log(`${label}: no connection (${ticket})`)
@@ -71,10 +71,10 @@ async function client(pool: PgAsyncPool, board: Board, sql: string, label: strin
     console.log(`large cell: ${r.text(1, 0).length} bytes`)
   }
   board.done += 1
-}
+};
 
 /** Section 2, one statement after another on whichever connection is free. */
-async function checks(pool: PgAsyncPool, board: Board): Promise<void> {
+const checks = async (pool: PgAsyncPool, board: Board): Promise<void> => {
   let ticket: i32 = await pgAsyncClaim(pool)
   const params = new PgAsyncParams()
   params.text("héllo")
@@ -120,10 +120,10 @@ async function checks(pool: PgAsyncPool, board: Board): Promise<void> {
   ticket = await pgAsyncClaim(pool)
   console.log(`claim with none live: ${ticket}`)
   board.done += 1
-}
+};
 
 /** Spawns two backends on `listen` and fills `pool` from them. */
-async function fill(pool: PgAsyncPool, board: Board, listen: i32, port: i32): Promise<i32> {
+const fill = async (pool: PgAsyncPool, board: Board, listen: i32, port: i32): Promise<i32> => {
   spawn(backend(listen, board))
   spawn(backend(listen, board))
   const config = new PgConfig()
@@ -133,9 +133,9 @@ async function fill(pool: PgAsyncPool, board: Board, listen: i32, port: i32): Pr
   const live: i32 = await pgAsyncConnect(pool, config, password, pgTarget("127.0.0.1", port))
   wipe(password)
   return live
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -230,4 +230,4 @@ export async function main(): Promise<i32> {
   console.log(`a server that never answers its startup: ${none} live, ${silent.connects} made`)
   silent.close()
   return 0
-}
+};

@@ -63,7 +63,7 @@ export class Batch {
 }
 
 /** The body a GET of `url` on a connection of its own is answered. */
-export async function ask(url: string, options: HttpOptions): Promise<string> {
+export const ask = async (url: string, options: HttpOptions): Promise<string> => {
   const init: RequestInit = new RequestInit()
   init.options = options
   const r = await fetch(url, init)
@@ -71,9 +71,9 @@ export async function ask(url: string, options: HttpOptions): Promise<string> {
     return `error ${r.error.code}: ${r.error.text}`
   }
   return r.value.text()
-}
+};
 
-export async function one(b: Batch, i: i32): Promise<i32> {
+export const one = async (b: Batch, i: i32): Promise<i32> => {
   if (i >= b.count) {
     return 0
   }
@@ -99,26 +99,26 @@ export async function one(b: Batch, i: i32): Promise<i32> {
   b.conns[i] = id !== null ? id : "none"
   b.texts[i] = r.value.text()
   return 1
-}
+};
 
 /** Fetches `from` to `from + 7` of `b` at once, less those from `b.count` on. */
-async function eight(b: Batch, from: i32): Promise<i32> {
+const eight = async (b: Batch, from: i32): Promise<i32> => {
   const [p, q, r, s, t, u, v, w] = await awaitAll(
     one(b, from), one(b, from + 1), one(b, from + 2), one(b, from + 3),
     one(b, from + 4), one(b, from + 5), one(b, from + 6), one(b, from + 7),
   )
   return p + q + r + s + t + u + v + w
-}
+};
 
 /** Makes `count` fetches of `b` at once, 64 at most; how many were answered. */
-export async function together(b: Batch, count: i32): Promise<i32> {
+export const together = async (b: Batch, count: i32): Promise<i32> => {
   b.clear(count)
   const [p, q, r, s, t, u, v, w] = await awaitAll(
     eight(b, 0), eight(b, 8), eight(b, 16), eight(b, 24),
     eight(b, 32), eight(b, 40), eight(b, 48), eight(b, 56),
   )
   return p + q + r + s + t + u + v + w
-}
+};
 
 /** Whether `text` is `c` over and over. */
 export const only = (text: string, c: i32): boolean => {

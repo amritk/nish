@@ -44,7 +44,7 @@ const initFor = (options: HttpOptions): RequestInit => {
   return init
 };
 
-async function get(url: string, options: HttpOptions): Promise<Outcome> {
+const get = async (url: string, options: HttpOptions): Promise<Outcome> => {
   const out: Outcome = new Outcome()
   const r = await fetch(url, initFor(options))
   if (r.isErr()) {
@@ -54,17 +54,17 @@ async function get(url: string, options: HttpOptions): Promise<Outcome> {
     out.res = r.value
   }
   return out
-}
+};
 
 /** The number of the connection that answered; -1 when none did. */
-async function linkOf(url: string, init: RequestInit): Promise<i32> {
+const linkOf = async (url: string, init: RequestInit): Promise<i32> => {
   const r = await fetch(url, init)
   if (r.isErr()) {
     return toI32(-1)
   }
   const id: string | null = r.value.header("x-conn")
   return id !== null ? parsePort(id) : toI32(-1)
-}
+};
 
 const body = (o: Outcome): string => {
   const res: FetchResponse | null = o.res
@@ -92,7 +92,7 @@ const same = (o: Outcome, url: string, options: HttpOptions, code: i32): boolean
   return ok
 };
 
-async function post(url: string, sent: u8[], options: HttpOptions): Promise<Outcome> {
+const post = async (url: string, sent: u8[], options: HttpOptions): Promise<Outcome> => {
   const out: Outcome = new Outcome()
   const init: RequestInit = initFor(options)
   init.method = "POST"
@@ -105,21 +105,21 @@ async function post(url: string, sent: u8[], options: HttpOptions): Promise<Outc
     out.res = r.value
   }
   return out
-}
+};
 
 /** Points `options` at the roots in `pem` and lets them offer h2, as soon as it is started. */
-async function retarget(options: HttpOptions, pem: string): Promise<i32> {
+const retarget = async (options: HttpOptions, pem: string): Promise<i32> => {
   options.rootsPemPath = pem
   options.http2 = true
   return 0
-}
+};
 
 /**
  * A pooled fetch that the caller gives other roots while it is on its way to a
  * redirect. The connection the redirect leads to was not checked against
  * those roots, so a fetch that trusts only them may not come to share it.
  */
-async function retargeted(t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> {
+const retargeted = async (t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> => {
   const pool: FetchPool = new FetchPool()
   const first: RequestInit = initFor(trusting(trusted))
   first.options.http2 = false
@@ -132,18 +132,18 @@ async function retargeted(t: Tally, good: string, h2: string, trusted: string, s
   const answer = await fetch(`${h2}/a`, second)
   t.check(answer.isErr() && answer.error.code === HTTP_E_CERTIFICATE, "roots changed while a pooled fetch is redirected do not open its connection to a fetch that trusts only them")
   return 0
-}
+};
 
 /** Gives `init` a pool, and its options other roots and h2, as soon as it is started. */
-async function attach(init: RequestInit, pem: string, pool: FetchPool): Promise<i32> {
+const attach = async (init: RequestInit, pem: string, pool: FetchPool): Promise<i32> => {
   init.pool = pool
   init.options.rootsPemPath = pem
   init.options.http2 = true
   return 0
-}
+};
 
 /** `retargeted` for a fetch that had no pool when it started. */
-async function attached(t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> {
+const attached = async (t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> => {
   const pool: FetchPool = new FetchPool()
   const first: RequestInit = initFor(trusting(trusted))
   first.options.http2 = false
@@ -155,10 +155,10 @@ async function attached(t: Tally, good: string, h2: string, trusted: string, str
   const answer = await fetch(`${h2}/a`, second)
   t.check(link > 0 && answer.isErr() && answer.error.code === HTTP_E_CERTIFICATE, "a pool attached with other roots while a fetch is redirected is not given its connection")
   return 0
-}
+};
 
 /** Every fetch here goes to the site of `../net_http_fetch_tls/h2-site.ts`, which speaks only HTTP/2. */
-async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Promise<i32> {
+const h2Checks = async (t: Tally, port: i32, goodPort: i32, trusted: string): Promise<i32> => {
   const site: string = `https://localhost:${port}`
   const options: HttpOptions = trusting(trusted)
   options.followRedirects = true
@@ -269,23 +269,23 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   const capped: Outcome = await get(`${site}/big`, bound)
   t.check(capped.res === null && capped.code === HTTP_E_BODY_TOO_LARGE, "h2: whose maxBodyBytes holds")
   return 0
-}
+};
 
 /** A fetch of `url`, logged with `label`, then closes the listener `fd`. */
-async function loggedThenClose(label: string, url: string, options: HttpOptions, fd: i32): Promise<i32> {
+const loggedThenClose = async (label: string, url: string, options: HttpOptions, fd: i32): Promise<i32> => {
   const code: i32 = await logged(label, url, options)
   netClose(fd)
   return code
-}
+};
 
 /** A fetch of `url`, logged with `label` once it answers. */
-async function logged(label: string, url: string, options: HttpOptions): Promise<i32> {
+const logged = async (label: string, url: string, options: HttpOptions): Promise<i32> => {
   const o: Outcome = await get(url, options)
   console.log(o.res !== null ? `${label}: ${body(o)}` : `${label}: ${httpErrorName(o.code)}`)
   return o.code
-}
+};
 
-async function checks(ports: i32[], proxy: i32, trusted: string, stranger: string, h2: i32): Promise<i32> {
+const checks = async (ports: i32[], proxy: i32, trusted: string, stranger: string, h2: i32): Promise<i32> => {
   const t: Tally = new Tally()
   const good: string = `https://localhost:${ports[0]}`
   const options: HttpOptions = trusting(trusted)
@@ -372,9 +372,9 @@ async function checks(ports: i32[], proxy: i32, trusted: string, stranger: strin
 
   console.log(`fetch async https: ${t.passed} passed, ${t.failed} failed, 0 skipped`)
   return t.failed
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const argv: string[] = process.argv
   if (toI32(argv.length) >= 10 && argv[1] === "client") {
     const ports: i32[] = [parsePort(argv[2]), parsePort(argv[3]), parsePort(argv[4]), parsePort(argv[5])]
@@ -412,4 +412,4 @@ export async function main(): Promise<i32> {
     return 1
   }
   return servers.serve(pid)
-}
+};
