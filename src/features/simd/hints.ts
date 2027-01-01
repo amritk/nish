@@ -20,9 +20,10 @@ import { T_F32, T_F64, T_I32, T_U16, T_U32, T_U8 } from "../../checker/types"
 /**
  * Report a hint on `node` when it is a loop of either shape. The one entry
  * point the performance walk calls, once per node; nothing on `wasm32`, which
- * is built without `simd128` unless `--cpu simd128` asks for it: a `nish:simd`
- * vector is then lowered lane by lane and the rewrite would gain nothing. The
- * hints do not read the level, so they stay silent with it too.
+ * is built without `simd128` unless `--cpu simd128`, or a page's `--threads`
+ * link, turns it on: without it a `nish:simd` vector is lowered lane by lane and
+ * the rewrite would gain nothing. The hints do not read the level, so they stay
+ * silent with it too.
  */
 export const checkSimdHints = (ctx: CheckContext, node: Node): void => {
   if (ctx.wasm) {

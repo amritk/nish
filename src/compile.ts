@@ -1483,7 +1483,13 @@ const commandMain = (): i32 => {
   // Each level is one machine's, so a build for another is refused rather than
   // handed to a clang that would fail on it.
   if (cpu === CPU_SIMD128) {
-    if (profile !== "wasi" && !opts.target.startsWith("wasm")) {
+    // A named target decides before the profile does: `--profile wasi` beside a
+    // native one writes native IR, which has no such feature.
+    if (opts.target.length > 0 && !opts.target.startsWith("wasm")) {
+      console.error(`compile: --cpu ${cpu} is a wasm32 level, and the target is ${opts.target}`)
+      return 2
+    }
+    if (opts.target.length === 0 && profile !== "wasi") {
       console.error(
         `compile: --cpu ${cpu} is a wasm32 level, so it needs --target wasm32, --target wasm32-wasi or --profile wasi`
       )

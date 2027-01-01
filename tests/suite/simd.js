@@ -4274,6 +4274,20 @@ export const cpuLevelSections = () => {
         ["examples/hello.ts", "--target", "wasm32-wasi", "--link", path.join(cpuDir, "refused"), ...simd128],
         "--cpu simd128 cannot be used with --link unless --profile wasi is given",
       ],
+      [
+        "--profile wasi and a native --target",
+        [
+          "examples/hello.ts",
+          "--profile",
+          "wasi",
+          "--target",
+          "x86_64-unknown-linux-gnu",
+          "-o",
+          path.join(cpuDir, "refused"),
+          ...simd128,
+        ],
+        "--cpu simd128 is a wasm32 level, and the target is x86_64-unknown-linux-gnu",
+      ],
     ]) {
       const r = nish(args)
       check(

@@ -167,8 +167,9 @@ scans take their vector paths.
   would never run. Use the flag only where you know the host.
 - **Not every program gets faster.** Under Node, most byte scans we timed gained
   1.5x or more, and the best 8.5x. A matrix-vector product with checked indexes
-  (`mat-vec-checked`) ran about 8% slower, and a regular expression over a
-  Unicode property (`regex-property`) 0.6% slower. Time your program both ways.
+  (`mat-vec-checked`) ran about 8% slower. A regular expression over a Unicode
+  property (`regex-property`) ran at the same speed, and 0.6% slower with Node's
+  `--no-liftoff`, which times optimised code alone. Time your program both ways.
 
 ### In a browser
 
