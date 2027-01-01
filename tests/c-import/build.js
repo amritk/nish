@@ -168,6 +168,121 @@ const one = (header, more = {}) => ({
   )
 }
 
+// `nish c-import --sync`: the modules a build would write, and the `paths`
+// entry that lets `tsc` and an editor find them.
+{
+  const dir = packageOf("sync", one("int one_of(int n);\n#define ONE 1\n"))
+  const tsconfig = path.join(dir, "tsconfig.json")
+  const syncOver = (written) => {
+    fs.writeFileSync(tsconfig, written)
+    const ran = nish(dir, ["c-import", "--sync"])
+    return { ran, text: fs.readFileSync(tsconfig, "utf8") }
+  }
+  const pathsEntry = `"c:*": ["./.nish/c/host/*"]`
+  const edits = [
+    ["an empty object", "{}", `{\n  "compilerOptions": { "paths": { ${pathsEntry} } }\n}`],
+    [
+      "options that hold no paths, and a brace in a comment",
+      '{\n  "compilerOptions": {\n    "strict": true // }\n  }\n}\n',
+      `{\n  "compilerOptions": {\n    "paths": { ${pathsEntry} },\n    "strict": true // }\n  }\n}\n`,
+    ],
+    [
+      "paths of its own, a byte order mark and a trailing comma",
+      '\uFEFF/* { */ {\n  "compilerOptions": {\n    "paths": {\n      "x/*": ["./x/*"]\n    },\n  }\n}\n',
+      `\uFEFF/* { */ {\n  "compilerOptions": {\n    "paths": {\n      ${pathsEntry},\n      "x/*": ["./x/*"]\n    },\n  }\n}\n`,
+    ],
+  ]
+  for (const [name, before, after] of edits) {
+    const { ran, text } = syncOver(before)
+    check(
+      `--sync adds the entry to ${name}, and keeps every other byte`,
+      ran.status === 0 && text === after,
+      shown(ran) + text
+    )
+  }
+
+  const kept = [
+    ["has the entry already", '{ "compilerOptions": { "paths": { "c:*": ["mine/*"] } } }', 0, ""],
+    ["extends a config", '{ "extends": "./base.json" }', 1, "it extends a config"],
+    ["has a baseUrl", '{ "compilerOptions": { "baseUrl": "src" } }', 1, 'its "baseUrl" decides'],
+    ["is a list", "[{}]", 1, "it is not a JSON object"],
+    ["is cut short", '{ "compilerOptions": ', 1, "it is not a JSON object"],
+  ]
+  for (const [name, before, status, why] of kept) {
+    const { ran, text } = syncOver(before)
+    check(
+      `--sync leaves a tsconfig.json that ${name} as it is`,
+      ran.status === status && ran.stderr.includes(why) && text === before,
+      shown(ran) + text
+    )
+  }
+
+  fs.rmSync(tsconfig)
+  const none = nish(dir, ["c-import", "--sync"])
+  check(
+    "--sync makes no tsconfig.json, and says what to put in one",
+    none.status === 1 && none.stderr.includes(pathsEntry) && !fs.existsSync(tsconfig),
+    shown(none)
+  )
+
+  // What the entry is for: `tsc` types a `c:` import by the module the build checks.
+  const options = {
+    strict: true,
+    noEmit: true,
+    target: "ES2022",
+    lib: ["ES2022"],
+    module: "ESNext",
+    moduleResolution: "bundler",
+  }
+  syncOver(JSON.stringify({ compilerOptions: { ...options, types: [] }, files: ["use.ts", "nish.d.ts"] }))
+  fs.copyFileSync(path.join(root, "runtime", "nish.d.ts"), path.join(dir, "nish.d.ts"))
+  const tsc = (use) => {
+    fs.writeFileSync(path.join(dir, "use.ts"), `import { one_of } from "c:one"\n\n${use}\n`)
+    const bin = path.join(root, "node_modules", "typescript", "bin", "tsc")
+    return spawnSync(process.execPath, [bin, "-p", dir], { cwd: dir, encoding: "utf8", timeout: 120_000 })
+  }
+  const typed = tsc("export const two: number = one_of(2)")
+  const wrong = tsc('export const two: number = one_of("2")')
+  check(
+    "after --sync tsc checks a call against the header's types",
+    typed.status === 0 &&
+      wrong.status !== 0 &&
+      wrong.stdout.includes("use.ts(3,") &&
+      !wrong.stdout.includes("TS2307"),
+    shown(typed) + shown(wrong)
+  )
+
+  // From a directory below the package, on a header that changed.
+  fs.mkdirSync(path.join(dir, "src"))
+  fs.writeFileSync(path.join(dir, "c", "one.h"), "int one_of(int n);\nint two_of(int n);\n")
+  const below = nish(path.join(dir, "src"), ["c-import", "--sync"])
+  const module = path.join(dir, ".nish", "c", "host", "one.ts")
+  check(
+    "--sync below the package's directory writes the package's modules again",
+    below.status === 0 && fs.readFileSync(module, "utf8").includes("two_of"),
+    shown(below)
+  )
+
+  const more = nish(dir, ["c-import", "--sync", "c/one.h"])
+  check(
+    "--sync takes no header",
+    more.status === 2 && more.stderr.includes("--sync takes nothing else"),
+    shown(more)
+  )
+
+  fs.writeFileSync(path.join(dir, "c", "one.h"), "int one_of(int n\n")
+  const before = JSON.stringify({ compilerOptions: options })
+  const { ran, text } = syncOver(before)
+  check(
+    "--sync reports a header clang refuses at its entry, and leaves the tsconfig.json alone",
+    ran.status === 1 &&
+      ran.stderr.includes("refuses `c/one.h`") &&
+      ran.stderr.includes("package.json:1:") &&
+      text === before,
+    shown(ran) + text
+  )
+}
+
 // The words of an annotation come from clang's text dump and the declarations
 // from its JSON dump, so the two must list the same attributes.
 for (const [header, attribute] of [

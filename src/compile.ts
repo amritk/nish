@@ -125,6 +125,7 @@ import {
 } from "./support/ice"
 import { isAndroidTriple, resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
 import { cImport } from "./tools/c-import/c-import"
+import { cImportSync } from "./tools/c-import/sync"
 import { protoCommand } from "./tools/proto/cli"
 import { schemaCommand } from "./tools/schema/cli"
 import {
@@ -905,7 +906,9 @@ const commandMain = (): i32 => {
   }
   // `nish c-import` writes a module from a C header (src/tools/c-import/c-import.ts).
   if (process.argv[1] === "c-import") {
-    return cImport(process.argv)
+    return process.argv.length > 2 && process.argv[2] === "--sync"
+      ? cImportSync(process.argv, privateCacheRoot(), diagnosticStyle())
+      : cImport(process.argv)
   }
   // `nish proto` writes message classes from a .proto file (src/tools/proto/cli.ts).
   if (process.argv[1] === "proto") {

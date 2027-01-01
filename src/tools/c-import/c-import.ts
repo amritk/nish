@@ -132,6 +132,9 @@ const MACRO_PROTOTYPE: string = "nish_macro_"
 const USAGE: string =
   "c-import <header> [--lang <c|c++>] [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
 
+/** The usage line of the form `sync.ts` runs, which \`--help\` prints after the other. */
+export const SYNC_USAGE: string = "c-import --sync"
+
 // What a C type's innermost, unpointed-to part is.
 const BASE_VOID: i32 = 0
 const BASE_SCALAR: i32 = 1
@@ -1715,6 +1718,9 @@ const parseArgs = (argv: string[]): CImportArgs => {
         "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216, or 67108864 with --lang c++)"
       )
       console.log("  -o <file>           the module to write; it may not be the header itself")
+      console.log(`usage: ${CLI} ${SYNC_USAGE}`)
+      console.log("  writes the module of every `c:` import package.json names into .nish/c/host,")
+      console.log("  and the tsconfig.json `paths` entry that lets tsc and an editor find them")
       args.status = 0
       return args
     }
@@ -1743,10 +1749,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
     return usageError(args, "no output file given (-o)")
   }
   if (args.cxx && args.overrides.length > 0) {
-    return usageError(
-      args,
-      "--overrides gives a C header's macros their types, and does not apply to --lang c++"
-    )
+    return usageError(args, "--overrides names what a C header cannot say, and does not apply to --lang c++")
   }
   return args
 }
@@ -5800,12 +5803,8 @@ export class Importer {
 
   /** Whether a parameter of `f` is marked `_Nullable`. */
   takesNull(f: CFunc): boolean {
-    for (const spelling of f.paramTypes) {
-      if (this.resolve(spelling).nullable) {
-        return true
-      }
-    }
-    return false
+    const self = this
+    return f.paramTypes.some((spelling) => self.resolve(spelling).nullable)
   }
 
   /** The functions the module binds on the word of their headers. One whose body is in the header is its own evidence. */

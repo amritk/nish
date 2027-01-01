@@ -1844,24 +1844,63 @@ export class Compilation {
         return out
       }
     }
-    const spec = this.opts.target.length > 0 ? this.opts.target : "host"
+    out.error = this.makeCModule(site, entry, path)
+    return out
+  }
+
+  /** Writes `entry`'s module to `path`, keeps what it links, and answers why it could not. */
+  makeCModule(site: CImportSite, entry: CImportEntry, path: string): string {
+    const spec = this.cTarget()
     const target = resolveTarget(spec)
     if (target === null) {
-      out.error = `\`${spec}\` is no target${C_IMPORT_FAILED}`
-      return out
+      return `\`${spec}\` is no target${C_IMPORT_FAILED}`
     }
     const use = new CImportUse(site, entry, path)
-    out.error = writeCModule(new CModulePlace(this.cRootDir(), spec, target.triple, this.cRecordRoot), use)
-    if (out.error.length === 0) {
+    const why = writeCModule(new CModulePlace(this.cRootDir(), spec, target.triple, this.cRecordRoot), use)
+    if (why.length === 0) {
       this.cUses.push(use)
     }
-    return out
+    return why
+  }
+
+  /**
+   * `nish c-import --sync`: writes the module of every import that the
+   * `package.json` in `dir` names, with no program loaded. A refusal is
+   * reported at its entry. Answers how many modules were written.
+   */
+  syncCImports(dir: string): i32 {
+    this.siteRoot = dir
+    this.rootDirs.push(this.identityOf(dir))
+    const site = this.rootCImports(dir)
+    if (site === null) {
+      return 0
+    }
+    if (site.refused.length > 0) {
+      // What is wrong in the table is reported already; what is wrong in the
+      // `link` beside it would be by the build, which reads it again.
+      if (!this.sink.hasErrors()) {
+        this.sink.report(site.source, 0, 1, site.refused)
+      }
+      return 0
+    }
+    let written = 0
+    for (const entry of site.table.entries) {
+      const why = this.makeCModule(site, entry, joinPath([site.cacheDir, `${entry.name}.ts`]))
+      if (why.length > 0) {
+        this.sink.report(site.source, entry.start, entry.end, why)
+      } else {
+        written = written + 1
+      }
+    }
+    return written
   }
 
   /** The directory `.nish/` is made in: the root package's, or the entry's own when it has no `package.json`. */
   cRootDir(): string {
-    const dir = this.manifestDirAbove(this.entry().path)
-    return dir ?? this.siteRoot
+    if (this.modules.length === 0) {
+      return this.siteRoot
+    }
+    return this.manifestDirAbove(this.entry().path) ?? this.siteRoot
   }
 
   /** The `nish.cImports` table that holds for `unit`, or null when no package the build knows holds the module. */

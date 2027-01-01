@@ -537,7 +537,7 @@ const ownSources = (site: CImportSite): string[] => {
 }
 
 /** The directories clang searches for `<...>` with no `-I`, as real paths: where the system's headers are. */
-const systemDirs = (args: CImportArgs, triple: string, scratch: string): string[] => {
+const systemDirs = (triple: string, scratch: string): string[] => {
   const argv: string[] = [importCompiler(), `--target=${triple}`, "-E", "-v", "-x", "c", "/dev/null"]
   const dirs: string[] = []
   let listed = false
@@ -557,10 +557,11 @@ const systemDirs = (args: CImportArgs, triple: string, scratch: string): string[
 }
 
 /** Whether a file that declares a function is the package's word and not the system's or a library pkg-config found. */
-const ownWord = (site: CImportSite, files: string[], trusted: string[]): boolean => {
+const ownWord = (site: CImportSite, files: string[], system: string[], found: string[]): boolean => {
   for (const file of files) {
     const real = realPath(file) ?? ""
-    if (insideOf(real, site.realDir) || !trusted.some((dir) => insideOf(real, dir))) {
+    const trusted = system.some((dir) => insideOf(real, dir)) || found.some((dir) => insideOf(real, dir))
+    if (insideOf(real, site.realDir) || !trusted) {
       return true
     }
   }
@@ -584,9 +585,13 @@ const addDefined = (
     return why
   }
   const argv = readCommand(flags, triple)
-  for (const word of ["-S", "-emit-llvm", "-O0", "-w", "-o", "-", "--", source]) {
-    argv.push(word)
-  }
+  argv.push("-S")
+  argv.push("-emit-llvm")
+  argv.push("-O0")
+  argv.push("-w")
+  argv.push("-o-")
+  argv.push("--")
+  argv.push(source)
   const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
   if (run.status !== 0) {
     return `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
@@ -615,7 +620,6 @@ const addDefined = (
  */
 const claimsWhy = (
   claims: MemoryClaim[],
-  args: CImportArgs,
   site: CImportSite,
   sources: string[],
   answer: PkgConfigFlags,
@@ -625,11 +629,9 @@ const claimsWhy = (
   if (claims.length === 0) {
     return ""
   }
-  const trusted = systemDirs(args, triple, scratch)
-  for (const dir of answer.includeDirs) {
-    trusted.push(realPath(dir) ?? dir)
-  }
-  const own = claims.filter((claim) => ownWord(site, claim.files, trusted))
+  const system = systemDirs(triple, scratch)
+  const found = answer.includeDirs.map((dir) => realPath(dir) ?? dir)
+  const own = claims.filter((claim) => ownWord(site, claim.files, system, found))
   if (own.length === 0) {
     return ""
   }
@@ -663,7 +665,7 @@ const writeModule = (
   if (made.status !== 0) {
     return `\`nish c-import\` refuses \`${entry.header}\` (${made.failure})${C_IMPORT_FAILED}`
   }
-  const unproved = claimsWhy(made.claims, args, site, sources, answer, triple, scratch)
+  const unproved = claimsWhy(made.claims, site, sources, answer, triple, scratch)
   if (unproved.length > 0) {
     return unproved
   }
