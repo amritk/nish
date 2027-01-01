@@ -165,15 +165,25 @@ const staticAdd = (a: i32, b: i32): i32 => toI32(toI64(a) + toI64(b))
 /** `a - b` worked in 64 bits and narrowed, for the same offsets as `staticAdd`. */
 const staticSub = (a: i32, b: i32): i32 => toI32(toI64(a) - toI64(b))
 
+/** What `staticValue` gives for an index the handler has no span for. */
+const STATIC_NO_SPAN: i32 = -2
+
 /**
  * Field `i`'s value start (`start`) or end in `r.head`, -1 for an absent field
- * (`i` below 0), or the handler's `Err` for an index it gives no span for.
+ * (`i` below 0), or `STATIC_NO_SPAN` for an index the handler gives no span
+ * for. It reads `spans` rather than `tryValueStart`, whose `Result` a server
+ * would keep for as long as it runs.
  */
-const staticValue = (r: HttpRequest, i: i32, start: boolean): Result<i32, string> => {
+const staticValue = (r: HttpRequest, i: i32, start: boolean): i32 => {
   if (i < 0) {
-    return Ok(toI32(-1))
+    return -1
   }
-  return start ? r.tryValueStart(i) : r.tryValueEnd(i)
+  const spans: i32[] = r.spans
+  const at: i32 = toI32(toI64(i) * 4 + (start ? 2 : 3))
+  if (i >= r.headerCount || at < 0 || at >= toI32(spans.length)) {
+    return STATIC_NO_SPAN
+  }
+  return spans[at]
 }
 
 /**
@@ -255,6 +265,19 @@ const staticCap = (size: i32): i32 => {
   return cap
 }
 
+/**
+ * `fileReadAt` with -1 for a failed read or a span outside `into`. Its `Result` goes back with the
+ * scope: a server reads for as long as it runs, and outside one each read
+ * would keep its own.
+ */
+const readPiece = (fd: i32, into: u8[], at: i32, n: i32, pos: i64): i32 => {
+  using _scope = arena()
+  if (at < 0 || n < 0 || at > toI32(into.length) || n > toI32(into.length) - at) {
+    return -1
+  }
+  return fileReadAt(fd, into, at, n, pos).unwrapOr(toI32(-1))
+}
+
 /** Reads `size` bytes of `fd` from its start into `into`: false when a read fails or `into` is short. */
 const staticReadAll = (fd: i32, into: u8[], size: i32): boolean => {
   let got: i32 = 0
@@ -266,7 +289,7 @@ const staticReadAll = (fd: i32, into: u8[], size: i32): boolean => {
     if (at < 0 || at > size || size > toI32(into.length)) {
       return false
     }
-    const n: i32 = fileReadAt(fd, into, at, size - at, pos).unwrapOr(toI32(-1))
+    const n: i32 = readPiece(fd, into, at, size - at, pos)
     if (n <= 0) {
       return false
     }
@@ -560,15 +583,105 @@ const staticQ = (b: u8[], start: i32, end: i32): i32 => {
   return q > 1000 ? -1 : q
 }
 
-/** A new array of `src[0 .. length)`. */
-const staticCut = (src: u8[], length: i32): u8[] => {
+/**
+ * Makes `out` hold exactly `src[0 .. length)`, `length` at most `src.length`.
+ * An array's length moves by one push or pop at a time, and `out` keeps the
+ * memory it grew to, so a response sent after a longer one allocates nothing.
+ */
+const refill = (out: u8[], src: u8[], length: i32): void => {
   const n: i32 = length < toI32(src.length) ? length : toI32(src.length)
-  if (n <= 0) {
-    return []
+  while (toI32(out.length) > n && toI32(out.length) > 0) {
+    out.pop()
   }
-  const out: u8[] = new Array<u8>(n)
+  while (toI32(out.length) < n) {
+    out.push(0)
+  }
   tryCopyBytes(out, 0, src, 0, n)
-  return out
+}
+
+/** Empties `list`, keeping its memory. */
+const clearList = (list: u8[][]): void => {
+  while (toI32(list.length) > 0) {
+    list.pop()
+  }
+}
+
+/**
+ * The names and values of the fields `staticFields` sends, made once. Memory
+ * taken outside an `arena()` block is never given back, so a field made for
+ * each response would grow the server by every request it answers.
+ */
+class StaticWords {
+  allow: u8[] = httpFieldBytes("allow")
+  methods: u8[] = httpFieldBytes("GET, HEAD")
+  contentRange: u8[] = httpFieldBytes("content-range")
+  contentType: u8[] = httpFieldBytes("content-type")
+  etag: u8[] = httpFieldBytes("etag")
+  lastModified: u8[] = httpFieldBytes("last-modified")
+  vary: u8[] = httpFieldBytes("vary")
+  acceptEncoding: u8[] = httpFieldBytes("accept-encoding")
+  acceptRanges: u8[] = httpFieldBytes("accept-ranges")
+  bytes: u8[] = httpFieldBytes("bytes")
+  typeOptions: u8[] = httpFieldBytes("x-content-type-options")
+  nosniff: u8[] = httpFieldBytes("nosniff")
+  contentEncoding: u8[] = httpFieldBytes("content-encoding")
+  br: u8[] = httpFieldBytes("br")
+  gzip: u8[] = httpFieldBytes("gzip")
+  /** The type of a name `STATIC_TYPES` has no extension for. */
+  unknown: u8[] = httpFieldBytes("application/octet-stream")
+  /** `STATIC_TYPES`, row by row: an extension and, at the same index, its type. */
+  extensions: u8[][] = []
+  types: u8[][] = []
+  /** The values that differ by file, refilled for each response. */
+  etagValue: u8[] = []
+  rangeValue: u8[] = []
+  date: u8[] = new Array<u8>(HTTP_DATE_SIZE)
+  /** Where a `Content-Range` is written; each one starts `bytes `. */
+  scratch: u8[] = new Array<u8>(64)
+
+  constructor() {
+    tryCopyBytes(this.scratch, 0, httpFieldBytes("bytes "), 0, 6)
+    let at: i32 = 0
+    while (at < toI32(STATIC_TYPES.length)) {
+      const space: i32 = toI32(STATIC_TYPES.indexOf(" ", at))
+      const bar: i32 = toI32(STATIC_TYPES.indexOf("|", space))
+      if (space < 0 || bar < 0) {
+        break
+      }
+      this.extensions.push(httpFieldBytes(STATIC_TYPES.substring(at, space)))
+      this.types.push(httpFieldBytes(STATIC_TYPES.substring(staticAdd(space, 1), bar)))
+      at = staticAdd(bar, 1)
+    }
+  }
+
+  /** What `staticContentType` answers for the name `path[0 .. m)`, as bytes the caller only reads. */
+  typeOf(path: u8[], m: i32): u8[] {
+    let start: i32 = m
+    while (start > 0 && staticByte(path, staticSub(start, 1)) !== 46) {
+      start = start - 1
+      if (staticByte(path, start) === 47) {
+        return this.unknown
+      }
+    }
+    if (start <= 0) {
+      return this.unknown
+    }
+    const size: i32 = staticSub(m, start)
+    const { extensions, types } = this
+    for (let k: i32 = 0; k < toI32(extensions.length) && k < toI32(types.length); k++) {
+      const extension: u8[] = extensions[k]
+      let n: i32 = 0
+      if (toI32(extension.length) === size) {
+        while (n < size && staticByte(extension, n) === staticLower(staticByte(path, staticAdd(start, n)))) {
+          n++
+        }
+        if (n === size) {
+          return types[k]
+        }
+      }
+    }
+    return this.unknown
+  }
 }
 
 /** Serves the files under one directory; one per server, not reentrant. */
@@ -652,6 +765,11 @@ export class StaticFiles {
   mtimes: f64[]
   /** The next slot to replace. @internal */
   hand: i32 = 0
+  /** The bytes of the response fields. */
+  private words: StaticWords = new StaticWords()
+  /** The fields of the response being started, emptied for each one. */
+  private names: u8[][] = []
+  private values: u8[][] = []
 
   /**
    * A server of the files under `root`, which is resolved once, now. Limits
@@ -743,8 +861,10 @@ export class StaticFiles {
     if (status === STATIC_NOT_FOUND) {
       return STATIC_NOT_FOUND
     }
-    const names: u8[][] = []
-    const values: u8[][] = []
+    // `start` reads the fields before it returns, so the next request may reuse the arrays.
+    const { names, values } = this
+    clearList(names)
+    clearList(values)
     this.staticFields(status, names, values)
     const before: i32 = r.state
     let sent: i32 = server.start(r, status, names, values, toI32(this.staticBodyLength(status)))
@@ -815,8 +935,10 @@ export class StaticFiles {
     if (status === STATIC_NOT_FOUND) {
       return Ok(STATIC_NOT_FOUND)
     }
-    const names: u8[][] = []
-    const values: u8[][] = []
+    // `tryStart` reads the fields before it returns, so the next request may reuse the arrays.
+    const { names, values } = this
+    clearList(names)
+    clearList(values)
     this.staticFields(status, names, values)
     const started: Result<i32, string> = h.tryStart(
       r,
@@ -868,23 +990,48 @@ export class StaticFiles {
    * @internal Called by `tryServeHandler`, which `serveHandler` answers through.
    */
   staticRequest(r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
-    const ae: i32 = r.header("accept-encoding")
-    this.acceptStart = staticValue(r, ae, true).orReturn()
-    this.acceptEnd = staticValue(r, ae, false).orReturn()
-    const nm: i32 = r.header("if-none-match")
-    this.noneMatchStart = staticValue(r, nm, true).orReturn()
-    this.noneMatchEnd = staticValue(r, nm, false).orReturn()
-    const ims: i32 = r.header("if-modified-since")
-    this.sinceStart = staticValue(r, ims, true).orReturn()
-    this.sinceEnd = staticValue(r, ims, false).orReturn()
-    const rg: i32 = r.header("range")
-    this.rangeStart = staticValue(r, rg, true).orReturn()
-    this.rangeEnd = staticValue(r, rg, false).orReturn()
-    const ir: i32 = r.header("if-range")
-    this.ifRangeStart = staticValue(r, ir, true).orReturn()
-    this.ifRangeEnd = staticValue(r, ir, false).orReturn()
+    const missing: i32 = this.staticSpans(r)
+    if (missing >= 0) {
+      return r.tryValueStart(missing)
+    }
     const head: boolean = r.methodIs("HEAD")
     return Ok(this.staticPlan(r.head, pathStart, pathEnd, head || r.methodIs("GET"), head))
+  }
+
+  /**
+   * Copies the spans of the headers an answer depends on: -1, or the index of
+   * a field the handler gives no value span for.
+   * @internal Called by `staticRequest`.
+   */
+  staticSpans(r: HttpRequest): i32 {
+    const ae: i32 = r.header("accept-encoding")
+    this.acceptStart = staticValue(r, ae, true)
+    this.acceptEnd = staticValue(r, ae, false)
+    const nm: i32 = r.header("if-none-match")
+    this.noneMatchStart = staticValue(r, nm, true)
+    this.noneMatchEnd = staticValue(r, nm, false)
+    const ims: i32 = r.header("if-modified-since")
+    this.sinceStart = staticValue(r, ims, true)
+    this.sinceEnd = staticValue(r, ims, false)
+    const rg: i32 = r.header("range")
+    this.rangeStart = staticValue(r, rg, true)
+    this.rangeEnd = staticValue(r, rg, false)
+    const ir: i32 = r.header("if-range")
+    this.ifRangeStart = staticValue(r, ir, true)
+    this.ifRangeEnd = staticValue(r, ir, false)
+    if (this.acceptStart === STATIC_NO_SPAN || this.acceptEnd === STATIC_NO_SPAN) {
+      return ae
+    }
+    if (this.noneMatchStart === STATIC_NO_SPAN || this.noneMatchEnd === STATIC_NO_SPAN) {
+      return nm
+    }
+    if (this.sinceStart === STATIC_NO_SPAN || this.sinceEnd === STATIC_NO_SPAN) {
+      return ims
+    }
+    if (this.rangeStart === STATIC_NO_SPAN || this.rangeEnd === STATIC_NO_SPAN) {
+      return rg
+    }
+    return this.ifRangeStart === STATIC_NO_SPAN || this.ifRangeEnd === STATIC_NO_SPAN ? ir : -1
   }
 
   /**
@@ -1451,7 +1598,7 @@ export class StaticFiles {
     if (n < 0 || n > toI32(chunk.length)) {
       return 0
     }
-    const got: i32 = fileReadAt(this.fd, chunk, 0, n, pos).unwrapOr(toI32(-1))
+    const got: i32 = readPiece(this.fd, chunk, 0, n, pos)
     for (let k: i32 = 0; k < n && k < toI32(chunk.length); k++) {
       if (k >= got) {
         chunk[k] = 0
@@ -1474,80 +1621,81 @@ export class StaticFiles {
   }
 
   /**
-   * Pushes the response fields for `status` onto `names` and `values`, all
-   * made fresh: the caller holds them in an arena block.
+   * Pushes the response fields for `status` onto `names` and `values`. The
+   * bytes belong to this object, and those that differ by file change at the
+   * next call, so the caller sends the response before it makes another.
    * @internal Called by `serve` and `serveHandler`.
    */
   staticFields(status: i32, names: u8[][], values: u8[][]): void {
+    const words: StaticWords = this.words
     // The errors: a 503 has no field of its own.
     if (status > 304) {
       if (status === 405) {
-        names.push(httpFieldBytes("allow"))
-        values.push(httpFieldBytes("GET, HEAD"))
+        names.push(words.allow)
+        values.push(words.methods)
       } else if (status === 416) {
-        // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
-        // `scratch` holds; -1 would send the 416 without the field, which
-        // RFC 9110 §15.5.17 only recommends.
-        const scratch: u8[] = new Array<u8>(64)
-        const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
-          ? staticDigits(scratch, 8, this.size, 10)
-          : -1
-        if (at >= 0) {
-          names.push(httpFieldBytes("content-range"))
-          values.push(staticCut(scratch, at))
-        }
+        this.staticContentRange(true, names, values)
       }
       return
     }
-    const path: u8[] = this.path
-    const m: i32 = this.pathLength
-    // `0 <= pathLength <= path.length` holds once `staticResolve` sets it;
-    // the guard keeps `String.fromBytes` proven for a `--deny-panics` caller.
-    if (status !== 304 && m >= 0 && m <= toI32(path.length)) {
-      const type: string = staticContentType(String.fromBytes(path, 0, m))
-      names.push(httpFieldBytes("content-type"))
-      values.push(httpFieldBytes(type))
+    if (status !== 304) {
+      names.push(words.contentType)
+      values.push(words.typeOf(this.path, this.pathLength))
     }
     if (this.etagLength > 0) {
-      names.push(httpFieldBytes("etag"))
-      values.push(staticCut(this.etag, this.etagLength))
+      refill(words.etagValue, this.etag, this.etagLength)
+      names.push(words.etag)
+      values.push(words.etagValue)
     }
-    const date: u8[] = new Array<u8>(HTTP_DATE_SIZE)
-    if (httpDateWrite(date, 0, this.staticSecond()) > 0) {
-      names.push(httpFieldBytes("last-modified"))
-      values.push(date)
+    if (httpDateWrite(words.date, 0, this.staticSecond()) > 0) {
+      names.push(words.lastModified)
+      values.push(words.date)
     }
     if (this.limits.precompressed) {
-      names.push(httpFieldBytes("vary"))
-      values.push(httpFieldBytes("accept-encoding"))
+      names.push(words.vary)
+      values.push(words.acceptEncoding)
     }
     if (status === 304) {
       return
     }
-    names.push(httpFieldBytes("accept-ranges"))
-    values.push(httpFieldBytes("bytes"))
-    names.push(httpFieldBytes("x-content-type-options"))
-    values.push(httpFieldBytes("nosniff"))
+    names.push(words.acceptRanges)
+    values.push(words.bytes)
+    names.push(words.typeOptions)
+    values.push(words.nosniff)
     if (this.coding !== StaticCoding.Identity) {
-      names.push(httpFieldBytes("content-encoding"))
-      values.push(httpFieldBytes(this.coding === StaticCoding.Br ? "br" : "gzip"))
+      names.push(words.contentEncoding)
+      values.push(this.coding === StaticCoding.Br ? words.br : words.gzip)
     }
     if (status === 206) {
-      const scratch: u8[] = new Array<u8>(64)
-      // Three numbers below 2^31 (`STATIC_MAX_FILE`) and the words around
-      // them, 38 bytes at most, fit `scratch`'s 64, so the field is never
-      // dropped: a 206 without it would break RFC 9110 §15.3.7.
-      let at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes "), 0, 6)
-        ? staticDigits(scratch, 6, this.from, 10)
-        : -1
+      this.staticContentRange(false, names, values)
+    }
+  }
+
+  /**
+   * Pushes the `Content-Range` of a 416 (`bytes *`, `/`, the size) or of a 206
+   * (`bytes `, the first byte, `-`, the last, `/`, the size).
+   * @internal Called by `staticFields`.
+   */
+  staticContentRange(unsatisfied: boolean, names: u8[][], values: u8[][]): void {
+    const words: StaticWords = this.words
+    const scratch: u8[] = words.scratch
+    // Three numbers below 2^31 (`STATIC_MAX_FILE`) and the words around
+    // them, 38 bytes at most, fit `scratch`'s 64, so the field is never
+    // dropped: a 206 without it would break RFC 9110 §15.3.7.
+    let at: i32 = 6
+    if (unsatisfied) {
+      at = staticPut(scratch, at, 42)
+    } else {
+      at = staticDigits(scratch, at, this.from, 10)
       at = staticPut(scratch, at, 45)
       at = staticDigits(scratch, at, staticSub64(this.to, 1), 10)
-      at = staticPut(scratch, at, 47)
-      at = staticDigits(scratch, at, this.size, 10)
-      if (at >= 0) {
-        names.push(httpFieldBytes("content-range"))
-        values.push(staticCut(scratch, at))
-      }
+    }
+    at = staticPut(scratch, at, 47)
+    at = staticDigits(scratch, at, this.size, 10)
+    if (at >= 0) {
+      refill(words.rangeValue, scratch, at)
+      names.push(words.contentRange)
+      values.push(words.rangeValue)
     }
   }
 }

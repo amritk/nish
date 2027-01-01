@@ -12,9 +12,13 @@
 //   4. Twenty-one clients leave a response the program has ended, before reading
 //      any of it, and the next client gets every byte of its own answer and
 //      none of what was left. The `HttpHandler` also refuses no piece of theirs.
+//   5. One client asks for a small file over and over, and for the errors
+//      and ranges of it. `serve` leaves nothing in the arena for any of them,
+//      and `tryServeHandler` only the handler's own `Result`s.
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
+import { answers } from "./answers"
 import { RoundClient, WAIT_NANOS } from "./client"
 import { FILE_BLOCK, fileByte, RoundRig, SIZE, WWW } from "./rig"
 
@@ -37,6 +41,9 @@ const STALLS: i32 = 3
 
 /** The most the program may grow, in KiB, after the first body: less than one more of them. */
 const CEILING_KIB: i64 = toI64(SIZE) / 1024
+
+/** The most one `tryServeHandler` may leave: the `Result`s of `tryStart`, `tryWrite`, `tryEnd` and its own. */
+const HANDLER_KEEPS: i64 = 128
 
 /** `idleTimeout` where it must not end a case, and where it must. */
 const LONG_MS: i32 = 60000
@@ -123,7 +130,8 @@ export const main = (): i32 => {
   mkdirSync("build/link/net_static_memory_rounds").isOk()
   mkdirSync(WWW).isOk()
   const file: string = `${WWW}/big.txt`
-  t.ok("the fixture is written", writeBig(file))
+  const small: string = `${WWW}/small.txt`
+  t.ok("the fixture is written", writeBig(file) && writeFileSync(small, "a small file\n").isOk())
   const carriers: string[] = ["HTTP/1.1", "h2c", "HttpHandler"]
   for (let c: i32 = 0; c < toI32(carriers.length); c++) {
     const name: string = carriers[c]
@@ -149,7 +157,11 @@ export const main = (): i32 => {
     t.ok(`${name} client gone after the end: and the next client gets its own answer`, next.readsFile())
     next.close()
     rig.unlisten()
+    const many = new RoundRig(LONG_MS)
+    answers(t, name, many, many.port(c), c === 2 ? HANDLER_KEEPS : toI64(0))
+    many.unlisten()
   }
   unlinkSync(file).isOk()
+  unlinkSync(small).isOk()
   return t.done()
 }

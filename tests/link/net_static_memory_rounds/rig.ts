@@ -1,6 +1,6 @@
 // The server half of `net_static_memory_rounds`: an `HttpServer` with an
 // HTTP/1.1 and an h2c listener, and beside it an `HttpHandler`, each taking
-// the same four routes. One sends a file, one a body the program writes piece
+// the same routes. One sends a file, one a body the program writes piece
 // by piece, one the same body without ever ending it, and one never answers.
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { HANDLER_REFUSED, HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
@@ -33,17 +33,19 @@ const PIECE: i32 = 65536
 const ROUTE_FILE: i32 = 0
 const ROUTE_MADE: i32 = 1
 const ROUTE_OPEN: i32 = 2
+const ROUTE_POSTED: i32 = 4
 
 /** The most connections of one listener, and requests of the `HttpServer`: more than any case holds at once. */
 const ROOM: i32 = 64
 
-/** The four routes, in the order the constants above number them. */
+/** The routes, in the order the constants above number them: a file is also posted to, which `StaticFiles` refuses. */
 const router = (): Router => {
   const routes = new Router(new RouterLimits())
   routes.add("GET", "/static/*")
   routes.add("GET", "/made")
   routes.add("GET", "/open")
   routes.add("GET", "/hold")
+  routes.add("POST", "/static/*")
   return routes
 }
 
@@ -58,6 +60,10 @@ export class RoundRig {
   handlerPort: i32 = 0
   /** How many requests were taken, answered or not. */
   taken: i32 = 0
+  /** How many arena bytes the calls into `files` have left allocated. */
+  kept: i64 = 0
+  /** How long a step waits for a client with nothing to say. */
+  waitMs: i32 = 1
   /** How many pieces of a body the `HttpHandler` refused: bytes its last response left on a request count against the next one's `content-length`. */
   refused: i32 = 0
   /** The last request of `HttpServer`'s the program wrote a body to. */
@@ -121,18 +127,27 @@ export class RoundRig {
     }
   }
 
+  /** Adds what one call left: `Arena.used()` is a place in the current chunk, so it falls when a call takes the next one. */
+  private count(left: i64): void {
+    this.kept += left > 0 ? left : 0
+  }
+
   /** One turn of both loops, and what its route says for every request either took. */
   step(): void {
     const h: HttpServer = this.h
-    h.wait(1)
+    h.wait(this.waitMs)
     while (h.ready()) {
       const r: HttpServerRequest | null = h.take()
       if (r === null) {
         break
       }
       this.taken += 1
-      if (r.route === ROUTE_FILE) {
-        this.files.serve(h, r, r.tryParamStart(0).unwrapOr(0), r.tryParamEnd(0).unwrapOr(0))
+      if (r.route === ROUTE_FILE || r.route === ROUTE_POSTED) {
+        const start: i32 = r.tryParamStart(0).unwrapOr(0)
+        const end: i32 = r.tryParamEnd(0).unwrapOr(0)
+        const before: i64 = Arena.used()
+        this.files.serve(h, r, start, end)
+        this.count(Arena.used() - before)
       } else if (r.route === ROUTE_MADE || r.route === ROUTE_OPEN) {
         this.make(r)
       }
@@ -142,8 +157,12 @@ export class RoundRig {
     let req: HttpRequest | null = handler.take()
     while (req !== null) {
       this.taken += 1
-      if (req.route === ROUTE_FILE) {
-        this.files.tryServeHandler(handler, req, req.tryParamStart(0).unwrapOr(0), req.tryParamEnd(0).unwrapOr(0)).isOk()
+      if (req.route === ROUTE_FILE || req.route === ROUTE_POSTED) {
+        const start: i32 = req.tryParamStart(0).unwrapOr(0)
+        const end: i32 = req.tryParamEnd(0).unwrapOr(0)
+        const before: i64 = Arena.used()
+        this.files.tryServeHandler(handler, req, start, end).isOk()
+        this.count(Arena.used() - before)
       } else if (req.route === ROUTE_MADE || req.route === ROUTE_OPEN) {
         this.makeOwn(req)
       }
