@@ -95,9 +95,10 @@ bytes follow, is answered 400 and `handle` is not called.
 
 `handle` may wait. Past `deadline` milliseconds from its start, computing
 included, it is cancelled, which ends its waits early, and the answer it then
-returns is the answer: a handler that never waits is not interrupted. Nor
-may a wait that has nothing to wait for be, such as `sleep(0)`, where `serve`
-ends it. A `deadline` of 0 or less sets none.
+returns is the answer: a handler that never waits is not interrupted. A
+wait that is over at once, such as `sleep(0)`, may answer that it ended whole
+although the deadline has passed, where under `serve` it answers that it was
+cut short. A `deadline` of 0 or less sets none.
 
 Memory: the answer is the caller's. The request, and what `handle`
 allocates, live in the memory of the task that calls `dispatch`.

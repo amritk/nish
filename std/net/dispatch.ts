@@ -361,10 +361,11 @@ const handleInTime = async (
   ms: i32
 ): Promise<Response> => {
   // The clock starts first, so that what the handler computes before its first
-  // wait counts, as it does under `serve`, unless that wait is over at once
-  // (`sleep(0)`): then the handler goes on before the race sees the clock. The
-  // race cancels the handler without cancelling the task that called
-  // `dispatch`, which may have a deadline of its own.
+  // wait counts, as it does under `serve`. If that wait is over at once
+  // (`sleep(0)`), the handler is cancelled all the same, but the wait itself
+  // answers that it ended whole. The race cancels the handler without
+  // cancelling the task that called `dispatch`, which may have a deadline of
+  // its own.
   const [_first, _expired, res] = await raceAll(expiry(ms), handle(req))
   return res
 }
@@ -388,9 +389,10 @@ const handleInTime = async (
  *
  * `handle` may wait. Past `deadline` milliseconds from its start, computing
  * included, it is cancelled, which ends its waits early, and the answer it then
- * returns is the answer: a handler that never waits is not interrupted. Nor
- * may a wait that has nothing to wait for be, such as `sleep(0)`, where `serve`
- * ends it. A `deadline` of 0 or less sets none.
+ * returns is the answer: a handler that never waits is not interrupted. A
+ * wait that is over at once, such as `sleep(0)`, may answer that it ended whole
+ * although the deadline has passed, where under `serve` it answers that it was
+ * cut short. A `deadline` of 0 or less sets none.
  *
  * Memory: the answer is the caller's. The request, and what `handle`
  * allocates, live in the memory of the task that calls `dispatch`.

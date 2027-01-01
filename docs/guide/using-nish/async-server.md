@@ -379,6 +379,9 @@ differences:
   end, is answered 400, and the handler is not called.
 - There is no 503. You decide how many calls run at once.
 - Any number of distinct content types is sent. `serve` answers a 65th 500.
+- Past the `deadline`, a wait that is over at once, such as `sleep(0)`, may
+  answer true, where under `serve` it answers false. The handler is cancelled
+  all the same: `cancelled()` is true.
 
 Of `ServeLimits`, `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes`
 and `deadline`. `responseBytes` is 64 KiB unless you raise it, so a handler that
