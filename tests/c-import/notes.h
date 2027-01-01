@@ -81,4 +81,6 @@ extern int bad NOTE("nish:count(n)");
 #elif BAD == 20
 /* A macro after `_Nonnull` hides it from clang's type. */
 int bad(const void *_Nonnull data NOTE("nish:size(len)"), size_t len);
+#elif BAD == 21
+int bad(_Bool *out NOTE("nish:out"));
 #endif

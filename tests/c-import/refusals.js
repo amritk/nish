@@ -157,8 +157,11 @@ const granting = (dependencyNish, grant) => ({
 
   const bad = build("dep-root-refused", granting(entry({}), { cImports: ["one"], sources: 3 }))
   check(
-    "a root whose own `link` is refused grants a dependency nothing",
-    bad.status === 1 && !fs.existsSync(path.join(work, "dep-root-refused", ".nish")),
+    "a root whose own `link` is refused grants a dependency nothing, and the import says why",
+    bad.status === 1 &&
+      /main\.ts|index\.ts/.test(bad.stderr) &&
+      bad.stderr.includes("`link` in package.json is refused") &&
+      !fs.existsSync(path.join(work, "dep-root-refused", ".nish")),
     shown(bad)
   )
 }

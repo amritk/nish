@@ -131,6 +131,85 @@ const sysroot = process.env.WASI_SYSROOT
   )
 }
 
+// An entry's own `libraries` stand in for the ones pkg-config answers.
+{
+  const dir = packageOf("own-libraries", {
+    "package.json": {
+      name: "own-libraries",
+      nish: {
+        cImports: {
+          far: { header: "far.h", pkgConfig: "far", link: ["near"] },
+        },
+      },
+    },
+    "include/far.h": "int far_one(void);\n",
+    "near.c": "int far_one(void) { return 1; }\n",
+    "bin/pkg-config": `#!/bin/sh\necho "-I${work}/own-libraries/include -L${work}/own-libraries/lib -lnish-no-such-library"\n`,
+    "main.ts":
+      'import { far_one } from "c:far"\n\nexport const main = (): i32 => {\n  console.log(far_one())\n  return 0\n}\n',
+  })
+  fs.chmodSync(path.join(dir, "bin", "pkg-config"), 0o755)
+  const made = spawnSync(
+    "sh",
+    ["-c", "mkdir -p lib && clang -c near.c -o near.o && ar rcs lib/libnear.a near.o"],
+    { cwd: dir, encoding: "utf8", timeout: 60_000 }
+  )
+  const ran = nish(dir, ["run", "main.ts"], { PATH: `${path.join(dir, "bin")}:${process.env.PATH}` })
+  check(
+    "an entry's own libraries are linked in place of the ones pkg-config answers",
+    made.status === 0 && ran.stdout === "1\n",
+    shown(ran)
+  )
+}
+
+// Two packages' entries of one name are two modules.
+{
+  const entry = { one: { header: "c/one.h" } }
+  const dir = packageOf("two-packages", {
+    ...one("#define ONE 1\n"),
+    "package.json": {
+      name: "two-packages",
+      dependencies: { dep: "1" },
+      nish: { cImports: entry, link: { dependencies: { dep: { cImports: ["one"] } } } },
+    },
+    "main.ts":
+      'import { ONE } from "c:one"\nimport { dep } from "dep"\n\nexport const main = (): i32 => {\n  console.log(ONE)\n  console.log(dep())\n  return 0\n}\n',
+    "node_modules/dep/package.json": {
+      name: "dep",
+      version: "1.0.0",
+      exports: { ".": { nish: "./index.ts" } },
+      nish: { cImports: entry },
+    },
+    "node_modules/dep/index.ts": 'import { ONE } from "c:one"\n\nexport const dep = (): i32 => ONE\n',
+    "node_modules/dep/c/one.h": "#define ONE 2\n",
+  })
+  const ran = nish(dir, ["run", "main.ts"])
+  check("a dependency's `c:one` is its own, beside the root's", ran.stdout === "1\n2\n", shown(ran))
+}
+
+// An annotated function whose body is in the header needs no source that defines it.
+{
+  const dir = packageOf("inlined", {
+    ...one(
+      'static inline int one_of(int *at __attribute__((annotate("nish:out")))) { *at = 5; return 1; }\n'
+    ),
+    "package.json": {
+      name: "inlined",
+      nish: { cImports: { one: { header: "c/one.h" } }, link: { sources: ["c/other.c"] } },
+    },
+    "c/other.c": "int other(void) { return 0; }\n",
+    "main.ts": "export const main = (): i32 => 0\n",
+    "tsconfig.json": "{}",
+  })
+  const ran = nish(dir, ["c-import", "--sync"])
+  const module = path.join(dir, ".nish", "c", "host", "one.ts")
+  check(
+    "an annotated `static inline` function is bound beside a source that does not define it",
+    ran.status === 0 && fs.readFileSync(module, "utf8").includes("declare function one_of_inline("),
+    shown(ran)
+  )
+}
+
 // `nish c-import --sync`: the modules a build would write, and the `paths`
 // entry that lets `tsc` and an editor find them.
 {
