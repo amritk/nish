@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
+import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { buildDir, check, picks, root, selects, shown } from "./harness.js"
 
 export const codeReservationsSections = () => {
@@ -143,4 +144,48 @@ export const codeReservationsSections = () => {
 
   const own = script("--check")
   check("code-reservations: no two plans in .claude/plans reserve one code", own.status === 0, shown(own))
+
+  // A full band's next code has five digits (NL21000 after NL2999). Each reader
+  // is run over one: the registry's as a function, every other as the pattern
+  // its source holds, against the lines that kind of reader is given.
+  const registry = fs.readFileSync(path.join(root, "src/diagnostics/codes.ts"), "utf8")
+  const entry = /^(\s+)"(?:[^"\\]|\\.)*",\n\s+"NL2\d+",$/m.exec(registry)
+  const added = `${entry[1]}"a fragment no compiler prints",\n${entry[1]}"NL21000",`
+  const pairs = parseCodesRegistry(
+    registry.replace(entry[0], () => `${added}\n${entry[0]}`),
+    "codes.ts and NL21000"
+  )
+  const lines = [
+    "NL21000",
+    "NL21000  no program reaches it",
+    "## NL21000",
+    "| NL21000 | a refusal | `a = b` |",
+    "main.ts:2:20 error NL21000: a refusal",
+    "nl21000_a_refusal.ts",
+  ]
+  const readers = {
+    "scripts/gen-reference.mjs": 2,
+    "tests/diagnostic-coverage.js": 1,
+    "tests/differential/emit-ts.js": 1,
+    "tests/suite/cli.js": 1,
+    "tests/suite/docs.js": 1,
+    "tests/suite/release.js": 2,
+    "tests/suite/selfhost.js": 2,
+  }
+  const literal = /\/((?:\\.|[^/\\\n])*nl\(?\\d\{4(?:,5)?\}(?:\\.|[^/\\\n])*)\/[a-z]*/gi
+  const misreads = Object.entries(readers).flatMap(([file, count]) => {
+    const found = [...fs.readFileSync(path.join(root, file), "utf8").matchAll(literal)].map((m) => m[1])
+    const short = found.filter(
+      (source) => !lines.some((l) => new RegExp(source).exec(l)?.[0].includes("21000"))
+    )
+    return [
+      ...(found.length === count ? [] : [`${file}: ${found.length} patterns read a code, not ${count}`]),
+      ...short.map((source) => `${file}: /${source}/ does not read NL21000`),
+    ]
+  })
+  check(
+    "code-reservations: every reader of a diagnostic code reads one of five digits",
+    pairs.some((p) => p.code === "NL21000") && misreads.length === 0,
+    misreads.join("\n") || "scripts/codes-registry.js does not read NL21000"
+  )
 }

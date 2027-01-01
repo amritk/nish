@@ -2012,8 +2012,9 @@ const unreachableCodes = (text) =>
   new Map(
     text
       .split("\n")
-      .filter((l) => /^NL\d{4} {2}/.test(l))
-      .map((l) => [l.slice(0, 6), l.slice(8).trim()])
+      .map((l) => /^(NL\d{4,5}) {2}(.*)$/.exec(l))
+      .filter((m) => m !== null)
+      .map((m) => [m[1], m[2].trim()])
   )
 
 /** Every `tests/wordings/nl####_*.ts` example, with its `.err` and `.args`, by code. */
@@ -2021,7 +2022,7 @@ const wordingExamples = () => {
   const out = new Map()
   const dir = path.join(root, wordingsDir)
   for (const name of fs.readdirSync(dir).sort()) {
-    const m = /^nl(\d{4})_.*\.ts$/.exec(name)
+    const m = /^nl(\d{4,5})_.*\.ts$/.exec(name)
     if (!m) {
       continue
     }

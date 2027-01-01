@@ -95,7 +95,7 @@ const BUILD = path.join(root, "build", "test", "wordings")
 const NODE_ENTRY = /\.(?:js|mjs|cjs)$/
 
 /** A wordings case is named for the code it pins, so the directory is the coverage map. */
-const CASE_NAME = /^(nl\d{4})_[a-z0-9_]+\.ts$/
+const CASE_NAME = /^(nl\d{4,5})_[a-z0-9_]+\.ts$/
 
 /**
  * The registry as the compilers hold it: fragment first, code second, flat,
