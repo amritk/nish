@@ -840,14 +840,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:2049:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:2050:12", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:2054:30", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:2055:49", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2048:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2049:12", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:2053:30", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2054:49", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:2057:23", "proven": true },
                 { "kind": "overflow", "at": "std/sqlite.ts:2058:23", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:2059:23", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:2059:81", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:2060:35", "proven": true }
+                { "kind": "overflow", "at": "std/sqlite.ts:2058:81", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:2059:35", "proven": true }
               ]
             },
             {
@@ -880,16 +880,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:1921:87", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1936:13", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1938:7", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1941:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1944:15", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1946:14", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1920:87", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1935:13", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1937:7", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1940:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1943:15", "proven": true },
+                { "kind": "index", "at": "std/sqlite.ts:1945:14", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1948:11", "proven": true },
                 { "kind": "overflow", "at": "std/sqlite.ts:1949:11", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1950:11", "proven": true },
-                { "kind": "index", "at": "std/sqlite.ts:1953:7", "proven": true },
-                { "kind": "overflow", "at": "std/sqlite.ts:1953:13", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1952:7", "proven": true },
+                { "kind": "overflow", "at": "std/sqlite.ts:1952:13", "proven": true }
               ]
             },
             {
@@ -898,7 +898,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:2025:42", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:2024:42", "proven": true }
               ]
             },
             {
@@ -922,7 +922,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1964:12", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1963:12", "proven": true }
               ]
             },
             {
@@ -931,7 +931,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/sqlite.ts:2008:23", "proven": true }
+                { "kind": "overflow", "at": "std/sqlite.ts:2007:23", "proven": true }
               ]
             },
             {
@@ -940,7 +940,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/sqlite.ts:1996:12", "proven": true }
+                { "kind": "index", "at": "std/sqlite.ts:1995:12", "proven": true }
               ]
             },
             {

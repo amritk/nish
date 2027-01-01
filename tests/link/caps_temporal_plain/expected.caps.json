@@ -118,8 +118,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal-tzif.ts:745:24", "allowed": true },
-                { "kind": "oom", "at": "std/temporal-tzif.ts:757:9", "allowed": true }
+                { "kind": "oom", "at": "std/temporal-tzif.ts:744:24", "allowed": true },
+                { "kind": "oom", "at": "std/temporal-tzif.ts:756:9", "allowed": true }
               ]
             },
             {
@@ -149,8 +149,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:686:61", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:701:50", "proven": true }
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:685:61", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:700:50", "proven": true }
               ]
             },
             {
@@ -159,7 +159,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:664:58", "proven": true }
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:663:58", "proven": true }
               ]
             },
             {
@@ -168,9 +168,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:718:50", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:726:23", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:726:66", "proven": true }
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:717:50", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:725:23", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:725:66", "proven": true }
               ]
             },
             {
@@ -207,15 +207,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:20", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:29", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:29", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1062:52", "proven": true },
-                { "kind": "oom", "at": "std/temporal-tzif.ts:1065:22", "allowed": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1066:21", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1066:32", "proven": true },
-                { "kind": "overflow", "at": "std/temporal-tzif.ts:1066:39", "proven": true },
-                { "kind": "oom", "at": "std/temporal-tzif.ts:1071:5", "allowed": true }
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1052:20", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1052:29", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1052:29", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1055:52", "proven": true },
+                { "kind": "oom", "at": "std/temporal-tzif.ts:1058:22", "allowed": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:21", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:32", "proven": true },
+                { "kind": "overflow", "at": "std/temporal-tzif.ts:1059:39", "proven": true },
+                { "kind": "oom", "at": "std/temporal-tzif.ts:1064:5", "allowed": true }
               ]
             },
             {
