@@ -108,9 +108,13 @@
  * clang 18.1.3 on linux-x64. A native panic now hands its message to the hook, so
  * the range panics format into a buffer, and `nish_panic_chain` keeps the first 1,024
  * bytes of what it writes. It is the core's because every panic is.
+ *
+ * Raised by 27, to 3,007, for `nish_wipe`'s 16-byte stores: a TLS connection wipes
+ * buffers of 16 to 36 KB when it closes. Measured 3,007 against 2,980 on 2027-01-01
+ * with clang 18.1.3 on linux-x64.
  */
 // TEXT here is the .text section of the core runtime.c, not runtime-text.c (next).
-const RUNTIME_TEXT_BUDGET = 2980
+const RUNTIME_TEXT_BUDGET = 3007
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-text.c`:
  * strings (`nish_str_*`) and the number formatting (`nish_f64_format`, the Zmij tables'
@@ -309,8 +313,11 @@ const RUNTIME_OS_TEXT_BUDGET = 6144
  * Raised by 308, to 3,185, for the panic hook and `nish_init` (as above): 279, and 29
  * for the thread-local flag that lets a hook that panics end the process, measured
  * 3,185 against 2,877 on 2026-12-25 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 27, to 3,212, for `nish_wipe`'s 16-byte stores (as above), measured 3,212
+ * against 3,185 on 2027-01-01 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 3185
+const RUNTIME_THREADS_TEXT_BUDGET = 3212
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -347,9 +354,13 @@ const RUNTIME_THREADS_TEXT_BUDGET = 3185
  * Raised to 3,581 and 3,802 (320 and 308 more) for the panic hook and `nish_init` (as
  * above), measured on 2026-12-25 with clang 18.1.3 on linux-x64 against 3,261 and
  * 3,494.
+ *
+ * Raised to 3,608 and 3,829 (27 more each) for `nish_wipe`'s 16-byte stores (as
+ * above), measured on 2027-01-01 with clang 18.1.3 on linux-x64 against 3,581 and
+ * 3,802.
  */
-const RUNTIME_RANGE_TEXT_BUDGET = 3581
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3802
+const RUNTIME_RANGE_TEXT_BUDGET = 3608
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3829
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across
