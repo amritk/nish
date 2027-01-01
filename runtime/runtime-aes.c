@@ -30,13 +30,12 @@
  *
  *   [0, 16 * (rounds + 1))   the FIPS 197 key schedule, round key r at 16 * r,
  *                            each in the byte order the cipher XORs it in
- *   [240, 304)               H, H^2, H^3 and H^4 for GHASH, H = E(K, 0^128),
- *                            each as two u64 lanes, low then high, of the block
- *                            read as a big-endian 128-bit number
- *   [304, 368)               for each power, its two halves XORed together in
- *                            both lanes: Karatsuba's middle operand, kept so a
- *                            multiply by a power costs three carry-less
- *                            products, not four
+ *   [240, 368)               H, H^2, ... H^8 for GHASH, H = E(K, 0^128), each
+ *                            multiplied by x in GCM's field and held as two u64
+ *                            lanes, low then high, of the block read as a
+ *                            big-endian 128-bit number. The extra x is the one
+ *                            bit a bit-reflected product is short of, paid
+ *                            once here and not on every multiply
  *   everything else          zero
  *
  * H sits at a fixed offset rather than after the schedule because
@@ -68,7 +67,7 @@
  * bit-reflected carry-less method of S. Gueron and M. E. Kounavis, "Intel
  * Carry-Less Multiplication Instruction and its Usage for Computing the GCM
  * Mode" (Intel, rev. 2.02, 2014), written here from the paper's description,
- * with the aggregated reduction of its §5 over four blocks.
+ * with the aggregated reduction of its §5 over eight blocks.
  */
 #include <stdint.h>
 
@@ -122,12 +121,24 @@ typedef uint32_t nish_aes_u32u __attribute__((aligned(1), may_alias));
 #else
 #define NISH_AES_TARGET __attribute__((target("+aes"), NISH_AES_NO_LIBC))
 #endif
+/* An asm operand that keeps the 128-bit vector `v` in a register, changed for
+   all the optimiser knows. */
+#if defined(NISH_AES_X86)
+#define NISH_AES_VREG(v) "+x"(v)
+#else
+#define NISH_AES_VREG(v) "+w"(v)
+#endif
 #define NISH_AES_INLINE static inline __attribute__((always_inline)) NISH_AES_TARGET
 
 /* Byte offsets in `rk` (the layout in the header). */
 #define NISH_AES_HPOW 240
-#define NISH_AES_HMID 304
 #define NISH_AES_HEND 368
+/* H to H^8. */
+#define NISH_AES_POWERS 8
+
+/* The coefficients of x^127, x^126 and x^121 in a reflected block's high word:
+   with the 1 at the other end, GHASH's x^128 + x^7 + x^2 + x + 1. */
+#define NISH_AES_POLY 0xc200000000000000ull
 
 NISH_AES_INLINE nish_aes_u8x16 nish_aes_load(const char *p) {
   return *(const nish_aes_u8x16u *)p;
@@ -296,26 +307,29 @@ NISH_AES_INLINE nish_aes_u64x2 nish_aes_clmul_hi(nish_aes_u64x2 a, nish_aes_u64x
 }
 #endif
 
-/* GHASH's reduction (SP 800-38D §6.3): the 256-bit product `hi:lo` of two
-   reflected blocks is the true product shifted right by one, so it is shifted
-   left once, and then its low half -- the coefficients of x^128 and up -- is
-   folded into the high half by x^128 = x^7 + x^2 + x + 1, in two steps
-   because the fold of its lowest bits lands back in the low half (Gueron and
-   Kounavis, Algorithm 4 and §4's shift). */
+/* GHASH's reduction. Every product here has a power of H already multiplied by
+   x (`nish_aes_times_x`) on one side, which makes up the one-bit shift the
+   reflected order leaves in a 255-bit carry-less product (Gueron and Kounavis,
+   §3). What is left is to fold the low half, the coefficients of x^128 and up,
+   into the high one, 64 bits at a time: POLY is GHASH's polynomial in the same
+   order, and adding a lane times POLY clears that lane and adds its remainder
+   above it. Two carry-less multiplies, where shifts took some thirty
+   operations. */
 NISH_AES_INLINE nish_aes_u64x2 nish_aes_reduce(nish_aes_u64x2 hi, nish_aes_u64x2 lo) {
+  const nish_aes_u64x2 poly = {NISH_AES_POLY, NISH_AES_POLY};
+  lo = __builtin_shufflevector(lo, lo, 1, 0) ^ nish_aes_clmul_lo(lo, poly);
+  lo = __builtin_shufflevector(lo, lo, 1, 0) ^ nish_aes_clmul_lo(lo, poly);
+  return hi ^ lo;
+}
+
+/* `h` times x in the reflected order: one bit left, and x^128 folded back in by
+   a mask of the bit that left, so no branch reads H. */
+NISH_AES_INLINE nish_aes_u64x2 nish_aes_times_x(nish_aes_u64x2 h) {
   const nish_aes_u64x2 zero = {0, 0};
-  nish_aes_u64x2 hiOut = (hi << 1) | __builtin_shufflevector(hi >> 63, zero, 2, 0) |
-                         __builtin_shufflevector(lo >> 63, zero, 1, 2);
-  lo = (lo << 1) | __builtin_shufflevector(lo >> 63, zero, 2, 0);
-  /* The first fold: x0's bits that x, x^2 and x^7 carry past the 128th
-     position land in x1. */
-  lo ^= __builtin_shufflevector((lo << 63) ^ (lo << 62) ^ (lo << 57), zero, 2, 0);
-  /* The second: all of d:x0 times 1 + x + x^2 + x^7, which in the reflected
-     order is d:x0 shifted right by 0, 1, 2 and 7 across both lanes. */
-  nish_aes_u64x2 r1 = (lo >> 1) | __builtin_shufflevector(lo << 63, zero, 1, 2);
-  nish_aes_u64x2 r2 = (lo >> 2) | __builtin_shufflevector(lo << 62, zero, 1, 2);
-  nish_aes_u64x2 r7 = (lo >> 7) | __builtin_shufflevector(lo << 57, zero, 1, 2);
-  return hiOut ^ lo ^ r1 ^ r2 ^ r7;
+  const nish_aes_u64x2 fold = {1, NISH_AES_POLY};
+  const nish_aes_u64x2 top = h >> 63;
+  return ((h << 1) | __builtin_shufflevector(top, zero, 2, 0)) ^
+         ((zero - __builtin_shufflevector(top, top, 1, 1)) & fold);
 }
 
 /* Karatsuba's middle operand: the two halves XORed, in both lanes. */
@@ -324,11 +338,11 @@ NISH_AES_INLINE nish_aes_u64x2 nish_aes_mid(nish_aes_u64x2 a) {
 }
 
 /* Accumulates one 128 × 128 carry-less product into `acc`: lane products
-   into [0] and [1], the middle one into [2], `hm` being `h`'s middle operand. */
-NISH_AES_INLINE void nish_aes_mul_acc(nish_aes_u64x2 *acc, nish_aes_u64x2 x, nish_aes_u64x2 h, nish_aes_u64x2 hm) {
+   into [0] and [1], the middle one into [2]. */
+NISH_AES_INLINE void nish_aes_mul_acc(nish_aes_u64x2 *acc, nish_aes_u64x2 x, nish_aes_u64x2 h) {
   acc[0] ^= nish_aes_clmul_lo(x, h);
   acc[1] ^= nish_aes_clmul_hi(x, h);
-  acc[2] ^= nish_aes_clmul_lo(nish_aes_mid(x), hm);
+  acc[2] ^= nish_aes_clmul_lo(nish_aes_mid(x), nish_aes_mid(h));
 }
 
 /* Reduces what `nish_aes_mul_acc` accumulated: the middle product, less the
@@ -340,10 +354,23 @@ NISH_AES_INLINE nish_aes_u64x2 nish_aes_mul_finish(const nish_aes_u64x2 *acc) {
                          acc[0] ^ __builtin_shufflevector(mid, zero, 2, 0));
 }
 
-NISH_AES_INLINE nish_aes_u64x2 nish_aes_mul(nish_aes_u64x2 x, nish_aes_u64x2 h) {
-  nish_aes_u64x2 acc[3] = {{0, 0}, {0, 0}, {0, 0}};
-  nish_aes_mul_acc(acc, x, h, nish_aes_mid(h));
-  return nish_aes_mul_finish(acc);
+/* `acc`, then `count` blocks of `in` (1 to 8), absorbed with one reduction:
+   (Y ⊕ X1)·H^count ⊕ X2·H^(count-1) ⊕ ... is `count` steps of the serial
+   recurrence, and the products add before the reduction they share. A power is
+   read from `k` at its use, never held, so none can be spilled to the stack,
+   which no wipe could reach. The block that takes `acc` goes last, since only it
+   waits for the group before. */
+NISH_AES_INLINE nish_aes_u64x2 nish_aes_absorb(const char *k, nish_aes_u64x2 acc, const char *in, uint32_t count) {
+  nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
+  for (uint32_t j = count; j-- > 0;) {
+    nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)j));
+    if (j == 0) x ^= acc;
+    nish_aes_mul_acc(sum, x, (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + 16 * (uint64_t)(count - 1 - j)));
+    /* One product at a time: free to reorder, the optimiser computes several
+       ahead and spills them. */
+    __asm__("" : NISH_AES_VREG(sum[0]), NISH_AES_VREG(sum[1]), NISH_AES_VREG(sum[2]));
+  }
+  return nish_aes_mul_finish(sum);
 }
 
 /* `nish_aes_ctr`'s counter block `n` past J0: J0's first twelve bytes and its
@@ -378,14 +405,16 @@ NISH_AES_TARGET void nish_aes_schedule(const nish_array *key, int32_t rounds, ni
      layout left in a reused array survives into this one. */
   uint64_t *all = (uint64_t *)rk->data;
   for (uint64_t i = (uint64_t)words / 2; i < rk->len; i++) all[i] = 0;
-  /* H = E(K, 0^128) and its powers, each with its middle operand. */
+  /* H = E(K, 0^128) and its powers, each times x: the form `nish_aes_reduce`
+     takes, and one a product of two keeps. */
   const nish_aes_u8x16 zero = {0};
-  nish_aes_u64x2 h = nish_aes_reflect(nish_aes_encrypt(rk->data, rounds, zero));
+  const nish_aes_u64x2 h = nish_aes_times_x(nish_aes_reflect(nish_aes_encrypt(rk->data, rounds, zero)));
   nish_aes_u64x2 p = h;
-  for (int32_t i = 0; i < 4; i++) {
+  for (int32_t i = 0; i < NISH_AES_POWERS; i++) {
     nish_aes_store(rk->data + NISH_AES_HPOW + 16 * i, (nish_aes_u8x16)p);
-    nish_aes_store(rk->data + NISH_AES_HMID + 16 * i, (nish_aes_u8x16)nish_aes_mid(p));
-    p = nish_aes_mul(p, h);
+    nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
+    nish_aes_mul_acc(sum, p, h);
+    p = nish_aes_mul_finish(sum);
   }
   nish_aes_clear();
 }
@@ -440,46 +469,23 @@ NISH_AES_TARGET void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, c
   nish_aes_u64x2 acc = (nish_aes_u64x2)nish_aes_load(y->data);
   acc = __builtin_shufflevector(acc, acc, 1, 0);
   const uint32_t blocks = (uint32_t)length >> 4;
-  uint32_t n = 0;
-  /* Four blocks a reduction: (Y ⊕ X1)·H^4 ⊕ X2·H^3 ⊕ X3·H^2 ⊕ X4·H is four
-     blocks of the serial recurrence, and its products add before the one
-     reduction they share. */
-  if (blocks >= 4) {
-    /* The four middle operands packed two to a register, H's and H^2's in
-       `hm[0]`, H^3's and H^4's in `hm[1]`: a middle product reads one lane of
-       each side, and a block's own middle operand holds the same word in both,
-       so the low lane's product or the high lane's picks the power. Six
-       registers rather than eight leave the loop enough to hold every power
-       without a spill, which no wipe could reach, on every target
-       tests/run.js reads ("the AES kernels clear ..."). */
-    nish_aes_u64x2 hp[4], hm[2];
-    for (int32_t i = 0; i < 4; i++) hp[i] = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + 16 * i);
-    for (int32_t i = 0; i < 2; i++) {
-      hm[i] = __builtin_shufflevector((nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i),
-                                      (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i + 16), 0, 2);
-    }
-    for (; n + 4 <= blocks; n += 4) {
-      nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
-      for (uint32_t j = 0; j < 4; j++) {
-        nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)(n + j)));
-        if (j == 0) x ^= acc;
-        const uint32_t power = 3 - j;
-        const nish_aes_u64x2 xm = nish_aes_mid(x);
-        sum[0] ^= nish_aes_clmul_lo(x, hp[power]);
-        sum[1] ^= nish_aes_clmul_hi(x, hp[power]);
-        sum[2] ^= (power & 1) != 0 ? nish_aes_clmul_hi(xm, hm[power >> 1]) : nish_aes_clmul_lo(xm, hm[power >> 1]);
-      }
-      acc = nish_aes_mul_finish(sum);
-    }
-  }
-  const nish_aes_u64x2 h = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW);
-  for (; n < blocks; n++) acc = nish_aes_mul(acc ^ nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)n)), h);
   const uint32_t rest = (uint32_t)length & 15;
+  uint32_t n = 0;
+  for (; n + NISH_AES_POWERS <= blocks; n += NISH_AES_POWERS) {
+    /* Hidden from the optimiser each pass, so it reads the powers again rather
+       than lift eight loads out of the loop and spill what does not fit. */
+    __asm__("" : "+r"(k));
+    acc = nish_aes_absorb(k, acc, in + 16 * (uint64_t)n, NISH_AES_POWERS);
+  }
+  if (n < blocks) {
+    acc = nish_aes_absorb(k, acc, in + 16 * (uint64_t)n, blocks - n);
+    n = blocks;
+  }
   if (rest != 0) {
     _Alignas(16) uint8_t pad[16] = {0};
     const uint64_t at = 16 * (uint64_t)n;
     for (uint32_t i = 0; i < rest; i++) pad[i] = (uint8_t)in[at + i];
-    acc = nish_aes_mul(acc ^ nish_aes_reflect(nish_aes_load((const char *)pad)), h);
+    acc = nish_aes_absorb(k, acc, (const char *)pad, 1);
     nish_aes_wipe16(pad);
   }
   nish_aes_store(y->data, (nish_aes_u8x16)__builtin_shufflevector(acc, acc, 1, 0));

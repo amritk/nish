@@ -21,7 +21,8 @@
  * not) and GHASH under random keys of both sizes, a third of them with J0's
  * counter within a few hundred blocks of 2^32; the wrap pinned at counters
  * that cross it on and inside a four-block batch; then random lengths,
- * starting states and keys besides.
+ * starting states and keys besides. Each GHASH is also taken in two calls split
+ * at a block boundary, at every one of them up to 24 blocks.
  *
  * The runtime file is included rather than linked, as tests/simd/index-of-any.c
  * includes runtime-simd.c, so the resolver's stored answer can be reset and
@@ -444,6 +445,22 @@ static int fuzz_one(uint64_t seed, int klen, size_t len, int64_t counter) {
            (unsigned long long)seed, len, klen, (unsigned long long)ky[0], (unsigned long long)ky[1],
            (unsigned long long)ry[0], (unsigned long long)ry[1]);
     return 0;
+  }
+  /* The same data over two calls, at every block boundary of a short message
+     and one drawn for a long one: each call groups its blocks afresh, so a
+     group of every size follows one of every other. */
+  size_t edges = len / 16;
+  for (size_t at = 0; at <= edges && edges > 0; at++) {
+    size_t cut = 16 * (edges <= 24 ? at : rnd() % (edges + 1));
+    uint64_t sy[2] = {y0, y1};
+    kernel_ghash(&k, sy, h, src, cut);
+    kernel_ghash(&k, sy, h, src + cut, len - cut);
+    if (sy[0] != ry[0] || sy[1] != ry[1]) {
+      printf("FAIL seed %llu: GHASH of %zu bytes differs when split at %zu (key %d bytes)\n", (unsigned long long)seed,
+             len, cut, klen);
+      return 0;
+    }
+    if (edges > 24) break;
   }
   free(src);
   free(want);
