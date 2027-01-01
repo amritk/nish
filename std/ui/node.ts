@@ -1544,6 +1544,12 @@ export class UiNode {
     return this
   }
 
+  /** Keeps the handler that edits a field's text with a key. @internal */
+  onText(h: Handler): UiNode {
+    this.inputs().text = h
+    return this
+  }
+
   /**
    * Says whether the pointer finds the node and what is in it. It starts as `true`.
    *

@@ -41,6 +41,8 @@ import {
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
   NISHGFX_EVENT_SAFE_AREA_CHANGED,
+  NISHGFX_EVENT_TEXT,
+  NISHGFX_EVENT_TEXT_EDITING,
   NISHGFX_EVENT_TOUCH_DOWN,
   NISHGFX_EVENT_TOUCH_MOVE,
   NISHGFX_EVENT_TOUCH_UP,
@@ -5616,6 +5618,22 @@ The event ring's size, per window.
 `NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
 
 What covers the window's edges changed: nishgfx_window_safe_area() reads it.
+
+</scalar-card>
+
+<scalar-card title="26" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TEXT: i32`
+
+Text was typed: `key` is how many bytes of it nishgfx_event_text copies.
+
+</scalar-card>
+
+<scalar-card title="27" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TEXT_EDITING: i32`
+
+An input method is composing: `key` as above, `x` and `y` the characters before its cursor and those it marks.
 
 </scalar-card>
 

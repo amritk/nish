@@ -1,7 +1,8 @@
 // WP111 S15's optional page files: startGfx imports the sprite, audio and
 // advice files only for a game that needs them, and says which one did not
 // load. tests/gfx/start-files.mjs (stream-files.mjs for a game with a sound
-// stream, picture-files.mjs for one that loads pictures) runs each scenario in
+// stream, picture-files.mjs for one that loads pictures, text-files.mjs for one
+// that takes text) runs each scenario in
 // a process of its own, over copies of the page whose optional files record that they ran. Each
 // answer then has a mutant of the page that must lose it.
 import fs from "node:fs"
@@ -12,10 +13,12 @@ import { pageBuild } from "./passes.js"
 
 const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
 const STREAMS = path.join(import.meta.dirname, "..", "stream-files.mjs")
+const TEXTS = path.join(import.meta.dirname, "..", "text-files.mjs")
 const PICTURES = path.join(import.meta.dirname, "..", "picture-files.mjs")
 const SPRITE = "page-gfx-sprite.mjs"
 const AUDIO = "page-gfx-audio.mjs"
 const STREAM = "page-gfx-stream.mjs"
+const TEXT = "page-gfx-text.mjs"
 const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
 const IMAGE = "page-gfx-image.mjs"
@@ -118,6 +121,25 @@ const CHECKS = [
     want: {
       threw: {
         message: `nish/page/gfx: ${STREAM} did not load, which a game that plays sounds needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
+    what: "a program that links nish/gfx/text has the text file before its first frame, and no other",
+    script: TEXTS,
+    scenario: "text",
+    want: { started: [TEXT], files: [TEXT], errors: [], destroyed: false },
+  },
+  {
+    what: "a text file that did not load is named, and the device goes",
+    script: TEXTS,
+    scenario: "text",
+    missing: true,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${TEXT} did not load, which a game that takes text needs: no such file`,
         advice: null,
       },
       destroyed: true,
@@ -460,6 +482,13 @@ const MUTANTS = [
     moves: "files",
   },
   {
+    guard: "fetches the text file for every program",
+    was: "if (game.layout?.GFX_TEXT_RING === undefined) {",
+    to: "if (false) {",
+    scenario: "plain",
+    moves: "files",
+  },
+  {
     guard: "blames the audio file for the stream file's failure",
     was: 'notLoaded("stream"',
     to: 'notLoaded("audio"',
@@ -481,7 +510,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, TEXT, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(
