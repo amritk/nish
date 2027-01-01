@@ -536,7 +536,7 @@ export class HttpRequest {
   spans: i32[]
   /**
    * The route parameters as `[start, end)` pairs into `head`, in the pattern's order.
-   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `tryParamStart`, `param` and the rest.
+   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `paramStart`, `param` and the rest.
    */
   params: i32[]
   /** The body, `body[0 .. bodyLength)`. */
@@ -733,7 +733,26 @@ export class HttpRequest {
   }
 
   /**
+   * Where parameter `k` starts in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` of the parameter's first raw byte, or -1 when the route has no parameter `k`
+   */
+  paramStart(k: i32): i32 {
+    return this.paramAt(k, HANDLER_ZERO)
+  }
+
+  /**
+   * Where parameter `k` ends in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` just past the parameter's last raw byte, or -1 when the route has no parameter `k`
+   */
+  paramEnd(k: i32): i32 {
+    return this.paramAt(k, toI32(1))
+  }
+
+  /**
    * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation: outside an `arena()` block it stays after the request, where `paramStart` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
@@ -743,6 +762,7 @@ export class HttpRequest {
 
   /**
    * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation: outside an `arena()` block it stays after the request, where `paramEnd` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */
@@ -753,6 +773,7 @@ export class HttpRequest {
   /**
    * Parameter `k` read as a decimal number, as `paramDecimal` reads it, or an
    * error naming the parameter the route does not have.
+   * The `Result` is an allocation: outside an `arena()` block it stays after the request, where `paramDecimal` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the number, or -1 when the parameter is empty, holds a non-digit or overflows; `Err` when the route has no parameter `k`
    */

@@ -575,6 +575,7 @@
     "net_relay_bad_spare",
     "net_relay_bad_stats",
     "net_relay_forged",
+    "net_request_memory",
     "net_static_memory_rounds",
     "net_tls_ext_quic",
     "net_tls_record_refusals",

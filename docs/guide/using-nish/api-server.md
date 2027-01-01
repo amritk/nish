@@ -86,15 +86,15 @@ export const main = (): i32 => {
           break;
         case USER: {
           // `/users/:id` has parameter 0; one that is not a number is -1.
-          const id = req.tryParamDecimal(0);
-          if (id.isErr() || id.value < 0) {
+          const id = req.paramDecimal(0);
+          if (id < 0) {
             sent(h.tryProblem(req, 400, "Bad Request", "the id is a number"));
             break;
           }
           const w = h.json();
           w.beginObject();
           w.key("id");
-          w.i32(id.value);
+          w.i32(id);
           w.endObject();
           sent(h.trySendJson(req, 200));
           break;
@@ -121,7 +121,7 @@ stays valid until you answer it. Nothing is copied unless you ask.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `req.methodIs("POST")`, `req.pathIs("/health")` |
-| route parameter `k` | `req.tryParamStart(k)`, `req.tryParamEnd(k)` into `req.head`, `Err` when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart |
+| route parameter `k` | `req.paramStart(k)`, `req.paramEnd(k)` into `req.head`, -1 when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart, in a `Result` that stays in memory after the request |
 | a query value | `req.query("name", out)` form-decodes into `out`; `req.hasQuery("name")`; `req.queryIndex("name")` sets `req.queryValueStart` and `req.queryValueEnd` |
 | a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.tryValueStart(i)`, `req.tryValueEnd(i)`, `Err` for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
 

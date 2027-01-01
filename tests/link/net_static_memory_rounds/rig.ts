@@ -145,9 +145,9 @@ export class RoundRig {
       }
       this.taken += 1
       if (r.route === ROUTE_FILE || r.route === ROUTE_POSTED) {
-        const start: i32 = r.tryParamStart(0).unwrapOr(0)
-        const end: i32 = r.tryParamEnd(0).unwrapOr(0)
         const before: i64 = Arena.used()
+        const start: i32 = r.paramStart(0)
+        const end: i32 = r.paramEnd(0)
         const served: i32 = this.files.serve(h, r, start, end)
         this.count(Arena.used() - before)
         if (served === STATIC_NOT_FOUND) {
@@ -164,9 +164,9 @@ export class RoundRig {
     while (req !== null) {
       this.taken += 1
       if (req.route === ROUTE_FILE || req.route === ROUTE_POSTED) {
-        const start: i32 = req.tryParamStart(0).unwrapOr(0)
-        const end: i32 = req.tryParamEnd(0).unwrapOr(0)
         const before: i64 = Arena.used()
+        const start: i32 = req.paramStart(0)
+        const end: i32 = req.paramEnd(0)
         const served: i32 = this.trying
           ? this.files.tryServeHandler(handler, req, start, end).unwrapOr(HANDLER_REFUSED)
           : this.files.serveHandler(handler, req, start, end)

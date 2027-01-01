@@ -1,0 +1,19 @@
+PASS  HTTP/1.1, a plain route: every request is answered
+PASS  HTTP/1.1, a plain route: and none of them leaves a byte
+PASS  HTTP/1.1, a route with a parameter: every request is answered
+PASS  HTTP/1.1, a route with a parameter: and none of them leaves a byte
+PASS  HTTP/1.1, a route that reads a query: every request is answered
+PASS  HTTP/1.1, a route that reads a query: and none of them leaves a byte
+PASS  h2c, a plain route: every request is answered
+PASS  h2c, a plain route: and none of them leaves a byte
+PASS  h2c, a route with a parameter: every request is answered
+PASS  h2c, a route with a parameter: and none of them leaves a byte
+PASS  h2c, a route that reads a query: every request is answered
+PASS  h2c, a route that reads a query: and none of them leaves a byte
+PASS  HttpHandler, a plain route: every request is answered
+PASS  HttpHandler, a plain route: and none of them leaves a byte
+PASS  HttpHandler, a route with a parameter: every request is answered
+PASS  HttpHandler, a route with a parameter: and none of them leaves a byte
+PASS  HttpHandler, a route that reads a query: every request is answered
+PASS  HttpHandler, a route that reads a query: and none of them leaves a byte
+what a request leaves in the arena: 18 passed, 0 failed, 0 skipped

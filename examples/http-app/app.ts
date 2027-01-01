@@ -129,15 +129,6 @@ const logRefusal = (h: HttpHandler, req: HttpRequest, sent: Result<i32, string>)
   }
 }
 
-/**
- * Logs `error`, a route parameter the route table does not give, and answers
- * 500: the table is this program's, so the fault is the server's.
- */
-const routeFault = (h: HttpHandler, req: HttpRequest, error: string): i32 => {
-  logRefusal(h, req, Err(error))
-  return INTERNAL_SERVER_ERROR
-}
-
 /** The API: its notes, its handler and how it logs. */
 export class App {
   h: HttpHandler
@@ -230,13 +221,8 @@ export class App {
         return CREATED
       }
       case SHOW: {
-        // The route `/notes/:id` has its one parameter, so it is no `Err`; a
-        // parameter that is not a decimal is -1, an id no note has.
-        const id: Result<i32, string> = req.tryParamDecimal(ZERO)
-        if (id.isErr()) {
-          return routeFault(h, req, id.error)
-        }
-        const at: i32 = this.notes.find(id.value)
+        // A parameter that is not a decimal is -1, an id no note has.
+        const at: i32 = this.notes.find(req.paramDecimal(ZERO))
         if (at < 0 || at >= toI32(this.notes.ids.length) || at >= toI32(this.notes.texts.length)) {
           logRefusal(h, req, h.tryProblem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
           return NOT_FOUND
@@ -246,11 +232,7 @@ export class App {
         return OK
       }
       case REMOVE: {
-        const id: Result<i32, string> = req.tryParamDecimal(ZERO)
-        if (id.isErr()) {
-          return routeFault(h, req, id.error)
-        }
-        if (!this.notes.remove(id.value)) {
+        if (!this.notes.remove(req.paramDecimal(ZERO))) {
           logRefusal(h, req, h.tryProblem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
           return NOT_FOUND
         }
@@ -259,18 +241,14 @@ export class App {
       }
       case FILES: {
         const files: StaticFiles | null = this.files
-        // The route `/static/*` has its one parameter, so neither is an `Err`.
-        const start: Result<i32, string> = req.tryParamStart(ZERO)
-        if (start.isErr()) {
-          return routeFault(h, req, start.error)
-        }
-        const end: Result<i32, string> = req.tryParamEnd(ZERO)
-        if (end.isErr()) {
-          return routeFault(h, req, end.error)
-        }
         // A path it refuses, a file that is not there, or no `--static`: 404.
         if (files !== null) {
-          const served: Result<i32, string> = files.tryServeHandler(h, req, start.value, end.value)
+          const served: Result<i32, string> = files.tryServeHandler(
+            h,
+            req,
+            req.paramStart(ZERO),
+            req.paramEnd(ZERO)
+          )
           if (served.isErr()) {
             logRefusal(h, req, served)
             return INTERNAL_SERVER_ERROR
