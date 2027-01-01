@@ -704,9 +704,10 @@ const sendWrite = (id: i32, to: i32, data: Float32Array, count: i32): boolean =>
  * called first. Of two writes to one place the second is what every draw of
  * the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
  *
- * The cheapest write is a whole array of at most 65,536 floats: it goes to the
- * GPU as it is. Part of an array, or a longer one, is copied in the call through
- * small windows on the stack, of 1,024 floats at most. No write allocates.
+ * The cheapest write is a whole array of at most 65,536 floats, which crosses in
+ * one call. Part of an array, or a longer one, is copied through small windows
+ * on the stack, of 1,024 floats at most, each a call. Neither allocates. A page
+ * built with two memories, the default, also copies what crosses between them.
  *
  * @param mesh a mesh of `gfxMeshMoving`
  * @param to the first float of the mesh to write

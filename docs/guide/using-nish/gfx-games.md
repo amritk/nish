@@ -812,6 +812,7 @@ once for colour, so a frame holds 40 draws.
 ribbon, water or a trail, and `gfxMeshWrite` writes them. This ribbon waves, and
 it grows to its full length over the first 128 frames:
 
+<!-- nish:ok -->
 ```ts
 import { App, runApp } from "nish/gfx"
 import { GFX_VERTEX_F32X3, GfxShaderDesc, gfxDrawMesh, gfxMeshMoving, gfxMeshWrite, gfxShaderFrom } from "nish/gfx/mesh"
@@ -896,9 +897,10 @@ export const main = (): i32 => {
   a ribbon twice in two shapes, declare two meshes.
 - A draw takes all of a mesh's triangles. To show fewer, move the corners of the
   rest to one point, as the ribbon does past its end.
-- The cheapest write passes a whole array of up to 65,536 floats, which copies
-  nothing in your program's memory. Part of an array, or a longer one, is copied
-  on the stack first, at most 1,024 floats at a time. No write allocates.
+- The cheapest write passes a whole array of up to 65,536 floats, which crosses
+  in one call. Part of an array, or a longer one, is copied on the stack first
+  and crosses at most 1,024 floats a call. Neither allocates. A page built with
+  two memories, the default, also copies what crosses from one to the other.
 
 `gfxMeshWrite` answers false for a mesh `gfxMeshMoving` did not declare, for a
 `to` below 0, for a `count` below 1 or past the end of `data`, and for floats
