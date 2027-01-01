@@ -121,8 +121,8 @@ export interface Pet {
 `builder()` makes a string builder, which collects text outside the arena.
 Appending a template adds its parts one after another, so no string is built
 for the line itself. A part whose value has to be computed as a string first,
-such as a call that answers one, still makes that string. `toString` makes the
-whole text once. A builder is freed with the memory of the call that made it, so
+such as a call that answers one, still makes that string. `writeFileSync` takes
+the builder itself, so the whole text is never built as a string. A builder is freed with the memory of the call that made it, so
 there is nothing to close.
 
 `out` belongs to `writeModel`, and its text goes to the file and no further.
@@ -141,8 +141,7 @@ explain-memory: 0 of 0 allocating loops keep what a pass allocates past the pass
 
 The loop inside `writeModel` is not counted, because its appends allocate
 nothing in the arena. While a file is being written the program holds its text
-twice: once in the builder, whose storage doubles as it grows, and once in the
-string `toString` makes. What the program holds beyond its input is therefore
+once, in the builder, whose storage doubles as it grows. What the program holds beyond its input is therefore
 set by its largest file, however many files there are.
 
 Keep the function's result a number, a `boolean` or an `enum`. One that
@@ -286,7 +285,7 @@ const addReader = (out: Builder, model: Model): i32 => {
   return 0;
 };
 
-// Runs inside the region, because the text may not leave it.
+// Runs inside the region, because the builder may not leave it.
 const save = (out: Builder, tag: string): i32 => {
   const wrote = writeFileSync(`${tag}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;

@@ -1478,8 +1478,8 @@ declare function writeFileSync(path: string, data: string): Result<void, i32>;
  * the bytes go out of the builder's own block, so no string of them is built,
  * and the builder keeps its text. It answers as the string form does, a
  * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
- * Node the text is encoded from a string, so the file is the same but the
- * memory is not. Capability: fs.write.
+ * Node the text goes through a string first, so more memory is held and bytes
+ * that are not whole UTF-8 text come out as U+FFFD. Capability: fs.write.
  *
  * @param path the file to write.
  * @param text the builder whose text becomes its contents.
@@ -3261,8 +3261,8 @@ declare module "nish:fs" {
    * the bytes go out of the builder's own block, so no string of them is built,
    * and the builder keeps its text. It answers as the string form does, a
    * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
-   * Node the text is encoded from a string, so the file is the same but the
-   * memory is not. Capability: fs.write.
+   * Node the text goes through a string first, so more memory is held and bytes
+   * that are not whole UTF-8 text come out as U+FFFD. Capability: fs.write.
    *
    * @param path the file to write.
    * @param text the builder whose text becomes its contents.

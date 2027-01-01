@@ -14015,7 +14015,7 @@ bytes from its own block, as `writeFileSync`'s builder form does.
 
 - *Tests:* `io_files`, `tests/link/builder_file_text`;
   `reject_append_result_discarded`, `tests/link/builder_file_reject_append`
-  (NL2268).
+  (NL2268). IR: `docs/cookbook/mem-builder-flush.ts`.
 
 **`renameSync(from: string, to: string): Result<void, i32>`** is
 `rename(2)`: `from` replaces `to` in one step, so a reader sees the old file

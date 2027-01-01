@@ -594,11 +594,17 @@ const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
 
 // ---- Process, files and the arena ------------------------------------------------------
 
-/** Every argument as an `i8*`, which is what the file and stream builtins take. */
+/** Every argument as an `i8*`, which is what the file and stream builtins take: a string as it is, a builder cast. */
 const stringArgs = (emitter: Emitter, expr: Node): string => {
   const parts: string[] = []
   for (const arg of expr.children[1].children) {
-    parts.push(`i8* ${emitter.emitExpression(arg)}`)
+    const type = emitter.typeOf(arg)
+    const value = emitter.emitExpression(arg)
+    parts.push(
+      isBuilderType(emitter.program, emitter.table, type)
+        ? `i8* ${emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${value} to i8*`)}`
+        : `i8* ${value}`
+    )
   }
   return parts.join(", ")
 }

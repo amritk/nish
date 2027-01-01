@@ -1421,7 +1421,7 @@ export const checkBuiltinFunctionNamed = (
       const text = args.children[1]
       const got = checkExpression(ctx, text, scope, T_STRING)
       if (got !== T_ERROR && got !== T_STRING && !isBuilderType(ctx.program, ctx.table, got)) {
-        ctx.error(text, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+        ctx.error(text, `\`${name}\` expects an argument of type string or Builder, got ${ctx.table.typeName(got)}`)
       }
     }
     return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
