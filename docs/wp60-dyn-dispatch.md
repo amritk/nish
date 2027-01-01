@@ -3,8 +3,10 @@
 **Status: stages 1 and 2 have shipped. One of stage 2's 15 gate cases,
 periodic K=2, is slower than the hand program, and a repeat run put another,
 strategy K=16, 0.6% over it; the owner accepted both
-([§8](#the-stage-2-gate-measured)). Stage 3 is not built.** This note
-recommends a construct in four stages; stages 2 and 3 are each gated on their
+([§8](#the-stage-2-gate-measured)). Stage 3 was built as a prototype, missed
+its gate on 9 of 10 cases and did not land
+([§8](#the-stage-3-gate-measured)): a stored `Dyn<I>` stays refused
+(NL2935).** This note recommends a construct in four stages; stages 2 and 3 are each gated on their
 own build's timing (§8, §9). The programs it measured before the build live
 in §12 and were not committed; stage 2's gate programs are in
 `bench/wp60-dyn/`. [LANGUAGE.md](LANGUAGE.md) stays normative. The
@@ -89,7 +91,8 @@ or a `Result` payload, is gated too.** Its form, one pointer-sized word with
 the tag in bits the address does not use, meets I5 on x86_64, aarch64 and
 wasm32 (where an interface stored as a `Dyn` has at most 7 classes), but its
 spike missed I2 on the array rows (1.18x the hand program in geomean, 1.67x at
-worst), and neither other stored form measured meets I2 and I5 together
+worst), the build of it missed too (1.20x and 2.28x,
+[§8](#the-stage-3-gate-measured)), and neither other stored form measured meets I2 and I5 together
 (§3.4). Until a stage lands, a program writes the hand `kind` field and
 `switch` it writes today. A plain interface stays a layout; `<T extends I>`
 stays static.
@@ -1446,6 +1449,75 @@ read as code placement, not as the cost of the dispatch. The owner accepted the
 figure as measured (2026-12-26). The remaining 13 cases and stage 3's gate stay
 strict.
 
+### The stage 3 gate, measured
+
+The owner held stage 3 to the stricter gate with no exceptions: **every** one of
+the ten array rows inside its A-vs-A band or below it. The stage was built for
+array elements first, because those are the rows that decide it: a
+`Dyn<Base>[]` element is §2.3's word, `shl 48` into the top 16 bits going in,
+`lshr 48` and `llvm.ptrmask` coming out. Commit `c95cf95b` holds that build and
+its programs, and the commit after it takes them out.
+
+Nine interleaved rounds of `bench/wp60-dyn`'s programs, 200,000
+passes over an array of 1,024 objects of K real classes, pinned to one core of a
+four-core Intel Xeon (family 6, model 167, 2.30 GHz), both sides built by the
+prototype's compiler. Medians in milliseconds, `checksums ok`; a bold ratio is outside its band:
+
+| case | hand | hand's copy | `Dyn` | A-vs-A | `Dyn` / hand |
+| --- | --- | --- | --- | --- | --- |
+| array, same K=2 | 118 | 117 | 139 | ±1.0% | **1.183x** |
+| array, same K=4 | 124 | 125 | 126 | ±1.0% | **1.015x** |
+| array, same K=8 | 153 | 152 | 165 | ±1.0% | **1.084x** |
+| array, same K=13 | 149 | 149 | 166 | ±1.0% | **1.116x** |
+| array, same K=16 | 165 | 166 | 184 | ±1.0% | **1.112x** |
+| array, periodic K=2 | 117 | 117 | 140 | ±4.0% | **1.193x** |
+| array, periodic K=4 | 217 | 217 | 220 | ±4.0% | 1.015x |
+| array, periodic K=8 | 326 | 339 | 745 | ±4.0% | **2.283x** |
+| array, periodic K=13 | 287 | 287 | 310 | ±4.0% | **1.080x** |
+| array, periodic K=16 | 454 | 450 | 605 | ±4.0% | **1.332x** |
+
+The geomean is 1.204x, the worst case 2.283x, and **9 of the 10 rows miss**. It
+fails the gate §8 words first as well, which allows no row above 1.25x. Memory
+holds: peak RSS is the hand program's within 0.2% and flat at 1x, 10x and 100x,
+over an array of 1,048,576 objects, and valgrind and `NISH_ASAN` find no leak in
+the 1x program.
+
+§11's remaining form was measured next: a thin pointer over classes that
+already start with a discriminated union's tag, so nothing is packed or
+unpacked. It needs no compiler change (`FORM=thin` in the same commit). Same
+machine, core and rounds, `checksums ok`:
+
+| case | hand | hand's copy | thin | A-vs-A | thin / hand |
+| --- | --- | --- | --- | --- | --- |
+| array, same K=2 | 118 | 118 | 117 | ±2.6% | 0.996x |
+| array, same K=4 | 126 | 122 | 140 | ±2.6% | **1.111x** |
+| array, same K=8 | 153 | 153 | 149 | ±2.6% | 0.970x |
+| array, same K=13 | 150 | 150 | 166 | ±2.6% | **1.110x** |
+| array, same K=16 | 166 | 166 | 166 | ±2.6% | 1.000x |
+| array, periodic K=2 | 117 | 117 | 117 | ±10.0% | 1.000x |
+| array, periodic K=4 | 217 | 217 | 267 | ±10.0% | **1.232x** |
+| array, periodic K=8 | 333 | 350 | 282 | ±10.0% | 0.847x |
+| array, periodic K=13 | 287 | 287 | 878 | ±10.0% | **3.056x** |
+| array, periodic K=16 | 411 | 452 | 942 | ±10.0% | **2.294x** |
+
+The geomean is 1.242x, the worst case 3.056x, and 5 of the 10 rows miss. What
+the two tables say together:
+
+- **At K=2 the cost is the tag word.** The hand and `Dyn` loops are both
+  branchless, and the word adds an `and` and a `shr` per element: 1.18x and
+  1.19x, against 1.00x for the thin pointer.
+- **Above K=2 the gate also measures something else.** The thin program has no
+  tag word and still misses at K=4, 13 and 16, by up to 3.06x. What differs there
+  is how LLVM compiles K real classes' dispatch, next to the hand program's one
+  class with a `kind`. The cause was not isolated: no hardware counters were
+  read, and the periodic rows' own spread reached 38%.
+- **Neither form can ship under the gate.** The thin pointer is also not a
+  general form: it serves only classes that already carry a union's tag, and
+  adding one to the others is the hidden field I5 forbids. The low three bits
+  that wasm32 uses hold 7 classes, so they cannot serve K=8 and above.
+
+So stage 3 does not land, and NL2935 stays.
+
 Two conditions go with the gated stages:
 
 1. **A gate is run on the build, not on this note.** §3.6's surface and
@@ -1785,7 +1857,9 @@ differ from the design or settle what it left open:
   unchanged.
 
 **Stage 3: fields, arrays, `Map` values, `| null`, `Result`, threads. Gated
-on the stage 3 gate (§8), after stage 2.**
+on the stage 3 gate (§8), after stage 2. Not landed: it missed the gate
+([§8](#the-stage-3-gate-measured)), and what follows is the design as it was
+to be built.**
 
 - Rule: NL2779 is lifted. A stored `Dyn<I>` is one tagged word (§2.3): a
   field, `Dyn<I>[]`, a `Map` value, `Dyn<I> | null` (the 0 word), a `Result`
@@ -1902,7 +1976,9 @@ on the stage 3 gate (§8), after stage 2.**
   rows): the same jump table as the hand program's, with
   `and`, `shr` and `dec` where the hand program loads `kind` from the
   object. No counter says where the 18% goes. Stage 3's run against the gate
-  (§8) answers it or the stage does not land.
+  (§8) answers it or the stage does not land. Answered at K=2 only, where it is
+  the word's own `and` and `shr`; above that the cause is still open, and the
+  stage did not land ([§8](#the-stage-3-gate-measured)).
 - **The vtable or jump-table threshold.** The vtable won aperiodic K ≥ 8 by
   5% to 10% (§3.3); on this machine LLVM lowered the dispatcher's `switch` to
   a chain of compares at K=4 and to a jump table at K=8 and K=13 (§12.9). Whether the dispatcher should pick an
@@ -1923,7 +1999,8 @@ on the stage 3 gate (§8), after stage 2.**
   the reference could be the union's thin pointer: the hand program's own
   form, which §3.4 measured at 1.00x. It is the next stored form to try if
   stage 3's gate fails. In a register it measured 1.000x on both K=2 cases
-  (§8).
+  (§8). Tried on the array rows when that gate failed: 1.00x at K=2, and 5 of
+  the 10 rows miss ([§8](#the-stage-3-gate-measured)).
 - **Firing the escape-join refusal only where it changes a placement.** The
   refusal could read the escape facts at the call and fire only when the
   argument could otherwise be on the stack. WP51 did not; this note keeps its
