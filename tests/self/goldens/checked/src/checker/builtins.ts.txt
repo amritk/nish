@@ -4466,6 +4466,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import typedArrayElement from "./annotations" -> function @typedArrayElement
 import readonlyWriteMessage from "./arrays" -> function @readonlyWriteMessage
 import typedArraySpelling from "./arrays" -> function @typedArraySpelling
+import isBuilderType from "../features/builder/check" -> function @isBuilderType
 import DATE_UTC_LOCAL from "../features/compat/date" -> const DATE_UTC_LOCAL
 import CheckContext from "./context" -> struct CheckContext
 import fitArguments from "./declarations" -> function @fitArguments
@@ -5211,10 +5212,10 @@ function checkBuiltinFunctionNamed(ctx: CheckContext, call: Node, scope: Scope, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkSimdCall
   escaping: name want
-  calls: CheckContext.error CheckContext.errorType CheckContext.numberType CheckedProgram.noteUnsafeCall TypeTable.arrayOf TypeTable.nullableOf TypeTable.resultOf TypeTable.typeName bindRouted checkArgumentType checkBuffer checkBuiltinArity checkCErrno checkConstantTime checkEnumBuiltin checkExpression checkMulHigh checkNet checkReadCBytes checkReadCString checkReadStruct checkSimdCall checkUncheckedAccess checkWrapping checkWriteCBytes checkWriteFileSync conversionTarget isFdBuiltin isNetExport isNumeric isPathBuiltin isSimdExport isStringifiable isUnsafeExport nish_panic_index nish_str_concat nish_str_eq refuseFileOnFreestandingWasm refuseOnFreestandingWasm refuseOnWasm requireStatementPosition
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkSimdCall#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkConstantTime#0 checkMulHigh#0 checkBuiltinArity#0 checkEnumBuiltin#0 checkReadCString#0 checkReadStruct#0 checkCErrno#0 checkReadCBytes#0 checkWriteCBytes#0 checkUncheckedAccess#0 checkWrapping#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkWriteFileSync#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 checkBuffer#0 requireStatementPosition#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuffer#0 checkBuffer#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 refuseFileOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkNet#0 CheckContext.errorType#0
+  calls: CheckContext.error CheckContext.errorType CheckContext.numberType CheckedProgram.noteUnsafeCall TypeTable.arrayOf TypeTable.nullableOf TypeTable.resultOf TypeTable.typeName bindRouted checkArgumentType checkBuffer checkBuiltinArity checkCErrno checkConstantTime checkEnumBuiltin checkExpression checkMulHigh checkNet checkReadCBytes checkReadCString checkReadStruct checkSimdCall checkUncheckedAccess checkWrapping checkWriteCBytes checkWriteFileSync conversionTarget isBuilderType isFdBuiltin isNetExport isNumeric isPathBuiltin isSimdExport isStringifiable isUnsafeExport nish_panic_index nish_str_concat nish_str_eq refuseFileOnFreestandingWasm refuseOnFreestandingWasm refuseOnWasm requireStatementPosition
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkSimdCall#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkConstantTime#0 checkMulHigh#0 checkBuiltinArity#0 checkEnumBuiltin#0 checkReadCString#0 checkReadStruct#0 checkCErrno#0 checkReadCBytes#0 checkWriteCBytes#0 checkUncheckedAccess#0 checkWrapping#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkWriteFileSync#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 checkBuffer#0 requireStatementPosition#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuffer#0 checkBuffer#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 refuseFileOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkNet#0 CheckContext.errorType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkSimdCall#1 checkBuiltinArity#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 checkConstantTime#1 checkMulHigh#1 checkBuiltinArity#1 checkEnumBuiltin#1 CheckedProgram.noteUnsafeCall#1 checkReadCString#1 checkReadStruct#1 checkCErrno#1 checkReadCBytes#1 checkWriteCBytes#1 checkUncheckedAccess#1 checkWrapping#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 checkBuiltinArity#1 checkWriteFileSync#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnWasm#1 refuseFileOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkNet#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkSimdCall#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkConstantTime#2 checkMulHigh#2 checkEnumBuiltin#2 checkReadCString#2 checkReadStruct#2 checkReadCBytes#2 checkWriteCBytes#2 checkUncheckedAccess#2 checkWrapping#2 checkExpression#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkWriteFileSync#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkBuffer#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkNet#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkSimdCall#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkConstantTime#2 checkMulHigh#2 checkEnumBuiltin#2 checkReadCString#2 checkReadStruct#2 checkReadCBytes#2 checkWriteCBytes#2 checkUncheckedAccess#2 checkWrapping#2 checkExpression#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkWriteFileSync#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkBuffer#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkNet#2
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)
   callee +1:7 isSimdExport -> @isSimdExport
@@ -5279,123 +5280,128 @@ function checkBuiltinFunctionNamed(ctx: CheckContext, call: Node, scope: Scope, 
   callee +137:12 TypeTable.resultOf -> @TypeTable.resultOf
   callee +140:9 checkBuiltinArity -> @checkBuiltinArity
   callee +141:7 checkArgumentType -> @checkArgumentType
-  callee +142:7 checkArgumentType -> @checkArgumentType
-  callee +144:12 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +147:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +148:7 checkArgumentType -> @checkArgumentType
-  callee +150:5 requireStatementPosition -> @requireStatementPosition
-  callee +156:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +157:7 checkArgumentType -> @checkArgumentType
-  callee +159:5 requireStatementPosition -> @requireStatementPosition
-  callee +166:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +167:7 checkArgumentType -> @checkArgumentType
-  callee +167:61 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +169:12 CheckContext.numberType -> @CheckContext.numberType
-  callee +178:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +179:7 checkArgumentType -> @checkArgumentType
-  callee +179:61 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +180:7 checkArgumentType -> @checkArgumentType
-  callee +181:7 checkArgumentType -> @checkArgumentType
-  callee +183:12 CheckContext.numberType -> @CheckContext.numberType
-  callee +192:5 checkBuiltinArity -> @checkBuiltinArity
-  callee +200:5 checkBuiltinArity -> @checkBuiltinArity
-  callee +209:5 checkBuiltinArity -> @checkBuiltinArity
-  callee +216:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +217:7 checkArgumentType -> @checkArgumentType
-  callee +227:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +228:7 checkArgumentType -> @checkArgumentType
-  callee +230:12 TypeTable.nullableOf -> @TypeTable.nullableOf
-  callee +237:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +238:7 refuseOnWasm -> @refuseOnWasm
-  callee +243:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +243:57 refuseOnWasm -> @refuseOnWasm
-  callee +244:7 checkArgumentType -> @checkArgumentType
-  callee +256:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +257:7 checkBuffer -> @checkBuffer
-  callee +259:5 requireStatementPosition -> @requireStatementPosition
-  callee +268:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +268:57 refuseOnWasm -> @refuseOnWasm
-  callee +269:7 checkArgumentType -> @checkArgumentType
-  callee +274:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +275:7 refuseOnWasm -> @refuseOnWasm
-  callee +288:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +288:57 refuseOnWasm -> @refuseOnWasm
-  callee +289:7 checkArgumentType -> @checkArgumentType
-  callee +289:61 TypeTable.arrayOf -> @TypeTable.arrayOf
-  local +301:11 within: boolean (const)
-  callee +302:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +302:70 refuseOnWasm -> @refuseOnWasm
-  callee +303:7 checkArgumentType -> @checkArgumentType
-  callee +303:61 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +304:7 checkBuffer -> @checkBuffer
-  callee +305:7 checkBuffer -> @checkBuffer
-  callee +306:7 checkBuffer -> @checkBuffer
-  callee +308:9 checkArgumentType -> @checkArgumentType
-  callee +317:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +317:57 refuseOnWasm -> @refuseOnWasm
-  callee +318:7 checkArgumentType -> @checkArgumentType
-  callee +318:61 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +319:7 checkBuffer -> @checkBuffer
-  callee +324:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +324:57 refuseOnWasm -> @refuseOnWasm
-  callee +325:7 checkArgumentType -> @checkArgumentType
-  callee +326:7 checkArgumentType -> @checkArgumentType
-  callee +328:38 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +334:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +335:7 refuseOnWasm -> @refuseOnWasm
-  callee +343:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +343:57 refuseOnWasm -> @refuseOnWasm
-  callee +344:7 checkArgumentType -> @checkArgumentType
-  callee +349:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +350:7 refuseOnWasm -> @refuseOnWasm
-  callee +360:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +360:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +361:7 checkBuffer -> @checkBuffer
-  callee +362:7 checkArgumentType -> @checkArgumentType
-  callee +363:7 checkArgumentType -> @checkArgumentType
-  callee +370:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +370:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +371:7 checkArgumentType -> @checkArgumentType
-  callee +377:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +378:7 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +380:12 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +383:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +383:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +384:7 checkArgumentType -> @checkArgumentType
-  callee +389:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +389:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +390:7 checkArgumentType -> @checkArgumentType
-  callee +400:7 isPathBuiltin -> @isPathBuiltin
-  local +401:11 arity: i32 (const)
-  local +402:11 refused: boolean (const)
-  callee +404:7 checkBuiltinArity -> @checkBuiltinArity
-  callee +405:20 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +407:7 checkArgumentType -> @checkArgumentType
-  callee +409:9 checkArgumentType -> @checkArgumentType
-  local +412:9 ok: i32 (let)
-  callee +414:12 TypeTable.arrayOf -> @TypeTable.arrayOf
-  callee +418:12 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +422:7 isFdBuiltin -> @isFdBuiltin
-  local +423:11 stat: boolean (const)
-  callee +425:7 checkBuiltinArity -> @checkBuiltinArity
-  callee +426:16 refuseOnWasm -> @refuseOnWasm
-  callee +426:48 refuseFileOnFreestandingWasm -> @refuseFileOnFreestandingWasm
-  local +428:13 path: boolean (const)
-  callee +429:7 checkArgumentType -> @checkArgumentType
-  callee +431:9 checkBuffer -> @checkBuffer
-  callee +432:9 checkArgumentType -> @checkArgumentType
-  callee +433:9 checkArgumentType -> @checkArgumentType
-  callee +434:9 checkArgumentType -> @checkArgumentType
-  local +437:9 ok: i32 (let)
-  callee +445:12 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +448:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +448:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +449:7 checkBuffer -> @checkBuffer
-  callee +450:7 checkArgumentType -> @checkArgumentType
-  callee +451:7 checkArgumentType -> @checkArgumentType
-  callee +455:7 isNetExport -> @isNetExport
-  callee +456:12 checkNet -> @checkNet
-  callee +458:10 CheckContext.errorType -> @CheckContext.errorType
+  local +142:13 text: Node (const)
+  local +143:13 got: i32 (const)
+  callee +143:19 checkExpression -> @checkExpression
+  callee +144:51 isBuilderType -> @isBuilderType
+  callee +145:9 CheckContext.error -> @CheckContext.error
+  callee +145:80 TypeTable.typeName -> @TypeTable.typeName
+  callee +148:12 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +151:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +152:7 checkArgumentType -> @checkArgumentType
+  callee +154:5 requireStatementPosition -> @requireStatementPosition
+  callee +160:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +161:7 checkArgumentType -> @checkArgumentType
+  callee +163:5 requireStatementPosition -> @requireStatementPosition
+  callee +170:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +171:7 checkArgumentType -> @checkArgumentType
+  callee +171:61 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +173:12 CheckContext.numberType -> @CheckContext.numberType
+  callee +182:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +183:7 checkArgumentType -> @checkArgumentType
+  callee +183:61 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +184:7 checkArgumentType -> @checkArgumentType
+  callee +185:7 checkArgumentType -> @checkArgumentType
+  callee +187:12 CheckContext.numberType -> @CheckContext.numberType
+  callee +196:5 checkBuiltinArity -> @checkBuiltinArity
+  callee +204:5 checkBuiltinArity -> @checkBuiltinArity
+  callee +213:5 checkBuiltinArity -> @checkBuiltinArity
+  callee +220:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +221:7 checkArgumentType -> @checkArgumentType
+  callee +231:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +232:7 checkArgumentType -> @checkArgumentType
+  callee +234:12 TypeTable.nullableOf -> @TypeTable.nullableOf
+  callee +241:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +242:7 refuseOnWasm -> @refuseOnWasm
+  callee +247:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +247:57 refuseOnWasm -> @refuseOnWasm
+  callee +248:7 checkArgumentType -> @checkArgumentType
+  callee +260:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +261:7 checkBuffer -> @checkBuffer
+  callee +263:5 requireStatementPosition -> @requireStatementPosition
+  callee +272:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +272:57 refuseOnWasm -> @refuseOnWasm
+  callee +273:7 checkArgumentType -> @checkArgumentType
+  callee +278:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +279:7 refuseOnWasm -> @refuseOnWasm
+  callee +292:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +292:57 refuseOnWasm -> @refuseOnWasm
+  callee +293:7 checkArgumentType -> @checkArgumentType
+  callee +293:61 TypeTable.arrayOf -> @TypeTable.arrayOf
+  local +305:11 within: boolean (const)
+  callee +306:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +306:70 refuseOnWasm -> @refuseOnWasm
+  callee +307:7 checkArgumentType -> @checkArgumentType
+  callee +307:61 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +308:7 checkBuffer -> @checkBuffer
+  callee +309:7 checkBuffer -> @checkBuffer
+  callee +310:7 checkBuffer -> @checkBuffer
+  callee +312:9 checkArgumentType -> @checkArgumentType
+  callee +321:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +321:57 refuseOnWasm -> @refuseOnWasm
+  callee +322:7 checkArgumentType -> @checkArgumentType
+  callee +322:61 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +323:7 checkBuffer -> @checkBuffer
+  callee +328:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +328:57 refuseOnWasm -> @refuseOnWasm
+  callee +329:7 checkArgumentType -> @checkArgumentType
+  callee +330:7 checkArgumentType -> @checkArgumentType
+  callee +332:38 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +338:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +339:7 refuseOnWasm -> @refuseOnWasm
+  callee +347:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +347:57 refuseOnWasm -> @refuseOnWasm
+  callee +348:7 checkArgumentType -> @checkArgumentType
+  callee +353:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +354:7 refuseOnWasm -> @refuseOnWasm
+  callee +364:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +364:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +365:7 checkBuffer -> @checkBuffer
+  callee +366:7 checkArgumentType -> @checkArgumentType
+  callee +367:7 checkArgumentType -> @checkArgumentType
+  callee +374:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +374:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +375:7 checkArgumentType -> @checkArgumentType
+  callee +381:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +382:7 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +384:12 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +387:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +387:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +388:7 checkArgumentType -> @checkArgumentType
+  callee +393:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +393:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +394:7 checkArgumentType -> @checkArgumentType
+  callee +404:7 isPathBuiltin -> @isPathBuiltin
+  local +405:11 arity: i32 (const)
+  local +406:11 refused: boolean (const)
+  callee +408:7 checkBuiltinArity -> @checkBuiltinArity
+  callee +409:20 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +411:7 checkArgumentType -> @checkArgumentType
+  callee +413:9 checkArgumentType -> @checkArgumentType
+  local +416:9 ok: i32 (let)
+  callee +418:12 TypeTable.arrayOf -> @TypeTable.arrayOf
+  callee +422:12 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +426:7 isFdBuiltin -> @isFdBuiltin
+  local +427:11 stat: boolean (const)
+  callee +429:7 checkBuiltinArity -> @checkBuiltinArity
+  callee +430:16 refuseOnWasm -> @refuseOnWasm
+  callee +430:48 refuseFileOnFreestandingWasm -> @refuseFileOnFreestandingWasm
+  local +432:13 path: boolean (const)
+  callee +433:7 checkArgumentType -> @checkArgumentType
+  callee +435:9 checkBuffer -> @checkBuffer
+  callee +436:9 checkArgumentType -> @checkArgumentType
+  callee +437:9 checkArgumentType -> @checkArgumentType
+  callee +438:9 checkArgumentType -> @checkArgumentType
+  local +441:9 ok: i32 (let)
+  callee +449:12 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +452:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +452:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +453:7 checkBuffer -> @checkBuffer
+  callee +454:7 checkArgumentType -> @checkArgumentType
+  callee +455:7 checkArgumentType -> @checkArgumentType
+  callee +459:7 isNetExport -> @isNetExport
+  callee +460:12 checkNet -> @checkNet
+  callee +462:10 CheckContext.errorType -> @CheckContext.errorType
 function checkNet(ctx: CheckContext, call: Node, scope: Scope, name: string): i32 -> @checkNet
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
@@ -5423,7 +5429,7 @@ function checkNet(ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 -> @checkWriteFileSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.resultOf
-  calls: CheckContext.error TypeTable.isArray TypeTable.refOf TypeTable.resultOf TypeTable.typeName checkArgumentType checkBuffer checkExpression nish_panic_index nish_str_concat nish_str_from_i32 refuseOnFreestandingWasm
+  calls: CheckContext.error TypeTable.isArray TypeTable.refOf TypeTable.resultOf TypeTable.typeName checkArgumentType checkBuffer checkExpression isBuilderType nish_panic_index nish_str_concat nish_str_from_i32 refuseOnFreestandingWasm
   pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.error#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkExpression#0 refuseOnFreestandingWasm#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=refuseOnFreestandingWasm#1 CheckContext.error#1 refuseOnFreestandingWasm#1 refuseOnFreestandingWasm#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkExpression#2
@@ -5444,6 +5450,7 @@ function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: N
   callee +22:3 checkArgumentType -> @checkArgumentType
   local +23:9 got: i32 (const)
   callee +23:15 checkExpression -> @checkExpression
+  callee +24:46 isBuilderType -> @isBuilderType
   callee +27:7 TypeTable.isArray -> @TypeTable.isArray
   callee +27:33 TypeTable.refOf -> @TypeTable.refOf
   callee +28:5 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm

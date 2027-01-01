@@ -78,7 +78,7 @@
     "examples/gfx/demos/web/shots/raytrace.jpg": "2438c52be1b0d42ff438a72593514e2643672347767f64da859f1c9b9a5490fa",
     "examples/gfx/demos/web/shots/trails.jpg": "83b98e6079cf950e6e95a4fed7bd02eb92385bf875c0fa685fd6b6e22f8facc4",
     "examples/gfx/demos/web/trails.ts": "67b3d175dbd59c1431b32a6b1b68066de94bb6e2a6b02359ee05f23f394816f1",
-    "runtime/nish.h": "b306f709422dfd6b14f22e1afe4c7d32c390fd6fdd0f148c02fb54c6055f53b3",
+    "runtime/nish.h": "f5b39903a0c6ed845b927a68cd08857be4952a43ca7ae1c2285c390e65164fad",
     "runtime/page-datagram.mjs": "d17b6a2a28761298c9ec30a6b6f3ab4cf6598021f696582f498b2c7f21a1365b",
     "runtime/page-device.mjs": "dec1f79776639e4f4666f464b233afe09cf5a6ec2d566a67356dbd780ee6f45d",
     "runtime/page-fetch.mjs": "1b3a12edf672896fb8f221457d176cfc2911a7c9bcdafa64c67ec0dfa3efd4b7",

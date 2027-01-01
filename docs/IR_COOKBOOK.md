@@ -43893,6 +43893,8 @@ declare void @nish_exit(i32 noundef) #7
 declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #3
 declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_append_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
+declare noundef i32 @nish_write_file_builder(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull align 8 nocapture readonly) #3
+declare noundef i32 @nish_append_file_builder(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull align 8 nocapture readonly) #3
 declare noundef i32 @nish_rename(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_write_file_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture readonly) #3
