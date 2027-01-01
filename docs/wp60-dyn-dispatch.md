@@ -994,9 +994,8 @@ shift it down, count from 0). Three ALU instructions in place of a load cannot
 cost 200 ms over 200M calls, 1 ns a call, on their own; the difference is in how
 the branch predictor or the loop's placement meets the jump table, which
 without counters (§7) this machine cannot show. It is recorded as unexplained,
-and it is why stage 3 is gated (§1, §9): stage 3 lands when its own run of
-these rows, with counters, passes the stage 3 gate (§8: the array geomean
-inside the band, no array row above 1.25x), or it does not land.
+and it is why stage 3 was gated (§1, §9) on its own run of these rows. That run
+[missed](#the-stage-3-gate-measured), so stage 3 does not land.
 
 Peak RSS for all of these is 13 MB at 1024 elements; §2.3 gives the 1M-element
 array and the `Map` sizes, where the tagged word costs the hand program's
@@ -1368,13 +1367,13 @@ neither lands yet.**
   fails: aperiodic K=2 at 2.21x. If the compiler's own dispatcher also fails
   there, stage 2 declines, and the note's §11 question (a set of two lowered
   to a select) is what to try first.
-- **Stage 3 is gated, and follows stage 2.** It lands when its PR reruns
-  §3.4's rows against the compiler's tagged word, with counters if the machine
-  has them, and passes **the stage 3 gate**: the geomean of the ten array rows
-  inside the ±2.6% band and no array row above 1.25x. On §3.4's figures it
-  does not (1.18x); NL2779 stays, and §11's tag in the object is the next form
-  to try. Its form is not reopened: a stored form wider than the hand
-  program's fails I5, which is the brief's and is not redefined here.
+- **Stage 3 was gated, and missed.** **The stage 3 gate** as first written was
+  the geomean of the ten array rows inside the ±2.6% band and no array row above
+  1.25x, rerun against the compiler's tagged word. The owner then made it
+  stricter, and [the run](#the-stage-3-gate-measured) fails both wordings, with
+  the tagged word and with §11's thin pointer, so the refusal stays. The form is
+  not reopened: a stored form wider than the hand program's fails I5, which is
+  the brief's and is not redefined here.
 - **Stage 4**: the agents' idiom and the NL2079 decision, after stage 2.
   `std/` does not adopt `Dyn` in this work package (§11).
 
@@ -1455,26 +1454,29 @@ The owner held stage 3 to the stricter gate with no exceptions: **every** one of
 the ten array rows inside its A-vs-A band or below it. The stage was built for
 array elements first, because those are the rows that decide it: a
 `Dyn<Base>[]` element is §2.3's word, `shl 48` into the top 16 bits going in,
-`lshr 48` and `llvm.ptrmask` coming out. Commit `c95cf95b` holds that build and
-its programs, and the commit after it takes them out.
+`lshr 48` and `llvm.ptrmask` coming out. Commit `c95cf95b`, on the pull request
+linked from #1984, holds that compiler; the commit after it takes it out. The
+programs stay in `bench/wp60-dyn`: `FORM=word run.sh --compiler <that build>`
+runs this table.
 
 Nine interleaved rounds of `bench/wp60-dyn`'s programs, 200,000
 passes over an array of 1,024 objects of K real classes, pinned to one core of a
 four-core Intel Xeon (family 6, model 167, 2.30 GHz), both sides built by the
-prototype's compiler. Medians in milliseconds, `checksums ok`; a bold ratio is outside its band:
+prototype's compiler. Medians in milliseconds, with each
+side's (min / max) about it, `checksums ok`; a bold ratio is outside its band:
 
 | case | hand | hand's copy | `Dyn` | A-vs-A | `Dyn` / hand |
 | --- | --- | --- | --- | --- | --- |
-| array, same K=2 | 118 | 117 | 139 | ±1.0% | **1.183x** |
-| array, same K=4 | 124 | 125 | 126 | ±1.0% | **1.015x** |
-| array, same K=8 | 153 | 152 | 165 | ±1.0% | **1.084x** |
-| array, same K=13 | 149 | 149 | 166 | ±1.0% | **1.116x** |
-| array, same K=16 | 165 | 166 | 184 | ±1.0% | **1.112x** |
-| array, periodic K=2 | 117 | 117 | 140 | ±4.0% | **1.193x** |
-| array, periodic K=4 | 217 | 217 | 220 | ±4.0% | 1.015x |
-| array, periodic K=8 | 326 | 339 | 745 | ±4.0% | **2.283x** |
-| array, periodic K=13 | 287 | 287 | 310 | ±4.0% | **1.080x** |
-| array, periodic K=16 | 454 | 450 | 605 | ±4.0% | **1.332x** |
+| array, same K=2 | 118 (-0.9% / +0.3%) | 117 (-2.0% / +0.2%) | 139 (-0.6% / +0.3%) | ±1.0% | **1.183x** |
+| array, same K=4 | 124 (-5.0% / +12.0%) | 125 (-2.3% / +1.6%) | 126 (-0.5% / +5.9%) | ±1.0% | **1.015x** |
+| array, same K=8 | 153 (-2.0% / +0.4%) | 152 (-2.0% / +0.6%) | 165 (-0.4% / +0.7%) | ±1.0% | **1.084x** |
+| array, same K=13 | 149 (-0.2% / +0.5%) | 149 (-0.2% / +0.3%) | 166 (-0.9% / +0.3%) | ±1.0% | **1.116x** |
+| array, same K=16 | 165 (-2.1% / +0.6%) | 166 (-0.6% / +0.3%) | 184 (-1.2% / +0.4%) | ±1.0% | **1.112x** |
+| array, periodic K=2 | 117 (-0.8% / +0.2%) | 117 (-1.2% / +0.3%) | 140 (-2.3% / +0.2%) | ±4.0% | **1.193x** |
+| array, periodic K=4 | 217 (-3.0% / +0.5%) | 217 (-2.6% / +1.8%) | 220 (-2.4% / +0.5%) | ±4.0% | 1.015x |
+| array, periodic K=8 | 326 (-4.7% / +16.7%) | 339 (-3.4% / +37.8%) | 745 (-1.5% / +0.6%) | ±4.0% | **2.283x** |
+| array, periodic K=13 | 287 (-1.7% / +0.5%) | 287 (-1.0% / +1.2%) | 310 (-2.9% / +5.4%) | ±4.0% | **1.080x** |
+| array, periodic K=16 | 454 (-13.3% / +6.8%) | 450 (-0.7% / +11.3%) | 605 (-5.1% / +4.7%) | ±4.0% | **1.332x** |
 
 The geomean is 1.204x, the worst case 2.283x, and **9 of the 10 rows miss**. It
 fails the gate §8 words first as well, which allows no row above 1.25x. Memory
@@ -1484,21 +1486,21 @@ the 1x program.
 
 §11's remaining form was measured next: a thin pointer over classes that
 already start with a discriminated union's tag, so nothing is packed or
-unpacked. It needs no compiler change (`FORM=thin` in the same commit). Same
+unpacked. It needs no compiler change (`FORM=thin run.sh`). Same
 machine, core and rounds, `checksums ok`:
 
 | case | hand | hand's copy | thin | A-vs-A | thin / hand |
 | --- | --- | --- | --- | --- | --- |
-| array, same K=2 | 118 | 118 | 117 | ±2.6% | 0.996x |
-| array, same K=4 | 126 | 122 | 140 | ±2.6% | **1.111x** |
-| array, same K=8 | 153 | 153 | 149 | ±2.6% | 0.970x |
-| array, same K=13 | 150 | 150 | 166 | ±2.6% | **1.110x** |
-| array, same K=16 | 166 | 166 | 166 | ±2.6% | 1.000x |
-| array, periodic K=2 | 117 | 117 | 117 | ±10.0% | 1.000x |
-| array, periodic K=4 | 217 | 217 | 267 | ±10.0% | **1.232x** |
-| array, periodic K=8 | 333 | 350 | 282 | ±10.0% | 0.847x |
-| array, periodic K=13 | 287 | 287 | 878 | ±10.0% | **3.056x** |
-| array, periodic K=16 | 411 | 452 | 942 | ±10.0% | **2.294x** |
+| array, same K=2 | 118 (-0.2% / +0.4%) | 118 (-0.1% / +0.3%) | 117 (-0.3% / +0.8%) | ±2.6% | 0.996x |
+| array, same K=4 | 126 (-9.4% / +17.4%) | 122 (-4.7% / +4.1%) | 140 (-0.3% / +0.6%) | ±2.6% | **1.111x** |
+| array, same K=8 | 153 (-1.7% / +0.1%) | 153 (-0.3% / +0.3%) | 149 (-0.3% / +0.6%) | ±2.6% | 0.970x |
+| array, same K=13 | 150 (-0.4% / +1.5%) | 150 (-0.5% / +0.7%) | 166 (-0.1% / +0.4%) | ±2.6% | **1.110x** |
+| array, same K=16 | 166 (-0.3% / +0.3%) | 166 (-0.1% / +0.3%) | 166 (-1.9% / +0.4%) | ±2.6% | 1.000x |
+| array, periodic K=2 | 117 (-0.3% / +0.9%) | 117 (-0.2% / +0.4%) | 117 (-0.3% / +0.9%) | ±10.0% | 1.000x |
+| array, periodic K=4 | 217 (-2.7% / +0.7%) | 217 (-0.7% / +0.4%) | 267 (-1.3% / +0.4%) | ±10.0% | **1.232x** |
+| array, periodic K=8 | 333 (-5.6% / +22.0%) | 350 (-14.1% / +19.9%) | 282 (-0.4% / +1.7%) | ±10.0% | 0.847x |
+| array, periodic K=13 | 287 (-1.2% / +0.5%) | 287 (-0.9% / +1.0%) | 878 (-2.0% / +1.1%) | ±10.0% | **3.056x** |
+| array, periodic K=16 | 411 (-7.9% / +14.6%) | 452 (-15.4% / +7.4%) | 942 (-1.6% / +4.0%) | ±10.0% | **2.294x** |
 
 The geomean is 1.242x, the worst case 3.056x, and 5 of the 10 rows miss. What
 the two tables say together:
@@ -1510,7 +1512,8 @@ the two tables say together:
   tag word and still misses at K=4, 13 and 16, by up to 3.06x. What differs there
   is how LLVM compiles K real classes' dispatch, next to the hand program's one
   class with a `kind`. The cause was not isolated: no hardware counters were
-  read, and the periodic rows' own spread reached 38%.
+  read, and a hand side's own spread in the periodic rows reached 38% in the
+  first table and 22% in the second.
 - **Neither form can ship under the gate.** The thin pointer is also not a
   general form: it serves only classes that already carry a union's tag, and
   adding one to the others is the hidden field I5 forbids. The low three bits
