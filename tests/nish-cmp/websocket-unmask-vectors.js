@@ -17,6 +17,7 @@ const MOVED = [
   "bench/std-net-static.ts",
   "bench/techempower/main.ts",
   "bench/websocket-decode/main.ts",
+  "bench/wp68-grow.ts",
   "examples/file-server.ts",
   "examples/game-net-chat/main.ts",
   "examples/http-app/main.ts",
@@ -319,6 +320,8 @@ const MOVED = [
   "tests/link/tfb_db/main.ts",
   "tests/link/tfb_entry/main.ts",
   "tests/link/web_frameworks_entry/main.ts",
+  "tests/link/wp68_grow/main.ts",
+  "tests/link/wp68_grow_net/main.ts",
 ]
 
 export const declared = MOVED.map((program) => ({ program, file: "websocket.ll", changelog, why }))
