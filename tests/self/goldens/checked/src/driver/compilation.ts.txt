@@ -705,6 +705,43 @@ function filter<string, (dir) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (dir) => ... -> @addReadFlags$arrow0
+function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.14.ownWord$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: ownWord$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (dir) => ... -> @ownWord$arrow0
+function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.14.ownWord$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: ownWord$arrow1
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (dir) => ... -> @ownWord$arrow1
+function map<string, string, (dir) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.16.claimsWhy$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via claimsWhy$arrow0
+  calls: claimsWhy$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (dir) => ... -> @claimsWhy$arrow0
+function filter<MemoryClaim, (claim) => ...>(xs: readonly MemoryClaim[], pred: void): MemoryClaim[] -> @nish.filter$$MemoryClaim$fn.16.claimsWhy$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via claimsWhy$arrow1
+  calls: claimsWhy$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: MemoryClaim[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: MemoryClaim (const)
+  callee +4:9 (claim) => ... -> @claimsWhy$arrow1
 function some<string, (suffix) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.manifestLinkEndsIn$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: manifestLinkEndsIn$arrow0
@@ -814,6 +851,23 @@ function filter<CFunc, (f) => ...>(xs: readonly CFunc[], pred: void): CFunc[] ->
   local +2:12 i: i32 (let)
   local +3:11 x: CFunc (const)
   callee +4:9 (f) => ... -> @Importer.dropsWrapper$arrow0
+function some<i32, (count) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.28.Importer.statesMemory$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: Importer.statesMemory$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (count) => ... -> @Importer.statesMemory$arrow0
+function some<string, (spelling) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.25.Importer.takesNull$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Importer.takesNull$arrow0
+  calls: Importer.takesNull$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (spelling) => ... -> @Importer.takesNull$arrow0
 function findIndex<HandleClass, (handle) => ...>(xs: readonly HandleClass[], pred: void): i32 -> @nish.findIndex$$HandleClass$fn.26.Importer.endsHandle$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.endsHandle$arrow0
@@ -5725,6 +5779,8 @@ struct Compilation (class) size=368 align=8 exported
   method stringModule -> @Compilation.stringModule
   method filelessModule -> @Compilation.filelessModule
   method cModule -> @Compilation.cModule
+  method makeCModule -> @Compilation.makeCModule
+  method syncCImports -> @Compilation.syncCImports
   method cRootDir -> @Compilation.cRootDir
   method cImportSiteOf -> @Compilation.cImportSiteOf
   method libraryCImports -> @Compilation.libraryCImports
@@ -6485,38 +6541,67 @@ function Compilation.filelessModule(this: Compilation, specifier: string): Resol
   callee +0:67 Compilation.stringModule -> @Compilation.stringModule
 function Compilation.cModule(this: Compilation, unit: ModuleUnit, identity: string, specifier: string): ResolvedModule -> @Compilation.cModule [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
-  sharedWrite: +0:7
+  sharedWrite: via Compilation.cImportSiteOf
   escaping: identity
-  calls: CImportUse.constructor CImportsManifest.entry CModulePlace.constructor Compilation.cImportSiteOf Compilation.cRootDir joinPath nish_alloc_struct nish_array_grow nish_panic_slice nish_str_concat nish_str_eq nish_str_new resolveTarget writeCModule
-  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.cImportSiteOf#0 Compilation.cRootDir#0
+  calls: CImportsManifest.entry Compilation.cImportSiteOf Compilation.makeCModule joinPath nish_alloc_struct nish_panic_slice nish_str_concat nish_str_eq nish_str_new
+  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.cImportSiteOf#0 Compilation.makeCModule#0
   pointer unit: size=120 writesThrough=false captured=false passedTo=Compilation.cImportSiteOf#1
-  stackSites=2 stackLocals=0
-  local -30:11 out: ResolvedModule (const)
-  local -29:11 site: CImportSite | null (const)
-  callee -29:18 Compilation.cImportSiteOf -> @Compilation.cImportSiteOf
-  local -28:11 name: string (const)
-  local -23:11 entry: CImportEntry | null (const)
-  callee -23:40 CImportsManifest.entry -> @CImportsManifest.entry
-  local -18:11 path: string (const)
-  callee -18:18 joinPath -> @joinPath
-  local -14:16 made: CImportUse (const)
-  local -9:11 spec: string (const)
-  local -8:11 target: Target | null (const)
-  callee -8:20 resolveTarget -> @resolveTarget
+  stackSites=1 stackLocals=0
+  local +0:11 out: ResolvedModule (const)
+  local +1:11 site: CImportSite | null (const)
+  callee +1:18 Compilation.cImportSiteOf -> @Compilation.cImportSiteOf
+  local +2:11 name: string (const)
+  local +7:11 entry: CImportEntry | null (const)
+  callee +7:40 CImportsManifest.entry -> @CImportsManifest.entry
+  local +12:11 path: string (const)
+  callee +12:18 joinPath -> @joinPath
+  local +16:16 made: CImportUse (const)
+  callee +21:17 Compilation.makeCModule -> @Compilation.makeCModule
+function Compilation.makeCModule(this: Compilation, site: CImportSite, entry: CImportEntry, path: string): string -> @Compilation.makeCModule [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: path
+  calls: CImportUse.constructor CModulePlace.constructor Compilation.cRootDir Compilation.cTarget nish_alloc_struct nish_array_grow nish_str_concat resolveTarget writeCModule
+  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.cTarget#0 Compilation.cRootDir#0
+  pointer site: size=88 writesThrough=true captured=true passedTo=CImportUse.constructor#1
+  pointer entry: size=64 writesThrough=true captured=true passedTo=CImportUse.constructor#2
+  stackSites=1 stackLocals=0
+  local -8:11 spec: string (const)
+  callee -8:18 Compilation.cTarget -> @Compilation.cTarget
+  local -7:11 target: Target | null (const)
+  callee -7:20 resolveTarget -> @resolveTarget
   local -3:11 use: CImportUse (const)
   callee -3:17 new CImportUse -> @CImportUse.constructor
+  local -2:11 why: string (const)
   callee -2:17 writeCModule -> @writeCModule
   callee -2:30 new CModulePlace -> @CModulePlace.constructor
   callee -2:47 Compilation.cRootDir -> @Compilation.cRootDir
+function Compilation.syncCImports(this: Compilation, dir: string): i32 -> @Compilation.syncCImports [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: dir
+  calls: Compilation.identityOf Compilation.makeCModule Compilation.rootCImports DiagnosticSink.hasErrors DiagnosticSink.report joinPath nish_array_grow nish_panic_overflow nish_str_concat
+  pointer this: size=368 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootCImports#0 Compilation.makeCModule#0
+  stackSites=1 stackLocals=0
+  callee +1:24 Compilation.identityOf -> @Compilation.identityOf
+  local +2:11 site: CImportSite | null (const)
+  callee +2:18 Compilation.rootCImports -> @Compilation.rootCImports
+  callee +9:12 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +10:9 DiagnosticSink.report -> @DiagnosticSink.report
+  local +14:9 written: i32 (let)
+  local +15:16 entry: CImportEntry (const)
+  local +16:13 why: string (const)
+  callee +16:19 Compilation.makeCModule -> @Compilation.makeCModule
+  callee +16:49 joinPath -> @joinPath
+  callee +18:9 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.cRootDir(this: Compilation): string -> @Compilation.cRootDir [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.manifestDirAbove
   calls: Compilation.entry Compilation.manifestDirAbove
   pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.entry#0
   stackSites=0 stackLocals=0
-  local +0:11 dir: string | null (const)
-  callee +0:17 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
-  callee +0:39 Compilation.entry -> @Compilation.entry
+  callee +0:12 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
+  callee +0:34 Compilation.entry -> @Compilation.entry
 function Compilation.cImportSiteOf(this: Compilation, unit: ModuleUnit, identity: string): CImportSite | null -> @Compilation.cImportSiteOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.isLibraryFile
