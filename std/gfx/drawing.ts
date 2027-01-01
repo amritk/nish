@@ -327,12 +327,12 @@ class Pen {
   private readonly out: Cut
   // Half the width of the line.
   private half: f64 = 0
-  private isRound: boolean = false
   // The corner that was worked out last: the cosine, which way it turns, and whether
   // the two sides on the inside of it end where they meet.
   private cosine: f64 = 1
   private isRight: boolean = true
   private meets: boolean = false
+  private isRound: boolean = false
   // From the corner to where its sides meet, on the right of the line.
   private midX: f64 = 0
   private midY: f64 = 0
@@ -562,10 +562,11 @@ class Ink {
   // From 0 to 1, as a colour and its alpha are multiplied.
   alpha: f64 = 1
   kind: i32 = PLAIN
+  // How many stops there are.
+  private count: i32 = 0
   private readonly places: f64[] = []
   // Red, green, blue and alpha of each stop.
   private readonly colours: f64[] = []
-  private count: i32 = 0
   private x: f64 = 0
   private y: f64 = 0
   // From the start of a linear gradient to its end, over the square of its length,
@@ -738,10 +739,10 @@ export class GfxDrawing {
   private readonly cut: Cut = new Cut()
   private readonly pen: Pen
   private readonly ink: Ink = new Ink()
-  private painting: i32 = DRAWING_OVER
   // How much of each pixel a clip left. Only what is between the edges of `cut` holds.
   private clips: u8[] = []
   private isClipped: boolean = false
+  private painting: i32 = DRAWING_OVER
   // What `at` does to a place: across, down and the move, for x and for y.
   private xx: f64 = 1
   private xy: f64 = 0
