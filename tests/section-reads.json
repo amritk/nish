@@ -11719,7 +11719,15 @@
         "package.json",
         "scripts/codes-registry.js",
         "scripts/gen-diagnostic-codes.mjs",
-        "src/diagnostics/codes.ts"
+        "scripts/gen-reference.mjs",
+        "src/diagnostics/codes.ts",
+        "tests/diagnostic-coverage.js",
+        "tests/differential/emit-ts.js",
+        "tests/speed-link.txt",
+        "tests/suite/cli.js",
+        "tests/suite/docs.js",
+        "tests/suite/release.js",
+        "tests/suite/selfhost.js"
       ],
       "lists": [
         ".claude/plans"
