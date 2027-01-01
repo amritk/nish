@@ -208,7 +208,11 @@ export const main = (): i32 => {
   check(c, "--static: a missing file is 404", exchange(files, c, "GET /static/nowhere HTTP/1.1\r\nHost: t\r\n\r\n") && c.status === 404)
 
   const logging = new App(h, configure(["http-app", "8080"]))
-  const long: string = "/".concat("a".repeat(1023))
+  const letters: string[] = ["/"]
+  for (let k: i32 = 1; k < 1024; k++) {
+    letters.push("a")
+  }
+  const long: string = letters.join("")
   check(c, "the longest target a log line shows is logged whole", exchange(logging, c, `GET ${long} HTTP/1.1\r\nHost: t\r\n\r\n`) && c.status === 404)
   check(c, "a longer one is cut and marked", exchange(logging, c, `GET ${long}bcd HTTP/1.1\r\nHost: t\r\n\r\n`) && c.status === 404)
   check(c, "and so is a method past 16 bytes", exchange(logging, c, "ABCDEFGHIJKLMNOPQRS /notes HTTP/1.1\r\nHost: t\r\n\r\n"))
