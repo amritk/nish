@@ -156,6 +156,10 @@ functions are on counters, bounds, the public matrix's rejection sampling and
 The run-time count of `nish_wipe` calls was the same, 159 a handshake, without
 a profile and with one at each CPU level. No test repeats this reading.
 
+`scripts/secret-masks.mjs` refuses the source shapes these masks had. It reads
+shapes and not types, so a mask made some other way (a multiply, a helper in
+another directory) passes it, and only a fixture reads the machine code.
+
 ## CT-13: the readings
 
 [#378](https://github.com/amritk/nish/issues/378) asked for `ladderStep` to be
@@ -1114,6 +1118,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | The ChaCha20, AES, X25519, ML-KEM, SHA-3 and TLS record fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts`, `ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts`, `ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts`, `ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts` |
 | No fixture branches on a secret when a profile weights every choice to one side (CT-25) | `ct_asm: <fixture> on <target> keeps its promises when a profile weights every select (<n> weighted)`, and the seeded "ct_asm: a weighted select branches in pickU32 on … without the barrier, and not with it" |
 | The bcrypt and Ed25519 masks a fixture holds are the modules' text (CT-25) | "ct_asm: ct_asm_bcrypt's and ct_asm_ed25519's masks match std/crypto/bcrypt.ts and ed25519.ts" |
+| A mask made by hand from a sign bit or a negation in `std/crypto` or `std/net/tls` is refused, unless `ctSelect` or `ctEq` hides it or its line is listed with why it is no mask on a secret (CT-25) | `npm run lint` (`scripts/secret-masks.mjs`), and "std-panics: scripts/secret-masks.mjs --root fails on each shape of mask planted in std/net/tls/ or std/crypto/, and passes the unplanted copy" |
 | No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (105 checks: 35 functions on three targets) |
 | A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
 | The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (21 checks: 7 leaks on three targets) |

@@ -59666,6 +59666,7 @@
         "runtime/sqlite/sqlite3.h",
         "scripts/bare-number.mjs",
         "scripts/build.sh",
+        "scripts/secret-masks.mjs",
         "scripts/wrap-casts.mjs",
         "src/**",
         "std/**",
