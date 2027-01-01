@@ -125,7 +125,7 @@ same names as the file it stands in for, so each is listed once.
 | `nish/host/socket` | `SOCKET_CTRL`, `SOCKET_URL`, `SOCKET_OUT`, `SOCKET_IN` |
 | `nish/host/game` | `GAME_FRAME`, `GAME_INFO`, `GAME_INPUT`, `GAME_SOUNDS`, `GAME_SAMPLES` |
 
-Another 18 names are private to their module. A key exists for each all the same,
+Another 23 names are private to their module. A key exists for each all the same,
 and `page-gfx.mjs` reads two of them (`GFX_PASS_PENDING` and `GFX_PASS_BINDS`), so
 a new key may not repeat one:
 
@@ -135,14 +135,16 @@ a new key may not repeat one:
 | `nish/gfx/sprite` | `GFX_STAGE`, `GFX_STAGE_TEXTURES` |
 | `nish/gfx/input` | `GFX_PAD_RAW`, `GFX_UNRELEASED`, `GFX_NATIVE_MOUSE`, `GFX_NATIVE_TOUCH` |
 | `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
+| `nish/gfx/skin` | `GFX_SKIN_SKELETONS`, `GFX_SKIN_PARENTS`, `GFX_SKIN_INVERSES`, `GFX_SKIN_MATRIX`, `GFX_SKIN_ROWS` |
 | `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
 
-This prints 86 names from the source: the 55 above, the 22 under
-[Keys this package adds](#keys-this-package-adds), eight that are in no table
+This prints 101 names from the source: the 60 above, the 26 more under
+[Keys this package adds](#keys-this-package-adds), fourteen that are in no table
 here (`GFX_BLOOM`, `GFX_EVENT_AT`, `GFX_NATIVE_LOCK`, `GFX_NATIVE_MOTION`,
-`GFX_STREAM`, `GFX_STREAM_RING`, `GFX_WINDOW_VIEW` and `REASONS`), and `LAST` of
-`std/ui/node`, which has no key: its slots hold references, and the page is given
-no view of those.
+`GFX_STREAM`, `GFX_STREAM_RING`, `GFX_WINDOW_VIEW`, `LISTS`, `REASONS`,
+`SAVE_NAME`, `SAVE_NAME_LENGTH`, `SAVE_TOKEN`, `SAVE_TOKEN_DRAWN` and `VIEWS`),
+and `LAST` of `std/ui/node`, which has no key: its slots hold references, and the
+page is given no view of those.
 
 ```bash
 grep -rhoE '^(export )?const [A-Z][A-Z0-9_]*(: [^=]+)? = new [A-Za-z0-9]*Array\b' std --include=*.ts |
@@ -162,6 +164,7 @@ named here, because the plan describes the storage without naming it.
 | `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Each of 1,024 meshes' floats, indices and largest index, and whether all of it was sent, 4 ints a mesh | here |
 | `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
 | `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
+| `GFX_SKIN_JOINTS` | `nish/gfx/skin`, WP114 S3 | 12,288 floats: the three rows of each of the 1,024 joints a frame can pose, at binding 15, uploaded up to the last one posed | plan |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
 | `DATAGRAM_CTRL` | `nish/host/datagram`, S11 | Request, state, close code, largest datagram, and the counts dropped each way | plan |
 | `DATAGRAM_URL` | `nish/host/datagram`, S11 | The `https:` URL, in UTF-8 | plan |

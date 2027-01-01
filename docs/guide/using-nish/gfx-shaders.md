@@ -15,6 +15,9 @@ in front of its own shader and calls them from there. `nish/gfx/bloom` adds
 | a normal map | [`WGSL_BUMP`](#a-normal-map) | `gfxBump` |
 | a shadow with a soft edge | [`WGSL_SHADOW`](#a-soft-shadow) | `gfxShadowSoft` |
 
+`WGSL_SKIN`, which moves a mesh with a skeleton, is in
+[Characters that move on a skeleton](gfx-characters.md).
+
 The [`nish/gfx/wgsl` reference](../../reference/gfx/wgsl.md) gives every
 function's parameters. How a program declares a shader and draws with it is in
 [Your own shaders](gfx-games.md#your-own-shaders).

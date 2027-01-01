@@ -497,6 +497,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-ui-layout` for `nish/ui/layout` under a wrapping page of 24 cards,
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
+`std-gfx-skin` for `nish/gfx/skin` posing 18 characters of 17 joints a frame, each mixed from two poses,
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
@@ -4113,6 +4114,12 @@ suite.
   `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
   sides' sizes. It needs `WASI_SYSROOT`. Results in
   [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
+- `fast-math.mjs`, `fast-math.ts`: what LLVM's fast-math flags would buy the
+  float programs, written into the emitted `.ll` just before clang reads it,
+  against the strict build and a byte-identical copy at two CPU levels. `--suite`
+  adds every other program `run.mjs` times, and `--drift` counts the test
+  programs whose output moves away from Node's. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S18.
 - `simd-s3a.mjs`: the SIMD bar kernels in `simd-s3a/`, as C vectors, C scalar
   and Nish, and one 256-bit vector against a pair of 128-bit ones in C, at the
   default target and at `x86-64-v3` (`--width` runs that half alone). `--self`

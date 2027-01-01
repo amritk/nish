@@ -482,6 +482,9 @@ const STATIC_MAX_ENTRIES: i32 = 4096
 const STATIC_MAX_PATH: i32 = 4096
 const STATIC_TYPES: string = "html text/html; charset=utf-8|htm text/html; charset=utf-8|css text/css; charset=utf-8|js text/javascript; charset=utf-8|mjs text/javascript; charset=utf-8|json application/json|map application/json|svg image/svg+xml|webp image/webp|woff2 font/woff2|woff font/woff|png image/png|jpg image/jpeg|jpeg image/jpeg|gif image/gif|ico image/x-icon|avif image/avif|txt text/plain; charset=utf-8|wasm application/wasm|xml application/xml|pdf application/pdf|mp4 video/mp4|"
 const STATIC_NO_SPAN: i32 = -2
+const STATIC_ABSENT: i32 = -1
+const STATIC_UNSURE: i32 = -2
+const STATIC_NO_CALL: i32 = -3
 const STATIC_MONTHS: string = "JanFebMarAprMayJunJulAugSepOctNovDec"
 struct StaticLimits (class) size=24 align=8 exported
   field maxEntries: i32 index=0 offset=0 initialized
@@ -520,44 +523,45 @@ struct StaticFiles (class) size=248 align=8 exported
   field under: string index=1 offset=8
   field limits: StaticLimits index=2 offset=16
   field refused: boolean index=3 offset=24 initialized
-  field status: i32 index=4 offset=28 initialized
-  field path: u8[] index=5 offset=32
-  field pathLength: i32 index=6 offset=40 initialized
-  field etagLength: i32 index=7 offset=44 initialized
-  field etag: u8[] index=8 offset=48
-  field chunk: u8[] index=9 offset=56
-  field fd: i32 index=10 offset=64 initialized
-  field coding: StaticCoding index=11 offset=68 initialized
-  field size: i64 index=12 offset=72 initialized
-  field mtime: f64 index=13 offset=80 initialized
-  field from: i64 index=14 offset=88 initialized
-  field to: i64 index=15 offset=96 initialized
-  field waiting: i64 index=16 offset=104 initialized
-  field slot: i32 index=17 offset=112 initialized
-  field qBr: i32 index=18 offset=116 initialized
-  field qGzip: i32 index=19 offset=120 initialized
-  field qIdentity: i32 index=20 offset=124 initialized
-  field acceptStart: i32 index=21 offset=128 initialized
-  field acceptEnd: i32 index=22 offset=132 initialized
-  field noneMatchStart: i32 index=23 offset=136 initialized
-  field noneMatchEnd: i32 index=24 offset=140 initialized
-  field sinceStart: i32 index=25 offset=144 initialized
-  field sinceEnd: i32 index=26 offset=148 initialized
-  field rangeStart: i32 index=27 offset=152 initialized
-  field rangeEnd: i32 index=28 offset=156 initialized
-  field ifRangeStart: i32 index=29 offset=160 initialized
-  field ifRangeEnd: i32 index=30 offset=164 initialized
-  field keys: u8[][] index=31 offset=168
-  field keyLength: i32[] index=32 offset=176
-  field keyCoding: StaticCoding[] index=33 offset=184
-  field bytes: u8[][] index=34 offset=192
-  field sizes: i64[] index=35 offset=200
-  field mtimes: f64[] index=36 offset=208
-  field hand: i32 index=37 offset=216 initialized
-  field spanless: boolean index=38 offset=220 initialized
-  field words: StaticWords index=39 offset=224 initialized
-  field names: u8[][] index=40 offset=232 initialized
-  field values: u8[][] index=41 offset=240 initialized
+  field outside: boolean index=4 offset=25 initialized
+  field status: i32 index=5 offset=28 initialized
+  field path: u8[] index=6 offset=32
+  field pathLength: i32 index=7 offset=40 initialized
+  field etagLength: i32 index=8 offset=44 initialized
+  field etag: u8[] index=9 offset=48
+  field chunk: u8[] index=10 offset=56
+  field fd: i32 index=11 offset=64 initialized
+  field coding: StaticCoding index=12 offset=68 initialized
+  field size: i64 index=13 offset=72 initialized
+  field mtime: f64 index=14 offset=80 initialized
+  field from: i64 index=15 offset=88 initialized
+  field to: i64 index=16 offset=96 initialized
+  field waiting: i64 index=17 offset=104 initialized
+  field slot: i32 index=18 offset=112 initialized
+  field qBr: i32 index=19 offset=116 initialized
+  field qGzip: i32 index=20 offset=120 initialized
+  field qIdentity: i32 index=21 offset=124 initialized
+  field acceptStart: i32 index=22 offset=128 initialized
+  field acceptEnd: i32 index=23 offset=132 initialized
+  field noneMatchStart: i32 index=24 offset=136 initialized
+  field noneMatchEnd: i32 index=25 offset=140 initialized
+  field sinceStart: i32 index=26 offset=144 initialized
+  field sinceEnd: i32 index=27 offset=148 initialized
+  field rangeStart: i32 index=28 offset=152 initialized
+  field rangeEnd: i32 index=29 offset=156 initialized
+  field ifRangeStart: i32 index=30 offset=160 initialized
+  field ifRangeEnd: i32 index=31 offset=164 initialized
+  field keys: u8[][] index=32 offset=168
+  field keyLength: i32[] index=33 offset=176
+  field keyCoding: StaticCoding[] index=34 offset=184
+  field bytes: u8[][] index=35 offset=192
+  field sizes: i64[] index=36 offset=200
+  field mtimes: f64[] index=37 offset=208
+  field hand: i32 index=38 offset=216 initialized
+  field spanless: boolean index=39 offset=220 initialized
+  field words: StaticWords index=40 offset=224 initialized
+  field names: u8[][] index=41 offset=232 initialized
+  field values: u8[][] index=42 offset=240 initialized
   constructor -> @nish.StaticFiles.constructor
   method serve -> @nish.StaticFiles.serve
   method serveHandler -> @nish.StaticFiles.serveHandler
@@ -566,6 +570,7 @@ struct StaticFiles (class) size=248 align=8 exported
   method staticSpans -> @nish.StaticFiles.staticSpans
   method staticPlan -> @nish.StaticFiles.staticPlan
   method staticResolve -> @nish.StaticFiles.staticResolve
+  method staticFile -> @nish.StaticFiles.staticFile
   method staticAccept -> @nish.StaticFiles.staticAccept
   method staticSecond -> @nish.StaticFiles.staticSecond
   method staticTag -> @nish.StaticFiles.staticTag
@@ -589,6 +594,13 @@ function staticAdd(a: i32, b: i32): i32 -> @nish.staticAdd
 function staticSub(a: i32, b: i32): i32 -> @nish.staticSub
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function openServed(path: string): i32 -> @nish.openServed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_file_open_no_links
+  calls: nish_file_open_no_links
+  stackSites=0 stackLocals=0
+  local +0:9 opened: Result<i32, i32> (const)
+  local +6:9 errno: i32 (const)
 function staticValue(r: HttpRequest, i: i32, start: boolean): i32 -> @nish.staticValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer r: size=168 writesThrough=false captured=false
@@ -1072,11 +1084,11 @@ function StaticFiles.staticPlan(this: StaticFiles, head: u8[], pathStart: i32, p
   callee +41:9 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
   callee +45:7 StaticFiles.staticLoad -> @nish.StaticFiles.staticLoad
 function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.staticResolve [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: pathEnd pathStart
-  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
-  pointer this: size=248 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticClose#0
+  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.StaticFiles.staticFile nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_release nish_file_close nish_file_size
+  pointer this: size=248 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticFile#0 nish.StaticFiles.staticFile#0 nish.StaticFiles.staticClose#0
   pointer head: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0 nish.StaticFiles.staticAccept#1
   stackSites=2 stackLocals=0
   local -3:11 _scope: i64 (const)
@@ -1101,21 +1113,30 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +41:9 dot: boolean (let)
   local +42:14 k: i32 (let)
   local +43:13 b: i32 (const)
-  local +67:11 base: string (const)
-  local +68:9 mtime: f64 (let)
-  local +69:9 fd: i32 (let)
-  callee +72:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
-  local +73:13 brFirst: boolean (const)
-  local +74:16 pass: i32 (let)
-  local +75:15 coding: StaticCoding (const)
-  local +76:15 q: i32 (const)
-  local +78:17 sibling: string (const)
-  local +82:19 otherTime: f64 (const)
-  local +83:19 other: i32 (const)
-  local +95:11 real: string (const)
-  local +96:11 inside: boolean (const)
-  local +100:13 own: i32 (const)
-  callee +128:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +67:9 mtime: f64 (let)
+  local +68:9 fd: i32 (let)
+  callee +71:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
+  local +72:13 brFirst: boolean (const)
+  local +73:16 pass: i32 (let)
+  local +74:15 coding: StaticCoding (const)
+  local +75:15 q: i32 (const)
+  local +77:17 other: i32 (const)
+  callee +77:30 StaticFiles.staticFile -> @nish.StaticFiles.staticFile
+  local +88:11 own: i32 (const)
+  callee +88:22 StaticFiles.staticFile -> @nish.StaticFiles.staticFile
+  callee +110:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+function StaticFiles.staticFile(this: StaticFiles, suffix: string): i32 -> @nish.StaticFiles.staticFile [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.openServed nish_arena_mark nish_arena_release nish_file_mtime nish_file_open nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
+  pointer this: size=248 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +2:11 length: i32 (const)
+  local +6:11 name: string (const)
+  local +7:9 fd: i32 (let)
+  callee +7:19 openServed -> @nish.openServed
+  local +9:13 real: string (const)
+  callee +15:14 openServed -> @nish.openServed
 function StaticFiles.staticAccept(this: StaticFiles, head: u8[]): void -> @nish.StaticFiles.staticAccept [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
