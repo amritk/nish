@@ -4529,7 +4529,7 @@ class ArenaGraphs {
       sig.body() !== null &&
       !sig.isAsync() &&
       sig.paramNames.length === sig.paramTypes.length &&
-      sig.paramNames.filter((name: string): boolean => name !== "this").length <= GRAPH_PARAM_LIMIT
+      sig.paramNames.length - (sig.paramNames.includes("this") ? 1 : 0) <= GRAPH_PARAM_LIMIT
     )
   }
 
