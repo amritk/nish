@@ -347,10 +347,14 @@ nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
   paths in them are optimised too. Such a link compiles every unit itself
   rather than reusing the runtime cache, so it takes longer, and it never
   leaves an instrumented object behind for a plain link to pick up.
-- **Train on what production sees.** Run the instrumented binary on input
-  shaped like the real thing: the binary is fast where the training was.
-  Each run writes one `.profraw` (`%p` puts the process id in the name);
-  merge them all.
+- **Train on everything production does.** Code the training never reached
+  can end up slower than in a build with no profile. A server trained only
+  on one GET route used 14.5% more CPU for a JSON POST than the same server
+  built without a profile
+  ([measured](../../BENCHMARKS.md#http-pgo-narrow)).
+  So send the instrumented binary every route and every kind of message the
+  program serves, in sizes like the real ones. Each run writes one
+  `.profraw` (`%p` puts the process id in the name); merge them all.
 - **A profile belongs to one machine and one LLVM.** Train and link on the
   same toolchain; `llvm-profdata` and `clang` of another LLVM version may
   refuse the file. Don't commit a `.profdata`: regenerate it.

@@ -19517,8 +19517,11 @@ llvm-profdata merge -o build/app.profdata build/app.profraw
 nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
 ```
 
-Run step 1 on work that looks like the real thing. The program gets faster at what
-it was recorded doing. The program's answers do not change, only its speed.
+Run step 1 on work that looks like the real thing, and on all of it. The profile
+helps with what the program was recorded doing. Code that the recording never
+reached can become slower than in a build with no profile, so record every route
+and every kind of message the program serves. The program's answers do not change,
+only its speed.
 
 The [CLI guide](guide/using-nish/cli.md) has advice on choosing a run to
 record.
