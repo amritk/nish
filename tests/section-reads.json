@@ -32777,6 +32777,8 @@
         "runtime/page-fetch.mjs",
         "runtime/page-frame.mjs",
         "runtime/page-game.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-help.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",
