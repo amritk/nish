@@ -5,8 +5,8 @@
 // argv[2] (the real one or a mutant) and the page-gfx-advice.mjs next to it,
 // as gfxSupport is async and the checks are not; it prints one JSON line, each check's answer by name.
 const [page] = process.argv.slice(2)
-const { gfxBrowserOf, gfxSupport, startGfx } = await import(page)
-const { gfxUnsupportedAdvice } = await import(new URL("./page-gfx-advice.mjs", page).href)
+const { gfxSupport, startGfx } = await import(page)
+const { gfxBrowserOf, gfxUnsupportedAdvice } = await import(new URL("./page-gfx-advice.mjs", page).href)
 
 const got = {}
 /** Records `name`'s answer, false for one whose test threw: a mutant may make it throw. */

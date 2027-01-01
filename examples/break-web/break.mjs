@@ -33,7 +33,11 @@
 //
 // The page writes the saved settings before `init` and reads the link after
 // each `step`, by handing startGame a loader that wraps the generated one.
-// build.mjs points this at nish/page-game.mjs beside the built copy.
+//
+// The game draws with WebGPU. In a browser that will not give it one, the
+// overlay shows nish/page/gfx-help in the game's place.
+//
+// build.mjs points the two runtime imports at the files beside the built copy.
 import { startGame } from "../../runtime/page-game.mjs"
 
 /** The localStorage key the settings live under. */
@@ -203,7 +207,7 @@ const coarse = () => {
 export const listenTouch = (overlay, storage, signal, { paused = () => false, onPress = null } = {}) => {
   const presses = new Map()
   let aim = null
-  /** The canvas asked for now: a renderer may have put another in its place. */
+  /** The press as the words to write and its frame pixel, or null with nothing to point at. */
   const at = (e) => {
     const s = storage()
     const screen = overlay.querySelector("canvas")
@@ -349,6 +353,12 @@ outline:none;touch-action:none;border-radius:3px;box-shadow:0 0 0 2px #1e4d6f}
 border-radius:.5rem;background:#1e4d6f99;box-shadow:inset 0 0 0 1px #567993}
 .nish-break__menu:hover,.nish-break__menu[aria-expanded=true]{background:#1e4d6f}
 .nish-break__menu svg{width:1.125rem;height:1.125rem;fill:currentColor;pointer-events:none}
+.nish-break__close{position:absolute;top:0;right:0;min-height:2.25rem;padding:0 .875rem;border-radius:.5rem;background:#1e4d6f}
+.nish-break__help{box-sizing:border-box;height:100%;max-width:44rem;margin:0 auto;padding:3rem 1rem 2rem;overflow:auto;
+overscroll-behavior:contain;touch-action:pan-y;font:400 1rem/1.5 system-ui,sans-serif}
+.nish-break__help li{margin:.5rem 0}
+.nish-break__help button{min-height:2.25rem;padding:0 .875rem;border-radius:.375rem;background:#1e4d6f}
+.nish-break__help :is(td,th){padding:.25rem 1rem .25rem 0;text-align:left;vertical-align:top}
 .nish-break__scrim{position:absolute;inset:0;display:grid;place-items:center;background:#000a}
 .nish-break__scrim[hidden]{display:none}
 .nish-break__panel{display:grid;gap:.375rem;min-width:12rem;padding:.75rem;border-radius:.5rem;background:#07101c;
@@ -389,6 +399,12 @@ const grow = (overlay, from, view, back) => {
   })
 }
 
+/** Fills `target` with what to do about the `refusal` of a browser that gives the game no WebGPU. */
+const showHelp = async (target, refusal) => {
+  const { showGfxHelp } = await import("../../runtime/page-gfx-help.mjs")
+  showGfxHelp(target, refusal)
+}
+
 /** A button of `className` reading `text`, made in `document`. */
 const button = (document, className, text) => {
   const made = document.createElement("button")
@@ -411,8 +427,9 @@ const bars = (document) => {
 }
 
 /**
- * Opens the game over the page. Resolves once it runs; rejects, with the page
- * as it was, when it cannot start. While it runs, Quit on its title or in the
+ * Opens the game over the page. Resolves once it runs, or once the overlay
+ * shows how to get WebGPU in a browser that gives it none; rejects, with the
+ * page as it was, when it cannot start for any other reason. While it runs, Quit on its title or in the
  * overlay's menu, or an error, closes it and hands focus back to `focus`; an
  * error is told to `say` in one line first.
  *
@@ -424,6 +441,7 @@ const bars = (document) => {
  * @param options.wasm - the game module's URL (game.wasm beside this file)
  * @param options.loader - the module's generated loader (game.mjs beside this file)
  * @param options.start - what runs it (nish/page/game's startGame); a test hands in its own
+ * @param options.help - fills an element with the WebGPU help screen (nish/page/gfx-help's); a test hands in its own
  */
 export const open = ({
   focus,
@@ -434,6 +452,7 @@ export const open = ({
   wasm = new URL("game.wasm", import.meta.url),
   loader,
   start = startGame,
+  help = showHelp,
 } = {}) => {
   if (current !== null) {
     return current.started
@@ -477,8 +496,6 @@ export const open = ({
   document.body.append(overlay)
   const view = document.defaultView
 
-  // The canvas asked for now: a renderer may have put another in its place.
-  const screen = () => overlay.querySelector("canvas") ?? canvas
   // Whether the last press was a finger's: a touched portrait stage gets a
   // portrait canvas, which game.ts fills with the frame turned a quarter.
   let touched = coarse()
@@ -536,11 +553,13 @@ export const open = ({
   // While the menu is open the game holds still (linkLoader's paused) and
   // takes no pointer; closing it gives the keys back to the game's screen.
   let paused = false
+  // The help screen, once it stands where the game would.
+  let helping = null
   const showMenu = (shown) => {
     paused = shown
     scrim.hidden = !shown
     menu.setAttribute("aria-expanded", String(shown))
-    ;(shown ? resume : screen()).focus({ preventScroll: true })
+    ;(shown ? resume : canvas).focus({ preventScroll: true })
   }
   menu.addEventListener("click", () => showMenu(!paused), { signal })
   resume.addEventListener("click", () => showMenu(false), { signal })
@@ -548,7 +567,7 @@ export const open = ({
   // A press on the dimmed game around the menu closes it, as Resume does.
   scrim.addEventListener("click", (event) => event.target === scrim && showMenu(false), { signal })
   listenTouch(overlay, () => moduleViews(), signal, {
-    paused: () => paused,
+    paused: () => paused || helping !== null,
     onPress: (finger) => {
       if (finger !== touched) {
         touched = finger
@@ -559,11 +578,12 @@ export const open = ({
   // Modal: Tab moves between the canvas and the menu button, or round the
   // menu's items while it is open; Escape closes the menu, and off the canvas
   // closes the game; a wheel or a drag over the overlay cannot scroll the
-  // page beneath it.
+  // page beneath it, only the help screen.
   overlay.addEventListener(
     "keydown",
     (event) => {
-      const ring = paused ? [resume, quit] : [screen(), menu]
+      const game = paused ? [resume, quit] : [canvas, menu]
+      const ring = helping === null ? game : [...overlay.querySelectorAll("button, summary")]
       const i = ring.indexOf(event.target)
       const back = event.shiftKey === true || (paused && event.key === "ArrowUp")
       const moves = event.key === "Tab" || (paused && (event.key === "ArrowDown" || event.key === "ArrowUp"))
@@ -573,7 +593,7 @@ export const open = ({
       } else if (event.key === "Escape" && paused) {
         event.preventDefault()
         showMenu(false)
-      } else if (event.key === "Escape" && event.target !== screen()) {
+      } else if (event.key === "Escape" && event.target !== canvas) {
         // The game reads Escape on its own screen; anywhere else it closes.
         event.preventDefault()
         shut()
@@ -582,7 +602,28 @@ export const open = ({
     { signal }
   )
   for (const type of ["wheel", "touchmove"]) {
-    overlay.addEventListener(type, (event) => event.preventDefault(), { passive: false, signal })
+    overlay.addEventListener(type, (event) => helping?.contains(event.target) || event.preventDefault(), {
+      passive: false,
+      signal,
+    })
+  }
+  /** Puts the help screen for `refusal` where the game would be, with a button that closes it. */
+  const instead = async (refusal) => {
+    const screen = document.createElement("div")
+    screen.className = "nish-break__help"
+    await help(screen, refusal)
+    if (signal.aborted) {
+      return
+    }
+    const close = button(document, "nish-break__close", "Close")
+    close.addEventListener("click", shut, { signal })
+    for (const part of [canvas, menu, scrim]) {
+      part.remove()
+    }
+    paused = false
+    helping = screen
+    stage.append(screen, close)
+    close.focus({ preventScroll: true })
   }
   me.started = (async () => {
     try {
@@ -610,15 +651,25 @@ export const open = ({
       // Running: the game's screen takes the keys (startGame focuses it too),
       // or the menu does if it was opened while the game loaded.
       if (current === me) {
-        ;(paused ? resume : screen()).focus({ preventScroll: true })
+        ;(paused ? resume : canvas).focus({ preventScroll: true })
       }
     } catch (error) {
       // Closed before it started: nothing went wrong.
       if (signal.aborted) {
         return
       }
-      shut()
-      throw error
+      // Only a browser that gives no WebGPU is refused with a `reason`. Help
+      // that cannot be fetched leaves the error to say so itself.
+      const helped =
+        error?.reason !== undefined &&
+        (await instead(error).then(
+          () => true,
+          () => false
+        ))
+      if (!helped) {
+        shut()
+        throw error
+      }
     }
   })()
   return me.started

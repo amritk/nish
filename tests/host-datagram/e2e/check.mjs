@@ -14,6 +14,8 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { WEBGPU_FLAGS } from "../../gfx/chromium.js";
+import { offscreenCanvas } from "../../page-frame/offscreen.mjs";
 import { mutated } from "./mutant-list.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -121,8 +123,9 @@ const watchdog = setTimeout(() => {
 try {
   pages = await startPages();
   server = await startServer();
-  browser = await within("Chromium starts", 30000, chromium.launch());
+  browser = await within("Chromium starts", 30000, chromium.launch({ args: WEBGPU_FLAGS }));
   const page = await browser.newPage();
+  await page.addInitScript(offscreenCanvas);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(String(e)));
   await page.goto(`http://localhost:${pages.address().port}/`);

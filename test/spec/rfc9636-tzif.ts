@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: e94863a98eec494dfa0ed48ba56070cd03ceb8bba3a819a99160706fc564d970
+// vector-contract-sha256: 48343a47955b7ab8455d83bc48e4e8a51fa18a28ac7569c38be09012ce3c73b0
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";

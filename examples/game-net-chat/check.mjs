@@ -42,7 +42,7 @@ const play = async (page, built, seed, x, y, word) => {
   const shipped = (file) => import(pathToFileURL(path.join(built, file)).href)
   const { startGame } = await shipped("nish/page-game.mjs")
   const { CHAT_KEYS } = await shipped("keys.mjs")
-  const world = new World({ contexts: ["2d"] }).install()
+  const world = new World().install()
   const canvas = world.canvas
   // The layout, focus and attributes a page's canvas has: 640x360, so one game pixel is two.
   Object.assign(Object.getPrototypeOf(canvas), {
@@ -57,9 +57,8 @@ const play = async (page, built, seed, x, y, word) => {
     setPointerCapture: nothing,
   })
   const listens = { addEventListener: nothing, removeEventListener: nothing }
-  Object.assign(world.document, listens, { baseURI: page, visibilityState: "visible" })
   Object.assign(globalThis, listens, {
-    document: world.document,
+    document: { ...listens, baseURI: page, visibilityState: "visible" },
     // What the socket resolves the game's "/ws" against.
     location: { href: page },
     devicePixelRatio: 1,
@@ -69,9 +68,7 @@ const play = async (page, built, seed, x, y, word) => {
     observe = nothing
     disconnect = nothing
   }
-  for (const c of world.canvases) {
-    c.style ??= {}
-  }
+  canvas.style ??= {}
   const clock = installClock()
   const game = await startGame(canvas, "game.wasm", {
     seed,
@@ -172,6 +169,16 @@ const url = await new Promise((resolve) => {
   exited.then(() => resolve(null))
 })
 check("the server prints where it listens", url !== null, "it exited first")
+
+// Under Node, so a file the help screen imports and the build left out is a failure here.
+const help = await import(pathToFileURL(path.join(dir, "page", "nish", "page-gfx-help.mjs")).href).catch(
+  (error) => error
+)
+check(
+  "the help screen loads from the files the build shipped",
+  typeof help.showGfxHelp === "function",
+  help.message
+)
 
 const children = []
 if (url !== null) {

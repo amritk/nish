@@ -14,15 +14,13 @@ as KeyboardEvents its listeners hear. It checks, for `seconds`:
            sampling profile over the same span, counting the objects GC
            took, allocated at most FRAME_BAND bytes a frame;
 
-and writes what it saw to `out` as JSON: the figures, the renderer the page
-chose (WebGPU when the adapter answers, WebGL 2 when not), and the input it
+and writes what it saw to `out` as JSON: the figures, and the input it
 recorded, run-length coded, with the hash, for the job to replay natively
 with build/arena/replay. It exits 1 when a check fails.
 
-It also checks the renderer: the page must choose the one `--expect` names
-(the note's §10 records WebGPU on swiftshader), since a silent fall back to
-WebGL 2 would soak a path the note does not claim; `--adapter` names a
-substring the WebGPU adapter's vendor / architecture string must contain,
+The page draws with WebGPU or throws. `--adapter` names a substring the
+WebGPU adapter's vendor / architecture string must contain (the note's §10
+records swiftshader),
 read from the adapter the page's own requestAdapter() call was given.
 
 Then two checks the note's §5.3 and §8 left to a browser, recorded in the
@@ -41,7 +39,7 @@ An exception in a check is recorded and fails the run; `out` is written
 whatever happens.
 
     python3 chrome-arena.py <page url> <seconds> <out.json>
-        [--expect webgpu|webgl2] [--adapter <substring>] [--webtransport <quic port> <hash file>]
+        [--adapter <substring>] [--webtransport <quic port> <hash file>]
 
 CHROMIUM names a browser binary to use in place of Playwright's own.
 """
@@ -76,7 +74,7 @@ WATCH = """
     return made;
   };
   WebAssembly.Instance.prototype = Real.prototype;
-  const watch = { frames: 0, moved: 0, length: -1, mark: -1, renderer: null, page: null, gpu: "navigator.gpu is undefined" };
+  const watch = { frames: 0, moved: 0, length: -1, mark: -1, page: null, gpu: "navigator.gpu is undefined" };
   globalThis.arenaWatch = watch;
   // The adapter check reads the adapter the page itself was given. A second
   // requestAdapter() of the harness's own, made while the page held a device,
@@ -133,7 +131,6 @@ async () => {
     moved: watch.moved,
     byteLength: watch.length,
     mark: watch.mark,
-    webgpu: arena.webgpu,
     ticks: arena.module.ticks(),
     logged: arena.logged(),
     overflow: arena.overflow(),
@@ -274,12 +271,10 @@ def parse(argv):
     """The arguments, or None when they do not parse."""
     if len(argv) < 3:
         return None
-    args = {"url": argv[0], "seconds": float(argv[1]), "out": argv[2], "expect": "webgpu", "adapter": None, "webtransport": None}
+    args = {"url": argv[0], "seconds": float(argv[1]), "out": argv[2], "adapter": None, "webtransport": None}
     rest = argv[3:]
     while rest:
-        if rest[0] == "--expect" and len(rest) >= 2 and rest[1] in ("webgpu", "webgl2"):
-            args["expect"], rest = rest[1], rest[2:]
-        elif rest[0] == "--adapter" and len(rest) >= 2:
+        if rest[0] == "--adapter" and len(rest) >= 2:
             args["adapter"], rest = rest[1], rest[2:]
         elif rest[0] == "--webtransport" and len(rest) >= 3:
             args["webtransport"], rest = (int(rest[1]), rest[2]), rest[3:]
@@ -304,7 +299,7 @@ def check_load_sync(results, sizes, failures):
 
 
 def soak(args, report, failures):
-    """The run: the soak, then the renderer, loadSync and datagram checks, into `report` and `failures`."""
+    """The run: the soak, then the adapter, loadSync and datagram checks, into `report` and `failures`."""
     seconds = args["seconds"]
     early = seconds / 10
     with sync_playwright() as p:
@@ -360,9 +355,6 @@ def soak(args, report, failures):
                 "bytesPerFrame": round(sampled / span, 1),
                 "heaviest": sites,
             }
-            report["renderer"] = "webgpu" if record["webgpu"] else "webgl2"
-            if report["renderer"] != args["expect"]:
-                failures.append(f"the page drew with {report['renderer']}, not the {args['expect']} expected ({report['gpu']})")
             if args["adapter"] is not None and args["adapter"] not in report["gpu"]:
                 failures.append(f"the WebGPU adapter is not the {args['adapter']} expected ({report['gpu']})")
             if record["moved"] != 0:
@@ -401,7 +393,6 @@ def main(argv):
     report = {
         "url": args["url"],
         "seconds": args["seconds"],
-        "expect": args["expect"],
         "adapter": args["adapter"],
         "heapBand": HEAP_BAND,
         "frameBand": FRAME_BAND,
