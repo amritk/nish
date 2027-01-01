@@ -4814,7 +4814,7 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
 
-<!-- http1-not-kept:begin -->
+<!-- http-not-kept:begin -->
 ## HTTP/1.1 and WebSocket server: three changes tried and not kept
 
 Not measured by `bench/run.mjs`, which carries this section over unchanged. Three changes to the plain HTTP/1.1 and WebSocket server, each measured against `main` and an identical copy of `main` (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
@@ -4846,7 +4846,7 @@ Every row is inside the copy's range. The identical copy was the faster side in 
 - A program that compresses in a bounded loop keeps more on each pass. At 20,000 passes it peaked at 13,780 to 13,796 KiB, against 1,744 to 1,784 on `main`.
 
 The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
-<!-- http1-not-kept:end -->
+<!-- http-not-kept:end -->
 
 <!-- http-pgo-narrow:begin -->
 <a id="http-pgo-narrow"></a>
