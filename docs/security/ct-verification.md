@@ -154,7 +154,14 @@ traffic was scanned for jumps and not read whole. The jumps in the ML-KEM
 functions are on counters, bounds, the public matrix's rejection sampling and
 `Sha3Sponge.squeezing`, which says what phase a sponge is in.
 The run-time count of `nish_wipe` calls was the same, 159 a handshake, without
-a profile and with one at each CPU level. No test repeats this reading.
+a profile and with one at each CPU level.
+
+No test repeats this reading. A test would have to find the functions by name
+in the linked program. With a profile, `innerEnd` and both base64url functions
+are inlined into their callers and leave no symbol, and which ML-KEM functions
+keep one changes with the profile. Their callers also branch on public lengths
+and states, which a scan for jumps cannot tell from a branch on a secret.
+Such a test could pass having read nothing, so the gap is stated here instead.
 
 `scripts/secret-masks.mjs` refuses the source shapes these masks had. It reads
 shapes and not types, so a mask made some other way (a multiply, a helper in
