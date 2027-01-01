@@ -67,7 +67,7 @@ export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(33)
+  const state = new Float64Array(36)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   for (let t = 0; t < 8; t++) {

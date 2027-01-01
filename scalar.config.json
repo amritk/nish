@@ -551,6 +551,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
                 }
               },
+              "/gfx-characters": {
+                "type": "page",
+                "title": "Characters that move on a skeleton",
+                "filepath": "docs/guide/using-nish/gfx-characters.md",
+                "head": {
+                  "title": "Characters that move on a skeleton · Nish",
+                  "meta": [{ "property": "og:title", "content": "Characters that move on a skeleton" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-characters" }]
+                }
+              },
               "/gfx-games": {
                 "type": "page",
                 "title": "Games with nish/gfx",
@@ -2601,6 +2611,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/shapes"
+                                }
+                              ]
+                            }
+                          },
+                          "/skin": {
+                            "type": "page",
+                            "title": "skin",
+                            "filepath": "docs/reference/gfx/skin.md",
+                            "head": {
+                              "title": "skin · Nish",
+                              "meta": [{ "property": "og:title", "content": "skin" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/skin"
                                 }
                               ]
                             }

@@ -1557,6 +1557,53 @@ uniform past its block, though each answer has its check. Natively a call names
 a pointer, as a write to an image does, and the shim cannot check that the
 array holds the count beside it: the compiled call gives it an array that does.
 
+## Joints (WP114 S3)
+
+`nish/gfx/skin` (`std/gfx/skin.ts`) lets a game declare skeletons and pose them
+into `GFX_SKIN_JOINTS`, 1,024 joints of 12 floats, which a vertex shader reads
+as a uniform block at binding 15. The trees, the poses and the joint a pose
+starts at are the program's own numbers; none comes from outside it. They are
+checked because a wrong one would write or read past an array.
+`std/gfx/skin.ts` refuses it when the program asks. The page reads one number of
+the module's, the count of joints a frame posed, and reads it again in
+`runtime/page-gfx.mjs` before it writes the buffer. It adds the binding and the
+buffer only for a module that has `GFX_SKIN_JOINTS`.
+
+Every check below is `gfx skin: …` in `tests/gfx/checks/skin.js`. A row's mutant
+drops one test from the shipped file, and the check it names fails.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A skeleton has 1 joint or more, and ten floats of its resting pose for each | `gfxSkeleton` (`std/gfx/skin.ts`) | "a skeleton of no joints is refused", "a skeleton whose rest pose is short is refused" |
+| A joint's parent is -1 or a joint before it, so one pass from the first joint to the last places every parent before its children | `gfxSkeleton` | "a joint whose parent is not before it is refused" |
+| A resting joint has an inverse, and a float holds it, so no joint the block carries starts as an infinity or NaN that the skeleton brought | `invertJoints` | "a skeleton whose joint has a size of 0 is refused, and takes no joints", "a joint whose inverse a float does not hold is refused" |
+| A program has at most 64 skeletons and 1,024 joints over all of them, and a refused one takes neither | `gfxSkeleton` | "the joints of every skeleton together stop at 1,024", "one skeleton holds 1,024 joints and no more", "a 65th skeleton is refused" |
+| A pose names a declared skeleton, and its joints lie inside the block. A pose that does not refuses the frame | `gfxSkinPose` | "a pose for a skeleton not declared is refused and the frame is not drawn", "a pose whose joints do not fit the block is refused and the frame is not drawn", "a pose at a joint below 0 is refused and the frame is not drawn" |
+| A pose's floats lie inside the array it is read from | `gfxSkinPose` | "a pose past the end of its floats is refused and the frame is not drawn", "a pose at a float below 0 is refused and the frame is not drawn" |
+| `gfxSkinJoint` reads a joint its skeleton has, from a pose that fits the block, and writes a matrix of 16 floats or nothing | `gfxSkinJoint` | "a joint the skeleton does not have carries nothing", "a joint below 0 carries nothing", "a joint of a pose that does not fit the block carries nothing", "a joint of a pose at a joint below 0 carries nothing", "a matrix of 15 floats is not written" |
+| `gfxPoseMix` stops at the two poses it is between | `gfxPoseMix` | "a mix stops at the two poses it is between" |
+| A frame writes every joint it posed, and a second game in one process starts with no skeleton | `gfxSkinPose`, `gfxPassReset` (`std/gfx/pass.ts`) | "a pose below the highest of its frame leaves the reach where it was", "a reset leaves no skeleton, no joint and no reach", "a skeleton declared before the reset is refused after it" |
+| On a page, the count of joints a frame sends is a whole number from 1 to 1,024, so the write stays inside the array and the buffer | the frame's write in `runtime/page-gfx.mjs` | "on a page, a reach past 1,024 writes nothing", "on a page, a reach that is no whole number writes nothing", "on a page, a reach below 0 writes nothing" |
+| On a page, a frame's joints cross once, and a game without the module has no binding 15 and no buffer | the layout, the buffer and the write in `runtime/page-gfx.mjs` | "on a page, a frame writes the joints it posed once, and a frame that posed none writes none", "on a page, a game without nish/gfx/skin has no binding 15 and no joint buffer", "on a page, with no joint buffer, a frame writes none and binds none" |
+
+These are read from the code, and no mutant fails a check for them. Every index
+into an array has a range test the prover reads, and the module does not build
+without one (`--deny-panics`); where two of them cover one number, dropping
+either alone changes no answer. That is so of the 1,024 joints of every skeleton
+together, the 65th skeleton, a skeleton below 0 and a pose that starts past
+1,024. Natively `GfxPassJoints` (`std/gfx.ts`) tests the count again before it
+copies, and nothing but `gfxSkinPose` can set it.
+
+The WGSL does not test a joint a vertex names: WebGPU and wgpu clamp or refuse
+an index past the block, so a wrong one draws a wrong shape and reads nothing
+else. A vertex of a game with two characters can read the other one's joints,
+which are the same program's.
+
+The block is 49,152 bytes, inside the 65,536 that every core WebGPU device
+gives a uniform buffer. A device that gives less refuses the layout and the
+game does not start. Natively the binding is in every pass layout, whether or
+not a game has a skeleton, and a game that poses none writes nothing to it.
+
 ## Depth formats, compares and bias (WP111 S4)
 
 A target may now name its depth format, 24-bit or 32-bit float, and may have
@@ -1995,6 +2042,10 @@ mutants, and the two checks of `tests/gfx/passes-fwidth.ts` on each backend
 and every frame is drawn" and "gfx: in the browser, a line whose edge is
 fwidth wide is lit at its centre, partly lit on its edge and dark away from
 it").
+
+`tests/gfx/checks/skin.js` adds the checks the [joints](#joints-wp114-s3)
+section names, each "gfx skin: ...", with the mutants of `std/gfx/skin.ts`,
+`std/gfx/pass.ts` and `runtime/page-gfx.mjs`.
 
 `tests/gfx/checks/ui.js` adds the checks the
 [nish/ui/app](#nishuiapp-wp92-s4) section names: the offscreen runs of

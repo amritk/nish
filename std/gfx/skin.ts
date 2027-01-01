@@ -61,19 +61,19 @@ export const GFX_SKIN_JOINT_FLOATS: i32 = 12
 export const GFX_SKIN_JOINTS = new Float32Array(12288) // GFX_MAX_JOINTS * GFX_SKIN_JOINT_FLOATS
 
 /** Two ints a skeleton: its first joint in the tables below, and how many it has. */
-const SKELETONS = new Int32Array(128) // GFX_MAX_SKELETONS * 2
+const GFX_SKIN_SKELETONS = new Int32Array(128) // GFX_MAX_SKELETONS * 2
 
 /** The parent of each joint of each skeleton, counted from the skeleton's first, -1 for a root. */
-const PARENTS = new Int32Array(1024) // GFX_MAX_JOINTS
+const GFX_SKIN_PARENTS = new Int32Array(1024) // GFX_MAX_JOINTS
 
 /** The inverse of each resting joint in the model's space, as rows. */
-const INVERSES = new Float32Array(12288) // GFX_MAX_JOINTS * GFX_SKIN_JOINT_FLOATS
+const GFX_SKIN_INVERSES = new Float32Array(12288) // GFX_MAX_JOINTS * GFX_SKIN_JOINT_FLOATS
 
 /** One matrix being worked on, as `nish/gfx/mat4` lays it out. */
-const MATRIX = new Float32Array(16)
+const GFX_SKIN_MATRIX = new Float32Array(16)
 
 /** One joint being worked on, as rows. */
-const ROWS = new Float32Array(12)
+const GFX_SKIN_ROWS = new Float32Array(12)
 
 /**
  * The WGSL a skinned shader joins in front of its own: the block of joints at
@@ -117,7 +117,7 @@ fn gfxSkinTurn(normal: vec3<f32>, joints: vec4<f32>, weights: vec4<f32>, first: 
 `
 
 /** Writes the top three rows of the matrix `m` at joint `joint` of `out`. */
-const skinRows = (out: Float32Array, joint: i32, m: Float32Array): void => {
+const writeRows = (out: Float32Array, joint: i32, m: Float32Array): void => {
   if (joint < 0 || joint >= GFX_MAX_JOINTS) {
     return
   }
@@ -140,7 +140,7 @@ const skinRows = (out: Float32Array, joint: i32, m: Float32Array): void => {
 }
 
 /** Writes the matrix whose top three rows are at joint `joint` of `rows`. */
-const skinMatrix = (out: Float32Array, rows: Float32Array, joint: i32): void => {
+const readRows = (out: Float32Array, rows: Float32Array, joint: i32): void => {
   if (joint < 0 || joint >= GFX_MAX_JOINTS) {
     return
   }
@@ -170,7 +170,7 @@ const skinMatrix = (out: Float32Array, rows: Float32Array, joint: i32): void => 
  * Writes the joint that does what `b` does and then what `a` does, each of the
  * three at a joint of its array. `out` may be either, at the same joint.
  */
-const skinJoin = (
+const join = (
   out: Float32Array,
   joint: i32,
   a: Float32Array,
@@ -229,12 +229,22 @@ const skinJoin = (
 }
 
 /** Writes the joint at float `p` of a pose, in its parent's space, at joint `to` of `out`. */
-const skinPlaceJoint = (out: Float32Array, to: i32, pose: Float32Array, p: i32): void => {
+const placeJoint = (out: Float32Array, to: i32, pose: Float32Array, p: i32): void => {
   if (to < 0 || to >= GFX_MAX_JOINTS || p < 0 || p > toI32(pose.length) - 10) {
     return
   }
-  mat4Compose(MATRIX, pose[p], pose[p + 1], pose[p + 2], pose, p + 3, pose[p + 7], pose[p + 8], pose[p + 9])
-  skinRows(out, to, MATRIX)
+  mat4Compose(
+    GFX_SKIN_MATRIX,
+    pose[p],
+    pose[p + 1],
+    pose[p + 2],
+    pose,
+    p + 3,
+    pose[p + 7],
+    pose[p + 8],
+    pose[p + 9]
+  )
+  writeRows(out, to, GFX_SKIN_MATRIX)
 }
 
 /**
@@ -242,7 +252,7 @@ const skinPlaceJoint = (out: Float32Array, to: i32, pose: Float32Array, p: i32):
  * `out`. A parent is before its children, so its own matrix is there by the
  * time a child asks for it.
  */
-const skinPlaceJoints = (
+const placeJoints = (
   out: Float32Array,
   to: i32,
   start: i32,
@@ -259,42 +269,42 @@ const skinPlaceJoints = (
     if (k < 0 || k >= GFX_MAX_JOINTS) {
       return
     }
-    const parent: i32 = PARENTS[k]
-    skinPlaceJoint(out, to + j, pose, at + j * GFX_POSE_FLOATS)
+    const parent: i32 = GFX_SKIN_PARENTS[k]
+    placeJoint(out, to + j, pose, at + j * GFX_POSE_FLOATS)
     if (parent >= 0 && parent < j) {
-      skinJoin(out, to + j, out, to + parent, out, to + j)
+      join(out, to + j, out, to + parent, out, to + j)
     }
   }
 }
 
 /**
- * Turns the resting joints at joint `start` and up of `INVERSES` into their
+ * Turns the resting joints at joint `start` and up of `GFX_SKIN_INVERSES` into their
  * inverses, and answers whether each one has an inverse that an `f32` holds.
  */
-const skinInvertJoints = (start: i32, count: i32): boolean => {
+const invertJoints = (start: i32, count: i32): boolean => {
   if (start < 0 || start > GFX_MAX_JOINTS) {
     return false
   }
   for (let j: i32 = 0; j < count && j < GFX_MAX_JOINTS; j++) {
-    skinMatrix(MATRIX, INVERSES, start + j)
-    if (!mat4Invert(MATRIX, MATRIX)) {
+    readRows(GFX_SKIN_MATRIX, GFX_SKIN_INVERSES, start + j)
+    if (!mat4Invert(GFX_SKIN_MATRIX, GFX_SKIN_MATRIX)) {
       return false
     }
     for (let i: i32 = 0; i < 16; i++) {
       // An infinity less itself is NaN, which is equal to nothing.
-      if (MATRIX[i] - MATRIX[i] !== 0.0) {
+      if (GFX_SKIN_MATRIX[i] - GFX_SKIN_MATRIX[i] !== 0.0) {
         return false
       }
     }
-    skinRows(INVERSES, start + j, MATRIX)
+    writeRows(GFX_SKIN_INVERSES, start + j, GFX_SKIN_MATRIX)
   }
   return true
 }
 
 /** The first joint of `skeleton` in the tables, or -1 for a skeleton no one declared. */
-const skinStart = (skeleton: i32): i32 =>
+const startOf = (skeleton: i32): i32 =>
   skeleton >= 0 && skeleton < GFX_MAX_SKELETONS && toF64(skeleton) < GFX_PASS_STATE[GFX_PASS_SKELETONS_AT]
-    ? SKELETONS[skeleton * 2]
+    ? GFX_SKIN_SKELETONS[skeleton * 2]
     : -1
 
 /**
@@ -327,14 +337,14 @@ export const gfxSkeleton = (parents: Int32Array, rest: Float32Array): i32 => {
     if (parent < -1 || parent >= j || k < 0 || k >= GFX_MAX_JOINTS) {
       return -1
     }
-    PARENTS[k] = parent
+    GFX_SKIN_PARENTS[k] = parent
   }
-  skinPlaceJoints(INVERSES, start, start, count, rest, 0)
-  if (!skinInvertJoints(start, count)) {
+  placeJoints(GFX_SKIN_INVERSES, start, start, count, rest, 0)
+  if (!invertJoints(start, count)) {
     return -1
   }
-  SKELETONS[id * 2] = start
-  SKELETONS[id * 2 + 1] = count
+  GFX_SKIN_SKELETONS[id * 2] = start
+  GFX_SKIN_SKELETONS[id * 2 + 1] = count
   GFX_PASS_STATE[GFX_PASS_SKELETONS_AT] = toF64(id + 1)
   GFX_PASS_STATE[GFX_PASS_SKELETON_JOINTS_AT] = toF64(start + count)
   return id
@@ -354,11 +364,11 @@ export const gfxSkeleton = (parents: Int32Array, rest: Float32Array): i32 => {
  * a pose with too few floats from `at`, or joints past `GFX_MAX_JOINTS`
  */
 export const gfxSkinPose = (skeleton: i32, pose: Float32Array, at: i32, first: i32): boolean => {
-  const start: i32 = skinStart(skeleton)
+  const start: i32 = startOf(skeleton)
   if (start < 0 || start > GFX_MAX_JOINTS || skeleton < 0 || skeleton >= GFX_MAX_SKELETONS) {
     return gfxPassRefuse()
   }
-  const count: i32 = SKELETONS[skeleton * 2 + 1]
+  const count: i32 = GFX_SKIN_SKELETONS[skeleton * 2 + 1]
   if (count < 1 || count > GFX_MAX_JOINTS || first < 0 || first > GFX_MAX_JOINTS) {
     return gfxPassRefuse()
   }
@@ -368,9 +378,9 @@ export const gfxSkinPose = (skeleton: i32, pose: Float32Array, at: i32, first: i
   if (at < 0 || at > toI32(pose.length) - count * GFX_POSE_FLOATS) {
     return gfxPassRefuse()
   }
-  skinPlaceJoints(GFX_SKIN_JOINTS, first, start, count, pose, at)
+  placeJoints(GFX_SKIN_JOINTS, first, start, count, pose, at)
   for (let j: i32 = 0; j < count; j++) {
-    skinJoin(GFX_SKIN_JOINTS, first + j, GFX_SKIN_JOINTS, first + j, INVERSES, start + j)
+    join(GFX_SKIN_JOINTS, first + j, GFX_SKIN_JOINTS, first + j, GFX_SKIN_INVERSES, start + j)
   }
   const reach: f64 = toF64(first + count)
   if (reach > GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT]) {
@@ -390,7 +400,12 @@ export const gfxSkinPose = (skeleton: i32, pose: Float32Array, at: i32, first: i
  * @param amount how far along, from 0 to 1
  */
 export const gfxPoseMix = (out: Float32Array, a: Float32Array, b: Float32Array, amount: f32): void => {
-  const t: f32 = amount <= 0.0 ? 0.0 : amount >= 1.0 ? 1.0 : amount
+  let t: f32 = amount
+  if (amount <= 0.0) {
+    t = 0.0
+  } else if (amount >= 1.0) {
+    t = 1.0
+  }
   const s: f32 = 1.0 - t
   for (let p: i32 = 0; p < toI32(out.length) - 9; p += GFX_POSE_FLOATS) {
     if (p < 0 || p >= toI32(a.length) - 9 || p >= toI32(b.length) - 9) {
@@ -420,11 +435,17 @@ export const gfxPoseMix = (out: Float32Array, a: Float32Array, b: Float32Array, 
  * `GFX_MAX_JOINTS`
  */
 export const gfxSkinJoint = (out: Float32Array, skeleton: i32, joint: i32, first: i32): boolean => {
-  const start: i32 = skinStart(skeleton)
-  if (start < 0 || start > GFX_MAX_JOINTS || skeleton < 0 || skeleton >= GFX_MAX_SKELETONS || out.length < 16) {
+  const start: i32 = startOf(skeleton)
+  if (
+    start < 0 ||
+    start > GFX_MAX_JOINTS ||
+    skeleton < 0 ||
+    skeleton >= GFX_MAX_SKELETONS ||
+    out.length < 16
+  ) {
     return false
   }
-  const count: i32 = SKELETONS[skeleton * 2 + 1]
+  const count: i32 = GFX_SKIN_SKELETONS[skeleton * 2 + 1]
   if (joint < 0 || joint >= count || joint >= GFX_MAX_JOINTS) {
     return false
   }
@@ -436,12 +457,12 @@ export const gfxSkinJoint = (out: Float32Array, skeleton: i32, joint: i32, first
   }
   // The block holds the joint already joined to its inverse. Undoing the
   // inverse gives the resting joint, which takes it back out.
-  skinMatrix(MATRIX, INVERSES, start + joint)
-  if (!mat4Invert(MATRIX, MATRIX)) {
+  readRows(GFX_SKIN_MATRIX, GFX_SKIN_INVERSES, start + joint)
+  if (!mat4Invert(GFX_SKIN_MATRIX, GFX_SKIN_MATRIX)) {
     return false
   }
-  skinRows(ROWS, 0, MATRIX)
-  skinJoin(ROWS, 0, GFX_SKIN_JOINTS, first + joint, ROWS, 0)
-  skinMatrix(out, ROWS, 0)
+  writeRows(GFX_SKIN_ROWS, 0, GFX_SKIN_MATRIX)
+  join(GFX_SKIN_ROWS, 0, GFX_SKIN_JOINTS, first + joint, GFX_SKIN_ROWS, 0)
+  readRows(out, GFX_SKIN_ROWS, 0)
   return true
 }
