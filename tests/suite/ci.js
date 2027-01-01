@@ -1086,20 +1086,31 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "native",
         "focus",
       ],
-      "ci.yml's lint job": [on([CI_YML, "docs/x.md"], { jobs: ["lint"] }), "", "native", "focus and related"],
+      "a pull request's workflow": [on([".github/workflows/pr-title.yml"]), "claims", "native", "focus"],
+      "ci.yml's lint job": [
+        on([CI_YML, "docs/x.md"], { jobs: ["lint"] }),
+        "claims",
+        "native",
+        "focus and related",
+      ],
       "ci.yml's windows-native job": [
         on([CI_YML], { jobs: ["windows-native"] }),
-        "windows",
+        "windows,claims",
         "native",
         "focus and related",
       ],
       "ci.yml's bootstrap job": [
         on([CI_YML], { jobs: ["bootstrap"] }),
-        "bootstrap",
+        "bootstrap,claims",
         "all",
         "focus and related",
       ],
-      "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus and related"],
+      "ci.yml's seeds job": [
+        on([CI_YML], { jobs: ["seeds"] }),
+        `${seedLanes},claims`,
+        "all",
+        "focus and related",
+      ],
       "a seed file": [on([".github/seed-targets.json"]), seedLanes, "all", "focus"],
       // An edit whose jobs it could not read fails closed.
       "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus and related"],
@@ -1110,7 +1121,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "focus and related",
       ],
       // The quick job shows itself running: every section it can be given.
-      "ci.yml's quick job": [on([CI_YML], { jobs: ["quick"] }), "", "native", "focus and related"],
+      "ci.yml's quick job": [on([CI_YML], { jobs: ["quick"] }), "claims", "native", "focus and related"],
       "package.json and src/": [
         on(["package.json", "src/compile.ts"]),
         prLanes.join(),
@@ -3032,7 +3043,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
       someOff.ran.status === 0 &&
         whyOf(someOff) ===
-          `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}; the test shards run the whole suite: no row of tests/section-reads.json names tests/postgres/x.sql`,
+          `why=lanes off: nish_cmp, elision, bootstrap, claims; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}; the test shards run the whole suite: no row of tests/section-reads.json names tests/postgres/x.sql`,
       JSON.stringify(someOff.lines)
     )
     check(
@@ -5144,6 +5155,17 @@ export const workflowPermissionsSections = async () => {
           "examples/release-binaries/main.ts",
         ],
       },
+      claims: {
+        "compiler-cache": compilerCache,
+        "bash scripts/fetch-vector.sh": ["scripts/fetch-vector.sh", ".vector-version"],
+        "node --test 'tests/claims/*.test.mjs'": [...filesUnder("tests/claims"), "scripts/claims.mjs"],
+        "node scripts/claims.mjs prove|exports|mutate": [
+          "scripts/claims.mjs",
+          ...filesUnder("claims"),
+          "contracts/rfc9000-quic-varint.json",
+          "std/net/quic-packet.ts",
+        ],
+      },
     })
     // tests/run.js imports the two CI scripts for the checks of the ci.yml
     // sections, which FOCUS runs for a change to them; no lane's section calls
@@ -5226,10 +5248,11 @@ export const workflowPermissionsSections = async () => {
       rustJob
     )
 
-    // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope:
+    // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope
+    // and tests/claims, which the claims job alone runs:
     // a section can open any fixture there, and #1746's second review found a
     // hand-picked list missing tests/runtime/range-test.c.
-    const testsFiles = filesUnder("tests").filter((f) => !f.startsWith("tests/ci-scope/"))
+    const testsFiles = filesUnder("tests").filter((f) => !/^tests\/(?:ci-scope|claims)\//.test(f))
     const runJsLanes = ciScope.LANES.filter((l) =>
       l.jobs.some((j) => /^\s+(?:\$run )?node tests\/run\.js /m.test(ciJob(ciYmlText, j)))
     )
@@ -5245,7 +5268,7 @@ export const workflowPermissionsSections = async () => {
         ]
     )
     check(
-      "ci-scope: every lane whose job runs tests/run.js turns on for any file under tests/ but tests/ci-scope",
+      "ci-scope: every lane whose job runs tests/run.js turns on for any file under tests/ but tests/ci-scope and tests/claims",
       runJsLanes.length >= 3 && runJsMisses.length === 0 && ciScopeRead.length === 0,
       `lanes running tests/run.js: ${runJsLanes.map((l) => l.name).join(", ") || "none"}\n` +
         `misses: ${runJsMisses.join(", ") || "none"}\n` +
@@ -5284,6 +5307,27 @@ export const workflowPermissionsSections = async () => {
       const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files, jobs, tree })
       return { on, ...ciScope.planTests(suite, on, tree) }
     }
+
+    // A claim is proven and mutated in the `claims` job alone: no shard and no
+    // other lane starts for one. The two sections of `quick` that scan every
+    // tracked file still do.
+    const claimPlans = [
+      { path: "claims/x.ts", status: "added" },
+      { path: "claims/windows.ts", status: "modified" },
+      { path: "claims/survivors.json", status: "modified" },
+      { path: "tests/claims/claims.test.mjs", status: "modified" },
+    ].flatMap((file) => {
+      const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files: [file], jobs: [], tree })
+      const { shards, quick } = ciScope.planTests(suite, on, tree)
+      const ran = ciScope.LANES.map((l) => l.name).filter((name) => on[name])
+      const got = `lanes ${ran.join()}, shards ${shards.join()}, quick ${quick.join()}`
+      return got === "lanes claims, shards , quick ciScope,licences" ? [] : [`${file.path}: ${got}`]
+    })
+    check(
+      "ci-scope: a pull request that changes only a claim or the claims tests runs the claims job, the two quick sections that scan every file, and no shard",
+      claimPlans.length === 0,
+      claimPlans.join("\n")
+    )
 
     // `--delegate-quick=<keys>` (DELEGATE_QUICK): the shards leave those sections
     // to the `quick` job, which is honest only while that job runs the same list,
@@ -6078,10 +6122,14 @@ export const workflowPermissionsSections = async () => {
       // dispatched `release/next` run and the tag's run both skip the step and
       // compare with the last release.
       (l) => l === "if: github.event_name == 'pull_request' && github.head_ref != 'release/next'",
+      // ...and the claims job judges a pull request against the same commit. A
+      // dispatched `release/next` run and the tag's run both skip the step and
+      // mutate every function.
+      (l) => l === "if: github.event_name == 'pull_request' && github.head_ref != 'release/next'",
     ]
     const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
     check(
-      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore, the instruction-count base and nish-cmp's base commit read the ref or event",
+      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore, the instruction-count base, and the base commit of nish-cmp and of claims read the ref or event",
       unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
       `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
     )

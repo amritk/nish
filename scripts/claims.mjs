@@ -21,8 +21,8 @@
 // `mutate` changes one thing at a time inside a function a claim file imports,
 // in a copy of the tree, and proves every claim file that imports it again. A
 // mutant that leaves every claim PROVEN, or that z3 cannot decide, is a
-// breakage nobody would notice: it needs an entry in claims/survivors.json that
-// says why it breaks nothing. Each `u8[]` parameter also gets a mutant that is
+// breakage nobody would notice: it needs an entry in claims/survivors.json with
+// the reason. Each `u8[]` parameter also gets a mutant that is
 // right up to LONG_ARRAY bytes and wrong after, which no entry can excuse: a
 // claim with a hidden length limit is the one that misses it.
 import { execFile, execFileSync, spawnSync } from "node:child_process"
@@ -709,9 +709,7 @@ const resultProblems = (mutants, entries) => {
       if (entry === undefined) {
         const { function: name, line, change, occurrence } = mutant
         const wanted = JSON.stringify({ function: name, line, change, occurrence, result, reason: "" })
-        problems.push(
-          `${at}: ${result}: strengthen a claim, or say in ${SURVIVORS} why it breaks nothing: ${wanted}`
-        )
+        problems.push(`${at}: ${result}: strengthen a claim, or give the reason in ${SURVIVORS}: ${wanted}`)
       } else if (entry.result !== result) {
         problems.push(`${at}: ${result}, and ${SURVIVORS} says ${entry.result}`)
       }

@@ -225,6 +225,7 @@ jobs:
       fuzz: ${{ steps.scope.outputs.fuzz }}
       postgres: ${{ steps.scope.outputs.postgres }}
       rust: ${{ steps.scope.outputs.rust }}
+      claims: ${{ steps.scope.outputs.claims }}
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
       gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
@@ -3343,6 +3344,122 @@ jobs:
           grep -E '^[1-9][0-9]* passed, 0 failed' "$RUNNER_TEMP/rust.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/rust.log"; then exit 1; fi
 
+  # claims/*.ts, proved for every input by vector and z3, and mutated: a broken
+  # copy of a function a claim covers must fail one (claims/README.md). vector
+  # is built here and nowhere else in CI, from the version .vector-version pins.
+  claims:
+    name: claims
+    needs: scope
+    if: needs.scope.outputs.claims != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18 + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      # vector runs the compiler this change builds, so a claim is proved of
+      # what that compiler makes of std/.
+      - name: Build the compiler with the seed
+        timeout-minutes: 10
+        uses: ./.github/actions/compiler-cache
+        with:
+          out: build/nish
+          save: "false"
+
+      # vector and its z3, by the pinned version and the script that fetches
+      # them. On a hit the next step finds both there and does nothing.
+      - name: Restore vector
+        id: vector
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/vector
+          key: vector-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.vector-version', 'scripts/fetch-vector.sh') }}
+
+      - name: Fetch and build vector
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/fetch-vector.sh
+
+      - name: Save vector
+        if: steps.vector.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/vector
+          key: vector-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.vector-version', 'scripts/fetch-vector.sh') }}
+
+      - name: The tests of the gate
+        timeout-minutes: 10
+        run: node --test 'tests/claims/*.test.mjs'
+
+      - name: Every claim is proven
+        timeout-minutes: 10
+        run: node scripts/claims.mjs prove
+
+      # The commit a pull request starts from, found the way `nish-cmp` finds
+      # it. Every other run has none, and breaks every function instead.
+      - name: Fetch the pull request's base commit
+        id: base
+        if: github.event_name == 'pull_request' && github.head_ref != 'release/next'
+        timeout-minutes: 3
+        run: |
+          mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p; /^$/q')
+          if [ "${#parents[@]}" -ne 2 ]; then
+            echo "::error::HEAD has ${#parents[@]} parent(s), not a merge commit's 2, so the base commit is unknown"
+            exit 1
+          fi
+          git fetch --quiet --depth 1 origin "${parents[0]}"
+          echo "sha=${parents[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: A new std/ export is in its contract
+        if: steps.base.outputs.sha != ''
+        timeout-minutes: 5
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: node scripts/claims.mjs exports "$BASE"
+
+      - name: A broken copy of what the change touched fails a claim
+        if: steps.base.outputs.sha != ''
+        timeout-minutes: 20
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: node scripts/claims.mjs mutate --base "$BASE"
+
+      - name: A broken copy of any claimed function fails a claim
+        if: steps.base.outputs.sha == ''
+        timeout-minutes: 20
+        run: node scripts/claims.mjs mutate --all
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -3488,6 +3605,7 @@ jobs:
       - fuzz-smoke
       - postgres-live
       - rust
+      - claims
       - lint
     runs-on: ubuntu-latest
     timeout-minutes: 5

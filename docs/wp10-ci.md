@@ -250,7 +250,7 @@ regressions, and the `fuzz.sh links the runtime units` check always runs. A
 check fails if `test` asks for the delegation while `fuzz-smoke` stops running
 either command, or while the `fuzz` lane would skip a pull request that changes
 `src/`, `std/`, `runtime/`, `scripts/fuzz.sh` or any file under `tests/` but
-`tests/ci-scope/` (`runtime_sanitize` compiles `tests/runtime/range-test.c`, a
+`tests/ci-scope/` and `tests/claims/` (`runtime_sanitize` compiles `tests/runtime/range-test.c`, a
 file the hand-picked list this replaced missed). Another check holds the `runtime_sanitize` step to
 `set -o pipefail`, a non-zero `passed, 0 failed` line and no `SKIP` line, with
 no `|| true` or `continue-on-error` (#1724).
@@ -305,7 +305,7 @@ is, which is the better trade.
 | `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
 | `elision` | `nish-cmp-elision` | the same as `nish_cmp`; deferred on a pull request (below) |
 | `bootstrap` | `bootstrap` | the compiler, `tests/nish/`, `tests/self/`, and `tests/cases/` and `tests/link/` (the built `nish-cli` compiles fixtures from both); deferred on a pull request (below) |
-| `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
+| `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` and `tests/claims/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
 | `simd` | `simd-arm64` | the same as `sha256_macos`, and `docs/LANGUAGE.md` (the `crc32 kernel` section gzips it) |
 | `postgres` | `postgres-live` | the compiler, `tests/self/` (the compiler-cache action), `tests/postgres/`, `bench/techempower/` |
 | `rust` | `rust` | the same as `sha256_macos` (its `tests/run.js rust` section compiles and links the Rust hosts of `tests/rust/`, which every shard skips for want of a toolchain, so a pull request that reaches it runs it); its 4 runner-minutes is an estimate, not a measured run |
@@ -316,6 +316,7 @@ is, which is the better trade.
 | `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`; the `tests/run.js keychain-roots` section builds `tests/link/crypto_pki_roots_keychain` and, as it trusts and denies roots of its own in the machine's admin trust settings, fetches with it from a server under each and merges a file holding each, which it does only with `NISH_TRUST_SETTINGS_TEST=1`, and may leave one deny there ([why](security/crypto-pki.md)); a SKIP of either fails the job); the compiler files that choose the macOS twin and the runtime's units are in its paths; its 8 runner-minutes are from [run 52063869378](https://github.com/amritk/nish/actions/runs/52063869378), before the narrowed settings were added |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 | `cross_macos` | `cross-macos` | the same as `sha256_macos`, and `docs/guide/using-nish/releasing-binaries.md` (its `tests/run.js cross_link` section links one SQLite program for each macOS architecture and asks `lipo -verify_arch` what the binary holds, then runs that page's macOS `Build` and `Archive` steps, its checksum line and its `lipo -create` line on `examples/release-binaries`; a SKIP fails the job. The `linux` job's steps run in the `test` shard that takes the section); its 4 runner-minutes is an estimate, not a measured run |
+| `claims` | `claims` | the compiler, `tests/self/` (the compiler-cache action), `claims/`, `tests/claims/`, `contracts/`, `.vector-version`, and `ci.yml` and the `pr-*.yml` workflows, which its tests read. It proves every claim of `claims/` with vector and z3, then breaks the functions they cover ([`claims/README.md`](../claims/README.md)): on a pull request those the change touches, on any other run all of them. No other job opens `claims/` or `tests/claims/`, so a change to those alone starts no test shard; its 8 runner-minutes is an estimate, not a measured run |
 
 **Deferred lanes.** Twelve of those lanes are deferred. Ten run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
@@ -377,9 +378,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 39
-commands across the fourteen lanes, the compiler-cache action counted once for
-each of the eleven lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 46
+commands across the sixteen lanes, the compiler-cache action counted once for
+each of the thirteen lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel
@@ -390,7 +391,7 @@ ASan and UBSan checks were skipped and the files they compile, such as
 `tests/runtime/range-test.c`, were never opened: that trace shows nothing about
 them. The lanes that run `tests/run.js` therefore read all of `tests/` rather
 than a traced list, and `node tests/run.js ci-scope` fails if one of them would
-skip any file there but `tests/ci-scope/`.
+skip any file there but `tests/ci-scope/` and `tests/claims/`.
 `bootstrap.sh --verify`, `tests/nish-cmp.js`, `fuzz.js --emit-ts` and the
 postgres scripts were not traced, and no command was traced on AArch64 or
 macOS. Every lane runs on:

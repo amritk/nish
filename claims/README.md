@@ -8,8 +8,19 @@ exported function of a `claims/*.ts` file is one: Nish code that answers a
 ```ts
 import { http1IsOws } from "nish/net/http1-codec"
 
-export const owsIsSpaceOrTab = (c: i32): boolean => http1IsOws(c) === (c === 32 || c === 9)
+export const owsIsSpaceOrTab = (c: i32): boolean => http1IsOws(c) === (c === 9 || c === 32)
 ```
+
+| File | Functions it covers |
+| --- | --- |
+| `http1-bytes.ts` | `http1IsOws`, `http1IsTokenByte`, `http1IsValueByte` |
+| `http3-frame.ts` | `h3FrameHeaderSize`, `h3ReadIdPayload`, `quicVarintLength`, `quicVarintRead`, `quicVarintSize` |
+| `quic-packet-length.ts` | `quicPacketNumberLength` |
+| `quic-packet-number.ts` | `quicPacketNumberDecode` |
+| `quic-packet-round-trip.ts` | `quicPacketNumberDecode`, `quicPacketNumberLength` |
+| `quic-varint.ts` | `quicVarintLength`, `quicVarintRead`, `quicVarintSize` |
+| `sizes.ts` | `base64EncodedLength`, `compressBound`, `deflateBound`, `fixedDeflateBound`, `gzipFixedBound`, `zlibCheckHeader`, `websocketFrameSize`, `quicDatagramSize` |
+| `windows.ts` | `http2FrameHolds`, `tlsRecordLength`, `tlsRecordWindowFits` |
 
 ## Commands
 
@@ -57,10 +68,17 @@ property, a test vector and a passing test are never called proven.
 `mutate` makes one small change at a time inside a function a claim file
 imports: a `<` for a `<=`, a literal one higher, a condition negated. Then it
 proves the claims again. A change that leaves them all `PROVEN`, or that z3
-cannot decide, needs an entry in `survivors.json` saying why it breaks nothing.
-Strengthen a claim first: an entry is for a change no claim can tell apart. The
-failure prints the entry to paste, without its `reason`. An entry whose change
-is now noticed, or whose line is gone, fails.
+cannot decide, needs an entry in `survivors.json` with its `reason`: why the
+function still answers the same, or what it gets wrong that z3 cannot settle.
+Strengthen a claim before adding one. The failure prints the entry to paste,
+without its `reason`. An entry whose change is now noticed, or whose line is
+gone, fails.
+
+`--base` picks a function when its own text, a claim file that imports it or one
+of its entries changed, and then every function that shares a claim file with
+it. It does not see a change to a helper or a constant the function uses: `prove`
+still runs on that, and the Release PR's run, which takes `--all`, has the
+mutants.
 
 Each `u8[]` parameter also gets a copy that is right up to 4,096 bytes and wrong
 after. It can have no entry: a claim that misses it has a hidden length limit.
