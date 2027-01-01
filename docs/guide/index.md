@@ -184,6 +184,7 @@ a physics engine bound by [`nish c-import`](using-nish/c-import.md).
   [themes and design tokens](using-nish/ui-theming.md),
   [drawing with the GPU](using-nish/gpu.md),
   [models made in code](using-nish/gfx-models.md),
+  [pictures painted in code](using-nish/gfx-drawing.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),
   [the playground](using-nish/playground.md),

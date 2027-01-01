@@ -2171,9 +2171,9 @@ export const quicDecryptPayload = (
   }
   // A start past `header.end` leaves an empty window, which does not open.
   const payloadStart: i32 =
-    toI64(header.start) + toI64(clear.length) > toI64(header.end)
+    toI64(header.start) + toI64(toI32(clear.length)) > toI64(header.end)
       ? header.end
-      : toI32(toI64(header.start) + toI64(clear.length))
+      : toI32(toI64(header.start) + toI64(toI32(clear.length)))
   // The nonce gives the IV away (see `quicSealInPlace`): wiped once used.
   const nonce: u8[] = quicPacketNonce(keys, packet.packetNumber)
   const plain: u8[] | null = quicPacketOpen(

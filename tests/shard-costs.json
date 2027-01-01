@@ -965,6 +965,8 @@
     "generic_import_private": 0,
     "generic_method_import": 0,
     "generic_two_importers": 0,
+    "gfx_drawing": 2.2,
+    "gfx_drawing_wasm": 2.2,
     "gfx_image": 0,
     "gfx_mat4": 0.1,
     "gfx_mat4_wasm": 0,

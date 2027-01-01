@@ -319,9 +319,10 @@ A call never stops your program. A size that is not a finite number above 0 and 
 list of odd length each give a shape with empty arrays, which `gfxMesh` refuses
 with -1 and `mergeShape` with `false`.
 
-Both also refuse a shape of more than 65,536 vertices. Such a shape may still have
-its arrays: `capsuleShape(0.5, 1.0, 256, 128)` has 66,304 vertices.
+A count outside its range also gives a shape with empty arrays. This differs from
+`nish/gfx/shapes`, which moves a count to the nearer end of its range. `around` and
+`along` go from 3 to 256, and the `down` of a capsule from 1 to 128.
 
-A count outside its range does the same. This differs from `nish/gfx/shapes`, which
-moves a count to the nearer end of its range. `around` and `along` go from 3 to 256, and
-the `down` of a capsule from 1 to 128.
+A shape can have its arrays and still be too big: `capsuleShape(0.5, 1.0, 256, 128)`
+has 66,304 vertices. `mergeShape` refuses a shape of more than 65,536 vertices, and
+`gfxMesh` an index above 65,535.

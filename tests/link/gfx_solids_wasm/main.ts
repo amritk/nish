@@ -515,7 +515,7 @@ const star = (points: i32): f64[] => {
   return out
 }
 
-/** Whether a flat outline is cut into triangles that all face +z and add up to `area`, both ways round. */
+/** Whether a shape has vertices and the normal of each is +z. */
 const facesFront = (shape: GfxShape): boolean => {
   for (let vertex = 0; vertex < verticesOf(shape); vertex++) {
     if (!isNear(normalOf(shape, vertex), new V3(0.0, 0.0, 1.0))) {
@@ -525,6 +525,7 @@ const facesFront = (shape: GfxShape): boolean => {
   return verticesOf(shape) > 0
 }
 
+/** Whether a flat outline is cut into triangles that all face +z and add up to `area`, both ways round. */
 const covers = (outline: f64[], points: i32, area: f64): boolean => {
   const one = flatShape(outline)
   const other = flatShape(reversed(outline))
