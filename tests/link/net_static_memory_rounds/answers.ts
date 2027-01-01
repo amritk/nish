@@ -209,3 +209,32 @@ export const apart = (t: Suite, label: string, rig: RoundRig, port: i32): void =
   one.close()
   two.close()
 }
+
+/**
+ * One client asks for the two files in turn, so each answer follows one with
+ * another ETag: an answer that kept the last one's head, or a header
+ * compressor that kept the bytes of a value and not a copy, sends the ETag
+ * of the file before.
+ */
+export const inTurn = (t: Suite, label: string, rig: RoundRig, port: i32): void => {
+  rig.waitMs = 0
+  const asker = new Asker(rig, port)
+  const small = new Ask("200", "GET", "/static/small.txt", "", "", "a small file")
+  const other = new Ask("200", "GET", "/static/packed.txt", "", "", "the file as it is")
+  asker.send(small)
+  let right: boolean = asker.answered(small)
+  const tag: string = asker.etag()
+  asker.send(other)
+  right = asker.answered(other) && right
+  const tagOther: string = asker.etag()
+  right = right && tag !== "" && tagOther !== "" && tag !== tagOther
+  let own: i32 = 0
+  for (let k: i32 = 0; k < COUNTED; k++) {
+    asker.send(small)
+    const mine: boolean = asker.answered(small) && asker.etag() === tag
+    asker.send(other)
+    own += asker.answered(other) && asker.etag() === tagOther && mine && right ? 1 : 0
+  }
+  t.eqI32(`${label}: one client asking for two files in turn gets each one's own file and ETag`, own, COUNTED)
+  asker.close()
+}

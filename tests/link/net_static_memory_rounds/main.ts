@@ -16,10 +16,11 @@
 //      and ranges of it. `serve` and `serveHandler` leave nothing in the
 //      arena for any of them, and `tryServeHandler` only its own `Result`.
 //   6. Two clients ask for two files at the same time, and each gets its own.
+//   7. One client asks for the two files in turn, and gets each one's own.
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
-import { answers, apart } from "./answers"
+import { answers, apart, inTurn } from "./answers"
 import { RoundClient, WAIT_NANOS } from "./client"
 import { FILE_BLOCK, fileByte, RoundRig, SIZE, WWW } from "./rig"
 
@@ -169,6 +170,7 @@ export const main = (): i32 => {
       answers(t, `${name} tryServeHandler`, many, many.port(c), RESULT_KEEPS)
     }
     apart(t, name, many, many.port(c))
+    inTurn(t, name, many, many.port(c))
     many.unlisten()
   }
   unlinkSync(file).isOk()

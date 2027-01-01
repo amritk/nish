@@ -33,6 +33,7 @@ PASS  HTTP/1.1 206 GET /static/big.txt range: every request is answered
 PASS  HTTP/1.1 206 GET /static/big.txt range: and none keeps more than 0 bytes
 PASS  HTTP/1.1: two files have two ETags
 PASS  HTTP/1.1: two clients at once each get their own file and ETag
+PASS  HTTP/1.1: one client asking for two files in turn gets each one's own file and ETag
 PASS  h2c /static/big.txt: every body arrives
 PASS  h2c /static/big.txt: and the first one's memory serves the rest
 PASS  h2c /made: every body arrives
@@ -66,6 +67,7 @@ PASS  h2c 206 GET /static/big.txt range: every request is answered
 PASS  h2c 206 GET /static/big.txt range: and none keeps more than 0 bytes
 PASS  h2c: two files have two ETags
 PASS  h2c: two clients at once each get their own file and ETag
+PASS  h2c: one client asking for two files in turn gets each one's own file and ETag
 PASS  HttpHandler /static/big.txt: every body arrives
 PASS  HttpHandler /static/big.txt: and the first one's memory serves the rest
 PASS  HttpHandler /made: every body arrives
@@ -120,4 +122,5 @@ PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: every request i
 PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: and none keeps more than 16 bytes
 PASS  HttpHandler: two files have two ETags
 PASS  HttpHandler: two clients at once each get their own file and ETag
-net static memory rounds: 122 passed, 0 failed, 0 skipped
+PASS  HttpHandler: one client asking for two files in turn gets each one's own file and ETag
+net static memory rounds: 125 passed, 0 failed, 0 skipped

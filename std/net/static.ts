@@ -897,8 +897,9 @@ export class StaticFiles {
   }
 
   /**
-   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It never panics
-   * and leaves nothing in the arena. A call the handler refuses is answered
+   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It never panics,
+   * and once the cache and the field lists are warm an answer keeps nothing
+   * in the arena. A call the handler refuses is answered
    * as `HANDLER_REFUSED`, with the file closed. A refusal before the head (a
    * request not taken or already answered, or a field index the handler gives
    * no value span for) leaves `r` as it was; a body the handler refused has
@@ -954,7 +955,8 @@ export class StaticFiles {
    * it answered. An `Err` from before the head (that field index, a request
    * not taken) leaves `r` owed an answer; one from after it (a body refused)
    * has closed the connection and handed `r` back, as `HttpHandler` describes.
-   * The `Result` is all it leaves in the arena.
+   * Each call keeps its `Result`, 16 bytes, in the arena, and the caller cannot
+   * give it back: a server that runs for long calls `serveHandler`.
    * @param h the handler `r` came from
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
