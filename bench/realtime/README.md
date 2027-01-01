@@ -660,6 +660,68 @@ this machine too:
 and the module's two memories hold 9.4 MiB after they are sent, so the meshes are
 on the GPU and not in the module.
 
+The start and the memory need nothing. The two other rows miss, and the cause of
+each is outside the files this stage may change, so each is a follow-up. No file
+of `nish/gfx`, the runtime or the page was changed.
+
+#### Why `big-loop-thread` is over
+
+A page has two memories, and every call between page and module, either way,
+copies the module's storage from one to the other. Four arrays of
+`std/gfx/pass.ts` have a hull, so only what was written of them moves; the rest
+move whole, 2.81 MB in this scene. Of that, 2.36 MB is the storage of sprites
+(`GFX_INSTANCES`, `GFX_STAGE`, `GFX_RUNS` and `GFX_STAGE_TEXTURES`), which this
+scene never draws.
+
+To see what that costs, the same scene was built against a scratch copy of the
+runtime that leaves those four arrays out of the copy. Three runs of 150 frames
+each, in turn with the scene as it is built, at `3190af911`, on the same kind of
+machine:
+
+| Canvas | Copied | p50, each run | p99, each run |
+| --- | --- | --- | --- |
+| 1920x1080 | all | 2.89, 3.39, 3.32 ms | 9.05, 11.31, 10.26 ms |
+| 1920x1080 | without the sprites' storage | 0.87, 0.82, 0.92 ms | 4.80, 6.73, 5.71 ms |
+| 192x108 | all | 2.42, 2.36, 2.35 ms | 5.11, 4.38, 4.17 ms |
+| 192x108 | without the sprites' storage | 0.78, 0.77, 0.77 ms | 2.03, 3.05, 2.64 ms |
+
+- **p50** is over because of the copies: without the sprites' storage it is
+  inside 1.5 ms.
+- **p99** is over because of the copies and of this machine. Without the sprites'
+  storage it is still over 4 ms at 1920x1080 and inside it at 192x108, where the
+  scene does the same work on the loop thread. What differs is the drawing:
+  SwiftShader rasterises on the same four cores. No machine of this stage has a
+  GPU, so what p99 is beside one is not known.
+
+The follow-up is in `src/features/module-storage/mirror.ts`, which says which
+arrays have a hull. It leaves the sprites' out on purpose: each function that
+uses a hulled array widens its hull, and a full batch of sprites was slower so
+([`docs/wp59-wasm-arena-memory.md`](../../docs/wp59-wasm-arena-memory.md), §4.1).
+So it needs a hull that is widened once a batch, or a copy that is skipped for an
+array no write has reached, and a race of `draw-data` against it.
+
+#### Why `big-garbage` is over
+
+The big scene makes 8.6 B a frame more than the small one, so the miss is that of
+`garbage`, and is made by the page's own loop. Parts of the loop were taken out
+one after another in a scratch copy of `runtime/page-gfx.mjs`, and each step
+includes the ones above it:
+
+| Taken out | Left |
+| --- | --- |
+| nothing | 579.8 B |
+| the closure `present` makes each frame | 377.1 B |
+| its clock reading | 360.0 B |
+| the fraction passed to `draw` and `post`, now a constant | 328.0 B |
+| the object of the frame's size, now kept | 288.0 B |
+| the input poll and the clock | 216.0 B |
+
+Of what is left, 194 B go with the two calls of the module, `draw` and `post`. The loader
+that `src/interop/wasm.ts` generates wraps each in a closure of its own, and that
+alone is over the 64 B. So no change to the page's loop brings the row in, and
+none was made. The follow-up is a loader that calls an export without making
+anything, and then the steps above in `runtime/page-gfx.mjs`.
+
 ## Rows S6 fills in place of S5
 
 The table names S5 for `encoding`, `garbage`, `first-paint`, `first-frame` and
