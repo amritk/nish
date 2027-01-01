@@ -42,7 +42,7 @@ const connNow = (good: string, roots: string): i32 => {
 };
 
 /** That a fetch with `options` fails with `HTTP_E_CLIENT_CERT` and `said`, by both clients, and connects to nothing. */
-async function unusable(t: Tally, good: string, roots: string, options: HttpOptions, name: string, said: string): Promise<void> {
+const unusable = async (t: Tally, good: string, roots: string, options: HttpOptions, name: string, said: string): Promise<void> => {
   const whole: string = `client certificate: ${said}`;
   const before: i32 = connNow(good, roots);
   const client: FetchSyncClient = new FetchSyncClient(options);
@@ -56,9 +56,9 @@ async function unusable(t: Tally, good: string, roots: string, options: HttpOpti
   const text: string = r.isErr() ? r.error.text : "";
   t.check(code === HTTP_E_CLIENT_CERT && text === whole, `${name}: fetch`);
   t.check(before > 0 && connNow(good, roots) === before + 1, `${name}: and neither connected`);
-}
+};
 
-async function runClient(port: i32, base: string): Promise<i32> {
+const runClient = async (port: i32, base: string): Promise<i32> => {
   const t: Tally = new Tally();
   const good: string = `https://localhost:${port}`;
   const roots: string = `${base}.roots.pem`;
@@ -139,14 +139,14 @@ async function runClient(port: i32, base: string): Promise<i32> {
 
   console.log(`http fetch tls client cert: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
   return t.failed;
-}
+};
 
 /**
  * Fetches each of `urls` with one `FetchSyncClient`, then with `fetch`,
  * following redirects anywhere, and prints who fetched, the status or the
  * error's name, and the body. "-" for `cert` presents none.
  */
-async function ask(roots: string, cert: string, key: string, urls: string[]): Promise<i32> {
+const ask = async (roots: string, cert: string, key: string, urls: string[]): Promise<i32> => {
   const options: HttpOptions = cert === "-" ? trusting(roots) : presenting(roots, cert, key);
   options.followRedirects = true;
   options.crossOriginRedirects = true;
@@ -167,14 +167,14 @@ async function ask(roots: string, cert: string, key: string, urls: string[]): Pr
     }
   }
   return 0;
-}
+};
 
 /**
  * Fetches with one `FetchPool`, one after another: `steps` is a certificate, a
  * key and a URL for each, "-" for a file not named, and the URL "close" closes
  * the pool instead. Prints the status and body, or the error's name.
  */
-async function askPool(roots: string, steps: string[]): Promise<i32> {
+const askPool = async (roots: string, steps: string[]): Promise<i32> => {
   const pool: FetchPool = new FetchPool();
   for (let i: i32 = 0; i + 2 < toI32(steps.length); i += 3) {
     const cert: string = steps[i];
@@ -199,10 +199,10 @@ async function askPool(roots: string, steps: string[]): Promise<i32> {
   }
   pool.close();
   return 0;
-}
+};
 
 /** Fetches `url`, through `pool` when there is one, and answers its status and body, or the error's name. */
-async function told(url: string, options: HttpOptions, pool: FetchPool | null): Promise<string> {
+const told = async (url: string, options: HttpOptions, pool: FetchPool | null): Promise<string> => {
   const init: RequestInit = initFor(options);
   init.pool = pool;
   const r = await fetch(url, init);
@@ -211,22 +211,22 @@ async function told(url: string, options: HttpOptions, pool: FetchPool | null): 
   }
   const res: FetchResponse = r.value;
   return `${res.status} ${res.text()}`;
-}
+};
 
 /** Fetches `before`, closes `pool` and fetches `after`, neither through the pool. */
-async function closing(before: string, after: string, options: HttpOptions, pool: FetchPool): Promise<string> {
+const closing = async (before: string, after: string, options: HttpOptions, pool: FetchPool): Promise<string> => {
   const first: string = await told(before, options, null);
   pool.close();
   const second: string = await told(after, options, null);
   return `${first}, ${second}`;
-}
+};
 
 /**
  * Fetches `urls[0]` with a `FetchPool` and, while the server holds that one,
  * fetches `urls[1]`, closes the pool and fetches `urls[2]`, which lets it go.
  * Then fetches `urls[3]` with the pool. Prints what the first and the last got.
  */
-async function askFlight(roots: string, cert: string, key: string, urls: string[]): Promise<i32> {
+const askFlight = async (roots: string, cert: string, key: string, urls: string[]): Promise<i32> => {
   if (toI32(urls.length) < 4) {
     return 1;
   }
@@ -238,9 +238,9 @@ async function askFlight(roots: string, cert: string, key: string, urls: string[
   console.log(`${others}\n${held}\n${joined}`);
   pool.close();
   return 0;
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const argv: string[] = process.argv;
   if (toI32(argv.length) >= 6 && argv[1] === "flight") {
     return await askFlight(argv[2], argv[3], argv[4], argv.slice(5));
@@ -269,4 +269,4 @@ export async function main(): Promise<i32> {
     return 1;
   }
   return servers.serve(pid);
-}
+};

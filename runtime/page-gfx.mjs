@@ -11,7 +11,8 @@
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
 // a module that links nish/gfx/audio or nish/gfx/stream, page-gfx-stream.mjs
-// too for the second, page-gfx-mesh.mjs for one that links nish/gfx/mesh,
+// too for the second, page-gfx-text.mjs for one that links nish/gfx/text,
+// page-gfx-mesh.mjs for one that links nish/gfx/mesh,
 // page-gfx-image.mjs for one that links nish/gfx/image, page-gfx-picture.mjs
 // for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
@@ -27,7 +28,7 @@
 // `globalThis` when it is used, never when the module loads, so tests/gfx
 // drives the loop under Node with a fake clock and a fake frame callback.
 
-import { ringOver } from "./page.mjs";
+import { byteRingOver, ringOver } from "./page.mjs";
 import { loadError, loadParts } from "./page-parts.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
@@ -117,8 +118,8 @@ const FRAME_OVERLAY = 6;
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
 const PASS_MAX_SHADERS = 32;
-const PASS_MAX_COMMANDS = 256;
-const PASS_MAX_DRAWS = 64;
+const PASS_MAX_COMMANDS = 2048;
+const PASS_MAX_DRAWS = 512;
 const PASS_MAX_TARGET_SIDE = 16384;
 const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
@@ -183,6 +184,11 @@ const PASS_DEPTH_SAMPLER_BINDING = 9;
 // gfxBindImage's four texture_2d_array<f32> and the repeating sampler.
 const PASS_IMAGE_BINDING = 10;
 const PASS_IMAGE_SAMPLER_BINDING = 14;
+// GFX_SKIN_JOINTS, 1,024 joints of 12 floats: only a game that imports
+// nish/gfx/skin has the binding and its buffer.
+const PASS_JOINT_BINDING = 15;
+const PASS_MAX_JOINTS = 1024;
+const PASS_JOINT_BYTES = 48;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -227,6 +233,10 @@ const PASS_SCENE_USED = 30;
 // The images made and their bytes: `nish/gfx/image` counts them.
 const PASS_IMAGES = 31;
 const PASS_IMAGE_BYTES = 32;
+// The skeletons declared, and one past the highest joint posed since the
+// joints were last sent: what sends them sets it back to zero.
+const PASS_SKELETONS = 33;
+const PASS_SKIN_JOINTS = 35;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -1031,6 +1041,7 @@ const passReset = (s, format, width, height) => {
   st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   st[PASS_IMAGES] = 0;
   st[PASS_IMAGE_BYTES] = 0;
+  st.fill(0, PASS_SKELETONS, PASS_SKIN_JOINTS + 1);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -1709,6 +1720,7 @@ export const createGfxPasses = async ({
     COMPUTE: 0x4,
   };
   const storage = () => game.views().storage;
+  const skinned = game.layout?.GFX_SKIN_JOINTS !== undefined;
   const format = String(canvasFormat).endsWith("-srgb")
     ? PASS_FORMAT_RGBA8_SRGB
     : PASS_FORMAT_RGBA8;
@@ -1891,6 +1903,15 @@ export const createGfxPasses = async ({
           texture: { sampleType: "float", viewDimension: "2d-array" },
         })),
         { binding: PASS_IMAGE_SAMPLER_BINDING, visibility, sampler: { type: "filtering" } },
+        ...(skinned
+          ? [
+              {
+                binding: PASS_JOINT_BINDING,
+                visibility,
+                buffer: { type: "uniform", minBindingSize: PASS_MAX_JOINTS * PASS_JOINT_BYTES },
+              },
+            ]
+          : []),
       ],
     });
     const layout = device.createPipelineLayout({
@@ -1907,6 +1928,13 @@ export const createGfxPasses = async ({
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(frame);
+    const joints = skinned
+      ? device.createBuffer({
+          size: PASS_MAX_JOINTS * PASS_JOINT_BYTES,
+          usage: usage.UNIFORM | usage.COPY_DST,
+        })
+      : null;
+    if (joints !== null) made.push(joints);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -2001,6 +2029,7 @@ export const createGfxPasses = async ({
       pictures,
       uniforms,
       frame,
+      joints,
       storagePlaceholder,
       storages,
       computes,
@@ -2332,6 +2361,7 @@ export const createGfxRenderer = ({
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
         ...imageEntries(packed),
         { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
+        ...(passes.joints ? [{ binding: PASS_JOINT_BINDING, resource: { buffer: passes.joints } }] : []),
       ],
     });
     groupKeys[6 * g] = b1;
@@ -2722,6 +2752,19 @@ export const createGfxRenderer = ({
           );
         }
         passes.meshes?.write(st, passes.frame);
+        if (passes.joints) {
+          const posed = st[PASS_SKIN_JOINTS];
+          if (Number.isInteger(posed) && posed > 0 && posed <= PASS_MAX_JOINTS) {
+            device.queue.writeBuffer(
+              passes.joints,
+              0,
+              memory.buffer,
+              layout.GFX_SKIN_JOINTS.at,
+              posed * PASS_JOINT_BYTES,
+            );
+          }
+          st[PASS_SKIN_JOINTS] = 0;
+        }
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }
@@ -2881,8 +2924,10 @@ export const createGfxInput = ({
     const y = Math.floor(((e.clientY - box.top) * h) / box.height);
     return [Math.min(Math.max(x, 0), w - 1), Math.min(Math.max(y, 0), h - 1)];
   };
-  const keyDown = (e) => {
-    if (e.ctrlKey === true || e.altKey === true || e.metaKey === true) {
+  // A key with Control, Alt or Command is the browser's, unless `isText`: a
+  // text field has uses for some, and asks for those alone.
+  const keyDown = (e, isText = false) => {
+    if (!isText && (e.ctrlKey === true || e.altKey === true || e.metaKey === true)) {
       return;
     }
     const name = keyName(e.key);
@@ -3506,32 +3551,6 @@ export const adapterNameOf = (info) => {
 };
 
 /**
- * The browser family a page's no-WebGPU advice is worded for, from its user
- * agent: "firefox-linux", "firefox-android" and "firefox" because Firefox
- * turns WebGPU on by platform; "apple" for Safari and for every browser on an
- * iPhone or iPad, which are all WebKit and get WebGPU with the system;
- * "chromium" for Chrome, Edge and the browsers built on them; else "other".
- * The advice is all it decides: nothing here is refused by family, since a
- * browser's own answer to `requestAdapter` is the only test of support.
- *
- * @param userAgent - the page's `navigator.userAgent`
- * @returns the family
- */
-export const gfxBrowserOf = (userAgent) => {
-  const ua = typeof userAgent === "string" ? userAgent : "";
-  if (/Firefox\//.test(ua)) {
-    // Firefox for Android names Android and not Linux; checked first anyway.
-    return /Android/.test(ua) ? "firefox-android" : /Linux/.test(ua) ? "firefox-linux" : "firefox";
-  }
-  if (/Chrome\/|Chromium\//.test(ua)) {
-    return "chromium";
-  }
-  // Every iOS browser (CriOS, FxiOS, EdgiOS) names Safari/ and not Chrome/ or
-  // Firefox/, so this one test catches them with Safari itself.
-  return /Safari\//.test(ua) ? "apple" : "other";
-};
-
-/**
  * Asks `gpu` for an adapter, then the adapter for a device: the device and
  * its adapter, or the first step that answered nothing, as a reason. With no
  * `gpu` on a page that is not `secure`, the reason is "insecure" rather than
@@ -3626,6 +3645,15 @@ const screenFor = async (game, { keepAwake, fullscreen }) => {
   }
   const file = await import("./page-gfx-screen.mjs").catch(notLoaded("screen", "reads input or sets keepAwake or fullscreen"));
   return file.createGfxScreen;
+};
+
+/** page-gfx-text.mjs's half for `game`, or undefined for one that links no nish/gfx/text. */
+const textFor = async (game) => {
+  if (game.layout?.GFX_TEXT_RING === undefined) {
+    return;
+  }
+  const file = await import("./page-gfx-text.mjs").catch(notLoaded("text", "takes text"));
+  return file.createGfxText;
 };
 
 /**
@@ -3795,6 +3823,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   let audio;
   let createLook;
   let createScreen;
+  let createText;
   let renderer;
   let context;
   let format;
@@ -3815,10 +3844,11 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    [audio, createLook, createScreen] = await Promise.all([
+    [audio, createLook, createScreen, createText] = await Promise.all([
       audioFor(game, options.AudioContext),
       lookFor(game),
       screenFor(game, settings),
+      textFor(game),
     ]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
@@ -3887,6 +3917,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     edges: fieldWords(game.memory, game.layout?.GFX_SAFE_EDGES, 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
+  const text = createText?.({
+    canvas,
+    storage: () => game.views().storage,
+    ring: byteRingOver(game.memory, game.layout.GFX_TEXT_RING),
+    input,
+    unlock: () => audio.unlock(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3910,6 +3947,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     listeners.length = 0;
     look.close();
     screen?.close();
+    text?.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3941,6 +3979,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       // First, so that a frame that finds a picture ready draws it.
       passes?.pictures?.step();
       input.flush();
+      text?.poll();
       look.poll();
       input.pollPads();
       input.playRumble();
@@ -3951,7 +3990,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     },
     // What the frame pushed is scheduled now, not a frame later.
     sound: audio.after,
-    after: look.after,
+    after:
+      text === undefined
+        ? look.after
+        : () => {
+            look.after();
+            text.after();
+          },
     // Now, since under GFX_RUN_WAIT_EVENTS no later frame may come. It is
     // `take` itself: an arrow over it cost every game 64 bytes a frame.
     load: passes?.pictures?.take,
@@ -3983,7 +4028,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
-    canvas.focus?.({ preventScroll: true });
+    if (text?.hold() !== true) {
+      canvas.focus?.({ preventScroll: true });
+    }
     // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
     input.pointerDown(e);
@@ -3998,9 +4045,17 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "pointercancel", input.pointerCancel);
   on(canvas, "wheel", input.wheel, { passive: false });
   on(canvas, "contextmenu", (e) => e.preventDefault?.());
-  on(canvas, "blur", () => input.focus(false));
-  on(canvas, "focus", () => input.focus(true));
+  // The focus is still the window's while a text field's box has it.
+  on(canvas, "blur", (e) => text?.isNear(e) || input.focus(false));
+  on(canvas, "focus", (e) => {
+    const isNear = text?.isNear(e);
+    text?.hold();
+    if (isNear !== true) {
+      input.focus(true);
+    }
+  });
   look.listen(on);
+  text?.listen(on);
   // Last, for that fullscreen request.
   screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.

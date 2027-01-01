@@ -865,7 +865,7 @@ const qpackReadString = (d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax:
   } else {
     qpackPushBytes(d.bytes, src, start, length)
   }
-  d.room = toI64(left) - (toI64(d.bytes.length) - toI64(before))
+  d.room = toI64(left) - (toI64(toI32(d.bytes.length)) - toI64(before))
   return QPACK_REASON_NONE
 }
 
@@ -1106,7 +1106,7 @@ export class QpackDecoder {
     this.nameStart.push(nameStart)
     this.nameLength.push(toI32(toI64(valueStart) - toI64(nameStart)))
     this.valueStart.push(valueStart)
-    this.valueLength.push(toI32(toI64(this.bytes.length) - toI64(valueStart)))
+    this.valueLength.push(toI32(toI64(toI32(this.bytes.length)) - toI64(valueStart)))
     this.neverIndexed.push(neverIndexed)
     this.count = toI32(this.nameStart.length)
   }
@@ -1162,7 +1162,9 @@ export class QpackDecoder {
         }
         const name: string = qpackStaticName(toI32(index))
         const value: string = qpackStaticValue(toI32(index))
-        if (!this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(name.length) + toI64(value.length))) {
+        if (
+          !this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(toI32(name.length)) + toI64(toI32(value.length)))
+        ) {
           return QPACK_SECTION_TOO_LARGE
         }
         qpackPushText(this.bytes, name)
@@ -1182,7 +1184,7 @@ export class QpackDecoder {
           return this.refuse(QPACK_REASON_STATIC_INDEX)
         }
         const name: string = qpackStaticName(toI32(index))
-        if (!this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(name.length))) {
+        if (!this.take(toI64(QPACK_FIELD_OVERHEAD) + toI64(toI32(name.length)))) {
           return QPACK_SECTION_TOO_LARGE
         }
         qpackPushText(this.bytes, name)

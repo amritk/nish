@@ -469,8 +469,8 @@ export const gfxMat4AllocSections = () => {
   if (!picks("gfxMat4Alloc")) {
     return
   }
-  // --- nish/gfx/mat4, quat, cull, ray, ease and noise: no function allocates ---
-  // Each of the six says no function of it allocates on any path. This reads
+  // --- nish/gfx/mat4, quat, cull, ray, ease, noise and skin: no function allocates ---
+  // Each of the seven says no function of it allocates on any path. This reads
   // each module's IR as the program of tests/link/ named beside it compiles it:
   // every `call` there must be an LLVM intrinsic, a function the module itself
   // defines, or one of the runtime's named for it below, so a call into the rest
@@ -480,9 +480,13 @@ export const gfxMat4AllocSections = () => {
   // `Math.floor` and the constructor that hands it libm's: a rounding
   // instruction, and three stores into static storage (runtime/runtime-simd.c).
   const floor = ["nish_floor", "nish_round_init"]
+  // skin is the one that calls its neighbours: three functions of mat4 and quat,
+  // which the same loop reads, and pass's refusal, whose body is read below.
+  const neighbours = ["nish.mat4Compose", "nish.mat4Invert", "nish.quatSlerp", "nish.gfxPassRefuse"]
   const programs = [
     ["gfx_math", { mat4: [], quat: [], cull: [], ray: [], ease: floor }],
     ["gfx_noise", { noise: floor }],
+    ["gfx_skin", { skin: neighbours }],
   ]
   for (const [program, allowed] of programs) {
     if (only && !"gfx_mat4_alloc".includes(only) && only !== program) {
@@ -505,9 +509,9 @@ export const gfxMat4AllocSections = () => {
       const outside = called.filter(
         (name) => !name.startsWith("llvm.") && !defined.has(name) && !runtime.includes(name)
       )
-      // The source's own exports, so a function added to the module is named here.
+      // The source's own exported functions, so one added to the module is named here.
       const source = fs.readFileSync(path.join(root, "std", "gfx", `${module}.ts`), "utf8")
-      const exported = [...source.matchAll(/^export const (\w+)/gm)].map((m) => m[1])
+      const exported = [...source.matchAll(/^export const (\w+) = \(/gm)].map((m) => m[1])
       const missing = exported.filter((name) => !defined.has(`nish.${name}`))
       check(
         `nish/gfx/${module}: no function allocates`,
@@ -515,6 +519,16 @@ export const gfxMat4AllocSections = () => {
         ir === ""
           ? shown(built)
           : `${exported.length} exports; not defined in ${module}.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+      )
+    }
+    if (program === "gfx_skin") {
+      const ll = path.join(dir, "pass.ll")
+      const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+      const body = /^define [^\n]*@nish\.gfxPassRefuse\([\s\S]*?^}/m.exec(ir)?.[0] ?? ""
+      check(
+        "nish/gfx/pass: the refusal nish/gfx/skin answers with calls nothing",
+        body !== "" && !/\bcall\b/.test(body),
+        body || shown(built)
       )
     }
   }
@@ -1096,6 +1110,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx-screen.mjs",
       "runtime/page-gfx-sprite.mjs",
       "runtime/page-gfx-stream.mjs",
+      "runtime/page-gfx-text.mjs",
       "runtime/page-parts.mjs",
     ]
     const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))

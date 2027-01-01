@@ -6,35 +6,35 @@
 import { awaitAll, sleep } from "nish:async"
 import { say } from "./lib"
 
-async function ownWait(ms: i32): Promise<Result<i32, i32>> {
+const ownWait = async (ms: i32): Promise<Result<i32, i32>> => {
   const slept = await sleep(ms)
   return slept ? Ok(ms) : Err(-1)
-}
+};
 
-async function ownPlain(good: boolean): Promise<Result<i32, i32>> {
+const ownPlain = async (good: boolean): Promise<Result<i32, i32>> => {
   return good ? Ok(2) : Err(-2)
-}
+};
 
-async function ownFails(ms: i32): Promise<Result<i32, i32>> {
+const ownFails = async (ms: i32): Promise<Result<i32, i32>> => {
   await sleep(ms)
   return Err(-3)
-}
+};
 
-export async function hostWait(ms: i32): Promise<Result<i32, i32>> {
+export const hostWait = async (ms: i32): Promise<Result<i32, i32>> => {
   const slept = await sleep(ms)
   return slept ? Ok(ms) : Err(-4)
-}
+};
 
-export async function hostPlain(good: boolean): Promise<Result<i32, i32>> {
+export const hostPlain = async (good: boolean): Promise<Result<i32, i32>> => {
   return good ? Ok(5) : Err(-5)
-}
+};
 
-export async function hostFails(ms: i32): Promise<Result<i32, i32>> {
+export const hostFails = async (ms: i32): Promise<Result<i32, i32>> => {
   await sleep(ms)
   return Err(-6)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [a, b] = await awaitAll(ownWait(60000), ownPlain(false))
   console.log(`arms, at the call: ${say(a)}, ${say(b)}`)
   const [c, d] = await awaitAll(ownWait(60000), ownFails(1))
@@ -48,4 +48,4 @@ export async function main(): Promise<i32> {
   const [k, l] = await awaitAll(hostWait(2), hostPlain(true))
   console.log(`word, none failed: ${say(k)}, ${say(l)}`)
   return 0
-}
+};

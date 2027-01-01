@@ -5,12 +5,12 @@ import { Request, Response, refuse, ServeLimits, ServeStats, serveOn } from "nis
 import { Router, RouterLimits } from "nish/net/router"
 
 // biome-ignore lint/suspicious/useAwait: `serveOn` takes an async handler, and this answer waits on nothing
-async function answer(req: Request): Promise<Response> {
+const answer = async (req: Request): Promise<Response> => {
   return refuse(req)
-}
+};
 
 /** What `serveOn` answers under `limits`, with no client ever connecting. */
-async function round(name: string, limits: ServeLimits): Promise<void> {
+const round = async (name: string, limits: ServeLimits): Promise<void> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/")
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
@@ -18,9 +18,9 @@ async function round(name: string, limits: ServeLimits): Promise<void> {
   const code: i32 = await serveOn(listener, router, limits, answer, stats)
   console.log(`${name}: ${code}, answered ${stats.answered}`)
   netClose(listener)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const head: ServeLimits = new ServeLimits()
   head.headerBytes = 0
   await round("headerBytes 0", head)
@@ -34,4 +34,4 @@ export async function main(): Promise<i32> {
   idle.idleTimeout = 0
   await round("idleTimeout 0", idle)
   return 0
-}
+};

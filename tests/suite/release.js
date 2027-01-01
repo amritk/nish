@@ -491,10 +491,10 @@ export const releaseChecksSections = async () => {
       // has a directory of that name is a case, not an example.
       const copied = [path.join(buildDir, "examples", "x.ts"), "-o", "x.ll"]
       const added = withAllowPanics(listing, ["run", "tests/cases/panics_index.ts", "--deny-panics"])
-      // An opt-out example's build names the flag itself, as its recipe and its
-      // `// smoke: args` do; a compiler that does not list it is not passed it.
-      const optOut = ["examples/term-probe.ts", ALLOW_PANICS, "-o", "x.ll"]
-      const optOutRun = ["run", ALLOW_PANICS, "examples/term-probe.ts", ALLOW_PANICS]
+      // A line that names the flag itself keeps it, an example's too; a compiler
+      // that does not list it is not passed it. No such example exists.
+      const optOut = ["examples/names-the-flag.ts", ALLOW_PANICS, "-o", "x.ll"]
+      const optOutRun = ["run", ALLOW_PANICS, "examples/names-the-flag.ts", ALLOW_PANICS]
       check(
         "allow-panics: the helper leaves a line that decides the scope, an example, a docs program or no compile alone, puts the flag after `run`, and drops a literal flag a compiler does not list",
         unchanged.every((args) => withAllowPanics(listing, args) === args) &&
@@ -503,9 +503,9 @@ export const releaseChecksSections = async () => {
             JSON.stringify(["run", ALLOW_PANICS, "tests/cases/panics_index.ts", "--deny-panics"]) &&
           withAllowPanics(listing, optOut) === optOut &&
           JSON.stringify(withAllowPanics(without, optOut)) ===
-            JSON.stringify(["examples/term-probe.ts", "-o", "x.ll"]) &&
+            JSON.stringify(["examples/names-the-flag.ts", "-o", "x.ll"]) &&
           JSON.stringify(withAllowPanics(without, optOutRun)) ===
-            JSON.stringify(["run", "examples/term-probe.ts", ALLOW_PANICS]),
+            JSON.stringify(["run", "examples/names-the-flag.ts", ALLOW_PANICS]),
         JSON.stringify(unchanged.filter((args) => withAllowPanics(listing, args) !== args)) +
           JSON.stringify(added)
       )
@@ -8134,7 +8134,7 @@ export const licencesSections = async () => {
       // edit by `indexOf` put the splice inside the comment and wrote back a file that no
       // longer parses, with exit 0 -- the worst thing a codemod can do to a file nobody is
       // reading line by line. Where the comment sits in the one region the rewrite discards
-      // -- between `function` and the parameter list, which becomes `const NAME = ` -- there
+      // -- from `async` or `function` to the parameter list, which becomes `const NAME = ` -- there
       // is nowhere to put it, so the declaration is refused instead of quietly losing it.
       // nish-function: arrowify's own unit cases
       for (const [what, source, expected] of [
@@ -8152,6 +8152,16 @@ export const licencesSections = async () => {
         [
           "a comment between the name and the `(`",
           "function g /* ( a ) */ (): i32 {\n  return 1;\n}\n",
+          "refused",
+        ],
+        [
+          "`async`, which moves in front of the signature",
+          "export async function w(): Promise<i32> {\n  return 1;\n}\n",
+          "rewritten",
+        ],
+        [
+          "a comment between `async` and `function`",
+          "async /* later */ function w(): Promise<i32> {\n  return 1;\n}\n",
           "refused",
         ],
       ]) {

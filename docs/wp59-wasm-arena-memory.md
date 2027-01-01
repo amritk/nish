@@ -285,8 +285,8 @@ into a page that has one.
 
 | Array | Bytes | Touched |
 | --- | --- | --- |
-| `GFX_PASS_COMMANDS` | 24,576 | by element |
-| `GFX_PASS_UNIFORMS` | 16,384 | by element |
+| `GFX_PASS_COMMANDS` | 196,608 | by element |
+| `GFX_PASS_UNIFORMS` | 131,072 | by element |
 | `GFX_PASS_SHADER_BYTES` | 262,144 | whole |
 | `GFX_PASS_WRITES` | 262,144 | whole |
 

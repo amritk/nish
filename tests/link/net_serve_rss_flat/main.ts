@@ -22,12 +22,12 @@ const BATCH: i32 = 50
 /** How far the peak may rise after the warm-up, in KiB. */
 const BAND: i64 = 256
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text(`item ${req.paramNumber(0)} of ${req.text().length} bytes`)
   }
   return refuse(req)
-}
+};
 
 declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
@@ -61,7 +61,7 @@ const peakKib = (): i64 => {
 };
 
 /** One round on the connection `fd`: `BATCH` requests, each sent once the one before it is answered; writes 1 to `doneFd` if all came back right, else 0. */
-async function round(fd: i32, first: i32, doneFd: i32): Promise<void> {
+const round = async (fd: i32, first: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   c.fd = fd
   let ok: boolean = true
@@ -75,9 +75,9 @@ async function round(fd: i32, first: i32, doneFd: i32): Promise<void> {
   }
   const out: u8[] = [ok ? 1 : 0]
   netWrite(doneFd, out, 0, 1)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   const fds: i32[] = [0, 0]
@@ -111,9 +111,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   netClose(fds[1])
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("POST", "/items/:id")
   const limits: ServeLimits = new ServeLimits()
@@ -133,4 +133,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}`)
   return 0
-}
+};

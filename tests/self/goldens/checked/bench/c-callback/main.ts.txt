@@ -3,11 +3,11 @@
 entry: bench/c-callback/main.ts
 import readCString from "nish:unsafe" -> builtin readCString
 import readStruct from "nish:unsafe" -> builtin readStruct
-unsafe import 12:10 readCString from "nish:unsafe"
-unsafe import 12:23 readStruct from "nish:unsafe"
-unsafe call 43:19 readStruct (node 229)
-unsafe call 50:19 readStruct (node 276)
-unsafe call 51:15 readCString (node 286)
+unsafe import 11:10 readCString from "nish:unsafe"
+unsafe import 11:23 readStruct from "nish:unsafe"
+unsafe call 42:19 readStruct (node 229)
+unsafe call 49:19 readStruct (node 276)
+unsafe call 50:15 readCString (node 286)
 struct Pair (class) size=16 align=8
   field first: CPtr index=0 offset=0
   field second: CPtr index=1 offset=8

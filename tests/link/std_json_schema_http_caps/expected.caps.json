@@ -245,6 +245,30 @@
           "functions": []
         },
         {
+          "path": "std/atoms/grow.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "growDoubled",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/atoms/grow.ts:40:12", "proven": true }
+              ]
+            },
+            {
+              "name": "growToFit",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/atoms/grow.ts:58:13", "proven": true }
+              ]
+            }
+          ]
+        },
+        {
           "path": "std/atoms/hex.ts",
           "capabilities": [],
           "functions": [
@@ -7263,7 +7287,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha256.ts:834:26", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha256.ts:831:26", "allowed": true }
               ]
             }
           ]
@@ -7285,7 +7309,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha3.ts:649:19", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha3.ts:646:19", "allowed": true }
               ]
             },
             {
@@ -7315,7 +7339,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha3.ts:704:19", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha3.ts:701:19", "allowed": true }
               ]
             },
             {
@@ -7372,7 +7396,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:678:19", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:675:19", "allowed": true }
               ]
             },
             {
@@ -7381,7 +7405,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:720:18", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:717:18", "allowed": true }
               ]
             },
             {
@@ -7390,7 +7414,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:733:23", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:730:23", "allowed": true }
               ]
             },
             {
@@ -7413,7 +7437,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:601:19", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:598:19", "allowed": true }
               ]
             },
             {
@@ -7422,7 +7446,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:643:18", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:640:18", "allowed": true }
               ]
             },
             {
@@ -7431,7 +7455,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/sha512.ts:655:23", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/sha512.ts:652:23", "allowed": true }
               ]
             },
             {
@@ -10132,8 +10156,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/json.ts:1295:7", "proven": true },
-                { "kind": "overflow", "at": "std/json.ts:1296:7", "proven": true }
+                { "kind": "index", "at": "std/json.ts:1301:7", "proven": true },
+                { "kind": "overflow", "at": "std/json.ts:1302:7", "proven": true }
               ]
             },
             {
@@ -10149,7 +10173,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:1485:37", "proven": true }
+                { "kind": "overflow", "at": "std/json.ts:1491:37", "proven": true }
               ]
             },
             {
@@ -10200,11 +10224,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:1182:84", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:1183:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:1183:18", "allowed": true },
-                { "kind": "index", "at": "std/json.ts:1183:44", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:1185:12", "allowed": true }
+                { "kind": "overflow", "at": "std/json.ts:1188:84", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:1189:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:1189:18", "allowed": true },
+                { "kind": "index", "at": "std/json.ts:1189:44", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:1191:12", "allowed": true }
               ]
             },
             {
@@ -10220,7 +10244,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:1159:43", "proven": true }
+                { "kind": "overflow", "at": "std/json.ts:1165:43", "proven": true }
               ]
             },
             {
@@ -10236,13 +10260,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/json.ts:856:37", "allowed": true },
-                { "kind": "overflow", "at": "std/json.ts:857:49", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:858:5", "allowed": true },
-                { "kind": "index", "at": "std/json.ts:873:11", "proven": true },
-                { "kind": "index", "at": "std/json.ts:873:84", "proven": true },
-                { "kind": "index", "at": "std/json.ts:880:11", "proven": true },
-                { "kind": "overflow", "at": "std/json.ts:884:7", "proven": true }
+                { "kind": "oom", "at": "std/json.ts:857:37", "allowed": true },
+                { "kind": "overflow", "at": "std/json.ts:858:49", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:859:5", "allowed": true },
+                { "kind": "index", "at": "std/json.ts:874:11", "proven": true },
+                { "kind": "index", "at": "std/json.ts:874:84", "proven": true },
+                { "kind": "index", "at": "std/json.ts:881:11", "proven": true },
+                { "kind": "overflow", "at": "std/json.ts:885:7", "proven": true }
               ]
             },
             {
@@ -10258,23 +10282,107 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:2347:31", "proven": true },
-                { "kind": "index", "at": "std/json.ts:2348:29", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:2356:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2356:18", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:18", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:23", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2362:28", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2363:27", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2364:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2364:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json.ts:2366:11", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:2369:12", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2372:5", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2372:16", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2374:3", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2375:10", "allowed": true }
+                { "kind": "overflow", "at": "std/json.ts:2199:31", "proven": true },
+                { "kind": "index", "at": "std/json.ts:2200:29", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:2208:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2208:18", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2212:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2212:18", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2212:23", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2214:28", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2215:27", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2216:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2216:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json.ts:2218:11", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:2221:12", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2224:5", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2224:16", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2226:3", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2227:10", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/molecules/grow.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "growBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/molecules/grow.ts:27:12", "allowed": true },
+                { "kind": "array-length", "at": "std/molecules/grow.ts:29:23", "proven": true },
+                { "kind": "oom", "at": "std/molecules/grow.ts:29:23", "allowed": true },
+                { "kind": "oom", "at": "std/molecules/grow.ts:31:12", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/molecules/json-escape.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "putJsonBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/molecules/json-escape.ts:144:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:145:16", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:147:73", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:148:29", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:153:7", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:154:7", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:161:25", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:164:7", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:165:7", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:165:11", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:166:7", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:169:23", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:172:5", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:173:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:173:9", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:174:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:174:9", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:175:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:175:9", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:176:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:176:9", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:177:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:177:9", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:178:5", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:183:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:184:10", "proven": true }
+              ]
+            },
+            {
+              "name": "putJsonEscape",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:103:25", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:106:5", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:107:5", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:107:9", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:108:12", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:110:23", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:113:3", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:114:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:114:7", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:115:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:115:7", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:116:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:116:7", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:117:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:117:7", "proven": true },
+                { "kind": "index", "at": "std/molecules/json-escape.ts:118:3", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:118:7", "proven": true },
+                { "kind": "overflow", "at": "std/molecules/json-escape.ts:119:10", "proven": true }
               ]
             }
           ]
@@ -13935,7 +14043,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:970:15", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:976:15", "proven": true }
               ]
             },
             {
@@ -13944,11 +14052,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:738:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:740:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:741:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:742:17", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:743:18", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:744:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:746:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:747:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:748:17", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:749:18", "allowed": true }
               ]
             },
             {
@@ -13971,7 +14079,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:832:51", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:838:51", "proven": true }
               ]
             },
             {
@@ -13980,10 +14088,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:929:22", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:932:33", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:932:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:932:59", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:935:22", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:938:33", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:938:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:938:59", "proven": true }
               ]
             },
             {
@@ -13992,11 +14100,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:942:22", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:945:33", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:945:44", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:945:52", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:945:63", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:948:22", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:951:33", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:951:44", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:951:52", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:951:63", "proven": true }
               ]
             },
             {
@@ -14012,8 +14120,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:754:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:755:19", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:760:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:761:19", "allowed": true }
               ]
             },
             {
@@ -14029,16 +14137,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:903:63", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:903:88", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:904:31", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:904:37", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:905:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:905:35", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:906:46", "proven": true },
-                { "kind": "index", "at": "std/net/http1-client-codec.ts:906:56", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:906:62", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:909:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:909:63", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:909:88", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:910:31", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:910:37", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:911:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:911:35", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:912:46", "proven": true },
+                { "kind": "index", "at": "std/net/http1-client-codec.ts:912:56", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:912:62", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:915:7", "proven": true }
               ]
             },
             {
@@ -14075,11 +14183,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:984:14", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:986:24", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:988:14", "allowed": true },
-                { "kind": "array-length", "at": "std/net/http1-client-codec.ts:990:23", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-client-codec.ts:990:23", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:990:14", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:992:24", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:994:14", "allowed": true },
+                { "kind": "array-length", "at": "std/net/http1-client-codec.ts:996:23", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-client-codec.ts:996:23", "allowed": true }
               ]
             },
             {
@@ -14102,7 +14210,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:453:30", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-client-codec.ts:456:30", "proven": true }
               ]
             }
           ]
@@ -14117,7 +14225,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:665:14", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:667:14", "proven": true }
               ]
             },
             {
@@ -14133,10 +14241,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-codec.ts:441:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:442:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:445:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:447:18", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-codec.ts:443:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:444:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:447:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:449:18", "allowed": true }
               ]
             },
             {
@@ -14152,8 +14260,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:463:51", "proven": true },
-                { "kind": "panic", "at": "std/net/http1-codec.ts:464:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:465:51", "proven": true },
+                { "kind": "panic", "at": "std/net/http1-codec.ts:466:7", "proven": true }
               ]
             },
             {
@@ -14162,12 +14270,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:558:23", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:563:14", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:565:33", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:565:39", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:565:47", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:565:53", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:560:23", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:565:14", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:567:33", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:567:39", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:567:47", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:567:53", "proven": true }
               ]
             },
             {
@@ -14183,11 +14291,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:587:23", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:590:35", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:590:41", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:590:49", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:590:55", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:589:23", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:592:35", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:592:41", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:592:49", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:592:55", "proven": true }
               ]
             },
             {
@@ -14252,7 +14360,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:482:51", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:484:51", "proven": true }
               ]
             },
             {
@@ -14261,11 +14369,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-codec.ts:678:14", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:680:24", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:682:14", "allowed": true },
-                { "kind": "array-length", "at": "std/net/http1-codec.ts:684:23", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:684:23", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-codec.ts:680:14", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:682:24", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:684:14", "allowed": true },
+                { "kind": "array-length", "at": "std/net/http1-codec.ts:686:23", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:686:23", "allowed": true }
               ]
             },
             {
@@ -14274,17 +14382,17 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:627:54", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:627:61", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:628:34", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:628:44", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:628:50", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:634:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:636:31", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:639:35", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:639:41", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:639:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:639:59", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:629:54", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:629:61", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:630:34", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:630:44", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:630:50", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:636:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:638:31", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:641:35", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:641:41", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:641:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:641:59", "proven": true }
               ]
             },
             {
@@ -14300,20 +14408,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2833:35", "proven": true },
-                { "kind": "panic", "at": "std/net/http1-codec.ts:2834:5", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2837:12", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2840:21", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2841:49", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2842:47", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2843:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2845:3", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2846:3", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2849:72", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2850:5", "allowed": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2850:14", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2852:3", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2853:3", "allowed": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2817:35", "proven": true },
+                { "kind": "panic", "at": "std/net/http1-codec.ts:2818:5", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2821:12", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2824:21", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2825:49", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2826:47", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2827:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2829:3", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2830:3", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2833:72", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2834:5", "allowed": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2834:14", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2836:3", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2837:3", "allowed": true }
               ]
             },
             {
@@ -14322,15 +14430,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/http1-codec.ts:2132:64", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2135:29", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2137:83", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2138:7", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2145:63", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2146:31", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2147:65", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2154:87", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2155:11", "proven": true }
+                { "kind": "index", "at": "std/net/http1-codec.ts:2116:64", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2119:29", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2121:83", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2122:7", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2129:63", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2130:31", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2131:65", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2138:87", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2139:11", "proven": true }
               ]
             },
             {
@@ -14346,8 +14454,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2644:31", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2645:33", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2628:31", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2629:33", "proven": true }
               ]
             },
             {
@@ -14363,8 +14471,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2629:31", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2630:33", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2613:31", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2614:33", "proven": true }
               ]
             },
             {
@@ -14387,7 +14495,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2861:43", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2845:43", "allowed": true }
               ]
             },
             {
@@ -14396,11 +14504,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2977:14", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2983:7", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2983:21", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2984:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2985:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2961:14", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2967:7", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2967:21", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2968:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2969:7", "proven": true }
               ]
             },
             {
@@ -14409,17 +14517,17 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2695:28", "allowed": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2697:90", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2698:26", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:2699:27", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2716:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2716:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2719:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2719:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2721:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2723:3", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:2724:23", "allowed": true }
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2679:28", "allowed": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2681:90", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2682:26", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:2683:27", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2700:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2700:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2703:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2703:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2705:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2707:3", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:2708:23", "allowed": true }
               ]
             },
             {
@@ -14428,12 +14536,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1207:51", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1211:50", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:1212:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1213:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1215:7", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:1217:21", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1195:51", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1199:50", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:1200:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1201:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1203:7", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:1205:21", "proven": true }
               ]
             },
             {
@@ -14442,12 +14550,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1179:70", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:1180:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:1182:7", "proven": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:1184:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:1184:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/http1-codec.ts:1186:10", "allowed": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1167:70", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:1168:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:1170:7", "proven": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:1172:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:1172:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/http1-codec.ts:1174:10", "allowed": true }
               ]
             },
             {
@@ -14463,8 +14571,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2752:35", "proven": true },
-                { "kind": "panic", "at": "std/net/http1-codec.ts:2753:5", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2736:35", "proven": true },
+                { "kind": "panic", "at": "std/net/http1-codec.ts:2737:5", "proven": true }
               ]
             },
             {
@@ -14473,7 +14581,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:2872:22", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:2856:22", "proven": true }
               ]
             },
             {
@@ -14482,13 +14590,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:3158:77", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:3159:24", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:3160:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:3192:56", "proven": true },
-                { "kind": "overflow", "at": "std/net/http1-codec.ts:3201:77", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:3202:35", "proven": true },
-                { "kind": "index", "at": "std/net/http1-codec.ts:3204:35", "proven": true }
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:3142:77", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:3143:24", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:3144:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:3176:56", "proven": true },
+                { "kind": "overflow", "at": "std/net/http1-codec.ts:3185:77", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:3186:35", "proven": true },
+                { "kind": "index", "at": "std/net/http1-codec.ts:3188:35", "proven": true }
               ]
             }
           ]

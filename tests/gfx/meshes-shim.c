@@ -48,7 +48,7 @@ static const char *declares(NishGfxDevice *dev) {
   uint32_t before = buffers(dev);
   if (nishPageGfxMeshNew(0, 3, 0) != 0) return "a mesh of no vertices was not refused";
   if (nishPageGfxMeshNew(12, 0, 0) != 0) return "a mesh of no indices was not refused";
-  if (nishPageGfxMeshNew(12, 3, 1) != 0) return "a flag was not refused";
+  if (nishPageGfxMeshNew(12, 3, 2) != 0) return "an unknown flag was not refused";
   if (nishPageGfxMeshNew(FLOATS_MAX + 1, 3, 0) != 0) return "vertices past 128 MiB were not refused";
   if (nishPageGfxMeshNew(12, INDICES_MAX + 1, 0) != 0) return "indices past 64 MiB were not refused";
   if (buffers(dev) != before) return "a refused mesh made a buffer";
@@ -135,6 +135,23 @@ static const char *draws(NishGfxDevice *dev) {
   return NULL;
 }
 
+static const char *moves(NishGfxDevice *dev) {
+  void *lend = nishgfx_meshes_bind(dev);
+  if (nishPageGfxMeshNew(12, 3, 1) != 1 || nishPageGfxMeshIndices(0, 0, order, 0, 3) != 1)
+    return "a changing mesh was refused";
+  if (nishgfx_meshes_drawable(0, 12) != 1) return "a changing mesh is not drawable before a write";
+  if (nishPageGfxMeshVertices(0, 8, corners, 0, 4) != 1 || nishPageGfxMeshVertices(0, 2, corners, 0, 3) != 1 ||
+      nishPageGfxMeshVertices(0, 0, corners, 0, 12) != 1 || nishPageGfxMeshVertices(0, 0, corners, 0, 12) != 1)
+    return "a changing mesh was not written where asked";
+  if (nishgfx_meshes_drawable(0, 12) != 1) return "a changing mesh is not drawable after a write";
+  /* 12 floats less 13 wraps, so the room left cannot refuse this one. */
+  if (nishPageGfxMeshVertices(0, 13, corners, 0, 1) != 0) return "a write from past a changing mesh was not refused";
+  if (nishPageGfxMeshVertices(0, 12, corners, 0, 1) != 0 || nishPageGfxMeshVertices(0, 8, corners, 0, 5) != 0)
+    return "a write past a changing mesh's end was not refused";
+  nishgfx_meshes_unbind(lend);
+  return NULL;
+}
+
 static const char *instances(NishGfxDevice *dev) {
   uint32_t before = buffers(dev);
   nishgfx_meshes_write_instances(corners, WINDOW, 4);
@@ -158,7 +175,7 @@ static const char *instances(NishGfxDevice *dev) {
 }
 
 int main(void) {
-  static const char *(*const parts[])(NishGfxDevice *) = {lends, declares, packs, writes, draws, instances};
+  static const char *(*const parts[])(NishGfxDevice *) = {lends, declares, packs, writes, draws, moves, instances};
   char msg[NISHGFX_ERROR_MESSAGE_MAX + 1];
   NishGfxInstance *inst = nishgfx_instance_create();
   NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);

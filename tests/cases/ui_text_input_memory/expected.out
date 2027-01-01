@@ -1,0 +1,9 @@
+PASS  a million keystrokes keep no memory
+PASS  and they were a million
+PASS  the text is what the last of them left
+PASS  and can be taken back
+PASS  a change that undo has no room for is not copied
+PASS  though it is made
+PASS  nor with a font and wrapped lines
+PASS  which are of a text that was taken
+ui_text_input_memory: 8 passed, 0 failed, 0 skipped

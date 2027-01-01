@@ -606,22 +606,10 @@ export declare function adapterNameOf(info: unknown): string | null;
 /** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
 export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
 
-/** The browser family `gfxUnsupportedAdvice` (`nish/page/gfx-advice`) words its advice for. */
-export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
-
 /** What `gfxSupport` answers. `advice` is "" on a refusal whose `page-gfx-advice.mjs` did not load, so a page keeps a sentence of its own to fall back on. */
 export type GfxSupport =
   | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
   | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
-
-/**
- * The browser family a page's no-WebGPU advice is worded for. It decides only
- * the wording: support is tested by asking the browser, never by family.
- *
- * @param userAgent - the page's `navigator.userAgent`
- * @returns the family
- */
-export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
 
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
@@ -814,8 +802,13 @@ export interface GfxInput {
   ): boolean;
   /** Pushes one record, or keeps it under `key` until the ring has room. */
   keep(key: string, words: readonly number[]): void;
-  /** A `keydown`. */
-  keyDown(e: KeyboardEvent): void;
+  /**
+   * A `keydown`. One with Control, Alt or Command held is left to the browser.
+   *
+   * @param e - the event
+   * @param isText - whether a text field asks for the key, which has uses for some of those
+   */
+  keyDown(e: KeyboardEvent, isText?: boolean): void;
   /** A `keyup`. */
   keyUp(e: KeyboardEvent): void;
   /** Sends again the releases and the resize a full ring dropped, in order. */

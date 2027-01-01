@@ -32,8 +32,11 @@
  *   - Anything that is not a top-level statement of the file. Nish-0 has no
  *     nested functions, so a nested one is a program this tool has no opinion
  *     about.
- *   - `async function`, and a declaration with no name. Neither compiles here;
- *     converting one would only move the error.
+ *   - A declaration with no name, which does not compile here; converting one
+ *     would only move the error.
+ *
+ * `async function f` becomes `const f = async (...): Promise<T> => {...};`: the
+ * modifier leaves the front of the statement and lands before the signature.
  *
  * `--concise` additionally collapses a body that is exactly one `return expr;`
  * into `=> expr`, for an arrow this run just wrote *and* for one that was
@@ -57,11 +60,10 @@ import ts from "typescript"
 const SKIP_REASONS = {
   ambient: "`declare function` stays legal (WP22 §9)",
   anonymous: "no name",
-  async: "`async` is forbidden by Phase 0",
   bodiless: "no body, and no `declare`: an overload signature, which the language does not have",
   default: "`export default` has no arrow spelling",
   generator: "`function*` has no arrow spelling (WP22 §9)",
-  header: "a comment sits between `function` and the parameter list",
+  header: "a comment sits between `async` or `function` and the parameter list",
   trivia: "a comment sits between the signature and the body",
 }
 
@@ -91,9 +93,6 @@ const unspellable = (decl) => {
   }
   if (mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) {
     return "default"
-  }
-  if (mods.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) {
-    return "async"
   }
   if (decl.asteriskToken !== undefined) {
     return "generator"
@@ -208,7 +207,10 @@ const replacement = (text, sf, decl, concise) => {
 
   const start = decl.getStart(sf)
   const keyword = childToken(sf, decl, ts.SyntaxKind.FunctionKeyword)
-  const prefix = text.slice(start, keyword.getStart(sf))
+  // `async` is the one modifier an arrow carries itself rather than leaving on
+  // the statement, so the prefix stops before it and the signature starts with it.
+  const asyncWord = decl.modifiers?.find((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
+  const prefix = text.slice(start, (asyncWord ?? keyword).getStart(sf))
   const sigStart = signatureStart(sf, decl)
   const sigEnd = signatureEnd(sf, decl)
   const signature = text.slice(sigStart, sigEnd)
@@ -219,6 +221,7 @@ const replacement = (text, sf, decl, concise) => {
   // declaration rather than drop it — the same rule the body gap below has,
   // for the same reason.
   if (
+    (asyncWord !== undefined && !blank.test(text.slice(asyncWord.getEnd(), keyword.getStart(sf)))) ||
     !blank.test(text.slice(keyword.getEnd(), decl.name.getStart(sf))) ||
     !blank.test(text.slice(decl.name.getEnd(), sigStart))
   ) {
@@ -237,7 +240,8 @@ const replacement = (text, sf, decl, concise) => {
     returned === undefined
       ? text.slice(decl.body.getStart(sf), decl.body.getEnd())
       : conciseBody(text.slice(returned.getStart(sf), returned.getEnd()))
-  return { start, end: decl.getEnd(), text: `${prefix}const ${decl.name.text} = ${signature} => ${body};` }
+  const arrow = `${asyncWord === undefined ? "" : "async "}${signature} => ${body}`
+  return { start, end: decl.getEnd(), text: `${prefix}const ${decl.name.text} = ${arrow};` }
 }
 
 /**

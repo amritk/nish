@@ -485,6 +485,13 @@ or queue the call, or cancels it. No memory for the copy of the *result* is foun
 out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
 
+An exported `async` function crosses by both forms too. Each runs the task, and every
+task it spawned, to the end before it answers: `<name>` on the calling thread and
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
+(`tests/link/napi_async_export`).
+
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
 `TextEncoder` into a string of the call's arena, so its `length` in the module

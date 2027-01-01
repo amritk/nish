@@ -126,11 +126,11 @@ the Nish module imports them the way any TypeScript module would:
 import type { f64, i32, u32 } from "nish";
 export type GpuBuffer = HostHandle<"gpu_buffer">;
 
-export function hostLog(level: u32, code: i32): void { console.warn(level, code); }
-export function nowMs(): f64 { return performance.now(); }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void {
+export const hostLog = (level: u32, code: i32): void => { console.warn(level, code); };
+export const nowMs = (): f64 => { return performance.now(); };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => {
   device.queue.writeBuffer(buffers[b], offset, data, at, n);
-}
+};
 ```
 
 ```ts
@@ -149,7 +149,7 @@ attributes #3 = { "wasm-import-module"="host" "wasm-import-name"="nowMs" }
   in the root `package.json`, or `--host web/host.ts` on the command line, makes
   that file a host module. An import from any other file is an ordinary Nish
   import, as today. The compiler reads only a host module's exported
-  signatures: each `export function`'s parameter and result types, and each
+  signatures: each exported function's parameter and result types, and each
   exported `type` alias of a `HostHandle`. It skips each function body
   unparsed, as a balanced run of tokens, so the body may use the DOM, closures,
   promises and anything else TypeScript has. If the lexer cannot read a token
@@ -230,11 +230,10 @@ export type GpuBuffer = HostHandle<"gpu_buffer">;
 export type GpuTexture = HostHandle<"gpu_texture">;
 
 const buffers = new HostTable<GPUBuffer>(); // nish/page, the page-side helper (§11)
-export function gpuCreateBuffer(bytes: u32, usage: u32): GpuBuffer {
-  return buffers.add(device.createBuffer({ size: bytes, usage }));
-}
-export function gpuDestroyBuffer(b: GpuBuffer): void { buffers.take(b).destroy(); }
-export function gpuBindTexture(slot: u32, t: GpuTexture): void { ... }
+export const gpuCreateBuffer = (bytes: u32, usage: u32): GpuBuffer =>
+  buffers.add(device.createBuffer({ size: bytes, usage }));
+export const gpuDestroyBuffer = (b: GpuBuffer): void => { buffers.take(b).destroy(); };
+export const gpuBindTexture = (slot: u32, t: GpuTexture): void => { ... };
 ```
 
 - **The type.** `HostHandle<K>` takes a string-literal type argument, and
@@ -378,8 +377,8 @@ by convention", and that convention is the host signature:
 
 ```ts
 // web/host.ts
-export function sendDatagram(w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void { ... }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void { ... }
+export const sendDatagram = (w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void => { ... };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => { ... };
 ```
 
 ```ts
@@ -878,7 +877,7 @@ container has no `brotli` command.
 
 **Built (stage 6).** The example is `sim.ts` (256 bodies, 64 shots and a ship
 in module storage, stepped at 60 Hz), `client.ts` (the input ring, the
-instance list, and the WGSL and GLSL generated with templates), `host.ts`,
+instance list, and the WGSL generated with templates), `host.ts`,
 `page.ts`, `index.html`, `replay.ts` (the native replay) and `build.mjs`, which
 writes the page and the replay into one directory. `tests/run.js`'s
 `wasm-arena` section runs the page under Node for 3,000 frames
@@ -887,7 +886,7 @@ writes the page and the replay into one directory. `tests/run.js`'s
 for ten minutes against the band `tests/interop/chrome-arena.py` states (256
 KiB of used heap after GC between minute one and minute ten, and 1 KiB
 sampled per frame), and writes its figures to the job summary: the browser's
-version and user agent, the renderer and adapter, the datagram and both
+version and user agent, the WebGPU adapter, the datagram and both
 `loadSync` results.
 
 Measured in CI's pinned Chromium 141.0.7390.37 (Playwright 1.56, headless,
@@ -920,12 +919,11 @@ deterministic build of the same file.
 141.0.7390.37 and, locally, Chromium 153 both gave the adapter
 `google / swiftshader` on `http://127.0.0.1`. On a `data:` URL, not a
 secure context, `navigator.gpu` is `undefined`, so the soak serves the page
-from localhost. The page keeps the WebGL 2 `bufferSubData` path the owner
-allowed (Q8) for a browser with no adapter. The soak fails when the page draws
-with any renderer but the one its `--expect` names, which is `webgpu` in the
-job, or on an adapter whose string lacks its `--adapter` substring,
-`swiftshader` in the job, so a silent fall back to WebGL 2 or another adapter
-turns the job red rather than soaking a path this section does not claim.
+from localhost. The page throws in a browser with no adapter: the WebGL 2
+`bufferSubData` path it once kept (Q8) was removed on 2027-01-01. The soak
+fails on an adapter whose string lacks its `--adapter` substring,
+`swiftshader` in the job, so another adapter turns the job red rather than
+soaking a path this section does not claim.
 CI's ten-minute figures are under "Built (stage 6)" above. Measured locally
 only, in Chromium 153, over 120 s on WebGPU: memory 4,194,304 bytes and the
 arena mark 89,616 throughout, used heap +1,984 bytes between the two GCs,
@@ -1002,7 +1000,7 @@ module, and `--gc-sections` drops whatever a program does not use.
 | **Q5** | A new `--profile wasm-host` (explicit exports, fixed memory, the panic import, `--inline`), or change `--profile wasm` in place. In place, explicit exports would shrink every module by 26–68%, but break hosts that call runtime exports by hand, as `web/bytes-worker.mjs` calls `nish_alloc_array`. Also: for growable memory, buffer identity as the generation counter, or a counter word in memory? | **A new profile, and buffer identity.** `--profile wasm` can adopt the export list later as its own change |
 | **Q6** | Host handles as values only (§4), or also handle classes over a `HostHandle` field, for a resource scoped to a block? | **Values only now.** Add the class form when a program has a block-scoped host resource |
 | **Q7** | `--deterministic` as §9 has it: the capability policy plus `std/math.ts` transcendentals on every target and canonical NaN bits. Separately, should `std/math.ts` be the lowering of `sin`, `cos`, `exp`, `log`, `pow` and `%` on freestanding wasm even without the flag? | **Yes to both.** The second fixes a link that fails today and costs nothing that works today |
-| **Q8** | CI for the claims: an `ubuntu-24.04-arm` runner for the aarch64 column of the float corpus, and WebGPU in headless Chromium (`--enable-unsafe-webgpu` on SwiftShader). If WebGPU proves unavailable on the runner, may W9 fall back to WebGL 2 `bufferSubData`? | **The arm runner, yes.** WebGPU is required. If SwiftShader cannot provide it, stage 6 stops and asks rather than switching APIs. Revised at stage 6: the page falls back to WebGL 2 `bufferSubData` where no adapter answers. SwiftShader provides WebGPU on a localhost page (§10): CI's pinned Chromium 141.0.7390.37 drew the ten-minute soak with WebGPU on `google / swiftshader`, so the fallback is for browsers, and the soak asserts the renderer and adapter it ran |
+| **Q8** | CI for the claims: an `ubuntu-24.04-arm` runner for the aarch64 column of the float corpus, and WebGPU in headless Chromium (`--enable-unsafe-webgpu` on SwiftShader). If WebGPU proves unavailable on the runner, may W9 fall back to WebGL 2 `bufferSubData`? | **The arm runner, yes.** WebGPU is required. If SwiftShader cannot provide it, stage 6 stops and asks rather than switching APIs. Revised at stage 6: the page falls back to WebGL 2 `bufferSubData` where no adapter answers. SwiftShader provides WebGPU on a localhost page (§10): CI's pinned Chromium 141.0.7390.37 drew the ten-minute soak with WebGPU on `google / swiftshader`, and the soak asserts the adapter it ran. Revised on 2027-01-01: the WebGL 2 path is removed, and a browser with no adapter gets an error |
 | **Q9** | A panic's site: a number plus an `x.sites.json` sidecar, or `path:line:col` strings inside the module? | **The number.** File names cost bytes in every download and help only a developer, who has the sidecar |
 | **Q10** | Inline bytes: the decimal array literal (smallest of the inline forms after compression, +25% over the separate file under brotli), opt-in through `--inline` | **Yes**, opt-in. The program decides per build whether a separate fetch is worth the bytes |
 | **Q11** | The ten-minute soak runs in the `interop` workflow beside the QUIC and TLS jobs, not in `npm test` | **Yes.** It needs a browser and ten minutes, and `npm test`'s shards should not wait on either |
