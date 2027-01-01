@@ -39,7 +39,7 @@ shader how a vertex is laid out.
 | `torusPartShape(radius, tube, around, along, angle)` | `angle` radians of a torus, with its two ends closed |
 | `capsuleShape(radius, height, around, down)` | a cylinder with half a ball on each end, `height + 2 * radius` high in all |
 | `latheShape(profile, around)` | an outline spun about the y axis |
-| `ballShape(radius, detail, lumps, seed)` | a ball of even triangles, as lumpy as you ask |
+| `ballShape(radius, detail, lumps, seed)` | a ball of triangles, as lumpy as you ask |
 | `extrudeShape(outline, depth)` | a flat outline given thickness along z |
 | `flatShape(outline)` | the outline alone, facing `+Z` |
 | `ringShape(inner, outer, around)` | a flat ring, facing `+Y` |
@@ -131,7 +131,7 @@ go on over the rim and back down, a little nearer the axis.
 
 ## A lumpy ball
 
-`ballShape` has 20 × 4<sup>detail</sup> triangles, all of nearly the same size, with
+`ballShape` has 20 × 4<sup>detail</sup> triangles, with
 `detail` from 0 to 5. `lumps`, from 0 to 1, moves each corner in or out by up to
 that share of the radius. The same `seed` always gives the same ball, so a few
 seeds make a few different rocks.
@@ -309,14 +309,18 @@ it again. All the meshes of a program share one amount of room on the GPU, which
 
 `mergeShape` also answers `false` for an empty shape, and for a `place` that
 has fewer than 16 numbers, has one that is not finite, or is a projection such
-as `mat4Perspective` writes. A `place` that squashes the shape flat, or nearly
-flat, is refused too.
+as `mat4Perspective` writes. A `place` that squashes the shape flat is refused too.
+One that only makes it thin is accepted, but one that stretches it thousands of
+times longer one way than another may be refused as flat.
 
 ## A shape that cannot be made
 
-A call never stops your program. A size that is not a finite number above 0, a
-list of odd length and a shape of too many vertices each give a shape with empty
-arrays, which `gfxMesh` refuses with -1 and `mergeShape` with `false`.
+A call never stops your program. A size that is not a finite number above 0 and a
+list of odd length each give a shape with empty arrays, which `gfxMesh` refuses
+with -1 and `mergeShape` with `false`.
+
+Both also refuse a shape of more than 65,536 vertices. Such a shape may still have
+its arrays: `capsuleShape(0.5, 1.0, 256, 128)` has 66,304 vertices.
 
 A count outside its range does the same. This differs from `nish/gfx/shapes`, which
 moves a count to the nearer end of its range. `around` and `along` go from 3 to 256, and

@@ -5,12 +5,14 @@ PASS open cylinder: every vertex is used
 PASS open cylinder: both ends are open
 PASS open cylinder: its middle is at 0
 PASS open cylinder: is cylinderShape less its ends
-PASS open cylinder: the picture is upright
+PASS open cylinder: each radius is at its own end, the picture upright, every normal out
+PASS open cylinder: so they are when the top is the wider
 PASS open cone: has 17 vertices and 24 indices
 PASS open cone: every triangle faces as its normals do
 PASS open cone: every normal has length 1, every picture coordinate is in range
 PASS open cone: every vertex is used
 PASS open cone: only the foot is open
+PASS open cone: its point is at the top
 PASS part of a torus: has 54 vertices and 210 indices
 PASS part of a torus: every triangle faces as its normals do
 PASS part of a torus: every normal has length 1, every picture coordinate is in range
@@ -93,6 +95,7 @@ PASS flat outline: the first point stays first
 PASS flat outline: points along a straight side are kept
 PASS flat outline: teeth of a comb
 PASS flat outline: a star of 256 points
+PASS flat outline: a corner on the cut of an ear
 PASS flat outline: a corner on one side of an ear
 PASS flat outline: a corner on the other side of an ear
 PASS extruded outline: has 36 vertices and 60 indices
@@ -158,5 +161,5 @@ PASS refused: an outline of two equal halves that cross
 PASS refused: an outline of 257 points
 PASS refused: an outline with a corner on another of its sides
 PASS crossing outlines: one with no ear left is refused
-PASS crossing outlines: any other has only vertices of its own
+PASS crossing outlines: another has all its triangles, and only vertices of its own
 all checks passed

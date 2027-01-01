@@ -117,7 +117,7 @@ const sameShape = (a: GfxShape, b: GfxShape): boolean => {
       return false
     }
   }
-  return true
+  return trianglesOf(a) > 0
 }
 
 /** Whether every triangle faces the way the normals of all its corners do. */
@@ -142,7 +142,7 @@ const isLit = (shape: GfxShape, right: f64): boolean => {
       return false
     }
   }
-  return true
+  return verticesOf(shape) > 0
 }
 
 /** Whether every index names a vertex and every vertex is named. */
@@ -161,7 +161,7 @@ const allUsed = (shape: GfxShape): boolean => {
       return false
     }
   }
-  return true
+  return count > 0
 }
 
 /** How many edges of a triangle go from one place to another: looks at all of them. */
@@ -195,7 +195,7 @@ const edgesMeet = (shape: GfxShape, open: i32): boolean => {
       }
     }
   }
-  return alone === open
+  return alone === open && trianglesOf(shape) > 0
 }
 
 /** What a closed shape holds: above 0 when its triangles face outwards. */
@@ -243,6 +243,32 @@ const reaches = (shape: GfxShape, low: f64, high: f64): boolean => {
   return near(bottom, low) && near(top, high)
 }
 
+/**
+ * Whether a side goes from radius `bottom` at the foot to `top` at the top, 3 high in
+ * all, and has the picture upright and normals that lean out as far as its slope does.
+ */
+const stands = (side: GfxShape, bottom: f64, top: f64): boolean => {
+  const slope = Math.hypot(bottom - top, 3.0)
+  for (let vertex = 0; vertex < verticesOf(side); vertex++) {
+    const place = placeOf(side, vertex)
+    const normal = normalOf(side, vertex)
+    const low = place.y < 0.0
+    const far: f64 = low ? bottom : top
+    const out = Math.hypot(place.x, place.z)
+    if (!near(Math.abs(place.y), 1.5) || !near(out, far) || !near(float(side, vertex, 7), low ? 1.0 : 0.0)) {
+      return false
+    }
+    if (!near(normal.y, (bottom - top) / slope)) {
+      return false
+    }
+    // On the axis there is no way out to compare with.
+    if (out > 0.000001 && !near((normal.x * place.x + normal.z * place.z) / out, 3.0 / slope)) {
+      return false
+    }
+  }
+  return verticesOf(side) > 0
+}
+
 const checkOpenCylinder = (): void => {
   const side = openCylinderShape(1.0, 2.0, 3.0, 8)
   checkShape("open cylinder", side, 18, 48)
@@ -251,10 +277,12 @@ const checkOpenCylinder = (): void => {
   // The ends of `cylinderShape` are the two fans this one leaves out.
   const whole = cylinderShape(1.0, 2.0, 3.0, 8)
   verdict("open cylinder: is cylinderShape less its ends", trianglesOf(whole) === trianglesOf(side) + 16)
-  verdict("open cylinder: the picture is upright", near(float(side, 0, 7), 1.0) && near(float(side, 9, 7), 0.0))
+  verdict("open cylinder: each radius is at its own end, the picture upright, every normal out", stands(side, 2.0, 1.0))
+  verdict("open cylinder: so they are when the top is the wider", stands(openCylinderShape(2.0, 1.0, 3.0, 8), 1.0, 2.0))
   const cone = openCylinderShape(0.0, 2.0, 3.0, 8)
   checkShape("open cone", cone, 17, 24)
   verdict("open cone: only the foot is open", edgesMeet(cone, 8))
+  verdict("open cone: its point is at the top", stands(cone, 2.0, 0.0))
 }
 
 const checkTorusPart = (): void => {
@@ -308,7 +336,7 @@ const checkCapsule = (): void => {
     nearlyFills(volumeOf(capsuleShape(0.5, 1.0, 64, 32)), Math.PI * 0.25 + Math.PI / 6.0)
   )
   // Each vertex against the centre of its own half ball, half the cylinder from the middle.
-  let round = true
+  let round = verticesOf(fine) > 0
   for (let vertex = 0; vertex < verticesOf(fine); vertex++) {
     const place = placeOf(fine, vertex)
     const end: f64 = place.y > 0.0 ? 0.5 : -0.5
@@ -320,7 +348,7 @@ const checkCapsule = (): void => {
   // Row by row down one side, the picture goes as far as the outline does.
   const wide = capsuleShape(2.0, 1.0, 64, 4)
   const arc = Math.PI * 2.0 + 1.0
-  let even = true
+  let even = verticesOf(wide) > 0
   for (let vertex = 0; vertex < verticesOf(wide); vertex++) {
     const normal = normalOf(wide, vertex)
     const bend = 2.0 * Math.atan2(Math.hypot(normal.x, normal.z), normal.y)
@@ -355,7 +383,8 @@ const checkLathe = (): void => {
   verdict("lathe: every normal has length 1 there too", isLit(latheShape(stuck, 4), 1.0))
   // Out and straight back: the two normals at the turn cancel, and one of them is kept.
   const fold: f64[] = [1.0, 0.0, 1.0, 1.0, 1.0, 0.0]
-  verdict("lathe: a normal is left where two cancel", isLit(latheShape(fold, 4), 1.0))
+  const folded = latheShape(fold, 4)
+  verdict("lathe: a normal is left where two cancel", countsAre(folded, 15, 48) && isLit(folded, 1.0))
 }
 
 const radiiWithin = (shape: GfxShape, low: f64, high: f64): boolean => {
@@ -370,7 +399,7 @@ const radiiWithin = (shape: GfxShape, low: f64, high: f64): boolean => {
       return false
     }
   }
-  return true
+  return verticesOf(shape) > 0
 }
 
 /** Whether no triangle of a shape runs across the place where the picture meets itself. */
@@ -383,7 +412,7 @@ const noSeam = (shape: GfxShape): boolean => {
       }
     }
   }
-  return true
+  return trianglesOf(shape) > 0
 }
 
 /**
@@ -410,7 +439,7 @@ const wraps = (shape: GfxShape): boolean => {
       }
     }
   }
-  return true
+  return trianglesOf(shape) > 0
 }
 
 const checkBall = (): void => {
@@ -428,12 +457,19 @@ const checkBall = (): void => {
   checkBallShape("lumpy ball", rock, 300, 960)
   verdict("lumpy ball: is closed", edgesMeet(rock, 0))
   verdict("lumpy ball: no corner moves by more than its share", radiiWithin(rock, 1.5, 2.5))
-  verdict("lumpy ball: corners do move", !radiiWithin(rock, 1.7, 2.3))
-  verdict("lumpy ball: some move in", !radiiWithin(rock, 1.9, 2.5))
-  verdict("lumpy ball: some move out", !radiiWithin(rock, 1.5, 2.1))
+  const whole = countsAre(rock, 300, 960)
+  verdict("lumpy ball: corners do move", whole && !radiiWithin(rock, 1.7, 2.3))
+  verdict("lumpy ball: some move in", whole && !radiiWithin(rock, 1.9, 2.5))
+  verdict("lumpy ball: some move out", whole && !radiiWithin(rock, 1.5, 2.1))
   verdict("lumpy ball: the same seed gives the same lumps", sameShape(rock, ballShape(2.0, 2, 0.25, 7)))
-  verdict("lumpy ball: another seed gives others", !sameShape(rock, ballShape(2.0, 2, 0.25, 8)))
-  verdict("lumpy ball: any seed will do", !sameShape(ballShape(2.0, 2, 1.0, I32_MIN), ballShape(2.0, 2, 1.0, I32_MAX)))
+  const other = ballShape(2.0, 2, 0.25, 8)
+  verdict("lumpy ball: another seed gives others", countsAre(other, 300, 960) && !sameShape(rock, other))
+  const least = ballShape(2.0, 2, 1.0, I32_MIN)
+  const most = ballShape(2.0, 2, 1.0, I32_MAX)
+  verdict(
+    "lumpy ball: any seed will do",
+    countsAre(least, 300, 960) && countsAre(most, 300, 960) && !sameShape(least, most)
+  )
 }
 
 /** The points of an outline the other way round. */
@@ -480,6 +516,15 @@ const star = (points: i32): f64[] => {
 }
 
 /** Whether a flat outline is cut into triangles that all face +z and add up to `area`, both ways round. */
+const facesFront = (shape: GfxShape): boolean => {
+  for (let vertex = 0; vertex < verticesOf(shape); vertex++) {
+    if (!isNear(normalOf(shape, vertex), new V3(0.0, 0.0, 1.0))) {
+      return false
+    }
+  }
+  return verticesOf(shape) > 0
+}
+
 const covers = (outline: f64[], points: i32, area: f64): boolean => {
   const one = flatShape(outline)
   const other = flatShape(reversed(outline))
@@ -490,6 +535,8 @@ const covers = (outline: f64[], points: i32, area: f64): boolean => {
     countsAre(other, points, points * 3 - 6) &&
     facesOut(one) &&
     facesOut(other) &&
+    facesFront(one) &&
+    facesFront(other) &&
     Math.abs(areaOf(one) - area) <= 0.00001 * area &&
     Math.abs(areaOf(other) - area) <= 0.00001 * area
   )
@@ -518,8 +565,12 @@ const checkOutlines = (): void => {
   verdict("flat outline: teeth of a comb", covers(comb(20), 80, 20.0 + 19.0 * 2.0))
   verdict("flat outline: a star of 256 points", covers(star(256), 256, Math.sin(Math.PI / 128.0) * 76.8))
 
-  // A triangle with a far corner on one of its sides is no ear: cutting it here
-  // would leave points that no ears cover.
+  // A triangle with a far corner on one of its sides is no ear. In an outline that
+  // keeps its edges apart that side can only be the new one, across the cut.
+  const apart: f64[] = [0.0, 3.0, 0.0, 2.0, 3.0, 0.0, 4.0, 0.0, 2.0, 1.0, 1.0, 3.0]
+  verdict("flat outline: a corner on the cut of an ear", covers(apart, 6, 3.0))
+  // These two touch themselves, which the contract leaves open. They are here for the
+  // other two sides: cutting such an ear would leave points that no ears cover.
   const first: f64[] = [4.0, 0.0, 2.0, 2.0, 2.0, 0.0, 3.0, 1.0, 1.0, 4.0, 1.0, 0.0]
   const second: f64[] = [3.0, 1.0, 3.0, 4.0, 1.0, 0.0, 4.0, 0.0, 3.0, 2.0, 2.0, 0.0]
   verdict("flat outline: a corner on one side of an ear", near(areaOf(flatShape(first)), 6.5))
@@ -749,12 +800,12 @@ const checkRefusals = (): void => {
 }
 
 /**
- * An outline that crosses itself may come out empty or with parts doubled, but every
- * index of it is a vertex. This one runs out of ears part of the way.
+ * An outline that crosses itself may come out empty or with parts missing or doubled,
+ * but every index of it is a vertex. The stars run out of ears part of the way, and the
+ * outlines of five and six points do not.
  */
 const checkCrossing = (): void => {
   let empty = 0
-  let sound = true
   for (let skip: i32 = 2; skip < 12; skip++) {
     const crossed: f64[] = []
     for (let point: i32 = 0; point < 25; point++) {
@@ -763,15 +814,19 @@ const checkCrossing = (): void => {
       crossed.push(Math.cos(turn) * far)
       crossed.push(Math.sin(turn) * far)
     }
-    const shape = flatShape(crossed)
-    if (isEmpty(shape)) {
+    if (isEmpty(flatShape(crossed))) {
       empty++
-    } else {
-      sound = sound && countsAre(shape, 25, 69) && allUsed(shape)
     }
   }
-  verdict("crossing outlines: one with no ear left is refused", empty > 0)
-  verdict("crossing outlines: any other has only vertices of its own", sound)
+  verdict("crossing outlines: one with no ear left is refused", empty === 10)
+  const five: f64[] = [1.0, 4.0, 3.0, 1.0, 4.0, 3.0, 0.0, 0.0, 3.0, 2.0]
+  const six: f64[] = [1.0, 4.0, 2.0, 3.0, 3.0, 2.0, 3.0, 4.0, 1.0, 0.0, 4.0, 2.0]
+  const first = flatShape(five)
+  const second = flatShape(six)
+  verdict(
+    "crossing outlines: another has all its triangles, and only vertices of its own",
+    countsAre(first, 5, 9) && allUsed(first) && countsAre(second, 6, 12) && allUsed(second)
+  )
 }
 
 export const main = (): void => {

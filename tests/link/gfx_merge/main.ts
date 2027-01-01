@@ -95,7 +95,7 @@ const sameFloats = (a: Float32Array, b: Float32Array): boolean => {
       return false
     }
   }
-  return true
+  return a.length > 0
 }
 
 /** Six times the volume a closed mesh holds, which is above 0 only when its triangles face out. */
@@ -171,7 +171,7 @@ const standsOut = (mesh: GfxMerge): boolean => {
       return false
     }
   }
-  return true
+  return indices.length > 0
 }
 
 const checkSolid = (name: string, scale: f64): void => {
@@ -179,7 +179,7 @@ const checkSolid = (name: string, scale: f64): void => {
   verdict(`${name}: is added`, mergeShape(mesh, boxShape(1.0, 2.0, 3.0), PLACE, 0, 0, 1.0, 1.0))
   verdict(`${name}: its outside is outside`, Math.abs(volumeOf(mesh) / (36.0 * scale) - 1.0) < 0.00001)
   const floats = mesh.vertices()
-  let long = true
+  let long = mesh.vertexCount() > 0
   for (let vertex = 0; vertex < mesh.vertexCount(); vertex++) {
     const x = part(floats, vertex, 3)
     const y = part(floats, vertex, 4)
@@ -228,6 +228,15 @@ const checkColours = (): void => {
   mesh.clear()
   mergeShape(mesh, shape, PLACE, -13408615, 0x0a0000, 1.0, 1.0)
   verdict("colour: bits above the 24 are ignored", colourIs(mesh, 0, 0.0331048, 0.1328683, 0.3185468))
+  mesh.clear()
+  // The same triangle with its foot at 1 and its top at 3.
+  const raised = triangle()
+  for (let index = 1; index < 24 && index < raised.vertices.length; index += 8) {
+    raised.vertices[index] += 1.0
+  }
+  mergeShape(mesh, raised, PLACE, 0x000000, 0xffffff, 1.0, 1.0)
+  verdict("colour: low at a foot that is not at 0", colourIs(mesh, 0, 0.0, 0.0, 0.0))
+  verdict("colour: half way up from there, and high at the top", colourIs(mesh, 1, 0.5, 0.5, 0.5) && colourIs(mesh, 2, 1.0, 1.0, 1.0))
   mesh.clear()
   mat4Scale(PLACE, 1.0, -3.0, 1.0)
   mergeShape(mesh, shape, PLACE, 0x000000, 0xffffff, 1.0, 1.0)
@@ -416,7 +425,7 @@ const checkRefusals = (): void => {
   let thin = true
   for (let step = 1; step < 100; step++) {
     flattened = flattened && refuses(shape, squashed(toF64(step), 0.0), 1.0, 1.0)
-    thin = thin && mergeShape(new GfxMerge(), shape, squashed(toF64(step), 0.0001), 0, 0, 1.0, 1.0)
+    thin = thin && mergeShape(new GfxMerge(), shape, squashed(toF64(step), 0.00001), 0, 0, 1.0, 1.0)
   }
   verdict("refused: a place flat at any turn", flattened)
   verdict("a place that is only thin will do, at any turn", thin)

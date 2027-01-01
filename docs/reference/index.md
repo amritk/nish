@@ -213,7 +213,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/ray`](gfx/ray.md) | What a click points at: a ray from the screen into the world, and the distance at which it meets a sphere, a box, a plane or a triangle. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/shapes`](gfx/shapes.md) | The shapes a scene starts from: a box, a plane, a sphere, a cylinder, a cone and a torus, ready for `gfxMesh`. |
-| [`nish/gfx/solids`](gfx/solids.md) | The shapes a game needs beyond those of `nish/gfx/shapes`: an open cylinder, part of a torus, a capsule, an outline spun round, a ball of even triangles that may be lumpy, an outline with thickness, an outline alone and a flat ring. |
+| [`nish/gfx/solids`](gfx/solids.md) | The shapes a game needs beyond those of `nish/gfx/shapes`: an open cylinder, part of a torus, a capsule, an outline spun round, a ball of triangles that may be lumpy, an outline with thickness, an outline alone and a flat ring. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |

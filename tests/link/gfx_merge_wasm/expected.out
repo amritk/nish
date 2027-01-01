@@ -49,6 +49,8 @@ PASS colour: high at the top
 PASS colour: red, green and blue, as linear light
 PASS colour: a dark one
 PASS colour: bits above the 24 are ignored
+PASS colour: low at a foot that is not at 0
+PASS colour: half way up from there, and high at the top
 PASS colour: by the height before it is placed
 PASS colour: a level shape is low all over
 PASS picture: 6 times across and 3 down

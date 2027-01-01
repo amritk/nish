@@ -126,7 +126,7 @@ what to copy, from `nish/gfx/shapes`, `nish/gfx/solids` or a program's own in th
 
 <scalar-field name="place" type="Float32Array" required>
 
-a 4 by 4 matrix as `nish/gfx/mat4` writes them: any mix of moves, turns, scales and shears
+a 4 by 4 matrix as `nish/gfx/mat4` writes them: any mix of moves, turns, scales and shears. One that only makes the shape thin is accepted, but one that stretches it thousands of times longer one way than another may be refused as flat
 
 </scalar-field>
 
@@ -156,7 +156,7 @@ how many times the picture shows from top to bottom
 
 <scalar-field name="returns" type="boolean">
 
-whether the copy was added. `false` changes nothing in the mesh. It is for an empty shape or one that `gfxMesh` would refuse, a place with fewer than 16 numbers, one that is not finite, that flattens the shape or comes close to it, as a stretch of some thousands one way between two turns can, or that has a last row other than 0, 0, 0, 1, a vertex that would hold a number that is not finite, or a mesh that would pass 65536 vertices: give `gfxMesh` what it has, `clear` it and add the shape again
+whether the copy was added. `false` changes nothing in the mesh. It is for a shape that is empty, whose arrays are not whole vertices and triangles, or with an index that names no vertex; a place with fewer than 16 numbers, one that is not finite, that flattens the shape, or that has a last row other than 0, 0, 0, 1; a vertex that would hold a number that is not finite; or a mesh that would pass 65536 vertices or 33554432 indices: give `gfxMesh` what it has, `clear` it and add the shape again
 
 </scalar-field>
 

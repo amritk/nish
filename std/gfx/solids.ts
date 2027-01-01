@@ -1,7 +1,7 @@
 /**
  * `nish/gfx/solids` — the shapes a game needs beyond those of `nish/gfx/shapes`:
  * an open cylinder, part of a torus, a capsule, an outline spun round, a ball of
- * even triangles that may be lumpy, an outline with thickness, an outline alone
+ * triangles that may be lumpy, an outline with thickness, an outline alone
  * and a flat ring.
  *
  *     const post: f64[] = [0.0, 0.0, 0.3, 0.0, 0.3, 0.0, 0.1, 1.0, 0.0, 1.2]
@@ -302,7 +302,7 @@ export const latheShape = (profile: f64[], around: i32): GfxShape => {
 }
 
 /**
- * A ball of `20 * 4^detail` even triangles, for a rock, a cloud or the crown of a
+ * A ball of `20 * 4^detail` triangles, for a rock, a cloud or the crown of a
  * tree. With n as `2^detail`, it has `10 * (n + 1) * (n + 2)` vertices and
  * `60 * n * n` indices: 300 and 960 at `detail` 2, and 11220 and 61440 at 5.
  *
