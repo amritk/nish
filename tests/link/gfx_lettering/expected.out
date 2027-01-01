@@ -1,0 +1,32 @@
+PASS width: as TextLines
+PASS width: kerning brings A and V together
+PASS width: a line feed is a space
+PASS width: nothing in an empty text
+PASS width: no size of 0
+PASS width: no size over the most
+PASS drop
+PASS drop: no size of 0
+PASS sizeToFit: room to spare
+PASS sizeToFit: just room
+PASS sizeToFit: never wider than the room
+PASS sizeToFit: fills the room
+PASS sizeToFit: no room
+PASS sizeToFit: no size
+PASS sizeToFit: the most
+PASS left: starts at x
+PASS middle: half the width before x
+PASS right: the width before x
+PASS the letters stand on y
+PASS and are as high as the font says
+PASS a hole stays open
+PASS the path before stays
+PASS as an eraser
+PASS as a clip
+PASS spaces add nothing
+PASS no size of 0
+PASS no size below 0
+PASS no size over the most
+PASS no size that is no number
+PASS no side below
+PASS no side above
+PASS a refusal adds nothing
