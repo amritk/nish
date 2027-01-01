@@ -151,6 +151,25 @@ with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.
 
+#### SIMD in a WASI build
+
+Add `--cpu simd128` to let the module use wasm's 128-bit vector instructions:
+
+```console
+$ nish app.ts --link app.wasm --profile wasi --cpu simd128
+```
+
+Your functions and the runtime are both compiled with it, so
+[`nish:simd`](../language/simd.md) gets real vectors and the runtime's byte
+scans take their vector paths.
+
+- **A host without wasm SIMD refuses the whole module**, even if the vector code
+  would never run. Use the flag only where you know the host.
+- **Not every program gets faster.** Under Node, most byte scans we timed gained
+  1.5x or more, and the best 8.5x. A matrix-vector product with checked indexes
+  (`mat-vec-checked`) ran about 8% slower, and a regular expression over a
+  Unicode property (`regex-property`) 0.6% slower. Time your program both ways.
+
 ### In a browser
 
 A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
@@ -307,7 +326,8 @@ $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
 
 For [C in your page](c-in-a-page.md#speed) or
 [`nish:simd`](../language/simd.md), give `nish` the `--cpu simd128` as well.
-`--opt speed` is `build.sh`'s alone, and `nish --link` takes neither.
+`--opt speed` is `build.sh`'s alone. `nish --link` takes `--cpu simd128` only with
+`--profile wasi`.
 
 ### Profiling a wasm module
 

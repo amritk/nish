@@ -306,9 +306,10 @@ export const main = (): i32 => {
 
 That prints `33`. The warnings match only a loop over the whole array, from
 `let i = 0` to `i < xs.length`, whose body is the sum or the `if` alone; a
-`for...of` sum gets no warning. A `wasm32` build gets neither: this compiler
-builds `wasm32` without its SIMD instructions, so a `nish:simd` vector there
-runs one lane at a time and the rewrite would gain nothing.
+`for...of` sum gets no warning. A `wasm32` build gets neither. By default it
+has no SIMD instructions, so a `nish:simd` vector runs one lane at a time and the
+rewrite would gain nothing. [`--cpu simd128`](../using-nish/cli.md) gives
+it real vectors, for a page or for WASI, and the warnings stay off there too.
 
 ## Writing loops that vectorise
 

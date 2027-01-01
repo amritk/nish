@@ -3098,6 +3098,19 @@ fail, one on a tiering effect and one on 50 bytes, beside gains of 1.6x to 8.5x
 on most of the byte kernels. Whether those gains are worth a different bar is the owner's
 question, not this stage's.
 
+**S19: a WASI build takes `--cpu simd128`. Built (#3712).** On
+2026-12-22 the owner had the level judged as an opt-in flag and not as a
+default: the size ceilings of default builds do not apply to it, and a slower
+row is documented, not disqualifying. This stage measures nothing new. `nish`
+takes it with `--profile wasi`, where `--link` passes it to `scripts/build.sh`, and with
+`--target wasm32-wasi` when there is no `--link`. Native builds, `nish run` and
+`--link` without `--profile wasi` refuse it with exit 2: that last command links
+a native executable whatever the wasm target, which is a follow-up of its own.
+The slower rows above, and the host without simd128 that refuses the whole
+module, are in the user guide
+([Interop](guide/using-nish/interop.md#simd-in-a-wasi-build)). NL9029 and NL9030
+stay silent on wasm with the level as without it.
+
 S0 comes first, because every later bar is a ratio against it. S1 comes before
 S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was
 measured. S2 is independent and can be taken at any point after S0. S3 waits
