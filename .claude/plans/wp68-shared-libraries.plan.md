@@ -70,7 +70,7 @@ stages:
     title: WP68 S5 — the JSON escape molecule
     goal: One escape molecule built from skipJsonPlain and copyBytes serves the JSON writer, with the density switch and runs for string input benched first and no gain claimed unless measured.
     verification: node tests/run.js json && node tests/run.js performance && npm run lint
-    status: pending
+    status: completed
     issue: 1965
     todos:
       - id: s5-bench
@@ -100,13 +100,13 @@ stages:
     issue: 1969
     todos:
       - id: s7-atom
-        content: Add the digit atom and move every copy `node bench/wp68-survey.mjs digit` lists onto it (18 sites on 118895ce), jsonTokIsDigit and src/syntax/lexer.ts isDigit included, respecting the seed freeze for src — see WP68 S7 — the digit predicate
+        content: Add the digit atom and move every copy `node bench/wp68-survey.mjs digit` lists onto it (18 sites on 30b9ea6b, less `std/json-typed.ts`, which S6 moves), jsonTokIsDigit and src/syntax/lexer.ts isDigit included, respecting the seed freeze for src — see WP68 S7 — the digit predicate
         status: pending
   - id: s8-grow
     title: WP68 S8 — the byte-buffer grow
     goal: One byte-buffer grow replaces the copies with each copy's growth policy kept or named, and benches that actually grow a buffer exist for the modules that had none.
     verification: node tests/run.js std && node tests/run.js performance && npm run lint
-    status: pending
+    status: completed
     issue: 1972
     todos:
       - id: s8-bench-inputs
@@ -140,12 +140,18 @@ Refined on 2026-12-31 against `main` at `118895ce` for the second `/feature` run
 
 | wave | stages | starts after |
 | --- | --- | --- |
-| done | S1 acceptance, S2, S3, S4 | — |
-| 1 | S5, S8, S9 | nothing: their files are disjoint |
-| 2 | S7 | S5 (`json-tokenizer.ts`) and S8 (`http1-client-codec.ts`) |
-| 3 | S6 | S7 (`url.ts`, `lexer.ts`, `json-tokenizer.ts`), and through it S5 and S8 (`websocket.ts`) |
+| done | S1 acceptance, S2, S3, S4, S5, S8 | — |
+| held | S9 | the owner's answer on #1974 |
+| 2 | S7 | nothing: S5 and S8 are merged |
+| 3 | S6 | #4631 (`json-typed.ts`, `typed.ts`), S7 (`url.ts`, `lexer.ts`, `json-tokenizer.ts`), and through it S5 and S8 (`websocket.ts`) |
 
-**What this refining changed**, from `node bench/wp68-survey.mjs` on `118895ce`:
+**Third run, refined on 2027-01-01 against `main` at `30b9ea6b`.** S5 (#4589) and S8 (#4587) are merged too. S9 (#4590) waits for the owner's answer on #1974. What is left is S7, then S6. The digit cluster still has 18 sites. One file moved between stages, and no goal changed:
+
+- `std/json-typed.ts` left S7 for S6, because #4631 (the flat writer) is rewriting that file in an open draft. S6 waits for #4631 anyway: both edit `src/features/json/typed.ts`. So S6's pull request moves the last digit copy, `jsonIsDigit`, and closes #1969 with #1967. S7's pull request says `Refs #1969`.
+- WP95 S5 (destructuring) has a pushed branch that edits `std/temporal-tzif.ts`, `std/yaml.ts`, `std/yaml-json.ts` and `std/net/url.ts`, on other lines than the digit helpers and their callers. S7 is not held for it: whichever merges second merges `main` in and regenerates.
+- #4305's `s5-differential` may touch `std/json-schema.ts`, but it has not started.
+
+**What the second run's refining changed**, from `node bench/wp68-survey.mjs` on `118895ce`:
 
 - S7 owns five more files, because the digit cluster grew from 12 sites to 18: `std/glob.ts`, `std/host/save-place.ts`, `std/json-recover.ts`, `std/json-schema.ts` and `std/ui/editor/tokens.ts`. `isDigitOrGap` in the last one wraps the predicate and is not a copy.
 - S9 no longer owns `std/yaml.ts`, which holds no FNV-1a any more, so S7 no longer waits for S9.
@@ -256,19 +262,21 @@ The owner took option 1 on 2026-11-22 and confirmed it on 2026-12-21 (#1965): co
 
 ## WP68 S6 — the UTF-8 molecule
 
-**Owns:** `std/molecules/utf8.ts`, `std/atoms/utf8.ts`, `std/bytes.ts`, `std/json.ts`, `std/json-tokenizer.ts`, `std/regex.ts`, `std/term.ts`, `std/crypto/jwt.ts`, `std/crypto/x509.ts`, `std/net/url.ts`, `std/net/websocket.ts`, `src/features/json/typed.ts`, `src/syntax/lexer.ts`, `bench/wp68-utf8.ts`, `bench/json-tokenizer/**`, `bench/jwt-verify/**`, `tests/link/wp68_utf8*/**`
+**Owns:** `std/molecules/utf8.ts`, `std/atoms/utf8.ts`, `std/bytes.ts`, `std/json.ts`, `std/json-tokenizer.ts`, `std/regex.ts`, `std/term.ts`, `std/crypto/jwt.ts`, `std/crypto/x509.ts`, `std/net/url.ts`, `std/net/websocket.ts`, `std/json-typed.ts`, `src/features/json/typed.ts`, `src/syntax/lexer.ts`, `bench/wp68-utf8.ts`, `bench/json-tokenizer/**`, `bench/jwt-verify/**`, `tests/link/wp68_utf8*/**`
 
-**Starts after:** S7 (and through it S5 and S8)
+**Starts after:** S7 (and through it S5 and S8), and #4631
+
+This stage also moves `jsonIsDigit` in `std/json-typed.ts` onto S7's digit atom.
 
 `wordSkip` (a candidate that lives only in `bench/wp68-utf8.ts`) is slower on both inputs; the table walk is not measured. The tokenizer's per-sequence step is now `jsonTokUtf8End`. Depends on S2 and S5. `std/bytes.ts` is an atom file and imports no `std/` module, so `bytesUtf8End` cannot call the molecule: it stays with that reason, or it becomes the shared step and the molecule imports it from `nish/bytes`.
 
 ## WP68 S7 — the digit predicate
 
-**Owns:** `std/atoms/ascii.ts`, `std/crypto/pki-roots.ts`, `std/glob.ts`, `std/host/save-place.ts`, `std/json-format.ts`, `std/json-number.ts`, `std/json-recover.ts`, `std/json-schema.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`, `std/temporal-tzif.ts`, `std/ui/editor/tokens.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/yaml-write.ts`, `std/net/http1-client-codec.ts`, `std/net/url.ts`, `src/syntax/lexer.ts`, `bench/lexer.ts`, `bench/json-tokenizer/**`, `tests/link/wp68_digit*/**`
+**Owns:** `std/atoms/ascii.ts`, `std/crypto/pki-roots.ts`, `std/glob.ts`, `std/host/save-place.ts`, `std/json-format.ts`, `std/json-number.ts`, `std/json-recover.ts`, `std/json-schema.ts`, `std/json-tokenizer.ts`, `std/temporal-tzif.ts`, `std/ui/editor/tokens.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/yaml-write.ts`, `std/net/http1-client-codec.ts`, `std/net/url.ts`, `src/syntax/lexer.ts`, `bench/lexer.ts`, `bench/json-tokenizer/**`, `tests/link/wp68_digit*/**`
 
 **Starts after:** S5 and S8
 
-One shape in every copy; consolidated with no gain claimed. Depends on S2.
+One shape in every copy; consolidated with no gain claimed. Depends on S2. `jsonIsDigit` in `std/json-typed.ts` stays for S6, listed with that reason.
 
 ## WP68 S8 — the byte-buffer grow
 
