@@ -42,16 +42,6 @@ function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): b
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (exit) => ... -> @GraphWalk.hasLeak$arrow0
-function filter<string, (name) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.27.ArenaGraphs.isWalked$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: ArenaGraphs.isWalked$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  local +3:11 x: string (const)
-  callee +4:9 (name) => ... -> @ArenaGraphs.isWalked$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.15.hasArrow$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasArrow$arrow0
@@ -4570,7 +4560,6 @@ import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.every from "nish/array" -> generic function every
-import Array.prototype.filter from "nish/array" -> generic function filter
 const STACK_ARRAY_BYTES: i32 = 4096
 const FLOW_LOCAL: i32 = 0 [exported]
 const FLOW_RETURNED: i32 = 1 [exported]
@@ -7395,8 +7384,8 @@ function ArenaGraphs.summaryOf(this: ArenaGraphs, sig: FunctionSig): GraphSummar
   callee -2:53 ArenaGraphs.isWalked -> @ArenaGraphs.isWalked
   callee -1:5 StringMap.set -> @StringMap.set
 function ArenaGraphs.isWalked(this: ArenaGraphs, sig: FunctionSig): boolean -> @ArenaGraphs.isWalked [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: FactsTable.get FunctionSig.body FunctionSig.isAsync FunctionSig.isDispatcher nish.filter$str$fn.27.ArenaGraphs.isWalked$arrow0 nish_arena_mark nish_arena_release
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactsTable.get FunctionSig.body FunctionSig.isAsync FunctionSig.isDispatcher nish_str_eq
   pointer this: size=32 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.isDispatcher#0 FunctionSig.body#0 FunctionSig.isAsync#0
   stackSites=0 stackLocals=0
@@ -7405,7 +7394,6 @@ function ArenaGraphs.isWalked(this: ArenaGraphs, sig: FunctionSig): boolean -> @
   callee +5:8 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
   callee +6:7 FunctionSig.body -> @FunctionSig.body
   callee +7:8 FunctionSig.isAsync -> @FunctionSig.isAsync
-  callee +9:7 filter<string, (name) => ...> -> @nish.filter$str$fn.27.ArenaGraphs.isWalked$arrow0
 function ArenaGraphs.settle(this: ArenaGraphs): void -> @ArenaGraphs.settle [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ArenaGraphs.walkCallee
@@ -8059,7 +8047,3 @@ function (exit) => ...(exit: GraphExit): boolean -> @GraphWalk.hasLeak$arrow0
   pointer exit: size=40 writesThrough=false captured=false passedTo=GraphExit.leaks#0
   stackSites=0 stackLocals=0
   callee +0:58 GraphExit.leaks -> @GraphExit.leaks
-function (name) => ...(name: string): boolean -> @ArenaGraphs.isWalked$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  stackSites=0 stackLocals=0
