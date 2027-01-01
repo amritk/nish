@@ -3,13 +3,17 @@
 // (docs/wp38-simd.md §2.3, §3.2.1) and now with one. It asks whether a portable
 // 128-bit vector kernel beats a fair scalar Nish kernel by the 1.5x S3's bar
 // names, on a numeric kernel and on a byte scan: S3a answered with C's vectors,
-// and form 5 answers with the same kernel written in nish:simd (§7).
+// and form 5 answers with the same kernel written in nish:simd (§7). After those
+// rows it prints S20's: whether a 256-bit vector beats a pair of 128-bit ones.
 //
-//   npm run build && node bench/simd-s3a.mjs [--runs N] [--only a,b] [--self] [--compiler <nish>]
+//   npm run build && node bench/simd-s3a.mjs [--runs N] [--only a,b] [--self] [--width] [--compiler <nish>]
 //     --runs N    timed rounds per row after one warm-up (default 7, the note's minimum),
 //                 rounded up to a multiple of the row's columns so each form leads equally
-//     --only a,b  rows to run: mat-vec, depth (default: both)
-//     --self      time a byte-identical copy of the Nish checked binary as a fifth column
+//     --only a,b  kernels to run: mat-vec, depth, mandelbrot (default: all; mandelbrot has
+//                 S20's rows alone)
+//     --self      time a byte-identical copy of the Nish checked binary as a last column, and
+//                 in S20's rows one of the paired binary at each target
+//     --width     S20's rows alone, which need no Nish compiler
 //
 // Each kernel is written five ways in bench/simd-s3a/:
 //
@@ -40,6 +44,22 @@
 // loops clang's loop and SLP vectorizers turned into vector code in each
 // scalar form at -O3: a scalar form the optimiser already vectorised is part of
 // what a hand-written kernel has to beat.
+//
+// S20's rows (§7, Q4) time two C files a kernel, the same work in the same
+// order, so the vector's width is all they differ in:
+//
+//   pair  mat-vec-vector.c, depth-pair.c, mandelbrot-pair.c: 128-bit vectors, two or
+//         more of them where the wide form has one
+//   wide  *-wide.c: vector_size(32)
+//
+// each built for the default target, where a 256-bit vector is two SSE2
+// registers, and for x86-64-v3, where it is one AVX2 register. Both targets run
+// in one rotation. The wide form has to gain at the second without losing at the
+// first. -ffp-contract=off stays on at both, since x86-64-v3 has an FMA. The
+// vectorizers are off, so that ymm arithmetic in a binary comes from the
+// kernel's own vectors: a pair clang merged into ymm, or a wide form it split at
+// x86-64-v3, is refused untimed. x86-64-v3 is left out, and said to be, on a
+// machine that cannot run it.
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -71,9 +91,19 @@ const LABEL = {
 const CC = process.env.CC || "clang"
 const CFLAGS = ["-O3", "-ffp-contract=off"]
 
+/** S20's kernels, and the C file of each of their two forms. */
+const WIDTH = {
+  "mat-vec": { pair: "mat-vec-vector.c", wide: "mat-vec-wide.c" },
+  depth: { pair: "depth-pair.c", wide: "depth-wide.c" },
+  mandelbrot: { pair: "mandelbrot-pair.c", wide: "mandelbrot-wide.c" },
+}
+const WIDTH_FLAGS = [...CFLAGS, "-fno-vectorize", "-fno-slp-vectorize"]
+const ALL_KERNELS = Object.keys(WIDTH)
+
 let runs = 7
-let only = new Set(KERNELS)
+let only = new Set(ALL_KERNELS)
 let self = false
+let widthOnly = false
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--runs") {
@@ -82,6 +112,8 @@ for (let i = 2; i < argv.length; i++) {
     only = new Set((argv[++i] ?? "").split(",").filter(Boolean))
   } else if (argv[i] === "--self") {
     self = true
+  } else if (argv[i] === "--width") {
+    widthOnly = true
   } else {
     fail(`unknown option ${argv[i]}`)
   }
@@ -90,13 +122,28 @@ if (!(runs >= 1)) {
   fail("--runs needs a positive count")
 }
 if (only.size === 0) {
-  fail(`--only needs at least one kernel (kernels: ${KERNELS.join(", ")})`)
+  fail(`--only needs at least one kernel (kernels: ${ALL_KERNELS.join(", ")})`)
 }
 for (const name of only) {
-  if (!KERNELS.includes(name)) {
-    fail(`unknown kernel ${name} (kernels: ${KERNELS.join(", ")})`)
+  if (!ALL_KERNELS.includes(name)) {
+    fail(`unknown kernel ${name} (kernels: ${ALL_KERNELS.join(", ")})`)
   }
 }
+const formKernels = widthOnly ? [] : KERNELS.filter((k) => only.has(k))
+const widthKernels = ALL_KERNELS.filter((k) => only.has(k))
+
+const cpuinfo = (() => {
+  try {
+    return fs.readFileSync("/proc/cpuinfo", "utf8")
+  } catch {
+    return ""
+  }
+})()
+const V3_FLAGS = ["avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe"]
+const cpuFlags = (cpuinfo.match(/^flags\s*:\s*(.+)$/m)?.[1] ?? "").split(/\s+/)
+const hasV3 = process.arch === "x64" && V3_FLAGS.every((flag) => cpuFlags.includes(flag))
+/** The targets S20's rows are built for, and clang's flags for each. */
+const LEVELS = hasV3 ? { default: [], "x86-64-v3": ["-march=x86-64-v3"] } : { default: [] }
 
 /** Read before anything is timed, so a commit made during a long run is not the one reported. */
 const commit = (() => {
@@ -158,20 +205,42 @@ for (const [target, source] of PROBES) {
   }
 }
 
-for (const kernel of KERNELS.filter((k) => only.has(k))) {
-  const file = path.join(srcDir, `${kernel}-vector.c`)
-  const named = fs.readFileSync(file, "utf8").match(TARGET_SOURCE)
-  if (named !== null) {
-    fail(`${rel(file)} is not portable, refusing to time it: it names ${named[0]}`)
+/** `file` and every header of ours it includes, directly or not: a kernel may live in one. */
+const sourcesOf = (file) => {
+  const files = new Set([file])
+  for (const f of files) {
+    for (const [, header] of fs.readFileSync(f, "utf8").matchAll(/^\s*#\s*include\s*"([^"]+)"/gm)) {
+      files.add(path.join(path.dirname(f), header))
+    }
   }
-  const hit = irOf(file)
+  return [...files]
+}
+/** Refuse the run if a C vector form names a target intrinsic, or its IR for `target` calls one. */
+const requirePortable = (file, target = []) => {
+  for (const source of sourcesOf(file)) {
+    const named = fs.readFileSync(source, "utf8").match(TARGET_SOURCE)
+    if (named !== null) {
+      fail(`${rel(source)} is not portable, refusing to time it: it names ${named[0]}`)
+    }
+  }
+  const hit = irOf(file, target)
     .split("\n")
     .find((line) => TARGET_INTRINSIC.test(line))
   if (hit !== undefined) {
     fail(`${rel(file)} is not portable, refusing to time it: its IR has\n  ${hit.trim()}`)
   }
 }
-for (const kernel of KERNELS.filter((k) => only.has(k))) {
+for (const kernel of formKernels) {
+  requirePortable(path.join(srcDir, `${kernel}-vector.c`))
+}
+for (const kernel of widthKernels) {
+  for (const file of Object.values(WIDTH[kernel])) {
+    for (const target of Object.values(LEVELS)) {
+      requirePortable(path.join(srcDir, file), target)
+    }
+  }
+}
+for (const kernel of formKernels) {
   const ll = path.join(outDir, `${kernel}-simd.ll`)
   run(
     nishc.cmd,
@@ -187,7 +256,7 @@ for (const kernel of KERNELS.filter((k) => only.has(k))) {
   }
 }
 console.log(
-  "portability: no target intrinsic in any vector form's source or IR, C or nish:simd (the x86-64 and AArch64 probes are caught)"
+  `portability: no target intrinsic in any vector form's source or IR, ${widthOnly ? "C alone" : "C or nish:simd"} (the x86-64 and AArch64 probes are caught)`
 )
 
 // ---- Builds ----------------------------------------------------------------------------------
@@ -294,7 +363,7 @@ const ratio = (from, to) =>
   `${(from.min / to.min).toFixed(2)}x min, ${(from.median / to.median).toFixed(2)}x median`
 
 const summary = []
-for (const kernel of KERNELS.filter((k) => only.has(k))) {
+for (const kernel of formKernels) {
   const exes = build(kernel)
   const columns = [...FORMS]
   const copies = { ...exes }
@@ -345,19 +414,88 @@ for (const kernel of KERNELS.filter((k) => only.has(k))) {
 
 // ---- Summary ---------------------------------------------------------------------------------
 
-const cpu = (() => {
-  try {
-    const m = fs.readFileSync("/proc/cpuinfo", "utf8").match(/^model name\s*:\s*(.+)$/m)
-    return m ? m[1].trim() : "unknown"
-  } catch {
-    return "unknown"
-  }
-})()
+const cpu = cpuinfo.match(/^model name\s*:\s*(.+)$/m)?.[1].trim() ?? "unknown"
 const clang = run(CC, ["--version"], "clang --version").stdout.split("\n")[0]
-const columns = FORMS.length + (self ? 1 : 0)
-console.log(
-  `\n${Math.ceil(runs / columns) * columns} rotating rounds of ${columns} after one warm-up, at ${commit}, on ${cpu} (${process.arch}), ${clang}`
-)
-for (const line of summary) {
+/** What a section's figures rest on: its rounds, the commit, the CPU and the compiler. */
+const conditions = (columns) =>
+  `${Math.ceil(runs / columns) * columns} rotating rounds of ${columns} after one warm-up, at ${commit}, on ${cpu} (${process.arch}), ${clang}`
+if (formKernels.length > 0) {
+  console.log(`\n${conditions(FORMS.length + (self ? 1 : 0))}`)
+  for (const line of summary) {
+    console.log(line)
+  }
+}
+
+// ---- S20: a 256-bit vector against a pair of 128-bit ones ------------------------------------
+
+/**
+ * The instructions in `file`'s assembly for `target` that compute in a ymm
+ * register. Moves and broadcasts do not count: the backend joins mat-vec's
+ * constant fill of `v` into ymm stores, in the pair's setup and not its kernel.
+ */
+const ymmCount = (file, target) =>
+  run(CC, [...WIDTH_FLAGS, ...target, "-S", rel(file), "-o", "-"], `assembly of ${rel(file)}`)
+    .stdout.split("\n")
+    .filter((line) => /^\s*(?!v?mov|vbroadcast)\w+\s[^#]*%ymm\d/.test(line)).length
+
+/** One column per form and target of `kernel`, each built and its register width checked. */
+const buildWidths = (kernel) => {
+  const columns = []
+  for (const [level, target] of Object.entries(LEVELS)) {
+    for (const form of ["pair", "wide"]) {
+      const file = path.join(srcDir, WIDTH[kernel][form])
+      const exe = path.join(outDir, `${kernel}-${form}-${level}`)
+      run(CC, [...WIDTH_FLAGS, ...target, rel(file), "-o", rel(exe)], `${kernel} ${form} ${level}`)
+      const ymm = ymmCount(file, target)
+      const expected = form === "wide" && level !== "default"
+      if (ymm > 0 !== expected) {
+        fail(
+          `${rel(file)} at ${level} computes in ymm registers in ${ymm} instructions, so its row would not compare widths`
+        )
+      }
+      columns.push({ level, form, exe, ymm })
+      if (self && form === "pair") {
+        const copy = `${exe}-copy`
+        fs.copyFileSync(exe, copy)
+        columns.push({ level, form: "copy", exe: copy, ymm })
+      }
+    }
+  }
+  return columns
+}
+
+const WIDTH_LABEL = { pair: "128-bit pair", copy: "128-bit pair (copy)", wide: "256-bit" }
+console.log("\nS20: one 256-bit vector against a pair of 128-bit ones")
+const widthSummary = []
+for (const kernel of widthKernels) {
+  const columns = buildWidths(kernel)
+  for (const args of ROWS[kernel] ?? [[]]) {
+    const name = [kernel, ...args].join(" ")
+    const r = timeAlternating(
+      name,
+      columns.map((c) => timeProcess(c.exe, args))
+    )
+    console.log(`\n${name}: checksum ${r[0].answer}, ${r.length} columns`)
+    columns.forEach((c, i) => {
+      console.log(
+        `  ${c.level.padEnd(10)} ${WIDTH_LABEL[c.form].padEnd(20)} min ${fmt(r[i].min)}  median ${fmt(r[i].median)}  ${c.ymm} ymm ops`
+      )
+    })
+    for (const level of Object.keys(LEVELS)) {
+      const at = (form) => r[columns.findIndex((c) => c.level === level && c.form === form)]
+      widthSummary.push(`${name} at ${level}: 256-bit over the pair ${ratio(at("pair"), at("wide"))}`)
+      if (self) {
+        widthSummary.push(
+          `${name} at ${level}: the pair over its copy (the noise band) ${ratio(at("copy"), at("pair"))}`
+        )
+      }
+    }
+  }
+}
+console.log(`\n${conditions(Object.keys(LEVELS).length * (self ? 3 : 2))}`)
+for (const line of widthSummary) {
   console.log(line)
+}
+if (!hasV3) {
+  console.log("x86-64-v3: not measured, this machine cannot run it")
 }
