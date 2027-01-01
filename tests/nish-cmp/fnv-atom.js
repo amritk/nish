@@ -130,6 +130,7 @@ const MOVED = {
     "tests/link/net_http_server_write_window/main.ts",
     "tests/link/net_http_server_ws/main.ts",
     "tests/link/net_proto_getsum/main.ts",
+    "tests/link/net_request_memory/main.ts",
     "tests/link/net_serve_bad_limit/main.ts",
     "tests/link/net_serve_queued_wait/main.ts",
     "tests/link/net_serve_try/main.ts",
