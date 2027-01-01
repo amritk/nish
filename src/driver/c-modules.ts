@@ -28,6 +28,7 @@ import {
 } from "./manifest"
 import { addFileLines, fileFingerprint, makeRulePaths, sha256Hex } from "./run-cache"
 import { SourceFile } from "../diagnostics/diagnostics"
+import { pushAll } from "../interop/abi"
 import { basename, dirname, joinPath } from "../support/paths"
 import { StringSet } from "../support/map"
 import { splitByte, StringBuilder } from "../support/strings"
@@ -369,15 +370,11 @@ class HeaderScan {
 
 /**
  * The command of `args` up to the source file: the compiler, the target, the
- * directories, the defines and the standard. `words` are more flags, each with
- * a space before it.
+ * directories, the defines and the standard. `words` are more flags.
  */
-const readCommand = (args: CImportArgs, triple: string, words: string): string[] => {
-  const argv = splitByte(`clang --target=${triple}${words}`, 32)
-  if (argv.length > 0) {
-    // Set apart from the split: `CC` may be a path that holds a space.
-    argv[0] = importCompiler()
-  }
+const readCommand = (args: CImportArgs, triple: string, words: string[]): string[] => {
+  const argv: string[] = [importCompiler(), `--target=${triple}`]
+  pushAll(argv, words)
   for (const dir of args.includeDirs) {
     argv.push("-I")
     argv.push(dir)
@@ -416,7 +413,7 @@ const scanHeader = (
     out.problem = `${stub} cannot be written${C_IMPORT_FAILED}`
     return out
   }
-  const argv = readCommand(args, triple, "")
+  const argv = readCommand(args, triple, [])
   argv.push("-M")
   argv.push("-x")
   argv.push(args.cxx ? "c++" : "c")
@@ -514,7 +511,7 @@ const moduleKey = (
 ): string => {
   const key = new StringBuilder()
   key.add(`${CLI} ${VERSION}\n`)
-  for (const word of readCommand(args, triple, "")) {
+  for (const word of readCommand(args, triple, [])) {
     key.add(`word ${word.length} ${word}\n`)
   }
   key.add(`clang ${version.length} ${version}\n`)
@@ -614,6 +611,18 @@ const inertDefine = (define: string): boolean => {
   return at + 1 < define.length
 }
 
+/** One set of flags, as a message quotes it and as an argument list takes it. */
+class ProofForm {
+  flags: string
+  words: string[]
+
+  constructor(flags: string) {
+    this.flags = flags
+    // Split here and not where a command is made: a loop that did it would keep each pass's words (NL9011).
+    this.words = splitByte(flags, 32)
+  }
+}
+
 /**
  * The ways the package's C is asked what it defines. A link of this module may
  * use any flag of `scripts/build.sh`, so each macro that one of them moves is
@@ -624,13 +633,13 @@ const inertDefine = (define: string): boolean => {
  * every link adds (`__SSP_STRONG__`, `__CET__`, `__wasi__`) is in all of them.
  * `tests/c-import/build.js` compares them with what `scripts/build.sh` runs.
  */
-const proofForms = (triple: string): string[] => {
+const proofForms = (triple: string): ProofForm[] => {
   if (triple.startsWith("wasm")) {
     // A page's C is compiled for WASI, whose one macro beside this target's is `__wasi__`.
     return [
-      "-Oz -mbulk-memory -D__wasi__=1",
-      "-O2 -mcpu=mvp -mno-bulk-memory -D__wasi__=1",
-      "-Oz -mbulk-memory -msimd128 -D__wasi__=1",
+      new ProofForm("-Oz -mbulk-memory -D__wasi__=1"),
+      new ProofForm("-O2 -mcpu=mvp -mno-bulk-memory -D__wasi__=1"),
+      new ProofForm("-Oz -mbulk-memory -msimd128 -D__wasi__=1"),
     ]
   }
   let every = "-pthread -fstack-protector-strong"
@@ -643,9 +652,9 @@ const proofForms = (triple: string): string[] => {
   }
   const release = `${every} -DNDEBUG -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fno-asynchronous-unwind-tables -fno-unwind-tables`
   return [
-    `-O0 ${every}`,
-    `-O3 ${release}`,
-    `-Oz ${release} -fPIC -DNISH_THREADS=1 -DNISH_ARENA_DEBUG=1 -DNISH_ARENA_RANGE=1${arch}`,
+    new ProofForm(`-O0 ${every}`),
+    new ProofForm(`-O3 ${release}`),
+    new ProofForm(`-Oz ${release} -fPIC -DNISH_THREADS=1 -DNISH_ARENA_DEBUG=1 -DNISH_ARENA_RANGE=1${arch}`),
   ]
 }
 
@@ -657,20 +666,19 @@ const sourceFlags = (site: CImportSite): CImportArgs => {
   return flags
 }
 
-/** What the package's C files define when they are compiled with `flags`. */
-const definedAs = (site: CImportSite, flags: string, triple: string, scratch: string): DefinedForm => {
+/** What the package's C files define when they are compiled with the flags of `form`. */
+const definedAs = (site: CImportSite, form: ProofForm, triple: string, scratch: string): DefinedForm => {
   for (const known of site.defined) {
-    if (known.flags === flags) {
+    if (known.flags === form.flags) {
       return known
     }
   }
-  const out = new DefinedForm(flags)
+  const out = new DefinedForm(form.flags)
   site.defined.push(out)
   const own = sourceFlags(site)
   for (const source of ownSources(site)) {
-    const argv = readCommand(own, triple, ` ${flags} -w -S -emit-llvm -Xclang -disable-llvm-passes -o-`)
-    argv.push("--")
-    argv.push(source)
+    const argv = readCommand(own, triple, form.words)
+    pushAll(argv, ["-w", "-S", "-emit-llvm", "-Xclang", "-disable-llvm-passes", "-o-", "--", source])
     const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
     if (run.status !== 0) {
       out.why = `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
@@ -708,15 +716,14 @@ const proofOf = (site: CImportSite, triple: string, scratch: string): string => 
   const files: string[] = []
   for (const form of proofForms(triple)) {
     for (const source of ownSources(site)) {
-      const argv = readCommand(own, triple, ` ${form} -w -M`)
-      argv.push("--")
-      argv.push(source)
+      const argv = readCommand(own, triple, form.words)
+      pushAll(argv, ["-w", "-M", "--", source])
       const run = runClang(argv, scratch, LISTING_MAX, false)
       const paths: string[] | null = run.status === 0 ? makeRulePaths(clangText(run.out)) : null
       if (paths === null) {
         return ""
       }
-      key.add(`form ${form} ${source.length} ${source}\n`)
+      key.add(`form ${form.flags} ${source.length} ${source}\n`)
       for (const path of paths) {
         key.add(`reads ${path.length} ${path}\n`)
         if (seen.add(path)) {
