@@ -8635,38 +8635,54 @@ nearest `package.json` of the importing file's own package
 from that header for the build's target, and its types are checked as any
 module's are. `cImports` is one more key of the `"nish"` field, written once.
 
-- **An entry's keys** are `header`, which is required, and `include`,
-  `includeDirs`, `defines`, `std`, `lang`, `pkgConfig`, `link` and
-  `overrides`. Another key, or a value of the wrong shape, is NL3075; a value
-  the build cannot take is NL3076. A broken entry of the root package is
-  refused whether or not the program imports it (`tests/link/c_import_unused`).
-- **A `c:` name that the package's `cImports` does not have is NL3078**
-  (`tests/link/c_import_unnamed`).
-- **A header that cannot be bound is NL3079**, at the import, with the
-  reason (`tests/link/c_import_refused`).
-- **Memory facts come from the header alone.** An overrides file that states
-  one, or that gives a declared function a signature, is refused
-  (`tests/link/c_import_memory_override`, `c_import_abi_override`). A memory
-  annotation in a header of the package counts only for a function that one of
-  its `nish.link` `sources` defines (`tests/link/c_import_note_elsewhere`). In
-  a header that `clang` or `pkg-config` finds outside the package, it counts.
-- **A dependency's `c:` import needs the root's grant** (NL3077):
-  `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
-  What the entry links, its `pkgConfig`, and a directory outside the package
-  are granted beside it as for `nish.link`
-  (`tests/link/c_import_dep`, `c_import_dep_ungranted`, `c_import_dep_outside`).
-- **The module is written to `.nish/c/<target>/<name>.ts`** in the root
-  package, `host` standing for no `--target`, and a C file beside it when the
-  header needs one, which the build compiles and links. Both are written again
-  when the header, a file it includes, a flag or `clang` changed, or when the
-  file is not what the build last wrote (`tests/c-import/build.js`).
+**An entry's keys** are `header`, which is required, and `include`,
+`includeDirs`, `defines`, `std`, `lang`, `pkgConfig`, `link` and
+`overrides`. Another key, or a value of the wrong shape, is NL3075; a value
+the build cannot take is NL3076. A broken entry of the root package is
+refused whether or not the program imports it (`tests/link/c_import_unused`).
 
-- **A header's wasm host import is bound through that C file.** For a `wasm32`
-  target, a function with both `import_module` and `import_name` is
-  `<name>_import`, and the module imports it under the header's two names. One
-  with a single attribute, or with a `...`, is not bound
-  (`tests/c-import/host-wasm32.h`). C that `nish.link` `sources` names may
-  still ask the page for nothing (`tests/c-import/build.js`).
+**A `c:` name that the package's `cImports` does not have is NL3078**
+(`tests/link/c_import_unnamed`).
+
+**A header that cannot be bound is NL3079**, at the import, with the
+reason (`tests/link/c_import_refused`).
+
+**Memory facts come from the header alone.** An overrides file that states
+one, or that gives a declared function a signature, is refused
+(`tests/link/c_import_memory_override`, `c_import_abi_override`). A memory
+annotation in a header of the package counts only for a function that one of
+its `nish.link` `sources` defines, with the flags of a debug build and with
+those of an optimized one
+(`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`). In a header
+that `clang` or `pkg-config` finds outside the package, it counts, unless the
+entry reads that header with a file of the package, or a define whose value
+is not a whole number
+(`c_import_note_system`, `c_import_note_define`). The tag of a union is such a
+fact for a function that reaches its struct (`c_import_note_tag`).
+
+**Every header is read with the `defines` of the package's `nish.link`** as
+well as the entry's own (`tests/link/c_import_link_define`), and the C file
+beside the module is compiled with the entry's `std`
+(`tests/link/c_import_build`).
+
+**A dependency's `c:` import needs the root's grant** (NL3077):
+`"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
+What the entry links, its `pkgConfig`, and a directory outside the package
+are granted beside it as for `nish.link`
+(`tests/link/c_import_dep`, `c_import_dep_ungranted`, `c_import_dep_outside`).
+
+**The module is written to `.nish/c/<target>/<name>.ts`** in the root
+package, `host` standing for no `--target`, and a C file beside it when the
+header needs one, which the build compiles and links. Both are written again
+when the header, a file it includes, a flag or `clang` changed, or when the
+file is not what the build last wrote (`tests/c-import/build.js`).
+
+**A header's wasm host import is bound through that C file.** For a `wasm32`
+target, a function with both `import_module` and `import_name` is
+`<name>_import`, and the module imports it under the header's two names. One
+with a single attribute, or with a `...`, is not bound
+(`tests/c-import/host-wasm32.h`). C that `nish.link` `sources` names may
+still ask the page for nothing (`tests/c-import/build.js`).
 
 ### Host modules: the functions a page supplies
 
