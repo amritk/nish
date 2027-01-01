@@ -462,7 +462,7 @@ export const termSections = async () => {
       }
       const guideExe = guideSrc === undefined ? null : build("guide", guideTs, guideFlags)
       const loopExe = build("loop", path.join(root, "tests", "link", "std_term_io_relay", "loop.ts"))
-      const probeExe = build("term-probe", path.join(root, "examples", "term-probe.ts"), [ALLOW_PANICS])
+      const probeExe = build("term-probe", path.join(root, "examples", "term-probe.ts"))
       const at = (name) => path.join(ioDir, "runs", name)
       const said = (r) =>
         `exit ${r.status}${r.timedOut ? " (timed out)" : ""}, frames ${r.frames}, same stty ${r.sameStty}\n` +

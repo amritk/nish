@@ -270,7 +270,7 @@ stem-prefix std/net/dns-message.ts 7
 stem-prefix std/net/dns-resolver.ts 25
 stem-prefix std/net/dns.ts 11
 stem-prefix std/net/grpc.ts 8
-stem-prefix std/net/handler.ts 22
+stem-prefix std/net/handler.ts 21
 stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
 stem-prefix std/net/http-fields.ts 19
@@ -298,7 +298,7 @@ stem-prefix std/net/quic-recovery.ts 8
 stem-prefix std/net/quic-stream.ts 17
 stem-prefix std/net/quic.ts 19
 stem-prefix std/net/router.ts 12
-stem-prefix std/net/serve.ts 25
+stem-prefix std/net/serve.ts 24
 stem-prefix std/net/static.ts 20
 stem-prefix std/net/tls-tcp.ts 2
 stem-prefix std/net/tls.ts 22

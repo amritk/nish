@@ -5055,7 +5055,7 @@ export class QuicConnection {
       this.state === QUIC_STATE_TIMED_OUT ||
       at < 0 ||
       room < QUIC_CONN_DATAGRAM_SIZE ||
-      toI64(at) > toI64(out.length) - toI64(room)
+      toI64(at) > toI64(toI32(out.length)) - toI64(room)
     ) {
       return 0
     }
