@@ -100,6 +100,7 @@
  * stream's do.
  */
 
+import { isDigit } from "nish/atoms/ascii"
 import { hexCodeValue } from "nish/atoms/hex"
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT, JsonLimits } from "nish/json-tokenizer"
@@ -793,7 +794,7 @@ export class YamlJsonLoader {
       if (i === to && i - from === 2) {
         return -1
       }
-    } else if (yamlJsonIsDigit(lead)) {
+    } else if (isDigit(lead)) {
       i = yamlJsonDigits(source, i, to)
     } else {
       return -1
@@ -1332,7 +1333,7 @@ const yamlJsonNumber = (text: string): string => {
     sign = first === YAML_JSON_DASH ? "-" : ""
     i = 1
   }
-  if (yamlJsonByte(text, i) === YAML_JSON_DOT && !yamlJsonIsDigit(yamlJsonByte(text, i + 1))) {
+  if (yamlJsonByte(text, i) === YAML_JSON_DOT && !isDigit(yamlJsonByte(text, i + 1))) {
     return ""
   }
   const x: i32 = yamlJsonByte(text, i + 1)
@@ -1345,7 +1346,7 @@ const yamlJsonNumber = (text: string): string => {
   }
   // Decimal: the whole part without its leading zeros, then the rest as it is.
   let whole: i32 = i
-  while (whole < n && yamlJsonIsDigit(yamlJsonByte(text, whole))) {
+  while (whole < n && isDigit(yamlJsonByte(text, whole))) {
     whole += 1
   }
   let lead: i32 = i
@@ -1358,7 +1359,7 @@ const yamlJsonNumber = (text: string): string => {
     return wholeDigits === "0" ? "0" : `${sign}${wholeDigits}`
   }
   let rest: string = text.substring(whole, n)
-  if (yamlJsonByte(text, whole) === YAML_JSON_DOT && !yamlJsonIsDigit(yamlJsonByte(text, whole + 1))) {
+  if (yamlJsonByte(text, whole) === YAML_JSON_DOT && !isDigit(yamlJsonByte(text, whole + 1))) {
     // `1.` and `1.e5`: a fraction JSON needs at least one digit of.
     rest = `.0${text.substring(whole + 1, n)}`
   }
@@ -1401,12 +1402,10 @@ const yamlJsonRadix = (text: string, from: i32, base: i32): string => {
 const yamlJsonByte = (text: string, i: i32): i32 =>
   i >= 0 && i < toI32(text.length) ? toI32(text.charCodeAt(i)) : -1
 
-const yamlJsonIsDigit = (c: i32): boolean => c >= YAML_JSON_ZERO && c <= 57
-
 /** The end of the run of decimal digits in `text[from, to)` that starts at `from`. */
 const yamlJsonDigits = (text: string, from: i32, to: i32): i32 => {
   let i: i32 = from
-  while (i < to && yamlJsonIsDigit(yamlJsonByte(text, i))) {
+  while (i < to && isDigit(yamlJsonByte(text, i))) {
     i += 1
   }
   return i

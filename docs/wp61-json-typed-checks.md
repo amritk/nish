@@ -105,9 +105,9 @@ fails at `this.tok.tokStart`. That stays the default.
   `tok.tokStart`.
 - The codes are `JSON_DECODE_OK = 0` (`:510`) and `TYPE = -20` through
   `TAG = -26` (`:517` to `:548`). **The next free code is -27.** The
-  tokenizer's own codes are -1 to -13 (`std/json-tokenizer.ts:132` to `:156`).
+  tokenizer's own codes are -1 to -13 (`std/json-tokenizer.ts:133` to `:157`).
   Its limits, `JsonLimits`, are nesting depth, bytes in one string, bytes in
-  one number and bytes in the whole window (`std/json-tokenizer.ts:182`).
+  one number and bytes in the whole window (`std/json-tokenizer.ts:183`).
 
 **The checker half**, `src/features/json/typed.ts`:
 
@@ -157,8 +157,8 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 
 | Module | What it gives | Where |
 | --- | --- | --- |
-| `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1046`, `:1151` |
-| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:496`; `jsonNumberMultipleOf`, `:768` |
+| `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1045`, `:1150` |
+| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:495`; `jsonNumberMultipleOf`, `:767` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
 `JsonNumber` (`std/json-typed.ts:775`) already keeps a number's text exactly.
@@ -497,7 +497,7 @@ The wider boolean set is §9, question 5.
 **How a string's number is read.** The decoder runs the tokenizer's own
 number scanner over the string's bytes: a second `JsonTokenizer` that the
 decoder owns, `reset` over `[tokStart + 1, tokEnd − 1)`
-(`std/json-tokenizer.ts:745`). It allocates nothing, and it is JSON's grammar
+(`std/json-tokenizer.ts:744`). It allocates nothing, and it is JSON's grammar
 by construction, so a converted number and a bare one are parsed by the same
 code.
 

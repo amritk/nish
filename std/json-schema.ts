@@ -89,6 +89,7 @@
  * `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
+import { isDigit } from "nish/atoms/ascii"
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
 import { JSON_FORMAT_INVALID, JSON_FORMAT_REGEX, jsonFormatCheck, jsonFormatId } from "nish/json-format"
 import {
@@ -361,9 +362,6 @@ const sliceOf = (s: string, from: i32, to: i32): string => {
 /** The fragment of the reference `text`, whose `#` is at `hash` or nowhere with `-1`, decoded; `null` when it cannot be. */
 const fragmentOf = (text: string, hash: i32): string | null =>
   urlDecode(hash < 0 ? "" : sliceOf(text, addSizes(hash, 1), toI32(text.length)), URL_DECODE_ALLOW_NUL)
-
-/** Whether `c` is an ASCII digit. */
-const isDigit = (c: i32): boolean => c >= 48 && c <= 57
 
 /** Whether `c` is an ASCII letter. */
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)

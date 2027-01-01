@@ -71,6 +71,7 @@
  * Offsets count the units of the string: bytes in a compiled program. Under
  * Node, where a string is UTF-16, `read` expects one byte in each unit.
  */
+import { isDigit } from "nish/atoms/ascii"
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT } from "nish/json-tokenizer"
 import { JSON_VALUE_ERR_VALUES, JsonDocument } from "nish/json-value"
@@ -942,7 +943,7 @@ export class JsonRecoverReader {
       this.end = after
     } else if (c === JSON_RECOVER_QUOTE) {
       this.end = this.scanString(after)
-    } else if (isDigitByte(c) || (c === JSON_RECOVER_MINUS && isDigitByte(byteAt(this.text, after)))) {
+    } else if (isDigit(c) || (c === JSON_RECOVER_MINUS && isDigit(byteAt(this.text, after)))) {
       this.kind = JSON_RECOVER_NUMBER
       this.end = this.scanNumber(c === JSON_RECOVER_MINUS ? after : at)
     } else if (c === JSON_RECOVER_SLASH && this.scanComment(after)) {
@@ -998,7 +999,7 @@ export class JsonRecoverReader {
   /** The first offset from `at` on that is not a digit. */
   private digitsEnd(at: i32): i32 {
     let i: i32 = at
-    while (isDigitByte(byteAt(this.text, i))) {
+    while (isDigit(byteAt(this.text, i))) {
       i = plusOf(i, 1)
     }
     return i
@@ -1233,12 +1234,9 @@ const isMark = (c: i32): boolean =>
   c === JSON_RECOVER_COMMA ||
   c === JSON_RECOVER_COLON
 
-/** Whether `c` is `0` to `9`. */
-const isDigitByte = (c: i32): boolean => c >= JSON_RECOVER_ZERO && c <= 57
-
 /** The value of hexadecimal digit `c`, or `-1`. */
 const hexOf = (c: i32): i32 => {
-  if (isDigitByte(c)) {
+  if (isDigit(c)) {
     return c - 48
   }
   if (c >= 97 && c <= 102) {

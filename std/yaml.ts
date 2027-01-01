@@ -47,6 +47,7 @@
  * it), and YAML 1.1's booleans (`yes`, `on`) are strings, as 1.2 says.
  */
 
+import { isDigit } from "nish/atoms/ascii"
 import { hexCodeValue } from "nish/atoms/hex"
 import { tryCopyBytes } from "nish/bytes"
 import { bitmask, eq, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
@@ -1213,7 +1214,6 @@ const yamlIsFlowIndicator = (code: i32): boolean =>
   code === YAML_RBRACKET ||
   code === YAML_LBRACE ||
   code === YAML_RBRACE
-const yamlIsDigit = (code: i32): boolean => code >= YAML_ZERO && code <= YAML_NINE
 
 /** Past `text[i]`, a break: one byte, or two for CR LF; past the text's last byte, its end. */
 const yamlAfterBreak = (text: string, i: i32): i32 => {
@@ -1890,7 +1890,7 @@ const yamlPlainType = (text: string, from: i32, to: i32): i32 => {
   }
   const c: i32 = yamlByte(text, from)
   const letter: boolean = c === 110 || c === 78 || c === 116 || c === 84 || c === 102 || c === 70
-  if (!letter && !yamlIsDigit(c) && c !== YAML_DOT && c !== YAML_DASH && c !== YAML_PLUS && c !== 126) {
+  if (!letter && !isDigit(c) && c !== YAML_DOT && c !== YAML_DASH && c !== YAML_PLUS && c !== 126) {
     return YAML_STRING
   }
   // Each word is told by its first byte, so a text is compared with its own three at most.
@@ -1973,14 +1973,14 @@ const yamlIsFloatForm = (text: string, from: i32, to: i32): boolean => {
     i += 1
   }
   const wholeStart: i32 = i
-  while (i < to && yamlIsDigit(yamlByte(text, i))) {
+  while (i < to && isDigit(yamlByte(text, i))) {
     i += 1
   }
   const whole: boolean = i !== wholeStart
   if (i < to && yamlByte(text, i) === YAML_DOT) {
     i += 1
     const fractionStart: i32 = i
-    while (i < to && yamlIsDigit(yamlByte(text, i))) {
+    while (i < to && isDigit(yamlByte(text, i))) {
       i += 1
     }
     if (!whole && i === fractionStart) {
@@ -1996,7 +1996,7 @@ const yamlIsFloatForm = (text: string, from: i32, to: i32): boolean => {
       i += 1
     }
     const expStart: i32 = i
-    while (i < to && yamlIsDigit(yamlByte(text, i))) {
+    while (i < to && isDigit(yamlByte(text, i))) {
       i += 1
     }
     if (i === expStart) {
@@ -2093,7 +2093,7 @@ const yamlShortenTag = (tag: string): string => {
 
 /** A byte a `%TAG` handle may hold between its `!`s: a letter, a digit or `-`. */
 const yamlIsHandleChar = (code: i32): boolean =>
-  yamlIsDigit(code) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === YAML_DASH
+  isDigit(code) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === YAML_DASH
 
 /** The bytes of a UTF-8 character that starts with `lead`. */
 const leadCharWidth = (lead: i32): i32 => {
@@ -3387,7 +3387,7 @@ class YamlParser {
     this.yamlDirective = true
     const version: string = this.text.substring(from, to)
     let i: i32 = from
-    while (i < to && yamlIsDigit(this.at(i))) {
+    while (i < to && isDigit(this.at(i))) {
       i += 1
     }
     const major: i32 = i
@@ -3395,7 +3395,7 @@ class YamlParser {
     if (i > from && i < this.len && this.at(i) === YAML_DOT) {
       i += 1
       const minor: i32 = i
-      while (i < to && yamlIsDigit(this.at(i))) {
+      while (i < to && isDigit(this.at(i))) {
         i += 1
       }
       valid = i > minor && i === to

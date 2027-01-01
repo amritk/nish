@@ -23,6 +23,7 @@ read ([Paths outside the root](#paths-outside-the-root)).
 | File | Functions |
 | --- | --- |
 | `std/glob.ts` | the readers `GlobFast` and `GlobMini`; the table they fill, `GlobTable`; `Glob` (`matches`, `viable`); `globCompile`, `minimatchCompile`; the walk `GlobWalk`, `GlobFrame`, `GlobNegative`; `globExpand`, `globExpandWithin` |
+| `std/atoms/ascii.ts` | `isDigit`: the digits of a brace range and a word character, shared with the other parsers |
 
 Out of scope: `readdirSync`, `isDirectorySync` and `realpathSync` themselves
 ([runtime.md](runtime.md)), and what a caller does with the files it is given.

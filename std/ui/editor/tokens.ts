@@ -67,6 +67,7 @@
  * Nothing here allocates after the two constructors, which take about 3.5 MiB:
  * `ui_editor_tokens_update` compares `Arena.mark()` before and after a run of edits.
  */
+import { isDigit } from "../../atoms/ascii"
 import { equalBytes, tryCopyBytes } from "../../bytes"
 import { bufferClamp, bufferMinus, bufferPlus, MAX_BYTES, TextBuffer } from "./buffer"
 
@@ -182,7 +183,6 @@ const putElement = (column: i32[], at: i32, value: i32): void => {
 const byteIn = (bytes: u8[], at: i32, end: i32): i32 =>
   at >= 0 && at < end && at < toI32(bytes.length) ? toI32(bytes[at]) : -1
 
-const isDigit = (c: i32): boolean => c >= ZERO && c <= 57
 /** @internal Whether a byte is a capital letter. */
 export const isCapital = (c: i32): boolean => c >= 65 && c <= 90
 /** @internal Whether a byte is a small letter. */

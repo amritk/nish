@@ -14,11 +14,10 @@
  * A program needs neither to keep a save: `saveOpen` calls both. They are here
  * for a program that shows the player where the save is.
  */
+import { isDigit } from "nish/atoms/ascii"
 
 /** The longest name a save may have, in characters. */
 const SAVE_NAME_LONGEST: i32 = 64
-
-const isDigit = (c: i32): boolean => c >= 48 && c <= 57
 
 const isLetter = (c: i32): boolean => c >= 97 && c <= 122
 
