@@ -25,6 +25,7 @@ declare class OptionSize {
 }
 
 declare function getsockopt(fd: i32, level: i32, name: i32, value: OptionValue, size: OptionSize): i32
+declare function setsockopt(fd: i32, level: i32, name: i32, value: OptionValue, size: u32): i32
 
 /** `IPPROTO_TCP` and `TCP_NODELAY`, the same numbers on Linux and Darwin. */
 const LEVEL_TCP: i32 = 6
@@ -39,6 +40,13 @@ export const nodelay = (fd: i32): i32 => {
     return -1
   }
   return option.value === 0 ? 0 : 1
+}
+
+/** Turns `TCP_NODELAY` on through C, which the runtime does not see. */
+export const choose = (fd: i32): void => {
+  const on: OptionValue = new OptionValue()
+  on.value = 1
+  setsockopt(fd, LEVEL_TCP, TCP_NODELAY, on, 4)
 }
 
 /** The checks' shared state: the loop accepts wait on, and how many failed. */

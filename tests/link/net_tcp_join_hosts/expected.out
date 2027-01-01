@@ -1,0 +1,8 @@
+PASS  the connection is open
+PASS  a hold is refused off Linux
+PASS  ending it is too
+PASS  a refusal changes nothing
+PASS  marking the listener is refused off Linux
+PASS  the next connection is as the mark says
+PASS  hold 2 is no value anywhere
+PASS  nor is joinable 2

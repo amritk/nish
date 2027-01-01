@@ -3008,7 +3008,7 @@ connections send small writes, so each one `tcpAccept` takes may be held with
 `NET_TCP_HOLD` ([socket options](#socket-options)).
 
 - *Tests:* `net_tcp_calls`, `net_tcp_echo`, `net_dual_stack`,
-  `link/net_tcp_hold`;
+  `link/tcp_hold`;
   `reject_net_arity`, `reject_net_wasm`.
 
 **`tcpListenFlags(host: string, port: i32, backlog: i32, flags: i32): i32`**
@@ -3086,7 +3086,7 @@ call whatever the answer.
 **`-22`**, so there is no way to pass a raw level and name through.
 `NET_TCP_QUICKACK` is Linux's, **`-95` elsewhere**.
 
-- *Tests:* `net_set_option`, `link/net_tcp_hold`;
+- *Tests:* `net_set_option`, `link/tcp_hold`;
   `reject_net_set_option_arity`, `reject_net_set_option_wasm`,
   `reject_net_tcp_hold_wasm`.
 
@@ -3265,8 +3265,8 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
 | `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
-| `NET_TCP_JOINABLE` | `7` | The mark `tcpListen` puts on its own listeners: nobody chose how the connections send small writes. Each connection `tcpAccept` takes from it copies the mark | `1` only. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-9` on a closed descriptor, `-88` on one that is not a socket; `-95` on a socket that is not a listening TCP one, on a ring listener, and on a descriptor of 1,048,576 or more. `NET_TCP_NODELAY` on the listener takes the mark off |
-| `NET_TCP_HOLD` | `8` | Whether a marked connection holds small writes back while an earlier one is unacknowledged. `0` sends later writes at once and, on Linux, what is held too; macOS keeps what is held until the next write or acknowledgement | `1` holds, `0` does not. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-95` on a descriptor without the mark (a listener, a connection from `tcpListenFlags`, `tcpConnect` or another process, a closed one); then the system's own errno. One system call, and none when refused. `NET_TCP_NODELAY` on the connection takes the mark off |
+| `NET_TCP_JOINABLE` | `7` | The mark `tcpListen` puts on its own listeners: nobody chose how the connections send small writes. Each connection `tcpAccept` takes from it copies the mark | `1` only. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-9` on a closed descriptor, `-88` on one that is not a socket; `-95` on a socket that is not a listening TCP one, on a ring listener, and on a descriptor of 65,536 or more. Linux only: elsewhere `1` is **`-95`**. `NET_TCP_NODELAY` on the listener takes the mark off |
+| `NET_TCP_HOLD` | `8` | Whether a marked connection holds small writes back while an earlier one is unacknowledged. `0` sends what is held and every later write at once | `1` holds, `0` does not. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-95` on a descriptor without the mark (a listener, a connection from `tcpListenFlags`, `tcpConnect` or another process, a closed one); then the system's own errno. Linux only: elsewhere `0` and `1` are **`-95`**. One system call, and none when refused. `NET_TCP_NODELAY` on the connection takes the mark off |
 
 A ring set makes its rings as connections arrive: the first at `listen`, and
 the next when the one taking accepts is full. Each ring maps its submission and

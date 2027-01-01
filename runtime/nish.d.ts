@@ -2667,14 +2667,13 @@ declare const NET_RING_RESERVE: i32;
  * It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for
  * a `value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a socket;
  * `-95` for a socket that is not a listening TCP one, or a ring listener; and `-95` for a
- * descriptor of 1,048,576 or more, which has no room for a mark. Capability: none.
+ * descriptor of 65,536 or more, which has no room for a mark. Linux only: elsewhere no socket
+ * is ever marked, and 1 answers `-95`. Capability: none.
  */
 declare const NET_TCP_JOINABLE: i32;
 /**
  * Holds a connection's small writes back while an earlier one is unacknowledged, option id 8:
- * `value` 1 holds them, and 0 sends every later write at once. On Linux 0 also
- * sends what is held; on macOS that waits for the next write or for the peer's
- * acknowledgement, as it would have without the hold. It is for a
+ * `value` 1 holds them, and 0 sends what is held and every later write at once. It is for a
  * library that knows the next write is coming before the program can block, and it works only
  * where nobody chose: on a connection accepted from a listener `tcpListen` opened or
  * `NET_TCP_JOINABLE` marked, until the program sets `NET_TCP_NODELAY` on it. It costs one
@@ -2683,7 +2682,8 @@ declare const NET_TCP_JOINABLE: i32;
  * It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for
  * a `value` other than 0 or 1; `-95` for a descriptor without the mark (a listener, a
  * connection whose listener was opened with `tcpListenFlags`, one `tcpConnect` made, one
- * another process sent, a closed one); then the kernel's own errno. Capability: none.
+ * another process sent, a closed one); then the kernel's own errno. Linux only: elsewhere no
+ * descriptor has the mark, and 0 and 1 answer `-95`. Capability: none.
  */
 declare const NET_TCP_HOLD: i32;
 /**
@@ -4320,7 +4320,8 @@ declare module "nish:net" {
    * It answers, in this order, `-95` for a live slot handle and `-9` for a closed one; `-22`
    * for a `value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a
    * socket; `-95` for a socket that is not a listening TCP one, or a ring listener; and `-95`
-   * for a descriptor of 1,048,576 or more, which has no room for a mark.
+   * for a descriptor of 65,536 or more, which has no room for a mark. Linux only: elsewhere no
+   * socket is ever marked, and 1 answers `-95`.
    *
    *     const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, 1)
    *     netSetOption(l, NET_TCP_JOINABLE, 1) // the port is shared, and Nagle was not a choice
@@ -4328,9 +4329,7 @@ declare module "nish:net" {
   export const NET_TCP_JOINABLE: i32;
   /**
    * Holds a connection's small writes back while an earlier one is unacknowledged, option id 8:
-   * `value` 1 holds them, and 0 sends every later write at once. On Linux 0 also
-   * sends what is held; on macOS that waits for the next write or for the peer's
-   * acknowledgement, as it would have without the hold. It is for a
+   * `value` 1 holds them, and 0 sends what is held and every later write at once. It is for a
    * library that knows the next write is coming before the program can block, and it works only
    * where nobody chose: on a connection accepted from a listener `tcpListen` opened or
    * `NET_TCP_JOINABLE` marked, until the program sets `NET_TCP_NODELAY` on it. It costs one
@@ -4339,7 +4338,8 @@ declare module "nish:net" {
    * It answers, in this order, `-95` for a live slot handle and `-9` for a closed one; `-22`
    * for a `value` other than 0 or 1; `-95` for a descriptor without the mark (a listener, a
    * connection whose listener was opened with `tcpListenFlags`, one `tcpConnect` made, one
-   * another process sent, a closed one); then the kernel's own errno.
+   * another process sent, a closed one); then the kernel's own errno. Linux only: elsewhere
+   * no descriptor has the mark, and 0 and 1 answer `-95`.
    *
    *     netSetOption(conn, NET_TCP_HOLD, 1) // more small writes follow
    *     netSetOption(conn, NET_TCP_HOLD, 0) // the last one is out

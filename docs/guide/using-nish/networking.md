@@ -644,11 +644,11 @@ nothing about the answers changes, only the cost of the wait.
 
 ### Two writes in one turn
 
-When an `HttpHandler` program writes an answer in several pieces between two
-calls of `wait`, the first piece leaves at once and the small ones after it
-share packets. The last piece is not kept for the client's acknowledgement,
-which can take 40 ms. Nothing is asked of the program, and no write waits
-longer than it would have without this. It costs two system calls for each
+On Linux, when an `HttpHandler` program writes an answer in several pieces
+between two calls of `wait`, the first piece leaves at once and the small ones
+after it share packets. They wait for the client's acknowledgement, which can
+take 40 ms, or for the end of the answer or of the turn, whichever comes
+first. Nothing is asked of the program. It costs two system calls for each
 such answer, so a program that has the whole answer should still write it
 once. An answer that leaves in one send costs nothing more.
 
@@ -661,8 +661,7 @@ acknowledgement:
   `HandlerLimits.listen`, without flag `2`. That includes flag `1` alone,
   chosen only to share a port: add `2` to it to send small writes at once;
 - any answer on a connection where the program set `NET_TCP_NODELAY` to 0;
-- on macOS, where the joined pieces share packets but ending the hold does
-  not send them.
+- any answer on macOS or Windows, where nothing is joined.
 
 ### Reserving rings for a burst: `NET_RING_RESERVE`
 
@@ -817,8 +816,8 @@ one of eight ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
 | `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
-| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket |
-| `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself |
+| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket, and everywhere but on Linux |
+| `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself, and everywhere but on Linux |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.

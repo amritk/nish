@@ -1770,8 +1770,7 @@ export class HttpHandler {
 
   /**
    * Called after a send: the answer's end is written, so what the kernel holds
-   * of it goes now, in the segment of its last piece. macOS keeps it until the
-   * next write or acknowledgement, as it did before.
+   * of it goes now, in the segment of its last piece.
    */
   private part(slot: i32): void {
     const joining: i32[] = this.joining

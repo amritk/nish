@@ -5933,14 +5933,15 @@ int main(void) {
           )
         }
         // The maps behind NET_TCP_JOINABLE and NET_TCP_HOLD end at descriptor
-        // 2^20, which Linux's default `fs.nr_open` never gives out. Here they end at
-        // 64, so the last descriptor inside and the first one past them are both
+        // 2^16 for a listener and 2^20 for a connection, which Linux's default
+        // `fs.nr_open` never gives out. Here they both end at 64, so the last descriptor inside and the first one past them are both
         // real sockets. `-fsanitize=bounds` traps on an index past a map.
         {
           const src = path.join(buildDir, "join-map-test.c")
           fs.writeFileSync(
             src,
             String.raw`#define NISH_JOIN_FDS 64
+#define NISH_JOIN_LISTENERS 64
 #include "runtime-net.c"
 #define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
 int32_t nish_signal_fd_made(void) { return -1; }
@@ -5981,9 +5982,9 @@ int main(void) {
   if (fcntl(l, F_DUPFD_CLOEXEC, 63) != 63 || fcntl(l, F_DUPFD_CLOEXEC, 64) != 64) FAIL("63 and 64 are in use");
   int32_t in = nish_net_set_option(63, 7, 1), past = nish_net_set_option(64, 7, 1);
   if (in != 0 || past != -95) FAIL("joinable: 63 is %d, 64 is %d", in, past);
-  if (!nish_join_has(nish_net_listeners, 63) || nish_join_has(nish_net_listeners, 64)) FAIL("the listeners' map");
+  if (nish_net_listeners[63] != nish_join_id(63)) FAIL("the listeners' map");
   if (nish_net_close(63) != 0 || nish_net_close(64) != 0) FAIL("the closes");
-  if (nish_join_has(nish_net_listeners, 63)) FAIL("63 kept its bit after the close");
+  if (nish_net_listeners[63] != 0) FAIL("63 kept its mark after the close");
   /* A connection on each: the first is held and released, the second is left alone. */
   int c = taken(l, port, 63);
   if (c != 63) FAIL("the first accept is %d", c);

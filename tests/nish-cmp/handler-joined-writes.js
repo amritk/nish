@@ -302,8 +302,8 @@ export const declared = [
   ...moved(["db-server.ll", "handler.ll", "main.h", "main.ll", "postgres-carrier.ll"], link(["tfb_db"])),
   ...moved(["bench_techempower_server.ll", "prefork.ll"], link(["tfb_entry"])),
   ...moved(["handler.ll", "main.h", "prefork.ll", "server.ll"], link(["web_frameworks_entry"])),
-  ...moved(["handler.ll", "main.h", "main.ll"], link(["net_handler_hold"])),
-  ...since("tests/link/net_handler_hold/main.ts"),
-  onlyCandidate("tests/link/net_prefork_hold/main.ts", "NET_TCP_HOLD"),
-  onlyCandidate("tests/link/net_tcp_hold/main.ts", "NET_TCP_HOLD"),
+  ...moved(["handler.ll", "main.h", "main.ll"], link(["handler_hold"])),
+  ...since("tests/link/handler_hold/main.ts"),
+  onlyCandidate("tests/link/prefork_hold/main.ts", "NET_TCP_HOLD"),
+  onlyCandidate("tests/link/tcp_hold/main.ts", "NET_TCP_HOLD"),
 ]

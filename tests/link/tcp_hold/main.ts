@@ -32,10 +32,12 @@ import {
   unixSocketPair,
 } from "nish:net"
 import { fileClose } from "nish:fs"
-import { Checks, nodelay } from "./checks"
+import { Checks, choose, nodelay } from "./checks"
 
 declare function close(fd: i32): i32
 declare function dup(fd: i32): i32
+declare function listen(fd: i32, backlog: i32): i32
+declare function socket(domain: i32, kind: i32, protocol: i32): i32
 
 /** Refusals the checks below expect, as the runtime answers them on Linux. */
 const EBADF: i32 = -9
@@ -240,6 +242,55 @@ const reuse = (c: Checks): void => {
   netClose(open)
 }
 
+/** A close the runtime cannot see, C's own, leaves a mark behind, and it reaches no other socket by itself. */
+const unseen = (c: Checks): void => {
+  // The listener that takes the number was given `TCP_NODELAY`, so a hold on its connection would show.
+  const chosen: i32 = tcpListenFlags("127.0.0.1", 0, 16, 2)
+  const open: i32 = tcpListen("127.0.0.1", 0, 16)
+  close(open)
+  const other: i32 = dup(chosen)
+  c.same("unseen: another listener takes a listener's number", other, open)
+  const from: i32 = c.dial(other)
+  const conn: i32 = c.take(other)
+  c.same("unseen: and its connection is refused", netSetOption(conn, NET_TCP_HOLD, 1), EOPNOTSUPP)
+  c.same("unseen: and keeps TCP_NODELAY on", nodelay(conn), 1)
+  netClose(conn)
+  netClose(from)
+  c.same("unseen: a program may still mark it", netSetOption(other, NET_TCP_JOINABLE, 1), 0)
+  c.same("unseen: and then its connections are held", c.holdNext(other), 0)
+  netClose(other)
+  netClose(chosen)
+
+  // The same for a listener C made, which no call here has seen.
+  const gone: i32 = tcpListen("127.0.0.1", 0, 16)
+  close(gone)
+  const made: i32 = socket(2, 1, 0)
+  c.same("unseen: a listener made in C takes a listener's number", made, gone)
+  c.same("unseen: it listens", listen(made, 16), 0)
+  choose(made)
+  const caller: i32 = c.dial(made)
+  const taken: i32 = c.take(made)
+  c.same("unseen: its connection is refused", netSetOption(taken, NET_TCP_HOLD, 1), EOPNOTSUPP)
+  c.same("unseen: and keeps the TCP_NODELAY that C gave its listener", nodelay(taken), 1)
+  netClose(taken)
+  netClose(caller)
+  netClose(made)
+
+  // A number that is no socket now: the kernel refuses the option, and nothing else happens.
+  const file: i32 = pollCreate()
+  const marked: i32 = tcpListen("127.0.0.1", 0, 16)
+  const client: i32 = c.dial(marked)
+  const held: i32 = c.take(marked)
+  close(held)
+  const plain: i32 = dup(file)
+  c.same("unseen: what is no socket takes a connection's number", plain, held)
+  c.same("unseen: and the option is an error", netSetOption(plain, NET_TCP_HOLD, 1), ENOTSOCK)
+  netClose(plain)
+  netClose(client)
+  netClose(marked)
+  netClose(file)
+}
+
 /** A close the runtime makes takes the mark with it, so a descriptor made behind its back has none. */
 const closes = (c: Checks): void => {
   const open: i32 = tcpListen("127.0.0.1", 0, 16)
@@ -280,6 +331,7 @@ export const main = (): i32 => {
   choices(c)
   reuse(c)
   closes(c)
+  unseen(c)
   console.log(`failed: ${c.failed}`)
   return c.failed === 0 ? 0 : 1
 }
