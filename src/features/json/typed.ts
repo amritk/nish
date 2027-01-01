@@ -459,7 +459,7 @@ const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
       continue
     }
     const path: string[] = []
-    const problem = jsonDefaultProblem(ctx, field.type, value, path)
+    const problem = jsonDefaultProblem(ctx, field.type, value, path, false)
     if (problem === JSON_NOT_DEFAULT) {
       jsonBadDefault(
         ctx,
@@ -501,7 +501,7 @@ const jsonNoRowDefault = (ctx: CheckContext, field: FieldInfo): string => {
     return ""
   }
   const path: string[] = []
-  return jsonResetProblem(ctx, made, path)
+  return jsonResetProblem(ctx, made, path, true)
 }
 
 /** `jsonDefaultProblem`'s answer for a value that is no default of the field's type. */
@@ -513,7 +513,7 @@ const JSON_NOT_DEFAULT: string = "-"
  * type, `new Map()` of a `Map` type or `new C()` of the class `type` is, and
  * otherwise the class's reason. `path` is the classes being reset around it.
  */
-const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: string[]): string => {
+const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: string[], rawToo: boolean): string => {
   if (value.kind === NodeKind.Array) {
     return value.children.length === 0 && ctx.table.isArray(type) && !ctx.table.isNullable(type)
       ? ""
@@ -533,7 +533,7 @@ const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: str
   if (made === null || made.type !== type || value.children[1].children.length > 0) {
     return JSON_NOT_DEFAULT
   }
-  return jsonResetProblem(ctx, made, path)
+  return jsonResetProblem(ctx, made, path, rawToo)
 }
 
 /**
@@ -541,9 +541,12 @@ const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: str
  * or `""` when it can: `JsonNumber`, or a plain class whose constructor takes
  * no arguments and only assigns defaults, and whose every field has one, a
  * literal initializer or a default `jsonDefaultProblem` accepts.
+ *
+ * `rawToo` is a table's answer: it resets no object, and writes a new
+ * `JsonRaw`'s `null` as the text it is.
  */
-const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): string => {
-  if (cls.jsonNumber) {
+const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[], rawToo: boolean): string => {
+  if (cls.jsonNumber || (rawToo && cls.jsonRaw)) {
     return ""
   }
   for (const outer of path) {
@@ -580,7 +583,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
     const assigned: Node | null = init ?? jsonCtorAssignment(cls.decl, field.name)
     if (assigned !== null) {
       const value = assigned.kind === NodeKind.Binary ? assigned.children[1] : assigned
-      problem = jsonDefaultProblem(ctx, field.type, value, path)
+      problem = jsonDefaultProblem(ctx, field.type, value, path, rawToo)
       if (problem === JSON_NOT_DEFAULT) {
         problem = `\`${cls.name}.${field.name}\`'s default is not \`[]\`, \`new Map()\` or a \`new\` with no arguments`
       }
@@ -987,7 +990,7 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
   const cls = f.cls
   if (f.kind === JSON_FIELD_CLASS && cls !== null) {
     const path: string[] = [info.name]
-    const problem = jsonResetProblem(ctx, cls, path)
+    const problem = jsonResetProblem(ctx, cls, path, false)
     return problem === ""
       ? ""
       : `\`${info.name}.${field.name}\`'s object cannot be reset in place: ${problem}`

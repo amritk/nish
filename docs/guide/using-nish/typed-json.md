@@ -841,7 +841,7 @@ A `coerce` class gives no `unknown`, and the option itself is `true` or
 
 `jsonDecodeTable` reads the same JSON with the same checks as `jsonDecode`, and
 writes a `JsonTable<T>` instead of objects: one array of `i32` words, in which
-a string is its place in the input. Use it for a
+a string read from the input is its place there. Use it for a
 large document that another program will read a small part of, such as a page
 that views it from JavaScript:
 
@@ -886,8 +886,10 @@ The words are `table.words`, up to `table.used`, and their meaning is the
 [JSON table format](https://github.com/amritk/nish/blob/main/docs/json-views.md). Nish has no reader for a table yet:
 decode into objects with `jsonDecode` when this program uses the values.
 
-- **The input stays part of the table.** A string is an offset into
-  `table.source`, so keep those bytes, unchanged, for as long as the table.
+- **The input stays part of the table.** A string read from it is an offset into
+  `table.source`, so keep those bytes, unchanged, for as long as the table. A
+  string that is its field's default is not in them: its slot holds a number and
+  the length -1.
 - **A `coerce` class** is decoded with `jsonDecodeTableCoerce(c, table)`, which
   repairs and logs what `jsonDecodeCoerce` does.
 - **Memory.** `table.maxWords` is the most words a table may take. Set it
@@ -897,8 +899,10 @@ decode into objects with `jsonDecode` when this program uses the values.
 - **A table can be decoded into again**, and reuses its words.
 
 The compiler refuses a table whose root is a tagged union, a `JsonRaw` or a
-`JsonNumber`, and one with an optional field whose default is `new C(...)` with
-arguments (NL2919). Wrap the union in a class with one field.
+`JsonNumber` (NL2919). Wrap the union in a class with one field. It also refuses
+one with an optional field whose default is `new C(...)` with arguments, or
+`new C()` where the constructor of `C` assigns a literal: give that field of `C`
+an initializer instead.
 
 ## Limits
 
@@ -946,7 +950,7 @@ starts both again.
 | `JSON_DECODE_MAP_LIMIT` | -25 | more keys than `d.maxMapKeys`, over every map in the input | the first key past it |
 | `JSON_DECODE_TAG` | -26 | a [tagged union](#tagged-unions)'s tag that is missing, is not a string, or names no variant; or, decoding one variant's class by itself, a tag that is not that variant's (one that is missing is `JSON_DECODE_MISSING` there) | the tag's value, or the object's `{` when it is missing |
 | `JSON_DECODE_CONSTRAINT` | -27 | a value that breaks one of its field's [`constraints`](#checking-values-as-they-are-read-constraints); `d.failedKeyword` says which. Also a `multipleOf` that `maxMultipleOfSteps` left no steps to check | the value |
-| `JSON_DECODE_TABLE_LIMIT` | -28 | a [table](#decoding-into-a-table) of more words than `maxWords`, or JSON too long for its offsets; `jsonDecodeTable` and `jsonDecodeTableCoerce` answer it, and `d.failed` does not hold it | not set |
+| `JSON_DECODE_TABLE_LIMIT` | -28 | a [table](#decoding-into-a-table) of more words than `maxWords`, or JSON too long for its offsets; `jsonDecodeTable` and `jsonDecodeTableCoerce` answer it over any other code, and `d.failed` does not hold it | wherever the decoding left it |
 | `JSON_DECODE_REF_EXTERNAL` | -40 | a [`$ref`](#following-a-ref) that does not start with `#` | not set |
 | `JSON_DECODE_REF_POINTER` | -41 | a `$ref` that does not name one entry of the table, or is badly escaped | not set |
 | `JSON_DECODE_REF_MISSING` | -42 | a `$ref` to an entry the table does not have | not set |

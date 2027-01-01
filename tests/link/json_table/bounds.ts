@@ -1,0 +1,196 @@
+// What a repeated key, a limit and a window of a larger buffer may cost, and
+// what each leaves: the answer `jsonDecode` gives, in time that grows with the
+// input.
+import { JsonLimits } from "nish/json-tokenizer";
+import {
+  JsonCoerceDecoder,
+  JsonDecoder,
+  JsonRaw,
+  JsonTable,
+  jsonDecode,
+  jsonDecodeCoerce,
+  jsonDecodeTable,
+  jsonDecodeTableCoerce,
+} from "nish/json-typed";
+import { AT_ROOT, AT_STOPPED, View, bytes } from "./view";
+
+/** A map, a bounded number and a rest map. */
+export class Keys {
+  static readonly json = { rest: "extra", constraints: { n: { minimum: 5 } } };
+  m: Map<string, i32>;
+  n: i32 = 5;
+  extra: Map<string, JsonRaw>;
+  constructor() {
+    this.m = new Map<string, i32>();
+    this.extra = new Map<string, JsonRaw>();
+  }
+}
+
+/** `Keys` read under `coerce`. */
+export class SoftKeys {
+  static readonly json = { coerce: true, rest: "extra" };
+  m: Map<string, i32>;
+  extra: Map<string, JsonRaw>;
+  constructor() {
+    this.m = new Map<string, i32>();
+    this.extra = new Map<string, JsonRaw>();
+  }
+}
+
+/** A record of two words. */
+export class Pair {
+  a: i32 = 0;
+  b: i32 = 0;
+}
+
+/** A record that holds another. */
+export class Outer {
+  x: Pair;
+  y: i32 = 0;
+  constructor() {
+    this.x = new Pair();
+  }
+}
+
+/** A class whose default holds a `JsonRaw` of its own. */
+export class Held {
+  v: JsonRaw;
+  k: i32 = 4;
+  constructor() {
+    this.v = new JsonRaw();
+  }
+}
+
+/** Two optional keys whose defaults are a `JsonRaw`, at the top and one class down. */
+export class Loose {
+  static readonly json = { optional: ["raw", "held"] };
+  raw: JsonRaw = new JsonRaw();
+  held: Held = new Held();
+}
+
+/** Decodes `text` both ways with room for `maxMapKeys` keys and `maxWords` words, and prints both answers. */
+const agree = (name: string, text: string, maxMapKeys: i32, maxWords: i32): void => {
+  const json = bytes(text);
+  const n = toI32(json.length);
+  const d = new JsonDecoder(json, 0, n, new JsonLimits());
+  d.maxMapKeys = maxMapKeys;
+  const code = jsonDecode(d, new Keys());
+  const object = `${code} at ${d.errorAt}, keyword ${d.failedKeyword}`;
+  const e = new JsonDecoder(json, 0, n, new JsonLimits());
+  e.maxMapKeys = maxMapKeys;
+  const out = new JsonTable<Keys>();
+  out.maxWords = maxWords;
+  const answer = jsonDecodeTable(e, out);
+  const table = `${answer} at ${e.errorAt}, keyword ${e.failedKeyword}`;
+  console.log(`${name}: ${table}`);
+  if (table !== object) {
+    console.log(`  DIFFERS: ${object}`);
+  }
+};
+
+/** `agree` under `coerce`, where the answer is what stopped the decoding. */
+const agreeSoft = (name: string, text: string, maxMapKeys: i32, maxWords: i32): void => {
+  const json = bytes(text);
+  const n = toI32(json.length);
+  const c = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
+  c.d.maxMapKeys = maxMapKeys;
+  jsonDecodeCoerce(c, new SoftKeys());
+  const object = `0, stopped ${c.stopped} at ${c.errorAt}`;
+  const e = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
+  e.d.maxMapKeys = maxMapKeys;
+  const out = new JsonTable<SoftKeys>();
+  out.maxWords = maxWords;
+  const answer = jsonDecodeTableCoerce(e, out);
+  const table = `${answer}, stopped ${out.words[AT_STOPPED]} at ${e.errorAt}`;
+  console.log(`${name}: ${table}`);
+  if (table !== object) {
+    console.log(`  DIFFERS: ${object}`);
+  }
+};
+
+/** The header's three zero words and the three a strict table leaves 0, after records that did not fit. */
+const header = (): void => {
+  const json = bytes('{"x":{"a":7,"b":9},"y":5}');
+  const out = new JsonTable<Outer>();
+  out.maxWords = 16;
+  const code = jsonDecodeTable(new JsonDecoder(json, 0, toI32(json.length), new JsonLimits()), out);
+  const { words } = out;
+  console.log(
+    `past the limit: ${code}, words ${words[0]} ${words[1]} ${words[2]}, ${words[11]} ${words[12]} ${words[13]}`
+  );
+};
+
+/** What `text` leaves in a `Loose`, as `jsonDecode` and as `jsonDecodeTable` fill it. */
+const loose = (text: string): void => {
+  const json = bytes(text);
+  const n = toI32(json.length);
+  const o = new Loose();
+  const code = jsonDecode(new JsonDecoder(json, 0, n, new JsonLimits()), o);
+  const object = `${code} ${o.raw.text()} ${o.held.v.text()} ${o.held.k}`;
+  const out = new JsonTable<Loose>();
+  const answer = jsonDecodeTable(new JsonDecoder(json, 0, n, new JsonLimits()), out);
+  const v = new View(out.words, out.used, json, ["null", "null"]);
+  const row = v.word(AT_ROOT);
+  const held = v.word(row + 2);
+  console.log(`a raw default, ${text}: ${answer} ${v.string(row)} ${v.string(held)} ${v.word(held + 2)}`);
+  console.log(`  jsonDecode: ${object}`);
+};
+
+/** One key `n` times over in one map: a walk of every earlier one for each would take minutes. */
+const repeated = (n: i32): void => {
+  const json = bytes('{"m":{');
+  const entry = bytes('"');
+  for (let i: i32 = 0; i < 200; i += 1) {
+    entry.push(107);
+  }
+  for (const b of bytes('":1,')) {
+    entry.push(b);
+  }
+  for (let i: i32 = 0; i < n; i += 1) {
+    for (const b of entry) {
+      json.push(b);
+    }
+  }
+  for (const b of bytes('"z":1}}')) {
+    json.push(b);
+  }
+  const d = new JsonDecoder(json, 0, toI32(json.length), new JsonLimits());
+  d.maxMapKeys = n + 1;
+  const start = Date.now();
+  const code = jsonDecodeTable(d, new JsonTable<Keys>());
+  console.log(`one key ${n} times: ${code}, in time ${Date.now() - start < 4000}`);
+};
+
+/** `n` small inputs at the start of a large buffer: a search to its end for each would take many seconds. */
+const windows = (n: i32): void => {
+  const text = bytes('{"m":{},"z":"q"}');
+  const json = new Array<u8>(33554432);
+  for (let i: i32 = 0; i < toI32(text.length) && i < toI32(json.length); i += 1) {
+    json[i] = text[i];
+  }
+  const d = new JsonDecoder(json, 0, toI32(text.length), new JsonLimits());
+  const out = new JsonTable<Keys>();
+  const start = Date.now();
+  let code: i32 = 0;
+  for (let i: i32 = 0; i < n; i += 1) {
+    d.reset(json, 0, toI32(text.length));
+    code |= jsonDecodeTable(d, out);
+  }
+  console.log(`${n} windows: ${code}, in time ${Date.now() - start < 4000}`);
+};
+
+/** Runs every check of this file. */
+export const bounds = (): void => {
+  agree("rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
+  agree("rest key past the key limit", '{"m":{},"p":1,"q":2}', 1, 1000);
+  agree("map key repeated past the key limit", '{"m":{"p":1,"p":2}}', 1, 1000);
+  agree("repeated key in a small table", '{"m":{"p":1,"p":2}}', 9, 60);
+  agree("constraint after a repeated key", '{"m":{"p":1,"p":2},"n":1}', 9, 1000);
+  agreeSoft("coerce, rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
+  agreeSoft("coerce, repeated key in a small table", '{"m":{"p":1,"p":2}}', 9, 60);
+  header();
+  loose("{}");
+  loose('{"raw":[1],"held":{"v":true,"k":2}}');
+  repeated(30000);
+  windows(4000);
+};

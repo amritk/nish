@@ -13,6 +13,7 @@ import {
   jsonDecodeTable,
   jsonDecodeTableCoerce,
 } from "nish/json-typed";
+import { bounds } from "./bounds";
 import { Flat, flat } from "./flat";
 import { docObject, softObject } from "./objects";
 import { random } from "./random";
@@ -178,5 +179,6 @@ export const main = (): i32 => {
   limited(14);
   limited(64);
   lowered(64);
+  bounds();
   return random();
 };

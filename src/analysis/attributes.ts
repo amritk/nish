@@ -6787,7 +6787,7 @@ const isTableMethod = (program: CheckedProgram, sig: FunctionSig, callee: Functi
 }
 
 /**
- * Typed JSON: an instantiation of `jsonDecode` or `jsonEncode` is never called
+ * Typed JSON: an instantiation of `jsonDecode`, a sibling of it or `jsonEncode` is never called
  * and never defined. Every call of it is lowered in place to code written from
  * the class's fields (`src/features/json/emit.ts`), and its source body is Node's, so
  * nothing is read off it: the instance says what that code does.

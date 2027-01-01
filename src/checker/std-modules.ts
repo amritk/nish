@@ -241,7 +241,8 @@ export const isMapExtrasModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(MAP_EXTRAS_SPECIFIER)
 
 /**
- * `nish/json-typed`: ordinary Nish but for `jsonDecode` and `jsonEncode`,
+ * `nish/json-typed`: ordinary Nish but for `jsonDecode`, its siblings (the
+ * table decoders among them) and `jsonEncode`,
  * whose every call the compiler lowers in place to code it writes from the
  * class's fields (`src/features/json/typed.ts`, `src/features/json/emit.ts`). The module writes
  * a `.ll` of its own for everything else in it.

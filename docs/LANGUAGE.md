@@ -17356,7 +17356,7 @@ anything it would not otherwise have.
   | more keys, over every `Map` field of the decoding, than `d.maxMapKeys` (4,096 unless set) | `JSON_DECODE_MAP_LIMIT` (-25) | the first key past it |
   | a union's tag missing, not a string, or a string no variant writes | `JSON_DECODE_TAG` (-26) | the tag's value, or the object's `{` when it has none |
   | a value one of its field's `constraints` refuses; `d.failedKeyword` names the keyword | `JSON_DECODE_CONSTRAINT` (-27) | the value, an array's `[` or a map's `{` |
-  | a table past `maxWords`, from `jsonDecodeTable` only (below) | `JSON_DECODE_TABLE_LIMIT` (-28), answered and not in `d.failed` | not set |
+  | a table past `maxWords`, from `jsonDecodeTable` only (below) | `JSON_DECODE_TABLE_LIMIT` (-28), answered over any other code and not in `d.failed` | as the decoding left it |
   | text that is not JSON, or that crosses a `JsonLimits` limit | the tokenizer's `JSON_TOK_ERR_*` (-1 to -13) | the tokenizer's |
 
   Nothing an input holds panics: the recursion is the data's, so the
@@ -17656,7 +17656,7 @@ anything it would not otherwise have.
 - **A table is decoded with `jsonDecodeTable`.** `jsonDecodeTable(d, out)`
   reads what `jsonDecode` reads into a `JsonTable<T>`: `i32` words in
   [the format of a JSON table](json-views.md), with a row where `jsonDecode`
-  makes an object and, for a string, its place in `out.source`. `T` is inferred from `out`. It
+  makes an object and, for a string, its place in `out.source`, or the number of a default's text. `T` is inferred from `out`. It
   answers the code `jsonDecode` answers, at the same `errorAt`, and the
   rules for a class, its options and its fields are those above. For a
   `coerce` class it is `jsonDecodeTableCoerce(c, out)`, which makes the

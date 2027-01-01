@@ -4267,7 +4267,9 @@ export class JsonTableWriter {
         }
         const b: i64 = toI64(at) + toI64(taken - 1) * step
         if (this.same(key, word, this.at(b), this.at(b + toI64(1)))) {
+          // One is enough: the run is done again, so the rest of this index is not read.
           this.recheck = true
+          return
         }
         place = place < mask ? place + 1 : 0
       }
@@ -4390,13 +4392,18 @@ export class JsonTableWriter {
   }
 
   /**
-   * Doubles `seen`, moving every key by the hash it is stored with.
+   * Doubles `seen`, moving every key by the hash it is stored with. A key's
+   * entry takes three words or more, so a table with no room for the keys has
+   * already passed its limit.
    *
    * @param places How many places it has.
    */
   private widen(places: i64): void {
     const next: i64 = places < toI64(64) ? toI64(64) : places << toI64(1)
-    if (next > toI64(JSON_TABLE_MAX_KEYS) || next > toI64(this.maxWords)) {
+    if (
+      next > toI64(JSON_TABLE_MAX_KEYS) ||
+      toI64(this.seenCount) * toI64(3) > toI64(this.maxWords)
+    ) {
       this.full = true
       return
     }
@@ -4546,21 +4553,23 @@ export class JsonTableWriter {
   }
 
   /**
-   * The first byte of `source` past ASCII at or after `from`.
+   * The first byte of the input past ASCII at or after `from`.
    *
    * @param from Where to look from.
-   * @returns Its index; the length of `source` when there is none.
+   * @returns Its index; at or past the input's end when there is none.
    */
   private nextHigh(from: i32): i32 {
     const src: u8[] = this.source
+    // The input may be a window of a much larger array.
+    const to: i32 = this.to
     let i: i32 = from
-    while (i >= 0 && i <= toI32(src.length) - 16) {
+    while (i >= 0 && i < to && i <= toI32(src.length) - 16) {
       if (bitmask(ge(loadU8x16(src, i), splatU8x16(0x80))) !== 0) {
         break
       }
       i += 16
     }
-    while (i >= 0 && i < toI32(src.length) && src[i] < 0x80) {
+    while (i >= 0 && i < to && i < toI32(src.length) && src[i] < 0x80) {
       i += 1
     }
     return i
@@ -4800,6 +4809,19 @@ export class JsonTableWriter {
   }
 
   /**
+   * Asks for a second run when the first stopped at a map's key limit: the
+   * key over it may be one a `rest` map already had, which is then the problem
+   * `jsonDecode` reports, and only a run that looks each key up can tell.
+   *
+   * @param failed What stopped the run.
+   */
+  private recount(failed: i32): void {
+    if (failed === JSON_DECODE_MAP_LIMIT) {
+      this.recheck = true
+    }
+  }
+
+  /**
    * Ends a run of a strict decoding.
    *
    * @param d The decoder, reset to the start when the answer is `true`.
@@ -4810,9 +4832,12 @@ export class JsonTableWriter {
    */
   again(d: JsonDecoder): boolean {
     d.finish()
+    this.recount(d.failed)
     if (!this.twice()) {
       return false
     }
+    // What the run now thrown away refused.
+    d.failedKeyword = 0
     d.reset(this.source, this.from, this.size())
     return true
   }
@@ -4828,6 +4853,7 @@ export class JsonTableWriter {
    */
   againCoerce(c: JsonCoerceDecoder): boolean {
     c.coerceFinish()
+    this.recount(c.stopped)
     if (!this.twice()) {
       return false
     }
@@ -4885,10 +4911,11 @@ export class JsonTableWriter {
     if (log !== 0) {
       this.set(log, kept)
     }
+    const code: i32 = this.head(layout, root, JSON_DECODE_OK, c.errorAt)
     this.set(11, c.stopped)
     this.set(12, c.repairCount)
-    this.set(13, log)
-    return this.head(layout, root, JSON_DECODE_OK, c.errorAt)
+    this.set(13, this.full ? 0 : log)
+    return code
   }
 
   /**
@@ -4902,6 +4929,15 @@ export class JsonTableWriter {
    */
   private head(layout: i32, root: i32, failed: i32, errorAt: i32): i32 {
     const code: i32 = this.full ? JSON_DECODE_TABLE_LIMIT : failed
+    if (this.full) {
+      // A record with no room was written at row 0, over the header.
+      for (let i: i32 = 0; i < JSON_TABLE_HEADER; i += 1) {
+        this.set(i, 0)
+      }
+    }
+    if (toI32(this.seen.length) > 0) {
+      this.seen = []
+    }
     this.set(3, layout)
     this.set(4, lowWord(this.key0))
     this.set(5, lowWord(this.key0 >> toU64(32)))
@@ -5034,7 +5070,9 @@ export class JsonTable<T> {
   /**
    * The most words the table may take, 268435456 (1 GiB) unless set lower;
    * past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps
-   * as many again beside it for the lists and maps that are open.
+   * as many again beside it for the lists and maps that are open, and while it
+   * decodes a body that gives a map key twice, at most eight times as many for
+   * the keys.
    */
   maxWords: i32 = JSON_TABLE_MAX_WORDS
   /** What the decoder writes the table with. */
