@@ -1143,11 +1143,7 @@ const manifestKeepLinkEntries = (
   const stop = read.ends[at]
   const problem = manifestLinkProblem(kind, entry)
   if (start < 0 || start >= manifest.length || manifest.charCodeAt(start) !== QUOTE) {
-    out.refuse(
-      `${manifestJsonKind(manifest, start)} in \`${kind}\` is not a string${out.shape}`,
-      start,
-      stop
-    )
+    out.refuse(`${manifestJsonKind(manifest, start)} in \`${kind}\` is not a string${out.shape}`, start, stop)
   } else if (problem.length > 0) {
     out.refuse(`${problem}${out.entry}`, start, stop)
   } else {
@@ -1336,16 +1332,16 @@ export class CImportEntry {
   header: string
   std: string
   overrides: string
-  /** `"lang": "c++"`. */
-  cxx: boolean
   asked: LinkRequest
   /** The headers and directories bound besides `header`, as an `#include` names them: an umbrella header's parts. */
   include: ManifestList
-  /** Whether `link` is written: it then stands for the libraries `pkg-config` answers. */
-  linkGiven: boolean
   /** The span of the entry's name, where a refusal of the whole entry points. */
   start: i32
   end: i32
+  /** `"lang": "c++"`. */
+  cxx: boolean
+  /** Whether `link` is written: it then stands for the libraries `pkg-config` answers. */
+  linkGiven: boolean
 
   constructor(name: string, start: i32, end: i32) {
     this.name = name
@@ -1382,7 +1378,7 @@ export class CImportsManifest {
   }
 }
 
-/** Whether `text` is a name `-std=` may be given: letters, digits, `+` and `:`, a letter first. */
+/** Whether `text` is a name `-std=` may be given: lowercase letters, digits, `+` and `:`, a letter first. */
 const manifestStdName = (text: string): boolean => {
   let i = 0
   while (i < text.length) {
@@ -1453,6 +1449,17 @@ const manifestReadCImportText = (
   }
 }
 
+/** The list the C import key `key` writes into `entry`, or null for a key that is one string. */
+const manifestCImportList = (entry: CImportEntry, key: string): ManifestList | null => {
+  if (key === "includeDirs" || key === "defines") {
+    return entry.asked.list(key)
+  }
+  if (key === "link") {
+    return entry.asked.list("libraries")
+  }
+  return key === "include" ? entry.include : null
+}
+
 /** The object at `manifest[at]` read into `into`; a key this reader does not know is refused. */
 const manifestReadCImport = (
   manifest: string,
@@ -1486,14 +1493,7 @@ const manifestReadCImport = (
     const key = members.keys[k]
     const valueAt = members.valueAt[k]
     const valueEnd = members.valueEnd[k]
-    const list: ManifestList | null =
-      key === "includeDirs" || key === "defines"
-        ? into.asked.list(key)
-        : key === "link"
-          ? into.asked.list("libraries")
-          : key === "include"
-            ? into.include
-            : null
+    const list = manifestCImportList(into, key)
     if (list !== null) {
       manifestReadLinkList(manifest, valueAt, valueEnd, key, list, out)
       into.linkGiven = into.linkGiven || key === "link"
@@ -1506,11 +1506,7 @@ const manifestReadCImport = (
     ) {
       manifestReadCImportText(manifest, valueAt, valueEnd, key, into, out)
     } else {
-      out.refuse(
-        `\`${key}\` is no key of \`${into.name}\`${out.shape}`,
-        members.keyAt[k],
-        members.keyEnd[k]
-      )
+      out.refuse(`\`${key}\` is no key of \`${into.name}\`${out.shape}`, members.keyAt[k], members.keyEnd[k])
     }
     k = k + 1
   }
@@ -1518,12 +1514,45 @@ const manifestReadCImport = (
     out.refuse(`\`${into.name}\` names no \`header\`${out.shape}`, into.start, into.end)
   }
   if (into.cxx && into.overrides.length > 0) {
-    out.refuse(
-      `\`${into.name}\` is C++, which takes no \`overrides\`${out.entry}`,
-      into.start,
-      into.end
-    )
+    out.refuse(`\`${into.name}\` is C++, which takes no \`overrides\`${out.entry}`, into.start, into.end)
   }
+}
+
+/** Reads the `k`th entry of `cImports` and each one after it. */
+const manifestReadCImports = (
+  manifest: string,
+  members: ManifestMembers,
+  k: i32,
+  read: LinkManifest,
+  out: CImportsManifest
+): void => {
+  if (
+    k < 0 ||
+    k >= members.keys.length ||
+    k >= members.keyAt.length ||
+    k >= members.keyEnd.length ||
+    k >= members.valueAt.length ||
+    k >= members.valueEnd.length
+  ) {
+    return
+  }
+  const name = members.keys[k]
+  const fold = name.toLowerCase()
+  const problem = manifestLinkProblem("cImports", name)
+  const entry = new CImportEntry(name, members.keyAt[k], members.keyEnd[k])
+  if (problem.length > 0) {
+    read.refuse(`${problem}${C_IMPORT_ENTRY}`, entry.start, entry.end)
+  } else if (out.entries.some((other) => other.name.toLowerCase() === fold)) {
+    read.refuse(
+      `\`${name}\` is named twice in \`cImports\`, where case does not tell two names apart${C_IMPORT_SHAPE}`,
+      entry.start,
+      entry.end
+    )
+  } else {
+    manifestReadCImport(manifest, members.valueAt[k], members.valueEnd[k], entry, read)
+    out.entries.push(entry)
+  }
+  manifestReadCImports(manifest, members, k + 1, read, out)
 }
 
 /**
@@ -1545,34 +1574,7 @@ export const manifestCImports = (manifest: string, at: i32, end: i32): CImportsM
     read.refuse(`\`cImports\` is not an object${C_IMPORT_SHAPE}`, at, end)
     return out
   }
-  const folded: string[] = []
-  let k = 0
-  while (
-    k < members.keys.length &&
-    k < members.keyAt.length &&
-    k < members.keyEnd.length &&
-    k < members.valueAt.length &&
-    k < members.valueEnd.length
-  ) {
-    const name = members.keys[k]
-    const problem = manifestLinkProblem("cImports", name)
-    const fold = name.toLowerCase()
-    if (problem.length > 0) {
-      read.refuse(`${problem}${C_IMPORT_ENTRY}`, members.keyAt[k], members.keyEnd[k])
-    } else if (folded.indexOf(fold) >= 0) {
-      read.refuse(
-        `\`${name}\` is named twice in \`cImports\`, where case does not tell two names apart${C_IMPORT_SHAPE}`,
-        members.keyAt[k],
-        members.keyEnd[k]
-      )
-    } else {
-      folded.push(fold)
-      const entry = new CImportEntry(name, members.keyAt[k], members.keyEnd[k])
-      manifestReadCImport(manifest, members.valueAt[k], members.valueEnd[k], entry, read)
-      out.entries.push(entry)
-    }
-    k = k + 1
-  }
+  manifestReadCImports(manifest, members, 0, read, out)
   return out
 }
 

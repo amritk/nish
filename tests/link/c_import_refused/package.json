@@ -1,0 +1,17 @@
+{
+  "name": "c-import-refused",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h",
+        "overrides": "c/one.json"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

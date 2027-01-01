@@ -1,0 +1,1 @@
+`nish c-import` refuses `c/one.h` (overrides: "allow" glob "three" matches no function the header declares, and no variable)

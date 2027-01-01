@@ -1,0 +1,34 @@
+{
+  "name": "c-import-build",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "vec": {
+        "header": "vec.h",
+        "includeDirs": [
+          "c"
+        ],
+        "defines": [
+          "VEC_WIDE=1"
+        ],
+        "std": "c11",
+        "include": [
+          "vec/"
+        ],
+        "overrides": "c/vec.json"
+      },
+      "maths": {
+        "header": "math.h",
+        "overrides": "c/maths.json",
+        "link": [
+          "m"
+        ]
+      }
+    },
+    "link": {
+      "sources": [
+        "c/vec.c"
+      ]
+    }
+  }
+}

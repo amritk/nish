@@ -13,7 +13,7 @@ import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
 import { Lexer } from "../syntax/lexer"
 import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames, unsafeModule } from "./nish-modules"
-import { STD_PREFIX } from "../driver/branding"
+import { C_SCHEME, STD_PREFIX } from "../driver/branding"
 import { parseBareSpecifier } from "../driver/packages"
 import { rejectStoredMask } from "../features/simd/simd"
 import { hostTypeProblem } from "../features/module-storage/host"
@@ -1229,19 +1229,21 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
     return
   }
   const specifier = decl.text
-  // Four forms are legal. `nish:` names a builtin and resolves to no file, so
+  // Five forms are legal. `nish:` names a builtin and resolves to no file, so
   // it is let through here and validated in pass 1b, where an unknown one reads
   // as a bad module instead of a missing file; `nish/` names a standard-library
   // module, which is ordinary source resolved from beside the compiler; `./x`
   // and `../x` name a file; and since WP21 S2 a package name resolves through
-  // `node_modules` and the `nish` export condition (wp21 §5b). What is left is
-  // a specifier that is none of them — an absolute path, a URL scheme, a scope
-  // with no package after it — and the message lists the four rather than
+  // `node_modules` and the `nish` export condition (wp21 §5b). `c:x` names a C
+  // library the package's `cImports` declares, which the loader answers. What is
+  // left is a specifier that is none of them — an absolute path, a URL scheme, a
+  // scope with no package after it — and the message lists the forms rather than
   // naming the one thing it refused, because the mistake is almost always a
   // form the reader thought was legal.
   if (
     !isNishSpecifier(specifier) &&
     !specifier.startsWith(STD_PREFIX) &&
+    !specifier.startsWith(C_SCHEME) &&
     !specifier.startsWith("./") &&
     !specifier.startsWith("../") &&
     parseBareSpecifier(specifier) === null

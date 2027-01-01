@@ -189,6 +189,7 @@ import {
 } from "../support/paths"
 import {
   BUILTIN_SCHEME,
+  C_SCHEME,
   CLI,
   LANGUAGE,
   PACKAGE_CONDITION,
@@ -197,7 +198,13 @@ import {
   STD_PREFIX,
   VERSION,
 } from "./branding"
+import { CImportSite, CImportUse, cModuleDir, CModulePlace, writeCModule } from "./c-modules"
+import { sha256Hex } from "./run-cache"
 import {
+  CImportEntry,
+  C_IMPORT_FAILED,
+  C_IMPORT_SHAPE,
+  C_IMPORT_UNNAMED,
   grantPlace,
   EngineFloor,
   MANIFEST_FOUND,
@@ -207,7 +214,9 @@ import {
   manifestEngineRange,
   manifestMalformedAt,
   manifestCapabilities,
+  manifestCImports,
   manifestHost,
+  manifestLink,
   manifestNish,
   manifestNoPanic,
   manifestVersion,
@@ -400,6 +409,12 @@ export class PackageCopy {
     this.version = version
   }
 }
+
+/** The library's own table of C imports, in `std/`. */
+const C_IMPORTS_FILE: string = "c-imports.json"
+
+/** Why a `c:` import is refused when the manifest that names it was, which is reported where it is written. */
+const refusedManifest = (path: string): string => `${path} is refused${C_IMPORT_FAILED}`
 
 /** The package a module is in: its name, and its real directory, which is `""` for the root package. */
 class PackageOwner {
@@ -744,6 +759,16 @@ export class Compilation {
    */
   siteRoot: string
   /**
+   * Where the record of each generated `c:` module is kept, outside the
+   * package: a private directory the driver names, or "" when it has none,
+   * and then every build generates again.
+   */
+  cRecordRoot: string
+  /** The packages whose `nish.cImports` an import has asked for, each read once. */
+  cSites: CImportSite[]
+  /** The `c:` modules this load generated, one per import of a package. */
+  cUses: CImportUse[]
+  /**
    * Per module, in `modules` order: whether it is in the no-panic scope, by
    * default (every module of the root package, unless `--allow-panics`) or
    * by the root package's `"nish".noPanic` (`readNoPanic`).
@@ -829,6 +854,9 @@ export class Compilation {
     this.analysisUnits = []
     this.rootDirs = []
     this.siteRoot = ""
+    this.cRecordRoot = ""
+    this.cSites = []
+    this.cUses = []
     this.panicScope = []
     this.panicListed = []
     this.manifestAllow = -1
@@ -999,7 +1027,7 @@ export class Compilation {
    */
   settleOwner(unit: ModuleUnit): void {
     const real = this.identityOf(unit.path)
-    let owner = unit.isEntry ? new PackageOwner(ROOT_PACKAGE, "") : this.dependencyAbove(real)
+    let owner = unit.isEntry ? new PackageOwner(ROOT_PACKAGE, "") : this.ownerAt(unit.path, real)
     if (owner === null) {
       for (const spelled of unit.spellings) {
         const found = this.dependencyAbove(spelled)
@@ -1026,6 +1054,19 @@ export class Compilation {
     unit.source.dependency = ""
     unit.source.dependencyVersion = ""
     this.markDependency(unit.source, settled.name, unit.path)
+  }
+
+  /**
+   * The package the module at `path` is in by where it is: a `c:` module is
+   * its importer's, though every one is written below the root package.
+   */
+  ownerAt(path: string, real: string): PackageOwner | null {
+    for (const use of this.cUses) {
+      if (use.path === path) {
+        return new PackageOwner(use.site.ownerName, use.site.ownerDir)
+      }
+    }
+    return this.dependencyAbove(real)
   }
 
   /** The root package's real directory when a bare import links to it and `real` is inside, else the file's own. */
@@ -1315,6 +1356,10 @@ export class Compilation {
     }
     const reached: string[] = []
     const loaded = this.reach(first, seen, reached)
+    // No import edge reaches a manifest: what is wrong in a `nish.cImports` table is kept too.
+    for (const site of this.cSites) {
+      reached.push(site.source.path)
+    }
     const reachedNames = new StringSet()
     for (const reachedName of reached) {
       reachedNames.add(reachedName)
@@ -1710,6 +1755,9 @@ export class Compilation {
    * leaves `std/`, is as before.
    */
   resolveImport(unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule {
+    if (specifier.startsWith(C_SCHEME)) {
+      return this.cModule(unit, identity, specifier)
+    }
     const found = this.resolveSpecifier(dir, specifier)
     if (
       found.error.length > 0 ||
@@ -1766,6 +1814,209 @@ export class Compilation {
   /** The library module with no file that `specifier` names: the gfx page's, or `nish:string`'s. */
   filelessModule(specifier: string): ResolvedModule {
     return specifier === PAGE_GFX_SPECIFIER ? this.pageModule() : this.stringModule()
+  }
+
+  /**
+   * The module `c:<name>` stands for in `unit` (WP99 S12): the importing
+   * package's `nish.cImports` names the header, and `writeCModule` writes the
+   * module from it for this target. Each package's names are its own, so two
+   * that both import `c:zlib` get a module each, in the importer's package.
+   */
+  cModule(unit: ModuleUnit, identity: string, specifier: string): ResolvedModule {
+    const out: ResolvedModule = { path: "", name: "", packageName: "", error: "" }
+    const site = this.cImportSiteOf(unit, identity)
+    const name = specifier.slice(C_SCHEME.length)
+    if (site !== null && site.refused.length > 0) {
+      out.error = site.refused
+      return out
+    }
+    const entry: CImportEntry | null = site === null ? null : site.table.entry(name)
+    if (site === null || entry === null) {
+      out.error = `no package.json names \`${specifier}\` for this module${C_IMPORT_UNNAMED}`
+      return out
+    }
+    const path = joinPath([site.cacheDir, `${name}.ts`])
+    out.path = path
+    out.name = path
+    out.packageName = site.ownerName
+    for (const made of this.cUses) {
+      if (made.path === path) {
+        return out
+      }
+    }
+    const spec = this.opts.target.length > 0 ? this.opts.target : "host"
+    const target = resolveTarget(spec)
+    if (target === null) {
+      out.error = `\`${spec}\` is no target${C_IMPORT_FAILED}`
+      return out
+    }
+    const use = new CImportUse(site, entry, path)
+    out.error = writeCModule(new CModulePlace(this.cRootDir(), spec, target.triple, this.cRecordRoot), use)
+    if (out.error.length === 0) {
+      this.cUses.push(use)
+    }
+    return out
+  }
+
+  /** The directory `.nish/` is made in: the root package's, or the entry's own when it has no `package.json`. */
+  cRootDir(): string {
+    const dir = this.manifestDirAbove(this.entry().path)
+    return dir ?? this.siteRoot
+  }
+
+  /** The `nish.cImports` table that holds for `unit`, or null when no package the build knows holds the module. */
+  cImportSiteOf(unit: ModuleUnit, identity: string): CImportSite | null {
+    if (this.isLibraryFile(identity)) {
+      return this.libraryCImports()
+    }
+    const dir = this.manifestDirAbove(unit.path)
+    const owner = this.dependencyAbove(identity)
+    if (owner !== null) {
+      // Spelled as the import reached it, so a diagnostic in the manifest names the path a reader knows.
+      const spelled = dir !== null && this.identityOf(dir) === owner.dir ? dir : owner.dir
+      return this.dependencyCImports(owner.name, spelled, owner.dir)
+    }
+    return dir !== null && this.rootDirs.indexOf(this.identityOf(dir)) >= 0 ? this.rootCImports(dir) : null
+  }
+
+  /** The library's own table, `std/c-imports.json`, which is a `nish.cImports` object by itself. */
+  libraryCImports(): CImportSite | null {
+    const dir = joinPath([this.libraryRoot(), STD_DIR])
+    const path = joinPath([dir, C_IMPORTS_FILE])
+    const kept = this.keptCImports(path)
+    if (kept !== null) {
+      return kept
+    }
+    const read = readFileSync(path)
+    if (read.isErr()) {
+      return null
+    }
+    const source = new SourceFile(path, read.value)
+    const site = new CImportSite(source, dir, this.identityOf(dir), CLI, "")
+    site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), STD_DIR)
+    this.cSites.push(site)
+    this.readCImportTable(site, source.text.indexOf("{"), source.text.length)
+    return site
+  }
+
+  /** The table of the root package, whose manifest is in `dir`. */
+  rootCImports(dir: string): CImportSite | null {
+    const path = joinPath([dir, "package.json"])
+    const kept = this.keptCImports(path)
+    if (kept !== null) {
+      return kept
+    }
+    const site = this.packageCImports(path, dir, this.identityOf(dir), ROOT_PACKAGE, "")
+    if (site !== null) {
+      site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), "")
+    }
+    return site
+  }
+
+  /**
+   * The table of the dependency `name` at the real directory `realDir`, with
+   * what the root package grants it. Two copies of one package have a cache
+   * directory each: its name ends in a hash of where the copy is.
+   */
+  dependencyCImports(name: string, dir: string, realDir: string): CImportSite | null {
+    const path = joinPath([dir, "package.json"])
+    const kept = this.keptCImports(path)
+    if (kept !== null) {
+      return kept
+    }
+    const site = this.packageCImports(path, dir, realDir, name, realDir)
+    if (site === null) {
+      return null
+    }
+    const prefix = packageSymbolPrefix(name)
+    const spelled = prefix.length > 0 ? prefix.slice(0, prefix.length - 1) : "package"
+    const place = sha256Hex(this.shownDir(realDir)).slice(0, 8)
+    site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), `${spelled}-${place}`)
+    site.label = this.dependencyLabel(name, realDir)
+    this.grantCImports(site, name)
+    return site
+  }
+
+  /** The `<target>` of a cache directory: `--target` as given, or `host`. */
+  cTarget(): string {
+    return this.opts.target.length > 0 ? this.opts.target : "host"
+  }
+
+  /** The table already read from the manifest at `path`, or null. */
+  keptCImports(path: string): CImportSite | null {
+    for (const site of this.cSites) {
+      if (site.source.path === path) {
+        return site
+      }
+    }
+    return null
+  }
+
+  /**
+   * Reads one package's `nish.cImports`, and the `nish.link` beside it, whose
+   * include directories its headers are read with. What is wrong in the
+   * manifest is reported there, once, and refuses every import of the table.
+   */
+  packageCImports(
+    path: string,
+    dir: string,
+    realDir: string,
+    ownerName: string,
+    ownerDir: string
+  ): CImportSite | null {
+    const read = readFileSync(path)
+    if (read.isErr()) {
+      return null
+    }
+    const source = new SourceFile(path, read.value)
+    const site = new CImportSite(source, dir, realDir, ownerName, ownerDir)
+    this.cSites.push(site)
+    const nish = manifestNish(source.text, PACKAGE_CONDITION)
+    if (nish.problem.length > 0) {
+      this.sink.report(source, nish.problemStart, nish.problemEnd, `${nish.problem}${C_IMPORT_SHAPE}`)
+      site.refused = refusedManifest(path)
+      return site
+    }
+    const link = manifestLink(source.text, nish.linkAt, nish.linkEnd, ownerDir.length === 0)
+    site.link = link.own
+    if (link.problems.length > 0) {
+      site.refused = `\`link\` in ${path} is refused (${link.problems[0].message})${C_IMPORT_FAILED}`
+    }
+    this.readCImportTable(site, nish.cImportsAt, nish.cImportsEnd)
+    return site
+  }
+
+  /** Reads the table at `[at, end)` of `site`'s manifest into it, and reports what is wrong with it. */
+  readCImportTable(site: CImportSite, at: i32, end: i32): void {
+    site.table = manifestCImports(site.source.text, at, end)
+    for (const problem of site.table.problems) {
+      this.sink.report(site.source, problem.start, problem.end, problem.message)
+      site.refused = refusedManifest(site.source.path)
+    }
+  }
+
+  /**
+   * What the root package grants `site`, a dependency found as `name`. A root
+   * manifest that cannot be read grants nothing, and neither does one whose
+   * `nish.link` is refused anywhere.
+   */
+  grantCImports(site: CImportSite, name: string): void {
+    const root = this.rootManifest()
+    if (root === null) {
+      return
+    }
+    const nish = manifestNish(root.text, PACKAGE_CONDITION)
+    if (nish.problem.length > 0) {
+      return
+    }
+    const granted = manifestLink(root.text, nish.linkAt, nish.linkEnd, true)
+    if (granted.problems.length > 0) {
+      site.refused = `\`link\` in ${root.path} is refused (${granted.problems[0].message})${C_IMPORT_FAILED}`
+      return
+    }
+    const self = this
+    granted.granteeDirs = granted.grantees.map((grantee) => self.rootPackageDirFor(grantee))
+    site.grant = granted.grantFor(name, site.realDir)
   }
 
   /**

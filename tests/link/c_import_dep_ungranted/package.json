@@ -1,0 +1,22 @@
+{
+  "name": "c-import-dep-ungranted",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_sum": [
+          "ffi"
+        ]
+      }
+    },
+    "link": {
+      "dependencies": {
+        "pkg_sum": {
+          "sources": [
+            "c/sum.c"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+the dependency `pkg_sum` looks for headers in `../../c` for `c:sum`, which the root package does not grant it

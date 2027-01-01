@@ -130,3 +130,30 @@ export const isObjectFile = (bytes: string, page: boolean): boolean => {
   const machine = byteAt(bytes, 1)
   return byteAt(bytes, 0) === 0x64 && (machine === 0x86 || machine === 0xaa)
 }
+
+/**
+ * Runs `pkg-config --cflags --libs <name>` with its answer sent to `scratch`,
+ * a file in a directory no one else can write, and reads the flags. `problem`
+ * says why there is no answer.
+ */
+export const askPkgConfig = (name: string, scratch: string): PkgConfigFlags => {
+  const failed = new PkgConfigFlags()
+  const ask: string[] = ["pkg-config", "--cflags", "--libs", name]
+  const status = spawnSyncTo(ask, scratch, "")
+  const read = readFileSync(scratch)
+  const forget: string[] = ["rm", "-f", "--", scratch]
+  spawnSync(forget)
+  if (status < 0 || status === 127) {
+    failed.problem = `pkg-config could not be started for \`${name}\`; install it`
+    return failed
+  }
+  if (status !== 0 || read.isErr()) {
+    failed.problem = `\`pkg-config --cflags --libs ${name}\` failed (exit ${status})`
+    return failed
+  }
+  const answer = pkgConfigFlags(read.value)
+  if (answer.problem.length > 0) {
+    answer.problem = `pkg-config answers \`${name}\` with ${answer.problem}`
+  }
+  return answer
+}

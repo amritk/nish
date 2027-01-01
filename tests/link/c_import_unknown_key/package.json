@@ -1,0 +1,19 @@
+{
+  "name": "c-import-unknown-key",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h",
+        "libs": [
+          "one"
+        ]
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

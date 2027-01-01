@@ -1,0 +1,16 @@
+{
+  "name": "c-import-bad-value",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "../one.h"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

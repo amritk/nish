@@ -609,7 +609,7 @@ const globMatches = (glob: string, name: string): boolean => {
  * names the header in an `#include "..."` line, and the module names every
  * path in a comment, which `emittable` lets hold printable ASCII only.
  */
-const unsafePath = (path: string): boolean => {
+export const unsafePath = (path: string): boolean => {
   for (let i = 0; i < path.length; i++) {
     const c = path.charCodeAt(i)
     if (!isPrintable(c) || c === 34 || c === 39 || c === 92) {
@@ -635,7 +635,7 @@ class ClangRun {
 }
 
 /** The C compiler `nish build` uses: `$CC`, else `clang`. */
-const importCompiler = (): string => {
+export const importCompiler = (): string => {
   const cc = getenv("CC")
   return cc === null || cc.length === 0 ? "clang" : cc
 }
@@ -693,7 +693,7 @@ const readCapped = (path: string, max: i64): u8[] | null => {
  * it cannot start, -2 when a stream it reads is past `max`. `streamed` leaves
  * the output in its file, for `AstStream`.
  */
-const runClang = (argv: string[], scratch: string, max: i64, streamed: boolean): ClangRun => {
+export const runClang = (argv: string[], scratch: string, max: i64, streamed: boolean): ClangRun => {
   const run = new ClangRun()
   run.status = toI32(spawnSyncTo(argv, `${scratch}/out`, `${scratch}/err`))
   if (run.status === -1) {
@@ -716,7 +716,7 @@ const runClang = (argv: string[], scratch: string, max: i64, streamed: boolean):
  * or "" when none can be made. `mkdir` refuses a name already taken, so a
  * symbolic link planted there is never followed.
  */
-const scratchBeside = (out: string): string => {
+export const scratchBeside = (out: string): string => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const dir = `${dirname(out)}/.nish-c-import-${hexOfI64(monotonicNanos(), 16)}`
     if (mkdirSyncMode(dir, 448).isOk()) {
@@ -1574,7 +1574,7 @@ const byteLimit = (s: string): i64 => {
 }
 
 /** Stores the flag `arg`'s `value` in `args`: why it cannot be taken, or empty. */
-const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
+export const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
   if (arg === "-o") {
     args.out = value
     return ""
@@ -7064,7 +7064,11 @@ export const generateCModule = (args: CImportArgs, triple: string): CModule => {
     anyUnsafe(args.includeDirs) ||
     anyUnsafe(args.bindPaths)
   ) {
-    return failedModule(out, 1, "a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry")
+    return failedModule(
+      out,
+      1,
+      "a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry"
+    )
   }
   const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === headerAbs) {
@@ -7080,7 +7084,11 @@ export const generateCModule = (args: CImportArgs, triple: string): CModule => {
     return failedModule(out, 1, `cannot read ${missing}`)
   }
   if (outAbs !== null && importer.losesHeader(outAbs)) {
-    return failedModule(out, 1, `-o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`)
+    return failedModule(
+      out,
+      1,
+      `-o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`
+    )
   }
   const scratch = scratchBeside(args.out)
   if (scratch.length === 0) {
