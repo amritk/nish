@@ -1976,6 +1976,7 @@ if (!support.ok) {
 ```
 
 Import it like this, after the refusal, so a page that runs never downloads it.
+It imports `page-gfx-advice.mjs`, so a page that copies the files ships both.
 Its elements have `gfx-help-*` classes and no styles, so they take your
 page's. `gfxHelpOf(reason, userAgent, touchPoints)` answers the same words as
 an object, for a page that draws its own. Both go by the user agent, which does

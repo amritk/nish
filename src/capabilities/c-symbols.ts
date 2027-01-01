@@ -105,6 +105,158 @@
 export const isCReservedSymbol = (name: string): boolean =>
   name.startsWith("_") || name.startsWith("napi_") || name.startsWith("node_api_") || isCLibrarySymbol(name)
 
+/** What the variable arguments of a C function follow: nothing the compiler reads, or a format string. */
+export const FORMAT_NONE: i32 = 0
+export const FORMAT_PRINTF: i32 = 1
+export const FORMAT_SCANF: i32 = 2
+
+/**
+ * How many parameters C writes before the `...` of the variadic C library
+ * function `name`, or -1 when this list has no such function (WP99 S7).
+ *
+ * A `declare function` of one with a fixed arity is refused by this answer:
+ * Apple's arm64 ABI puts variable arguments on the stack, so a fixed call
+ * leaves them in registers the callee never reads. The counts are those of
+ * glibc's headers, and of the BSD and macOS manual pages for the names glibc
+ * lacks. `ptrace` (fixed on macOS) and `shm_open` (fixed on Linux) are left
+ * out, because no one spelling is right on both.
+ */
+export const variadicFixed = (name: string): i32 => {
+  if (
+    name === "printf" ||
+    name === "scanf" ||
+    name === "setproctitle" ||
+    name === "syscall" ||
+    name === "ulimit" ||
+    name === "warn" ||
+    name === "warnx" ||
+    name === "wprintf" ||
+    name === "wscanf" ||
+    name === "prctl"
+  ) {
+    return 1
+  }
+  if (
+    name === "argp_error" ||
+    name === "asprintf" ||
+    name === "dprintf" ||
+    name === "err" ||
+    name === "errx" ||
+    name === "execl" ||
+    name === "execle" ||
+    name === "execlp" ||
+    name === "fcntl" ||
+    name === "fcntl64" ||
+    name === "fprintf" ||
+    name === "fscanf" ||
+    name === "fwprintf" ||
+    name === "fwscanf" ||
+    name === "ioctl" ||
+    name === "mq_open" ||
+    name === "obstack_printf" ||
+    name === "open" ||
+    name === "open64" ||
+    name === "printf_l" ||
+    name === "scanf_l" ||
+    name === "sem_open" ||
+    name === "sprintf" ||
+    name === "sscanf" ||
+    name === "swscanf" ||
+    name === "syslog" ||
+    name === "warnc" ||
+    name === "wprintf_l" ||
+    name === "wscanf_l"
+  ) {
+    return 2
+  }
+  if (
+    name === "asprintf_l" ||
+    name === "dprintf_l" ||
+    name === "errc" ||
+    name === "error" ||
+    name === "fprintf_l" ||
+    name === "fscanf_l" ||
+    name === "fwprintf_l" ||
+    name === "fwscanf_l" ||
+    name === "makecontext" ||
+    name === "openat" ||
+    name === "openat64" ||
+    name === "semctl" ||
+    name === "snprintf" ||
+    name === "sprintf_l" ||
+    name === "sscanf_l" ||
+    name === "strfmon" ||
+    name === "swprintf" ||
+    name === "swscanf_l"
+  ) {
+    return 3
+  }
+  if (
+    name === "argp_failure" ||
+    name === "clone" ||
+    name === "mremap" ||
+    name === "snprintf_l" ||
+    name === "strfmon_l" ||
+    name === "swprintf_l"
+  ) {
+    return 4
+  }
+  return name === "error_at_line" ? 5 : -1
+}
+
+/**
+ * The format string the variable arguments of the C library function `name`
+ * follow, which is its last fixed parameter. The wide `printf` functions take a
+ * `wchar_t *`, which Nish has no literal for, so theirs is `FORMAT_NONE`. The
+ * wide `scanf` functions need no literal: each argument is a `CPtr` whatever
+ * the format says.
+ */
+export const variadicFormat = (name: string): i32 => {
+  if (
+    name === "fscanf" ||
+    name === "fscanf_l" ||
+    name === "fwscanf" ||
+    name === "fwscanf_l" ||
+    name === "scanf" ||
+    name === "scanf_l" ||
+    name === "sscanf" ||
+    name === "sscanf_l" ||
+    name === "swscanf" ||
+    name === "swscanf_l" ||
+    name === "wscanf" ||
+    name === "wscanf_l"
+  ) {
+    return FORMAT_SCANF
+  }
+  return name === "argp_error" ||
+    name === "argp_failure" ||
+    name === "asprintf" ||
+    name === "asprintf_l" ||
+    name === "dprintf" ||
+    name === "dprintf_l" ||
+    name === "err" ||
+    name === "errc" ||
+    name === "error" ||
+    name === "error_at_line" ||
+    name === "errx" ||
+    name === "fprintf" ||
+    name === "fprintf_l" ||
+    name === "obstack_printf" ||
+    name === "printf" ||
+    name === "printf_l" ||
+    name === "setproctitle" ||
+    name === "snprintf" ||
+    name === "snprintf_l" ||
+    name === "sprintf" ||
+    name === "sprintf_l" ||
+    name === "syslog" ||
+    name === "warn" ||
+    name === "warnc" ||
+    name === "warnx"
+    ? FORMAT_PRINTF
+    : FORMAT_NONE
+}
+
 /**
  * The variables among the C library's names. A Nish definition of one would
  * replace C's, as a function's would; a `declare const` of one binds it.

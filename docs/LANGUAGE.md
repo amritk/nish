@@ -9992,18 +9992,105 @@ export const main = (): void => {
   The entry touches no arena: the function runs in the arena of the call
   that passed it.
 
+#### A variadic C function
+
+**A `declare function` whose C prototype ends in `...` ends in
+`...args: CVarArg[]`, and a call of it is emitted as a variadic call.** That
+is not a matter of spelling: Apple's arm64 ABI passes variable arguments on
+the stack, Windows x64 passes a `double` in an integer register as well, and
+wasm32 passes them all by one pointer, so a call of a fixed arity links and
+reads garbage there.
+
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32
+
+export const report = (name: string, done: i32, share: f64): void => {
+  printf("%s: %d files, %.1f%%\n", name, done, share)
+}
+```
+
+- **The call names C's type.** The declaration is
+  `declare i32 @printf(i8* …, ...)`, and every call writes
+  `call i32 (i8*, ...) @printf(…)`, one with no variable argument included
+  (`ffi_variadic`, and one case per ABI: `ffi_variadic_aarch64`, `_apple`,
+  `_windows`, `_wasm`).
+- **What a variable argument is.** An `i32`, `i64`, `u32`, `u64`, `f64`,
+  `string` or `CPtr` crosses as it is, and a `boolean`, `i8`, `u8`, `i16` or
+  `u16` widens to an `i32`, as C's default argument promotions do. A `string`
+  is lent NUL-terminated, checked for an inner NUL as a fixed one is. An
+  `f32` is refused, so that the conversion C would make is written, `toF64(x)`
+  (NL2992); anything else, a nullable pointer included, is refused by its type
+  (NL2991, `tests/link/ffi_variadic_type`).
+- **A literal argument.** An integer literal is an `i32` in both number modes,
+  unless its conversion reads another type: under `%ld`, `%zu` or `%td` one
+  that fits the target's width takes it, so `printf("%zu", 6)` compiles for
+  every target. A literal `null` is refused: NL2024 where the conversion reads
+  a `string` or a `CPtr`, and NL2145 where nothing gives it a type.
+- **At least one fixed parameter comes first** (NL2989), no fixed parameter has
+  a default, and a call gives each of them. `CVarArg` is the element type of
+  that rest parameter and nothing else (NL2987, `tests/link/ffi_variadic_place`):
+  no alias, field, variable or parameter of a Nish function has it, and a type
+  of the program named `CVarArg` is that type. A rest parameter of another
+  type on a `declare function` stays
+  `Rest parameters are not supported here` (`reject_ffi_variadic`,
+  `reject_ffi_buffer_rest`), and a variadic function is not passed for a
+  function parameter (NL2999).
+- **A fixed arity is refused where the function is known to be variadic**
+  (NL2986): a variadic function of the C library, `printf`, `open`, `fcntl`
+  and the rest of the list in `src/capabilities/c-symbols.ts`, declared with
+  any other count of parameters before the `...` (`tests/link/ffi_variadic_fixed`),
+  and any function another module of the program declares variadic
+  (`tests/link/ffi_variadic_twin`), which is how a binding `nish c-import`
+  writes teaches the rest of the program. A variadic function of another
+  library, declared by hand in one place with a fixed arity, is not known to
+  be one, and is still the declaration's contract. `syscall` is refused by
+  name whichever way it is declared (`reject_ffi_syscall`).
+
+**A `printf` format is read at compile time.** Where C's header says
+`__attribute__((format(printf, m, n)))` the `m`th parameter is declared
+`CFormat<"printf">` instead of `string`, which `c-import` writes; the C
+library's own `printf` and `scanf` families need no mark. The mark is on one
+parameter of a variadic `declare function` (NL2988, NL2990). The format is
+then a string literal, or a template with no `${}` (NL2997), and each argument
+is what its conversion reads (NL2994):
+
+| Conversion | Argument |
+| --- | --- |
+| `%d` `%i` `%c`, `%hd` `%hhd` | `i32`, or a type that widens to one |
+| `%u` `%x` `%X` `%o`, with `h` or `hh` | `u32`, `u16`, `u8` or `boolean` |
+| the same with `ll` or `j` | `i64` for `%d` and `%i`, `u64` for the others |
+| the same with `l`, `z` or `t` | the target's `long`, `size_t` or `ptrdiff_t`: `i64`/`u64`, or `i32`/`u32` on wasm32 and for `l` on Windows (NL2998) |
+| `%f` `%e` `%g` `%a` and capitals | `f64` |
+| `%s` | `string`: read a `CPtr` with `readCString` |
+| `%p` | `CPtr` |
+| `*` for a width or a precision | `i32` |
+
+- **Refused by name** (NL2995, `tests/link/ffi_variadic_format_conversion`):
+  `%n`, which writes through its argument, `%ls`, `%lc`, a `long double`'s
+  `L`, a numbered `%1$d`, and any conversion the compiler does not know. The
+  number of arguments is the number the format reads (NL2996).
+- **Not checked at all:** the C library's wide functions, `wprintf`, `wscanf`
+  and their siblings.
+- **`CFormat<"scanf">` takes a `CPtr` and nothing else** (NL2993,
+  `tests/link/ffi_variadic_scanf`), because C writes through each argument. The
+  format may be computed, so neither the number of arguments nor the size of
+  what each pointer names is checked: both are the program's to get right.
+- **A variadic function with no format is held to the list above and no
+  more.** `fcntl(fd, F_GETLK, "text")` compiles, and what C does with each
+  argument is the call's own contract
+  ([the security record](security/c-import.md)). No argument is C's `NULL`, so
+  `execl`, `execlp` and `execle`, whose arguments end with one, cannot be
+  called correctly, and a call of one is not refused.
+
 #### What a declaration cannot say
 
-Each of these is refused, and each refusal is pinned by a case:
+Each of these but the first is refused, and each refusal is pinned by a case:
 
-- **A variadic C function, spelled variadically.** A rest parameter is
-  `Rest parameters are not supported here` before its type is read, `...bytes:
-  u8[]` included (`reject_ffi_variadic`, `reject_ffi_buffer_rest`). A variadic function declared with a
-  fixed arity, `printf(fmt: string, x: i32)`, is accepted and is the
-  declaration's contract: the compiler cannot tell `open` is variadic from its
-  name.
+- **A `va_list`.** No type names one, so there is no value to pass `vprintf`;
+  call its [variadic](#a-variadic-c-function) sibling. A declaration that
+  writes a `CPtr` in its place compiles, and the call is wrong.
 - **`syscall`, by name**: `` `declare function syscall` is refused ``
-  (`reject_ffi_syscall`). It is variadic and bypasses libc; declare the libc
+  (`reject_ffi_syscall`). It bypasses libc; declare the libc
   function that wraps the system call.
 - **A callback as a `CPtr`.** An arrow passed where a declaration takes a
   `CPtr` is refused (`reject_ffi_callback`), and a
@@ -11309,11 +11396,13 @@ and both come from the program as written:
     branch ends in `return`, `break`, `continue`, or a call to the
     builtin `panic(…)` or `process.exit(…)` (`exit` from `nish:process` too).
     Only the builtins count: a parameter or local called `process`, or a
-    function parameter called `panic`, is the call it resolves to and falls
-    through, and so does any other call. Such an access keeps its check and
+    function parameter or local function called `panic` or `exit`, is the call
+    it resolves to and falls through, and so does any other call. Such an access
+    keeps its check and
     the NL9007 warning (`tests/cases/bounds_panic_guard`, `bounds_exit_guard`;
-    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit` and
-    `bounds_guard_shadowed_panic` keep it). `Map.keyAt`, `Map.valueAt` and
+    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit`,
+    `bounds_guard_shadowed_panic`, `bounds_guard_local_exit` and
+    `bounds_guard_local_panic` keep it). `Map.keyAt`, `Map.valueAt` and
     `Set.keyAt` in `std/collections.ts` guard their reads this way.
   - **both at once from a check that has already passed.** A checked `w[i]`,
     read, store or compound assignment, and a checked `s.charCodeAt(i)`
@@ -11849,7 +11938,7 @@ See [Classes](#classes) and [Interfaces](#interfaces-and-object-literals).
 
 No `import` is needed; builtins are resolved by name. The libc-backed ones may
 also be imported from a `nish:` module, which is the same builtin under a name
-that cannot be shadowed (see [Builtin modules](#builtin-modules-nish) below).
+that no declaration of the module can shadow (see [Builtin modules](#builtin-modules-nish) below).
 Effects (`none`, `read`, `write`) are what the call does to the purity of the
 enclosing function
 ([ARCHITECTURE.md](ARCHITECTURE.md#attribute-soundness-rules)).
@@ -11961,11 +12050,14 @@ import { write } from "nish:io";
   (`reject_nish_unknown_module`); a name a module does not export is
   `` Module `nish:fs` has no export `statSync` ``
   (`reject_nish_unknown_export`). Both list what does exist.
-- **An imported builtin cannot be shadowed**, and that is the reason to prefer
-  one. A global builtin is consulted only when no user function of that name is
-  in scope, so declaring one silently replaces it; declaring one that collides
+- **An imported builtin cannot be shadowed by a declaration of the module**, and
+  that is the reason to prefer one. A global builtin is consulted only when no
+  user function of that name is in scope, so declaring one silently replaces it; declaring one that collides
   with an import is `` `panic` is already declared in this module `` instead
-  (`reject_nish_import_clash`).
+  (`reject_nish_import_clash`). A parameter or a local of a function may still
+  take the name, as it may take any other, and a call of it there is a call of
+  that local and never of the builtin (`bounds_guard_local_exit`,
+  `contract_guard_shadowed_misuse`).
 - A name keeps its kind. `argv`, `platform` and `arch` are values, and calling
   one is refused (`reject_nish_property_call`); the functions are not values:
   a builtin is not a capture-free top-level function of this program, so it
@@ -13208,6 +13300,9 @@ path by path rather than counted, because "wiped on one arm of an `if`" is not
   `reject_secret_alias_unwrap_or`, `reject_secret_alias_unwrap_helper`,
   `reject_secret_alias_unwrap_local`, `reject_secret_alias_constructor`,
   `reject_secret_alias_receiver`, `reject_secret_alias_pop`,
+  `reject_secret_alias_local_call`, `reject_secret_alias_element_call` and
+  `reject_secret_alias_local_ok` for a function value, which may answer what it
+  captured,
   `reject_secret_alias_for_of`, and `reject_secret_alias_capture_map`,
   `_from`, `_map_into`, `_reduce` and `_spawn`, and
   `reject_secret_alias_spawn_arg` and `_spawn_with` for a task's argument,

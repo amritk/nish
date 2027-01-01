@@ -37,6 +37,7 @@ import {
   emitCGlobalIncDec,
   emitCGlobalRead,
 } from "../features/module-storage/c-globals"
+import { touchStorage } from "../features/module-storage/mirror"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
 import { SecretCall, secretRoleOf } from "../features/secret/secret"
@@ -91,7 +92,7 @@ import {
   emitForOf,
   emitJsonPutF64Kernel,
   emitJsonPutStringKernel,
-  storageDeclaration,
+  storageHeader,
   storageGlobals,
   tableDeclaration,
   tableGlobals,
@@ -418,6 +419,20 @@ const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
  */
 const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
   listedToPage(opts, sig) && wasmCarries(table, sig)
+
+/** The LLVM type a C function takes a parameter of the type `type` in, without its extension. */
+export const foreignParamType = (table: TypeTable, type: i32): string =>
+  isForeignBuffer(table, type) || table.isCallback(type) ? "i8*" : table.llvmAbiType(type, ABI_HOST)
+
+/**
+ * What follows the result type in a call of a variadic C function, the types of
+ * its declared parameters: `(i8*, ...)`. LLVM places a variable argument by
+ * that type, and Apple's arm64 does so on the stack.
+ */
+export const variadicCallType = (types: string[]): string => ` (${types.join(", ")}, ...)`
+
+const foreignVariadicType = (table: TypeTable, sig: FunctionSig): string =>
+  variadicCallType(sig.paramTypes.map((type) => foreignParamType(table, type)))
 
 export class Emitter {
   program: CheckedProgram
@@ -1434,6 +1449,24 @@ export class Emitter {
     return this.cExtends ? foreignExtended(abi, type, true) : abi
   }
   /**
+   * An argument of C's `...` (WP99 S7), as `type value` after the promotions
+   * C makes there: `boolean`, `u8` and `u16` are zero-extended to `int`, `i8`
+   * and `i16` sign-extended. The checker takes no other type C would change.
+   */
+  emitVariadicArgument(arg: Node, sig: FunctionSig, index: i32): string {
+    const value = this.emitExpression(arg)
+    const type = this.typeOf(arg)
+    if (type === T_STRING) {
+      return `i8* ${emitForeignString(this, arg, value, sig, index)}`
+    }
+    const abi = this.llvm(type)
+    if (!isNarrowAbi(abi)) {
+      return `${abi} ${value}`
+    }
+    return `i32 ${this.fn.emitValue(`${isNarrowSigned(type) ? "sext" : "zext"} ${abi} ${value} to i32`)}`
+  }
+
+  /**
    * `declare <ret> @name(<params>)` for a `declare function` (WP27 S1), with no
    * attribute group and no parameter or return attribute but the ABI's own:
    * `zeroext` or `signext` on a narrow parameter (`foreignExtended`) and, where
@@ -1454,12 +1487,11 @@ export class Emitter {
       // WP53 B1.2: C takes a buffer's bytes, not its header (`emitForeignBuffers`).
       // WP66 S6: a callback is a C function pointer (`callbackEntry`).
       const type = sig.paramTypes[i]
-      params.push(
-        isForeignBuffer(this.table, type) || this.table.isCallback(type)
-          ? "i8*"
-          : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
-      )
+      params.push(foreignExtended(foreignParamType(this.table, type), type, false))
       i = i + 1
+    }
+    if (sig.variadic) {
+      params.push("...")
     }
     const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
     if (sig.crossesByValue()) {
@@ -2439,10 +2471,8 @@ export class Emitter {
     const constant = this.program.nodeConstants[expr.id]
     if (constant !== null && constant.storage) {
       // WP50 S3: module storage is its static header, declared where imported.
-      if (constant.origin !== this.program.source) {
-        storageDeclaration(this, constant)
-      }
-      return `@${constant.storageSymbol}`
+      touchStorage(this, constant)
+      return storageHeader(this, constant)
     }
     if (constant !== null && constant.table) {
       // A constant table is its constant header, declared where imported.
@@ -2665,6 +2695,14 @@ export class Emitter {
         i = i + 1
         continue
       }
+      if (sig.variadic && i >= sig.paramTypes.length) {
+        operands.push(this.emitVariadicArgument(args.children[i], sig, i))
+        // Only keeps the lists the same length: a buffer and a struct, whose
+        // values are read, are declared parameters.
+        operandValues.push("")
+        i = i + 1
+        continue
+      }
       // WP17: an argument feeding a `Result` parameter the ABI packs is passed
       // as the word, exactly as a `return` of one is — or as the arms when the
       // callee uses the private ABI.
@@ -2858,8 +2896,11 @@ export class Emitter {
     const crossing: ByValueCall | null = sig.crossesByValue()
       ? byValueCall(this, sig, operands, operandValues, callResult)
       : null
+    const callType = sig.variadic && crossing === null ? foreignVariadicType(this.table, sig) : ""
     const call =
-      crossing !== null ? crossing.text : `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
+      crossing !== null
+        ? crossing.text
+        : `${marker}call ${callResult}${callType} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
     if (crossing !== null && sig.byValueResult) {
       let registers = ""

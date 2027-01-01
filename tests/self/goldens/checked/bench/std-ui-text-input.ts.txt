@@ -17626,7 +17626,7 @@ function Desk.fill(this: Desk, text: TextBuf, low: i32, top: i32): void -> @nish
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: low top
-  calls: nish.TextBuf.byte nish.cutOf nish.gfxNextCount nish.least nish.less nish.putByte nish.sum
+  calls: nish.TextBuf.byte nish.cutOf nish.gfxNextCount nish.least nish.less nish.putInBox nish.sum
   pointer this: size=64 writesThrough=true captured=false
   pointer text: size=16 writesThrough=false captured=false passedTo=nish.cutOf#0 nish.cutOf#0 nish.TextBuf.byte#0
   stackSites=0 stackLocals=0
@@ -17647,9 +17647,9 @@ function Desk.fill(this: Desk, text: TextBuf, low: i32, top: i32): void -> @nish
   local +1:11 count: i32 (const)
   callee +1:19 less -> @nish.less
   local +2:14 i: i32 (let)
-  callee +3:7 putByte -> @nish.putByte
-  callee +3:32 TextBuf.byte -> @nish.TextBuf.byte
-  callee +3:42 sum -> @nish.sum
+  callee +3:7 putInBox -> @nish.putInBox
+  callee +3:33 TextBuf.byte -> @nish.TextBuf.byte
+  callee +3:43 sum -> @nish.sum
   callee +6:31 gfxNextCount -> @nish.gfxNextCount
 function Desk.aim(this: Desk, anchor: i32, cursor: i32): void -> @nish.Desk.aim [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -17820,7 +17820,7 @@ function keep(from: i32, to: i32, text: TextBuf): boolean -> @nish.keep
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: from to
-  calls: nish.TextBuf.byte nish.byteIn nish.less nish.putByte nish.sum
+  calls: nish.TextBuf.byte nish.byteIn nish.less nish.putInBox nish.sum
   pointer text: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.byte#0
   stackSites=0 stackLocals=0
   local -18:9 had: i32 (const)
@@ -17832,25 +17832,25 @@ function keep(from: i32, to: i32, text: TextBuf): boolean -> @nish.keep
   callee -13:15 sum -> @nish.sum
   local -11:14 i: i32 (let)
   callee -11:18 less -> @nish.less
-  callee -10:7 putByte -> @nish.putByte
-  callee -10:29 sum -> @nish.sum
-  callee -10:38 less -> @nish.less
-  callee -10:52 byteIn -> @nish.byteIn
+  callee -10:7 putInBox -> @nish.putInBox
+  callee -10:30 sum -> @nish.sum
+  callee -10:39 less -> @nish.less
+  callee -10:53 byteIn -> @nish.byteIn
   local -7:14 i: i32 (let)
-  callee -6:7 putByte -> @nish.putByte
-  callee -6:29 sum -> @nish.sum
-  callee -6:38 less -> @nish.less
-  callee -6:52 byteIn -> @nish.byteIn
+  callee -6:7 putInBox -> @nish.putInBox
+  callee -6:30 sum -> @nish.sum
+  callee -6:39 less -> @nish.less
+  callee -6:53 byteIn -> @nish.byteIn
   local -3:12 i: i32 (let)
-  callee -2:5 putByte -> @nish.putByte
-  callee -2:27 sum -> @nish.sum
-  callee -2:41 TextBuf.byte -> @nish.TextBuf.byte
+  callee -2:5 putInBox -> @nish.putInBox
+  callee -2:28 sum -> @nish.sum
+  callee -2:42 TextBuf.byte -> @nish.TextBuf.byte
 function byteIn(box: readonly u8[], i: i32): u8 -> @nish.byteIn
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   pointer box: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function putByte(box: u8[], i: i32, b: u8): void -> @nish.putByte
+function putInBox(box: u8[], i: i32, b: u8): void -> @nish.putInBox
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: b i

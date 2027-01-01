@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 976 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 990 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -3409,7 +3409,7 @@ export const main = (): void => {
 ```
 
 ```log
-Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`
+Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a host's function; a `declare function` of a variadic C function ends in `...args: CVarArg[]`
 ```
 
 ## NL2236
@@ -17864,4 +17864,116 @@ The message of an error contains:
 
 ```log
 ` states its size twice: write one `
+```
+
+## NL2986
+
+The message of an error contains:
+
+```log
+… parameter(s) and then `...args: CVarArg[]`: Apple's arm64 ABI passes variable arguments on the stack, where a call of a fixed arity does not put them
+```
+
+## NL2987
+
+The message of an error contains:
+
+```log
+`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`
+```
+
+## NL2988
+
+The message of an error contains:
+
+```log
+`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`
+```
+
+## NL2989
+
+The message of an error contains:
+
+```log
+A variadic C function has at least one parameter before `...args: CVarArg[]`, because C finds the variable arguments from the last named one
+```
+
+## NL2990
+
+The message of an error contains:
+
+```log
+`CFormat` is written once in a signature, as `CFormat<"printf">` or `CFormat<"scanf">`
+```
+
+## NL2991
+
+The message of an error contains:
+
+```log
+` is not a type C reads one as: pass an integer, an `f64`, a `string` or a `CPtr`
+```
+
+## NL2992
+
+The message of an error contains:
+
+```log
+` is an `f32`, which C reads as a double after `...`: write the conversion, `toF64(x)`
+```
+
+## NL2993
+
+The message of an error contains:
+
+```log
+` writes through every argument after its format: pass a `CPtr` to memory C may write
+```
+
+## NL2994
+
+The message of an error contains:
+
+```log
+`, and its conversion `
+```
+
+## NL2995
+
+The message of an error contains:
+
+```log
+`, which a variadic call does not take: …
+```
+
+## NL2996
+
+The message of an error contains:
+
+```log
+… argument(s) after the parameters it is declared with, got …
+```
+
+## NL2997
+
+The message of an error contains:
+
+```log
+` must be a string literal, because each argument after it is checked against its conversion: pass a computed string as the argument of "%s"
+```
+
+## NL2998
+
+The message of an error contains:
+
+```log
+… bits on this target
+```
+
+## NL2999
+
+The message of an error contains:
+
+```log
+` is a variadic C function, which only a call that names it reaches; pass an arrow that calls it
 ```

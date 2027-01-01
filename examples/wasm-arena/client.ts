@@ -4,7 +4,7 @@
 // to the GPU with no copy of its own. Nothing here allocates per frame: every
 // array is module storage, and the shader text is built once, at `init`.
 import { ringShift, ringSize } from "nish/host/ring"
-import { glCreateProgram, gpuCreateShader } from "./host"
+import { gpuCreateShader } from "./host"
 import {
   BODIES,
   BODY_CAP,
@@ -46,18 +46,16 @@ const HELD = new Int32Array(1)
 // `SHOTS` hold records, which storage never lends, so they are indexed in place.
 
 /**
- * Resets the arena from `seed` and hands the page its shaders: WGSL, or the
- * GLSL pair when the page has no WebGPU.
+ * Resets the arena from `seed` and hands the page its WGSL shader.
  *
  * @param seed - the simulation's seed
- * @returns 1 when the page renders with WebGPU, 0 with WebGL 2
  */
-export const init = (seed: u32): i32 => {
+export const init = (seed: u32): void => {
   simReset(seed)
   clear(CLOCK, HELD, STEPPED)
   // The shader text is built here, in the call, so it lives in the call's
   // scratch and is released when the call returns.
-  const webgpu: i32 = gpuCreateShader(
+  gpuCreateShader(
     `// examples/wasm-arena: ${INSTANCE_CAP} instances of ${INSTANCE_FLOATS} floats
 struct Instance { pos: vec2f, radius: f32, heat: f32 }
 @group(0) @binding(0) var<storage, read> instances: array<Instance, ${INSTANCE_CAP}>;
@@ -79,35 +77,6 @@ struct Out { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) 
 }
 `
   )
-  if (webgpu === 0) {
-    glCreateProgram(
-      `#version 300 es
-// examples/wasm-arena: ${INSTANCE_CAP} instances of ${INSTANCE_FLOATS} floats
-layout(location = 0) in vec4 instance;
-out vec2 uv;
-out float heat;
-void main() {
-  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  vec2 world = instance.xy + corner * instance.z;
-  gl_Position = vec4(world.x / ${960 / 2}.0 - 1.0, 1.0 - world.y / ${540 / 2}.0, 0.0, 1.0);
-  uv = corner;
-  heat = instance.w;
-}
-`,
-      `#version 300 es
-precision mediump float;
-in vec2 uv;
-in float heat;
-out vec4 color;
-void main() {
-  if (dot(uv, uv) > 1.0) { discard; }
-  float h = clamp(heat / 200.0, 0.0, 1.0);
-  color = vec4(0.3 + 0.7 * h, 0.6, 1.0 - h, 1.0);
-}
-`
-    )
-  }
-  return webgpu
 }
 
 /** No time pending, no bits held, no ticks stepped. */

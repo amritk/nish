@@ -28,7 +28,7 @@
 // `extern "C"` wrappers for them (WP99 S19).
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer it returns, a variadic, a union's pointer — is
+// say — a function pointer it returns, a `va_list`, a union's pointer — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
@@ -46,6 +46,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { basename, dirname, relativePath } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
+import { FORMAT_NONE, FORMAT_SCANF, variadicFixed } from "../../capabilities/c-symbols"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
@@ -92,6 +93,7 @@ import {
   layoutForm,
   readRecordLayouts,
 } from "./layout"
+import { formatMarks } from "./format"
 import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
@@ -282,6 +284,8 @@ export const isClassReserved = (name: string): boolean =>
   name === "Record" ||
   name === "CountedBy" ||
   name === "ByValue" ||
+  name === "CVarArg" ||
+  name === "CFormat" ||
   isLayoutMarker(name)
 
 /** A C parameter name as a Nish identifier: a reserved word gets a trailing `_`. */
@@ -1304,6 +1308,51 @@ export class CEnum {
   }
 }
 
+/** Why C23's `f(...)` is not bound: a call has no argument to say what follows. */
+const NO_FIXED: string = "variadic with no parameter before the `...`"
+
+/**
+ * Why the checker would refuse `f` for being, or not being, variadic, or the
+ * empty string. A header's own function under a C library name the checker
+ * holds to be variadic, such as `void warn(const char *)`, has no declaration
+ * it accepts, and neither does `syscall` whatever the header says.
+ */
+const variadicWhy = (f: CFunc): string => {
+  if (f.variadic && f.paramTypes.length === 0) {
+    return NO_FIXED
+  }
+  if (f.symbol === "syscall") {
+    return "bypasses the C library: bind the function that wraps the system call instead"
+  }
+  const fixed = variadicFixed(f.symbol)
+  return fixed < 0 || (f.variadic && f.paramTypes.length === fixed)
+    ? ""
+    : "a C library function has its name and other parameters before a `...`"
+}
+
+/**
+ * The type of `f`'s parameter `at`, which is `type` unless it is the format
+ * string. `CFormat` is a `string`, so a format C lets be NULL loses that and
+ * keeps its check.
+ */
+const formatType = (f: CFunc, at: i32, type: string): string => {
+  if (at !== f.formatParam || (type !== "string" && type !== "string | null")) {
+    return type
+  }
+  return f.formatKind === FORMAT_SCANF ? `CFormat<"scanf">` : `CFormat<"printf">`
+}
+
+/** The name a variadic's rest parameter takes: `args`, or `args1`, ... when a parameter has it. */
+const restName = (taken: string[]): string => {
+  let k = 0
+  let name = "args"
+  while (taken.indexOf(name) >= 0) {
+    k += 1
+    name = `args${k}`
+  }
+  return name
+}
+
 /** A function declaration, the first one clang saw for the name. */
 class CFunc {
   name: string = ""
@@ -1324,6 +1373,10 @@ class CFunc {
   /** For an owned result with no handle class, what the module says of freeing it. */
   ownedNote: string = ""
   variadic: boolean = false
+  /** For a variadic, what its `format` attribute says it reads: `FORMAT_PRINTF`, `FORMAT_SCANF` or `FORMAT_NONE`. */
+  formatKind: i32 = 0
+  /** The parameter that is its format string, or -1. */
+  formatParam: i32 = -1
   noSymbol: boolean = false
   isStatic: boolean = false
   /** Whether it is `static` with its body in the header, so a companion can call it. */
@@ -1750,6 +1803,10 @@ export class Importer {
 
   /** Per `OwnershipAttr` of the JSON dump, in order, the function it is on. */
   ownMarks: i32[]
+  /** Per `FormatAttr` of the JSON dump, in order, the function it is on, or -1 for one clang declared itself. */
+  formatOwners: i32[]
+  /** What `textDump` read, or empty before it runs. */
+  textDumped: string = ""
   /** The `AnnotateAttr` nodes of the declaration being read, in order. */
   itemNotes: i32[]
   /**
@@ -1776,6 +1833,7 @@ export class Importer {
 
   constructor(triple: string, headerAbs: string) {
     this.ownMarks = []
+    this.formatOwners = []
     this.itemNotes = []
     this.noteRecords = []
     this.noteFields = []
@@ -2281,21 +2339,10 @@ export class Importer {
     if (this.failure.length > 0 || (this.ownMarks.length === 0 && this.noteRecords.length === 0)) {
       return
     }
-    const argv = this.clangArgs()
-    argv.push("-fsyntax-only")
-    argv.push("-fno-color-diagnostics")
-    argv.push("-Xclang")
-    argv.push("-ast-dump")
-    this.addSource(argv, this.headerAbs)
-    const run = this.clang(argv, "", false)
+    const dump = this.textDump()
     if (this.failure.length > 0) {
       return
     }
-    if (run.status !== 0) {
-      this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
-      return
-    }
-    const dump = clangText(run.out)
     this.applyNotes(dump)
     if (this.failure.length > 0 || this.ownMarks.length === 0) {
       return
@@ -2309,6 +2356,77 @@ export class Importer {
       const at = this.ownMarks[i]
       if (at >= 0 && at < this.funcs.length) {
         this.funcs[at].own.add(marks[i])
+      }
+    }
+  }
+
+  /** clang's text dump of the header, run once, or empty with a failure set. */
+  textDump(): string {
+    if (this.textDumped.length > 0) {
+      return this.textDumped
+    }
+    const argv = this.clangArgs()
+    argv.push("-fsyntax-only")
+    argv.push("-fno-color-diagnostics")
+    argv.push("-Xclang")
+    argv.push("-ast-dump")
+    this.addSource(argv, this.headerAbs)
+    const run = this.clang(argv, "", false)
+    if (this.failure.length > 0) {
+      return ""
+    }
+    if (run.status !== 0) {
+      this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
+      return ""
+    }
+    this.textDumped = clangText(run.out)
+    return this.textDumped
+  }
+
+  /** Whether the module binds a variadic function whose format string it can name. */
+  needsFormats(): boolean {
+    for (const at of this.formatOwners) {
+      const f: CFunc | null = at >= 0 && at < this.funcs.length ? this.funcs[at] : null
+      if (f !== null && f.variadic && this.whyUnbound(f).length === 0) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Gives each variadic function its format string's parameter. The text dump
+   * costs a second run of clang, so it is made only for a module that binds one.
+   * It comes after `allow` and before the other overrides, which are held to
+   * what the module binds.
+   */
+  readFormats(): void {
+    if (this.failure.length > 0 || !this.needsFormats()) {
+      return
+    }
+    const dump = this.textDump()
+    if (this.failure.length > 0) {
+      return
+    }
+    const marks = formatMarks(dump)
+    if (marks === null || marks.length !== this.formatOwners.length) {
+      this.fail(`cannot read the format attributes clang lists for ${this.headerAbs}`, 1)
+      return
+    }
+    for (let i = 0; i < marks.length && i < this.formatOwners.length; i++) {
+      const at = this.formatOwners[i]
+      const mark = marks[i]
+      if (at >= 0 && at < this.funcs.length && mark.kind !== FORMAT_NONE) {
+        const f = this.funcs[at]
+        // One call has one format to be checked against, so a function that
+        // marks two would have its other one read unchecked.
+        const again =
+          f.formatKind !== FORMAT_NONE && (f.formatKind !== mark.kind || f.formatParam !== mark.at)
+        if (again && f.variadic && f.why.length === 0) {
+          f.why = "has two format strings, and a call is checked against one"
+        }
+        f.formatKind = mark.kind
+        f.formatParam = mark.at
       }
     }
   }
@@ -2396,6 +2514,8 @@ export class Importer {
       // does not, and `__builtin_…` has no symbol to link.
       if (!this.flag(node, "isImplicit")) {
         this.readFunction(node, inHeader)
+      } else {
+        this.skipFormats(node)
       }
     } else if (this.kindIs(node, "VarDecl")) {
       this.readVariable(node, inHeader)
@@ -3092,6 +3212,33 @@ export class Importer {
     }
   }
 
+  /**
+   * Counts `child` when it is an attribute the text dump is read for, on the
+   * function at `owner`, and answers whether it was one. Every such mark is
+   * counted, because the dump's are matched to these by order.
+   */
+  noteMark(child: i32, owner: i32): boolean {
+    if (this.kindIs(child, "OwnershipAttr")) {
+      this.ownMarks.push(owner)
+      return true
+    }
+    if (this.kindIs(child, "FormatAttr")) {
+      this.formatOwners.push(owner)
+      return true
+    }
+    return false
+  }
+
+  /** Counts the `FormatAttr`s of a builtin clang declared itself, which its text dump lists too. */
+  skipFormats(node: i32): void {
+    const children = this.inner(node)
+    for (let i = 0; i < this.count(children); i++) {
+      if (this.kindIs(this.doc.at(children, i), "FormatAttr")) {
+        this.formatOwners.push(-1)
+      }
+    }
+  }
+
   readFunction(node: i32, inHeader: boolean): void {
     const name = this.text(node, "name")
     if (this.funcIndex.has(name)) {
@@ -3113,9 +3260,7 @@ export class Importer {
             first.returnsNonNull = true
           } else if (this.kindIs(child, "CompoundStmt")) {
             first.isStaticBody = first.isStatic
-          } else if (this.kindIs(child, "OwnershipAttr")) {
-            this.ownMarks.push(seen)
-          } else if (first.why.length === 0) {
+          } else if (!this.noteMark(child, seen) && first.why.length === 0) {
             first.why = this.attrWhy(child)
           }
         }
@@ -3149,9 +3294,7 @@ export class Importer {
         f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
-      } else if (this.kindIs(child, "OwnershipAttr")) {
-        this.ownMarks.push(this.funcs.length)
-      } else if (f.why.length === 0) {
+      } else if (!this.noteMark(child, this.funcs.length) && f.why.length === 0) {
         f.why = this.attrWhy(child)
       }
     }
@@ -5088,9 +5231,11 @@ export class Importer {
   /**
    * Gives a wrapper to each typed macro and each static function the module
    * may bind, and compiles them all. A function clang refuses the wrapper of
-   * is reported as not bound; for a macro the overrides file is at fault.
+   * is reported as not bound; for a macro the overrides file is at fault. The
+   * format strings are read first, since they too decide what the module binds.
    */
   decideWrappers(): void {
+    this.readFormats()
     const taken = new StringSet()
     for (const v of this.vars) {
       taken.add(v.name)
@@ -5481,8 +5626,8 @@ export class Importer {
     if (nullable) {
       // Only a type that `nullable` widens to `| null` takes it: one already
       // nullable, an out class or a refused type would ignore it.
-      const before = this.paramType(t, false, false)
-      const after = this.paramType(t, true, false)
+      const before = formatType(f, at, this.paramType(t, false, false))
+      const after = formatType(f, at, this.paramType(t, true, false))
       this.pendingOut = []
       if (before.startsWith("!") || before === after) {
         this.fail(
@@ -5593,10 +5738,8 @@ export class Importer {
     if (f.noSymbol) {
       return "static or inline"
     }
-    if (f.variadic) {
-      return "variadic"
-    }
-    return f.why
+    const variadic = variadicWhy(f)
+    return variadic.length > 0 ? variadic : f.why
   }
 
   /** Whether the function is one the module binds or reports. A macro the overrides type is, whatever `allow` names. */
@@ -5627,8 +5770,9 @@ export class Importer {
     if (f.noSymbol) {
       return "!has no symbol to link (static or inline)"
     }
-    if (f.variadic) {
-      return "!variadic"
+    const variadic = variadicWhy(f)
+    if (variadic.length > 0) {
+      return `!${variadic}`
     }
     if (f.why.length > 0) {
       return `!${f.why}`
@@ -5699,6 +5843,7 @@ export class Importer {
       if (type.startsWith("!")) {
         return `!parameter \`${name}\` is ${type.slice(1)}`
       }
+      type = formatType(f, i, type)
       if (i > 0) {
         params.add(", ")
       }
@@ -5707,6 +5852,9 @@ export class Importer {
       this.lastCounts.push(countAt)
       this.lastElements.push(elements)
       params.add(`${this.word(shown, WordKind.Ident)}: ${type}`)
+    }
+    if (f.variadic) {
+      params.add(`, ...${restName(outNames)}: CVarArg[]`)
     }
     const ret = this.functionReturn(f, o)
     if (ret.startsWith("!")) {
@@ -5904,7 +6052,7 @@ export class Importer {
     this.namesDecided = true
     const candidates = this.fnNames
     for (const f of this.funcs) {
-      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isTopReserved(f.name)) {
+      if (this.isSelected(f) && !f.noSymbol && !isTopReserved(f.name)) {
         candidates.add(f.symbol)
       }
     }
@@ -6463,6 +6611,10 @@ export class Importer {
     this.pendingLayout = false
     if (decl.startsWith("!")) {
       call.why = decl.slice(1)
+      return call
+    }
+    if (f.variadic) {
+      call.why = "it is variadic, and a method cannot pass C's `...` on"
       return call
     }
     call.name = this.word(f.name, WordKind.Ident)

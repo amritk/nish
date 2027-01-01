@@ -1,0 +1,1 @@
+Argument 2 of `printf` is `f64`, and its conversion `%d` reads an `i32`

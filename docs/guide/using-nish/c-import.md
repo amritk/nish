@@ -75,10 +75,7 @@ declare function wc_last(c: counter, span: wc_span): i32
 export declare function wc_report(c: counter): CPtr | null
 export declare function wc_free(c: counter): void
 export declare function wc_free_report(r: CPtr): void
-
-/* Not bound:
- *   wc_log: variadic
- */
+export declare function wc_log(format: string, ...args: CVarArg[]): i32
 ```
 
 Each part of the header becomes one kind of declaration:
@@ -86,6 +83,7 @@ Each part of the header becomes one kind of declaration:
 | In the header | In the module |
 | --- | --- |
 | a function | a `declare function` with the same name, exported unless it takes an out class or takes or returns a struct with fields |
+| a function that ends in `...` | a `declare function` that ends in [`...args: CVarArg[]`](interop.md#variadic-c-functions-printf-and-its-kind); its format is a `CFormat<"printf">` or a `CFormat<"scanf">` where the header marks a `const char *` parameter with `__attribute__((format(printf, m, n)))` or `format(scanf, m, n)`; one with two different marks is not bound |
 | a struct of numbers and pointers | a `declare class` with the same fields; a pointer field is `CPtr \| null` |
 | a fixed-length array field of numbers (`uint32_t h[8]`) | a field of type `Record<integer<0, 7>, u32>`, indexed `d.h[i]` |
 | a bitfield (`unsigned mode : 3`) | a field of type `CBits<u32, 3>`, read and written as a `u32` |
@@ -429,10 +427,12 @@ The comment at the end of the module names every function, variable, struct and
 macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
-- a variadic function (`printf`), one that takes a `va_list`, one that returns
+- a function that takes a `va_list` (`vprintf`), one that returns
   a function pointer, and one that takes a pointer to one spelled in place
   (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
   an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
+- `syscall`, and a function of the header's own that takes the name of a
+  variadic C library function (`void warn(const char *)`) with other parameters;
 - a function whose [callback](#callbacks) takes or returns a struct by value,
   is variadic, takes another function pointer, or returns a pointer;
 - an `inline` function that is not `static`, and a `static` one the header
@@ -562,12 +562,12 @@ With this file, `wc_new` returns `counter` rather than `counter | null`, `wc_rep
 `string | null`. An override that would change nothing is refused, so a
 renamed C function cannot leave a stale override behind: one that names a
 function, a parameter, a macro or a free function the header does not have, a function
-that is not bound (variadic, `inline` but not `static`, declared with an `asm` label, outside
+that is not bound (`inline` but not `static`, declared with an `asm` label, outside
 `allow`, or not in the header), a file with none of `allow`, `functions` and `macros`,
 an empty `functions` or `macros`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
 `"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
 function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
-class or marked `_Nonnull` in the header, a `"return"` that asks for what the
+class, as a `CFormat` or marked `_Nonnull` in the header, a `"return"` that asks for what the
 result already is, an `"owned"` free function that is not bound, or a key
 written twice in one object. Each function's override is checked once
 `allow` is read, wherever the keys sit in the file, against the declaration

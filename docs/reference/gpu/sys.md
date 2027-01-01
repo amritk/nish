@@ -5615,7 +5615,7 @@ What covers the window's edges changed: nishgfx_window_safe_area() reads it.
 
 `NISHGFX_EVENT_TEXT: i32`
 
-Text was typed: `key` is how many bytes of it nishgfx_event_text() copies.
+Text was typed: `key` is how many bytes of it nishgfx_event_text copies.
 
 </scalar-card>
 

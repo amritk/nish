@@ -1,0 +1,7 @@
+{"functions":[
+{"name":"pick","symbol":"pick","module":"tests/cases/contract_guard_shadowed_misuse.ts","line":6,"panics":[{"kind":"index","line":13,"column":10,"proven":false}]},
+{"name":"stop","symbol":"stop","module":"tests/cases/contract_guard_shadowed_misuse.ts","line":16,"panics":[{"kind":"misuse","line":17,"column":3,"allowed":true}]},
+{"name":"test","symbol":"test","module":"tests/cases/contract_guard_shadowed_misuse.ts","line":20,"panics":[{"kind":"call","line":20,"column":32,"callee":"pick","via":"index"}]},
+{"name":"(message) => ...","symbol":"pick$arrow0","module":"tests/cases/contract_guard_shadowed_misuse.ts","line":7,"panics":[]},
+{"name":"$ref.0.fr1.str.void.0","symbol":"$ref.0.fr1.str.void.0","module":"tests/cases/contract_guard_shadowed_misuse.ts","line":1,"panics":[]}
+]}

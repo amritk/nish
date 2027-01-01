@@ -1,0 +1,1 @@
+`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`

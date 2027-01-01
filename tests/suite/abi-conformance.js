@@ -1,8 +1,10 @@
 /**
  * WP99 S5: a struct passed or returned by value reaches C as clang passes it.
  * WP99 S6: a struct a marker lays out has each field where clang has it.
+ * WP99 S7: the arguments after C's `...` are the ones clang passes.
  * The shapes and the two programs are made by `tests/abi-conformance/shapes.js`,
- * and those that hold a union beside its tag by `tests/abi-conformance/tagged.js`.
+ * and those that hold a union beside its tag by `tests/abi-conformance/tagged.js`,
+ * and the variadic functions by `tests/abi-conformance/variadic.js`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -11,6 +13,7 @@ import { layoutDifferences } from "../abi-conformance/layouts.js"
 import { chosen, marked, random } from "../abi-conformance/shapes.js"
 import { callsOf, passesAlike, signaturesOf } from "../abi-conformance/signatures.js"
 import { tagged } from "../abi-conformance/tagged.js"
+import { variadic } from "../abi-conformance/variadic.js"
 import {
   HAS_CLANG,
   HOST_TRIPLE,
@@ -64,14 +67,25 @@ const compileFor = (dir, triple) => {
   )
   const failed = [nish, c].find((run) => run.status !== 0)
   return failed
-    ? { failed: shown(failed), ours, nish: new Map(), calls: new Map(), c: new Map() }
+    ? { failed: shown(failed), ours, nish: new Map(), calls: new Map(), c: new Map(), cCalls: new Map() }
     : {
         failed: "",
         ours,
         nish: signaturesOf(fs.readFileSync(ours, "utf8"), "declare"),
         calls: callsOf(fs.readFileSync(ours, "utf8")),
         c: signaturesOf(fs.readFileSync(theirs, "utf8"), "define"),
+        cCalls: callsOf(fs.readFileSync(theirs, "utf8")),
       }
+}
+
+/** Writes `table` in a directory of its own, and compiles it for every target. */
+const buildTable = (name, table) => {
+  const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
+  fs.writeFileSync(path.join(dir, "lib.c"), table.c)
+  return { dir, built: new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)])) }
 }
 
 /**
@@ -113,6 +127,12 @@ const OUTPUTS = [
   [["--emit-dts", "a.d.ts", "--emit-header", "a.h", "--lib", "static", "--link", "a.a"], "native"],
 ]
 
+/** `%zd` reads the `size_t` of the C that prints it: this `i64` is one natively, and too wide on wasm32. */
+const WHICH_SIZE = `declare function printf(format: string, ...args: CVarArg[]): i32
+export const shown = (n: i64): i32 => printf("%zd", n)
+export const main = (): i32 => shown(7) - 1
+`
+
 /** A target whose C leaves a narrow result unextended, which neither x86-64 nor wasm32 does. */
 const UNEXTENDED = "aarch64-unknown-linux-gnu"
 
@@ -123,6 +143,8 @@ const checkOutputs = () => {
   fs.mkdirSync(dir, { recursive: true })
   const program = path.join(dir, "main.ts")
   fs.writeFileSync(program, WHICH_C)
+  const sized = path.join(dir, "sized.ts")
+  fs.writeFileSync(sized, WHICH_SIZE)
   /** The lines of the IR `flags` give that say how the C functions are reached. */
   const reached = (name, flags) => {
     const ll = path.join(dir, name, "main.ll")
@@ -163,6 +185,16 @@ const checkOutputs = () => {
     const got = reached(`outputs-${i}`, flags)
     const written = flags.filter((flag) => flag.startsWith("--")).join(" ")
     check(`abi-conformance: \`${written}\` calls ${which} C`, got === expected[which], got)
+    const sizes = spawnNish([sized, "-o", path.join(dir, `outputs-${i}`, "sized.ll"), ...flags], {
+      cwd: path.join(dir, `outputs-${i}`),
+      encoding: "utf8",
+      timeout: 120000,
+    })
+    check(
+      `abi-conformance: \`${written}\` holds a \`%zd\` to the size_t of ${which} C`,
+      which === "native" ? sizes.status === 0 : sizes.status === 1 && sizes.stderr.includes("reads 32 bits"),
+      shown(sizes)
+    )
     // A row that links needs this machine's C, and one that names a target has its own.
     if (flags.includes("--link") || flags.includes("--target")) {
       return
@@ -231,6 +263,67 @@ const checkLayouts = (dir, name, table) => {
   }
 }
 
+/**
+ * The round trip: C reads every leaf, overwrites its own copy and answers
+ * fresh values. At -O0 clang spills what it was passed, and at -O2 it
+ * relies on it, so a call that is wrong in one way can pass the other.
+ */
+const checkRoundTrip = (dir, what, expected, built) => {
+  if (HOST_TRIPLE === undefined) {
+    skip(`abi-conformance: ${what}: no native triple for ${process.platform} ${process.arch}`)
+  } else {
+    for (const level of ["-O0", "-O2"]) {
+      const object = path.join(dir, `lib${level}.o`)
+      const exe = path.join(dir, `run${level}`)
+      const compiled = spawnSync("clang", ["-w", level, "-c", path.join(dir, "lib.c"), "-o", object], {
+        encoding: "utf8",
+        timeout: 120000,
+      })
+      const linked =
+        compiled.status === 0 ? linkNative(exe, built.get(HOST_TRIPLE).ours, { driver: object }) : compiled
+      const ran = linked.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : linked
+      check(
+        `abi-conformance: ${what} through C built with clang ${level} on this host`,
+        ran.status === 0 && ran.stdout === expected,
+        firstDifference(ran, expected)
+      )
+    }
+  }
+
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    const module = path.join(dir, "run.wasm")
+    const linked = spawnSync(
+      "bash",
+      [
+        "scripts/build.sh",
+        built.get("wasm32-wasi").ours,
+        "runtime/runtime.c",
+        path.join(dir, "lib.c"),
+        "-o",
+        module,
+        "--profile",
+        "wasi",
+      ],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const ran =
+      linked.status === 0
+        ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 60000,
+          })
+        : linked
+    check(
+      `abi-conformance: ${what} through C on wasm32 (sysroot ${WASI_SYSROOT})`,
+      ran.status === 0 && ran.stdout === expected,
+      firstDifference(ran, expected)
+    )
+  } else {
+    skip(`abi-conformance: ${what}: the wasm32 round trip needs wasm-ld and a WASI sysroot`)
+  }
+}
+
 /** The calls of a table of structs, held to clang's functions and run through them. */
 const checkShapes = () => {
   // The chosen shapes name what the classification can get wrong. The random
@@ -242,16 +335,10 @@ const checkShapes = () => {
     ["random marked", random(2, 60, true)],
     ["tagged", tagged()],
   ]) {
-    const dir = path.join(buildDir, "abi-conformance", name.replace(" ", "-"))
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, "main.ts"), table.nish)
-    fs.writeFileSync(path.join(dir, "lib.c"), table.c)
-
     // A machine this run is not on cannot be asked by running the program, so
     // the call Nish writes is held to the function clang defines for it. A
     // wrong register is memory corruption and no error, on every one of them.
-    const built = new Map(TARGETS.map(([triple]) => [triple, compileFor(dir, triple)]))
+    const { dir, built } = buildTable(name, table)
     for (const [triple, abi] of TARGETS) {
       const { failed, nish, calls, c } = built.get(triple)
       // The `declare` alone would leave the operands unread: LLVM takes a call
@@ -285,63 +372,42 @@ const checkShapes = () => {
       `calls that differ: ${others.join(", ")} of ${table.signatures.length}`
     )
 
-    // The round trip: C reads every leaf, overwrites its own copy and answers
-    // fresh values. At -O0 clang spills what it was passed, and at -O2 it
-    // relies on it, so a call that is wrong in one way can pass the other.
-    if (HOST_TRIPLE === undefined) {
-      skip(`abi-conformance: ${name}: no native triple for ${process.platform} ${process.arch}`)
-    } else {
-      for (const level of ["-O0", "-O2"]) {
-        const object = path.join(dir, `lib${level}.o`)
-        const exe = path.join(dir, `run${level}`)
-        const compiled = spawnSync("clang", ["-w", level, "-c", path.join(dir, "lib.c"), "-o", object], {
-          encoding: "utf8",
-          timeout: 120000,
-        })
-        const linked =
-          compiled.status === 0 ? linkNative(exe, built.get(HOST_TRIPLE).ours, { driver: object }) : compiled
-        const ran = linked.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : linked
-        check(
-          `abi-conformance: ${name}: structs round-trip through C built with clang ${level} on this host`,
-          ran.status === 0 && ran.stdout === table.expected,
-          firstDifference(ran, table.expected)
-        )
-      }
-    }
-
-    if (WASI_SYSROOT && has("wasm-ld")) {
-      const module = path.join(dir, "run.wasm")
-      const linked = spawnSync(
-        "bash",
-        [
-          "scripts/build.sh",
-          built.get("wasm32-wasi").ours,
-          "runtime/runtime.c",
-          path.join(dir, "lib.c"),
-          "-o",
-          module,
-          "--profile",
-          "wasi",
-        ],
-        { cwd: root, encoding: "utf8", timeout: 120000 }
-      )
-      const ran =
-        linked.status === 0
-          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
-              cwd: root,
-              encoding: "utf8",
-              timeout: 60000,
-            })
-          : linked
-      check(
-        `abi-conformance: ${name}: structs round-trip through C on wasm32 (sysroot ${WASI_SYSROOT})`,
-        ran.status === 0 && ran.stdout === table.expected,
-        firstDifference(ran, table.expected)
-      )
-    } else {
-      skip(`abi-conformance: ${name}: the wasm32 round trip needs wasm-ld and a WASI sysroot`)
-    }
+    checkRoundTrip(dir, `${name}: structs round-trip`, table.expected, built)
   }
+}
+
+/**
+ * The call each target's C gets for a list of variable arguments. clang's own
+ * calls in the same file are the reference beside its definitions: a variable
+ * argument is in no signature, so only a call says how one is passed.
+ */
+const checkVariadics = () => {
+  const table = variadic()
+  const { dir, built } = buildTable("variadic", table)
+  for (const [triple, abi] of TARGETS) {
+    const { failed, nish, calls, c, cCalls } = built.get(triple)
+    const called = (from, fn) => (from.get(fn) ?? []).join(" | ")
+    const wrong = table.names.filter(
+      (fn) =>
+        !nish.get(fn)?.includes("...") ||
+        !passesAlike(nish.get(fn), c.get(fn)) ||
+        !called(calls, fn).includes("...") ||
+        !passesAlike(called(calls, fn), called(cCalls, fn))
+    )
+    check(
+      `abi-conformance: variadic, ${triple} (${abi}): all ${table.names.length} calls pass their arguments as clang does`,
+      failed === "" && wrong.length === 0,
+      failed ||
+        wrong
+          .slice(0, 5)
+          .map(
+            (fn) =>
+              `${fn}\n  nish  ${nish.get(fn)}\n  call  ${called(calls, fn)}\n  clang ${c.get(fn)}\n  call  ${called(cCalls, fn)}`
+          )
+          .join("\n")
+    )
+  }
+  checkRoundTrip(dir, "variadic: arguments arrive", table.expected, built)
 }
 
 export const abiConformanceSections = () => {
@@ -349,6 +415,7 @@ export const abiConformanceSections = () => {
     if (HAS_CLANG) {
       checkOutputs()
       checkShapes()
+      checkVariadics()
     } else {
       skip("abi-conformance: clang not found")
     }

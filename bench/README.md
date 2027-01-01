@@ -3503,6 +3503,7 @@ licence. Nothing is vendored, and @amritk/yaml is not in `package.json`.
 ```bash
 npm run build
 node bench/yaml-compare/run.mjs                     # 15 rounds at least, 32 MB of input per run
+node bench/yaml-compare/run.mjs --base <nish>       # and against another compiler's std/yaml.ts
 node bench/yaml-compare/run.mjs --record            # and rewrite the table below
 node tests/run.js yaml-compare                      # main.ts on sample.yaml, no network
 ```
@@ -3521,166 +3522,177 @@ them.
 
 The rounds are interleaved in json-compare's `rounds.mjs` order. Nish runs
 beside a byte-identical copy of its binary: the gap between their medians is
-the noise band. Each figure is ms per stream, timed by the program around its
-own loop. The "/ Nish" columns divide that runtime's median by Nish's median:
+the noise band. With `--base` the copy is of the base's binary instead, so the
+band is the base against itself. Each figure is ms per stream, timed by the
+program around its own loop. The "/ Nish" columns divide that runtime's median by Nish's median:
 above 1.00x, Nish is faster.
 
-**The baseline, before any tuning of nish/yaml**, on main's parser. Every
-fixture's checksums agree between the two parsers. The recorded section below
-names the commit, the machine and the toolchains.
+The recorded section is nish/yaml with its vector scans (#1946) against `main`
+at `118895ce6`, the parser before them, which is its Base column. The commit in
+its header is on the branch the scans were written on, so look for them in the
+squash commit that added this table. Every fixture's checksums agree between
+the three parsers. [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#yaml-what-the-vector-scans-of-nishyaml-gain)
+sets the medians beside their spreads and says which row misses the target of
+twice the speed of @amritk/yaml.
 
 <!-- yaml-compare:begin -->
 | | |
 | --- | --- |
-| Date | 2026-10-23 |
-| nish | nish 0.20.0 (commit 35ca64a0) |
-| CPU | Intel(R) Xeon(R) Processor, 4 logical cores |
-| OS | linux 6.18.44-fc-v153 (x64) |
-| Toolchains | Nish: nish 0.20.0; Node v22.22.0; Bun 1.4.4 |
-| Command | `npm run build && node bench/yaml-compare/run.mjs --rounds 15 --mb 32 --record` |
-| Runs | 16 interleaved rounds, 32 MB of input per run; ms per stream, min and median over the rounds |
+| Date | 2026-12-31 |
+| nish | nish 0.78.0 (commit ad53d670) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
+| OS | linux 6.18.44-fc-v5796 (x64) |
+| Toolchains | Nish: nish 0.78.0; Node v22.24.0; Bun 1.4.5 |
+| Command | `npm run build && node bench/yaml-compare/run.mjs --rounds 20 --mb 32 --base <nish> --record` |
+| Runs | 20 interleaved rounds, 32 MB of input per run; ms per stream, min and median over the rounds |
+| Base | commit 118895ce |
 
-| Fixture | Workload | Nish median | Node median | Bun median | Node / Nish | Bun / Nish | Noise band |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| openapi.yaml | parse | 70.1 ms | 179.0 ms | 105.2 ms | 2.55x | 1.50x | 0.6% |
-| openapi.yaml | walk | 87.1 ms | 190.4 ms | 122.8 ms | 2.19x | 1.41x | 1.0% |
-| cert-manager.yaml | parse | 3.525 ms | 5.369 ms | 5.401 ms | 1.52x | 1.53x | 0.8% |
-| cert-manager.yaml | walk | 4.923 ms | 5.989 ms | 5.917 ms | 1.22x | 1.20x | 0.2% |
-| citm_catalog.json | parse | 7.892 ms | 20.3 ms | 12.3 ms | 2.57x | 1.55x | 0.5% |
-| citm_catalog.json | walk | 9.062 ms | 22.0 ms | 13.4 ms | 2.43x | 1.48x | 0.0% |
-| deno-ci.yml | parse | 1.673 ms | 2.948 ms | 3.038 ms | 1.76x | 1.82x | 1.6% |
-| deno-ci.yml | walk | 2.581 ms | 3.301 ms | 3.337 ms | 1.28x | 1.29x | 1.6% |
-| airflow-compose.yaml | parse | 0.059 ms | 0.078 ms | 0.109 ms | 1.32x | 1.85x | 2.5% |
-| airflow-compose.yaml | walk | 0.074 ms | 0.082 ms | 0.112 ms | 1.11x | 1.52x | 0.1% |
+| Fixture | Workload | Nish median | Base median | Base / Nish | Node median | Bun median | Node / Nish | Bun / Nish | Noise band |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| openapi.yaml | parse | 43.9 ms | 74.9 ms | 1.71x | 202.7 ms | 134.0 ms | 4.62x | 3.06x | 1.5% |
+| openapi.yaml | walk | 57.6 ms | 95.5 ms | 1.66x | 220.2 ms | 154.1 ms | 3.82x | 2.67x | 0.2% |
+| cert-manager.yaml | parse | 2.335 ms | 3.538 ms | 1.52x | 6.753 ms | 7.436 ms | 2.89x | 3.18x | 3.2% |
+| cert-manager.yaml | walk | 3.116 ms | 5.404 ms | 1.73x | 7.725 ms | 7.826 ms | 2.48x | 2.51x | 6.6% |
+| citm_catalog.json | parse | 5.259 ms | 8.897 ms | 1.69x | 26.4 ms | 15.7 ms | 5.01x | 2.99x | 0.9% |
+| citm_catalog.json | walk | 6.179 ms | 10.6 ms | 1.72x | 29.4 ms | 17.9 ms | 4.76x | 2.90x | 6.7% |
+| deno-ci.yml | parse | 1.147 ms | 1.688 ms | 1.47x | 3.609 ms | 4.115 ms | 3.15x | 3.59x | 2.2% |
+| deno-ci.yml | walk | 1.802 ms | 2.692 ms | 1.49x | 4.319 ms | 4.373 ms | 2.40x | 2.43x | 4.5% |
+| airflow-compose.yaml | parse | 0.041 ms | 0.062 ms | 1.52x | 0.094 ms | 0.156 ms | 2.29x | 3.82x | 2.7% |
+| airflow-compose.yaml | walk | 0.051 ms | 0.079 ms | 1.54x | 0.098 ms | 0.156 ms | 1.91x | 3.06x | 0.6% |
 
 ### parse, openapi.yaml (10,309,289 bytes, 3 per run)
 
 Checksum `parse 1 395136 80793 11553 0 223204 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 66.8 | 70.1 | 147 |
-| Nish (byte-identical copy) | 67.6 | 70.5 | 146 |
-| @amritk/yaml 0.8.0, Node | 164.0 | 179.0 | 58 |
-| @amritk/yaml 0.8.0, Bun | 97.9 | 105.2 | 98 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 42.2 | 43.9 | 4.9% | 235 |
+| Base (nish/yaml) | 72.7 | 74.9 | 22.3% | 138 |
+| Base (nish/yaml), byte-identical copy | 73.9 | 76.1 | 5.7% | 136 |
+| @amritk/yaml 0.8.0, Node | 187.0 | 202.7 | 6.5% | 51 |
+| @amritk/yaml 0.8.0, Bun | 122.7 | 134.0 | 8.4% | 77 |
 
 ### walk, openapi.yaml (10,309,289 bytes, 3 per run)
 
 Checksum `walk 1 395136 80793 11553 0 223204 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 84.5 | 87.1 | 118 |
-| Nish (byte-identical copy) | 84.1 | 86.2 | 120 |
-| @amritk/yaml 0.8.0, Node | 177.7 | 190.4 | 54 |
-| @amritk/yaml 0.8.0, Bun | 115.0 | 122.8 | 84 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 56.1 | 57.6 | 16.1% | 179 |
+| Base (nish/yaml) | 91.6 | 95.5 | 15.7% | 108 |
+| Base (nish/yaml), byte-identical copy | 91.6 | 95.7 | 36.5% | 108 |
+| @amritk/yaml 0.8.0, Node | 211.9 | 220.2 | 7.2% | 47 |
+| @amritk/yaml 0.8.0, Bun | 143.9 | 154.1 | 8.4% | 67 |
 
 ### parse, cert-manager.yaml (986,843 bytes, 34 per run)
 
 Checksum `parse 55 13380 2694 576 0 7773 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 3.311 | 3.525 | 280 |
-| Nish (byte-identical copy) | 3.339 | 3.553 | 278 |
-| @amritk/yaml 0.8.0, Node | 5.186 | 5.369 | 184 |
-| @amritk/yaml 0.8.0, Bun | 5.062 | 5.401 | 183 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 2.208 | 2.335 | 10.5% | 423 |
+| Base (nish/yaml) | 3.368 | 3.538 | 34.3% | 279 |
+| Base (nish/yaml), byte-identical copy | 3.333 | 3.427 | 17.8% | 288 |
+| @amritk/yaml 0.8.0, Node | 6.249 | 6.753 | 10.9% | 146 |
+| @amritk/yaml 0.8.0, Bun | 6.678 | 7.436 | 9.0% | 133 |
 
 ### walk, cert-manager.yaml (986,843 bytes, 34 per run)
 
 Checksum `walk 55 13380 2694 576 0 7773 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 4.662 | 4.923 | 200 |
-| Nish (byte-identical copy) | 4.710 | 4.934 | 200 |
-| @amritk/yaml 0.8.0, Node | 5.762 | 5.989 | 165 |
-| @amritk/yaml 0.8.0, Bun | 5.480 | 5.917 | 167 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 2.981 | 3.116 | 5.9% | 317 |
+| Base (nish/yaml) | 4.899 | 5.404 | 26.7% | 183 |
+| Base (nish/yaml), byte-identical copy | 4.841 | 5.071 | 4.8% | 195 |
+| @amritk/yaml 0.8.0, Node | 7.265 | 7.725 | 11.3% | 128 |
+| @amritk/yaml 0.8.0, Bun | 7.389 | 7.826 | 6.4% | 126 |
 
 ### parse, citm_catalog.json (1,727,204 bytes, 19 per run)
 
 Checksum `parse 1 42259 10937 10451 0 25869 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 7.638 | 7.892 | 219 |
-| Nish (byte-identical copy) | 7.605 | 7.929 | 218 |
-| @amritk/yaml 0.8.0, Node | 19.1 | 20.3 | 85 |
-| @amritk/yaml 0.8.0, Bun | 11.5 | 12.3 | 141 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 5.121 | 5.259 | 3.3% | 328 |
+| Base (nish/yaml) | 8.583 | 8.897 | 12.4% | 194 |
+| Base (nish/yaml), byte-identical copy | 8.528 | 8.822 | 18.5% | 196 |
+| @amritk/yaml 0.8.0, Node | 24.3 | 26.4 | 6.0% | 66 |
+| @amritk/yaml 0.8.0, Bun | 14.8 | 15.7 | 7.3% | 110 |
 
 ### walk, citm_catalog.json (1,727,204 bytes, 19 per run)
 
 Checksum `walk 1 42259 10937 10451 0 25869 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 8.642 | 9.062 | 191 |
-| Nish (byte-identical copy) | 8.674 | 9.065 | 191 |
-| @amritk/yaml 0.8.0, Node | 20.4 | 22.0 | 79 |
-| @amritk/yaml 0.8.0, Bun | 12.6 | 13.4 | 129 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 5.945 | 6.179 | 13.2% | 280 |
+| Base (nish/yaml) | 9.721 | 10.6 | 44.8% | 163 |
+| Base (nish/yaml), byte-identical copy | 9.734 | 9.954 | 2.6% | 174 |
+| @amritk/yaml 0.8.0, Node | 26.5 | 29.4 | 10.1% | 59 |
+| @amritk/yaml 0.8.0, Bun | 16.8 | 17.9 | 8.6% | 96 |
 
 ### parse, deno-ci.yml (424,426 bytes, 79 per run)
 
 Checksum `parse 1 8326 1421 87 0 4460 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 1.591 | 1.673 | 254 |
-| Nish (byte-identical copy) | 1.573 | 1.646 | 258 |
-| @amritk/yaml 0.8.0, Node | 2.760 | 2.948 | 144 |
-| @amritk/yaml 0.8.0, Bun | 2.901 | 3.038 | 140 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 1.071 | 1.147 | 5.3% | 370 |
+| Base (nish/yaml) | 1.550 | 1.688 | 40.0% | 252 |
+| Base (nish/yaml), byte-identical copy | 1.556 | 1.651 | 13.3% | 257 |
+| @amritk/yaml 0.8.0, Node | 3.360 | 3.609 | 5.8% | 118 |
+| @amritk/yaml 0.8.0, Bun | 3.691 | 4.115 | 7.2% | 103 |
 
 ### walk, deno-ci.yml (424,426 bytes, 79 per run)
 
 Checksum `walk 1 8326 1421 87 0 4460 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 2.496 | 2.581 | 164 |
-| Nish (byte-identical copy) | 2.507 | 2.622 | 162 |
-| @amritk/yaml 0.8.0, Node | 3.136 | 3.301 | 129 |
-| @amritk/yaml 0.8.0, Bun | 3.022 | 3.337 | 127 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 1.726 | 1.802 | 6.1% | 235 |
+| Base (nish/yaml) | 2.529 | 2.692 | 20.8% | 158 |
+| Base (nish/yaml), byte-identical copy | 2.520 | 2.577 | 7.1% | 165 |
+| @amritk/yaml 0.8.0, Node | 4.019 | 4.319 | 8.4% | 98 |
+| @amritk/yaml 0.8.0, Bun | 4.017 | 4.373 | 7.9% | 97 |
 
 ### parse, airflow-compose.yaml (13,045 bytes, 2572 per run)
 
 Checksum `parse 1 287 44 18 18 164 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 0.057 | 0.059 | 221 |
-| Nish (byte-identical copy) | 0.056 | 0.057 | 227 |
-| @amritk/yaml 0.8.0, Node | 0.074 | 0.078 | 168 |
-| @amritk/yaml 0.8.0, Bun | 0.097 | 0.109 | 120 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 0.039 | 0.041 | 5.1% | 320 |
+| Base (nish/yaml) | 0.060 | 0.062 | 32.2% | 210 |
+| Base (nish/yaml), byte-identical copy | 0.059 | 0.064 | 9.6% | 205 |
+| @amritk/yaml 0.8.0, Node | 0.088 | 0.094 | 7.8% | 139 |
+| @amritk/yaml 0.8.0, Bun | 0.130 | 0.156 | 12.0% | 84 |
 
 ### walk, airflow-compose.yaml (13,045 bytes, 2572 per run)
 
 Checksum `walk 1 287 44 18 18 164 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 0.072 | 0.074 | 176 |
-| Nish (byte-identical copy) | 0.073 | 0.074 | 176 |
-| @amritk/yaml 0.8.0, Node | 0.079 | 0.082 | 159 |
-| @amritk/yaml 0.8.0, Bun | 0.103 | 0.112 | 116 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 0.049 | 0.051 | 14.1% | 255 |
+| Base (nish/yaml) | 0.076 | 0.079 | 20.1% | 165 |
+| Base (nish/yaml), byte-identical copy | 0.076 | 0.079 | 12.2% | 164 |
+| @amritk/yaml 0.8.0, Node | 0.094 | 0.098 | 2.1% | 133 |
+| @amritk/yaml 0.8.0, Bun | 0.144 | 0.156 | 9.6% | 83 |
 <!-- yaml-compare:end -->
 
-Which of the parser's run scans already lower to `nish_str_index_of_any` in
-the built benchmark's IR (`build/yaml-compare/yaml.ll`), recorded for the
-tuning stage. The kernel has one call site, in nish/text's `indexOfAny`
-(`text.ll`). Three functions of the parser call `indexOfAny`:
+Five scans of `std/yaml.ts` read the text 16 bytes at a time with `nish:simd`,
+and one byte at a time once fewer than 16 are left:
 
-- `yamlLineEnd`, the search for a line break. It serves `nextLineStart`, so
-  it covers skipping a comment, the lines of a block scalar and a plain
-  scalar's continuation lines.
-- `YamlParser.scanQuoted`, the run to a quote, a backslash or a break.
-- `YamlParser.flowPlainLineEnd`, a plain scalar inside a flow collection.
+- `skipSpaces`, to the first byte that is not a space.
+- `breakAt`, to a line break.
+- `plainStop`, to where a line of a plain scalar in block context ends: a break,
+  the `:` after a key, or a comment's `#`.
+- `quoteStop`, to a quote, a break, or the second byte its caller names.
+- `flowStop`, to a `:`, a `#`, a flow indicator or a break.
 
-These scans still step one byte at a time:
-
-- `plainLineEnd`, the first line of a plain scalar in block context. It stops
-  at a break or at a ` #`.
-- `plainColonAt`, the search for an implicit key's `: `.
-- `skipInlineSpaces` and the indentation counts.
+Each loop tests that 16 bytes are left in its own condition, which is what
+proves its load in range, so none of them holds a bounds check that can fail.
 
 ## Regular expressions
 

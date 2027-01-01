@@ -2478,6 +2478,16 @@ const resolveFunctionArgument = (
     refuseOnce(ctx, arg, `Unknown function \`${name}\``)
     return null
   }
+  if (fn.variadic) {
+    // Its call lists its arguments' types, which a function parameter's fixed
+    // list does not have.
+    refuseOnce(
+      ctx,
+      arg,
+      `${argumentLead(call, template.sourceName, index)}: \`${name}\` is a variadic C function, which only a call that names it reaches; pass an arrow that calls it`
+    )
+    return null
+  }
   if (fn.restIndex >= 0) {
     // Called through the parameter, the gathered array would be one argument
     // where Node gathers every argument into the rest.

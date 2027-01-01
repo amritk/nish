@@ -65,6 +65,7 @@ import {
   readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
+import { hasHull } from "../features/module-storage/mirror"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
 import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
@@ -4849,6 +4850,7 @@ class FactCollector {
     if (program.cGlobalList.length > 0) {
       this.collectCGlobalFacts(node)
     }
+    this.collectStorageTouch(node)
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -4975,6 +4977,14 @@ class FactCollector {
     }
   }
 
+  /** The search a string C reads makes for a NUL, and the panic a hit is (`emitForeignString`). */
+  noteForeignString(arg: Node): void {
+    const checks: string[] = []
+    foreignStringCallees(checks)
+    this.addCallees(checks)
+    this.noteSite(arg, PANIC_FFI_NUL, false, "")
+  }
+
   /**
    * A call whose callee has a signature. A `declare function`'s body is C, so
    * the call is where `ffi` is exercised and the chain ends there, named by the
@@ -5007,10 +5017,7 @@ class FactCollector {
         this.table.stripNull(callee.paramTypes[i]) === T_STRING &&
         !foreignStringIsNulFree(this.unit.program, arg)
       ) {
-        const checks: string[] = []
-        foreignStringCallees(checks)
-        this.addCallees(checks)
-        this.noteSite(arg, PANIC_FFI_NUL, false, "")
+        this.noteForeignString(arg)
       }
       // WP66 S6: a callback's C entry panics when C calls it on another
       // thread or after this call returns (`callbackEntry`). `null` has none.
@@ -5019,6 +5026,17 @@ class FactCollector {
         panicTailCallees(tail)
         this.addCallees(tail)
         this.noteSite(arg, PANIC_FFI_CALLBACK, false, "")
+      }
+      i = i + 1
+    }
+    // WP99 S7: a string C's `...` takes is searched the same way.
+    while (i < args.length) {
+      const arg = args[i]
+      if (
+        this.unit.program.nodeTypes[arg.id] === T_STRING &&
+        !foreignStringIsNulFree(this.unit.program, arg)
+      ) {
+        this.noteForeignString(arg)
       }
       i = i + 1
     }
@@ -5444,6 +5462,30 @@ class FactCollector {
       return
     }
     if (isStore(node) && program.cGlobalAt(node.children[0].id) !== null) {
+      this.facts.effect = EFFECT_WRITE
+    }
+  }
+
+  /**
+   * A name of module storage a page call copies on use (WP114 S7). The touch
+   * stores into the storage's bytes, so it is a write even where the program only
+   * reads (`src/features/module-storage/mirror.ts`). The name before `.length`
+   * touches nothing: a length is in the header (`emitArrayLength`).
+   */
+  collectStorageTouch(node: Node): void {
+    if (node.kind !== NodeKind.Ident) {
+      return
+    }
+    const info = this.unit.program.nodeConstants[node.id]
+    if (info === null || !hasHull(this.opts, info)) {
+      return
+    }
+    let parent = this.unit.parents.parentOf(node)
+    while (parent !== null && parent.kind === NodeKind.Paren) {
+      parent = this.unit.parents.parentOf(parent)
+    }
+    if (parent === null || parent.kind !== NodeKind.Member || parent.text !== "length") {
+      this.facts.readsMemory = true
       this.facts.effect = EFFECT_WRITE
     }
   }

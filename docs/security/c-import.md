@@ -37,8 +37,8 @@ build for the other (NL3062).
 One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
-Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
-and CI-10, both Low). Seven more
+Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); three are open (CI-4, accepted,
+CI-10 and CI-11, all Low). Seven more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9 to CI-A11) and are not
 counted as findings; three of a C callback (CI-A5 to CI-A7) are under
@@ -63,6 +63,9 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
+| `src/tools/c-import/format.ts` | the `format` attributes read from clang's text dump |
+| `src/checker/variadic.ts` | `refuseVariadics`, `checkVariadicArguments`'s rules for each argument and format: NL2986 and NL2989 to NL2999 |
+| `src/capabilities/c-symbols.ts` | `variadicFixed` and `variadicFormat` only: the C library's variadic functions |
 | `src/tools/c-import/annotations.ts` | `annotationTexts`, `tagNote`: the `annotate` attributes read from clang's text dump |
 | `src/tools/c-import/layout.ts` | `readRecordLayouts`, `layoutProbeName`, `layoutForm`: clang's record layouts, and which markers write each one |
 | `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `isHandleScalar`, `indented`, `underscored`, `unusedLocal`, `localNames`, `methodParams`, `isGuarded`, `needsMisuse`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
@@ -123,7 +126,8 @@ eight ways, none of which produces an object: `-Xclang -ast-dump=json
 `-Xclang -ast-dump=json -fsyntax-only` over the probe (the values, and the
 types of a macro signature the overrides file gives), `-Xclang -ast-dump
 -fsyntax-only` over a header that has ownership attributes or annotations
-(`readOwnership`), `-Xclang -fdump-record-layouts -fsyntax-only` over a C file
+(`readOwnership`), or a `format` attribute on a variadic function the module
+binds (`readFormats`), `-Xclang -fdump-record-layouts -fsyntax-only` over a C file
 with a wrapper struct for each struct of a header that has one needing clang's
 layout (`readLayouts`),
 `-fsyntax-only` over the C++ shim's text (`CppImporter.compile`), and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
@@ -488,7 +492,7 @@ nullability mark or an attribute (`claimsMemory`): whether a pointer may be
 null or is owned is the header's to say. An
 override that would change nothing is refused too (`checkOverride`, after
 every name is decided): one on a function that is not bound for any reason
-(variadic, `inline` without `static`, declared with an `asm` label or `alias`,
+(`inline` without `static`, declared with an `asm` label or `alias`,
 outside `allow`, declared only in an included
 header, a name Nish reserves, or a type the generator cannot read), one whose
 declaration comes out the same with and without it, an owned freer that is not
@@ -652,6 +656,34 @@ Accepted limit:
   built with another `NISH_THREADS` setting corrupts memory as it did before
   the check existed. The guide's page says to call it before any export.
 
+### A variadic C function is reached only through a variadic call
+
+A fixed-arity `declare function` of a function that is variadic in C links, and
+where the ABI passes variable arguments elsewhere (Apple arm64, Windows x64,
+wasm32) C reads whatever the stack or a register held. The declaration is
+refused (NL2986) for the C library's functions `variadicFixed` lists and for
+any function another module of the program declares variadic
+(`refuseFixedTwins`), and `nish c-import` writes the `...` of the header.
+
+A `printf` format the compiler checks is read against its arguments, so that
+call cannot make C read an argument that was not passed or take a number for a
+pointer: the format is a literal (NL2997), the counts agree (NL2996), each
+conversion reads the type it is given (NL2994, NL2998), and `%n`, `%ls`, `%lc`, `L` and a conversion the
+compiler does not know are refused (NL2995).
+
+A `scanf` argument is a `CPtr` (NL2993), so C never writes into a `string`. The function's kind comes from the
+table for the C library, and from the header's `format` attribute otherwise. A
+header that marks two different formats on one variadic function gets no
+binding for it, because one of the two would go unchecked. What is not checked
+is CI-11.
+
+Tests: `tests/link/ffi_variadic_fixed` and `tests/link/ffi_variadic_twin`, which
+compile without the refusal; `tests/link/ffi_variadic_format_*`;
+`tests/link/ffi_variadic_scanf`; `tests/c-import/variadic.h`, whose `Not bound`
+block holds what `nish c-import` leaves out; and the `variadic` rows of
+`node tests/run.js abi-conformance`, which hold each argument to clang's own
+call on seven targets.
+
 ## Accepted limits
 
 These follow from running clang on a header the attacker wrote, and are the
@@ -719,6 +751,7 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-9 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `readEnum`, `readFunction`) | A typedef or function declared again kept only what its first declaration said, though clang puts an attribute on the declaration that spells it, and an enum declared again was read as a new one: `typedef T T __attribute__((aligned(16)));` after `typedef long long T;` left `T` unmarked, so a struct with a `T` field was bound as a `declare class` whose layout is not the C one; and `enum high;` after the definition replaced the enum with an empty one, so every parameter of type `enum high`, those declared before it included, was bound as `i32` though the enum is unsigned. | **Fixed** in review: an `aligned` on any declaration of a typedef marks it, an enum declaration with no enumerators names the enum already read, and a later `returns_nonnull` marks the function. Before, `layout.h` wrote `declare class la` and `declare function use_la(v: la): i32`, and `enums.h` wrote `take_high(h: i32)` and `take_high_again(h: i32)`; after, `c-import: every tests/c-import header writes its golden module` pins `struct la: field \`a\` is a typedef with its own \`aligned\` attribute`, `use_la(v: CPtr)` and both functions taking `u32`. The mark is not ordered: a struct declared before the `aligned` redeclaration, which clang lays out with the typedef's natural alignment, is listed as not bound too. That over-refusal is accepted, since it fails closed (the struct stays a `CPtr`). |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, so a header that puts escape bytes into an `#error` line writes them to the terminal. | **Open, accepted.** The same text running clang on the header prints; the module is not written. The text can include lines of any file the header `#include`s (see [Accepted limits](#accepted-limits)). |
 | CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to the header, the overrides file, an `--include` file or a header inside an `--include` directory, kept where no `--include` path covers it, passes, and the file both names share is overwritten. | **Open.** The command line has to name the link, and the same `-o` can already name any file no guard covers. Untested: no check runs `nish c-import` on such a link. |
+| CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_setopt`, `curl_easy_getinfo`) is held to the types of `CVarArg` and no more, because no header says what each argument is. A `string` passed where C writes, `curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, text)`, compiles, and C writes over the text. The same holds for how many arguments a `scanf` call passes and the size of what each one points to; for a format parameter that is not a `string` (C's `char *` without `const`, or `wchar_t *`); for a format the header marks `gnu_printf` or `gnu_scanf`, which clang 18 does not list, or with a kind nish does not know (`printf0`, `kprintf`, `strfmon`); for a `scanf` mark whose first argument is 0, whose format is bound as a plain `string` with no line saying so; for a format parameter an overrides file makes a buffer, which drops the mark; for a variadic function that keeps a `string` pointer after the call (`CURLOPT_POSTFIELDS`), which needs a `CPtr` to memory the program holds; for a hand-written declaration that leaves `CFormat` off, whatever another module's says; for the NULL that ends the arguments of `execl`, `execlp` and `execle`, which no argument spells and whose absence is not reported; and for a library's variadic function declared by hand with a fixed arity and nowhere else. | **Open.** The call is as trusted as any hand-written `declare function`; wrap such a function in one with fixed parameters. |
 | CI-A1 | Low | the header's `#include` | A header can include any file the user can read; nothing of it reaches the module. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A2 | Low | clang's run | A header can make the preprocessor work for a long time, and clang has no timeout. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A3 | Low | `readCapped`, `openDump` | The size cap applies after clang has written the whole stream to the scratch directory. | Accepted: [Accepted limits](#accepted-limits). |

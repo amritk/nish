@@ -81,7 +81,7 @@ export class Ownership {
 }
 
 /** The number `digits` spells, or -1 when it is not one a parameter list can reach. */
-const smallNumber = (digits: string): i32 => {
+export const smallNumber = (digits: string): i32 => {
   if (digits.length === 0 || digits.length > 4) {
     return -1
   }
@@ -124,13 +124,15 @@ const markOf = (line: string): OwnershipMark | null => {
 }
 
 /**
- * The ownership marks on the top-level declarations of a clang text dump, in
- * order, or null when a line holds one this file cannot read.
+ * The lines of a clang text dump that hold a `word` attribute of a top-level
+ * function, in order.
  *
  * @param dump - what `clang -Xclang -ast-dump` wrote.
+ * @param word - how the attribute's line starts, as `OwnershipAttr 0x`.
  */
-export const ownershipMarks = (dump: string): OwnershipMark[] | null => {
-  const marks: OwnershipMark[] = []
+export const functionAttributeLines = (dump: string, word: string): string[] => {
+  const lines: string[] = []
+  const first = word.length > 0 ? word.charCodeAt(0) : 0
   // Whether the top-level declaration the lines belong to is a function: the
   // JSON dump is read for functions alone, and a typedef can hold a mark too.
   let inFunction = false
@@ -138,24 +140,40 @@ export const ownershipMarks = (dump: string): OwnershipMark[] | null => {
   while (start >= 0 && start < dump.length) {
     const nl = dump.indexOf("\n", start)
     const end = nl < 0 ? dump.length : nl
-    // A top-level declaration is one level deep, two bytes in.
-    const kind = start + 2 < end && start + 2 < dump.length ? dump.charCodeAt(start + 2) : 0
-    if (kind >= 65 && kind <= 90) {
+    // A top-level declaration is one level deep, two bytes in, after `|-` or
+    // `` `- ``. Only the tree is read for one: the text of a `deprecated` is
+    // written as it is, so a line can start with what the header's author wrote.
+    const branch = start + 1 < end && start + 1 < dump.length ? dump.charCodeAt(start + 1) : 0
+    if (branch === 45 && (dump.charCodeAt(start) === 124 || dump.charCodeAt(start) === 96)) {
       inFunction = dump.slice(start + 2, end).startsWith("FunctionDecl 0x")
     }
     // An attribute of a top-level declaration is two levels deep, four bytes
     // in. A deeper one is on a declaration inside a function's body, which the
     // module does not bind.
     const initial = start + 4 < end && start + 4 < dump.length ? dump.charCodeAt(start + 4) : 0
-    const line = inFunction && initial === 79 ? dump.slice(start, end) : ""
-    if (line.indexOf("OwnershipAttr 0x") === 4) {
-      const mark = markOf(line)
-      if (mark === null) {
-        return null
-      }
-      marks.push(mark)
+    const line = inFunction && initial === first ? dump.slice(start, end) : ""
+    if (line.indexOf(word) === 4) {
+      lines.push(line)
     }
     start = end + 1
+  }
+  return lines
+}
+
+/**
+ * The ownership marks on the top-level functions of a clang text dump, in
+ * order, or null when a line holds one this file cannot read.
+ *
+ * @param dump - what `clang -Xclang -ast-dump` wrote.
+ */
+export const ownershipMarks = (dump: string): OwnershipMark[] | null => {
+  const marks: OwnershipMark[] = []
+  for (const line of functionAttributeLines(dump, "OwnershipAttr 0x")) {
+    const mark = markOf(line)
+    if (mark === null) {
+      return null
+    }
+    marks.push(mark)
   }
   return marks
 }

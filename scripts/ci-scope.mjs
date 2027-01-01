@@ -604,12 +604,12 @@ export const DOCUMENT_DIRS = [".claude/plans/**", ".claude/*.md", "docs/referenc
  *
  * - `bench`, `cliChecks` and `stdPanics` copy it, for a script that reads the
  *   `.ts` files of the copy;
- * - `classPrivate` lists it at every depth, which looks at each entry, and
- *   opens the `.ts` files;
+ * - `classPrivate` and `localNames` list it at every depth, which looks at
+ *   each entry, and open the `.ts` files;
  * - `runtimeChecks` compiles it and reads some of its modules; its row is by
  *   hand, and names the directory whole.
  */
-const SRC_COPIES = ["bench", "classPrivate", "cliChecks", "runtimeChecks", "stdPanics"]
+const SRC_COPIES = ["bench", "classPrivate", "cliChecks", "localNames", "runtimeChecks", "stdPanics"]
 
 /**
  * The sections whose row has all of `runtime/`. `releaseChecks` packs it into a
