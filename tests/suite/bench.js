@@ -3285,7 +3285,12 @@ export const realtimeBenchSections = async () => {
 
     // The scene of a real game's size builds and draws for longer than the rest together
     // should wait for, so it is a run of its own, and the run above has to say it left it out.
-    const bigRows = ["loop-thread time a frame", "garbage a frame", "start to first frame", "the module's memory"]
+    const bigRows = [
+      "loop-thread time a frame",
+      "garbage a frame",
+      "start to first frame",
+      "the module's memory",
+    ]
     const bigRow = (name) => `| Big scene: ${name} | `
     check(
       "realtime-bench: a plain --quick leaves the big scene out, and says so for each of its rows",
