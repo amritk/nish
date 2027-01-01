@@ -50479,6 +50479,18 @@
         "docs/AI.md"
       ]
     },
+    "refusedOnce": {
+      "files": [
+        "package.json",
+        "scripts/build.sh",
+        "tests/cases/reject_union_narrow_refused_once.err",
+        "tests/cases/reject_union_narrow_refused_once.ts",
+        "tests/speed-link.txt"
+      ],
+      "resolves": [
+        "docs/AI.md"
+      ]
+    },
     "releaseChecks": {
       "files": [
         ".github/seed-due.sh",
