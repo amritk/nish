@@ -13,8 +13,8 @@
 //                the right, blue from the top to the bottom and green over
 //                every second column of cells
 //
-// A frame draws 64 times at most, so it draws 48 of them and not all 300. The
-// pass clears to a blue no small mesh has, so a mesh left undrawn shows.
+// Three rows of the grid hold 48 of them and not all 300. The pass clears to a
+// blue no small mesh has, so a mesh left undrawn shows.
 //
 // The large mesh is drawn by a shader that reads no instance floats, and the
 // first frame draws it alone, so that frame writes no instances at all.

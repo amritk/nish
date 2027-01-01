@@ -1279,7 +1279,245 @@ container:
 `bench/web-frameworks/nish/http-server` at `--profile speed` goes from
 806,488 to 806,504.
 
-## 16. Result: S9, the FNV-1a step
+## 16. Result: S8, the byte-buffer grow
+
+The grow is an atom and a molecule. `std/atoms/grow.ts` answers a size, by one
+of two policies: `growDoubled(have, need, first)` doubles from a first size
+until it is enough, and `growToFit(have, need)` is twice `have`, or `need` where
+that is larger. `std/molecules/grow.ts` holds `growBytes`, which allocates the
+new buffer and moves the bytes still wanted to its front. The survey's `grow`
+pattern goes from 11 sites (239 lines) at `118895ce6` to 9 (197 lines); all but
+two (`handlerGrown` and `serveGrown`, now gone) are rows of the two lists below.
+
+**On the shared grow, with the policy each one had:**
+
+| Buffer | Size | First size | Cap |
+| --- | --- | ---: | --- |
+| `http1Reserve`, `http1HeadGrow` (`std/net/http1-codec.ts`) | `growDoubled` | 1,024 and 256 | 2^30 bytes, then a 413 |
+| `http1ClientReserve`, `http1ClientKeep` (`std/net/http1-client-codec.ts`) | `growDoubled` | 1,024 and 256 | 2^30 bytes, then refused |
+| `HttpRequest`'s head, spans and body (`std/net/handler.ts`) | `growDoubled` | 64 | none of its own |
+| a request's body, `ServeExchange.pending` (`std/net/serve.ts`) | `growDoubled` | 64 | none of its own |
+| `websocketReserve`, `websocketMessageRoom` (`std/net/websocket.ts`) | `growToFit` | what is asked for | none of its own |
+
+`growToFit` is the named variant that decision D4 asks for: see "The policy" below.
+`tests/link/wp68_grow` compares each old size rule with the shared one on 4,465
+pairs of a length and a need, and holds the bytes a grown buffer keeps.
+`tests/link/wp68_grow_net` grows each moved module's buffers through its public
+API; it passes on the old copies too.
+
+**Not on it, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `quicPacketGrow` (`std/net/quic-packet.ts`), `quicFrameGrow` (`std/net/quic-frame.ts`) | They append zeros with `push` and choose no size. The buffer is the caller's own array, which a grow into a new one would leave behind. |
+| `quicStreamFillReserve`, `quicStreamGrowFree` (`std/net/quic-stream.ts`) | They grow lists of buffers (`u8[][]`), not bytes. |
+| `http1SpanSet` (`std/net/http1-codec.ts`) | It grows an `i32[]`, to `2 * at + 4`. |
+| `http1Grown` (`std/net/http1-codec.ts`) | A wrapper over the shared two, local so that `http1HeadGrow` is not inlined into the parser's `next`. See "The server's parser" below. |
+| `entriesThatGrow` (`src/analysis/ranges.ts`) | Not a buffer: an analysis whose name matches the pattern. |
+
+All measurements here are on an Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores),
+under `taskset -c 2` where the command says so, with `118895ce6` as the base.
+
+### The policy
+
+`bench/wp68-grow-policy.ts`, 9 interleaved rounds, each load with the needs one
+kind of caller has. Times are the least of the rounds; `doubled` is timed twice
+and the twin is the band. "Exact" allocates what is asked for.
+
+```
+node bench/wp68-run.mjs --compiler build/nish --runs 2 grow-policy
+```
+
+| Load | Doubled, µs | Twin | To fit | Exact | Peak bytes: doubled / to fit / exact |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 300,000 bytes, 1,000 at a time | 5185.6 | 0.999x | 0.927x | 83.7x | 524,288 / 512,000 / 300,000 |
+| 262,000 bytes, 1,460 at a time | 690.5 | 0.996x | 1.394x | 215x | 262,144 / 373,760 / 262,000 |
+| 100,000 bytes, 3,000 at a time | 310.5 | 1.002x | 1.491x | 23.4x | 131,072 / 192,000 / 100,000 |
+| 8,000 bytes, 200 at a time | 21.90 | 0.993x | 1.165x | 6.78x | 8,192 / 12,800 / 8,000 |
+| 300,000 bytes at once | 401.7 | 0.986x | 0.568x | 0.568x | 524,288 / 300,000 / 300,000 |
+| 100,000 bytes at once, from 256 | 102.5 | 1.000x | 0.774x | 0.772x | 131,072 / 100,000 / 100,000 |
+
+Neither wins on every load. Doubling is faster and peaks lower on three of the
+four loads that arrive in parts; a websocket frame states its length up front,
+and there `growToFit` does. So doubling is the shared policy, the websocket
+decoder keeps its own under a name, and exact sizing is out: an arena keeps
+every array outgrown, and on the first load it allocates 45,150,000 bytes to
+doubling's 1,047,552.
+
+The last two rows also price a change this stage did not make. `handler.ts` and
+`serve.ts` ask for a whole body at once and still double from 64, as before.
+
+### The callers, and each one's peak
+
+`bench/wp68-grow.ts` drives every module that grows a byte buffer through its
+public API. The base compiler builds the same source against its own `std/`.
+Two runs of 9 rounds, median µs with the first run's spread:
+
+```
+taskset -c 2 node bench/wp68-grow.mjs --base <nish at 118895ce6> --rounds 9
+```
+
+| Case | Base | New | New vs base (bands base / new) | Second run |
+| --- | --- | --- | --- | --- |
+| `http1_head` | 6128.6 (4807.0-6395.0) | 6075.7 (4900.2-6327.3) | -0.9% (1.1% / 1.8%) | +0.3% (0.3% / 0.1%) |
+| `http1_input` | 5998.6 (4729.8-6287.2) | 5961.2 (4750.5-6152.0) | -0.6% (0.6% / 2.2%) | +0.8% (0.6% / 0.9%) |
+| `client_response` | 15997.8 (12809.9-16983.8) | 16085.3 (13128.6-16759.0) | +0.5% (0.6% / 2.8%) | **+1.1%** (0.8% / 0.7%) |
+| `websocket_whole` | 18159.3 (14225.6-19158.7) | 18075.4 (14223.7-18385.5) | -0.5% (2.3% / 0.5%) | -0.2% (0.0% / 2.3%) |
+| `websocket_parts` | 18602.7 (14679.9-19021.5) | 18754.4 (14665.1-19124.6) | +0.8% (1.8% / 0.2%) | -0.0% (0.7% / 0.2%) |
+| `quic_datagram` (not moved) | 182.2 (142.9-211.5) | 182.6 (145.1-205.7) | +0.3% (0.9% / 0.7%) | +0.2% (2.7% / 0.5%) |
+| `handler_body` | 4326.9 (4004.4-5114.4) | 4284.7 (4056.6-4592.1) | -1.0% (0.2% / 3.9%) | -2.5% (1.9% / 0.3%) |
+| `serve_body` | 2502.0 (2245.1-2814.8) | 2485.1 (2287.9-2591.1) | -0.7% (1.6% / 3.2%) | -4.0% (1.6% / 0.1%) |
+
+No gain is claimed: a run with the same source on both sides moved `serve_body`
+by 3.2% and `handler_body` by 6.0%.
+
+`client_response` is past its bands in the second run only, so it was measured
+alone. In 11 more interleaved rounds the new build's median is +5.9% and that of
+a second copy of the base binary is +7.8%: the machine moves more than the
+change does. Counts do not move with the machine, and under `valgrind
+--tool=callgrind --cache-sim=yes --branch-sim=yes` none of them rises:
+
+| A response | Base | New |
+| --- | ---: | ---: |
+| instructions | 2,560,224 | 2,559,713 |
+| first-level data misses | 40,795 | 40,786 |
+| last-level misses | 5.1 | 5.1 |
+| branches mispredicted | 1,539 | 1,459 |
+
+The script fails when a peak rises, and none does. Bytes each buffer ends at,
+the same before and after:
+
+| Buffer | Case | Before | After |
+| --- | --- | ---: | ---: |
+| the request parser's input | `http1_head` | 2,048 | 2,048 |
+| the request parser's head | `http1_head` | 8,192 | 8,192 |
+| the request parser's input | `http1_input` | 8,192 | 8,192 |
+| the request parser's head | `http1_input` | 8,192 | 8,192 |
+| the response parser's input | `client_response` | 524,288 | 524,288 |
+| the response parser's head | `client_response` | 8,192 | 8,192 |
+| the decoder's input | `websocket_whole` | 131,072 | 131,072 |
+| the decoder's message | `websocket_whole` | 100,000 | 100,000 |
+| the decoder's input | `websocket_parts` | 8,192 | 8,192 |
+| the decoder's message | `websocket_parts` | 192,000 | 192,000 |
+| the datagram (not moved) | `quic_datagram` | 1,200 | 1,200 |
+| a handled request's body | `handler_body` | 524,288 | 524,288 |
+| a handled request's head | `handler_body` | 64 | 64 |
+| a served request's body | `serve_body` | 524,288 | 524,288 |
+| a served request's head | `serve_body` | 256 | 256 |
+
+`ServeExchange.pending` has no row: it is private to its module, so its peak
+was not measured on either side. What is shown is that its size rule answers
+what `serveGrown` did, on the pairs `tests/link/wp68_grow` compares.
+
+### The server's parser
+
+`http1Reserve` is reached by every request, so its callers have benches of
+their own. Instructions a request, `node bench/http1-request/run.mjs
+--instructions --base 118895ce6`, and median ns with `--rounds 11`, which the
+script raises to 16:
+
+| Case | Base instr | New instr | Base ns | New ns |
+| --- | ---: | ---: | ---: | ---: |
+| `browser` | 8,158 | 8,045 | 482.5 | 466.3 |
+| `api` | 6,810 | 6,730 | 434.4 | 437.9 |
+| `short` | 2,971 | 2,928 | 171.7 | 167.7 |
+| `get` | 5,214 | 5,145 | 312.4 | 315.4 |
+| `fields0` | 2,990 | 2,947 | 173.0 | 167.0 |
+| `fields4` | 4,535 | 4,483 | 276.8 | 271.1 |
+| `fields10` | 6,933 | 6,867 | 429.5 | 427.7 |
+| `pipelined` | 7,219 | 7,129 | 882.0 | 870.0 |
+| `split` | 8,494 | 8,377 | 504.3 | 484.6 |
+| `json1k` | 17,385 | 17,340 | 959.6 | 941.6 |
+| `json4k` | 58,090 | 58,045 | 2920.0 | 2868.1 |
+| `json16k` | 227,826 | 227,782 | 11049.8 | 10724.1 |
+| `json40k` | 567,704 | 567,660 | 28171.7 | 27373.9 |
+| `varied` | 3,857 | 3,812 | 739.1 | 725.8 |
+
+No case runs more instructions, and all but `api` and `get` are faster. Those two
+are slower on the clock, by 0.8% and 1.0%, and a rerun of `get` alone gave 310.3
+to 315.9 ns, 1.8%, past its bands of 1.1% and 0.5%. Callgrind (the flags above)
+finds nothing in the work itself, a request:
+
+| A request | `get`, base | `get`, new | `api`, base | `api`, new |
+| --- | ---: | ---: | ---: | ---: |
+| instructions | 5,237.5 | 5,165.0 | 6,832.5 | 6,749.0 |
+| cache misses, both levels, data and code | 0 | 0 | 0 | 0 |
+| conditional branches mispredicted | 33.0 | 28.5 | 40.0 | 35.0 |
+
+What is left is where the code lands. The same IR from both sides was linked
+again with three alignments (`-Wl,-mllvm,` and the flag) and timed interleaved,
+21 rounds, median ns:
+
+| Layout | `get`, base | `get`, new | | `api`, base | `api`, new | |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| as shipped | 316.3 | 321.4 | +1.6% | 433.4 | 436.6 | +0.7% |
+| `-align-all-functions=5` | 331.9 | 313.1 | -5.7% | 436.2 | 443.9 | +1.8% |
+| `-align-all-functions=6` | 323.5 | 305.9 | -5.5% | 449.3 | 436.3 | -2.9% |
+| `-align-all-nofallthru-blocks=5` | 308.5 | 305.0 | -1.1% | 442.4 | 427.6 | -3.4% |
+
+Moving the code and changing nothing else reverses `get` in all three layouts
+and `api` in two, so the slowdown is where this one link puts the code and not a
+cost of the grow. (These counts differ from the table's by the `nish:simd`
+dispatch, which `--instructions` pins to the baseline.)
+
+`bench/http1-parse/run.mjs --base <nish at 118895ce6> --rounds 8`, median ns a
+head:
+
+| Head | Base ns (spread) | New ns (spread) | New vs base | Bands, base / new |
+| --- | --- | --- | ---: | --- |
+| loadgen GET | 229.6 (210.5-241.1) | 222.6 (216.1-226.1) | -3.0% | 1.6% / 0.4% |
+| loadgen POST | 291.3 (231.1-327.1) | 286.5 (225.3-295.4) | -1.6% | 0.6% / 0.6% |
+| browser GET | 626.0 (590.7-631.7) | 611.5 (594.2-740.4) | -2.3% | 3.2% / 0.5% |
+| chunked POST | 610.0 (480.7-622.9) | 604.5 (587.1-611.9) | -0.9% | 1.4% / 0.4% |
+| escaped GET | 255.1 (247.5-261.9) | 247.5 (193.3-290.7) | -3.0% | 3.1% / 10.2% |
+
+`bench/http1-conn/run.mjs --shape hot,cold,idle --base 118895ce6 --rounds 15
+--rss 5`, median ns a request:
+
+| Shape | Base | Base twin | New | New vs base |
+| --- | --- | ---: | --- | ---: |
+| hot | 273.4 (265.8-276.9) | 272.7 | 269.4 (211.4-271.8) | -1.5% |
+| cold | 410.1 (386.3-463.8) | 410.3 | 400.1 (372.9-468.9) | -2.4% |
+| idle | 396.4 (333.3-413.9) | 399.6 | 398.6 (322.6-401.9) | +0.5%, inside the twin's 0.8% |
+
+Its peak resident bytes a connection move by at most one byte (149,339 to
+149,340 on the largest, 1,098 on the smallest).
+
+`http1Grown` keeps the parser as cheap as it was. Called directly, the shared
+pair is small enough that `http1HeadGrow` is inlined into `next`, which
+then spills registers on every line of a head. `std-http1`'s program counts,
+under callgrind:
+
+| Form | Instructions | Against the base |
+| --- | ---: | ---: |
+| the copies, at `118895ce6` | 112,039,017 | |
+| the shared pair, called directly | 113,092,393 | +0.94% |
+| the pair as one function in the molecule | 112,657,702 | +0.55% |
+| `http1Grown`, without its branch for an empty buffer | 113,060,393 | +0.91% |
+| `http1Grown`, as shipped | 111,665,595 | -0.33% |
+
+### Instruction counts and sizes
+
+`node bench/run.mjs --instructions --only
+std-http1,std-net-static,pg-carrier,std-release,self-compile`, both compilers in
+one container:
+
+| Row | Base | New |
+| --- | ---: | ---: |
+| `std-http1` | 112,974,825 | 112,625,379 |
+| `std-net-static` | 14,335,505 | 14,338,493 |
+| `pg-carrier` | 79,039,739 | 79,039,690 |
+| `std-release` | 176,388,022 | 176,387,996 |
+| `self-compile` | 12,517,242,203 | 12,514,453,163 |
+
+`std-net-static` is up 0.02%, under the check's 0.1% tolerance. No row was
+raised.
+
+**Sizes.** `build/nish` goes from 9,452,976 to 9,452,992 bytes, and
+`bench/web-frameworks/nish/http-server` at `--profile speed` goes from 824,072
+to 821,816.
+
+## 17. Result: S9, the FNV-1a step
 
 `std/atoms/hash.ts` is one line: `fnv1aStep(hash: u32, value: u32)` answers
 `(hash ^ value) * 16777619`, and `u32` arithmetic wraps by its type. The
