@@ -96,8 +96,14 @@
  * A timer leaves the heap the moment its wait is answered either way
  * (`heap_at`), so the heap holds only live timers.
  *
- * The executor runs on the thread that runs `main`; its state is not shared
- * with the threads of `nish/threads`. */
+ * **One executor per thread.** In a build without threads the executor runs on
+ * the thread that runs `main`. Under `NISH_THREADS` every mutable static here is
+ * thread-local, so each thread that runs an `async` export of a Node addon
+ * (src/features/async/emit.ts, `emitAsyncEntry`) has tasks, waits, timers and a
+ * poller of its own, and no wait is ever ended from another thread. What they
+ * hold is `malloc`ed and never in the caller's arena, so the next call on the
+ * thread reuses it. `nish_async_end` gives it all back when a thread stops
+ * using the addon (docs/security/async.md, ASYNC-30). */
 
 #if defined(__wasi__) || defined(__wasm__)
 typedef int nish_async_unused_in_wasm;
@@ -197,43 +203,62 @@ typedef struct nish_wait {
 #endif
 } nish_wait;
 
-static nish_task nish_async_main_task = {NULL, -1, 1, 0, 0, 0};
+/* The executor's state, from here to `nish_async_inline_cap`, a set for each
+   thread. `nish_async_end` releases it: a table or handle added here is given
+   back there, with its counts. */
+static NISH_TLS nish_task nish_async_main_task = {NULL, -1, 1, 0, 0, 0};
+#ifdef NISH_THREADS
+/* Null until a thread's first task: a thread-local's address is no constant to
+   initialise this with. Read it through `nish_async_running`. */
+static NISH_TLS nish_task *nish_async_current;
+static inline nish_task *nish_async_running(void) {
+  return nish_async_current ? nish_async_current : &nish_async_main_task;
+}
+#else
 static nish_task *nish_async_current = &nish_async_main_task;
-static nish_lane *nish_async_current_lane; /* the running task's innermost lane, or null */
+static inline nish_task *nish_async_running(void) { return nish_async_current; }
+#endif
+static NISH_TLS nish_lane *nish_async_current_lane; /* the running task's innermost lane, or null */
 
-static nish_task **nish_async_tasks;
-static uint32_t nish_async_task_count;
-static uint32_t nish_async_task_cap;
+static NISH_TLS nish_task **nish_async_tasks;
+static NISH_TLS uint32_t nish_async_task_count;
+static NISH_TLS uint32_t nish_async_task_cap;
 
-static nish_slab *nish_async_slabs;
-static uint32_t nish_async_slab_count;
+static NISH_TLS nish_slab *nish_async_slabs;
+static NISH_TLS uint32_t nish_async_slab_count;
 
-static nish_task *nish_async_head;
-static nish_task *nish_async_tail;
+static NISH_TLS nish_task *nish_async_head;
+static NISH_TLS nish_task *nish_async_tail;
 
-static nish_wait *nish_async_waits;
-static uint32_t nish_async_wait_count;
-static uint32_t nish_async_wait_cap;
-static uint32_t *nish_async_wait_free;
-static uint32_t nish_async_wait_free_len;
+static NISH_TLS nish_wait *nish_async_waits;
+static NISH_TLS uint32_t nish_async_wait_count;
+static NISH_TLS uint32_t nish_async_wait_cap;
+static NISH_TLS uint32_t *nish_async_wait_free;
+static NISH_TLS uint32_t nish_async_wait_free_len;
 
-static uint32_t *nish_async_heap;
-static uint32_t nish_async_heap_len;
-static uint32_t nish_async_heap_cap;
-static uint64_t nish_async_seq;
+static NISH_TLS uint32_t *nish_async_heap;
+static NISH_TLS uint32_t nish_async_heap_len;
+static NISH_TLS uint32_t nish_async_heap_cap;
+static NISH_TLS uint64_t nish_async_seq;
 
 /* Per task index, the slot + 1 of its armed deadline, or 0. */
-static uint32_t *nish_async_deadlines;
-static uint32_t nish_async_deadline_cap;
+static NISH_TLS uint32_t *nish_async_deadlines;
+static NISH_TLS uint32_t nish_async_deadline_cap;
 
 #if !defined(_WIN32)
-static int nish_async_poller = -1;
+static NISH_TLS int nish_async_poller = -1;
 #endif
-static uint32_t nish_async_fd_waits;
+static NISH_TLS uint32_t nish_async_fd_waits;
+#if defined(_WIN32)
+/* The set `nish_async_block` hands WSAPoll, and the wait slot of each entry. */
+static NISH_TLS WSAPOLLFD *nish_async_poll_fds;
+static NISH_TLS uint32_t *nish_async_poll_slots;
+static NISH_TLS uint32_t nish_async_poll_cap;
+#endif
 
-static int32_t nish_async_allocated;
-static int32_t nish_async_late;
-static int32_t nish_async_live; /* spawned tasks not yet done, each holding a region */
+static NISH_TLS int32_t nish_async_allocated;
+static NISH_TLS int32_t nish_async_late;
+static NISH_TLS int32_t nish_async_live; /* spawned tasks not yet done, each holding a region */
 /* What a finished task's region may keep for the node's next task: its newest
    chunk when that is no larger than NISH_ASYNC_KEEP, and nothing once the
    free nodes together keep NISH_ASYNC_KEEP_TOTAL, so the most the free lists
@@ -242,7 +267,7 @@ static int32_t nish_async_live; /* spawned tasks not yet done, each holding a re
 #define NISH_ASYNC_KEEP ((uint64_t)1 << 16)
 #define NISH_ASYNC_KEEP_TOTAL ((uint64_t)1 << 24)
 #define NISH_TASK_KEPT_SHIFT 8
-static uint64_t nish_async_kept; /* bytes the free nodes' regions keep */
+static NISH_TLS uint64_t nish_async_kept; /* bytes the free nodes' regions keep */
 /* The tasks started in place and not yet settled, innermost last (a task
    started in place settles before the code that started it runs on), each
    with the deadline set on it while it ran, 0 for none: armed if it
@@ -253,8 +278,8 @@ typedef struct {
   nish_lane *lane;
   int64_t due;
 } nish_inline;
-static nish_inline *nish_async_inline;
-static uint32_t nish_async_inline_len, nish_async_inline_cap;
+static NISH_TLS nish_inline *nish_async_inline;
+static NISH_TLS uint32_t nish_async_inline_len, nish_async_inline_cap;
 extern NISH_TLS uint64_t nish_region_chunk; /* runtime.c: the entered region's next chunk size */
 
 /* Out of memory and a full table are policy, and end the program. A poller
@@ -303,7 +328,8 @@ static void nish_async_table_add(nish_task *t) {
    and a program can wait on a socket before any std/net call started it: the
    waits start it themselves, once. WSAStartup counts its callers, so the start
    in runtime-net.c and this one do not clash (docs/security/runtime.md,
-   RT-W9). */
+   RT-W9). These two are the process's, not a thread's, because the start is:
+   the once orders the threads that race to it. */
 static INIT_ONCE nish_async_wsa_once = INIT_ONCE_STATIC_INIT;
 static int nish_async_wsa_ok;
 static BOOL CALLBACK nish_async_wsa_init(PINIT_ONCE once, PVOID arg, PVOID *ctx) {
@@ -320,7 +346,7 @@ static int nish_async_wsa(void) {
 
 static int64_t nish_async_now(void) {
 #if defined(_WIN32)
-  static LARGE_INTEGER freq;
+  static NISH_TLS LARGE_INTEGER freq;
   LARGE_INTEGER now;
   if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
   QueryPerformanceCounter(&now);
@@ -402,7 +428,7 @@ void *nish_async_start(int32_t kind, uint64_t bytes, void **prev) {
   if (nish_async_inline_len == nish_async_inline_cap)
     nish_async_inline = nish_async_grow(nish_async_inline, &nish_async_inline_cap, sizeof *nish_async_inline);
   nish_async_inline[nish_async_inline_len++] = (nish_inline){t, nish_async_current_lane, 0};
-  *prev = nish_async_current;
+  *prev = nish_async_running();
   nish_async_current = t;
   nish_async_current_lane = NULL;
   nish_region_enter(t->region);
@@ -413,7 +439,7 @@ void *nish_async_start(int32_t kind, uint64_t bytes, void **prev) {
    running. The run loop calls this, which is in no lane. */
 void *nish_async_enter(void *node) {
   nish_task *t = node;
-  nish_task *prev = nish_async_current;
+  nish_task *prev = nish_async_running();
   nish_async_current = t;
   if (t->region) nish_region_enter(t->region);
   return prev;
@@ -532,8 +558,9 @@ static uint32_t nish_async_wait_new(void) {
     nish_async_waits[slot].gen = 1;
   }
   nish_wait *w = &nish_async_waits[slot];
-  w->task = nish_async_current->index;
-  w->task_gen = nish_async_current->gen;
+  nish_task *running = nish_async_running();
+  w->task = running->index;
+  w->task_gen = running->gen;
   w->state = NISH_WAIT_PENDING;
   w->outcome = NISH_OUTCOME_FAILED;
   w->fd = -1;
@@ -715,7 +742,7 @@ static nish_task *nish_async_task_of(int64_t handle) {
 
 /* The running task's handle: its generation, then its index; 0 for `main`. */
 int64_t nish_async_task_id(void) {
-  nish_task *t = nish_async_current;
+  nish_task *t = nish_async_running();
   if (t == &nish_async_main_task) return 0;
   return (int64_t)(((uint64_t)t->gen << 32) | t->index);
 }
@@ -731,7 +758,7 @@ int32_t nish_async_cancel(int64_t handle) {
 
 /* Whether the running code is cancelled: its task, its lane, or a lane around that one. */
 int32_t nish_async_cancelled(void) {
-  if (nish_async_current->flags & NISH_TASK_CANCELLED) return 1;
+  if (nish_async_running()->flags & NISH_TASK_CANCELLED) return 1;
   for (const nish_lane *l = nish_async_current_lane; l; l = l->parent)
     if (l->flags & NISH_LANE_CANCELLED) return 1;
   return 0;
@@ -753,7 +780,7 @@ void nish_async_lane_leave(nish_lane *lane) {
 void nish_async_lane_cancel(nish_lane *lane) {
   if (lane->flags & NISH_LANE_CANCELLED) return;
   lane->flags |= NISH_LANE_CANCELLED;
-  nish_async_cancel_waits(nish_async_current, lane);
+  nish_async_cancel_waits(nish_async_running(), lane);
 }
 
 /* Cancel the task `handle` names `ms` milliseconds from now, in place of any
@@ -776,7 +803,7 @@ int32_t nish_async_cancel_after(int64_t handle, int32_t ms) {
 
 /* Arm a timer that cancels `t` at `due`. */
 static void nish_async_arm(nish_task *t, int64_t due) {
-  nish_task *running = nish_async_current;
+  nish_task *running = nish_async_running();
   nish_async_current = t;
   uint32_t slot = nish_async_wait_new();
   nish_async_current = running;
@@ -929,34 +956,31 @@ static void nish_async_block(void) {
 #if defined(_WIN32)
     /* WSAPoll takes the whole set on every call: gather the pending socket
        waits in slot order, and fire those it marks in the same order. */
-    static WSAPOLLFD *fds;
-    static uint32_t *slots;
-    static uint32_t cap;
     uint32_t n = 0;
-    while (cap < nish_async_fd_waits) {
-      uint32_t had = cap;
-      fds = nish_async_grow(fds, &had, sizeof *fds);
-      slots = nish_async_grow(slots, &cap, sizeof *slots);
+    while (nish_async_poll_cap < nish_async_fd_waits) {
+      uint32_t had = nish_async_poll_cap;
+      nish_async_poll_fds = nish_async_grow(nish_async_poll_fds, &had, sizeof *nish_async_poll_fds);
+      nish_async_poll_slots = nish_async_grow(nish_async_poll_slots, &nish_async_poll_cap, sizeof *nish_async_poll_slots);
     }
     for (uint32_t slot = 0; slot < nish_async_wait_count && n < nish_async_fd_waits; slot++) {
       nish_wait *w = &nish_async_waits[slot];
       if (w->state != NISH_WAIT_PENDING || w->fd < 0) continue;
-      fds[n].fd = (SOCKET)(uint32_t)w->fd;
-      fds[n].events = w->dir ? POLLWRNORM : POLLRDNORM;
-      fds[n].revents = 0;
-      slots[n++] = slot;
+      nish_async_poll_fds[n].fd = (SOCKET)(uint32_t)w->fd;
+      nish_async_poll_fds[n].events = w->dir ? POLLWRNORM : POLLRDNORM;
+      nish_async_poll_fds[n].revents = 0;
+      nish_async_poll_slots[n++] = slot;
     }
     int timeout = -1;
     if (wait_ns >= 0) {
       int64_t ms = (wait_ns + 999999) / 1000000;
       timeout = ms > 0x7fffffff ? 0x7fffffff : (int)ms;
     }
-    int got = nish_async_wsa() ? WSAPoll(fds, n, timeout) : -1;
+    int got = nish_async_wsa() ? WSAPoll(nish_async_poll_fds, n, timeout) : -1;
     if (got < 0) nish_async_fail_fd_waits();
     /* A hangup, an error or a socket closed under the wait wakes it too: the
        read or write that follows reports which. */
     for (uint32_t i = 0; got > 0 && i < n; i++)
-      if (fds[i].revents) nish_async_fire(slots[i], NISH_OUTCOME_READY);
+      if (nish_async_poll_fds[i].revents) nish_async_fire(nish_async_poll_slots[i], NISH_OUTCOME_READY);
 #elif defined(__linux__)
     struct epoll_event evs[64];
     int timeout = -1;
@@ -1047,5 +1071,55 @@ int32_t nish_async_stat(int32_t which) {
   if (which == 3) return (int32_t)nish_async_heap_len;
   return -1;
 }
+
+#ifdef NISH_THREADS
+/* Give back what this thread's executor holds, so that a thread which ends
+   leaves no descriptor, region or table behind. Call it on the thread itself
+   (a region is freed by the thread that made it) and between calls, with no
+   task live; a later call starts again from nothing. */
+void nish_async_end(void) {
+  /* A chunk's nodes enter the task table together, its lowest address last, and
+     that one is taken first, so its kind is set. So the last entry is always
+     the newest chunk, of half as many nodes as its slab would make next. */
+  while (nish_async_task_count > 1) {
+    nish_task *chunk = nish_async_tasks[nish_async_task_count - 1];
+    nish_slab *slab = &nish_async_slabs[chunk->kind];
+    slab->chunk /= 2;
+    for (uint64_t i = slab->chunk; i-- > 0;) {
+      uint64_t region = nish_async_tasks[--nish_async_task_count]->region;
+      if (region) nish_region_free(region);
+    }
+    free(chunk);
+  }
+  free(nish_async_tasks);
+  free(nish_async_slabs);
+  free(nish_async_waits);
+  free(nish_async_wait_free);
+  free(nish_async_heap);
+  free(nish_async_deadlines);
+  free(nish_async_inline);
+  nish_async_tasks = NULL;
+  nish_async_slabs = NULL;
+  nish_async_waits = NULL;
+  nish_async_wait_free = nish_async_heap = nish_async_deadlines = NULL;
+  nish_async_inline = NULL;
+  nish_async_task_count = nish_async_task_cap = nish_async_slab_count = 0;
+  nish_async_wait_count = nish_async_wait_cap = nish_async_wait_free_len = 0;
+  nish_async_heap_len = nish_async_heap_cap = nish_async_deadline_cap = 0;
+  nish_async_inline_len = nish_async_inline_cap = 0;
+  nish_async_allocated = 0;
+  nish_async_kept = 0;
+#if defined(_WIN32)
+  free(nish_async_poll_fds);
+  free(nish_async_poll_slots);
+  nish_async_poll_fds = NULL;
+  nish_async_poll_slots = NULL;
+  nish_async_poll_cap = 0;
+#else
+  if (nish_async_poller >= 0) close(nish_async_poller);
+  nish_async_poller = -1;
+#endif
+}
+#endif
 
 #endif
