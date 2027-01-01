@@ -2,13 +2,13 @@
 // name already in its scope.
 import { awaitAll } from "nish:async"
 
-async function f(x: number): Promise<number> {
+const f = async (x: number): Promise<number> => {
   return x
-}
+};
 
-async function run(x: number): Promise<void> {
+const run = async (x: number): Promise<void> => {
   const [x, b] = await awaitAll(f(1), f(2))
   console.log(b)
-}
+};
 
 const main = (): void => {};

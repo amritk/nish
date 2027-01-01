@@ -186,6 +186,8 @@ export const NISHGFX_TEXTURE_MAX: i32 = 16384
 export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 128
 /** The smallest uniform block binding 7 of the pass layout takes, in bytes: the 256 floats gfxFrameUniform fills. */
 export const NISHGFX_PASS_FRAME_BYTES: i32 = 1024
+/** The smallest uniform block binding 15 of the pass layout takes, in bytes: the 1,024 joints of 12 floats `nish/gfx/skin` poses. */
+export const NISHGFX_PASS_JOINT_BYTES: i32 = 49152
 /** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
 export const NISHGFX_SHARED_SHADERS: i32 = 32
 /** nishgfx_device_created()'s kind for the buffers a device made. */
@@ -748,7 +750,8 @@ export declare function nishgfx_pipeline_desc_samples(desc: NishGfxPipelineDesc,
  * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
  * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
  * at 8, a comparison sampler at 9, a float 2D array texture at each of 10 to
- * 13 and a filtering sampler at 14, each seen by both stages, and a read-only
+ * 13, a filtering sampler at 14 and a uniform buffer of at least
+ * NISHGFX_PASS_JOINT_BYTES at 15, each seen by both stages, and a read-only
  * storage buffer at 6, seen by the stages the device allows one in. The device
  * makes the layout the first time it is asked for and keeps it until it is
  * released.
@@ -824,7 +827,7 @@ export declare function nishgfx_bind_group_new(device: NishGfxDevice, pipeline: 
  * An empty bind group on the device's pass layout
  * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
  * nishgfx_bind_group_new() is, and set with
- * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 14: the
+ * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 15: the
  * device refuses a group with one missing. 10 to 14 are
  * nishgfx_bind_group_images()'s, which answers -1 until `nish/gfx` has lent
  * the shim its device, so this layout is for `nish/gfx` alone.

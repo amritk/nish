@@ -13,7 +13,8 @@
 //      and by range.
 //   2. Traversal refused: `..`, an encoded `..`, a dotfile, an encoded
 //      backslash and NUL all answer not found with `refused` set; a missing
-//      file answers not found without it.
+//      file answers not found without it. So does a path whose start or end
+//      is -1, what a route without the parameter gives, with `refused` set.
 //   3. Precompressed siblings: `br` and `gzip` by q-value, `br` on a tie,
 //      `Content-Encoding`, `Vary: Accept-Encoding`, a per-variant ETag, and a
 //      range counted in the coded bytes.
@@ -368,6 +369,16 @@ const traversalChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   }
   const missing: string = h1(rig, key, port, "GET", "/static/nope.css", "")
   t.ok("a missing file is 404, not refused", statusOf(missing) === "404" && !rig.files.refused)
+  // What `paramStart` and `paramEnd` answer for a parameter the route lacks: never the index, never a file.
+  const names: string[] = ["", "start", "end", "start and end"]
+  for (let k: i32 = 1; k < toI32(names.length); k++) {
+    rig.missingParam = k
+    const plain: string = h1(rig, key, port, "GET", "/static/site.css", "")
+    t.ok(`a path whose ${names[k]} is -1 is 404 and refused`, statusOf(plain) === "404" && rig.files.refused)
+    const handled: string = h1(rig, key, rig.handlerPort, "GET", "/static/site.css", "")
+    t.ok(`and on the handler`, statusOf(handled) === "404" && rig.files.refused)
+  }
+  rig.missingParam = 0
 }
 
 /** `app.js.br` and `app.js.gz` beside `app.js`, chosen by `Accept-Encoding`. */

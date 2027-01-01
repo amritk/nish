@@ -16,14 +16,14 @@ const mark = (n: Note): string => {
   return n.text
 }
 
-async function read(note: Note): Promise<void> {
+const read = async (note: Note): Promise<void> => {
   console.log(mark(lend(note)))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const note = new Note()
   spawn(read(note))
   await sleep(5)
   console.log(note.seen)
   return 0
-}
+};

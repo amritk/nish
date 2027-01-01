@@ -85,7 +85,7 @@ await:
 // web/host.ts, the page's own TypeScript
 export type Transport = HostHandle<"transport">
 
-export async function transportReady(t: Transport): Promise<i32> {
+export const transportReady = async (t: Transport): Promise<i32> => {
   await transports[t].ready
   return 0
 }
@@ -95,7 +95,7 @@ export async function transportReady(t: Transport): Promise<i32> {
 // net.ts, compiled to wasm
 import { transportReady } from "./host"
 
-export async function join(t: Transport): Promise<i32> {
+export const join = async (t: Transport): Promise<i32> => {
   const ready = await transportReady(t)
   if (ready !== 0) {
     return ready

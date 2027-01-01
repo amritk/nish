@@ -31,28 +31,28 @@ class Slot {
   id: i64 = 0
 }
 
-async function quiet(fd: i32): Promise<void> {
+const quiet = async (fd: i32): Promise<void> => {
   const read = await readableWithin(fd, 5)
   const write = await writableWithin(fd, 5)
   const ready: boolean = read === WaitOutcome.Ready
   const open: boolean = write === WaitOutcome.Ready
   console.log(`quiet: ready ${ready}, open ${open}, cancelled ${cancelled()}`)
-}
+};
 
-async function parked(slot: Slot): Promise<void> {
+const parked = async (slot: Slot): Promise<void> => {
   slot.id = taskId()
   const slept = await sleep(1000)
   console.log(`parked: slept ${slept}, cancelled ${cancelled()}`)
-}
+};
 
-async function nap(): Promise<void> {
+const nap = async (): Promise<void> => {
   const armed = cancelAfter(taskId(), 10)
   const slept = await sleep(1000)
   const again = await sleep(1000)
   console.log(`nap: armed ${armed}, slept ${slept}, again ${again}, cancelled ${cancelled()}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const fd = udpBind("127.0.0.1", 0, 0)
   if (fd < 0) {
     console.log(`bind failed: ${fd}`)
@@ -66,4 +66,4 @@ export async function main(): Promise<i32> {
   await sleep(200)
   netClose(fd)
   return 0
-}
+};

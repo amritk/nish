@@ -12,17 +12,17 @@
 // It is not TypeScript — `tsc` reserves all three words — so it lives here
 // rather than in `tests/cases/`, whose programs `tsc` must accept, and
 // `tests/run.js` compiles it and reads the call to `with` out of the IR.
-function with(x: i32): i32 {
+const with = (x: i32): i32 => {
   return x + 1;
-}
+};
 
-function finally(): i32 {
+const finally = (): i32 => {
   return 10;
-}
+};
 
-function catch(x: i32): i32 {
+const catch = (x: i32): i32 => {
   return x * 100;
-}
+};
 
 export const test = (): i32 => {
   let try: i32 = with(1);

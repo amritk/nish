@@ -110,7 +110,7 @@ const authentication = (o: Out, code: i32, text: string): void => {
 }
 
 /** The whole SCRAM-SHA-256 exchange for `PASSWORD`, up to AuthenticationOk; false when the peer left. */
-async function scram(fd: i32, w: Wire, o: Out): Promise<boolean> {
+const scram = async (fd: i32, w: Wire, o: Out): Promise<boolean> => {
   // `n,,n=,r=<nonce>` follows the mechanism's 14 bytes and a 4-byte length.
   const bare: string = String.fromBytes(w.buf, w.body + 14 + 4 + 3, w.stop)
   const both: string = `${bare.substring(5)}server`
@@ -135,10 +135,10 @@ async function scram(fd: i32, w: Wire, o: Out): Promise<boolean> {
   wipe(salted)
   authentication(o, 12, `v=${base64StdPadEncode(signature)}`)
   return true
-}
+};
 
 /** Accepts one connection on `listen`, answers its startup the way `path` says, and waits for the peer to leave. */
-async function serve(listen: i32, path: i32, tally: Tally): Promise<void> {
+const serve = async (listen: i32, path: i32, tally: Tally): Promise<void> => {
   const peer: u8[] = new Array<u8>(32)
   let fd: i32 = tcpAccept(listen, peer)
   while (fd === -11) {
@@ -203,20 +203,20 @@ async function serve(listen: i32, path: i32, tally: Tally): Promise<void> {
     }
   }
   netClose(fd)
-}
+};
 
 /** Asks one query on the pool's connection and closes it. */
-async function ask(pool: PgAsyncPool, tally: Tally): Promise<void> {
+const ask = async (pool: PgAsyncPool, tally: Tally): Promise<void> => {
   const ticket: i32 = await pgAsyncClaim(pool)
   const r = await pgAsyncQuery(pool, ticket, "select one", new PgAsyncParams())
   tally.rows += r.ok() && r.rows === 1 && r.text(0, 0) === "one" ? 1 : 0
   pgAsyncRelease(pool, ticket, false)
-}
+};
 
 const nameOf = (path: i32): string =>
   path === REFUSED ? "refused" : path === FAILS ? "fails" : path === TRUST ? "trust" : "scram"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   // A port that had a listener and has none now refuses.
   const gone: i32 = tcpListen("127.0.0.1", 0, 1)
@@ -269,4 +269,4 @@ export async function main(): Promise<i32> {
   pool.close()
   netClose(listen)
   return flat ? 0 : 1
-}
+};

@@ -5,18 +5,18 @@ import { spawn } from "nish:async"
 
 const add = (a: i32, b: i32): i32 => a + b
 
-async function double(x: i32): Promise<i32> {
+const double = async (x: i32): Promise<i32> => {
   return x * 2
-}
+};
 
-async function overflow(x: i32): Promise<void> {
+const overflow = async (x: i32): Promise<void> => {
   const d = await double(x)
   console.log(d)
   console.log(add(2147483647, d))
   console.log("unreachable")
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(overflow(1))
   return 0
-}
+};

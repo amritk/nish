@@ -560,6 +560,8 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
   callee +1:15 orderWalk -> @nish.orderWalk
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import skipJsonPlain from "nish/bytes" -> function @nish.skipJsonPlain
+import trySetU32LE from "nish/bytes" -> function @nish.trySetU32LE
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import least from "./wp68-report" -> function @least
 import report from "./wp68-report" -> function @report
@@ -568,7 +570,10 @@ const SIZE: i32 = 4194304
 const MOVE: i32 = 5237
 const EMPTY_COUNT: i32 = 1048576
 const ROOM: i32 = 33554432
+const DENSE_RUN: i32 = 16
 const ESCAPED: readonly u8[] = [34, 92, 10, 9, 13, 8, 12, 0, 1, 11, 14, 15, 26, 27, 31]
+const BYTE_SIDES: i32 = 5
+const TEXT_SIDES: i32 = 3
 function shortEscape(code: i32): i32 -> @shortEscape
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
@@ -631,6 +636,126 @@ function runs(out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 -> @runs
   callee +20:25 shortEscape -> @shortEscape
   callee +37:24 hexByte -> @hexByte
   callee +38:24 hexByte -> @hexByte
+function putEscape(out: u8[], at: i32, code: i32): i32 -> @putEscape
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at code
+  calls: hexByte shortEscape
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 cap: i32 (const)
+  local -5:9 letter: i32 (const)
+  callee -5:23 shortEscape -> @shortEscape
+  callee +11:22 hexByte -> @hexByte
+  callee +12:22 hexByte -> @hexByte
+function dense(out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 -> @dense
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at0 len off
+  calls: byteA nish.skipJsonPlain nish.tryCopyBytes nish_panic_overflow putEscape
+  pointer out: size=0 writesThrough=true captured=false passedTo=byteA#0 nish.tryCopyBytes#0 putEscape#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=byteA#2 nish.skipJsonPlain#0 nish.tryCopyBytes#2
+  stackSites=0 stackLocals=0
+  callee -7:12 byteA -> @byteA
+  local -5:9 cap: i32 (const)
+  local -4:7 at: i32 (let)
+  local +2:9 stop: i32 (const)
+  local +3:7 i: i32 (let)
+  local +4:7 next: i32 (let)
+  local +7:13 run: i32 (const)
+  callee +7:24 skipJsonPlain -> @nish.skipJsonPlain
+  local +8:13 count: i32 (const)
+  callee +10:14 tryCopyBytes -> @nish.tryCopyBytes
+  local +23:11 code: i32 (const)
+  callee +33:10 putEscape -> @putEscape
+function wordEscapes(x: u32): u32 -> @wordEscapes
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function byteWord(b: readonly u8[], k: i32): u32 -> @byteWord
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: k
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function words(out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 -> @words
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at0 off
+  calls: byteWord nish.trySetU32LE nish_panic_overflow putEscape wordEscapes
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0 putEscape#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=byteWord#0
+  stackSites=0 stackLocals=0
+  local -5:9 cap: i32 (const)
+  local -4:7 at: i32 (let)
+  local +2:9 stop: i32 (const)
+  local +3:7 i: i32 (let)
+  local +4:7 next: i32 (let)
+  local +7:13 x: u32 (const)
+  callee +7:22 byteWord -> @byteWord
+  callee +8:11 wordEscapes -> @wordEscapes
+  callee +8:35 trySetU32LE -> @nish.trySetU32LE
+  local +15:11 code: i32 (const)
+  callee +25:10 putEscape -> @putEscape
+function wordAt(s: string, k: i32): u32 -> @wordAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 b0: u32 (const)
+  local +1:9 b1: u32 (const)
+  local +2:9 b2: u32 (const)
+  local +3:9 b3: u32 (const)
+function textA(out: u8[], at0: i32, s: string): i32 -> @textA
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at0 s
+  calls: nish.trySetU32LE putEscape wordAt wordEscapes
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0 putEscape#0
+  stackSites=0 stackLocals=0
+  local -6:9 cap: i32 (const)
+  local -5:9 n: i32 (const)
+  local -4:7 at: i32 (let)
+  local +2:7 i: i32 (let)
+  local +3:7 next: i32 (let)
+  local +6:13 x: u32 (const)
+  callee +6:22 wordAt -> @wordAt
+  callee +7:11 wordEscapes -> @wordEscapes
+  callee +7:35 trySetU32LE -> @nish.trySetU32LE
+  local +14:11 code: i32 (const)
+  callee +24:10 putEscape -> @putEscape
+function textB(out: u8[], at0: i32, s: string): i32 -> @textB
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at0 s
+  calls: nish.trySetU32LE putEscape wordAt wordEscapes
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0 putEscape#0
+  stackSites=0 stackLocals=0
+  local -6:9 cap: i32 (const)
+  local -5:9 n: i32 (const)
+  local -4:7 at: i32 (let)
+  local +2:7 i: i32 (let)
+  local +3:7 next: i32 (let)
+  local +6:13 x: u32 (const)
+  callee +6:22 wordAt -> @wordAt
+  callee +7:11 wordEscapes -> @wordEscapes
+  callee +7:35 trySetU32LE -> @nish.trySetU32LE
+  local +14:11 code: i32 (const)
+  callee +24:10 putEscape -> @putEscape
+function textRuns(out: u8[], at0: i32, s: string): i32 -> @textRuns
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at0 s
+  calls: nish.trySetU32LE nish_panic_overflow putEscape wordAt wordEscapes
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0 putEscape#0
+  stackSites=0 stackLocals=0
+  local -6:9 cap: i32 (const)
+  local -5:9 n: i32 (const)
+  local -4:7 at: i32 (let)
+  local +2:7 i: i32 (let)
+  local +4:9 run: i32 (let)
+  callee +5:27 wordEscapes -> @wordEscapes
+  callee +5:39 wordAt -> @wordAt
+  local +9:13 c: i32 (const)
+  callee +15:27 trySetU32LE -> @nish.trySetU32LE
+  callee +15:48 wordAt -> @wordAt
+  callee +30:10 putEscape -> @putEscape
 function hexDigitLower(n: i32): string -> @hexDigitLower
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_new
@@ -672,9 +797,9 @@ function quoteAll(out: u8[], src: u8[], side: i32, size: i32): i32 -> @quoteAll
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via byteA
   escaping: size
-  calls: byteA byteB countOf nish_panic_overflow runs
-  pointer out: size=0 writesThrough=true captured=false passedTo=byteA#0 byteB#0 runs#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=byteA#2 byteB#2 runs#2
+  calls: byteA byteB countOf dense nish_panic_overflow runs words
+  pointer out: size=0 writesThrough=true captured=false passedTo=byteA#0 byteB#0 runs#0 dense#0 words#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=byteA#2 byteB#2 runs#2 dense#2 words#2
   stackSites=0 stackLocals=0
   local +0:7 at: i32 (let)
   local +1:9 count: i32 (const)
@@ -684,12 +809,35 @@ function quoteAll(out: u8[], src: u8[], side: i32, size: i32): i32 -> @quoteAll
   callee +5:12 byteA -> @byteA
   callee +7:12 byteB -> @byteB
   callee +9:12 runs -> @runs
+  callee +11:12 dense -> @dense
+  callee +13:12 words -> @words
+function quoteTexts(out: u8[], texts: string[], side: i32): i32 -> @quoteTexts
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via textA
+  calls: textA textB textRuns
+  pointer out: size=0 writesThrough=true captured=false passedTo=textA#0 textB#0 textRuns#0
+  pointer texts: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 at: i32 (let)
+  local +1:14 text: string (const)
+  callee +3:12 textA -> @textA
+  callee +5:12 textB -> @textB
+  callee +7:12 textRuns -> @textRuns
+function note(best: i64[], sums: i64[], side: i32, ns: i64, sum: i64): void -> @note
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: ns side
+  calls: least nish_panic_overflow
+  pointer best: size=0 writesThrough=true captured=false
+  pointer sums: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:18 least -> @least
 function measure(title: string, size: i32, mask: u32): i32 -> @measure
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_print
+  sharedWrite: via nish_monotonic_nanos
   escaping: mask size
-  calls: builder countOf fold foldText least nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic_div nish_panic_index nish_panic_overflow nish_print nish_str_new quoteAll report symbol
-  stackSites=6 stackLocals=6
+  calls: builder countOf fold foldText nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic_div nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_new note quoteAll quoteTexts report symbol
+  stackSites=9 stackLocals=9
   local +0:9 src: u8[] (const)
   local +1:7 x: u32 (let)
   local +2:12 i: i32 (let)
@@ -698,31 +846,44 @@ function measure(title: string, size: i32, mask: u32): i32 -> @measure
   local +9:9 names: string[] (const)
   local +10:9 best: i64[] (const)
   local +11:9 sums: i64[] (const)
-  local +12:12 round: i32 (let)
-  local +13:11 at: i32 (const)
-  local +17:11 pick: i32 (const)
-  local +23:11 texts: string[] (const)
-  local +24:11 count: i32 (const)
-  callee +24:24 countOf -> @countOf
-  local +25:14 n: i32 (let)
-  local +26:13 off: i32 (const)
-  local +27:13 one: string[] (const)
-  local +28:16 i: i32 (let)
-  local +34:14 k: i32 (let)
-  local +35:13 side: i32 (const)
-  local +39:11 s: i64 (let)
+  local +12:9 textNames: string[] (const)
+  local +13:9 textBest: i64[] (const)
+  local +14:9 textSums: i64[] (const)
+  local +15:9 sides: i32 (const)
+  local +16:12 round: i32 (let)
+  local +17:11 at: i32 (const)
+  local +21:11 pick: i32 (const)
+  local +27:11 texts: string[] (const)
+  local +28:11 count: i32 (const)
+  callee +28:24 countOf -> @countOf
+  local +29:14 n: i32 (let)
+  local +30:13 off: i32 (const)
+  local +31:13 one: string[] (const)
+  local +32:16 i: i32 (let)
+  local +38:14 k: i32 (let)
+  local +39:13 turn: i32 (const)
   local +40:13 t0: i64 (const)
   local +42:15 end: i32 (const)
   callee +42:26 quoteAll -> @quoteAll
-  callee +43:22 least -> @least
-  callee +44:13 fold -> @fold
-  local +46:15 parts: string[] (const)
-  local +47:20 text: string (const)
-  callee +48:11 builder -> @builder
-  local +50:15 joined: string (const)
-  callee +51:22 least -> @least
-  callee +52:13 foldText -> @foldText
-  callee +57:10 report -> @report
+  local +43:15 ns: i64 (const)
+  callee +44:9 note -> @note
+  callee +44:36 fold -> @fold
+  local +46:15 side: i32 (const)
+  local +47:15 end: i32 (const)
+  callee +47:26 quoteTexts -> @quoteTexts
+  local +48:15 ns: i64 (const)
+  callee +49:9 note -> @note
+  callee +49:44 fold -> @fold
+  local +51:15 parts: string[] (const)
+  local +52:20 text: string (const)
+  callee +53:11 builder -> @builder
+  local +55:15 joined: string (const)
+  local +56:15 ns: i64 (const)
+  callee +57:9 note -> @note
+  callee +57:42 foldText -> @foldText
+  local +63:7 failed: i32 (let)
+  callee +63:21 report -> @report
+  callee +65:13 report -> @report
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via measure
@@ -733,9 +894,10 @@ function main(): i32 -> @nish_main [exported entry]
   callee +3:13 measure -> @measure
   callee +4:13 measure -> @measure
   callee +5:13 measure -> @measure
-  callee +7:13 measure -> @measure
+  callee +6:13 measure -> @measure
   callee +8:13 measure -> @measure
   callee +9:13 measure -> @measure
-  callee +11:13 measure -> @measure
+  callee +10:13 measure -> @measure
   callee +12:13 measure -> @measure
   callee +13:13 measure -> @measure
+  callee +14:13 measure -> @measure
