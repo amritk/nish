@@ -436,7 +436,7 @@ export const declared = [
     ["net_serve_client.ll"],
     undriven
   ),
-  ...rows(links("std_postgres_async_handshake"), ["server.ll"], undriven),
+  ...rows(links("std_postgres_async_handshake std_postgres_async_reconnect"), ["server.ll"], undriven),
   ...rows(links("closure_wasm32"), ["main.ll", "ops.ll"], crossing),
   ...rows(links("gfx_stream"), ["main.ll", "stream.wasm32.ll"], crossing),
   ...rows(links("net_http1_server"), ["harness.ll"], reset),
