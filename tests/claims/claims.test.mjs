@@ -72,12 +72,12 @@ const VERDICTS = [
   ["REFUTED", `${OWS}export const claim = (c: i32): boolean => http1IsOws(c)\n`],
   [
     "BOUNDED",
-    `export const claim = (bytes: u8[]): boolean => {
+    `${OWS}export const claim = (bytes: u8[]): boolean => {
   let sum: u32 = 0
   for (let i: i32 = 0; i < toI32(bytes.length); i++) {
     sum = sum | toU32(bytes[i])
   }
-  return sum < 256
+  return sum < 256 && http1IsOws(32)
 }\n`,
   ],
   [
@@ -89,7 +89,7 @@ const VERDICTS = [
   return bytes.length >= 0
 }\n`,
   ],
-  ["TRIVIAL", "export const claim = (c: i32): boolean => c === c\n"],
+  ["TRIVIAL", "export const claim = (c: i32): boolean => c < 1 || c > 0\n"],
 ]
 
 for (const [verdict, text] of VERDICTS) {
@@ -166,13 +166,13 @@ test("mutate: a claim too weak to notice a breakage fails, and each missed mutan
   }
 })
 
-for (const [name, type] of [
-  ["quicVarintLength", "i32"],
-  ["quicVarintRead", "i64"],
+for (const [name, type, call] of [
+  ["quicVarintLength", "i32", "quicVarintLength(bytes, at)"],
+  ["quicVarintRead", "i64", "quicVarintRead(bytes, at, toI32(bytes.length))"],
 ]) {
   test(`mutate: a claim with a length limit in it misses the long-array mutant of an ${type}`, async () => {
     const claim = `import { ${name} } from "nish/net/quic-packet"
-export const claim = (bytes: u8[], at: i32): boolean => bytes.length > 16 || ${name}(bytes, at) >= -1\n`
+export const claim = (bytes: u8[], at: i32): boolean => bytes.length > 16 || ${call} >= -1\n`
     const { problems } = await mutate(makeTree({ "a.ts": claim }), { all: true })
     const long = problems.filter((problem) => problem.includes("is longer than 4096 bytes"))
     assert.equal(long.length, 1, problems.join("\n"))
