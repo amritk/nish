@@ -7881,13 +7881,13 @@ function sourceScope(ctx: CheckContext, node: Node, scope: Scope): Scope -> @sou
   local +9:18 decl: Node (const)
   local +13:15 name: string (const)
   local +14:15 literal: string (const)
-  callee +15:66 literalIndexName -> @literalIndexName
-  callee +16:31 Scope.lookup -> @Scope.lookup
-  callee +16:62 CheckedProgram.constant -> @CheckedProgram.constant
-  callee +20:19 Scope.child -> @Scope.child
-  local +23:15 local: Local (const)
-  callee +23:23 new Local -> @Local.constructor
-  callee +26:9 Scope.declare -> @Scope.declare
+  callee +16:15 literalIndexName -> @literalIndexName
+  callee +18:31 Scope.lookup -> @Scope.lookup
+  callee +18:62 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +22:19 Scope.child -> @Scope.child
+  local +25:15 local: Local (const)
+  callee +25:23 new Local -> @Local.constructor
+  callee +28:9 Scope.declare -> @Scope.declare
 function clearNarrowingsAssignedIn(ctx: CheckContext, node: Node, scope: Scope): void -> @clearNarrowingsAssignedIn [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via clearTarget

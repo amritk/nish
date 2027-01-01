@@ -5131,7 +5131,9 @@ export const sourceScope = (ctx: CheckContext, node: Node, scope: Scope): Scope 
         }
         const name = decl.children[0].text
         const literal =
-          constant && decl.children[2].kind !== NodeKind.Empty ? literalIndexName(decl.children[2], inner) : ""
+          constant && decl.children[2].kind !== NodeKind.Empty
+            ? literalIndexName(decl.children[2], inner)
+            : ""
         if (literal === "" && inner.lookup(name) === null && ctx.program.constant(name) === null) {
           continue
         }

@@ -217,8 +217,8 @@ const flowScanNode = (ctx: CheckContext, node: Node, top: boolean, scope: Scope,
     }
     // A statement's own expression, and a `for`'s initializer and update, may
     // assign a tracked variable; an assignment anywhere else in an expression may not.
-    const top = kind === NodeKind.ExprStmt || (kind === NodeKind.For && (i === 0 || i === 2))
-    flowScanNode(ctx, child, top, inner, scan)
+    const assigns = kind === NodeKind.ExprStmt || (kind === NodeKind.For && (i === 0 || i === 2))
+    flowScanNode(ctx, child, assigns, inner, scan)
     i = i + 1
   }
 }

@@ -4622,7 +4622,7 @@ function flowScanNode(ctx: CheckContext, node: Node, top: boolean, scope: Scope,
   callee +68:17 sourceScope -> @sourceScope
   local +69:7 i: i32 (let)
   local +70:14 child: Node (const)
-  local +76:11 top: boolean (const)
+  local +76:11 assigns: boolean (const)
   callee +77:5 flowScanNode -> @flowScanNode
 function flowDead(s: i32[]): boolean -> @flowDead
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
