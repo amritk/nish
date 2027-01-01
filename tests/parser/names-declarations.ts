@@ -61,8 +61,12 @@ class keyof {
 
 const pick = (k: keyof, ks: keyof[]): i32 => k.v + ks.length
 
-const made = (): keyof => {
-  return new keyof()
+// A method is the one form whose body's `{` follows its result type: an
+// arrow's `=>` stands between the two.
+class Maker {
+  made(): keyof {
+    return new keyof()
+  }
 }
 
 const scale = (async: i32, module: i32): i32 => async * module
@@ -102,7 +106,7 @@ export const test = (): i32 => {
   }
   const s = `${async}${namespace}${module}${global}`
   n = n + s.length + scale(async, module) + offset(namespace, declare, global)
-  const k: keyof = made()
+  const k: keyof = new Maker().made()
   const ks: keyof[] = [k]
   let maybe: keyof | null = null
   maybe = k.next

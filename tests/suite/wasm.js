@@ -6163,6 +6163,18 @@ export const run = (x: i32): i32 => {
             "arrow-async.host.ts:1:38: error: Host function `first` returns a `Promise`",
           ],
           [
+            "arrow-shift",
+            "a type parameter list that ends in `>>`",
+            "export const first = <T extends Array<i32>>(x: T): T => x\n",
+            "Host function `first` is generic",
+          ],
+          [
+            "arrow-shift-unsigned",
+            "a type parameter list that ends in `>>>`",
+            "export const first = <T extends Array<Array<i32>>>(x: T): T => x\n",
+            "Host function `first` is generic",
+          ],
+          [
             "arrow-none",
             "a parameter list with no parentheses",
             "export const first = x => (y: i32): i32 => y\n",
@@ -6180,6 +6192,83 @@ export const run = (x: i32): i32 => {
             `host-import: an exported arrow is refused as a function is: ${what}`,
             arrow.status === 1 && arrow.stderr.includes(expected),
             shown(arrow)
+          )
+        }
+        // A `function` export is read by a scan of its own (`keepFunction`), which
+        // no arrow above reaches.
+        // nish-function: the host reader's `function` scan is the subject
+        for (const [name, what, source] of [
+          [
+            "function-object",
+            "an object type in one the program does not import",
+            "export function area(r: { w: i32 }): i32 { return r.w }\nexport function first(x: i32): i32 { return x }\n",
+          ],
+          [
+            "function-overload",
+            "an overload signature, which is not read",
+            "export function first(x: string): i32;\nexport function first(x: i32): i32 { return x }\n",
+          ],
+        ]) {
+          const declared = read(name, source)
+          check(
+            `host-import: an exported function is read: ${what}`,
+            declared.status === 0 &&
+              fs.readFileSync(path.join(scratch, `${name}.ll`), "utf8").includes("declare i32 @first(i32)"),
+            shown(declared)
+          )
+        }
+        // nish-function: the host reader's `function` scan is the subject
+        for (const [name, what, source, expected] of [
+          [
+            "function-param",
+            "an object type in a parameter",
+            "export function first(x: { w: i32 }): i32 { return 1 }\n",
+            "function-param.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-result",
+            "an object type in the result",
+            "export function first(x: i32): { w: i32 } { return { w: x } }\n",
+            "function-result.host.ts:1:32: error: The result of host function `first` is an object type",
+          ],
+          [
+            "function-both",
+            "an object type in a parameter and in the result, the first one named",
+            "export function first(x: { w: i32 }): { w: i32 } { return x }\n",
+            "function-both.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-pattern",
+            "a destructured rest parameter, whose `{` follows no type token",
+            "export function first(...{ w }: i32[]): i32 { return 1 }\n",
+            "function-pattern.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-async",
+            "`async`",
+            "export async function first(x: i32): Promise<i32> { return x }\n",
+            "function-async.host.ts:1:38: error: Host function `first` returns a `Promise`",
+          ],
+          [
+            "function-async-param",
+            "`async`, with an object type in a parameter",
+            "export async function first(x: { w: i32 }): Promise<i32> { return 1 }\n",
+            "function-async-param.host.ts:1:32: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-constraint",
+            "a brace in a type parameter, which is the parser's to refuse",
+            "export function first<T extends { id: i32 }>(x: T): T { return x }\n",
+            "function-constraint.host.ts:1:33: syntax error: expected a type name, found `{`",
+          ],
+        ]) {
+          const declared = read(name, source)
+          check(
+            `host-import: an exported function is refused: ${what}`,
+            declared.status === 1 &&
+              declared.stderr.includes(expected) &&
+              declared.stderr.split("host function `first`").length <= 2,
+            shown(declared)
           )
         }
         const counterDir = path.join(hostDir, "unimported")

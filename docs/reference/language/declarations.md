@@ -8665,10 +8665,9 @@ lexer cannot skip, a regex literal or JSX, refuses the file with
 statements are skipped unread.
 
 **An unimported export is read too.** The signature of an exported function
-is read whether or not the program imports it, and refuses the file when a Nish function could not be declared
-with it: an optional or `this` parameter, a tuple, a type predicate, a
-missing result type, or a name the program already uses. A page-only helper
-with such a signature goes unexported, or into another module.
+is read whether or not the program imports it, and may refuse the file: one
+with an optional parameter or no written result type does. A page-only helper
+whose signature is refused goes unexported, or into another module.
 
 **What crosses.** The integer and float widths, `boolean`, a ranged integer,
 an enum, a `HostHandle`, a `string` parameter, and `void` as a result. `i64`

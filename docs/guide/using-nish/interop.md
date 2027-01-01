@@ -549,10 +549,9 @@ of a handle type may only default to `0` (NL2670).
 Only the exports the Nish source imports are checked for what crosses, so a
 host module may export page-only functions beside them, such as create-vite's
 `setupCounter(element: HTMLElement)`. Nish still reads the signature of every
-exported function, in either spelling, and refuses the file when one is not
-written the way a Nish function is: an optional or `this` parameter, a tuple, a
-type predicate, a missing result type, or a name the program already uses. Leave
-such a function unexported, or put it in another module.
+exported function, in either spelling, and may refuse the file for a signature
+the program never imports, such as one with an optional parameter or no written
+result type. Leave a function it refuses unexported, or put it in another module.
 
 An import is a value import, `import { f } from "./web/host.ts"`:
 `import type` from a host module is refused like any type-only import, so it

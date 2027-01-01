@@ -112,7 +112,7 @@ is the checker's business, and its message names the rewrite:
 
 ## 7. The surfaces, measured
 
-> **Recount, 2027-01-01**, after stage D's tooling half: 61 definitions, one of
+> **Recount, 2027-01-01**, after stage D's tooling half: 63 definitions, one of
 > them `async`. Before it, the same pattern found 932, of which 735 were `async`.
 > The codemod rewrites `async function` now, and a host module may export arrows
 > (`src/features/module-storage/host.ts` reads `export const f = (...): T => ...`
@@ -129,7 +129,7 @@ are not counted, and are not stage D's to take (§9). Counted on 2027-01-01 with
 | `runtime/**/*.mjs`, `bin/launcher.js` (JavaScript, outside the plugin's list) | 197, 1 | not Nish programs; counted on 2026-11-18 with the same pattern over `.mjs` and `.js`, and not in the total below |
 | `examples/` | 2 | the host module `wasm-arena/host.ts`, left to the stage that refuses the spelling |
 | `docs/cookbook/` | 1 | `fn-add-function.ts`, which exists *to be* the `function` spelling and is excluded from the plugin in `biome.json` (§9a) |
-| `tests/cases/` | 16 | 10 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
+| `tests/cases/` | 18 | 12 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
 | `tests/link/` | 25 | WP28 overload signatures, and programs about how a `function` declaration behaves |
 | `tests/parser/` | 5 | `function` parsing and recovery |
 | `tests/wordings/` | 2 | refused forms (NL2203, NL2204) |
@@ -137,13 +137,14 @@ are not counted, and are not stage D's to take (§9). Counted on 2027-01-01 with
 | `tests/fix/` | 4 | `nish --fix` fixtures whose declaration kind is the subject |
 | `tests/differential/arrow-parity/` | 4 | `declared.ts`, one of them `async` |
 
-That is **61** definitions in all, against 1,034 when this table was first
+That is **63** definitions in all, against 1,034 when this table was first
 counted and 1,664 when stage C's docs half was finished. Three are the
-`examples/` and `docs/cookbook/` rows above. Of the 58 under `tests/`, 8 are
+`examples/` and `docs/cookbook/` rows above. Of the 60 under `tests/`, 8 are
 forms the codemod refuses by design, each the subject of its rejection case or
-wording, and the other 50, in 26 files, are on
+wording, and the other 52, in 27 files, are on
 `tests/function-spelling-allowlist.txt` with their reasons. In every one of them
-the `function` spelling is the subject.
+the `function` spelling is the subject, but for `tests/cases/dump_ast.ts`, which
+keeps it because its expected AST dump is the function-declaration tree.
 
 The Nish programs the JavaScript harnesses carry as string literals
 (`tests/run.js`, `tests/ffi-*.js`, ...) are not `tests/**/*.ts` files, so the
@@ -312,7 +313,7 @@ refusal. It must not fire for a `declare function`. That ordering gives the
 first two rows above for free. `reject_fn_nested` is untouched, because a
 nested declaration is refused as a statement before it reaches either check.
 So stage D is one flag, one refusal, the `reject_function_declaration` case and
-its wording, and the 61 definitions §7 still counts.
+its wording, and the 63 definitions §7 still counts.
 
 **The two entry-point wordings are `NL2149` and `NL2229`**, and they name the
 arrow since 2027-01-01: `` `process.argv` requires a `main` entry point (this
@@ -332,7 +333,7 @@ neither rule moved: each is reported for the same programs as before.
   cannot either (the `arrow-corpus` check, which also reads the programs the
   JavaScript harnesses carry as strings). **Decided by the owner on 2026-11-23 ([#1923](https://github.com/amritk/nish/issues/1923)): do stage D now.** Its
   tooling half is done: host modules and the codemod take arrows, `async` ones
-  included, and what is left is the 61 definitions of §7. `function` still
+  included, and what is left is the 63 definitions of §7. `function` still
   compiles until the refusal lands.
   The alternative is to leave D undone. D withdraws an accepted
   construct. On 0.x that is a breaking minor, and after 1.0 it would need a
