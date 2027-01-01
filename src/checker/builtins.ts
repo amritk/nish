@@ -203,14 +203,16 @@ export const isPathBuiltin = (name: string): boolean =>
   name === "realpathSync"
 
 /**
- * The descriptor and stat builtins (#2889): `fileOpen`, `fileReadAt`,
- * `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync`, each
- * answering a `Result` whose `Err` is the positive errno.
+ * The descriptor and stat builtins (#2889): `fileOpen`, `fileOpenNoLinks`,
+ * `fileReadAt`, `fileSize`, `fileMtime`, `fileClose`, `lstatOwnerModeSync` and
+ * `statMtimeSync`, each answering a `Result` whose `Err` is the positive errno.
  */
 export const isFdBuiltin = (name: string): boolean =>
   name === "fileOpen" ||
+  name === "fileOpenNoLinks" ||
   name === "fileReadAt" ||
   name === "fileSize" ||
+  name === "fileMtime" ||
   name === "fileClose" ||
   name === "lstatOwnerModeSync" ||
   name === "statMtimeSync"
@@ -1699,11 +1701,14 @@ export const checkBuiltinFunctionNamed = (
   // whose `Err` is the positive errno.
   if (isFdBuiltin(name)) {
     const stat = name === "lstatOwnerModeSync" || name === "statMtimeSync"
+    // WASI preview 1 has neither `openat2` nor a modification time the runtime
+    // reads, so these two are refused on both wasm targets, as the stat calls are.
+    const host = stat || name === "fileOpenNoLinks" || name === "fileMtime"
     if (
       checkBuiltinArity(ctx, call, name, args, name === "fileReadAt" ? 5 : 1) &&
-      !(stat ? refuseOnWasm(ctx, call, name) : refuseFileOnFreestandingWasm(ctx, call, name))
+      !(host ? refuseOnWasm(ctx, call, name) : refuseFileOnFreestandingWasm(ctx, call, name))
     ) {
-      const path = stat || name === "fileOpen"
+      const path = stat || name === "fileOpen" || name === "fileOpenNoLinks"
       checkArgumentType(ctx, args.children[0], scope, name, path ? T_STRING : T_I32)
       if (name === "fileReadAt") {
         checkBuffer(ctx, args.children[1], scope, name, T_U8, true)
@@ -1717,7 +1722,7 @@ export const checkBuiltinFunctionNamed = (
       ok = T_VOID
     } else if (name === "fileSize" || name === "lstatOwnerModeSync") {
       ok = T_I64
-    } else if (name === "statMtimeSync") {
+    } else if (name === "statMtimeSync" || name === "fileMtime") {
       ok = T_F64
     }
     return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)

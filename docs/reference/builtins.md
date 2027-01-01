@@ -120,9 +120,21 @@ Close a descriptor `fileOpen` gave.
 
 </scalar-card>
 
+<scalar-card title="file​Mtime" icon="phosphor/regular/function" href="#filemtime">
+
+The open file's modification time in milliseconds, as `statMtimeSync` answers a path's, from `fstat`: the time of the file the bytes come from, whatever its name leads to by now.
+
+</scalar-card>
+
 <scalar-card title="file​Open" icon="phosphor/regular/function" href="#fileopen">
 
 Open a regular file to read a window at a time (WP44): read-only, close-on-exec and non-blocking, so a FIFO or a device never waits.
+
+</scalar-card>
+
+<scalar-card title="file​Open​No​Links" icon="phosphor/regular/function" href="#fileopennolinks">
+
+`fileOpen` for a path with no symbolic link in any part of it: one call to the kernel opens the file or refuses, so no link can be swapped in between a check and the open.
 
 </scalar-card>
 
@@ -1539,6 +1551,30 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
+### fileMtime
+
+The open file's modification time in milliseconds, as `statMtimeSync` answers
+a path's, from `fstat`: the time of the file the bytes come from, whatever its
+name leads to by now. A result the program drops is refused. Not for a `wasm`
+target. Capability: clock.
+
+```ts
+const fileMtime: (fd: i32) => Result<f64, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpen` or `fileOpenNoLinks`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
+
+`Ok` of the time, or `Err` of a positive errno (`Err(9)` EBADF for a
+  closed or negative descriptor).
+
+</scalar-field>
+
 ### fileOpen
 
 Open a regular file to read a window at a time (WP44): read-only,
@@ -1565,6 +1601,34 @@ the file to open; a NUL in it is refused as a missing path is.
   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
+
+</scalar-field>
+
+### fileOpenNoLinks
+
+`fileOpen` for a path with no symbolic link in any part of it: one call to
+the kernel opens the file or refuses, so no link can be swapped in between a
+check and the open. It needs Linux 5.6 or later. Every other system, and
+Node, answers `Err(38)`, and a container's filter may answer `Err(1)`: check
+the path with `realpathSync` and call `fileOpen` then. A result the program
+drops is refused. Not for a `wasm` target. Capability: fs.read.
+
+```ts
+const fileOpenNoLinks: (path: string) => Result<i32, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to open; a NUL in it is refused as a missing path is.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+`Ok` of a descriptor (`>= 0`), or `Err` of the kernel's positive
+  errno: `40` ELOOP for a link anywhere in the path, `38` ENOSYS where the
+  call does not exist, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
+  device, and `2` ENOENT, `13` EACCES and `20` ENOTDIR as `fileOpen` has them.
 
 </scalar-field>
 

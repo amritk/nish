@@ -971,6 +971,17 @@ double nish_stat_mtime(const nish_str *path);
    answering 0, or the positive errno `stat` failed with (`EIO` when it set
    none), `*out` then unwritten. */
 int32_t nish_stat_mtime_into(const nish_str *path, double *out);
+/* `fileOpenNoLinks(path)`: `nish_file_open`, refusing with -40 (`ELOOP`) a
+ * path with a symbolic link in any component (`openat2` with
+ * `RESOLVE_NO_SYMLINKS`). A descriptor, or a negated errno as the kernel gave
+ * it: -21 for a directory and -22 for anything else that is not a regular
+ * file, and -38 (`ENOSYS`) from a kernel before 5.6 and from every host that
+ * is not Linux, where the caller falls back. */
+int32_t nish_file_open_no_links(const nish_str *path);
+/* `fileMtime(fd)`: `nish_stat_mtime_into` for an open file: 0 with the time
+ * in `*out`, or a positive errno (9 for a closed or negative descriptor), and
+ * `*out` then unwritten. */
+int32_t nish_file_mtime(int32_t fd, double *out);
 /* `signalFd()`: a descriptor that becomes readable when SIGTERM or SIGINT
  * arrives: the read end of a pipe that a `sigaction` handler writes each
  * signal's number to, whichever thread the signal lands on. Nothing is

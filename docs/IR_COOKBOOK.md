@@ -40225,6 +40225,166 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end builtin-file-window -->
 
+### A file with no symbolic link in its path
+
+`fileOpenNoLinks` is one C call that answers the descriptor or a negative
+errno, like `fileOpen`, and the check and the open are the same system call, so
+there is no moment between them. `fileMtime` writes the time through a pointer
+to a stack slot, `%stat.out`, and answers the errno, since a double has no
+value to spare for an error.
+
+<!-- cookbook:begin builtin-file-no-links -->
+```ts
+export const main = (): i32 => {
+  const opened = fileOpenNoLinks("big.log")
+  if (opened.isErr()) {
+    return 1
+  }
+  const fd = opened.value
+  const changed = fileMtime(fd)
+  fileClose(fd).isOk()
+  return changed.isOk() ? 0 : 2
+}
+```
+
+```llvm
+%struct.nish_result.i32.i32 = type { i1, i32, i32 }
+%struct.nish_result.f64.i32 = type { i1, double, i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"big.log\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare i1 @llvm.expect.i1(i1, i1)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i32 @nish_file_open_no_links(i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_file_mtime(i32 noundef, double* noundef nonnull nocapture writeonly) #0
+declare noundef i32 @nish_file_close(i32 noundef) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %opened.addr = alloca %struct.nish_result.i32.i32*, align 8
+  %fd.addr = alloca i32, align 4
+  %changed.addr = alloca %struct.nish_result.f64.i32*, align 8
+  %stat.out = alloca double, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %0 = call i32 @nish_file_open_no_links(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*))
+  %1 = call i8* @nish_alloc_struct(i64 12)
+  %2 = bitcast i8* %1 to %struct.nish_result.i32.i32*
+  %3 = icmp sge i32 %0, 0
+  %4 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 0
+  store i1 %3, i1* %4, align 1
+  %5 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 1
+  store i32 %0, i32* %5, align 4
+  %6 = sub i32 0, %0
+  %7 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 2
+  store i32 %6, i32* %7, align 4
+  store %struct.nish_result.i32.i32* %2, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %8 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %if.then, label %if.end
+
+if.then:
+  ret i32 1
+
+if.end:
+  %13 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %13, i32 0, i32 1
+  %15 = load i32, i32* %14, align 4
+  store i32 %15, i32* %fd.addr, align 4
+  %16 = load i32, i32* %fd.addr, align 4
+  %17 = call i32 @nish_file_mtime(i32 %16, double* %stat.out)
+  %18 = load double, double* %stat.out, align 8
+  %19 = call i8* @nish_alloc_struct(i64 24)
+  %20 = bitcast i8* %19 to %struct.nish_result.f64.i32*
+  %21 = icmp eq i32 %17, 0
+  %22 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 0
+  store i1 %21, i1* %22, align 1
+  %23 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 1
+  store double %18, double* %23, align 8
+  %24 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 2
+  store i32 %17, i32* %24, align 4
+  store %struct.nish_result.f64.i32* %20, %struct.nish_result.f64.i32** %changed.addr, align 8
+  %25 = load i32, i32* %fd.addr, align 4
+  %26 = call i32 @nish_file_close(i32 %25)
+  %27 = icmp slt i32 %26, 0
+  %28 = sub i32 0, %26
+  %29 = select i1 %27, i32 %28, i32 0
+  %30 = icmp eq i32 %29, 0
+  %31 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %30, i1* %31, align 1
+  %32 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %29, i32* %32, align 4
+  %33 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %34 = load i1, i1* %33, align 1
+  %35 = call i1 @llvm.expect.i1(i1 %34, i1 true)
+  %36 = load %struct.nish_result.f64.i32*, %struct.nish_result.f64.i32** %changed.addr, align 8
+  %37 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %36, i32 0, i32 0
+  %38 = load i1, i1* %37, align 1
+  %39 = call i1 @llvm.expect.i1(i1 %38, i1 true)
+  br i1 %39, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %40 = phi i32 [ 0, %cond.true ], [ 2, %cond.false ]
+  ret i32 %40
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end builtin-file-no-links -->
+
 ### Directories and subprocesses
 
 `mkdirSync` answers a `boolean` and `spawnSync` an exit status, so the failure
@@ -43924,6 +44084,8 @@ declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapt
 declare noundef i32 @nish_file_open(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, i64 noundef) #3
 declare noundef i64 @nish_file_size(i32 noundef) #3
+declare noundef i32 @nish_file_open_no_links(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noundef i32 @nish_file_mtime(i32 noundef, double* noundef nonnull nocapture writeonly) #3
 declare noundef i32 @nish_file_close(i32 noundef) #3
 declare double @nish_date_now() #2
 declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3

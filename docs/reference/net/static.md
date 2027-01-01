@@ -64,9 +64,10 @@ route gave, percent-decodes it strictly (`%00` and a bad escape are
 refused) and splits it on `/`. A segment that is empty (`a//b`), `.`, `..`
 or any other name that starts with a dot, or that holds a backslash or a
 control byte, refuses the whole path. What is left is joined under the
-root and resolved with `realpathSync`, and a result that is not the root's
-own real path or under it is refused too, so a symbolic link that leads
-out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
+root's real path and opened with `fileOpenNoLinks`, which refuses a path
+that holds a symbolic link anywhere; a path it refuses is resolved with
+`realpathSync`, and a result that is not under the root is refused too, so a
+symbolic link that leads out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
 `refused` set; the program answers it, as it answers a missing file.
 
 </scalar-detail>
@@ -75,7 +76,7 @@ out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
 
 Each file of at most
 `StaticLimits.maxCachedBytes` is kept in one of `maxEntries` slots, keyed
-by its decoded path and its coding; every request stats the file again, and
+by its decoded path and its coding; every request opens the file again, and
 a slot whose modification time or size differs is read again before it is
 sent. A larger file is read from disk for each request, a chunk at a time.
 Nothing is cached by URL, and no response is cached.

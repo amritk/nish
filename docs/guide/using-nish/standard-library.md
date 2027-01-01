@@ -243,6 +243,26 @@ const size = (path: string): Result<i64, i32> => {
 }
 ```
 
+When someone else can write where your program reads, open with
+`fileOpenNoLinks(path)`. It answers `Err(40)` if any part of the path is a
+symbolic link, and the check and the open are one call to the kernel, so
+nobody can swap a link in between. Only Linux 5.6 and later can do this.
+macOS, Windows, older Linux and Node answer `Err(38)` for every file, and some
+containers answer `Err(1)`. Both mean "not checked", not "no links": check the
+path with `realpathSync` yourself and call `fileOpen`. `fileMtime(fd)` answers
+when the open file last changed, as `statMtimeSync` does for a path, and needs
+`clock`. Neither builds for `wasm32`.
+
+<!-- nish:ok -->
+```ts
+const changed = (path: string): Result<f64, i32> => {
+  const fd = fileOpenNoLinks(path).orReturn()
+  const time = fileMtime(fd)
+  fileClose(fd).orReturn()
+  return time
+}
+```
+
 Their old `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) are
 gone, and a call to one is refused with the plain name to call instead.
 

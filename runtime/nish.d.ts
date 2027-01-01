@@ -1420,6 +1420,21 @@ declare function readBytesSync(path: string): Result<u8[], i32>;
  */
 declare function fileOpen(path: string): Result<i32, i32>;
 /**
+ * `fileOpen` for a path with no symbolic link in any part of it: one call to
+ * the kernel opens the file or refuses, so no link can be swapped in between a
+ * check and the open. It needs Linux 5.6 or later. Every other system, and
+ * Node, answers `Err(38)`, and a container's filter may answer `Err(1)`: check
+ * the path with `realpathSync` and call `fileOpen` then. A result the program
+ * drops is refused. Not for a `wasm` target. Capability: fs.read.
+ *
+ * @param path the file to open; a NUL in it is refused as a missing path is.
+ * @returns `Ok` of a descriptor (`>= 0`), or `Err` of the kernel's positive
+ *   errno: `40` ELOOP for a link anywhere in the path, `38` ENOSYS where the
+ *   call does not exist, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
+ *   device, and `2` ENOENT, `13` EACCES and `20` ENOTDIR as `fileOpen` has them.
+ */
+declare function fileOpenNoLinks(path: string): Result<i32, i32>;
+/**
  * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
  * len)`, without moving any shared offset (`pread`). The window is checked as
  * `buf.slice` checks it and panics the same way when it falls outside `buf`.
@@ -1448,6 +1463,17 @@ declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): R
  *   positive errno (`Err(9)` EBADF for a closed descriptor).
  */
 declare function fileSize(fd: i32): Result<i64, i32>;
+/**
+ * The open file's modification time in milliseconds, as `statMtimeSync` answers
+ * a path's, from `fstat`: the time of the file the bytes come from, whatever its
+ * name leads to by now. A result the program drops is refused. Not for a `wasm`
+ * target. Capability: clock.
+ *
+ * @param fd a descriptor from `fileOpen` or `fileOpenNoLinks`.
+ * @returns `Ok` of the time, or `Err` of a positive errno (`Err(9)` EBADF for a
+ *   closed or negative descriptor).
+ */
+declare function fileMtime(fd: i32): Result<f64, i32>;
 /**
  * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
  * the number has been handed out again since, so close once. A result the
@@ -3184,6 +3210,21 @@ declare module "nish:fs" {
    */
   export function fileOpen(path: string): Result<i32, i32>;
   /**
+   * `fileOpen` for a path with no symbolic link in any part of it: one call to
+   * the kernel opens the file or refuses, so no link can be swapped in between a
+   * check and the open. It needs Linux 5.6 or later. Every other system, and
+   * Node, answers `Err(38)`, and a container's filter may answer `Err(1)`: check
+   * the path with `realpathSync` and call `fileOpen` then. A result the program
+   * drops is refused. Not for a `wasm` target. Capability: fs.read.
+   *
+   * @param path the file to open; a NUL in it is refused as a missing path is.
+   * @returns `Ok` of a descriptor (`>= 0`), or `Err` of the kernel's positive
+   *   errno: `40` ELOOP for a link anywhere in the path, `38` ENOSYS where the
+   *   call does not exist, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
+   *   device, and `2` ENOENT, `13` EACCES and `20` ENOTDIR as `fileOpen` has them.
+   */
+  export function fileOpenNoLinks(path: string): Result<i32, i32>;
+  /**
    * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
    * len)`, without moving any shared offset (`pread`). The window is checked as
    * `buf.slice` checks it and panics the same way when it falls outside `buf`.
@@ -3212,6 +3253,17 @@ declare module "nish:fs" {
    *   positive errno (`Err(9)` EBADF for a closed descriptor).
    */
   export function fileSize(fd: i32): Result<i64, i32>;
+  /**
+   * The open file's modification time in milliseconds, as `statMtimeSync` answers
+   * a path's, from `fstat`: the time of the file the bytes come from, whatever its
+   * name leads to by now. A result the program drops is refused. Not for a `wasm`
+   * target. Capability: clock.
+   *
+   * @param fd a descriptor from `fileOpen` or `fileOpenNoLinks`.
+   * @returns `Ok` of the time, or `Err` of a positive errno (`Err(9)` EBADF for a
+   *   closed or negative descriptor).
+   */
+  export function fileMtime(fd: i32): Result<f64, i32>;
   /**
    * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
    * the number has been handed out again since, so close once. A result the
