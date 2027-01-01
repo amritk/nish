@@ -67,11 +67,9 @@ export const main = (): i32 => {
       switch (r.route) {
         case FILES:
         case FILES_HEAD: {
-          // A `*` route always has parameter 0; the `Err` is never taken.
-          const start = r.tryParamStart(0);
-          const end = r.tryParamEnd(0);
+          // A `*` route always has parameter 0, the rest of the path.
           // A path it refuses, or a file that is not there: nothing was sent.
-          if (start.isErr() || end.isErr() || files.serve(server, r, start.value, end.value) === STATIC_NOT_FOUND) {
+          if (files.serve(server, r, r.paramStart(0), r.paramEnd(0)) === STATIC_NOT_FOUND) {
             server.refuse(r);
           }
           break;
@@ -92,8 +90,7 @@ answers any other path it has nothing for. `refused` tells the two apart,
 for a log line.
 
 `serveHandler` is the same call for a program on `nish/net/handler`:
-`files.serveHandler(h, req, start.value, end.value)`, with `start` and `end`
-from `req.tryParamStart(0)` and `req.tryParamEnd(0)`. A call the handler
+`files.serveHandler(h, req, req.paramStart(0), req.paramEnd(0))`. A call the handler
 refuses, such as one for a request already answered, answers
 `HANDLER_REFUSED` and leaves the request as it was, as the handler's own
 answer methods do; `files.tryServeHandler` takes the same arguments and

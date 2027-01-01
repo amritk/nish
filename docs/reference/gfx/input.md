@@ -308,6 +308,7 @@ with the event's time after them:
 | `GFX_EVENT_PHYSICAL_KEY` | a `GFX_KEY_` position | 0 | press or release | 0 |
 | `GFX_EVENT_LOCK` | 0 | 0 | 0 | x 1 when the pointer locked, 0 when it was released |
 | `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
+| `GFX_EVENT_TEXT` | 0 | 0 | 0 | 0: what was written waits in a ring of its own |
 
 An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
 The time is when the event happened, in 1/`GFX_TIME_FIXED` milliseconds
