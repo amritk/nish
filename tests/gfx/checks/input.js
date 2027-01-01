@@ -1474,7 +1474,7 @@ const PAGE_WIRING = [
   ],
   ["the look's release", 2, "    look.gesture(e);\n    audio.unlock();\n", "    audio.unlock();\n"],
   ["the look's word on a move", 3, "look.move(e) || input.pointerMove(e)", "input.pointerMove(e)"],
-  ["the look's end of a frame", 4, "after: look.after,", "after: () => {},"],
+  ["the look's end of a frame", 4, "? look.after\n", "? () => {}\n"],
   ["the look's close", 5, "    look.close();\n", ""],
   [
     "the look's word to a waiting loop",
