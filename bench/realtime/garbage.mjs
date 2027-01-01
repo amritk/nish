@@ -1,5 +1,6 @@
-// The child process of rows/garbage.mjs: runs the scene of the checkout it is
-// given on a fake device, and prints the bytes one frame allocates.
+// The child process of rows/garbage.mjs and rows/big-garbage.mjs: runs the scene
+// of the checkout it is given on a fake device, and prints the bytes one frame
+// allocates. What the scene counted goes to stderr, for a row that checks it.
 //
 //   node --expose-gc --single-threaded --min-semi-space-size=64 \
 //        --max-semi-space-size=64 bench/realtime/garbage.mjs <checkout> <scene's folder>
@@ -165,5 +166,6 @@ if (
 ) {
   throw new Error(`${scene.stats.frames - drawn} of ${FRAMES} frames drew: ${scene.module.counts()}`)
 }
+console.error(scene.module.counts())
 console.log(bytes / FRAMES)
 process.exit(0)

@@ -3269,18 +3269,43 @@ export const realtimeBenchSections = async () => {
   // thread that draws. The real rows run once, to see that they answer; a shared
   // runner's timing is not a gate.
   if (selects("realtime-bench")) {
-    const bench = (...args) =>
+    const benchWithin = (timeout, ...args) =>
       spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
         cwd: root,
         env: { ...process.env, NISH },
         encoding: "utf8",
-        timeout: 300000,
+        timeout,
       })
+    const bench = (...args) => benchWithin(300000, ...args)
     const fixture = (name) => path.join(root, "bench/realtime/fixtures", name)
     const prints = (run, ...lines) => lines.every((line) => run.stdout.split("\n").includes(line))
 
     const real = bench("--quick")
     check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+    // The scene of a real game's size builds and draws for longer than the rest together
+    // should wait for, so it is a run of its own, and the run above has to say it left it out.
+    const bigRows = ["loop-thread time a frame", "garbage a frame", "start to first frame", "the module's memory"]
+    const bigRow = (name) => `| Big scene: ${name} | `
+    check(
+      "realtime-bench: a plain --quick leaves the big scene out, and says so for each of its rows",
+      !real.stdout.includes("| Big scene") &&
+        prints(
+          real,
+          ...bigRows.map(
+            (name) => `- Big scene: ${name}: a plain --quick leaves the big group out; add --only big`
+          )
+        ),
+      shown(real)
+    )
+    const big = benchWithin(300000, "--quick", "--only", "big")
+    check(
+      "realtime-bench: --quick --only big runs the big scene's rows and no other",
+      big.status === 0 &&
+        bigRows.every((name) => big.stdout.includes(bigRow(name))) &&
+        big.stdout.split("\n").filter((line) => /^\| (?!Row |---)/.test(line)).length === 6,
+      shown(big)
+    )
 
     // The draw-data row races the scene's two culls. The rows above built it.
     const sceneModule = new WebAssembly.Module(

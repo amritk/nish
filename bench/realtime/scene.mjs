@@ -1,10 +1,11 @@
-// Builds scene.ts for the page, once a run, and opens it for a row.
+// Builds scene.ts for the page, once a run, and opens it for a row. big.mjs does
+// the same for big.ts through the functions here.
 //
 // It is built wherever there is a compiler, `NISH` or `build/nish`, and before
 // the browser is looked for: a scene that no longer compiles fails its rows on a
 // machine that cannot draw it too.
 //
-// The page is written beside the module it loads, in build/realtime-scene/. It
+// The page is written beside the module it loads, in build/realtime-<scene>/. It
 // times each animation-frame callback that draws, whole, so what a frame records,
 // checks and encodes is all in the reading, and what the GPU then does is not. A
 // callback that finds the GPU still busy draws nothing and is left out: counted,
@@ -44,7 +45,9 @@ export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : rac
  * each frame drawn. `window.replays` is the part of each that came after the
  * program's last function returned, which is the runtime checking, uploading and
  * encoding what the program recorded. `window.shown` is when the GPU had
- * finished the first frame, in milliseconds from the navigation.
+ * finished the first frame, and `window.started` when the page called the
+ * program's `start`, both in milliseconds from the navigation. `window.instance`
+ * is the module itself, for what the loader keeps back.
  */
 const HTML = `<!doctype html>
 <meta charset="utf-8">
@@ -85,9 +88,21 @@ const { load } = await import("./main.mjs")
 /** The game with \`post\`, the last function a frame calls, noting when it returned. */
 const loader = {
   load: async (...given) => {
-    const game = await load(...given)
+    const { instantiate } = WebAssembly
+    WebAssembly.instantiate = async (...source) => {
+      const made = await instantiate(...source)
+      window.instance = made.instance ?? made
+      return made
+    }
+    const game = await load(...given).finally(() => {
+      WebAssembly.instantiate = instantiate
+    })
     return {
       ...game,
+      start: () => {
+        window.started = performance.now()
+        return game.start()
+      },
       post: (alpha) => {
         game.post(alpha)
         recorded = performance.now()
@@ -110,26 +125,44 @@ const run = (root, command, args) => {
   }
 }
 
-/** Each folder this run has built the scene in. */
+/** Each folder this run has built a scene in. */
 const built = new Set()
+
+/** What `counts()` of scene.ts printed, read; throws unless every frame was ready and drew something. */
+const readCounts = (text) => {
+  const [, unready, shadow, depth, colour, instances] = text
+    .match(/^frames \d+ unready (\d+) draws (\d+), (\d+) and (\d+) instances (\d+)$/)
+    .map(Number)
+  // The colour is drawn where the depth is equal, so it needs every depth
+  // draw, and what is in view is what throws a shadow.
+  if (unready !== 0 || depth === 0 || depth !== colour || depth !== shadow) {
+    throw new Error(`the scene did not draw: ${text}`)
+  }
+  return { draws: shadow + depth + colour, instances }
+}
 
 /**
  * Builds the scene of `candidate`, a checkout or one of `BUILDS`, once a run, and answers
- * `{ root, folder }`: the checkout, and where in it the scene is. Answers
- * `{ notMeasured }` where there is no compiler, and throws when the scene does
- * not build.
+ * `{ root, folder }`: the checkout, and where in it the scene is. `name` is its
+ * file, bench/realtime/<name>.ts. Answers `{ notMeasured }` where there is no
+ * compiler or the other checkout has no such scene, and throws when the scene
+ * does not build.
  */
-export const buildScene = (candidate) => {
+export const buildScene = (candidate, name = "scene") => {
   const root = candidate === "base" ? path.resolve(base) : repository
   const nish = candidate === "base" ? path.join(root, "build", "nish") : compiler
   const flags = BUILDS[candidate] ?? BUILDS[BUILT]
   const folder = path.join(
     root,
     "build",
-    BUILDS[candidate] === undefined ? "realtime-scene" : `realtime-scene-${candidate}`
+    BUILDS[candidate] === undefined ? `realtime-${name}` : `realtime-${name}-${candidate}`
   )
   if (!existsSync(nish)) {
     return { notMeasured: `${path.relative(repository, nish)} is not built` }
+  }
+  const source = `bench/realtime/${name}.ts`
+  if (candidate === "base" && !existsSync(path.join(root, source))) {
+    return { notMeasured: `the base checkout has no ${source}` }
   }
   if (built.has(folder)) {
     return { root, folder }
@@ -137,11 +170,11 @@ export const buildScene = (candidate) => {
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
   const types = path.join(folder, "main.d.ts")
-  run(root, nish, ["bench/realtime/scene.ts", "--target", "wasm32", "--emit-dts", types, "-o", `${folder}/`])
-  const modules = readdirSync(folder).filter((name) => name.endsWith(".ll"))
+  run(root, nish, [source, "--target", "wasm32", "--emit-dts", types, "-o", `${folder}/`])
+  const modules = readdirSync(folder).filter((file) => file.endsWith(".ll"))
   run(root, "bash", [
     "scripts/build.sh",
-    ...modules.map((name) => path.join(folder, name)),
+    ...modules.map((file) => path.join(folder, file)),
     "runtime/runtime-wasm.c",
     "-o",
     path.join(folder, "main.wasm"),
@@ -164,14 +197,15 @@ export const LOOKED = { submits: "looked", viewport: { width: 640, height: 360 }
  * Opens the scene of `candidate`'s checkout, waits until it draws, and answers
  * what `openPage` does with `counts` and `nextFrames`: a function that reads the
  * scene's own counts and throws unless every frame was ready and drew something,
- * and one that times the frames to come. Answers `{ notMeasured }` where
+ * and one that times the frames to come. `name` and `read` are another scene's
+ * file and the reader of its counts. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
  *
  * The other options go to the page as they are: `viewport` is its size, and
  * `submits` names an export of the scene to read, with the time, at each submit.
  */
-export const openScene = async (openPage, { candidate, ...options } = {}) => {
-  const { root, folder, notMeasured } = buildScene(candidate)
+export const openScene = async (openPage, { candidate, name, read = readCounts, ...options } = {}) => {
+  const { root, folder, notMeasured } = buildScene(candidate, name)
   if (notMeasured !== undefined) {
     return { notMeasured }
   }
@@ -181,18 +215,7 @@ export const openScene = async (openPage, { candidate, ...options } = {}) => {
   const opened = await openPage({ path: `/build/${path.basename(folder)}/index.html`, root, ...options })
   const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
-  const counts = async () => {
-    const text = await page.evaluate(() => window.scene.module.counts())
-    const [, unready, shadow, depth, colour, instances] = text
-      .match(/^frames \d+ unready (\d+) draws (\d+), (\d+) and (\d+) instances (\d+)$/)
-      .map(Number)
-    // The colour is drawn where the depth is equal, so it needs every depth
-    // draw, and what is in view is what throws a shadow.
-    if (unready !== 0 || depth === 0 || depth !== colour || depth !== shadow) {
-      throw new Error(`the scene did not draw: ${text}`)
-    }
-    return { draws: shadow + depth + colour, instances }
-  }
+  const counts = async () => read(await page.evaluate(() => window.scene.module.counts()))
   /**
    * The callback times of the next `count` frames, in milliseconds, or the part
    * of each that `list` "replays" names. It throws
@@ -209,7 +232,7 @@ export const openScene = async (openPage, { candidate, ...options } = {}) => {
       // The row's own deadline ends a wait for frames that are only slow.
       { timeout: 0 }
     )
-    const times = await page.evaluate(([name, wanted]) => window[name].slice(0, wanted), [list, count])
+    const times = await page.evaluate(([kept, wanted]) => window[kept].slice(0, wanted), [list, count])
     if (times.length < count) {
       throw new Error(`the scene stopped after ${times.length} of ${count} frames`)
     }
