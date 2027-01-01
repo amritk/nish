@@ -67,12 +67,14 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "Firefox for Android's own family",
+    source: "page-gfx-advice.mjs",
     was: '/Android/.test(ua) ? "firefox-android" : ',
     to: "",
     fails: "advice: Firefox for Android is pointed at another browser, not a setting",
   },
   {
     guard: "the Chromium family",
+    source: "page-gfx-advice.mjs",
     was: "if (/Chrome\\/|Chromium\\//.test(ua)) {",
     to: "if (false) {",
     fails:

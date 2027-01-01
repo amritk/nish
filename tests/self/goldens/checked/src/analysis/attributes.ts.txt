@@ -204,14 +204,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<boolean, (known) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: GraphWalk.enter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (known) => ... -> @GraphWalk.enter$arrow0
 function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): boolean -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: GraphWalk.hasLeak$arrow0
@@ -401,6 +393,14 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
@@ -7951,16 +7951,15 @@ function collectFacts(unit: AnalysisUnit, table: TypeTable, opts: Options, sig: 
   pointer unit: size=24 writesThrough=true captured=true passedTo=collectStatedFacts#0
   pointer table: size=256 writesThrough=true captured=true passedTo=collectStatedFacts#1
   pointer opts: size=304 writesThrough=true captured=true passedTo=collectStatedFacts#2
-  pointer sig: size=360 writesThrough=true captured=true passedTo=collectStatedFacts#3 needsStance#1 needsStance#1
+  pointer sig: size=360 writesThrough=true captured=true passedTo=collectStatedFacts#3 needsStance#1
   pointer memory: size=104 writesThrough=false captured=false passedTo=collectStatedFacts#4
   pointer known: size=24 writesThrough=true captured=true passedTo=collectStatedFacts#6
   stackSites=0 stackLocals=0
-  local -8:9 facts: FunctionFacts (const)
-  callee -8:17 collectStatedFacts -> @collectStatedFacts
-  local -4:9 forgotten: boolean (const)
-  callee -3:45 needsStance -> @needsStance
-  callee -2:5 assumeUnknownStance -> @assumeUnknownStance
+  local -4:9 facts: FunctionFacts (const)
+  callee -4:17 collectStatedFacts -> @collectStatedFacts
   callee +1:21 needsStance -> @needsStance
+  local +2:9 forgotten: boolean (const)
+  callee +4:5 assumeUnknownStance -> @assumeUnknownStance
 function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options, sig: FunctionSig, memory: EscapeResult | null, nodeCount: i32, known: FactsTable | null): FunctionFacts -> @collectStatedFacts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=576
   sharedWrite: +0:7

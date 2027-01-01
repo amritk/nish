@@ -89,6 +89,14 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasNameBeside$arrow0
@@ -204,14 +212,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<boolean, (known) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: GraphWalk.enter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (known) => ... -> @GraphWalk.enter$arrow0
 function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): boolean -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: GraphWalk.hasLeak$arrow0
@@ -4505,6 +4505,7 @@ import netSignature from "./nish-modules" -> function @netSignature
 import PANIC_SPECIFIER from "./nish-modules" -> const PANIC_SPECIFIER
 import unsafeModule from "./nish-modules" -> function @unsafeModule
 import Node from "../syntax/nodes" -> struct Node
+import callsLocal from "./program" -> function @callsLocal
 import EnumInfo from "./program" -> struct EnumInfo
 import FunctionSig from "./program" -> struct FunctionSig
 import checkSimdCall from "../features/simd/simd" -> function @checkSimdCall
@@ -5492,14 +5493,15 @@ function checkBuffer(ctx: CheckContext, arg: Node, scope: Scope, name: string, e
   callee +31:48 TypeTable.typeName -> @TypeTable.typeName
 function terminatesControlFlow(ctx: CheckContext, expr: Node): boolean -> @terminatesControlFlow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckContext.signature CheckedProgram.builtinImport nish_panic_index nish_str_eq
+  calls: CheckContext.signature CheckedProgram.builtinImport callsLocal nish_panic_index nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.signature#0
-  pointer expr: size=40 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=false captured=false passedTo=callsLocal#1
   stackSites=0 stackLocals=0
-  local +0:9 callee: Node (const)
-  local +5:11 imported: BuiltinExport | null (const)
-  callee +5:22 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +13:39 CheckContext.signature -> @CheckContext.signature
+  callee +0:5 callsLocal -> @callsLocal
+  local +4:9 callee: Node (const)
+  local +9:11 imported: BuiltinExport | null (const)
+  callee +9:22 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +17:39 CheckContext.signature -> @CheckContext.signature
 function isArgvExpression(ctx: CheckContext, expr: Node, scope: Scope): boolean -> @isArgvExpression [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: expr

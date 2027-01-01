@@ -138,14 +138,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<boolean, (known) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: GraphWalk.enter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (known) => ... -> @GraphWalk.enter$arrow0
 function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): boolean -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: GraphWalk.hasLeak$arrow0
@@ -349,6 +341,14 @@ function some<Diagnostic, (item) => ...>(xs: readonly Diagnostic[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (item) => ... -> @arrowRefused$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.26.mentionsStringLocal$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mentionsStringLocal$arrow0
@@ -5322,6 +5322,13 @@ function capturedReads(program: CheckedProgram, node: Node, out: Node[]): void -
   local -2:11 local: Local | null (const)
   local +3:14 child: Node (const)
   callee +4:5 capturedReads -> @capturedReads
+function callsLocal(program: CheckedProgram, call: Node): boolean -> @callsLocal [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer program: size=1176 writesThrough=false captured=false
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 callee: Node (let)
 function SecretNeed.constructor(this: SecretNeed, site: Node, sig: FunctionSig, param: string, what: string, via: string, copy: string): void -> @SecretNeed.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: copy param sig site via what

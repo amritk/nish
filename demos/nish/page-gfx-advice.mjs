@@ -1,9 +1,32 @@
 // What nish/page/gfx tells a viewer whose browser cannot run a nish/gfx game.
 // The page imports this file once WebGPU has answered nothing, so a page that
-// runs never requests it. Plain ECMAScript importing only its sibling, which
-// is loaded already by then.
+// runs never requests it. Plain ECMAScript with no imports.
 
-import { gfxBrowserOf } from "./page-gfx.mjs";
+/**
+ * The browser family a page's no-WebGPU advice is worded for, from its user
+ * agent: "firefox-linux", "firefox-android" and "firefox" because Firefox
+ * turns WebGPU on by platform; "apple" for Safari and for every browser on an
+ * iPhone or iPad, which are all WebKit and get WebGPU with the system;
+ * "chromium" for Chrome, Edge and the browsers built on them; else "other".
+ * The advice is all it decides: nothing here is refused by family, since a
+ * browser's own answer to `requestAdapter` is the only test of support.
+ *
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns the family
+ */
+export const gfxBrowserOf = (userAgent) => {
+  const ua = typeof userAgent === "string" ? userAgent : "";
+  if (/Firefox\//.test(ua)) {
+    // Firefox for Android names Android and not Linux; checked first anyway.
+    return /Android/.test(ua) ? "firefox-android" : /Linux/.test(ua) ? "firefox-linux" : "firefox";
+  }
+  if (/Chrome\/|Chromium\//.test(ua)) {
+    return "chromium";
+  }
+  // Every iOS browser (CriOS, FxiOS, EdgiOS) names Safari/ and not Chrome/ or
+  // Firefox/, so this one test catches them with Safari itself.
+  return /Safari\//.test(ua) ? "apple" : "other";
+};
 
 /**
  * What a page tells its viewer when a nish/gfx game cannot run, for `reason`

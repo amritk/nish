@@ -204,14 +204,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
-function some<boolean, (known) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: GraphWalk.enter$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (known) => ... -> @GraphWalk.enter$arrow0
 function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): boolean -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: GraphWalk.hasLeak$arrow0
@@ -401,6 +393,14 @@ function filter<string, (via) => ...>(xs: readonly string[], pred: void): string
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (via) => ... -> @dynWideSet$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
@@ -4490,6 +4490,7 @@ import ResultLayout from "../checker/result" -> struct ResultLayout
 import resultLayout from "../checker/result" -> function @resultLayout
 import Node from "../syntax/nodes" -> struct Node
 import Options from "../driver/options" -> struct Options
+import callsLocal from "../checker/program" -> function @callsLocal
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FAILURE_SPECIFIER from "../checker/std-modules" -> const FAILURE_SPECIFIER
 import stdModuleName from "../checker/std-modules" -> function @stdModuleName
@@ -4697,12 +4698,13 @@ function emitCountResult(emitter: Emitter, type: i32, count: string, site: Node)
   callee +7:3 storeSlot -> @src_codegen_result$.storeSlot
 function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isResultConstructorCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.isResult nish_panic_index nish_str_eq
-  pointer program: size=1176 writesThrough=false captured=false
+  calls: TypeTable.isResult callsLocal nish_panic_index nish_str_eq
+  pointer program: size=1176 writesThrough=false captured=false passedTo=callsLocal#0
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=40 writesThrough=false captured=false passedTo=callsLocal#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
+  callee +1:48 callsLocal -> @callsLocal
   callee +7:10 TypeTable.isResult -> @TypeTable.isResult
 function emitResultConstructor(emitter: Emitter, expr: Node, name: string): string -> @emitResultConstructor [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

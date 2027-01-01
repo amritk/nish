@@ -3506,32 +3506,6 @@ export const adapterNameOf = (info) => {
 };
 
 /**
- * The browser family a page's no-WebGPU advice is worded for, from its user
- * agent: "firefox-linux", "firefox-android" and "firefox" because Firefox
- * turns WebGPU on by platform; "apple" for Safari and for every browser on an
- * iPhone or iPad, which are all WebKit and get WebGPU with the system;
- * "chromium" for Chrome, Edge and the browsers built on them; else "other".
- * The advice is all it decides: nothing here is refused by family, since a
- * browser's own answer to `requestAdapter` is the only test of support.
- *
- * @param userAgent - the page's `navigator.userAgent`
- * @returns the family
- */
-export const gfxBrowserOf = (userAgent) => {
-  const ua = typeof userAgent === "string" ? userAgent : "";
-  if (/Firefox\//.test(ua)) {
-    // Firefox for Android names Android and not Linux; checked first anyway.
-    return /Android/.test(ua) ? "firefox-android" : /Linux/.test(ua) ? "firefox-linux" : "firefox";
-  }
-  if (/Chrome\/|Chromium\//.test(ua)) {
-    return "chromium";
-  }
-  // Every iOS browser (CriOS, FxiOS, EdgiOS) names Safari/ and not Chrome/ or
-  // Firefox/, so this one test catches them with Safari itself.
-  return /Safari\//.test(ua) ? "apple" : "other";
-};
-
-/**
  * Asks `gpu` for an adapter, then the adapter for a device: the device and
  * its adapter, or the first step that answered nothing, as a reason. With no
  * `gpu` on a page that is not `secure`, the reason is "insecure" rather than
