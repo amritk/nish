@@ -8,6 +8,7 @@ import path from "node:path"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { panicOracle } from "../panics-oracle.js"
+import { localNamesModule, namesInCompiler, namesThatDiffer } from "../local-names.js"
 import {
   DRIVER_C,
   HAS_CLANG,
@@ -896,6 +897,54 @@ export const fileSections = async () => {
       `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/analysis/panics.ts names, allowed as isAllowed says`,
       answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
       `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+    )
+  }
+
+  // A local function is never taken for a builtin of the same name: every name
+  // the compiler's source spells compiles to the IR of a name it does not know
+  // (tests/local-names.js; docs/security/codegen.md, CG-20). A pass that asks a
+  // call's name and not what it resolves to fails here, whichever pass it is.
+  if (SHARD === 1 && picks("localNames") && selects("local_names", "bounds")) {
+    const dir = path.join(buildDir, "local-names")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const names = namesInCompiler(root)
+    const chunks = []
+    for (let at = 0; at < names.length; at += 200) {
+      chunks.push(names.slice(at, at + 200))
+    }
+    const wrong = []
+    /** The IR of one chunk's module, or an empty string and an entry in `wrong`. */
+    const compiled = async (at, prefix) => {
+      const src = path.join(dir, `m${at}${prefix}.ts`)
+      const ll = path.join(dir, `m${at}${prefix}.ll`)
+      fs.writeFileSync(src, localNamesModule(chunks[at], prefix))
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, [src, "-o", ll]), { encoding: "utf8" })
+      if (built.status !== 0) {
+        const lines = fs.readFileSync(src, "utf8").split("\n")
+        for (const [, line, message] of built.stderr.matchAll(/:(\d+):\d+: error: (.*)/g)) {
+          wrong.push(`${message}: ${lines[Number(line) - 1]}`)
+        }
+        return ""
+      }
+      return fs.readFileSync(ll, "utf8")
+    }
+    await pool(chunks, defaultJobs(), async (chunk, at) => {
+      const ir = await compiled(at, "")
+      const twin = await compiled(at, "zz")
+      if (ir !== "" && twin !== "") {
+        wrong.push(...namesThatDiffer(chunk, ir, twin))
+      } else {
+        wrong.push(`names ${chunk[0]} to ${chunk.at(-1)}: a module does not compile`)
+      }
+    })
+    // A pattern that stopped finding the names would pass with nothing tried.
+    const expected = ["panic", "exit", "uncheckedGet", "uncheckedSet", "misuse", "toI32"]
+    wrong.push(...expected.filter((name) => !names.includes(name)).map((name) => `${name}: not tried`))
+    check(
+      `local_names: a local function named like any of ${names.length} strings of src/ compiles as one with an unknown name`,
+      wrong.length === 0,
+      wrong.slice(0, 40).join("\n")
     )
   }
 
