@@ -9161,11 +9161,11 @@ export const twice = (n: number): number => n + n;
     const sharedExt = IS_MACHO ? "dylib" : "so"
     const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
     // Compiles the library into its own directory, with its header beside it.
-    const buildLibrary = async (dir, kind, args, source = lib) => {
+    const buildLibrary = async (dir, kind, args, sources = [lib]) => {
       const out = path.join(work, dir)
       fs.mkdirSync(out, { recursive: true })
       const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
-      const line = [source, "-o", `${out}/`]
+      const line = [...sources, "-o", `${out}/`]
       line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
       return {
         out,
@@ -9505,7 +9505,7 @@ int main(void) {
     )
     await Promise.all(
       ["static", "shared"].map(async (kind) => {
-        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
+        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], [globalsLib])
         const written = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
         check(
           `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
@@ -9541,7 +9541,11 @@ int main(void) {
     await Promise.all(
       shapes.map(async (shape) => {
         const dir = path.join(shapesDir, shape)
-        const { out, file, built } = await buildLibrary(shape, "static", [], path.join(dir, "lib.ts"))
+        // The host calls what `shapes.ts` exports too, so the build names it.
+        const sources = ["lib.ts", "shapes.ts"]
+          .map((name) => path.join(dir, name))
+          .filter((source) => fs.existsSync(source))
+        const { out, file, built } = await buildLibrary(shape, "static", [], sources)
         check(`interop-lib ${shape}: the library builds`, built.status === 0, shown(built))
         const strict = ["-Wall", "-Wextra", "-Werror", "-I", out, "-I", path.join(root, "runtime")]
         // `-pedantic` in C only: `runtime/nish.h`, which every header includes,

@@ -1,1 +1,1 @@
---threads
+tests/link/json_check_threads/rows.ts --threads

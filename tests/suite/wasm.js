@@ -3239,13 +3239,14 @@ export const wasiLinksSections = async () => {
             "[5,5]",
             { arena: false, crosses: false },
           ],
-          // The loader carries what a module the entry imports exports too.
+          // The loader carries what a second named module exports too.
           [
             "nested",
             'import { shout } from "./shout.ts"\nexport const size = (n: i32): i32 => shout(n).length\n',
             ["shout", "1"],
             '["HEY","HEY"]',
             { arena: true, crosses: true },
+            [path.join(bareDir, "shout.ts")],
           ],
           [
             "summed",
@@ -3253,6 +3254,7 @@ export const wasiLinksSections = async () => {
             ["total", "i32[1,2,3]"],
             "[6,6]",
             { arena: true, crosses: true },
+            [path.join(bareDir, "total.ts")],
           ],
           // It carries neither a standard module's exports nor an export whose signature it
           // skips (an array with no typed array, one of strings included, a class, a callback, a
