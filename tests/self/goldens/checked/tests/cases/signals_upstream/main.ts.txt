@@ -137,12 +137,16 @@ struct TextBuf (class) size=16 align=8 exported
   method shift -> @nish.TextBuf.shift
   method isEdge -> @nish.TextBuf.isEdge
   method splice -> @nish.TextBuf.splice
+  method spliceBytes -> @nish.TextBuf.spliceBytes
   method toStr -> @nish.TextBuf.toStr
   method moveOut -> @nish.TextBuf.moveOut
-struct Text (class) size=8 align=8 exported
+struct Text (class) size=16 align=8 exported
   field ref: Ref<TextBuf> index=0 offset=0 readonly
+  field edits: u32 index=1 offset=8 initialized
   constructor -> @nish.Text.constructor
   method splice -> @nish.Text.splice
+  method spliceBytes -> @nish.Text.spliceBytes
+  method wrote -> @nish.Text.wrote
   method set -> @nish.Text.set
   method get -> @nish.Text.get
   method dispose -> @nish.Text.dispose
@@ -1203,6 +1207,30 @@ function TextBuf.splice(this: TextBuf, from: i32, to: i32, s: string): boolean -
   callee -1:5 TextBuf.ensure -> @nish.TextBuf.ensure
   callee +2:7 TextBuf.shift -> @nish.TextBuf.shift
   callee +4:5 TextBuf.write -> @nish.TextBuf.write
+function TextBuf.spliceBytes(this: TextBuf, from: i32, to: i32, t: TextBuf, start: i32, end: i32): boolean -> @nish.TextBuf.spliceBytes [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: end from start to
+  calls: nish.TextBuf.byte nish.TextBuf.ensure nish.TextBuf.isEdge nish.TextBuf.poke nish.TextBuf.shift nish.plus
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.isEdge#0 nish.TextBuf.isEdge#0 nish.TextBuf.ensure#0 nish.TextBuf.shift#0 nish.TextBuf.poke#0
+  pointer t: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.isEdge#0 nish.TextBuf.isEdge#0 nish.TextBuf.byte#0
+  stackSites=0 stackLocals=0
+  local -21:11 n: i32 (const)
+  callee -14:10 TextBuf.isEdge -> @nish.TextBuf.isEdge
+  callee -14:32 TextBuf.isEdge -> @nish.TextBuf.isEdge
+  callee -14:52 TextBuf.isEdge -> @nish.TextBuf.isEdge
+  callee -14:72 TextBuf.isEdge -> @nish.TextBuf.isEdge
+  local -11:11 added: i32 (const)
+  local -10:11 tail: i32 (const)
+  local -9:11 rest: i32 (const)
+  local -5:11 length: i32 (const)
+  callee -1:5 TextBuf.ensure -> @nish.TextBuf.ensure
+  callee +2:7 TextBuf.shift -> @nish.TextBuf.shift
+  local +4:14 i: i32 (let)
+  callee +5:7 TextBuf.poke -> @nish.TextBuf.poke
+  callee +5:17 plus -> @nish.plus
+  callee +5:32 TextBuf.byte -> @nish.TextBuf.byte
+  callee +5:39 plus -> @nish.plus
 function TextBuf.toStr(this: TextBuf): string -> @nish.TextBuf.toStr [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.stringOf
@@ -1267,7 +1295,7 @@ function Text.constructor(this: Text, rt: Rt, s: string): void -> @nish.Text.con
   sharedWrite: via nish.TextBuf.splice
   escaping: s
   calls: nish.TextBuf.constructor nish.TextBuf.splice nish.signal$$TextBuf nish_alloc_struct
-  pointer this: size=8 writesThrough=true captured=false
+  pointer this: size=16 writesThrough=true captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.signal$$TextBuf#0
   stackSites=0 stackLocals=0
   local +0:11 buf: TextBuf (const)
@@ -1278,34 +1306,54 @@ function Text.splice(this: Text, from: i32, to: i32, s: string): boolean -> @nis
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextBuf.splice
   escaping: from s to
-  calls: nish.Rt.changed nish.Rt.writable nish.TextBuf.edited nish.TextBuf.splice
-  pointer this: size=8 writesThrough=false captured=false
+  calls: nish.Rt.writable nish.Text.wrote nish.TextBuf.splice
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.Text.wrote#0
   stackSites=0 stackLocals=0
   local +0:11 r: Ref<TextBuf> (const)
   callee +1:10 Rt.writable -> @nish.Rt.writable
   callee +1:43 TextBuf.splice -> @nish.TextBuf.splice
-  callee +4:9 TextBuf.edited -> @nish.TextBuf.edited
-  callee +5:7 Rt.changed -> @nish.Rt.changed
+  callee +4:5 Text.wrote -> @nish.Text.wrote
+function Text.spliceBytes(this: Text, from: i32, to: i32, t: TextBuf, start: i32, end: i32): boolean -> @nish.Text.spliceBytes [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextBuf.spliceBytes
+  escaping: end from start to
+  calls: nish.Rt.writable nish.Text.wrote nish.TextBuf.spliceBytes
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.Text.wrote#0
+  pointer t: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.spliceBytes#3
+  stackSites=0 stackLocals=0
+  local +0:11 r: Ref<TextBuf> (const)
+  callee +1:10 Rt.writable -> @nish.Rt.writable
+  callee +1:43 TextBuf.spliceBytes -> @nish.TextBuf.spliceBytes
+  callee +4:5 Text.wrote -> @nish.Text.wrote
+function Text.wrote(this: Text): void -> @nish.Text.wrote [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Rt.changed nish.TextBuf.edited
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 r: Ref<TextBuf> (const)
+  callee -1:9 TextBuf.edited -> @nish.TextBuf.edited
+  callee +1:7 Rt.changed -> @nish.Rt.changed
 function Text.set(this: Text, s: string): boolean -> @nish.Text.set [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Text.splice
   escaping: s
   calls: nish.Text.splice
-  pointer this: size=8 writesThrough=false captured=false passedTo=nish.Text.splice#0
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.Text.splice#0
   stackSites=0 stackLocals=0
   callee +0:12 Text.splice -> @nish.Text.splice
 function Text.get(this: Text): TextBuf -> @nish.Text.get [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.Ref$$TextBuf.get
   calls: nish.Ref$$TextBuf.get
-  pointer this: size=8 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Ref<TextBuf>.get -> @nish.Ref$$TextBuf.get
 function Text.dispose(this: Text): boolean -> @nish.Text.dispose [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Ref$$TextBuf.dispose
   calls: nish.Ref$$TextBuf.dispose
-  pointer this: size=8 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Ref<TextBuf>.dispose -> @nish.Ref$$TextBuf.dispose
 function Effect.constructor(this: Effect, rt: Rt, node: i32): void -> @nish.Effect.constructor [exported constructor]

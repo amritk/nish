@@ -1,0 +1,137 @@
+PASS  what is composed is not in the text yet
+PASS  it shows at the cursor
+PASS  with the cursor where the input method has it
+PASS  its keys are for the input method
+PASS  and leave the focus
+PASS  a paste waits for no one
+PASS  what it is done with is text
+PASS  and nothing is composed
+PASS  one undo takes it back
+PASS  a composition can be given up
+PASS  which leaves redo as it was
+PASS  a selection by the program keeps what was composed
+PASS  undo while something is composed
+PASS  takes back what was composed, and no more
+PASS  and redo
+PASS  brings it back
+PASS  a click while something is composed goes where it points
+PASS  a composition erases the selection
+PASS  and goes in its place
+PASS  one undo takes both back
+PASS  and one redo makes both
+PASS  one that comes to nothing has still erased the selection
+PASS  and undo takes back what came later on its own
+PASS  what is typed before a Tab in one frame is for the first field
+PASS  and what is typed after it for the next
+PASS  a field that loses the focus keeps what was composed
+PASS  and the next one gets none of it
+PASS  a write of the program leaves the composition
+PASS  which goes into the text it wrote
+PASS  and undo stops at that write
+PASS  with nothing before it
+PASS  undo from the program
+PASS  takes back what was composed
+PASS  all of it
+PASS  a key of the input method does not reach the program
+PASS  and the first one after it does
+PASS  nor does one while the box of a page composes
+PASS  until it is done
+PASS  or until the program ends it
+PASS  or types over it
+PASS  in the box of a page too
+PASS  a program hears the key of a letter in a window
+PASS  and for a space
+PASS  and each is typed once
+PASS  a program can keep the key
+PASS  and the character is typed all the same
+PASS  a composition longer than the box is all in the text
+PASS  and the keys are the field's again
+PASS  the text is what the box has
+PASS  which is left as it is
+PASS  undo takes back what was typed after
+PASS  and then the whole composition
+PASS  Ctrl+V asks the host for the clipboard
+PASS  a line break in a field of one line is a space
+PASS  one undo takes back a paste
+PASS  NUL and control characters are left out
+PASS  and the ones of two bytes
+PASS  a tab stays
+PASS  half of a surrogate pair is no character
+PASS  nor is a slash in two bytes
+PASS  or in three
+PASS  or in four
+PASS  or one past the last
+PASS  or one that is cut off
+PASS  or a byte that starts none
+PASS  a field of several lines keeps them
+PASS  Tab goes on
+PASS  and what the first field asked for does not come to the next
+PASS  or later
+PASS  a paste after a Tab is asked for
+PASS  by the field that has the focus
+PASS  which is the first
+PASS  what was asked for one text does not come to the next
+PASS  though the field has the focus
+PASS  a field that lost the focus asks for nothing when it has it again
+PASS  a paste of 64 KiB is taken
+PASS  whole
+PASS  and one of a byte more is not
+PASS  64 KiB can be copied
+PASS  nothing typed or pasted leaves the selection
+PASS  a byte more cannot
+PASS  and is not cut then
+PASS  without a selection there is nothing to copy
+PASS  Ctrl+C copies the selection
+PASS  which stays
+PASS  the program can put nothing in its place
+PASS  which erases it
+PASS  Ctrl+X copies it
+PASS  and erases it
+PASS  a program can copy a text
+PASS  which is on the clipboard
+PASS  and one of 64 KiB
+PASS  whole
+PASS  but not one of a byte more
+PASS  which the host is not told of
+PASS  the host is told that it is a password
+PASS  it shows a star for each character
+PASS  and the box of the host has no more
+PASS  nothing of it is copied
+PASS  or cut
+PASS  the cursor of the box is after two characters
+PASS  and an edit is of the character
+PASS  which the box has as it was typed until it is told
+PASS  two edits and a move before the next frame are where they were made
+PASS  a move by a word goes over all of it
+PASS  what is composed is masked too
+PASS  what was composed when the window closed is in the text
+PASS  and is composed no more
+PASS  the next window is told of the field
+PASS  and what it has
+PASS  whose keys work
+PASS  the host is told of a field
+PASS  of one line
+PASS  and what it has
+PASS  an edit of the box is one of the text
+PASS  and so is a selection
+PASS  one that is not in the box is not
+PASS  a line break is a space there too
+PASS  and the box gets what the text has
+PASS  an edit of what the box had before is dropped
+PASS  the host is told when there is none
+PASS  the box has a part of a long text
+PASS  from its start
+PASS  which moves with the cursor
+PASS  and starts at a character
+PASS  an edit goes where the box is
+PASS  in the text
+PASS  a selection longer than the box goes whole
+PASS  a selection almost as long as the box does not fill it again and again
+PASS  the box has the end of a longer one
+PASS  an edit of it and one after it in the same frame
+PASS  are both
+PASS  and so is one after the program set the cursor past the end
+PASS  the cursor after two characters
+PASS  without one it is at the end
+PASS  and never past it
+ui_text_input_outside: 136 passed, 0 failed, 0 skipped
