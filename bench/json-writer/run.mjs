@@ -176,9 +176,7 @@ for (let round = 0; round <= timed; round++) {
 for (let m = 0; m < MODES.length; m++) {
   const twin = MODES.findIndex((mode) => mode.name === MODES[m].name.replace(/^string /, "bytes "))
   if (twin > m && answers[twin] !== answers[m]) {
-    fail(
-      `${MODES[twin].name} printed ${answers[twin]}, and ${MODES[m].name} printed ${answers[m]}`
-    )
+    fail(`${MODES[twin].name} printed ${answers[twin]}, and ${MODES[m].name} printed ${answers[m]}`)
   }
 }
 
