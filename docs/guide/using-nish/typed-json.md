@@ -860,10 +860,16 @@ class Order {
   items: Item[] = [];
 }
 
-const body = "{\"id\":\"A7\",\"items\":[{\"sku\":\"pen\",\"count\":3}]}";
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
 
 export const main = (): i32 => {
-  const src = new TextEncoder().encode(body);
+  const src = bytesOf(`{"id":"A7","items":[{"sku":"pen","count":3}]}`);
   const d = new JsonDecoder(src, 0, toI32(src.length), new JsonLimits());
   const table = new JsonTable<Order>();
   const code = jsonDecodeTable(d, table);

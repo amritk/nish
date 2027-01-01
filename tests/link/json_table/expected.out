@@ -118,4 +118,5 @@ index: 0, 300 keys, 1024 places, 0 lost, absent -1
 limit 0: true, root 0, no header
 limit 14: true, root 0, code -28
 limit 64: true, root 0, code -28
+limit lowered to 64: 0, then -28, within it true
 random: 6000 documents agree: 4258 whole, 1742 stopped, 285 of them at a repeated key

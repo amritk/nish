@@ -135,6 +135,17 @@ const limited = (words: i32): void => {
   console.log(`limit ${words}: ${code === JSON_DECODE_TABLE_LIMIT}, root ${root}, ${header}`);
 };
 
+/** A table decoded into again under the lower limit `words`, which it had outgrown. */
+const lowered = (words: i32): void => {
+  const json = bytes(FULL);
+  const out = new JsonTable<Doc>();
+  const first = jsonDecodeTable(new JsonDecoder(json, 0, toI32(json.length), new JsonLimits()), out);
+  out.maxWords = words;
+  const code = jsonDecodeTable(new JsonDecoder(json, 0, toI32(json.length), new JsonLimits()), out);
+  const within = out.used <= words && toI32(out.words.length) <= words;
+  console.log(`limit lowered to ${words}: ${first}, then ${code}, within it ${within}`);
+};
+
 const smallest = (): void => {
   const json = bytes('{"done":true,"name":"ab"}');
   const out = new JsonTable<Flat>();
@@ -166,5 +177,6 @@ export const main = (): i32 => {
   limited(0);
   limited(14);
   limited(64);
+  lowered(64);
   return random();
 };

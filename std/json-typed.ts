@@ -4759,6 +4759,14 @@ export class JsonTableWriter {
     const bytes: i64 = toI64(to) - toI64(this.from)
     const first: i64 = bytes / toI64(4) + toI64(64)
     const most: i64 = toI64(maxWords)
+    // An earlier decoding may have had a higher limit, and `room` asks about
+    // the limit only when an array grows.
+    if (toI64(this.words.length) > most) {
+      this.words = []
+    }
+    if (toI64(this.stack.length) > most) {
+      this.stack = []
+    }
     this.words = this.room(this.words, first < most ? first : most)
     this.full = false
     this.start()
