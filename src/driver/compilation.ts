@@ -243,6 +243,7 @@ import { STRING_STD_SPECIFIER } from "../features/builder/builder"
 import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
 import { BUILDER_TEXT } from "../features/builder/module"
 import { recheckStores, STORE_IMPORT_PREFIX, StoreRecogniser, storeModuleText } from "../interop/store-class"
+import { isLoaderMember } from "../interop/store-loader"
 import { refuseCGlobals } from "../features/module-storage/c-global-rules"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
@@ -692,6 +693,8 @@ export class Compilation {
   /** The identity and the text of the module `addStoreBridge` writes, or `""` in a build without a store class. */
   bridgeIdentity: string
   bridgeText: string
+  /** That module, once it is read. */
+  storeBridge: ModuleUnit | null
   /** The store classes the entry exports to a page, or null when it exports none. */
   stores: StoreRecogniser | null
   /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
@@ -830,6 +833,7 @@ export class Compilation {
     this.builderIdentity = ""
     this.bridgeIdentity = ""
     this.bridgeText = ""
+    this.storeBridge = null
     this.stores = null
     this.stdPrefix = ""
     this.hostRefused = false
@@ -1205,7 +1209,8 @@ export class Compilation {
 
   /** Is `unit` the module `addStoreBridge` wrote? Nothing a reader sees names it or its exports. */
   isStoreBridge(unit: ModuleUnit): boolean {
-    return this.stores !== null && unit.source.text === this.bridgeText
+    const bridge = this.storeBridge
+    return bridge !== null && unit === bridge
   }
 
   /**
@@ -1261,7 +1266,9 @@ export class Compilation {
     load.discovered = this.discover(path, path, "")
     load.end = this.modules.length
     if (load.first < this.modules.length) {
-      const bridge = this.modules[load.first].checker.program
+      const unit = this.modules[load.first]
+      this.storeBridge = unit
+      const bridge = unit.checker.program
       for (const imp of bridge.imports) {
         const struct = reader.plan.structOf(imp.localName)
         if (struct !== null) {
@@ -1281,12 +1288,7 @@ export class Compilation {
    */
   refuseLoaderName(reader: StoreRecogniser, info: StructInfo): void {
     const name = info.name
-    if (
-      name === "memory" ||
-      name === "layout" ||
-      name === "views" ||
-      (name === "threads" && this.opts.threads)
-    ) {
+    if (isLoaderMember(name, this.opts.threads)) {
       reader.reportName(info, "a member the wasm loader has of its own")
       return
     }
@@ -1531,11 +1533,14 @@ export class Compilation {
     const own = identity === this.builderIdentity
     const page = identity === this.pageIdentity
     const bridge = identity === this.bridgeIdentity
-    let text = own ? BUILDER_TEXT : PAGE_GFX_TEXT
-    if (bridge) {
+    let text = ""
+    if (own) {
+      text = BUILDER_TEXT
+    } else if (page) {
+      text = PAGE_GFX_TEXT
+    } else if (bridge) {
       text = this.bridgeText
-    }
-    if (!own && !page && !bridge) {
+    } else {
       const loaded = readFileSync(path)
       if (loaded.isErr()) {
         // A root has no importer to point at, so this is not a diagnostic with a

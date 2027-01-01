@@ -156,7 +156,7 @@ export class StorePlan {
   imports: StoreImport[]
   /** How many signals the classes have between them. */
   signalCount: i32
-  /** What starts every name the generated module declares; in no source of the program. */
+  /** What starts every name the generated module declares; in no source of the program. Found at the first class. */
   prefix: string
 
   constructor(prefix: string) {
@@ -345,7 +345,7 @@ export class StoreRecogniser {
     this.programs = programs
     this.resolved = resolved
     this.sources = programs.map((program) => program.source)
-    this.plan = new StorePlan(freePrefix(this.sources))
+    this.plan = new StorePlan("")
     this.signals = stdModuleName(SIGNALS)
     this.className = ""
     this.source = entry
@@ -444,9 +444,12 @@ export class StoreRecogniser {
   read(info: StructInfo): void {
     this.className = info.name
     const at = this.plan.classes.length
+    if (at === 0) {
+      this.plan.prefix = freePrefix(this.sources)
+    }
     const store = new StoreClass(info, `${this.plan.prefix}${at}`)
     this.plan.classes.push(store)
-    this.readConstructor(store)
+    this.readConstructor(store, false)
     if (info.decl.children.length < 4) {
       return
     }
@@ -467,7 +470,8 @@ export class StoreRecogniser {
     }
   }
 
-  readConstructor(store: StoreClass): void {
+  /** The constructor's parameters after its `Rt`: read into the plan, or asked again once every body is `settled`. */
+  readConstructor(store: StoreClass, settled: boolean): void {
     const ctor = store.info.ctor
     if (ctor === null || ctor.decl.children.length === 0) {
       return
@@ -477,16 +481,20 @@ export class StoreRecogniser {
     // `types` starts with `this` and the written list does not.
     for (let i = 1; i < params.length && i + 1 < types.length; i++) {
       const param = params[i]
-      this.readParameter(store, param, types[i + 1])
+      const name = param.children.length > 0 ? param.children[0].text : ""
+      if (settled) {
+        this.keeps(param, this.typeArgument(types[i + 1]), name, true)
+      } else {
+        this.readParameter(store, param, name, types[i + 1])
+      }
     }
   }
 
-  /** One parameter of the constructor after its `Rt`: a `Store<X>` whose `X` a root can hold. */
-  readParameter(store: StoreClass, param: Node, type: i32): void {
+  /** One of those parameters: a `Store<X>` whose `X` a root can hold. */
+  readParameter(store: StoreClass, param: Node, name: string, type: i32): void {
     if (type < 0) {
       return
     }
-    const name = param.children.length > 0 ? param.children[0].text : ""
     if (this.signalsClass(type) !== "Store") {
       this.report(
         param,
@@ -495,11 +503,11 @@ export class StoreRecogniser {
       return
     }
     const context = this.typeArgument(type)
-    const fault = keepFault(this.table, this.programs, [], context, name, false)
+    if (!this.keeps(param, context, name, false)) {
+      return
+    }
     const spelled = this.spell(context)
-    if (fault !== "") {
-      this.reportKept(param, name, fault)
-    } else if (spelled === "") {
+    if (spelled === "") {
       this.report(
         param,
         `Parameter \`${name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`, which the module made for the page cannot name: the \`X\` of a \`Store<X>\` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a \`Store\` of that class`
@@ -519,11 +527,17 @@ export class StoreRecogniser {
     return contexts.length - 1
   }
 
-  reportKept(node: Node, name: string, fault: string): void {
+  /** Whether a root can hold what `name` has of `type`; refused at `node` when it cannot. */
+  keeps(node: Node, type: i32, name: string, settled: boolean): boolean {
+    const fault = keepFault(this.table, this.programs, [], type, name, settled)
+    if (fault === "") {
+      return true
+    }
     this.report(
       node,
       `\`${name}\` of the store class \`${this.className}\` cannot be kept between two calls from the page: ${fault}, and the runtime moves what a store reaches, so no field of one, \`private\` or not, reaches a \`Map\`, a \`Set\`, an interface a class implements, a \`Region\`, a \`Secret\`, a \`CPtr\` or a handle — keep an array of a class instead`
     )
+    return false
   }
 
   readField(store: StoreClass, member: Node, field: FieldInfo, hidden: boolean): void {
@@ -531,12 +545,7 @@ export class StoreRecogniser {
     if (type < 0) {
       return
     }
-    const fault = keepFault(this.table, this.programs, [], type, field.name, false)
-    if (fault !== "") {
-      this.reportKept(member, field.name, fault)
-      return
-    }
-    if (hidden) {
+    if (!this.keeps(member, type, field.name, false) || hidden) {
       return
     }
     const kind = this.signalsClass(type)
@@ -732,33 +741,12 @@ export const recheckStores = (reader: StoreRecogniser): void => {
   for (const store of reader.plan.classes) {
     reader.className = store.info.name
     for (const field of store.info.fields) {
-      const fault = keepFault(reader.table, reader.programs, [], field.type, field.name, true)
       const decl = storeFieldNode(store.info, field.name)
-      if (fault !== "" && decl !== null) {
-        reader.reportKept(decl, field.name, fault)
+      if (decl !== null) {
+        reader.keeps(decl, field.type, field.name, true)
       }
     }
-    const ctor = store.info.ctor
-    if (ctor === null || ctor.decl.children.length === 0) {
-      continue
-    }
-    const params = ctor.decl.children[0].children
-    const types = ctor.paramTypes
-    for (let i = 1; i < params.length && i + 1 < types.length; i++) {
-      const param = params[i]
-      const name = param.children.length > 0 ? param.children[0].text : ""
-      const fault = keepFault(
-        reader.table,
-        reader.programs,
-        [],
-        reader.typeArgument(types[i + 1]),
-        name,
-        true
-      )
-      if (fault !== "") {
-        reader.reportKept(param, name, fault)
-      }
-    }
+    reader.readConstructor(store, true)
   }
 }
 
@@ -840,7 +828,7 @@ export const ${p}dirty = (): i32[] => {
   for (let k = 0; k < plan.classes.length && k < classes.length; k++) {
     const cls = classes[k]
     out.push(updaterText(p, rt, `w${k}`))
-    out.push(classText(reader, k, cls, scope))
+    out.push(classText(reader, plan.classes[k], k, cls, scope))
   }
   return `${out.join("\n")}\n`
 }
@@ -898,12 +886,14 @@ const updaterText = (
  * store, never the next one the slot holds; a slot whose generations are used
  * up is not given out again.
  */
-const classText = (reader: StoreRecogniser, k: i32, type: string, scope: string): string => {
+const classText = (
+  reader: StoreRecogniser,
+  made: StoreClass,
+  k: i32,
+  type: string,
+  scope: string
+): string => {
   const plan = reader.plan
-  if (k < 0 || k >= plan.classes.length) {
-    return ""
-  }
-  const made = plan.classes[k]
   const p = plan.prefix
   const q = made.prefix
   const out: string[] = []
@@ -971,7 +961,7 @@ export const ${q}free = (h: i32): void => {
   } else g[i] = -1
 }`)
   if (made.signals.length > 0) {
-    out.push(watchText(plan, k))
+    out.push(watchText(plan, made, k))
   }
   for (let i = 0; i < made.methods.length; i++) {
     const sig = made.methods[i]
@@ -985,11 +975,7 @@ export const ${q}free = (h: i32): void => {
 }
 
 /** `watch` and `unwatch`: an effect per watched signal, which writes the pair into the dirty list. */
-const watchText = (plan: StorePlan, k: i32): string => {
-  if (k < 0 || k >= plan.classes.length) {
-    return ""
-  }
-  const made = plan.classes[k]
+const watchText = (plan: StorePlan, made: StoreClass, k: i32): string => {
   const p = plan.prefix
   const q = made.prefix
   const reads: string[] = []

@@ -42,60 +42,43 @@ const relabelled = (text: string, from: string, to: string): string => {
   return out.join(to)
 }
 
-/** `text` without its type check of an argument that only the loader passes. */
-const uncheckedCall = (text: string, name: string, at: i32, param: string, tag: string): string =>
-  relabelled(text, `typedIn(${param}, "${tag}", "${name}: argument ${at} (${param})")`, param)
-
-const relabelledMethod = (text: string, cls: string, name: string, sig: FunctionSig): string => {
-  let out = uncheckedCall(text, name, 1, "h", "number")
-  for (let a = 1; a < sig.paramNames.length; a++) {
-    const param = sig.paramNames[a]
-    out = relabelled(
-      out,
-      `${name}: argument ${a + 1} (a${a})`,
-      `${cls}.${storeMemberName(sig)}: argument ${a} (${param})`
-    )
+/** A method's own parameters, after the handle the loader passes first. */
+const methodLabels = (member: string, method: FunctionSig): string[] => {
+  const labels = [""]
+  for (let a = 1; a < method.paramNames.length; a++) {
+    labels.push(`${member}: argument ${a} (${method.paramNames[a]})`)
   }
-  return out
+  return labels
 }
 
-/** One export that reads an item by its index, whose only argument the page passes is that index. */
-const relabelledItem = (text: string, cls: string, name: string, signal: string): string =>
-  relabelled(
-    uncheckedCall(text, name, 1, "h", "number"),
-    `${name}: argument 2 (i)`,
-    `${cls}.${signal}: argument 1 (i)`
-  )
-
-const relabelledSignal = (text: string, made: StoreClass, j: i32, signal: StoreSignal): string => {
-  const q = made.prefix
-  const cls = made.info.name
-  if (signal.kind === SIGNAL_VALUE) {
-    return uncheckedCall(text, `${q}g${j}`, 1, "h", "number")
+/**
+ * How an error names each argument of one export of the bridge: by the class
+ * and the member the page called, not by the export behind it. A store's
+ * handle, a signal's number and the watch flag get no name, because only the
+ * loader passes them.
+ */
+export const storeLabels = (plan: StorePlan, sig: FunctionSig): string[] => {
+  const labels: string[] = []
+  for (const param of sig.paramNames) {
+    labels.push(param === "h" || param === "j" || param === "on" ? "" : `${sig.name} (${param})`)
   }
-  let out = uncheckedCall(uncheckedCall(text, `${q}e${j}`, 1, "h", "number"), `${q}t${j}`, 1, "h", "number")
-  if (signal.kind !== SIGNAL_ITEMS) {
-    return relabelledItem(out, cls, `${q}i${j}`, signal.name)
+  for (const made of plan.classes) {
+    const cls = made.info.name
+    for (let i = 0; i < made.methods.length; i++) {
+      if (sig.name === `${made.prefix}m${i}`) {
+        const method = made.methods[i]
+        return methodLabels(`${cls}.${storeMemberName(method)}`, method)
+      }
+    }
+    for (let j = 0; j < made.signals.length; j++) {
+      const signal = made.signals[j]
+      const item = `${made.prefix}i${j}`
+      if (sig.name === item || sig.name.startsWith(`${item}_`)) {
+        return ["", `${cls}.${signal.name}: argument 1 (i)`]
+      }
+    }
   }
-  for (let f = 0; f < signal.fields.length; f++) {
-    out = relabelledItem(out, cls, `${q}i${j}_${f}`, signal.name)
-  }
-  return out
-}
-
-const relabelledClass = (text: string, made: StoreClass): string => {
-  const q = made.prefix
-  let out = uncheckedCall(text, `${q}free`, 1, "h", "number")
-  out = uncheckedCall(out, `${q}watch`, 1, "h", "number")
-  out = uncheckedCall(out, `${q}watch`, 2, "j", "number")
-  out = uncheckedCall(out, `${q}watch`, 3, "on", "boolean")
-  for (let i = 0; i < made.methods.length; i++) {
-    out = relabelledMethod(out, made.info.name, `${q}m${i}`, made.methods[i])
-  }
-  for (let j = 0; j < made.signals.length; j++) {
-    out = relabelledSignal(out, made, j, made.signals[j])
-  }
-  return out
+  return labels
 }
 
 /** The two helpers every store class shares, once per instance of the module. */
@@ -137,8 +120,8 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
     draining = false;
     if (errors.length > 0) throw errors[0];
   };
-  /** One store: its handle, closed to every call once it is disposed. */
-  const storeOf = (name, h, free, watch) => {
+  /** One store: its handle, closed to every call once it is disposed. Its signals are the \`count\` from \`first\`. */
+  const storeOf = (name, h, free, watch, first, count) => {
     if (h < 0) throw new RangeError(name + ": too many stores are alive");
     const born = era;
     let disposed = false;
@@ -172,9 +155,8 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
       if (!open()) return;
       free(h);
       disposed = true;
-      for (const [key, cells] of [...listeners]) {
-        if (Math.floor(key / 65536) !== h) continue;
-        cells.clear();
+      for (let key = h * 65536 + first; key < h * 65536 + first + count; key++) {
+        listeners.get(key)?.clear();
         listeners.delete(key);
       }
     };
@@ -190,14 +172,10 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
 
 /** What the loader holds for the store classes, before the object it returns. */
 export const storeLoaderHelpers = (plan: StorePlan, wrappers: string[]): string[] => {
-  let text = wrappers.join("\n")
-  for (const made of plan.classes) {
-    text = relabelledClass(text, made)
-  }
   const lines: string[] = []
   lines.push("  /** What the store classes below are made of; no page sees a handle. */")
   lines.push("  const bridge = {")
-  lines.push(relabelled(`    ${text}`, "\n", "\n    "))
+  lines.push(relabelled(`    ${wrappers.join("\n")}`, "\n", "\n    "))
   lines.push("  };")
   lines.push(relabelled(STORE_HELPERS, "@", plan.prefix))
   return lines
@@ -238,6 +216,10 @@ const actionLine = (made: StoreClass, i: i32, sig: FunctionSig): string => {
   return `          ${literalKey(storeMemberName(sig))}: (${list}) => s.act(${call}),`
 }
 
+/** Is `name` a member the loader's object has whatever the program exports? */
+export const isLoaderMember = (name: string, threads: boolean): boolean =>
+  name === "memory" || name === "layout" || name === "views" || (name === "threads" && threads)
+
 /** The member of the loader's object that describes one store class. */
 const classMember = (made: StoreClass): string[] => {
   const q = made.prefix
@@ -247,7 +229,11 @@ const classMember = (made: StoreClass): string[] => {
   lines.push(`    ${name}: {`)
   lines.push("      create: () => {")
   const watch = made.signals.length > 0 ? `bridge.${q}watch` : "null"
-  lines.push(`        const s = storeOf("${name}", bridge.${q}new(), bridge.${q}free, ${watch});`)
+  const count = made.signals.length
+  const first = count > 0 ? made.signals[0].id : 0
+  lines.push(
+    `        const s = storeOf("${name}", bridge.${q}new(), bridge.${q}free, ${watch}, ${first}, ${count});`
+  )
   lines.push("        return { signals: {")
   for (let j = 0; j < made.signals.length; j++) {
     const signal = made.signals[j]

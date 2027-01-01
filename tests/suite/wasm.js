@@ -2653,10 +2653,18 @@ export const wasiLinksSections = async () => {
 
       // The loader answers one member per name, so a store class takes none that is
       // there already: its own, and the functions the other modules export.
-      for (const name of ["memory", "layout", "views", "threads"]) {
-        const source = good.map((line) => line.replace("class Good", `class ${name}`))
-        const flags = ["--emit-dts", path.join(dir, "name.d.ts")]
-        const run = refusal("name", source, [...wasm, "--threads", ...flags])
+      const taken = ["memory", "layout", "views", "threads"]
+      const takers = [
+        ...good.filter((line) => line.startsWith("import")),
+        ...taken.flatMap((name) =>
+          good
+            .filter((line) => !line.startsWith("import"))
+            .map((line) => line.replace("class Good", `class ${name}`))
+        ),
+      ]
+      const flags = ["--emit-dts", path.join(dir, "name.d.ts")]
+      const run = refusal("name", takers, [...wasm, "--threads", ...flags])
+      for (const name of taken) {
         check(
           `store_class: a store class named \`${name}\`, which the loader has, is refused`,
           refuses(run, `\`${name}\` is the name of a member the wasm loader has of its own`),
