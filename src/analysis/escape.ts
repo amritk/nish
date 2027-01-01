@@ -3585,8 +3585,7 @@ class GraphExit {
 
   /** Whether memory the walk allocated becomes reachable from older memory here. */
   leaks(): boolean {
-    const into = this.into
-    const value = this.value
+    const { into, value } = this
     return (into === null || into.holds.old) && (value === null || value.holds.fresh)
   }
 }
@@ -3669,7 +3668,8 @@ class GraphSummary {
 }
 
 /** Whether a value of `type` is a string, through `| null` and `| undefined`. */
-const isGraphText = (table: TypeTable, type: i32): boolean => type >= 0 && table.stripAbsent(type) === T_STRING
+const isGraphText = (table: TypeTable, type: i32): boolean =>
+  type >= 0 && table.stripAbsent(type) === T_STRING
 
 /** Whether a value of `type` holds no memory at all: a number, a `boolean`, an enum, or nothing. */
 const holdsNoRegion = (table: TypeTable, type: i32): boolean =>
@@ -3702,7 +3702,12 @@ class GraphWalk {
   edges: GraphEdge[]
   exits: GraphExit[]
 
-  constructor(graphs: ArenaGraphs, unit: AnalysisUnit, summary: GraphSummary | null, returnsByValue: boolean) {
+  constructor(
+    graphs: ArenaGraphs,
+    unit: AnalysisUnit,
+    summary: GraphSummary | null,
+    returnsByValue: boolean
+  ) {
     this.graphs = graphs
     this.unit = unit
     this.table = graphs.table
@@ -4039,7 +4044,12 @@ class GraphWalk {
   }
 
   /** What the assignment `node` answers: `value`, or for a `??=` the target's old one. */
-  assigned(node: Node, into: GraphRegion | null, value: GraphRegion | null, text: boolean): GraphRegion | null {
+  assigned(
+    node: Node,
+    into: GraphRegion | null,
+    value: GraphRegion | null,
+    text: boolean
+  ): GraphRegion | null {
     if (node.text === "=" || node.text === "+=" || this.isBare(node)) {
       return value
     }
@@ -4052,7 +4062,11 @@ class GraphWalk {
   /** Whether `receiver` is the `this` of the constructor being walked. */
   fillsNew(receiver: Node): boolean {
     const summary = this.summary
-    return summary !== null && summary.sig.role === ROLE_CONSTRUCTOR && unwrapParens(receiver).kind === NodeKind.This
+    return (
+      summary !== null &&
+      summary.sig.role === ROLE_CONSTRUCTOR &&
+      unwrapParens(receiver).kind === NodeKind.This
+    )
   }
 
   member(node: Node): GraphRegion | null {
@@ -4069,7 +4083,7 @@ class GraphWalk {
     if (taggedMember(this.program, this.table, node) !== null || (info !== null && info.layout)) {
       return this.giveUp()
     }
-    return of === null ? this.giveUp() : of
+    return of ?? this.giveUp()
   }
 
   element(node: Node): GraphRegion | null {
@@ -4082,7 +4096,7 @@ class GraphWalk {
     if (this.isText(receiver)) {
       return this.region(true)
     }
-    return of === null ? this.giveUp() : of
+    return of ?? this.giveUp()
   }
 
   construct(node: Node): GraphRegion | null {
@@ -4165,7 +4179,7 @@ class GraphWalk {
       return this.builtin(node)
     }
     const self: GraphRegion | null = receiver === null ? null : this.value(receiver)
-    const held = this.callArgs(callee, self, receiver === null ? node : receiver, args)
+    const held = this.callArgs(callee, self, receiver ?? node, args)
     return this.opaque ? null : this.enter(callee, held, node)
   }
 
@@ -4211,8 +4225,7 @@ class GraphWalk {
 
   /** A call the checker recorded no callee for: a builtin, or a method of a built-in type. */
   builtin(node: Node): GraphRegion | null {
-    const program = this.program
-    const table = this.table
+    const { program, table } = this
     const target = node.children[0]
     const args = node.children[1].children
     if (isResultConstructorCall(program, table, node)) {
@@ -4273,7 +4286,11 @@ class GraphWalk {
     const made = this.region(true)
     for (const arg of args) {
       const value = this.value(arg)
-      if (!this.isBare(arg) && !this.isText(arg) && !isPlainArray(this.table, this.program.nodeTypes[arg.id])) {
+      if (
+        !this.isBare(arg) &&
+        !this.isText(arg) &&
+        !isPlainArray(this.table, this.program.nodeTypes[arg.id])
+      ) {
         return this.giveUp()
       }
       this.cover(made, value, this.isText(arg))
@@ -4318,8 +4335,7 @@ class GraphWalk {
   }
 
   arrayCall(node: Node, receiver: Node, args: Node[]): GraphRegion | null {
-    const program = this.program
-    const table = this.table
+    const { program, table } = this
     const into = this.value(receiver)
     if (isPushCall(program, table, node)) {
       const array = unwrapParens(receiver)
@@ -4422,8 +4438,7 @@ class GraphWalk {
     while (moved) {
       moved = false
       for (const edge of this.edges) {
-        const from = edge.from
-        const to = edge.to
+        const { from, to } = edge
         if (edge.put && to.puts.add(from.holds, edge.text)) {
           moved = true
         }
@@ -4543,7 +4558,7 @@ class ArenaGraphs {
     const sig = summary.sig
     const body = sig.body()
     const f = this.facts.get(sig.name)
-    const unit: AnalysisUnit | null = f === null ? null : f.unit
+    const unit: AnalysisUnit | null = f?.unit ?? null
     if (summary.opaque || body === null || unit === null) {
       return false
     }
@@ -4626,7 +4641,8 @@ const judgeArenaGraph = (
     return refused
   }
   const returned = sig.returnType
-  const handsNothing = returned === T_VOID || graphs.table.passesResultByValue(returned, sig.resultAbi(graphs.table))
+  const handsNothing =
+    returned === T_VOID || graphs.table.passesResultByValue(returned, sig.resultAbi(graphs.table))
   const walk = graphs.judge(unit, sig, block, from, handsNothing)
   if (walk.opaque) {
     return refused
