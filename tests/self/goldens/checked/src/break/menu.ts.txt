@@ -2393,8 +2393,8 @@ function actOnTap(menu: BreakMenu): i32 -> @actOnTap
   calls: actOnHowTo actOnSettings actOnTitle leaveSettings levelArrowAt lineAt lineScale llvm.fabs.f64 pickTitle rowLine rowShown
   pointer menu: size=248 writesThrough=true captured=false passedTo=actOnHowTo#0 actOnTitle#0 actOnTitle#0 levelArrowAt#0 pickTitle#0 actOnTitle#0 actOnSettings#0 actOnSettings#0 actOnSettings#0 rowLine#0 rowShown#0 rowLine#0 leaveSettings#0 actOnSettings#0
   stackSites=0 stackLocals=0
-  local -17:9 x: f64 (const)
-  local -17:20 y: f64 (const)
+  local -18:9 x: f64 (const)
+  local -17:9 y: f64 (const)
   callee -15:12 actOnHowTo -> @actOnHowTo
   local -12:9 compact: boolean (const)
   callee -12:28 lineScale -> @lineScale

@@ -4564,16 +4564,16 @@ function checkSearch(ctx: CheckContext, loop: Node, test: Node, array: Local, co
   callee +0:52 branchLeaves -> @branchLeaves
   local +3:9 cond: Node (const)
   local +7:9 left: Node (const)
-  local +7:16 right: Node (const)
-  local +8:7 needle: Node | null (let)
-  local +9:7 element: Node (let)
-  callee +10:7 isElementAt -> @isElementAt
-  callee +12:14 isElementAt -> @isElementAt
-  callee +16:27 isInvariant -> @src_features_simd_hints$.isInvariant
-  local +19:9 lanes: string (const)
-  callee +19:17 searchLanes -> @searchLanes
-  local +23:7 width: string (let)
-  callee +29:3 CheckContext.performance -> @CheckContext.performance
+  local +8:9 right: Node (const)
+  local +9:7 needle: Node | null (let)
+  local +10:7 element: Node (let)
+  callee +11:7 isElementAt -> @isElementAt
+  callee +13:14 isElementAt -> @isElementAt
+  callee +17:27 isInvariant -> @src_features_simd_hints$.isInvariant
+  local +20:9 lanes: string (const)
+  callee +20:17 searchLanes -> @searchLanes
+  local +24:7 width: string (let)
+  callee +30:3 CheckContext.performance -> @CheckContext.performance
 function searchLanes(type: i32): string -> @searchLanes
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

@@ -11567,9 +11567,9 @@ function SchemaGen.annotated(this: SchemaGen, v: i32, pointer: string, key: stri
   pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.annotatedHop#0
   stackSites=0 stackLocals=0
   local +3:11 refPointer: string (const)
-  local +3:25 failure: string (const)
-  local +4:11 found: i32 (const)
-  callee +4:19 SchemaGen.annotatedHop -> @SchemaGen.annotatedHop
+  local +4:11 failure: string (const)
+  local +5:11 found: i32 (const)
+  callee +5:19 SchemaGen.annotatedHop -> @SchemaGen.annotatedHop
 function SchemaGen.annotatedHop(this: SchemaGen, at: i32, hops: i32, key: string): i32 -> @SchemaGen.annotatedHop [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

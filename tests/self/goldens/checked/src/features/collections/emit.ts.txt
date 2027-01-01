@@ -4893,12 +4893,12 @@ function multiplyAddShift(emitter: Emitter, x: string): string -> @multiplyAddSh
   local +1:9 key: string[] (const)
   callee +1:15 loadIntKey -> @loadIntKey
   local +2:9 a: string (const)
-  local +2:13 b: string (const)
-  local +3:9 h: string (const)
-  callee +3:13 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:37 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:36 IRFunction.emitValue -> @IRFunction.emitValue
+  local +3:9 b: string (const)
+  local +4:9 h: string (const)
+  callee +4:13 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:37 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:36 IRFunction.emitValue -> @IRFunction.emitValue
 function foldedMultiply(emitter: Emitter, x: string): string -> @foldedMultiply
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadIntKey
@@ -4909,25 +4909,25 @@ function foldedMultiply(emitter: Emitter, x: string): string -> @foldedMultiply
   local +1:9 key: string[] (const)
   callee +1:15 loadIntKey -> @loadIntKey
   local +2:9 a: string (const)
-  local +2:13 b: string (const)
-  local +3:9 wideX: string (const)
-  callee +3:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:42 IRFunction.emitValue -> @IRFunction.emitValue
-  local +4:9 wide: string (const)
-  callee +4:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:51 IRFunction.emitValue -> @IRFunction.emitValue
-  local +5:9 low: string (const)
-  callee +5:15 IRFunction.emitValue -> @IRFunction.emitValue
-  local +6:9 high: string (const)
-  callee +6:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:43 IRFunction.emitValue -> @IRFunction.emitValue
-  local +7:9 folded: string (const)
-  callee +7:18 IRFunction.emitValue -> @IRFunction.emitValue
-  local +8:9 top: string (const)
-  callee +8:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +8:41 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +9:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +9:34 IRFunction.emitValue -> @IRFunction.emitValue
+  local +3:9 b: string (const)
+  local +4:9 wideX: string (const)
+  callee +4:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:42 IRFunction.emitValue -> @IRFunction.emitValue
+  local +5:9 wide: string (const)
+  callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:51 IRFunction.emitValue -> @IRFunction.emitValue
+  local +6:9 low: string (const)
+  callee +6:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +7:9 high: string (const)
+  callee +7:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +7:43 IRFunction.emitValue -> @IRFunction.emitValue
+  local +8:9 folded: string (const)
+  callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
+  local +9:9 top: string (const)
+  callee +9:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:41 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +10:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +10:34 IRFunction.emitValue -> @IRFunction.emitValue
 function fmix64(emitter: Emitter, x: string): string -> @fmix64
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

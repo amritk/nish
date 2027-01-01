@@ -4949,8 +4949,8 @@ function emitAsyncCall(emitter: Emitter, expr: Node, sig: FunctionSig, operandTy
   pointer operandTypes: size=0 writesThrough=false captured=false passedTo=frameHead#0 storeHead#3 emitSpawnedFrame#4 storeHead#3
   pointer operandValues: size=0 writesThrough=false captured=false passedTo=storeHead#4 emitSpawnedFrame#5 storeHead#4
   stackSites=1 stackLocals=1
-  local -35:9 registry: AsyncRegistry (const)
-  local -35:36 fn: IRFunction (const)
+  local -36:9 registry: AsyncRegistry (const)
+  local -35:9 fn: IRFunction (const)
   local -34:9 id: i32 (const)
   callee -34:14 AsyncRegistry.idOf -> @AsyncRegistry.idOf
   local -33:9 head: string (const)
@@ -5012,8 +5012,8 @@ function emitSpawnedFrame(emitter: Emitter, sig: FunctionSig, id: i32, head: str
   pointer operandTypes: size=0 writesThrough=false captured=false passedTo=storeHead#3
   pointer operandValues: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
-  local -2:9 registry: AsyncRegistry (const)
-  local -2:36 fn: IRFunction (const)
+  local -3:9 registry: AsyncRegistry (const)
+  local -2:9 fn: IRFunction (const)
   local -1:9 kind: i32 (const)
   callee -1:16 AsyncRegistry.spawnKindOf -> @AsyncRegistry.spawnKindOf
   local +4:9 attrs: string (const)
@@ -5048,8 +5048,8 @@ function emitKernelWait(emitter: Emitter, expr: Node, builtin: string): string -
   pointer emitter: size=488 writesThrough=true captured=true passedTo=asyncFail#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -35:9 fn: IRFunction (const)
-  local -35:15 owner: FunctionSig | null (const)
+  local -36:9 fn: IRFunction (const)
+  local -35:9 owner: FunctionSig | null (const)
   callee -34:8 suspends -> @suspends
   callee -33:5 asyncFail -> @asyncFail
   local -30:9 bounded: boolean (const)
@@ -5189,8 +5189,8 @@ function emitAwaitAll(emitter: Emitter, decl: Node): void -> @emitAwaitAll [expo
   pointer emitter: size=488 writesThrough=true captured=true passedTo=asyncFail#0 emitLaneRecords#0 castRecord#0 Emitter.emitExpression#0 enterPlainCall#0 emitRaceEnd#0 emitLaneEnd#0 emitObjectOk#0 emitLanePoll#0 asyncFail#0 bindAwaitAllName#0 kidBase#0 loadAnswer#0 asyncFail#0 bindAwaitAllName#0
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=3 stackLocals=3
-  local -22:9 registry: AsyncRegistry (const)
-  local -22:36 owner: FunctionSig | null (const)
+  local -23:9 registry: AsyncRegistry (const)
+  local -22:9 owner: FunctionSig | null (const)
   callee -21:8 suspends -> @suspends
   callee -20:5 asyncFail -> @asyncFail
   local -17:9 init: Node (const)
@@ -5819,8 +5819,8 @@ function transformAsync(emitter: Emitter, sig: FunctionSig): void -> @transformA
   pointer emitter: size=488 writesThrough=true captured=true passedTo=asyncFail#0 asyncFail#0 Demoter.constructor#1 resumeGroup#0
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=6 stackLocals=6
-  local -2:9 fn: IRFunction (const)
-  local -2:15 registry: AsyncRegistry (const)
+  local -3:9 fn: IRFunction (const)
+  local -2:9 registry: AsyncRegistry (const)
   local -1:9 id: i32 (const)
   callee -1:14 AsyncRegistry.idOf -> @AsyncRegistry.idOf
   local +1:9 frame: string (const)

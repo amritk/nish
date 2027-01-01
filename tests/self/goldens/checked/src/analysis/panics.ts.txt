@@ -4757,7 +4757,7 @@ function forwardHolder(holders: FunctionSig[], node: Node, callee: string): Func
   stackSites=0 stackLocals=0
   local +0:14 sig: FunctionSig (const)
   local +1:11 forward: Node | null (const)
-  local +1:43 target: FunctionSig | null (const)
+  local +2:11 target: FunctionSig | null (const)
 function heldAt(held: FunctionSig[], alive: boolean[], sig: FunctionSig): i32 -> @heldAt
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer held: size=0 writesThrough=false captured=false
@@ -5191,21 +5191,21 @@ function refuseSite(program: CheckedProgram, listed: boolean, facts: FactsTable,
   stackSites=0 stackLocals=0
   callee +0:22 isAllowed -> @isAllowed
   local +3:9 node: Node (const)
-  local +3:17 reaches: PanicSite | null (const)
-  callee +7:29 StringSet.has -> @StringSet.has
-  callee +7:56 StringSet.has -> @StringSet.has
-  local +10:11 callee: FunctionFacts | null (const)
-  callee +10:20 FactsTable.get -> @FactsTable.get
-  local +11:11 name: string (const)
-  local +12:11 at: string (const)
-  callee +12:42 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +12:87 SourceFile.columnOf -> @SourceFile.columnOf
-  callee +13:5 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +17:63 panicKindName -> @panicKindName
-  callee +27:3 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +31:10 panicKindName -> @panicKindName
-  callee +31:60 scopeReason -> @scopeReason
-  callee +32:25 siteAdvice -> @siteAdvice
+  local +4:9 reaches: PanicSite | null (const)
+  callee +8:29 StringSet.has -> @StringSet.has
+  callee +8:56 StringSet.has -> @StringSet.has
+  local +11:11 callee: FunctionFacts | null (const)
+  callee +11:20 FactsTable.get -> @FactsTable.get
+  local +12:11 name: string (const)
+  local +13:11 at: string (const)
+  callee +13:42 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +13:87 SourceFile.columnOf -> @SourceFile.columnOf
+  callee +14:5 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +18:63 panicKindName -> @panicKindName
+  callee +28:3 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +32:10 panicKindName -> @panicKindName
+  callee +32:60 scopeReason -> @scopeReason
+  callee +33:25 siteAdvice -> @siteAdvice
 function scopeReason(listed: boolean): string -> @scopeReason
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat

@@ -2549,9 +2549,9 @@ function Parser.parseFunctionBlock(this: Parser): Node -> @Parser.parseFunctionB
   calls: Parser.parseBlock nish_array_grow
   pointer this: size=112 writesThrough=true captured=false passedTo=Parser.parseBlock#0
   stackSites=0 stackLocals=0
-  local -11:11 labels: string[] (const)
-  local -11:21 labelLoops: boolean[] (const)
-  local -11:33 outerLabels: string[] (const)
+  local -13:11 labels: string[] (const)
+  local -12:11 labelLoops: boolean[] (const)
+  local -11:11 outerLabels: string[] (const)
   local -7:13 hidden: string[] (const)
   local -6:18 name: string (const)
   local -3:18 name: string (const)

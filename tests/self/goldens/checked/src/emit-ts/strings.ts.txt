@@ -4567,22 +4567,22 @@ function stringCallRewrite(walk: Walk, node: Node, operands: Operands): string |
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
-  local +0:18 args: Node (const)
-  callee +9:8 typedString -> @typedString
-  callee +13:12 stringHelperCall -> @stringHelperCall
-  callee +13:45 Operands.at -> @Operands.at
-  local +18:9 receiver: Node (const)
-  local +20:11 helper: string (const)
-  callee +20:20 stringStaticHelper -> @stringStaticHelper
-  callee +21:41 stringHelperCall -> @stringHelperCall
-  callee +21:72 Operands.at -> @Operands.at
-  callee +25:7 isOptionalChain -> @isOptionalChain
-  callee +28:58 typedString -> @typedString
-  local +31:9 target: string | null (const)
-  callee +31:18 methodReceiverText -> @methodReceiverText
-  callee +31:51 Operands.at -> @Operands.at
-  callee +35:10 stringHelperCall -> @stringHelperCall
-  callee +35:60 Operands.at -> @Operands.at
+  local +1:9 args: Node (const)
+  callee +10:8 typedString -> @typedString
+  callee +14:12 stringHelperCall -> @stringHelperCall
+  callee +14:45 Operands.at -> @Operands.at
+  local +19:9 receiver: Node (const)
+  local +21:11 helper: string (const)
+  callee +21:20 stringStaticHelper -> @stringStaticHelper
+  callee +22:41 stringHelperCall -> @stringHelperCall
+  callee +22:72 Operands.at -> @Operands.at
+  callee +26:7 isOptionalChain -> @isOptionalChain
+  callee +29:58 typedString -> @typedString
+  local +32:9 target: string | null (const)
+  callee +32:18 methodReceiverText -> @methodReceiverText
+  callee +32:51 Operands.at -> @Operands.at
+  callee +36:10 stringHelperCall -> @stringHelperCall
+  callee +36:60 Operands.at -> @Operands.at
 function addUnitEscape(out: StringBuilder, unit: i64): void -> @addUnitEscape
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.addChar
@@ -4635,10 +4635,10 @@ function literalComparison(walk: Walk, node: Node, operands: Operands): string |
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0
   stackSites=0 stackLocals=0
   local +0:9 left: Node (const)
-  local +0:16 right: Node (const)
-  local +4:9 text: string (const)
-  callee +5:14 Operands.at -> @Operands.at
-  callee +5:82 Operands.at -> @Operands.at
+  local +1:9 right: Node (const)
+  local +5:9 text: string (const)
+  callee +6:14 Operands.at -> @Operands.at
+  callee +6:82 Operands.at -> @Operands.at
 function stringsRow(walk: Walk, node: Node, operands: Operands): string | null -> @stringsRow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via stringLengthRewrite

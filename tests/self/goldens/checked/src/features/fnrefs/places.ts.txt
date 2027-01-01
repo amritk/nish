@@ -4867,8 +4867,8 @@ function RefPass.scanCall(this: RefPass, call: Node): boolean -> @RefPass.scanCa
   pointer this: size=240 writesThrough=true captured=false passedTo=RefPass.newPlace#0 RefPass.flow#0 RefPass.scanRefArgs#0 RefPass.calleeLocal#0 RefPass.scan#0 RefPass.arrayMethod#0 RefPass.newPlace#0 RefPass.elementPlace#0 RefPass.isRef#0 RefPass.flow#0 RefPass.storeFrom#0 RefPass.scan#0 RefPass.compare#0 RefPass.scanArgs#0
   pointer call: size=40 writesThrough=true captured=true passedTo=RefPass.arrayMethod#1 RefPass.compare#3
   stackSites=0 stackLocals=0
-  local -8:11 callee: Node (const)
-  local -8:20 args: Node (const)
+  local -9:11 callee: Node (const)
+  local -8:11 args: Node (const)
   local -7:9 k: i32 (let)
   local -4:15 type: i32 (const)
   local -3:15 place: i32 (const)
@@ -5290,21 +5290,21 @@ function checkSyntheticBody(module: RefModule, fn: FunctionSig, members: Functio
   pointer members: size=0 writesThrough=true captured=false
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSignatureBody#2
   stackSites=0 stackLocals=0
-  local -19:9 ctx: CheckContext (const)
-  local -18:9 bindings: FunctionBindings (const)
-  callee -18:20 new FunctionBindings -> @FunctionBindings.constructor
-  local -17:7 k: i32 (let)
-  callee -15:5 FunctionBindings.add -> @FunctionBindings.add
-  local -12:9 savedCurrent: FunctionSig | null (const)
-  local -10:5 savedFunctions: FunctionBindings (const)
-  local -9:5 savedErrored: boolean (const)
-  local -8:5 savedLoopKinds: i32[] (const)
-  local -7:5 savedLoopBreaks: boolean[] (const)
-  local -6:5 savedLoopLabels: string[] (const)
-  local -5:5 savedLoopFrames: i32[] (const)
-  local -4:5 savedFlowFrames: LoopFlow[] (const)
-  local -3:5 savedStatement: Node | null (const)
-  local -2:5 savedAwaitStatement: Node | null (const)
+  local -17:9 ctx: CheckContext (const)
+  local -16:9 bindings: FunctionBindings (const)
+  callee -16:20 new FunctionBindings -> @FunctionBindings.constructor
+  local -15:7 k: i32 (let)
+  callee -13:5 FunctionBindings.add -> @FunctionBindings.add
+  local -10:9 savedCurrent: FunctionSig | null (const)
+  local -9:9 savedFunctions: FunctionBindings (const)
+  local -8:9 savedErrored: boolean (const)
+  local -7:9 savedLoopKinds: i32[] (const)
+  local -6:9 savedLoopBreaks: boolean[] (const)
+  local -5:9 savedLoopLabels: string[] (const)
+  local -4:9 savedLoopFrames: i32[] (const)
+  local -3:9 savedFlowFrames: LoopFlow[] (const)
+  local -2:9 savedStatement: Node | null (const)
+  local -1:9 savedAwaitStatement: Node | null (const)
   callee +10:3 checkSignatureBody -> @checkSignatureBody
 function dispatcherFor(table: TypeTable, module: RefModule, dispatchers: StringMap, made: FunctionSig[], key: string, name: string, type: i32, members: FunctionSig[]): FunctionSig -> @dispatcherFor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=360
@@ -5355,8 +5355,8 @@ function shareSetInstances(sets: RefSets): FunctionSig[] -> @shareSetInstances
   calls: CheckedProgram.refileInstantiations FunctionSig.constructor RefPass.paramPlace RefSets.dispatcher StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_str_from_i32 withFunctionArguments
   pointer sets: size=40 writesThrough=false captured=false passedTo=RefSets.dispatcher#0
   stackSites=5 stackLocals=5
-  local -37:9 pass: RefPass (const)
-  local -37:17 modules: RefModule[] (const)
+  local -38:9 pass: RefPass (const)
+  local -37:9 modules: RefModule[] (const)
   local -36:9 dropped: FunctionSig[] (const)
   local -35:9 droppedInto: FunctionSig[] (const)
   local -34:9 keptBy: StringMap (const)

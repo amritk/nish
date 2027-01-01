@@ -4998,19 +4998,19 @@ function dropOf(drops: CalleeDrops, sig: FunctionSig): DropOrigin | null -> @dro
   local -2:11 at: i32 (const)
   callee -2:16 StringMap.get -> @StringMap.get
   local +7:9 mine: i32 (const)
-  local +7:24 outer: i32 (const)
-  local +8:9 mark: i32 (const)
-  callee +9:3 StringMap.set -> @StringMap.set
+  local +8:9 outer: i32 (const)
+  local +9:9 mark: i32 (const)
   callee +10:3 StringMap.set -> @StringMap.set
-  local +13:9 origin: DropOrigin | null (const)
-  callee +13:18 findDrop -> @findDrop
-  local +14:9 low: i32 (const)
-  callee +18:5 StringMap.set -> @StringMap.set
-  callee +20:5 settle -> @settle
-  callee +22:5 StringMap.set -> @StringMap.set
-  callee +23:5 settle -> @settle
-  callee +25:5 StringMap.set -> @StringMap.set
+  callee +11:3 StringMap.set -> @StringMap.set
+  local +14:9 origin: DropOrigin | null (const)
+  callee +14:18 findDrop -> @findDrop
+  local +15:9 low: i32 (const)
+  callee +19:5 StringMap.set -> @StringMap.set
+  callee +21:5 settle -> @settle
+  callee +23:5 StringMap.set -> @StringMap.set
+  callee +24:5 settle -> @settle
   callee +26:5 StringMap.set -> @StringMap.set
+  callee +27:5 StringMap.set -> @StringMap.set
 function settle(drops: CalleeDrops, mark: i32, to: i32): void -> @settle
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5119,11 +5119,11 @@ function dispatches(program: CheckedProgram, params: Node | null, isIf: boolean,
   stackSites=0 stackLocals=0
   callee +0:12 isParam -> @isParam
   local +5:9 left: Node (const)
-  local +5:16 right: Node (const)
-  callee +7:6 isParam -> @isParam
-  callee +7:31 isConstant -> @isConstant
+  local +6:9 right: Node (const)
   callee +8:6 isParam -> @isParam
-  callee +8:32 isConstant -> @isConstant
+  callee +8:31 isConstant -> @isConstant
+  callee +9:6 isParam -> @isParam
+  callee +9:32 isConstant -> @isConstant
 function isParam(params: Node, node: Node): boolean -> @isParam
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
