@@ -126,6 +126,12 @@ used it has ended. Each thread keeps the memory its largest call needed for its
 tasks and uses it again for the next call. A worker gives its share back when it
 ends. A pool thread does not.
 
+On Linux with glibc, a process that loads several different addons built with
+`--threads` can run out of the space glibc sets aside for their thread-local
+state. The load then fails with `cannot allocate memory in static TLS block`.
+Raise the space with an environment variable when you start Node:
+`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=8192`.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the

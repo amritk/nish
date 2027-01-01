@@ -243,7 +243,6 @@ only.
 | ASYNC-2 | Low | `runtime/runtime-async.c` (`nish_async_done`) | A task's generation is 32 bits, so a wait that stays pending while its node is reused 2^32 - 1 times resumes the wrong task | — |
 | ASYNC-9 | Low | `runtime/runtime-async.c` (`nish_async_wait_fd`) | Two tasks that wait on one descriptor are both woken by one byte, and the second's blocking read stops the thread | — |
 | ASYNC-23 | Low | `runtime/runtime-async.c` (`nish_async_wait_fd`, `_WIN32`) | `WSAPoll` waits on sockets only, so a wait on a file, a pipe or the console answers `false` at once on Windows. Untested | — |
-| ASYNC-30 | Low | `runtime/runtime-async.c` (`nish_async_end`) | An addon that only `worker_threads` workers load is unloaded with the last of them, and each pool thread that waited on a descriptor in it leaks one poller descriptor and its tables | — |
 | COMP-20 | Low | `std/net/http-compress.ts` (`HttpCompressor`) | A `maxLength` past 2,146,664,726 bytes gives an empty output buffer, so the compressor silently declines instead of being refused | — |
 | JWT-1 | Low | `std/crypto/jwt.ts` (`jwtVerifyPublic`) | A caller that keeps its key or its verifier cannot free what a public-key verify allocates | — |
 | JWT-14 | Low | `std/crypto/jwt.ts` (`JwtKey.verifyOnce`) | An application can call `verifyOnce`, which accepts any issuer, subject and `typ` | — |
