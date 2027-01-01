@@ -5686,8 +5686,8 @@ function emitFdBuiltin(emitter: Emitter, name: string, expr: Node): string -> @e
   sharedWrite: via Emitter.typeOf
   escaping: name
   calls: Emitter.emitExpression Emitter.typeOf Emitter.useRuntime IRFunction.emitAlloca IRFunction.emitValue emitCountResult emitNetCall emitStatusResult errnoStatus fdBuiltinRuntime firstArgument nish_str_concat nish_str_eq stringArgs
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.typeOf#0 emitNetCall#0 Emitter.useRuntime#0 stringArgs#0 emitCountResult#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitNetCall#1 stringArgs#1 emitCountResult#3 stringArgs#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 emitStatusResult#4 emitStatusResult#4
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.typeOf#0 emitNetCall#0 Emitter.useRuntime#0 stringArgs#0 emitCountResult#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitNetCall#1 stringArgs#1 emitCountResult#3 stringArgs#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 emitStatusResult#4 emitStatusResult#4 emitStatusResult#4
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   callee +0:16 Emitter.typeOf -> @Emitter.typeOf
@@ -5695,7 +5695,8 @@ function emitFdBuiltin(emitter: Emitter, name: string, expr: Node): string -> @e
   local +5:11 fd: string (const)
   callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
   callee +6:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +6:59 stringArgs -> @stringArgs
+  callee +6:38 fdBuiltinRuntime -> @fdBuiltinRuntime
+  callee +6:65 stringArgs -> @stringArgs
   callee +8:12 emitCountResult -> @emitCountResult
   local +11:11 value: string (const)
   local +12:11 runtime: string (const)
@@ -5724,11 +5725,19 @@ function emitFdBuiltin(emitter: Emitter, name: string, expr: Node): string -> @e
   local +26:11 status: string (const)
   callee +26:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +27:12 emitStatusResult -> @emitStatusResult
-  local +29:9 put: string (const)
-  callee +29:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +29:48 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +30:10 emitStatusResult -> @emitStatusResult
-  callee +30:46 errnoStatus -> @errnoStatus
+  local +30:11 slot: string (const)
+  callee +30:18 IRFunction.emitAlloca -> @IRFunction.emitAlloca
+  local +31:11 status: string (const)
+  callee +31:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +32:19 Emitter.useRuntime -> @Emitter.useRuntime
+  local +34:11 read: string (const)
+  callee +34:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +35:12 emitStatusResult -> @emitStatusResult
+  local +37:9 put: string (const)
+  callee +37:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +37:48 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +38:10 emitStatusResult -> @emitStatusResult
+  callee +38:46 errnoStatus -> @errnoStatus
 function fdBuiltinRuntime(name: string): string -> @fdBuiltinRuntime
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -5822,12 +5831,12 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   local +29:11 intrinsic: string (const)
   callee +29:40 conversionIntrinsic -> @conversionIntrinsic
   callee +55:14 writeFileSyncRuntime -> @writeFileSyncRuntime
-  callee +229:5 panicTailCallees -> @panicTailCallees
-  callee +260:7 isNetExport -> @isNetExport
-  callee +261:14 netSymbol -> @netSymbol
-  callee +262:9 netRangeBuffer -> @netRangeBuffer
-  callee +269:5 panicTailCallees -> @panicTailCallees
-  callee +281:5 panicTailCallees -> @panicTailCallees
+  callee +237:5 panicTailCallees -> @panicTailCallees
+  callee +268:7 isNetExport -> @isNetExport
+  callee +269:14 netSymbol -> @netSymbol
+  callee +270:9 netRangeBuffer -> @netRangeBuffer
+  callee +277:5 panicTailCallees -> @panicTailCallees
+  callee +289:5 panicTailCallees -> @panicTailCallees
 function emitNetCall(emitter: Emitter, expr: Node, name: string): string -> @emitNetCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitIndex

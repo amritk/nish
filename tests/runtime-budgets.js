@@ -630,8 +630,15 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * (50 → 37) become calls to them that keep their answers, +94 across the four. The old
  * entries stay until a follow-up removes them; the ceiling
  * stands at 1,024, leaving 158.
+ *
+ * **1,142 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, all `.text`, 866 before,
+ * for `fileOpenNoLinks` and `fileMtime`: under `-ffunction-sections`,
+ * `nish_file_open_no_links` 187 (the empty-or-NUL path refusal, the `openat2` system call
+ * and the `fstat` regular-file test) and `nish_file_mtime` 89. They are here and not in
+ * `runtime-os.c` because they are this file's two subjects, who owns a path and when a file
+ * changed. The ceiling goes from 1,024 to 1,280, leaving 138.
  */
-const RUNTIME_HOST_TEXT_BUDGET = 1024
+const RUNTIME_HOST_TEXT_BUDGET = 1280
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-net.c`
  * -- the sockets of `nish:net` (WP34 N5): `netAddress`, `netLocalPort`, `tcpListen`,

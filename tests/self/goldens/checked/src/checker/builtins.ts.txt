@@ -5438,25 +5438,26 @@ function checkBuiltinFunctionNamed(ctx: CheckContext, call: Node, scope: Scope, 
   callee +418:12 TypeTable.resultOf -> @TypeTable.resultOf
   callee +422:7 isFdBuiltin -> @isFdBuiltin
   local +423:11 stat: boolean (const)
-  callee +425:7 checkBuiltinArity -> @checkBuiltinArity
-  callee +426:16 refuseOnWasm -> @refuseOnWasm
-  callee +426:48 refuseFileOnFreestandingWasm -> @refuseFileOnFreestandingWasm
-  local +428:13 path: boolean (const)
-  callee +429:7 checkArgumentType -> @checkArgumentType
-  callee +431:9 checkBuffer -> @checkBuffer
-  callee +432:9 checkArgumentType -> @checkArgumentType
-  callee +433:9 checkArgumentType -> @checkArgumentType
-  callee +434:9 checkArgumentType -> @checkArgumentType
-  local +437:9 ok: i32 (let)
-  callee +445:12 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +448:9 checkBuiltinArity -> @checkBuiltinArity
-  callee +448:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +449:7 checkBuffer -> @checkBuffer
-  callee +450:7 checkArgumentType -> @checkArgumentType
-  callee +451:7 checkArgumentType -> @checkArgumentType
-  callee +455:7 isNetExport -> @isNetExport
-  callee +456:12 checkNet -> @checkNet
-  callee +458:10 CheckContext.errorType -> @CheckContext.errorType
+  local +426:11 host: boolean (const)
+  callee +428:7 checkBuiltinArity -> @checkBuiltinArity
+  callee +429:16 refuseOnWasm -> @refuseOnWasm
+  callee +429:48 refuseFileOnFreestandingWasm -> @refuseFileOnFreestandingWasm
+  local +431:13 path: boolean (const)
+  callee +432:7 checkArgumentType -> @checkArgumentType
+  callee +434:9 checkBuffer -> @checkBuffer
+  callee +435:9 checkArgumentType -> @checkArgumentType
+  callee +436:9 checkArgumentType -> @checkArgumentType
+  callee +437:9 checkArgumentType -> @checkArgumentType
+  local +440:9 ok: i32 (let)
+  callee +448:12 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +451:9 checkBuiltinArity -> @checkBuiltinArity
+  callee +451:57 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +452:7 checkBuffer -> @checkBuffer
+  callee +453:7 checkArgumentType -> @checkArgumentType
+  callee +454:7 checkArgumentType -> @checkArgumentType
+  callee +458:7 isNetExport -> @isNetExport
+  callee +459:12 checkNet -> @checkNet
+  callee +461:10 CheckContext.errorType -> @CheckContext.errorType
 function checkNet(ctx: CheckContext, call: Node, scope: Scope, name: string): i32 -> @checkNet
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
