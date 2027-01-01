@@ -87,7 +87,7 @@ import {
   http1Text,
 } from "nish/net/http1-codec"
 import { Http1ResponseParser, http1UpgradeRequestHead } from "nish/net/http1-client-codec"
-import { any, ge, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
+import { any, ge, loadU8x16, or, splatU8x16, store, u8x16, xor } from "nish:simd"
 
 /** The GUID RFC 6455 §1.3 appends to the client's key before hashing it. */
 export const WS_GUID: string = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -518,12 +518,24 @@ const websocketFail = (d: WsDecoder, code: i32, reason: string): i32 => {
   return WS_ERROR
 }
 
+/** `websocketUnmaskInto`'s answer when a window lies outside its array: nothing was written. */
+const WS_COPY_OUTSIDE: i32 = 0
+
+/** `websocketUnmaskInto`'s answer when it wrote bytes it does not know to be ASCII. */
+const WS_COPY_BYTES: i32 = 1
+
+/** `websocketUnmaskInto`'s answer when every byte it wrote is ASCII. */
+const WS_COPY_ASCII: i32 = 2
+
 /**
  * Copies the frame payload at `buf[from .. from + len)` into `to[at ..)`,
  * unmasking it with the key at `buf[maskAt .. maskAt + 4)` when `masked`
  * (§5.3: byte i is XORed with key byte i mod 4). `phase` is how far into the
  * payload `from` is, so a payload can be unmasked a piece at a time.
- * Answers false, writing nothing, when a window lies outside its array.
+ *
+ * Answers one of the `WS_COPY_` values: whether every byte written is ASCII,
+ * which the loop over them finds out at the cost of an OR, or
+ * `WS_COPY_OUTSIDE`, writing nothing, when a window lies outside its array.
  */
 const websocketUnmaskInto = (
   buf: u8[],
@@ -534,17 +546,17 @@ const websocketUnmaskInto = (
   phase: i32,
   to: u8[],
   at: i32
-): boolean => {
+): i32 => {
   if (!masked) {
-    return tryCopyBytes(to, at, buf, from, len)
+    return tryCopyBytes(to, at, buf, from, len) ? WS_COPY_BYTES : WS_COPY_OUTSIDE
   }
   const bufLength: i32 = toI32(buf.length)
   const toLength: i32 = toI32(to.length)
   if (len < 0 || from < 0 || at < 0 || from > bufLength - len || at > toLength - len) {
-    return false
+    return WS_COPY_OUTSIDE
   }
   if (maskAt < 0 || maskAt >= bufLength - 3) {
-    return false
+    return WS_COPY_OUTSIDE
   }
   // The four key bytes in one word, high byte first, rotated a byte left
   // after each payload byte, so its top byte is always key byte k mod 4.
@@ -558,13 +570,52 @@ const websocketUnmaskInto = (
   }
   let s: i32 = from
   let t: i32 = at
-  for (let k: i32 = 0; k < len && s >= 0 && s < bufLength && t >= 0 && t < toLength; k += 1) {
-    to[t] = buf[s] ^ toU8(key >>> 24)
+  let left: i32 = len
+  // Every byte written, ORed: its top bit is set when one of them has it.
+  let seen: i32 = 0
+  const a: u8 = toU8(key >>> 24)
+  const b: u8 = toU8(key >>> 16)
+  const c: u8 = toU8(key >>> 8)
+  const e: u8 = toU8(key)
+  if (left >= 16) {
+    // 16 is a whole number of keys, so one vector of them serves every block
+    // and `key` is still in step for the bytes after the last.
+    const keys: u8x16 = u8x16(a, b, c, e, a, b, c, e, a, b, c, e, a, b, c, e)
+    let all: u8x16 = splatU8x16(0)
+    while (left >= 16 && s >= 0 && s <= bufLength - 16 && t >= 0 && t <= toLength - 16) {
+      const plain: u8x16 = xor(loadU8x16(buf, s), keys)
+      store(plain, to, t)
+      all = or(all, plain)
+      s += 16
+      t += 16
+      left -= 16
+    }
+    seen = any(ge(all, splatU8x16(0x80))) ? 0x80 : 0
+  }
+  // Whole keys next: each byte has a key byte of its own, so nothing rotates.
+  while (left >= 4 && s >= 0 && s <= bufLength - 4 && t >= 0 && t <= toLength - 4) {
+    const w: u8 = buf[s] ^ a
+    const x: u8 = buf[s + 1] ^ b
+    const y: u8 = buf[s + 2] ^ c
+    const z: u8 = buf[s + 3] ^ e
+    to[t] = w
+    to[t + 1] = x
+    to[t + 2] = y
+    to[t + 3] = z
+    seen |= toI32(w | x | y | z)
+    s += 4
+    t += 4
+    left -= 4
+  }
+  for (let k: i32 = 0; k < left && s >= 0 && s < bufLength && t >= 0 && t < toLength; k += 1) {
+    const plain: u8 = buf[s] ^ toU8(key >>> 24)
+    to[t] = plain
+    seen |= toI32(plain)
     key = (key << 8) | (key >>> 24)
     s += 1
     t += 1
   }
-  return true
+  return seen < 0x80 ? WS_COPY_ASCII : WS_COPY_BYTES
 }
 
 /**
@@ -756,22 +807,24 @@ const websocketFrameEvent = (d: WsDecoder): i32 => {
       const fresh: i32 = websocketSub(arrived, done)
       const freshAt: i32 = websocketAdd(from, done)
       websocketMessageRoom(d, websocketAdd(from, arrived))
-      if (
-        !websocketUnmaskInto(
-          buf,
-          websocketAdd(payloadAt, done),
-          fresh,
-          masked,
-          maskAt,
-          done,
-          d.message,
-          freshAt
-        )
-      ) {
+      const copied: i32 = websocketUnmaskInto(
+        buf,
+        websocketAdd(payloadAt, done),
+        fresh,
+        masked,
+        maskAt,
+        done,
+        d.message,
+        freshAt
+      )
+      if (copied === WS_COPY_OUTSIDE) {
         return websocketFail(d, WS_CLOSE_INTERNAL_ERROR, "a frame outside the decoder's buffers")
       }
       d.frameChecked = arrived
-      if (!websocketUtf8Run(d.utf8, d.message, freshAt, fresh)) {
+      // ASCII between characters is well formed as it stands, and leaves the
+      // check where it was.
+      const plain: boolean = copied === WS_COPY_ASCII && d.utf8.need === 0
+      if (!plain && !websocketUtf8Run(d.utf8, d.message, freshAt, fresh)) {
         return websocketFail(d, WS_CLOSE_INVALID_DATA, "a text message that is not UTF-8")
       }
     }
@@ -783,7 +836,7 @@ const websocketFrameEvent = (d: WsDecoder): i32 => {
   d.start = websocketAdd(payloadAt, length)
   d.frameChecked = 0
   if (control) {
-    if (!websocketUnmaskInto(buf, payloadAt, length, masked, maskAt, 0, d.control, 0)) {
+    if (websocketUnmaskInto(buf, payloadAt, length, masked, maskAt, 0, d.control, 0) === WS_COPY_OUTSIDE) {
       return websocketFail(d, WS_CLOSE_INTERNAL_ERROR, "a frame outside the decoder's buffers")
     }
     d.opcode = opcode
@@ -802,7 +855,7 @@ const websocketFrameEvent = (d: WsDecoder): i32 => {
   if (!text) {
     // A text frame's payload is already in `message`, unmasked and checked.
     websocketMessageRoom(d, total)
-    if (!websocketUnmaskInto(buf, payloadAt, length, masked, maskAt, 0, d.message, from)) {
+    if (websocketUnmaskInto(buf, payloadAt, length, masked, maskAt, 0, d.message, from) === WS_COPY_OUTSIDE) {
       return websocketFail(d, WS_CLOSE_INTERNAL_ERROR, "a frame outside the decoder's buffers")
     }
   }
@@ -975,7 +1028,7 @@ export const websocketWriteFrame = (
     // through the decoder's own loop, reading the key just written.
     if (
       !tryCopyBytes(out, keyAt, mask, 0, 4) ||
-      !websocketUnmaskInto(out, payloadAt, len, true, keyAt, 0, out, payloadAt)
+      websocketUnmaskInto(out, payloadAt, len, true, keyAt, 0, out, payloadAt) === WS_COPY_OUTSIDE
     ) {
       return WS_NO_ROOM
     }

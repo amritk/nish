@@ -3920,6 +3920,20 @@ in is in parentheses.
   the four above spend their time on, attributed by caller and size, each
   shape alone in a loop, and the ranked list of what is left to cut (#1192).
 
+`websocket-decode/` has no README, and runs without valgrind. It times
+`WsDecoder` on one masked frame of ASCII text, accented text and binary, at six
+sizes from 7 to 16,384 bytes, against another checkout's build and a
+byte-identical copy of that build:
+
+```bash
+npm run build
+node bench/websocket-decode/run.mjs --base <nish>                    # 15 rounds
+node bench/websocket-decode/run.mjs --base <nish> --cpu x86-64-v3
+```
+
+Its figures are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#websocket-what-decoding-a-masked-frame-costs).
+
 ## Games: nish/gfx
 
 Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
