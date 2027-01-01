@@ -66,7 +66,7 @@ function writeNote(w: JsonWriter, id: i32, text: string): void -> @writeNote
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonWriter.beginObject
   escaping: id text
-  calls: nish.JsonWriter.beginObject nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string
+  calls: nish.JsonWriter.beginObject nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.string
   pointer w: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.beginObject#0 nish.JsonWriter.key#0 nish.JsonWriter.i32#0 nish.JsonWriter.key#0 nish.JsonWriter.string#0 nish.JsonWriter.endObject#0
   stackSites=0 stackLocals=0
   callee +0:3 JsonWriter.beginObject -> @nish.JsonWriter.beginObject
@@ -120,7 +120,7 @@ function App.answer(this: App, req: HttpRequest): void -> @App.answer [exported 
 function App.dispatch(this: App, req: HttpRequest): i32 -> @App.dispatch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.json
-  calls: Notes.add Notes.count Notes.find Notes.remove logRefusal nish.HttpHandler.json nish.HttpHandler.tryEmpty nish.HttpHandler.tryProblem nish.HttpHandler.tryRefuse nish.HttpHandler.trySendJson nish.HttpRequest.tryParamDecimal nish.HttpRequest.tryParamEnd nish.HttpRequest.tryParamStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.StaticFiles.tryServeHandler nish.jsonField nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_new routeFault writeNote
+  calls: Notes.add Notes.count Notes.find Notes.remove logRefusal nish.HttpHandler.json nish.HttpHandler.tryEmpty nish.HttpHandler.tryProblem nish.HttpHandler.tryRefuse nish.HttpHandler.trySendJson nish.HttpRequest.tryParamDecimal nish.HttpRequest.tryParamEnd nish.HttpRequest.tryParamStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.string nish.StaticFiles.tryServeHandler nish.jsonField nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_new routeFault writeNote
   pointer this: size=32 writesThrough=false captured=false
   pointer req: size=168 writesThrough=true captured=false passedTo=logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.trySendJson#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.trySendJson#1 nish.HttpRequest.tryParamDecimal#0 routeFault#1 logRefusal#1 nish.HttpHandler.tryProblem#1 logRefusal#1 nish.HttpHandler.tryEmpty#1 nish.HttpRequest.tryParamStart#0 routeFault#1 nish.HttpRequest.tryParamEnd#0 routeFault#1 nish.StaticFiles.tryServeHandler#2 logRefusal#1 logRefusal#1 nish.HttpHandler.tryRefuse#1 logRefusal#1 nish.HttpHandler.tryRefuse#1
   stackSites=0 stackLocals=0

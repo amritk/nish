@@ -746,7 +746,7 @@ and JSON-11 are accepted, all Low.
 | --- | --- |
 | `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `isFinite`, `unsigned`, `readNumber`, `nonFiniteAt`, `nonFiniteF64`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
 | `std/json-equal.ts` | `jsonEqual` and its pair stack (`jsonEqualPair`, `jsonEqualLeft`, `jsonEqualRight`), `jsonEqualSortedMembers` (JSON-20 and JSON-21 only) |
-| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `jsonWriterPutString`, `putPlain`, `putEscaped`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.i32`, `u32` and `i64`, with `putI32`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
+| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `writeQuotedKeySlow`, `fillQuotedKey`, `jsonWriterPutString`, `putPlain`, `putEscaped`, `longEscapes`, `longAt`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.i32`, `u32` and `i64`, with `putI32`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
 
 ### Threat model
 
@@ -937,16 +937,26 @@ after it). A window outside its array is `JSON_WRITE_BAD_WINDOW` before
 anything is written (`std/json.ts:1722`, `jsonWriterWindowOk`, which `keyBytes` (`:1330`) and `stringBytes` (`:1373`) call; "bytes: a
 negative offset" through "bytes: keyBytes refuses a negative offset").
 
-`key` and `string` test and copy a string's bytes four at a time
-(`wordEscapes`, `putPlain` and `putEscaped` in `std/json.ts`). The test may
-answer that a plain byte needs an escape, which only sends its word to the
-step that takes a byte at a time. It must never pass a quote, a backslash or a control byte,
+`key` and `string` test and copy a string's bytes eight at a time past the
+first four (`longEscapes` in `putPlain`, `std/json.ts`), and four at a time at
+its two ends and in a string that has an escape (`wordEscapes`, `putPlain` and
+`putEscaped`). Either test may answer that a plain byte needs an escape, which
+only sends the string, or its word, to the step that takes a byte at a time. It must never pass a quote, a backslash or a control byte,
 which would end the string early or make the text invalid.
 `tests/link/std_json_writer_plain` puts each of 44 byte kinds at every
-position of every length from 0 to 20 as `string` and `key`, with exact room and
+position of every length from 0 to 36 as `string` and `key`, with exact room and
 with 1 to 8 bytes too few, and compares a hash of the text with one of
 `JSON.stringify`'s. `keyQuoted`, which copies what its caller has escaped, is
-held there on plain names of those lengths only.
+held there on plain names of those lengths only. Its callers are the compiler's
+two: a class's field names in `jsonEncode`, and a `key` whose argument is a
+string literal (`quotedKeyOf`, `src/features/json/literal-key.ts`). Both escape
+with `jsonQuote` at compile time, so no run-time string reaches it unescaped: a
+key that is not a literal is scanned by `key`.
+`tests/link/json_writer_literal_keys` writes 25 keys, with quotes, backslashes,
+control bytes, a NUL, DEL, non-ASCII, U+2028, U+2029 and unpaired surrogates,
+as a literal and as a variable, in seven states of the writer, minified and
+indented, into every buffer of 0 to 80 bytes, and counts a write whose
+error, cursor or buffer differs, in the bytes past the cursor too.
 
 ### Tests
 
@@ -962,7 +972,7 @@ held there on plain names of those lengths only.
   with `--deny-panics` (JSON-18 to JSON-20).
 - `link/std_json_writer_plain: exits with 0 and stdout matches expected.out` and
   `link/std_json_writer_plain: main.ts under Node prints expected.out`, the
-  four-byte escape test; `link/std_json_writer_arena: exits with 0 and stdout
+  four-byte and eight-byte escape tests; `link/std_json_writer_arena: exits with 0 and stdout
   matches expected.out`, the HTTP Arena `/json` body in a
   buffer of every size up to one byte more than it needs. The first also pins
   the cursor a refused write leaves, for a value, a key and a quoted string.

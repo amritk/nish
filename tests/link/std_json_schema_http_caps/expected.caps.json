@@ -10156,8 +10156,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/json.ts:1295:7", "proven": true },
-                { "kind": "overflow", "at": "std/json.ts:1296:7", "proven": true }
+                { "kind": "index", "at": "std/json.ts:1297:7", "proven": true },
+                { "kind": "overflow", "at": "std/json.ts:1298:7", "proven": true }
               ]
             },
             {
@@ -10173,7 +10173,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:1485:37", "proven": true }
+                { "kind": "overflow", "at": "std/json.ts:1487:37", "proven": true }
               ]
             },
             {
@@ -10282,23 +10282,23 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json.ts:2347:31", "proven": true },
-                { "kind": "index", "at": "std/json.ts:2348:29", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:2356:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2356:18", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:18", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2360:23", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2362:28", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2363:27", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2364:7", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2364:18", "allowed": true },
-                { "kind": "overflow", "at": "std/json.ts:2366:11", "proven": true },
-                { "kind": "oom", "at": "std/json.ts:2369:12", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2372:5", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2372:16", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2374:3", "allowed": true },
-                { "kind": "oom", "at": "std/json.ts:2375:10", "allowed": true }
+                { "kind": "overflow", "at": "std/json.ts:2431:31", "proven": true },
+                { "kind": "index", "at": "std/json.ts:2432:29", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:2440:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2440:18", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2444:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2444:18", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2444:23", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2446:28", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2447:27", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2448:7", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2448:18", "allowed": true },
+                { "kind": "overflow", "at": "std/json.ts:2450:11", "proven": true },
+                { "kind": "oom", "at": "std/json.ts:2453:12", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2456:5", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2456:16", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2458:3", "allowed": true },
+                { "kind": "oom", "at": "std/json.ts:2459:10", "allowed": true }
               ]
             }
           ]
