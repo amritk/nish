@@ -4853,7 +4853,7 @@ The server's p99 for a first compressed message, and the worst case a hostile cl
 
 ## HTTP/1.1 and WebSocket server: a profile trained on part of the traffic
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. Does `--pgo-use` make a server faster, and what happens to requests the training run never made? Each of two programs was trained twice, each time on part of what it serves, and then every build was timed on all of it. Work like the training got cheaper in three of eight cases. One kind of request that was not in the training got 14.5% dearer than in a build with no profile.
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Does `--pgo-use` make a server faster, and what happens to requests the training run never made? Each of two programs was trained twice, each time on part of what it serves, and then every build was timed on all of it. Work like the training got cheaper in three of eight cases. One kind of request that was not in the training got 14.5% dearer than in a build with no profile. Training on every route removed that penalty, and so did `llvm-profdata merge --sparse`, which gives up the size saving.
 
 | | |
 | --- | --- |
@@ -4906,9 +4906,50 @@ No p50 or p99 change was clear. "POST JSON and two more" is `POST /deserializati
 
 **Size.** `.text` is 21.9% to 29.5% smaller with a profile: 745,781 bytes became 544,768 and 582,628, and 637,008 became 468,785 and 449,009.
 
-**Why the POST is slower is not proven.** In the build with no profile, two functions hold 78% of the POST's instructions. In the build trained on the GET they are spread over more than a dozen smaller functions, which looks like calls that were no longer inlined.
+**Why the POST is slower.** The training never parsed any JSON, so the profile says the parser's functions ran zero times. clang treats such a function as cold, and inlines much less into cold code. In the build with no profile, two functions hold 78% of the POST's instructions; trained on the GET, they are split into more than a dozen functions that call each other. Raising clang's inline limit for cold call sites (`-inline-cold-callsite-threshold=250`) took the POST from 412,150 instructions to 358,661, where the build with no profile needs 342,486. So that limit explains most of the instruction penalty, not all of it. These are one callgrind run each.
 
-**To see it again.** Build the first program from `main` with `--pgo-generate`, send it only `GET /user/12345678`, stop it with SIGTERM, merge, and link with `--pgo-use` ([the steps](guide/using-nish/cli.md#optimizing-a-build-with-a-profile)). Then compare `POST /deserialization` with a build that has no profile. The load client and the second program are not in the repository, so the other rows cannot be rerun from `main` as they stand.
+**With `llvm-profdata merge --sparse`.** That option leaves functions that never ran out of the profile, so clang compiles them as if there were no profile. A separate run of 20 rounds, with the server trained on `GET /user/:id` alone and the same raw profile merged both ways. Here and in the next two tables, cells are the change and the rounds lower of 20, and the first numeric column is the time for one request:
+
+| workload | no profile, µs | GET only, plain merge | GET only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 4.71 (4.46–4.95) | -4.4% (-11.4 to +1.1), 15 | -3.3% (-10.8 to -1.4), 16 | -2.8% (-5.6 to +7.4), 11 |
+| POST JSON, 2,000/s (not trained) | 35.13 (33.16–38.28) | +13.8% (+8.9 to +20.0), 2 | +0.9% (-5.2 to +5.8), 9 | +0.9% (-4.3 to +2.7), 7 |
+
+The POST's penalty is clear with the plain merge and gone with `--sparse`. The gain on the GET is close to the noise in this run, for both merges: neither is clear, where the first run's was. In the other rows of that run, the second program's GET and WebSocket messages included, `--sparse` made nothing clearly slower.
+
+**With a broad profile.** The same server trained for 15 seconds on every route it serves: `GET /`, `GET /user/:id`, `POST /user`, `GET /serialization`, `POST /deserialization` and a 4 KiB `POST /upload`. Two kinds of request were kept out of the training: a JSON body sent in chunks, and bad requests (an unknown route, a bad id, broken JSON, a bad percent-escape). 20 rounds, 64 connections, and every build gave the same replies:
+
+| workload | no profile, µs | every route, plain merge | every route, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 5.87 (4.90–6.21) | -6.7% (-15.6 to +3.9), 13 | -7.0% (-15.8 to +1.5), 14 | -2.4% (-11.8 to +4.1), 10 |
+| POST JSON, 2,000/s (trained) | 42.65 (37.17–47.59) | -9.1% (-17.0 to -1.2), 16 | -8.5% (-16.1 to -4.4), 17 | -0.4% (-8.3 to +5.9), 11 |
+| GET `/serialization`, 5,000/s (trained) | 13.97 (12.42–15.96) | -11.4% (-17.7 to -1.9), 17 | -9.3% (-16.6 to -4.3), 18 | -0.7% (-6.4 to +4.3), 12 |
+| `POST /upload` of 4 KiB, 5,000/s (trained) | 24.53 (22.95–26.13) | -2.8% (-10.2 to +2.1), 13 | -4.4% (-10.8 to +4.7), 13 | -2.3% (-8.8 to +4.2), 12 |
+| POST JSON in chunks, 2,000/s (not trained) | 43.48 (37.38–47.54) | -1.0% (-12.2 to +3.7), 11 | -8.6% (-12.3 to +0.3), 15 | -2.9% (-11.6 to +9.0), 12 |
+| bad requests, 5,000/s (not trained) | 15.04 (13.08–17.71) | -6.5% (-13.4 to +4.1), 15 | -8.4% (-13.9 to +2.2), 14 | +2.1% (-10.8 to +12.2), 9 |
+
+Neither merge was clearly slower than no profile on the requests left out. The POST and `GET /serialization` gains are clear for both merges, and nothing else is. Compared round by round, `--sparse` and the plain merge differ by less than the noise on all six rows. This run was noisier than the others, so a small penalty could hide in it. The chunked body reaches the JSON parser, which was trained; only reading the chunks was not.
+
+**SQLite did not show the penalty.** `bench/sqlite/main.ts`, trained on `lookup` alone, 20 rounds for each row:
+
+| workload | no profile, µs | `lookup` only, plain merge | `lookup` only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| SQLite `lookup` (trained) | 4.58 (4.54–4.66) | -5.5% (-7.7 to -3.6), 19 | -3.8% (-5.2 to -1.6), 18 | +0.0% (-2.4 to +1.4), 10 |
+| SQLite `feed` (not trained) | 15.04 (15.01–15.16) | -15.1% (-15.9 to -13.3), 18 | -14.3% (-14.9 to -12.7), 20 | -0.0% (-0.7 to +0.8), 10 |
+| SQLite `walk-next` (not trained) | 1.98 (1.96–2.02) | -0.7% (-2.1 to +2.0), 12 | -0.4% (-2.4 to +0.6), 14 | +0.4% (-1.1 to +1.7), 8 |
+| SQLite `insert-txn`, database in memory (not trained) | 5.22 (5.16–5.42) | -1.3% (-4.7 to -0.5), 16 | -1.6% (-4.8 to -1.2), 19 | +0.3% (-2.2 to +0.8), 7 |
+
+**What `--sparse` costs.** The size saving. `.text` in bytes:
+
+| program, trained on | no profile | plain merge | `--sparse` |
+| --- | ---: | ---: | ---: |
+| server, GET only | 745,781 | 544,768 | 771,058 |
+| server, every route | 745,781 | 600,004 | 815,757 |
+| SQLite, `lookup` only | 1,119,202 | 879,117 | 1,145,597 |
+
+The penalty was seen on one server and with LLVM 18.1.3 only. `--sparse` is the option for a profile you cannot make broad; a broad profile needs no option and keeps the size saving.
+
+**To see it again.** Build the first program from `main` with `--pgo-generate`, send it only `GET /user/12345678`, stop it with SIGTERM, merge, and link with `--pgo-use` ([the steps](guide/using-nish/cli.md#optimizing-a-build-with-a-profile)). Then compare `POST /deserialization` with a build that has no profile. Add `--sparse` to the merge for the second build. The load client and the second program are not in the repository, so the other rows cannot be rerun from `main` as they stand.
 <!-- http-pgo-narrow:end -->
 
 <!-- http-conn-soa:begin -->
