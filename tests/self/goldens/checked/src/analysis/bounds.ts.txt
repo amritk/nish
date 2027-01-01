@@ -139,6 +139,14 @@ function filter<i32, (value) => ...>(xs: readonly i32[], pred: void): i32[] -> @
   local +2:12 i: i32 (let)
   local +3:11 x: i32 (const)
   callee +4:9 (value) => ... -> @EnumInfo.distinctValues$arrow0
+function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: shadowsImport$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (stmt) => ... -> @shadowsImport$arrow0
 function some<Node, (other) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.hasNameBeside$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasNameBeside$arrow0
@@ -4486,6 +4494,7 @@ import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import cArrayField from "../codegen/util" -> function @cArrayField
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
 import isStore from "../codegen/util" -> function @isStore
+import isUncheckedAccess from "../codegen/util" -> function @isUncheckedAccess
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import DiagnosticSink from "../diagnostics/diagnostics" -> struct DiagnosticSink
 import FLAG_CONST from "../syntax/nodes" -> const FLAG_CONST
@@ -7176,14 +7185,12 @@ function judgeVectorAccess(walk: BoundsWalk, state: State, call: Node, lanes: i3
   callee +40:3 addFact -> @addFact
   callee +40:18 new Fact -> @Fact.constructor
 function isUncheckedElementCall(program: CheckedProgram, call: Node): boolean -> @isUncheckedElementCall
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq
-  pointer program: size=1176 writesThrough=false captured=false
-  pointer call: size=40 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isUncheckedAccess
+  pointer program: size=1176 writesThrough=false captured=false passedTo=isUncheckedAccess#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=isUncheckedAccess#1
   stackSites=0 stackLocals=0
-  local +0:9 callee: Node (const)
-  local +8:9 imported: string (const)
-  local +9:9 name: string (const)
+  callee +0:3 isUncheckedAccess -> @isUncheckedAccess
 function recordPassedCheck(walk: BoundsWalk, state: State, holder: Local, index: Node): void -> @recordPassedCheck
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addFact

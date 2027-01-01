@@ -42,7 +42,7 @@
 // stops at the first statement that is none of these, and everything after it
 // is the function's own, followed as any call's is.
 
-import { shadowsGuardName } from "../checker/checker"
+import { declaresName, shadowsGuardName } from "../checker/checker"
 import { StringSet } from "../support/map"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "../syntax/nodes"
 import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "../checker/program"
@@ -446,11 +446,17 @@ const atomsOf = (
   return true
 }
 
+/** Whether the module declares `name` anywhere outside its imports, which is where a local shadowing one is. */
+const shadowsImport = (program: CheckedProgram, name: string): boolean =>
+  program.file.children.some((stmt) => stmt.kind !== NodeKind.Import && declaresName(stmt, name))
+
 /**
  * Whether `callee` is the call a guard ends in: the builtin `panic`, where no
  * declaration of the module shadows it, or `misuse` imported from
  * `nish:panic` under any name. The two lower alike, so a guard holds its
- * callers to its test with either; an import cannot be shadowed.
+ * callers to its test with either. A local or a parameter can shadow an
+ * import as it can `panic`, so a module that declares the name anywhere else
+ * has no such guard (`tests/cases/contract_guard_shadowed_misuse`).
  */
 export const isGuardPanic = (program: CheckedProgram, callee: Node): boolean => {
   if (callee.kind !== NodeKind.Ident) {
@@ -458,7 +464,7 @@ export const isGuardPanic = (program: CheckedProgram, callee: Node): boolean => 
   }
   const imported = program.builtinImport(callee.text)
   if (imported !== null && imported.canonical === "misuse") {
-    return true
+    return !shadowsImport(program, callee.text)
   }
   return callee.text === "panic" && !shadowsGuardName(program, "panic")
 }
