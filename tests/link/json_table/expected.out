@@ -124,9 +124,12 @@ rest key past the key limit: -25 at 14, keyword 0
 map key repeated past the key limit: -25 at 12, keyword 0
 repeated key in a small table: -23 at 12, keyword 0
 constraint after a repeated key: -23 at 12, keyword 0
-coerce, rest key repeated at the key limit: 0, stopped 0 at 14
-coerce, repeated key in a small table: 0, stopped -23 at 12
+coerce, rest key repeated at the key limit: 0, stopped 0 at 14, keyword 0
+coerce, repeated key in a small table: 0, stopped -23 at 12, keyword 0
+coerce, constraint after a repeated key: 0, stopped -23 at 12, keyword 0
 past the limit: -28, words 0 0 0, 0 0 0
+a list past the limit: 6 of 6 limited, in time true
+a counted list past the limit: -28, failed 0
 a raw default, {}: 0 null null 4
   jsonDecode: 0 null null 4
 a raw default, {"raw":[1],"held":{"v":true,"k":2}}: 0 [1] true 2

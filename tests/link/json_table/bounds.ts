@@ -28,8 +28,9 @@ export class Keys {
 
 /** `Keys` read under `coerce`. */
 export class SoftKeys {
-  static readonly json = { coerce: true, rest: "extra" };
+  static readonly json = { coerce: true, rest: "extra", constraints: { n: { minimum: 5 } } };
   m: Map<string, i32>;
+  n: i32 = 5;
   extra: Map<string, JsonRaw>;
   constructor() {
     this.m = new Map<string, i32>();
@@ -68,6 +69,24 @@ export class Loose {
   held: Held = new Held();
 }
 
+/** A record of one large number. */
+export class Big {
+  n: i32 = 0;
+}
+
+/** A list of records, then a list of numbers the decoder reads back to compare. */
+export class Items {
+  static readonly json = { constraints: { u: { uniqueItems: true } } };
+  items: Big[] = [];
+  u: i32[] = [];
+}
+
+/** A list the decoder counts for `minItems`. */
+export class Two {
+  static readonly json = { constraints: { u: { minItems: 2 } } };
+  u: i32[] = [];
+}
+
 /** Decodes `text` both ways with room for `maxMapKeys` keys and `maxWords` words, and prints both answers. */
 const agree = (name: string, text: string, maxMapKeys: i32, maxWords: i32): void => {
   const json = bytes(text);
@@ -95,13 +114,13 @@ const agreeSoft = (name: string, text: string, maxMapKeys: i32, maxWords: i32): 
   const c = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   c.d.maxMapKeys = maxMapKeys;
   jsonDecodeCoerce(c, new SoftKeys());
-  const object = `0, stopped ${c.stopped} at ${c.errorAt}`;
+  const object = `0, stopped ${c.stopped} at ${c.errorAt}, keyword ${c.d.failedKeyword}`;
   const e = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   e.d.maxMapKeys = maxMapKeys;
   const out = new JsonTable<SoftKeys>();
   out.maxWords = maxWords;
   const answer = jsonDecodeTableCoerce(e, out);
-  const table = `${answer}, stopped ${out.words[AT_STOPPED]} at ${e.errorAt}`;
+  const table = `${answer}, stopped ${out.words[AT_STOPPED]} at ${e.errorAt}, keyword ${e.d.failedKeyword}`;
   console.log(`${name}: ${table}`);
   if (table !== object) {
     console.log(`  DIFFERS: ${object}`);
@@ -118,6 +137,25 @@ const header = (): void => {
   console.log(
     `past the limit: ${code}, words ${words[0]} ${words[1]} ${words[2]}, ${words[11]} ${words[12]} ${words[13]}`
   );
+};
+
+/** A list read back after the limit, where a record written past it would be taken for the count. */
+const overrun = (): void => {
+  const json = bytes('{"items":[{"n":1},{"n":300000000}],"u":[1,2]}');
+  const start = Date.now();
+  let limited: i32 = 0;
+  for (let words: i32 = 16; words < 28; words += 2) {
+    const out = new JsonTable<Items>();
+    out.maxWords = words;
+    if (jsonDecodeTable(new JsonDecoder(json, 0, toI32(json.length), new JsonLimits()), out) === -28) {
+      limited += 1;
+    }
+  }
+  console.log(`a list past the limit: ${limited} of 6 limited, in time ${Date.now() - start < 4000}`);
+  const d = new JsonDecoder(bytes('{"u":[1,2]}'), 0, 11, new JsonLimits());
+  const two = new JsonTable<Two>();
+  two.maxWords = 16;
+  console.log(`a counted list past the limit: ${jsonDecodeTable(d, two)}, failed ${d.failed}`);
 };
 
 /** What `text` leaves in a `Loose`, as `jsonDecode` and as `jsonDecodeTable` fill it. */
@@ -188,7 +226,9 @@ export const bounds = (): void => {
   agree("constraint after a repeated key", '{"m":{"p":1,"p":2},"n":1}', 9, 1000);
   agreeSoft("coerce, rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
   agreeSoft("coerce, repeated key in a small table", '{"m":{"p":1,"p":2}}', 9, 60);
+  agreeSoft("coerce, constraint after a repeated key", '{"m":{"p":1,"p":2},"n":1}', 9, 1000);
   header();
+  overrun();
   loose("{}");
   loose('{"raw":[1],"held":{"v":true,"k":2}}');
   repeated(30000);

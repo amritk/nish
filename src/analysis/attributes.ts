@@ -162,6 +162,7 @@ import {
   JSON_DECODE_TABLE,
   JSON_DECODE_UNION,
   JSON_NONE,
+  jsonRouteDecodes,
   MapCall,
   PAR_MAP,
   ROLE_CONSTRUCTOR,
@@ -6833,7 +6834,7 @@ const markJsonRoute = (
       receiver.passedToIndices.push(0)
     }
   }
-  if (route !== JSON_DECODE && route !== JSON_DECODE_UNION && route !== JSON_DECODE_TABLE) {
+  if (!jsonRouteDecodes(route)) {
     return new BodilessStance(statesNothing(), statesNothing(), false)
   }
   const numbers = route === JSON_DECODE && receiver !== null && decodesNumbers(program, table, sig)

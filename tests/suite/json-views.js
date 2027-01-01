@@ -128,6 +128,35 @@ export const jsonViewsSections = () => {
         : `docs/json-views.md, "Slots by kind", has no row for ${missing.join(", ")}`
     )
 
+    // --- JSON views S3: every writer method the emitter calls is a callee of the route ---
+    // The attribute pass reads the callees: one left out is a call whose writes
+    // and allocations no stance accounts for.
+    const typed = read("src/features/json/typed.ts")
+    const listed = new Set(
+      (
+        /^ {2}const calls = \[([^\]]*)\]/m.exec(
+          typed.slice(typed.indexOf("const jsonAddTableMethods"))
+        )?.[1] ?? ""
+      ).match(/\w+(?=")/g)
+    )
+    const emitted = read("src/features/json/emit.ts") + read("src/features/json/table.ts")
+    const names = [...emitted.matchAll(/jsonTableCall\(\s*emitter,\s*part,\s*([^,]+),/g)].map(
+      (call) => call[1]
+    )
+    const lists = /^const listMethod = [\s\S]*?^}/m.exec(emitted)?.[0].match(/(?<=")list\w+/g) ?? []
+    const ends = [...emitted.matchAll(/jsonCallMethod\(\s*emitter,\s*writer,\s*[^,]*\? "(\w+)" : "(\w+)"/g)]
+    const called = [
+      ...names.map((name) => name.replaceAll('"', "")),
+      ...lists,
+      ...ends.flatMap((end) => end.slice(1)),
+    ]
+    const unlisted = called.filter((name) => name !== "listMethod(f)" && !listed.has(name))
+    check(
+      "json-views: jsonAddTableMethods lists every writer method the emitter calls",
+      names.length > 20 && lists.length === 7 && ends.length === 2 && unlisted.length === 0,
+      `${names.length} calls, ${lists.length} list methods and ${ends.length} ends read; not listed: ${unlisted.join(", ")}`
+    )
+
     // --- JSON views S3: what the checks over the table decoder would miss ---
     if (!HAS_CLANG) {
       skip("skipped: json-views: no clang, so the table decoder's mutants and its keyed index were not run")

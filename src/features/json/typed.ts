@@ -513,7 +513,13 @@ const JSON_NOT_DEFAULT: string = "-"
  * type, `new Map()` of a `Map` type or `new C()` of the class `type` is, and
  * otherwise the class's reason. `path` is the classes being reset around it.
  */
-const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: string[], rawToo: boolean): string => {
+const jsonDefaultProblem = (
+  ctx: CheckContext,
+  type: i32,
+  value: Node,
+  path: string[],
+  rawToo: boolean
+): string => {
   if (value.kind === NodeKind.Array) {
     return value.children.length === 0 && ctx.table.isArray(type) && !ctx.table.isNullable(type)
       ? ""
@@ -2740,7 +2746,7 @@ export const jsonRefusal = (
       return why
     }
   }
-  if (role === JSON_DECODE_TABLE && declared !== null && (declared.jsonRaw || declared.jsonNumber)) {
+  if (role === JSON_DECODE_TABLE && jsonIsTextClass(declared)) {
     return `\`${name}\`'s table is of \`${table.typeName(type)}\`, which a JSON table has no row for: its header names the row of a class with fields, so a raw value or a number is decoded into a table as a field of one`
   }
   const decode = role !== JSON_ENCODE
@@ -3201,6 +3207,10 @@ const jsonWrappedDecoder = (program: CheckedProgram, receiver: StructInfo): Stru
   return field === null ? null : program.structByType(field.type)
 }
 
+/** Whether `cls` is read as the text it was written in: `JsonRaw` or `JsonNumber`. */
+export const jsonIsTextClass = (cls: StructInfo | null): boolean =>
+  cls !== null && (cls.jsonRaw || cls.jsonNumber)
+
 /**
  * Whether a table has words for a field of `kind`. A kind it does not name is
  * refused, so one added to typed JSON later is an error here until
@@ -3263,6 +3273,7 @@ const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionS
     "closeMap",
     "text",
     "numberAt",
+    "count",
     "listI32",
     "listU32",
     "listI64",

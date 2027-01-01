@@ -503,6 +503,7 @@
  * code is an `i32`, so the module is the same under `--number-mode f64`.
  */
 import { hexCodeValue } from "nish/atoms/hex"
+import { equalBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
 import {
   JSON_DEFAULT_MAX_NUMBER_BYTES,
@@ -4018,25 +4019,13 @@ export class JsonTableWriter {
   /**
    * Where the stack is now: the start of the list or map that opens here.
    *
-   * @returns The place, for `closeList`, `closeMap` or `drop`.
+   * @returns The place, for `closeList` or `closeMap`.
    *
    * @internal Called by name by the decoder the compiler writes for
    *   `jsonDecodeTable`, src/features/json/table.ts.
    */
   mark(): i32 {
     return this.top
-  }
-
-  /**
-   * Forgets what was pushed since `base`: a list or map that failed.
-   *
-   * @param base What `mark` answered.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeTable`, src/features/json/table.ts.
-   */
-  drop(base: i32): void {
-    this.top = base
   }
 
   /**
@@ -4400,10 +4389,7 @@ export class JsonTableWriter {
    */
   private widen(places: i64): void {
     const next: i64 = places < toI64(64) ? toI64(64) : places << toI64(1)
-    if (
-      next > toI64(JSON_TABLE_MAX_KEYS) ||
-      toI64(this.seenCount) * toI64(3) > toI64(this.maxWords)
-    ) {
+    if (next > toI64(JSON_TABLE_MAX_KEYS) || toI64(this.seenCount) * toI64(3) > toI64(this.maxWords)) {
       this.full = true
       return
     }
@@ -4438,6 +4424,28 @@ export class JsonTableWriter {
   // Keys: their bytes, whether two are one key, and their hash.
 
   /**
+   * The tokenizer that unescapes, over one string of the source.
+   *
+   * @param at Where its opening quote is.
+   * @param n How many bytes it is, with its quotes.
+   * @returns The one tokenizer, set to read there.
+   */
+  private tokenizerAt(at: i32, n: i32): JsonTokenizer {
+    const held: JsonTokenizer | null = this.unescaper
+    if (held !== null) {
+      held.reset(this.source, at, n)
+      return held
+    }
+    // The first run read the string under the caller's own limits.
+    const limits: JsonLimits = new JsonLimits()
+    limits.maxStringBytes = 2147483647
+    limits.maxTotalBytes = 2147483647
+    const made: JsonTokenizer = new JsonTokenizer(this.source, at, n, limits)
+    this.unescaper = made
+    return made
+  }
+
+  /**
    * Writes the unescaped bytes of a string slot that holds an escape to `out`.
    *
    * @param out The buffer, grown when it is short.
@@ -4453,19 +4461,7 @@ export class JsonTableWriter {
     if (at < 1) {
       return 0
     }
-    const made: JsonTokenizer | null = this.unescaper
-    if (made !== null) {
-      made.reset(this.source, at - 1, n + 2)
-      made.next()
-      const again: i32 = made.stringInto(out, 0)
-      return again < 0 ? 0 : again
-    }
-    // The first run read the string under the caller's own limits.
-    const limits: JsonLimits = new JsonLimits()
-    limits.maxStringBytes = 2147483647
-    limits.maxTotalBytes = 2147483647
-    const tok: JsonTokenizer = new JsonTokenizer(this.source, at - 1, n + 2, limits)
-    this.unescaper = tok
+    const tok: JsonTokenizer = this.tokenizerAt(at - 1, n + 2)
     tok.next()
     const wrote: i32 = tok.stringInto(out, 0)
     return wrote < 0 ? 0 : wrote
@@ -4484,7 +4480,7 @@ export class JsonTableWriter {
     let n: i32 = aWord & JSON_TABLE_LENGTH
     let m: i32 = bWord & JSON_TABLE_LENGTH
     if (((aWord | bWord) & JSON_TABLE_ESCAPED) === 0) {
-      return n === m && sameBytes(this.source, a, this.source, b, n)
+      return n === m && equalBytes(this.source, a, this.source, b, n)
     }
     let x: u8[] = this.source
     let y: u8[] = this.source
@@ -4500,7 +4496,7 @@ export class JsonTableWriter {
       y = this.keyB
       j = 0
     }
-    return n === m && sameBytes(x, i, y, j, n)
+    return n === m && equalBytes(x, i, y, j, n)
   }
 
   /**
@@ -4641,7 +4637,8 @@ export class JsonTableWriter {
    */
   listI32(row: i32): i32[] {
     const xs: i32[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       xs.push(this.at(toI64(row) + toI64(1) + toI64(i)))
     }
     return xs
@@ -4658,7 +4655,8 @@ export class JsonTableWriter {
    */
   listU32(row: i32): u32[] {
     const xs: u32[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       xs.push(toU32(this.at(toI64(row) + toI64(1) + toI64(i))))
     }
     return xs
@@ -4675,7 +4673,8 @@ export class JsonTableWriter {
    */
   listBoolean(row: i32): boolean[] {
     const xs: boolean[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       xs.push(this.at(toI64(row) + toI64(1) + toI64(i)) !== 0)
     }
     return xs
@@ -4704,7 +4703,8 @@ export class JsonTableWriter {
    */
   listI64(row: i32): i64[] {
     const xs: i64[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       xs.push(toI64(this.pair(row, i)))
     }
     return xs
@@ -4721,7 +4721,8 @@ export class JsonTableWriter {
    */
   listU64(row: i32): u64[] {
     const xs: u64[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       xs.push(this.pair(row, i))
     }
     return xs
@@ -4738,7 +4739,8 @@ export class JsonTableWriter {
    */
   listString(row: i32): string[] {
     const xs: string[] = []
-    for (let i: i32 = 0; i < this.get(row); i += 1) {
+    const n: i32 = this.count(row)
+    for (let i: i32 = 0; i < n; i += 1) {
       const p: i64 = toI64(row) + toI64(2) + toI64(i) * toI64(2)
       xs.push(this.text(this.at(p), this.at(p + toI64(1))))
     }
@@ -4857,6 +4859,8 @@ export class JsonTableWriter {
     if (!this.twice()) {
       return false
     }
+    // What the run now thrown away refused.
+    c.d.failedKeyword = 0
     c.reset(this.source, this.from, this.size())
     c.coerceBegin()
     return true
@@ -4957,29 +4961,6 @@ export class JsonTableWriter {
  * @returns The word.
  */
 const lowWord = (v: u64): i32 => toI32(toU32((v << toU64(32)) >> toU64(32)))
-
-/**
- * Whether two windows of `n` bytes are the same.
- *
- * @param x The first array.
- * @param from Where its window starts.
- * @param y The second array.
- * @param start Where its window starts.
- * @param n How many bytes.
- * @returns Whether every byte is the same; `false` for a window past its array.
- */
-const sameBytes = (x: u8[], from: i32, y: u8[], start: i32, n: i32): boolean => {
-  let i: i32 = from
-  let j: i32 = start
-  for (let k: i32 = 0; k < n; k += 1) {
-    if (i < 0 || i >= toI32(x.length) || j < 0 || j >= toI32(y.length) || x[i] !== y[j]) {
-      return false
-    }
-    i += 1
-    j += 1
-  }
-  return true
-}
 
 /**
  * SipHash-1-3 of `bytes[from, from + n)` under the key `key0`, `key1`, with

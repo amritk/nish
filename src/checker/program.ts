@@ -603,6 +603,10 @@ export const JSON_DECODE_UNION: i32 = 3
  */
 export const JSON_DECODE_TABLE: i32 = 4
 
+/** Whether `route` is a call that reads JSON through a decoder. */
+export const jsonRouteDecodes = (route: i32): boolean =>
+  route === JSON_DECODE || route === JSON_DECODE_UNION || route === JSON_DECODE_TABLE
+
 // WP32 S5: what a call is to a fused lookup (docs/wp32-map.md §9.1). The
 // checker decides (`src/features/collections/fusion.ts`), and the attribute pass and the emitter
 // read (`fusedCalleesOf` and `emitFusedCall` in `src/features/collections/emit.ts`).

@@ -62,6 +62,7 @@ import {
   JsonUnknown,
   JsonField,
   jsonFieldOf,
+  jsonIsTextClass,
   jsonOnWire,
   jsonScalarMethod,
   jsonTableWriter,
@@ -78,8 +79,6 @@ import {
 export class JsonTableRoot {
   info: StructInfo
   writer: StructInfo
-  /** The layout hash the header carries. */
-  hash: u32 = 0
   /** The fields whose default is a text that is not in the JSON; a field's place here is its number. */
   texts: FieldInfo[] = []
 
@@ -157,10 +156,7 @@ class JsonTableHash {
 // ---- The layout ---------------------------------------------------------------------------
 
 /** Whether `f` is a class read as the text it was written in: `JsonRaw` or `JsonNumber`. */
-const isTextClass = (f: JsonField): boolean => {
-  const cls = f.cls
-  return cls !== null && (cls.jsonRaw || cls.jsonNumber)
-}
+const isTextClass = (f: JsonField): boolean => jsonIsTextClass(f.cls)
 
 const isBit = (f: JsonField): boolean => f.kind === JSON_FIELD_SCALAR && f.scalar === T_BOOL
 
@@ -431,6 +427,16 @@ const tableRow = (emitter: Emitter, part: JsonPart, name: string, extra: string)
   return emitter.fn.emitValue(`call i32 @${name}(${jsonObjectType(part.receiver)} %r, ${writer} %w${extra})`)
 }
 
+/** The row of the function of `kind` that `tableRequest` asks for. */
+const rowOf = (
+  emitter: Emitter,
+  part: JsonPart,
+  kind: i32,
+  info: StructInfo | null,
+  value: JsonField | null,
+  subject: string
+): string => tableRow(emitter, part, tableRequest(emitter, part, kind, info, value, subject, ""), "")
+
 const listSubject = (emitter: Emitter, f: JsonField): string => {
   let subject = ""
   if (f.kind === JSON_FIELD_ARRAY) {
@@ -530,18 +536,6 @@ const pushWords = (emitter: Emitter, part: JsonPart, w: JsonWords): void => {
 
 // ---- Reading one value --------------------------------------------------------------------
 
-/** The first member with the value `v`, which is the index a reader of two equal members sees. */
-const memberIndex = (values: i32[], v: i32): i32 => {
-  let i = 0
-  for (const held of values) {
-    if (held === v) {
-      return i
-    }
-    i = i + 1
-  }
-  return 0
-}
-
 /** The index of the member a numeric enum's `read` is the value of. */
 const emitMemberIndex = (emitter: Emitter, f: JsonField, read: string): string => {
   const fn = emitter.fn
@@ -565,7 +559,7 @@ const emitMemberIndex = (emitter: Emitter, f: JsonField, read: string): string =
   const incoming: string[] = []
   i = 0
   for (const v of values) {
-    if (memberIndex(values, v) === i) {
+    if (values.indexOf(v) === i) {
       const block = fn.newBlock("json.nth")
       blocks.push(block)
       cases.push(`i32 ${v}, label %${block.label}`)
@@ -615,24 +609,20 @@ const tablePresent = (emitter: Emitter, part: JsonPart, f: JsonField): JsonWords
       if (isTextClass(f)) {
         return spanWords(emitter, part, cls.jsonRaw ? "rawSpan" : "numberSpan")
       }
-      const name = tableRequest(emitter, part, PART_TABLE, cls, null, cls.symbol, "")
-      return new JsonWords(tableRow(emitter, part, name, ""), "", "")
+      return new JsonWords(rowOf(emitter, part, PART_TABLE, cls, null, cls.symbol), "", "")
     }
     case JSON_FIELD_ARRAY:
     case JSON_FIELD_CLASS_ARRAY:
     case JSON_FIELD_ENUM_ARRAY:
     case JSON_FIELD_UNION_ARRAY: {
-      const name = tableRequest(emitter, part, PART_TABLE_LIST, null, f, listSubject(emitter, f), "")
-      return new JsonWords(tableRow(emitter, part, name, ""), "", "")
+      return new JsonWords(rowOf(emitter, part, PART_TABLE_LIST, null, f, listSubject(emitter, f)), "", "")
     }
     case JSON_FIELD_MAP: {
       const map = jsonValueMap(emitter, f)
-      const name = tableRequest(emitter, part, PART_TABLE_MAP, map, f, map.symbol, "")
-      return new JsonWords(tableRow(emitter, part, name, ""), "", "")
+      return new JsonWords(rowOf(emitter, part, PART_TABLE_MAP, map, f, map.symbol), "", "")
     }
     case JSON_FIELD_UNION: {
-      const name = tableRequest(emitter, part, PART_TABLE_UNION, null, f, jsonUnionSubject(f), "")
-      return new JsonWords(tableRow(emitter, part, name, ""), "", "")
+      return new JsonWords(rowOf(emitter, part, PART_TABLE_UNION, null, f, jsonUnionSubject(f)), "", "")
     }
     default:
       jsonFail(emitter, "a field of a kind a JSON table has no row for")
@@ -740,7 +730,11 @@ const tableField = (emitter: Emitter, part: JsonPart, owner: StructInfo, f: Json
   const w = tableValue(emitter, part, owner, f, true)
   const checks = fn.newBlock("json.check")
   const done = fn.newBlock("json.checked")
-  jsonBranch(emitter, jsonDecoderOk(emitter, part), checks.label, done.label)
+  const fits = fn.newBlock("json.fits")
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), fits.label, done.label)
+  fn.placeBlock(fits)
+  // Past its limit the table's rows are not the input's: a list there has no count to check.
+  jsonBranch(emitter, writerField(emitter, part, "full"), done.label, checks.label)
   fn.placeBlock(checks)
   if (f.nullable) {
     const present = fn.newBlock("json.present")
@@ -768,7 +762,7 @@ const literalWords = (emitter: Emitter, part: JsonPart, f: JsonField, field: Fie
     if (members === null || members.isString) {
       return new JsonWords(`${field.initializerValue}`, "", "")
     }
-    return new JsonWords(`${memberIndex(members.memberValues, field.initializerValue)}`, "", "")
+    return new JsonWords(`${members.memberValues.indexOf(field.initializerValue)}`, "", "")
   }
   if (f.kind === JSON_FIELD_SCALAR && f.scalar === T_STRING) {
     return jsonTableText(f) === null
@@ -819,16 +813,14 @@ const tableDefault = (
       return new JsonWords(`${textNumber(emitter, part, field)}`, "-1", "")
     }
     const cls = jsonValueClass(emitter, f)
-    const name = tableRequest(emitter, part, PART_TABLE_NEW, cls, null, cls.symbol, "")
-    return new JsonWords(tableRow(emitter, part, name, ""), "", "")
+    return new JsonWords(rowOf(emitter, part, PART_TABLE_NEW, cls, null, cls.symbol), "", "")
   }
   if (f.kind === JSON_FIELD_UNION) {
     const made = field.initNew
     let index = 0
     for (const variant of f.variants) {
       if (made !== null && variant === made) {
-        const name = tableRequest(emitter, part, PART_TABLE_NEW, variant, null, variant.symbol, "")
-        const record = tableRow(emitter, part, name, "")
+        const record = rowOf(emitter, part, PART_TABLE_NEW, variant, null, variant.symbol)
         return new JsonWords(unionRow(emitter, part, index, record), "", "")
       }
       index = index + 1
@@ -1216,12 +1208,7 @@ const emitTableUnionBody = (emitter: Emitter, part: JsonPart): void => {
     fn.placeBlock(block)
     let record = ""
     if (unwrapped) {
-      record = tableRow(
-        emitter,
-        part,
-        tableRequest(emitter, part, PART_TABLE, info, null, info.symbol, ""),
-        ""
-      )
+      record = rowOf(emitter, part, PART_TABLE, info, null, info.symbol)
     } else {
       const first = decoderCall(emitter, part, "enterUnion", [`i32 ${start}`])
       const subject = `${info.symbol}.${tagName}`
@@ -1291,7 +1278,6 @@ export const emitTableRoute = (
   const root = new JsonTableRoot(info, writer)
   const h = new JsonTableHash()
   hashClass(emitter, root, h, [], info)
-  root.hash = h.state
   from.table = root
 
   if (info.jsonCoerce) {
@@ -1329,7 +1315,7 @@ export const emitTableRoute = (
   fn.placeBlock(sealed)
   const code = jsonCallMethod(emitter, writer, info.jsonCoerce ? "sealCoerce" : "seal", w, [
     reader,
-    `i32 ${toI32(root.hash)}`,
+    `i32 ${toI32(h.state)}`,
     `i32 ${row}`,
   ])
   jsonCallMethod(emitter, table, "take", out, [])
