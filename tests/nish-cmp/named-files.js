@@ -41,11 +41,9 @@ const passedOfItsOwn = (text) => {
  * A module's text with every hidden function offered to a host again, as the
  * release wrote it. `alreadyHidden` names the functions the release hid and
  * spelled apart too: nothing in the text tells those from the ones that moved.
+ * A `--no-sidecars` module has no `; nish.exports` line, and moves the same way.
  */
 const asOffered = (alreadyHidden) => (text) => {
-  if (!text.includes("; nish.exports")) {
-    return text
-  }
   const before = new Set(alreadyHidden(text))
   for (const match of text.matchAll(/^define internal [^@\n]*@([\w.$]+)\$\(/gm)) {
     before.add(match[1])
@@ -362,6 +360,14 @@ const listedButNotLoaded = [
 `),
 ]
 
+/** Both compilers refuse these for a sidecar, so only a `--no-sidecars` run compares them. */
+const uiTrees = words(`
+  bind_dirty bind_refs bind_scopes bind_setters bind_styles input_controls layout_absolute layout_align
+  layout_aspect layout_baseline layout_box layout_chrome layout_content layout_dirty layout_flex
+  layout_gap layout_justify layout_lines layout_margin layout_measure layout_mixed layout_sizes
+  scenario_hud scenario_input scenario_list scenario_theme tokens_swap
+`).map((name) => `tests/cases/ui_${name}/main`)
+
 const unlisted = "The exports of a file the build does not name are left out."
 const byValue = "An unnamed file's function gives its `Result` by value, not packed the way C reads it."
 const released =
@@ -431,4 +437,5 @@ export const declared = [
     ["exit"],
     unspelled
   ),
+  ...rows([...uiTrees, ...links("named_files_header named_files_napi")], ["exit"], unspelled),
 ]
