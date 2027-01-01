@@ -14,9 +14,10 @@ import {
   Timbre,
 } from "nish/sound/instruments"
 import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { apart, heard, pinned } from "./listen"
+import { apart, heard, pinned, tuned, tunes } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -61,6 +62,30 @@ export const timbreName = (timbre: Timbre): string => {
       return "bells"
     default:
       return "drums"
+  }
+}
+
+/** The name of a drum. */
+const drumName = (drum: Drum): string => {
+  switch (drum) {
+    case Drum.Kick:
+      return "kick"
+    case Drum.Snare:
+      return "snare"
+    case Drum.Clap:
+      return "clap"
+    case Drum.Hat:
+      return "hat"
+    case Drum.OpenHat:
+      return "open hat"
+    case Drum.LowTom:
+      return "low tom"
+    case Drum.HighTom:
+      return "high tom"
+    case Drum.Ride:
+      return "ride"
+    default:
+      return "crash"
   }
 }
 
@@ -231,10 +256,71 @@ const pins = (t: Suite): void => {
   pinned(t, "an instrument in a world", heard(world, 24000), 24064, 3.4099336945848884)
 }
 
+/** Whether two sounds are as long as each other and differ somewhere. */
+const differ = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a, b, 0, toI32(a.length)) > 0.0001
+
+/** What a seed and a tuning do to every drum. */
+const settings = (t: Suite): void => {
+  for (const d of drums()) {
+    const drum = d
+    const name = drumName(drum)
+    const cymbal = drum === Drum.Hat || drum === Drum.OpenHat || drum === Drum.Crash
+    tunes(t, name, (tuning: Tuning | null): f32[] => drumHit(drum, 11, tuning), cymbal ? 0.95 : 0.6)
+    const one = drumHit(drum, 1)
+    const again = drumHit(drum, 1)
+    t.ok(
+      `${name}: a seed is a take`,
+      differ(one, drumHit(drum, 2)) &&
+        differ(one, drumHit(drum)) &&
+        apart(one, again, 0, toI32(one.length)) === 0.0 &&
+        apart(drumHit(drum, 11), drumHit(drum), 0, toI32(one.length)) === 0.0
+    )
+    let clean = true
+    for (const seed of [0, -1, 2147483647, -2147483648]) {
+      const xs = drumHit(drum, seed, tuned(4.0, 4.0, 0.25))
+      clean = clean && badSamples(xs) === 0 && peakOf(xs) > 0.9 && peakOf(xs) <= 0.95
+    }
+    t.ok(`${name}: every seed works`, clean)
+  }
+}
+
+/** The pitches a cymbal rings at. */
+const RINGS: readonly f64[] = [2710.0, 3340.0, 4130.0, 5270.0, 5980.0, 7110.0, 8420.0, 9650.0]
+
+/** Whether a cymbal at a pitch of 0.5 rings at half of each of its pitches, over its hiss. */
+const ringsLower = (drum: Drum): boolean => {
+  const power = spectrum(drumHit(drum, 11, tuned(1.0, 0.5, 4.0)), 0)
+  let all = true
+  for (const ring of RINGS) {
+    const hz = ring * 0.5
+    const over = bandDb(power, SOUND_RATE, hz - 5.0, hz + 5.0) - bandDb(power, SOUND_RATE, hz * 0.97, hz * 0.97 + 10.0)
+    all = all && Math.abs(cents(pitchOf(power, SOUND_RATE, hz * 0.95, hz * 1.05), hz)) < 2.0 && over > 8.0
+  }
+  return all
+}
+
+/** The hiss of a drum from `hz` up to a tenth more, against its highest hiss, in dB. */
+const hiss = (drum: Drum, pitch: f64, hz: f64): f64 => {
+  const power = spectrum(drumHit(drum, 11, tuned(1.0, pitch, 1.0)), 0)
+  return bandDb(power, SOUND_RATE, hz, hz * 1.1) - bandDb(power, SOUND_RATE, 16000.0, 20000.0)
+}
+
+/** The parts of a drum that the middle of its pitches says too little about. */
+const partsOfDrums = (t: Suite): void => {
+  t.ok("a ride and a crash ring at every pitch times the tuning's", ringsLower(Drum.Ride) && ringsLower(Drum.Crash))
+  t.ok(
+    "the hiss of a snare and a ride starts at a pitch times the tuning's",
+    hiss(Drum.Snare, 0.5, 600.0) - hiss(Drum.Snare, 1.0, 600.0) > 6.0 &&
+      hiss(Drum.Ride, 0.5, 3000.0) - hiss(Drum.Ride, 1.0, 3000.0) > 6.0
+  )
+}
+
 export const instruments = (t: Suite): void => {
   pins(t)
   pitches(t)
   zones(t)
   kit(t)
   rendering(t)
+  settings(t)
+  partsOfDrums(t)
 }

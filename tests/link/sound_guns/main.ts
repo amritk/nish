@@ -27,9 +27,10 @@ import {
   WorldGun,
 } from "nish/sound/guns"
 import { SOUND_NO_VOICE, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
+import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, clickSize, decaySeconds, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { pinned } from "../sound_music/listen"
+import { isFinished, Making, pinned, tuned, tunes } from "../sound_music/listen"
 
 const RATE: i32 = 48000
 const ZERO: f64 = 0.0
@@ -1074,6 +1075,127 @@ const pins = (t: Suite): void => {
   pinned(t, "a rifle's shot past the ear", passing(Gun.Rifle), 48128, -803.4639645387713)
 }
 
+/** The name of a sound of handling a gun. */
+const handlingName = (what: Handling): string => {
+  switch (what) {
+    case Handling.DryFire:
+      return "dry fire"
+    case Handling.MagazineOut:
+      return "magazine out"
+    case Handling.MagazineIn:
+      return "magazine in"
+    case Handling.Bolt:
+      return "bolt"
+    case Handling.Slide:
+      return "slide"
+    case Handling.Pump:
+      return "pump"
+    case Handling.Draw:
+      return "draw"
+    case Handling.Casing:
+      return "casing"
+    default:
+      return "shell"
+  }
+}
+
+/** The name of a sound of a grenade. */
+const grenadeName = (what: Grenade): string => {
+  switch (what) {
+    case Grenade.Explosive:
+      return "grenade"
+    case Grenade.Flash:
+      return "flash"
+    case Grenade.Ringing:
+      return "ringing"
+    default:
+      return "smoke"
+  }
+}
+
+/** The name of a sound of the bomb. */
+const bombName = (what: Bomb): string => {
+  switch (what) {
+    case Bomb.Beep:
+      return "beep"
+    case Bomb.Plant:
+      return "plant"
+    case Bomb.Defuse:
+      return "defuse"
+    default:
+      return "bomb"
+  }
+}
+
+/**
+ * The sample at which the pressure of a blast first falls back through 0: where
+ * the sum of its samples is greatest, which the noise on top of it hardly moves.
+ */
+const pushOf = (xs: readonly f32[]): f64 => {
+  let sum: f64 = 0.0
+  let most: f64 = 0.0
+  let at: f64 = 0.0
+  let end: f64 = 0.0
+  for (const x of xs) {
+    sum += toF64(x)
+    at += 1.0
+    if (sum > most) {
+      most = sum
+      end = at
+    }
+  }
+  return end
+}
+
+/** How long a blast pushes is its pitch, so a tuning's pitch changes it and its length does not. */
+const pushes = (t: Suite, name: string, make: Making): void => {
+  const plain = pushOf(make(null))
+  const long = pushOf(make(tuned(1.0, 1.0, 2.0)))
+  t.ok(`${name}: length leaves the push alone`, long > plain * 0.85 && long < plain * 1.15)
+  t.ok(
+    `${name}: pitch is how short the push is`,
+    pushOf(make(tuned(1.0, 0.5, 1.0))) > plain * 1.4 && pushOf(make(tuned(1.0, 2.0, 1.0))) < plain * 0.65
+  )
+}
+
+/** What a tuning does to every sound that takes one. */
+const testTunings = (t: Suite): void => {
+  for (const h of handlings()) {
+    const what = h
+    tunes(t, handlingName(what), (tuning: Tuning | null): f32[] => gunHandling(RATE, what, 7, tuning), 0.6)
+  }
+  for (const g of grenades()) {
+    const what = g
+    tunes(t, grenadeName(what), (tuning: Tuning | null): f32[] => grenade(RATE, what, 7, tuning), 0.6)
+  }
+  for (const b of bombs()) {
+    const what = b
+    tunes(t, bombName(what), (tuning: Tuning | null): f32[] => bomb(RATE, what, 7, tuning), 0.6)
+  }
+  const crack = (tuning: Tuning | null): f32[] => bulletCrack(RATE, 7, tuning)
+  tunes(t, "crack", crack, 0.6)
+  tunes(t, "whiz", (tuning: Tuning | null): f32[] => bulletWhiz(RATE, 7, tuning), 0.6)
+  tunes(t, "ricochet", (tuning: Tuning | null): f32[] => ricochet(RATE, 7, tuning), 0.6)
+  pushes(t, "grenade", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Explosive, 7, tuning))
+  pushes(t, "flash", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Flash, 7, tuning))
+  pushes(t, "bomb", (tuning: Tuning | null): f32[] => bomb(RATE, Bomb.Blast, 7, tuning))
+  pushes(t, "crack", crack)
+
+  // At the lowest and the highest rate, where a filter and a ring meet their limits.
+  let clean = true
+  for (const rate of [1000, 8000, 192000]) {
+    for (const tuning of [tuned(4.0, 4.0, 0.25), tuned(4.0, 0.25, 4.0)]) {
+      for (const what of handlings()) {
+        clean = clean && isFinished(gunHandling(rate, what, 7, tuning))
+      }
+      clean = clean && isFinished(grenade(rate, Grenade.Explosive, 7, tuning)) && isFinished(bomb(rate, Bomb.Blast, 7, tuning))
+      clean = clean && isFinished(bulletCrack(rate, 7, tuning)) && isFinished(bulletWhiz(rate, 7, tuning))
+      clean = clean && isFinished(ricochet(rate, 7, tuning))
+    }
+  }
+  t.ok("a tuned sound is finished at every rate", clean)
+}
+
 export const main = (): i32 => {
   const t = new Suite("sound_guns")
   pins(t)
@@ -1092,5 +1214,6 @@ export const main = (): i32 => {
   testCounts(t)
   testBadTimes(t)
   testTakes(t)
+  testTunings(t)
   return t.done()
 }
