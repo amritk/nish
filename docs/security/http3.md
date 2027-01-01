@@ -328,6 +328,13 @@ field's whatever its encoding (RFC 9114 §4.2.2), so a date sent as an index
 counts the same 65 bytes. A bare `Http3Connection` is given no date and sends
 none.
 
+The date is the second the head leaves in, however late the program answers:
+`HttpServer` takes the connection for a head through `Http3Server.connection`,
+which reads the clock, and for a body, a reset or a generation check through
+its own `h3Conn`, which does not (`net_http_server_carriers`, "HTTP/3, late
+answers": three answers held for over two seconds with no turn of the loop,
+one of them streamed).
+
 **The date is the one entry of a QPACK dynamic table** (`net_http3_file_date`
 and its `_f64` twin). `QpackEncoder` sends the date as a literal the first time
 it meets one, inserts it for the second response of the same second
