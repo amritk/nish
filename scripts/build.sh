@@ -280,6 +280,13 @@
 #                            absolute path (`nish.link.includeDirs`, WP99 S11).
 #   --link-define <define>   after the same two: compile that one source with
 #                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
+#   --link-host-imports <file>
+#                            after the --link-source (or --link-depends) of that
+#                            same file: a page may
+#                            import what this C asks its host for. The compiler
+#                            says it of the C file `nish c-import` wrote beside a
+#                            `c:` module, whose header names each import, and of
+#                            no other (WP99 S12).
 #   --link-dir <dir>         no page: look for every
 #                            --link-lib in <dir>, an absolute path, first
 #                            (-L<dir>). `nish.link.libraryDirs`.
@@ -334,6 +341,7 @@ wasm_opt=""                            # what the build line says of wasm-opt; s
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file>: a package's own C or C++, compiled into the link
+link_hosts=()                          # --link-host-imports: for each of link_sources, 1 or empty
 link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
 link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
 link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
@@ -411,7 +419,7 @@ while [ $# -gt 0 ]; do
       file_args=()
       while IFS= read -r flag || [ -n "$flag" ]; do
         case "$flag" in
-          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
+          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-host-imports|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
           *) echo "error: --link-file: $link_file has '$flag' where a --link- flag belongs" >&2; exit 2 ;;
         esac
         IFS= read -r value || [ -n "$value" ] || { echo "error: --link-file: $link_file ends after $flag, which takes a value" >&2; exit 2; }
@@ -426,7 +434,17 @@ while [ $# -gt 0 ]; do
         /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-source: $2 is not a file" >&2; exit 2; } ;;
         *) echo "error: --link-source takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
-      link_sources+=("$2"); shift 2 ;;
+      link_sources+=("$2"); link_hosts+=(""); shift 2 ;;
+    --link-host-imports)
+      # A --link-depends compile links nothing, so there it only has to name the same file.
+      marked="$link_depends"
+      if [ ${#link_sources[@]} -gt 0 ]; then
+        marked="${link_sources[${#link_sources[@]} - 1]}"
+        link_hosts[${#link_sources[@]} - 1]=1
+      fi
+      [ -n "$marked" ] && [ "$marked" = "${2-}" ] ||
+        { echo "error: --link-host-imports follows the --link-source or --link-depends of the same file, which '${2-}' is not" >&2; exit 2; }
+      shift 2 ;;
     --link-depends)
       case "${2-}" in
         /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-depends: $2 is not a file" >&2; exit 2; } ;;
@@ -1765,6 +1783,15 @@ check_page_c() {
   local i lls=()
   for i in "${inputs[@]}"; do
     case "$i" in *.ll) lls+=("$i") ;; esac
+  done
+  # The IR of a companion says which imports the header gave its functions.
+  for ((i = 0; i < ${#link_sources[@]}; i++)); do
+    if [ -n "${link_hosts[$i]}" ]; then
+      own_flags "$i"
+      "$CC" "${source_compile[@]}" ${own[@]+"${own[@]}"} -S -emit-llvm "${link_sources[$i]}" -o "$work/host$i.ll" ||
+        { rm -f "$out"; echo "error: a --link-source did not compile" >&2; exit 1; }
+      lls+=("$work/host$i.ll")
+    fi
   done
   if ! "${NODE:-node}" "$page_libc/check.mjs" "$out" ${lls[@]+"${lls[@]}"}; then
     rm -f "$out"

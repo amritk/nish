@@ -5337,6 +5337,8 @@ export const cImportSections = () => {
       // WP99 S12: what the build does with `nish.cImports`, in a package of its own.
       const cacheRun = spawnSync(process.execPath, [path.join(fixtures, "build.js"), "--nish", NISH], {
         encoding: "utf8",
+        // A page's link compiles a companion against the sysroot this run found.
+        env: WASI_SYSROOT ? { ...process.env, WASI_SYSROOT } : process.env,
         timeout: 600_000,
       })
       check(

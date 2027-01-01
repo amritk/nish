@@ -8599,7 +8599,7 @@ real libc, and the attribute assertions.
 **A page's module calls C.** A build with `--target wasm32`, or with
 `--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
 as a native build does. Their C is linked into the module, so the page imports
-nothing for it. A C variable and `cErrno` are refused there: a C function that
+nothing for it but what a `c:` import's header declares as a host import. A C variable and `cErrno` are refused there: a C function that
 answers the value stands in for each.
 
 - **`--emit-link <file>` writes what to link**: the entries of the root's
@@ -8660,6 +8660,13 @@ module's are. `cImports` is one more key of the `"nish"` field, written once.
   header needs one, which the build compiles and links. Both are written again
   when the header, a file it includes, a flag or `clang` changed, or when the
   file is not what the build last wrote (`tests/c-import/build.js`).
+
+- **A header's wasm host import is bound through that C file.** For a `wasm32`
+  target, a function with both `import_module` and `import_name` is
+  `<name>_import`, and the module imports it under the header's two names. One
+  with a single attribute, or with a `...`, is not bound
+  (`tests/c-import/host-wasm32.h`). C that `nish.link` `sources` names may
+  still ask the page for nothing (`tests/c-import/build.js`).
 
 ### Host modules: the functions a page supplies
 

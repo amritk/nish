@@ -3270,7 +3270,10 @@ const addCImport = (compilation: Compilation, place: LinkPlace, use: CImportUse,
     const flags: string[] = []
     pushFlagValues(flags, "--link-include", use.includeDirs)
     pushFlagValues(flags, "--link-define", use.defines)
-    links.addSource(realPath(use.companion) ?? use.companion, flags)
+    const companion = realPath(use.companion) ?? use.companion
+    // The header's host imports are the page's own, as a hand-written source's are not.
+    pushFlagValue(flags, "--link-host-imports", companion)
+    links.addSource(companion, flags)
   }
 }
 

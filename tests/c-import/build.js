@@ -16,6 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, "..", "..")
 const named = process.argv.indexOf("--nish")
 const NISH = path.resolve(named === -1 ? path.join(root, "build", "nish-test") : process.argv[named + 1])
+const sysroot = process.env.WASI_SYSROOT
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-c-build-"))
 
 let failures = 0
@@ -301,6 +302,116 @@ for (const [header, attribute] of [
     `clang's two dumps of ${header} list the same number of ${attribute}`,
     json > 0 && json === text,
     `json ${json}, text ${text}`
+  )
+}
+
+// A page's header may declare what the page's host answers, and the wasm module
+// imports it under the header's own module and name.
+if (sysroot === undefined) {
+  console.log("skipped: a header's host imports: no WASI sysroot (set WASI_SYSROOT)")
+} else {
+  const dir = packageOf("hosted", {
+    "package.json": { name: "hosted", nish: { cImports: { page: { header: "page.h" } } } },
+    "page.h": `#define FROM(m, n) __attribute__((import_module(m), import_name(n)))
+FROM("page", "log-it") int host_log(int value);
+FROM("page.view", "move") int host_move(const int *at);
+static const int home_at[2] = { 3, 4 };
+static inline const int *home(void) { return home_at; }
+`,
+    "main.ts": `import { home_inline, host_log_import, host_move_import } from "c:page"
+
+export const logged = (value: i32): i32 => host_log_import(value)
+
+export const moved = (): i32 => {
+  const at = home_inline()
+  return at === null ? -1 : host_move_import(at)
+}
+`,
+    "load.mjs": `import { readFileSync } from "node:fs"
+import { load } from "./main.mjs"
+const wasm = readFileSync(process.argv[2])
+const named = WebAssembly.Module.imports(new WebAssembly.Module(wasm)).map((one) => \`\${one.module} \${one.name}\`)
+const page = await load(wasm, {
+  page: { "log-it": (value) => value * 2 },
+  "page.view": { move: (at) => at !== 0 ? 1 : 0 },
+})
+console.log(named.filter((one) => one.startsWith("page")).sort().join(", "), page.logged(21), page.moved())
+`,
+  })
+  const buildSh = (args) =>
+    spawnSync("bash", [path.join(root, "scripts", "build.sh"), ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...env, WASI_SYSROOT: sysroot },
+      timeout: 180_000,
+    })
+  const wasmOf = (memories, profile, link) =>
+    buildSh([
+      ...fs.readdirSync(path.join(dir, "ir")).map((module) => path.join("ir", module)),
+      path.join(root, "runtime", "runtime-wasm.c"),
+      ...["-o", "main.wasm", "--memories", memories, "--profile", profile, "--link-file", link],
+    ])
+  const link = path.join(dir, "main.link")
+  for (const [memories, profile] of [
+    ["2", "wasm-host"],
+    ["1", "wasm-host"],
+    ["1", "wasm"],
+  ]) {
+    fs.rmSync(path.join(dir, "ir"), { recursive: true, force: true })
+    const page = ["--target", "wasm32", "--memories", memories]
+    const wrote = nish(dir, ["main.ts", ...page, "--emit-dts", "main.d.ts", "--emit-link", link, "-o", "ir/"])
+    const built = wrote.status === 0 ? wasmOf(memories, profile, link) : wrote
+    const ran =
+      built.status === 0
+        ? spawnSync(process.execPath, ["load.mjs", "main.wasm"], { cwd: dir, encoding: "utf8", timeout: 60_000 })
+        : built
+    check(
+      `a header's host imports keep their module and name, and run (--memories ${memories} --profile ${profile})`,
+      ran.stdout === "page log-it, page.view move 42 1\n",
+      shown(ran)
+    )
+  }
+  // The same link with the companion unmarked is a package's own C asking the host.
+  const unmarked = path.join(dir, "unmarked.link")
+  fs.writeFileSync(
+    unmarked,
+    fs.existsSync(link) ? fs.readFileSync(link, "utf8").replace(/^--link-host-imports\n.*\n/m, "") : ""
+  )
+  const refused = wasmOf("1", "wasm-host", unmarked)
+  check(
+    "the same C with nothing to say c-import wrote it may not ask the page for anything",
+    refused.status === 2 && refused.stderr.includes("page.log-it: the C imports it"),
+    shown(refused)
+  )
+  // No C file of the package defines a host import, so what its header says of memory is unchecked.
+  fs.writeFileSync(
+    path.join(dir, "page.h"),
+    `${fs.readFileSync(path.join(dir, "page.h"), "utf8")}FROM("page", "sum") float host_sum(const float *xs __attribute__((annotate("nish:count(n)"))), unsigned n);\n`
+  )
+  const claimed = nish(dir, ["main.ts", "--target", "wasm32", "--emit-link", link, "-o", "claimed/"])
+  check(
+    "a memory annotation on a host import is refused",
+    claimed.status === 1 && claimed.stderr.includes("no file of its `nish.link.sources` defines `host_sum`"),
+    shown(claimed)
+  )
+  // The mark names the source it follows, so a list put together wrongly marks no other.
+  const companion = path.join(dir, ".nish", "c", "wasm32-unknown-unknown", "page.c")
+  for (const [what, args] of [
+    ["before any source", ["--link-host-imports", companion]],
+    ["of another source", ["--link-source", companion, "--link-host-imports", path.join(dir, "page.h")]],
+  ]) {
+    const ran = buildSh([...args, "-o", "never.wasm", "--profile", "wasm-host"])
+    check(
+      `--link-host-imports ${what} is refused`,
+      ran.status === 2 && ran.stderr.includes("error: --link-host-imports follows the --link-source"),
+      shown(ran)
+    )
+  }
+  const depends = buildSh(["--link-depends", companion, "--link-host-imports", companion])
+  check(
+    "--link-depends lists a companion's headers with the mark after it",
+    depends.status === 0 && depends.stdout.includes(path.join(dir, "page.h")),
+    shown(depends)
   )
 }
 

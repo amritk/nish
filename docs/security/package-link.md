@@ -50,7 +50,7 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
 | `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |
-| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`, `is_cxx`, `depends_cc`, `source_cc`, `cxx_lib`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
+| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-host-imports`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`, `is_cxx`, `depends_cc`, `source_cc`, `cxx_lib`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
 | `runtime/page-libc.c` | what a page's C stands on: `_initialize`, the heap (`malloc` and its family), the answers for the console, the clock and the environment, one-thread `pthread_*` and `sem_*` |
 | `runtime/page-libc/check.mjs`, `runtime/page-libc/*.h` | the check of what a page's C imports; the declarations of `pthread.h` and `semaphore.h` |
 
@@ -362,6 +362,12 @@ nothing for it.
 fails closed: an import that is neither `nish.panic` nor declared by the
 program's own IR is refused by its name, a WASI call it has never heard of
 included, and so is a module it cannot read; the module is then removed.
+The one C whose imports count as the program's is the companion file
+`nish c-import` wrote for a `c:` import (WP99 S12). The compiler marks it with
+`--link-host-imports`, which must name the source it follows, and its imports
+are the ones the header declares: see
+[c-import.md](c-import.md#a-module-the-build-writes-from-a-manifest). C a
+package names in `nish.link` is never marked, whatever its first line says.
 
 The answers in `runtime/page-libc.c` give nothing of the user's: output is
 counted and dropped, the clock and random bytes answer an error, the

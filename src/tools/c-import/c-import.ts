@@ -153,6 +153,10 @@ const CHAR_UNSIGNED: i32 = 2
 /** Why a declaration with an asm label or an alias is refused. */
 const RENAMED_SYMBOL: string = "declared with an asm label or alias, so its symbol is not its name"
 
+/** Why a declaration that names half of a WebAssembly host import is refused. */
+const HALF_HOST_IMPORT: string =
+  "declared with one of `import_module` and `import_name`, and a WebAssembly host import needs both"
+
 // A struct's `fits` state while it is being decided.
 const FIT_UNKNOWN: i32 = 0
 const FIT_DECIDING: i32 = 1
@@ -1441,6 +1445,9 @@ class CFunc {
   isStaticBody: boolean = false
   /** Whether it is a macro the overrides file types. */
   isMacro: boolean = false
+  /** Whether the header gives the WebAssembly module, and the name in it, that the host answers it from. */
+  importsModule: boolean = false
+  importsName: boolean = false
   /** Whether the module calls it through a companion's wrapper. */
   wrapped: boolean = false
   inHeader: boolean = false
@@ -3420,6 +3427,18 @@ export class Importer {
     return false
   }
 
+  /**
+   * Notes on `f` that `child` names the WebAssembly host import it is, and
+   * answers whether it does. clang drops both attributes for any other target.
+   */
+  noteHostImport(child: i32, f: CFunc): boolean {
+    const isModule = this.kindIs(child, "WebAssemblyImportModuleAttr")
+    const isName = this.kindIs(child, "WebAssemblyImportNameAttr")
+    f.importsModule = f.importsModule || isModule
+    f.importsName = f.importsName || isName
+    return isModule || isName
+  }
+
   /** Counts the `FormatAttr`s of a builtin clang declared itself, which its text dump lists too. */
   skipFormats(node: i32): void {
     const children = this.inner(node)
@@ -3456,7 +3475,7 @@ export class Importer {
             first.returnsNonNull = true
           } else if (this.kindIs(child, "CompoundStmt")) {
             first.isStaticBody = first.isStatic
-          } else if (!this.noteMark(child, seen) && first.why.length === 0) {
+          } else if (!this.noteMark(child, seen) && !this.noteHostImport(child, first) && first.why.length === 0) {
             first.why = this.attrWhy(child)
           }
         }
@@ -3493,7 +3512,7 @@ export class Importer {
         f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
-      } else if (!this.noteMark(child, this.funcs.length) && f.why.length === 0) {
+      } else if (!this.noteMark(child, this.funcs.length) && !this.noteHostImport(child, f) && f.why.length === 0) {
         f.why = this.attrWhy(child)
       }
     }
@@ -5441,10 +5460,11 @@ export class Importer {
   // ---- The companion (WP99 S9) ----
 
   /**
-   * Gives a wrapper to each typed macro and each static function the module
-   * may bind, and compiles them all. A function clang refuses the wrapper of
-   * is reported as not bound; for a macro the overrides file is at fault. The
-   * format strings are read first, since they too decide what the module binds.
+   * Gives a wrapper to each typed macro, each static function and each
+   * WebAssembly host import the module may bind, and compiles them all. A
+   * function clang refuses the wrapper of is reported as not bound; for a macro
+   * the overrides file is at fault. The format strings are read first, since
+   * they too decide what the module binds.
    */
   decideWrappers(): void {
     this.readFormats()
@@ -5461,7 +5481,14 @@ export class Importer {
       taken.add(r.className)
     }
     for (const f of this.funcs) {
-      const callable = f.isMacro || (f.isStaticBody && this.isSelected(f) && isIdent(f.name))
+      const hosted = f.importsModule && f.importsName
+      if (f.why.length === 0 && f.importsModule !== f.importsName) {
+        f.why = HALF_HOST_IMPORT
+      } else if (f.why.length === 0 && hosted && f.variadic) {
+        // No C wrapper can pass a `...` on, and a plain declaration would lose the import's module.
+        f.why = "a WebAssembly host import with a `...`"
+      }
+      const callable = f.isMacro || ((f.isStaticBody || hosted) && this.isSelected(f) && isIdent(f.name))
       if (callable && !f.variadic && f.why.length === 0) {
         this.wrap(f, taken)
       }
@@ -5489,7 +5516,8 @@ export class Importer {
     f.wrapped = true
     // A macro's own name can be a libc function's (`#define write(x) ...`),
     // whose symbol a wrapper of that name would take over in the whole program.
-    const base = `${f.name}${f.isMacro ? "_macro" : "_inline"}`
+    const suffix = f.isMacro ? "_macro" : f.isStaticBody ? "_inline" : "_import"
+    const base = `${f.name}${suffix}`
     let count = 0
     while (this.isWrapperTaken(underscored(base, count), taken)) {
       count += 1
@@ -5545,7 +5573,7 @@ export class Importer {
       return
     }
     f.wrapped = false
-    f.why = "a static function whose C wrapper clang does not compile"
+    f.why = `a ${f.isStaticBody ? "static function" : "host import"} whose C wrapper clang does not compile`
   }
 
   /**

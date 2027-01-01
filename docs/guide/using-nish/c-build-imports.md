@@ -87,8 +87,8 @@ import { level } from "c:gauge"
 export const main = (): i32 => level()
 ```
 
-When the module needs a C file beside it, for a `static inline` function or a
-macro, the build writes, compiles and links that file as well.
+When the module needs a C file beside it, for a `static inline` function, a
+macro or [a function the page supplies](c-in-a-page.md#calling-the-page-from-a-c-header), the build writes, compiles and links that file as well.
 
 ## Where the modules are
 

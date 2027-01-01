@@ -374,7 +374,7 @@ pointers whose integers differ only in sign (`char *` and `unsigned char *`)
 pass, as clang only warns of them. An arithmetic conversion (`long` to `int`,
 `double` to `int`) is C's own and passes. Those pragmas are written into the
 companion for the build's own compile. A wrapper's symbol is never the macro's or the function's own name
-(`f_macro`, `f_inline`), so it takes no libc function's place in the program,
+(`f_macro`, `f_inline`, `f_import`), so it takes no libc function's place in the program,
 and a macro the header stops defining does not become a function that calls
 itself. A parameter is `nish_argN`, a name the macro's text does not capture.
 
@@ -714,6 +714,16 @@ generator. Each property below names the check that fails without it: the
 - **The build writes inside the package.** A `.nish`, or a directory below
   it, that is a symbolic link is refused ("a `.nish` that is a symbolic link
   is refused, and nothing is written through it").
+- **A header can ask the page's host for a function, and nothing else in C
+  can.** For wasm, a function with `import_module` and `import_name` is called
+  through the companion, which includes the header, so clang applies the two
+  names and none of their text is copied (`tests/c-import/host-wasm32.h`). The
+  companion's imports are the only C ones a page's link lets through ("the
+  same C with nothing to say c-import wrote it may not ask the page for
+  anything"). A `static inline` body in the same header can call such an
+  import too. What answers is the object the page passes to `load`, so a
+  header gets no power the page did not hand it, and a name the page does not
+  supply stops the module from loading.
 - **A package's own header is not believed about memory its C does not
   handle.** A count, an owner or a non-null result is believed from a header
   in a system or `pkg-config` directory. From any other header it is refused

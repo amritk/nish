@@ -16395,7 +16395,7 @@ function addLinkRequest(site: LinkSite, asked: LinkRequest, grant: LinkRequest, 
 function addCImport(compilation: Compilation, place: LinkPlace, use: CImportUse, links: LinkSet): void -> @addCImport
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addLinkRequest
-  calls: LinkRequest.list LinkSet.addSource LinkSet.constructor LinkSite.constructor addLinkRequest addOnce pushFlagValues realPath
+  calls: LinkRequest.list LinkSet.addSource LinkSet.constructor LinkSite.constructor addLinkRequest addOnce pushFlagValue pushFlagValues realPath
   pointer compilation: size=368 writesThrough=true captured=true passedTo=LinkSite.constructor#1
   pointer place: size=16 writesThrough=true captured=true passedTo=LinkSite.constructor#5
   pointer use: size=48 writesThrough=false captured=false
@@ -16417,8 +16417,10 @@ function addCImport(compilation: Compilation, place: LinkPlace, use: CImportUse,
   local +13:11 flags: string[] (const)
   callee +14:5 pushFlagValues -> @pushFlagValues
   callee +15:5 pushFlagValues -> @pushFlagValues
-  callee +16:5 LinkSet.addSource -> @LinkSet.addSource
-  callee +16:21 realPath -> @realPath
+  local +16:11 companion: string (const)
+  callee +16:23 realPath -> @realPath
+  callee +18:5 pushFlagValue -> @pushFlagValue
+  callee +19:5 LinkSet.addSource -> @LinkSet.addSource
 function pageTakes(kind: string, entry: string): boolean -> @pageTakes
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

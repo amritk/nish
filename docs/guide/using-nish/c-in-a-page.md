@@ -2,7 +2,8 @@
 
 A page's module can call C. You declare the C function as a native program
 does, name its source in `package.json`, and the build links the C into the
-same `.wasm`. The page imports nothing extra and needs no WASI host.
+same `.wasm`. The page needs no WASI host, and imports nothing extra unless
+[a header says so](#calling-the-page-from-a-c-header).
 
 This page is about a module a browser or Node loads.
 [Calling Nish from other languages](interop.md#calling-c-from-nish-declare-function)
@@ -211,6 +212,60 @@ $ nish c-import ripple.h --target wasm32-wasi -I /usr/include/wasm32-wasi -o rip
 A type's size differs between a page and a 64-bit host, so a module written for
 one is refused in the other (NL3062). A program built for both keeps one file
 per target, such as `ripple.wasm32.ts` and `ripple.lp64.ts`.
+
+## Calling the page from a C header
+
+A C header can declare a function that the page supplies, with clang's
+`import_module` and `import_name`. Name the header in
+[`nish.cImports`](c-build-imports.md):
+
+```c page.h
+#define FROM_PAGE(name) __attribute__((import_module("page"), import_name(name)))
+FROM_PAGE("log-it") int host_log(int value);
+```
+
+```json package.json
+{
+  "name": "pond",
+  "private": true,
+  "nish": { "cImports": { "page": { "header": "page.h" } } }
+}
+```
+
+The function's name in Nish ends in `_import`:
+
+```ts logged.ts
+import { host_log_import } from "c:page"
+
+export const logged = (value: i32): i32 => host_log_import(value)
+```
+
+Build it as [above](#build-one), and pass the functions to `load` under the
+header's names:
+
+```js
+const page = await load(readFileSync("logged.wasm"), {
+  page: { "log-it": (value) => value * 2 },
+});
+console.log(page.logged(21));
+// 42
+```
+
+- Give both attributes. A function with one of them is not bound, and neither
+  is one that takes a `...`.
+- Your page gets what C passed: a pointer arrives as an address in the
+  module's memory, and an `unsigned` one above 2147483647 arrives negative.
+- The `.d.ts` does not describe these functions. It types `load` as taking the
+  bytes alone, so a TypeScript page has to cast `load` to pass them.
+- Name the header in `nish.cImports`. The page build refuses the same header
+  turned into a module by hand with `nish c-import`.
+- A [memory annotation](c-import.md#annotations-what-a-type-does-not-say) on
+  one is refused, since no C file of yours defines the function (NL3079).
+- C in `nish.link.sources` still cannot ask the page for anything.
+
+When the page's functions are TypeScript of your own, a
+[host module](interop.md#functions-the-page-supplies-host-modules) is simpler
+and is type-checked.
 
 ## Speed
 

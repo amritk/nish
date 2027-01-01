@@ -2,7 +2,9 @@
 // without a symbol (WP99 S9): a static function is compiled into each C file
 // that includes the header, and a function-like macro is only text. A
 // `declare function` needs a symbol to link, so the companion holds one real
-// function per static function and per macro the overrides file types.
+// function per static function and per macro the overrides file types. It holds
+// one for a WebAssembly host import too: a `declare function` has nowhere to say
+// the import's module and name, and clang takes both from the header.
 //
 // The text here is built from C type spellings that `isCSpelling` has passed
 // and from identifiers, so nothing in a header can end a declaration early.
@@ -62,10 +64,11 @@ export const holdsWord = (text: string, word: string): boolean => {
 const beforeName = (type: string): string => (isCSpelling(type, false) ? type : `__typeof__(${type})`)
 
 /**
- * One real function: `symbol`, which gives what `name` of the header gives. The parentheses around a static function's name keep a
- * macro of the same name in front of it from expanding. A parameter's name is
- * one no header uses, since a macro's body sees it: a header with a variable
- * `arg0` would otherwise have its macro read the parameter.
+ * One real function: `symbol`, which gives what `name` of the header gives. The
+ * parentheses around a function's name keep a macro of the same name in front of
+ * it from expanding. A parameter's name is one no header uses, since a macro's
+ * body sees it: a header with a variable `arg0` would otherwise have its macro
+ * read the parameter.
  */
 export const wrapperText = (
   symbol: string,

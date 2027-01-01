@@ -249,6 +249,7 @@ export class LinkSource {
   /**
    * What `scripts/build.sh` is told after the source, `--link-include <dir>`
    * and `--link-define <define>`: its own package's, and no other source's.
+   * For C that c-import wrote, `--link-host-imports <path>` too.
    */
   flags: string[]
 
