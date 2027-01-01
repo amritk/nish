@@ -6,10 +6,207 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: e56a2c30856254fcf393a36559e31633504a5d8a822ae89d1227d1703f95f799
+// vector-contract-sha256: f149e1bda0ab3f6acc88666d71742628eb7bd7449ca67c5385d0afc113d4b4d2
 
 import { Suite } from "nish/testing";
 import { isHostname } from "nish/json-format";
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
+};
 
 /**
  * three labels
@@ -594,6 +791,25 @@ const clause_H_LAST_XN = (t: Suite): boolean => t.eqBool("[H-LAST-XN] a last lab
  *   a segment of a host domain name is now allowed to begin with a digit and
  *   could legally be entirely numeric
  */
+const fails_P_LABEL = (v_a: string): string => {
+  const holds: boolean = (isHostname(`${v_a}${".example"}`) && isHostname(`${`${"www."}${v_a}`}${".example"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LABEL = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return fails_P_LABEL(v_a) === s.why;
+};
+
+const shrink_P_LABEL = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LABEL, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_LABEL = (t: Suite): boolean => {
   const table_a: string[] = [
     "ODVd",
@@ -629,9 +845,13 @@ const clause_P_LABEL = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (isHostname(`${v_a}${".example"}`) && isHostname(`${`${"www."}${v_a}`}${".example"}`));
-    if (!holds) {
-      return t.fail("[P-LABEL] a label of letters and digits, whichever comes first, is part of a host name (R-FIRST, R-LIBERAL, R-NUMERIC)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_LABEL(v_a);
+    if (why.length > 0) {
+      t.fail("[P-LABEL] a label of letters and digits, whichever comes first, is part of a host name (R-FIRST, R-LIBERAL, R-NUMERIC)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LABEL(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LABEL] a label of letters and digits, whichever comes first, is part of a host name (R-FIRST, R-LIBERAL, R-NUMERIC) — 29 samples");
@@ -645,6 +865,25 @@ const clause_P_LABEL = (t: Suite): boolean => {
  *   joined by single dots, each of ASCII letters, digits and hyphens, with
  *   no hyphen first or last in a label.
  */
+const fails_P_HYPHEN = (v_a: string): string => {
+  const holds: boolean = (!isHostname(`${`${"-"}${v_a}`}${".example"}`) && !isHostname(`${v_a}${"-.example"}`) && isHostname(`${`${`${v_a}${"-"}`}${v_a}`}${".example"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_HYPHEN = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return fails_P_HYPHEN(v_a) === s.why;
+};
+
+const shrink_P_HYPHEN = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_HYPHEN, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_HYPHEN = (t: Suite): boolean => {
   const table_a: string[] = [
     "06ZmT9y84ml5",
@@ -680,9 +919,13 @@ const clause_P_HYPHEN = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isHostname(`${`${"-"}${v_a}`}${".example"}`) && !isHostname(`${v_a}${"-.example"}`) && isHostname(`${`${`${v_a}${"-"}`}${v_a}`}${".example"}`));
-    if (!holds) {
-      return t.fail("[P-HYPHEN] a hyphen is refused at either end of a label and allowed inside (R-SYNTAX)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_HYPHEN(v_a);
+    if (why.length > 0) {
+      t.fail("[P-HYPHEN] a hyphen is refused at either end of a label and allowed inside (R-SYNTAX)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_HYPHEN(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-HYPHEN] a hyphen is refused at either end of a label and allowed inside (R-SYNTAX) — 29 samples");
@@ -696,6 +939,31 @@ const clause_P_HYPHEN = (t: Suite): boolean => {
  *   joined by single dots, each of ASCII letters, digits and hyphens, with
  *   no hyphen first or last in a label.
  */
+const fails_P_WRONG = (v_a: string, v_b: string, v_c: string): string => {
+  const holds: boolean = (!isHostname(`${`${v_a}${v_c}`}${v_b}`) && !isHostname(`${`${`${`${"www."}${v_a}`}${v_c}`}${v_b}`}${".example"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_WRONG = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  const v_c: string = shrinkText(" !#$%&'()+,/:;<=>?@[]^_`{|}~", shrinkAt(xs, 2));
+  return fails_P_WRONG(v_a, v_b, v_c) === s.why;
+};
+
+const shrink_P_WRONG = (r_a: string, r_b: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_WRONG, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 0, false);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_b), 0, false);
+  s.add(shrinkRanks(" !#$%&'()+,/:;<=>?@[]^_`{|}~", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  const v_c: string = shrinkText(" !#$%&'()+,/:;<=>?@[]^_`{|}~", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_WRONG = (t: Suite): boolean => {
   const table_a: string[] = [
     "irU4",
@@ -1310,9 +1578,13 @@ const clause_P_WRONG = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_b: string = r_b;
     const v_c: string = r_c;
-    const holds: boolean = (!isHostname(`${`${v_a}${v_c}`}${v_b}`) && !isHostname(`${`${`${`${"www."}${v_a}`}${v_c}`}${v_b}`}${".example"}`));
-    if (!holds) {
-      return t.fail("[P-WRONG] a character outside letters, digits, hyphens and dots is refused in any place (R-SYNTAX)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_WRONG(v_a, v_b, v_c);
+    if (why.length > 0) {
+      t.fail("[P-WRONG] a character outside letters, digits, hyphens and dots is refused in any place (R-SYNTAX)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_WRONG(r_a, r_b, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-WRONG] a character outside letters, digits, hyphens and dots is refused in any place (R-SYNTAX) — 200 samples");
@@ -1324,6 +1596,25 @@ const clause_P_WRONG = (t: Suite): boolean => {
  * R-LABEL-LENGTH — rfc1123-json-format-hostname §4, MUST:
  *   isHostname MUST answer false when a label is longer than 63 characters.
  */
+const fails_P_LONG = (v_a: string): string => {
+  const holds: boolean = (!isHostname(`${v_a}${".example"}`) && !isHostname(`${"www."}${v_a}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LONG = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return fails_P_LONG(v_a) === s.why;
+};
+
+const shrink_P_LONG = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LONG, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 64, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_LONG = (t: Suite): boolean => {
   const table_a: string[] = [
     "mhHgwiulmIJCNvTJr5YSS1KG0dUy3G6h5AmiPtcuzXo2N864AVc2YtbrGdwxtjHjPeKKB2CCy",
@@ -1359,9 +1650,13 @@ const clause_P_LONG = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isHostname(`${v_a}${".example"}`) && !isHostname(`${"www."}${v_a}`));
-    if (!holds) {
-      return t.fail("[P-LONG] a label of 64 characters or more is refused (R-LABEL-LENGTH)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_LONG(v_a);
+    if (why.length > 0) {
+      t.fail("[P-LONG] a label of 64 characters or more is refused (R-LABEL-LENGTH)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LONG(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LONG] a label of 64 characters or more is refused (R-LABEL-LENGTH) — 29 samples");
@@ -1379,6 +1674,28 @@ const clause_P_LONG = (t: Suite): boolean => {
  *   that starts with two other characters, when the rest of this document
  *   allows it.
  */
+const fails_P_RESERVED = (v_a: string, v_b: string): string => {
+  const holds: boolean = (isHostname(`${`${`${v_a}${"--"}`}${v_b}`}${".example"}`) && !isHostname(`${`${"xn--"}${v_b}`}${".example"}`) && isHostname(`${`${`${"xn--"}${v_b}`}${v_b}`}${".example"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_RESERVED = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("019Xabcmyz", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  return fails_P_RESERVED(v_a, v_b) === s.why;
+};
+
+const shrink_P_RESERVED = (r_a: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_RESERVED, why);
+  s.add(shrinkRanks("019Xabcmyz", r_a), 2, false);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_b), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("019Xabcmyz", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}`;
+};
+
 const clause_P_RESERVED = (t: Suite): boolean => {
   const table_a: string[] = [
     "cX",
@@ -1443,9 +1760,13 @@ const clause_P_RESERVED = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_a: string = r_a;
     const v_b: string = r_b;
-    const holds: boolean = (isHostname(`${`${`${v_a}${"--"}`}${v_b}`}${".example"}`) && !isHostname(`${`${"xn--"}${v_b}`}${".example"}`) && isHostname(`${`${`${"xn--"}${v_b}`}${v_b}`}${".example"}`));
-    if (!holds) {
-      return t.fail("[P-RESERVED] after hyphens third and fourth, one character is enough unless the label starts with `xn` (R-RESERVED, R-OTHER-RESERVED)", `sample ${i + 1} of 27 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_RESERVED(v_a, v_b);
+    if (why.length > 0) {
+      t.fail("[P-RESERVED] after hyphens third and fourth, one character is enough unless the label starts with `xn` (R-RESERVED, R-OTHER-RESERVED)", `sample ${i + 1} of 27 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_RESERVED(r_a, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-RESERVED] after hyphens third and fourth, one character is enough unless the label starts with `xn` (R-RESERVED, R-OTHER-RESERVED) — 27 samples");
@@ -1458,6 +1779,28 @@ const clause_P_RESERVED = (t: Suite): boolean => {
  *   isHostname MUST answer false when the last label is all digits, whether
  *   or not a label comes before it.
  */
+const fails_P_LAST = (v_a: string, v_d: string): string => {
+  const holds: boolean = (!isHostname(v_d) && !isHostname(`${`${v_a}${"."}`}${v_d}`) && isHostname(`${v_d}${".example"}`) && isHostname(`${`${v_a}${".x"}`}${v_d}`) && isHostname(`${`${`${v_a}${"."}`}${v_d}`}${"x"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LAST = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_d: string = shrinkText("0123456789", shrinkAt(xs, 1));
+  return fails_P_LAST(v_a, v_d) === s.why;
+};
+
+const shrink_P_LAST = (r_a: string, r_d: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LAST, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 1, false);
+  s.add(shrinkRanks("0123456789", r_d), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_d: string = shrinkText("0123456789", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, d = ${shrinkQuote(v_d)}`;
+};
+
 const clause_P_LAST = (t: Suite): boolean => {
   const table_a: string[] = [
     "zOmo7XzoO2ycQMKH8QKm",
@@ -1534,9 +1877,13 @@ const clause_P_LAST = (t: Suite): boolean => {
     const r_d: string = table_d[i];
     const v_a: string = r_a;
     const v_d: string = r_d;
-    const holds: boolean = (!isHostname(v_d) && !isHostname(`${`${v_a}${"."}`}${v_d}`) && isHostname(`${v_d}${".example"}`) && isHostname(`${`${v_a}${".x"}`}${v_d}`) && isHostname(`${`${`${v_a}${"."}`}${v_d}`}${"x"}`));
-    if (!holds) {
-      return t.fail("[P-LAST] a last label of digits is refused alone and after any label, and allowed before one or beside a letter (R-LAST-LABEL)", `sample ${i + 1} of 33 (len(a) = ${toI32(v_a.length)}, len(d) = ${toI32(v_d.length)}): the assertion is false`);
+    const why: string = fails_P_LAST(v_a, v_d);
+    if (why.length > 0) {
+      t.fail("[P-LAST] a last label of digits is refused alone and after any label, and allowed before one or beside a letter (R-LAST-LABEL)", `sample ${i + 1} of 33 (len(a) = ${toI32(v_a.length)}, len(d) = ${toI32(v_d.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LAST(r_a, r_d, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LAST] a last label of digits is refused alone and after any label, and allowed before one or beside a letter (R-LAST-LABEL) — 33 samples");

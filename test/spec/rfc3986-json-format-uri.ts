@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3813a97c3205f7928c8bd68e67e82e3e734b14c738db24541d423e246d349108
+// vector-contract-sha256: 4b213683f7379ff0b0c301f9ff102b07001db803faf2d5c25c53fb41b158e11c
 
 import { Suite } from "nish/testing";
 import { isUri, isUriReference } from "nish/json-format";
@@ -17,6 +17,203 @@ const charAtStr = (s: string, i: i32): string => {
     return "";
   }
   return s.slice(i, i + 1);
+};
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
 };
 
 /**
@@ -2734,6 +2931,25 @@ const clause_R_ASCII_PATH = (t: Suite): boolean => t.eqBool("[R-ASCII-PATH] a ch
  * R-REFERENCE — RFC 3986 §4.1, DEFINITION:
  *   URI-reference = URI / relative-ref
  */
+const fails_P_URI_IS_REFERENCE = (v_a: string): string => {
+  const holds: boolean = ((!isUri(`${"s:"}${v_a}`) || isUriReference(`${"s:"}${v_a}`)) && (!isUri(v_a) || isUriReference(v_a)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_URI_IS_REFERENCE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("1abv#%./:?@[]", shrinkAt(xs, 0));
+  return fails_P_URI_IS_REFERENCE(v_a) === s.why;
+};
+
+const shrink_P_URI_IS_REFERENCE = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_URI_IS_REFERENCE, why);
+  s.add(shrinkRanks("1abv#%./:?@[]", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("1abv#%./:?@[]", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_URI_IS_REFERENCE = (t: Suite): boolean => {
   const table_a: string[] = [
     ":?",
@@ -2940,9 +3156,13 @@ const clause_P_URI_IS_REFERENCE = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 200 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = ((!isUri(`${"s:"}${v_a}`) || isUriReference(`${"s:"}${v_a}`)) && (!isUri(v_a) || isUriReference(v_a)));
-    if (!holds) {
-      return t.fail("[P-URI-IS-REFERENCE] every URI is a URI-reference (R-REFERENCE)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_URI_IS_REFERENCE(v_a);
+    if (why.length > 0) {
+      t.fail("[P-URI-IS-REFERENCE] every URI is a URI-reference (R-REFERENCE)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_URI_IS_REFERENCE(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-URI-IS-REFERENCE] every URI is a URI-reference (R-REFERENCE) — 200 samples");
@@ -2965,6 +3185,25 @@ const clause_P_URI_IS_REFERENCE = (t: Suite): boolean => {
  *   isUri MUST answer true when the whole string matches the URI rule, and
  *   false for every other string.
  */
+const fails_P_PCHAR = (v_a: string): string => {
+  const holds: boolean = (isUri(`${"s:/a"}${v_a}`) && isUriReference(`${"/a"}${v_a}`) && isUri(`${"s://h/"}${v_a}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PCHAR = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0189ABYZabyz!$&'()*+,-./:;=@_~", shrinkAt(xs, 0));
+  return fails_P_PCHAR(v_a) === s.why;
+};
+
+const shrink_P_PCHAR = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PCHAR, why);
+  s.add(shrinkRanks("0189ABYZabyz!$&'()*+,-./:;=@_~", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0189ABYZabyz!$&'()*+,-./:;=@_~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_PCHAR = (t: Suite): boolean => {
   const table_a: string[] = [
     "-b$9ba(;",
@@ -3000,9 +3239,13 @@ const clause_P_PCHAR = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (isUri(`${"s:/a"}${v_a}`) && isUriReference(`${"/a"}${v_a}`) && isUri(`${"s://h/"}${v_a}`));
-    if (!holds) {
-      return t.fail("[P-PCHAR] a path of any characters of pchar is accepted (R-PCHAR, R-UNRESERVED, R-SUB-DELIMS, R-URI-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_PCHAR(v_a);
+    if (why.length > 0) {
+      t.fail("[P-PCHAR] a path of any characters of pchar is accepted (R-PCHAR, R-UNRESERVED, R-SUB-DELIMS, R-URI-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PCHAR(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PCHAR] a path of any characters of pchar is accepted (R-PCHAR, R-UNRESERVED, R-SUB-DELIMS, R-URI-ANSWER) — 29 samples");
@@ -3017,6 +3260,25 @@ const clause_P_PCHAR = (t: Suite): boolean => {
  * R-FRAGMENT — RFC 3986 §3.5, DEFINITION:
  *   fragment = *( pchar / "/" / "?" )
  */
+const fails_P_QUERY = (v_a: string): string => {
+  const holds: boolean = (isUri(`${`${`${"s:?"}${v_a}`}${"#"}`}${v_a}`) && isUriReference(`${`${`${"?"}${v_a}`}${"#"}`}${v_a}`) && !isUriReference(`${`${"#"}${v_a}`}${"#"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_QUERY = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0189ABYZabyz!$&'()*+,-./:;=?@_~", shrinkAt(xs, 0));
+  return fails_P_QUERY(v_a) === s.why;
+};
+
+const shrink_P_QUERY = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_QUERY, why);
+  s.add(shrinkRanks("0189ABYZabyz!$&'()*+,-./:;=?@_~", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0189ABYZabyz!$&'()*+,-./:;=?@_~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_QUERY = (t: Suite): boolean => {
   const table_a: string[] = [
     "&1$~)B@-*++:",
@@ -3052,9 +3314,13 @@ const clause_P_QUERY = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (isUri(`${`${`${"s:?"}${v_a}`}${"#"}`}${v_a}`) && isUriReference(`${`${`${"?"}${v_a}`}${"#"}`}${v_a}`) && !isUriReference(`${`${"#"}${v_a}`}${"#"}`));
-    if (!holds) {
-      return t.fail("[P-QUERY] a query and a fragment of pchar, slash and question mark are accepted (R-QUERY, R-FRAGMENT)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_QUERY(v_a);
+    if (why.length > 0) {
+      t.fail("[P-QUERY] a query and a fragment of pchar, slash and question mark are accepted (R-QUERY, R-FRAGMENT)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_QUERY(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-QUERY] a query and a fragment of pchar, slash and question mark are accepted (R-QUERY, R-FRAGMENT) — 29 samples");
@@ -3071,6 +3337,29 @@ const clause_P_QUERY = (t: Suite): boolean => {
  *   isUriReference MUST answer true when the whole string matches the
  *   URI-reference rule, and false for every other string.
  */
+const fails_P_EXCLUDED = (v_a: string, v_c: string): string => {
+  const v_x: string = `${`${v_a}${v_c}`}${v_a}`;
+  const holds: boolean = (!isUri(`${`${"s"}${v_x}`}${":a"}`) && !isUri(`${"s:"}${v_x}`) && !isUri(`${`${"s://"}${v_x}`}${"@h"}`) && !isUri(`${`${"s://"}${v_x}`}${"/"}`) && !isUri(`${"s://h:"}${v_x}`) && !isUri(`${"s://h/"}${v_x}`) && !isUri(`${"s:?"}${v_x}`) && !isUri(`${"s:#"}${v_x}`) && !isUriReference(v_x) && !isUriReference(`${"/"}${v_x}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EXCLUDED = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_c: string = shrinkText(" \"<>\\^`{|}\t\n\r", shrinkAt(xs, 1));
+  return fails_P_EXCLUDED(v_a, v_c) === s.why;
+};
+
+const shrink_P_EXCLUDED = (r_a: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EXCLUDED, why);
+  s.add(shrinkRanks("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 0, false);
+  s.add(shrinkRanks(" \"<>\\^`{|}\t\n\r", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  const v_c: string = shrinkText(" \"<>\\^`{|}\t\n\r", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_EXCLUDED = (t: Suite): boolean => {
   const table_a: string[] = [
     "nRS",
@@ -3141,10 +3430,13 @@ const clause_P_EXCLUDED = (t: Suite): boolean => {
     const r_c: string = table_c[i];
     const v_a: string = r_a;
     const v_c: string = r_c;
-    const v_x: string = `${`${v_a}${v_c}`}${v_a}`;
-    const holds: boolean = (!isUri(`${`${"s"}${v_x}`}${":a"}`) && !isUri(`${"s:"}${v_x}`) && !isUri(`${`${"s://"}${v_x}`}${"@h"}`) && !isUri(`${`${"s://"}${v_x}`}${"/"}`) && !isUri(`${"s://h:"}${v_x}`) && !isUri(`${"s://h/"}${v_x}`) && !isUri(`${"s:?"}${v_x}`) && !isUri(`${"s:#"}${v_x}`) && !isUriReference(v_x) && !isUriReference(`${"/"}${v_x}`));
-    if (!holds) {
-      return t.fail("[P-EXCLUDED] a character of no rule is refused in every component (R-URI-ANSWER, R-REFERENCE-ANSWER)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_EXCLUDED(v_a, v_c);
+    if (why.length > 0) {
+      t.fail("[P-EXCLUDED] a character of no rule is refused in every component (R-URI-ANSWER, R-REFERENCE-ANSWER)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EXCLUDED(r_a, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-EXCLUDED] a character of no rule is refused in every component (R-URI-ANSWER, R-REFERENCE-ANSWER) — 30 samples");
@@ -3156,6 +3448,28 @@ const clause_P_EXCLUDED = (t: Suite): boolean => {
  * R-PCT — RFC 3986 §2.1, DEFINITION:
  *   pct-encoded = "%" HEXDIG HEXDIG
  */
+const fails_P_PCT = (v_a: string, v_c: string): string => {
+  const holds: boolean = (isUri(`${"s:%"}${v_a}`) && isUriReference(`${"%"}${v_a}`) && !isUri(`${`${"s:%"}${charAtStr(v_a, 0)}`}${v_c}`) && !isUri(`${`${"s:%"}${v_c}`}${charAtStr(v_a, 0)}`) && !isUriReference(`${`${"%"}${charAtStr(v_a, 0)}`}${v_c}`) && !isUriReference(`${`${"%"}${v_c}`}${charAtStr(v_a, 0)}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PCT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("GZgz%/:@`", shrinkAt(xs, 1));
+  return fails_P_PCT(v_a, v_c) === s.why;
+};
+
+const shrink_P_PCT = (r_a: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PCT, why);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_a), 2, false);
+  s.add(shrinkRanks("GZgz%/:@`", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("GZgz%/:@`", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_PCT = (t: Suite): boolean => {
   const table_a: string[] = [
     "bF",
@@ -3220,9 +3534,13 @@ const clause_P_PCT = (t: Suite): boolean => {
     const r_c: string = table_c[i];
     const v_a: string = r_a;
     const v_c: string = r_c;
-    const holds: boolean = (isUri(`${"s:%"}${v_a}`) && isUriReference(`${"%"}${v_a}`) && !isUri(`${`${"s:%"}${charAtStr(v_a, 0)}`}${v_c}`) && !isUri(`${`${"s:%"}${v_c}`}${charAtStr(v_a, 0)}`) && !isUriReference(`${`${"%"}${charAtStr(v_a, 0)}`}${v_c}`) && !isUriReference(`${`${"%"}${v_c}`}${charAtStr(v_a, 0)}`));
-    if (!holds) {
-      return t.fail("[P-PCT] a percent sign needs two hexadecimal digits after it (R-PCT)", `sample ${i + 1} of 27 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_PCT(v_a, v_c);
+    if (why.length > 0) {
+      t.fail("[P-PCT] a percent sign needs two hexadecimal digits after it (R-PCT)", `sample ${i + 1} of 27 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PCT(r_a, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PCT] a percent sign needs two hexadecimal digits after it (R-PCT) — 27 samples");
@@ -3239,6 +3557,25 @@ const clause_P_PCT = (t: Suite): boolean => {
  *   since it is a reg-name, and so MUST a port of any length: neither is a
  *   number here.
  */
+const fails_P_PORT = (v_p: string): string => {
+  const holds: boolean = (isUri(`${"http://h:"}${v_p}`) && isUriReference(`${`${"//h:"}${v_p}`}${"/"}`) && !isUri(`${`${"http://h:"}${v_p}`}${"a"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PORT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_p: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  return fails_P_PORT(v_p) === s.why;
+};
+
+const shrink_P_PORT = (r_p: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PORT, why);
+  s.add(shrinkRanks("0123456789", r_p), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_p: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  return `${s.said()}p = ${shrinkQuote(v_p)}`;
+};
+
 const clause_P_PORT = (t: Suite): boolean => {
   const table_p: string[] = [
     "904363065",
@@ -3274,9 +3611,13 @@ const clause_P_PORT = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_p.length; i += 1) {
     const r_p: string = table_p[i];
     const v_p: string = r_p;
-    const holds: boolean = (isUri(`${"http://h:"}${v_p}`) && isUriReference(`${`${"//h:"}${v_p}`}${"/"}`) && !isUri(`${`${"http://h:"}${v_p}`}${"a"}`));
-    if (!holds) {
-      return t.fail("[P-PORT] a port is any run of digits (R-PORT, R-NO-NUMBERS)", `sample ${i + 1} of 29 (len(p) = ${toI32(v_p.length)}): the assertion is false`);
+    const why: string = fails_P_PORT(v_p);
+    if (why.length > 0) {
+      t.fail("[P-PORT] a port is any run of digits (R-PORT, R-NO-NUMBERS)", `sample ${i + 1} of 29 (len(p) = ${toI32(v_p.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PORT(r_p, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PORT] a port is any run of digits (R-PORT, R-NO-NUMBERS) — 29 samples");

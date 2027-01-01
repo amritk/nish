@@ -6,10 +6,207 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 99613b99f8f836f43944dba4890d80b67e308b4e1b430fa1fddac3167b90f0bd
+// vector-contract-sha256: e9024ea21f80237a4741d4469c32c6de854e82a67b73875644546d23acbb06e6
 
 import { Suite } from "nish/testing";
 import { isEmail } from "nish/json-format";
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
+};
 
 /**
  * a dot string of one atom
@@ -2208,6 +2405,25 @@ const clause_MH_H_RESERVED_LAST = (t: Suite): boolean => t.eqBool("[MH-H-RESERVE
  * R-NO-TAB — rfc5322-json-format-email §5, MUST:
  *   isEmail MUST answer false when a backslash quotes a tab.
  */
+const fails_P_TAB = (v_a: string): string => {
+  const holds: boolean = (!isEmail(`${`${`${`${"\""}${v_a}`}${"\t"}`}${v_a}`}${"\"@example.com"}`) && !isEmail(`${`${`${`${"\""}${v_a}`}${"\\\t"}`}${v_a}`}${"\"@example.com"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_TAB = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return fails_P_TAB(v_a) === s.why;
+};
+
+const shrink_P_TAB = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_TAB, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_TAB = (t: Suite): boolean => {
   const table_a: string[] = [
     "",
@@ -2242,9 +2458,13 @@ const clause_P_TAB = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 28 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isEmail(`${`${`${`${"\""}${v_a}`}${"\t"}`}${v_a}`}${"\"@example.com"}`) && !isEmail(`${`${`${`${"\""}${v_a}`}${"\\\t"}`}${v_a}`}${"\"@example.com"}`));
-    if (!holds) {
-      return t.fail("[P-TAB] a tab is refused between quotes, with or without a backslash (R-NO-CFWS, R-NO-TAB)", `sample ${i + 1} of 28 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_TAB(v_a);
+    if (why.length > 0) {
+      t.fail("[P-TAB] a tab is refused between quotes, with or without a backslash (R-NO-CFWS, R-NO-TAB)", `sample ${i + 1} of 28 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_TAB(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-TAB] a tab is refused between quotes, with or without a backslash (R-NO-CFWS, R-NO-TAB) — 28 samples");
@@ -2261,6 +2481,25 @@ const clause_P_TAB = (t: Suite): boolean => {
  *   isEmail MUST answer false for the obsolete forms, such as a quoted
  *   string that is one of several words of a local part.
  */
+const fails_P_FOLD = (v_a: string): string => {
+  const holds: boolean = (!isEmail(`${`${`${`${"\""}${v_a}`}${"\r\n "}`}${v_a}`}${"\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\r\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\n\"@example.com"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_FOLD = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return fails_P_FOLD(v_a) === s.why;
+};
+
+const shrink_P_FOLD = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_FOLD, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_FOLD = (t: Suite): boolean => {
   const table_a: string[] = [
     "2R3R",
@@ -2296,9 +2535,13 @@ const clause_P_FOLD = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isEmail(`${`${`${`${"\""}${v_a}`}${"\r\n "}`}${v_a}`}${"\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\r\"@example.com"}`) && !isEmail(`${`${"\""}${v_a}`}${"\\\n\"@example.com"}`));
-    if (!holds) {
-      return t.fail("[P-FOLD] a folded line is refused between quotes, and so is a quoted CR or LF (R-NO-CFWS, R-NO-OBS)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_FOLD(v_a);
+    if (why.length > 0) {
+      t.fail("[P-FOLD] a folded line is refused between quotes, and so is a quoted CR or LF (R-NO-CFWS, R-NO-OBS)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_FOLD(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-FOLD] a folded line is refused between quotes, and so is a quoted CR or LF (R-NO-CFWS, R-NO-OBS) — 29 samples");
@@ -2312,6 +2555,28 @@ const clause_P_FOLD = (t: Suite): boolean => {
  *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
  *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
+const fails_P_ATOM = (v_a: string, v_b: string): string => {
+  const holds: boolean = (isEmail(`${v_a}${"@example.com"}`) && isEmail(`${`${`${`${`${v_b}${v_a}`}${"."}`}${v_a}`}${v_b}`}${"@example.com"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_ATOM = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("09AZaz!#$%&'*+-/=?^_`{|}~", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  return fails_P_ATOM(v_a, v_b) === s.why;
+};
+
+const shrink_P_ATOM = (r_a: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_ATOM, why);
+  s.add(shrinkRanks("09AZaz!#$%&'*+-/=?^_`{|}~", r_a), 1, false);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", r_b), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("09AZaz!#$%&'*+-/=?^_`{|}~", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}`;
+};
+
 const clause_P_ATOM = (t: Suite): boolean => {
   const table_a: string[] = [
     "_",
@@ -2834,9 +3099,13 @@ const clause_P_ATOM = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_a: string = r_a;
     const v_b: string = r_b;
-    const holds: boolean = (isEmail(`${v_a}${"@example.com"}`) && isEmail(`${`${`${`${`${v_b}${v_a}`}${"."}`}${v_a}`}${v_b}`}${"@example.com"}`));
-    if (!holds) {
-      return t.fail("[P-ATOM] every character of atext is an atom alone and among letters (R-ATEXT)", `sample ${i + 1} of 256 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_ATOM(v_a, v_b);
+    if (why.length > 0) {
+      t.fail("[P-ATOM] every character of atext is an atom alone and among letters (R-ATEXT)", `sample ${i + 1} of 256 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_ATOM(r_a, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-ATOM] every character of atext is an atom alone and among letters (R-ATEXT) — 256 samples");
@@ -2850,6 +3119,25 @@ const clause_P_ATOM = (t: Suite): boolean => {
  *   not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" /
  *   "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
  */
+const fails_P_NO_ATOM = (v_a: string): string => {
+  const holds: boolean = (!isEmail(`${`${"a"}${v_a}`}${"b@example.com"}`) && !isEmail(`${v_a}${"@example.com"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_NO_ATOM = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText(" (),:;<>@[\\]", shrinkAt(xs, 0));
+  return fails_P_NO_ATOM(v_a) === s.why;
+};
+
+const shrink_P_NO_ATOM = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_NO_ATOM, why);
+  s.add(shrinkRanks(" (),:;<>@[\\]", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText(" (),:;<>@[\\]", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_NO_ATOM = (t: Suite): boolean => {
   const table_a: string[] = [
     "[",
@@ -2868,9 +3156,13 @@ const clause_P_NO_ATOM = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 12 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isEmail(`${`${"a"}${v_a}`}${"b@example.com"}`) && !isEmail(`${v_a}${"@example.com"}`));
-    if (!holds) {
-      return t.fail("[P-NO-ATOM] a character outside atext is refused in an atom (R-ATEXT)", `sample ${i + 1} of 12 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_NO_ATOM(v_a);
+    if (why.length > 0) {
+      t.fail("[P-NO-ATOM] a character outside atext is refused in an atom (R-ATEXT)", `sample ${i + 1} of 12 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_NO_ATOM(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-NO-ATOM] a character outside atext is refused in an atom (R-ATEXT) — 12 samples");
@@ -2886,6 +3178,25 @@ const clause_P_NO_ATOM = (t: Suite): boolean => {
  *   qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including
  *   %d93-126 / ; "\" or the quote character obs-qtext
  */
+const fails_P_QUOTED = (v_a: string): string => {
+  const holds: boolean = isEmail(`${`${"\""}${v_a}`}${"\"@example.com"}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_QUOTED = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789AZaz !#$%&'()*+,-./:;<=>?@[]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_QUOTED(v_a) === s.why;
+};
+
+const shrink_P_QUOTED = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_QUOTED, why);
+  s.add(shrinkRanks("0123456789AZaz !#$%&'()*+,-./:;<=>?@[]^_`{|}~", r_a), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789AZaz !#$%&'()*+,-./:;<=>?@[]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_QUOTED = (t: Suite): boolean => {
   const table_a: string[] = [
     ".22. |-?Z0",
@@ -3148,9 +3459,13 @@ const clause_P_QUOTED = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 256 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = isEmail(`${`${"\""}${v_a}`}${"\"@example.com"}`);
-    if (!holds) {
-      return t.fail("[P-QUOTED] printable text without a quote or a backslash may stand between quotes (R-QUOTED, R-QTEXT)", `sample ${i + 1} of 256 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_QUOTED(v_a);
+    if (why.length > 0) {
+      t.fail("[P-QUOTED] printable text without a quote or a backslash may stand between quotes (R-QUOTED, R-QTEXT)", `sample ${i + 1} of 256 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_QUOTED(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-QUOTED] printable text without a quote or a backslash may stand between quotes (R-QUOTED, R-QTEXT) — 256 samples");
@@ -3162,6 +3477,25 @@ const clause_P_QUOTED = (t: Suite): boolean => {
  * R-PAIR — RFC 5322 §3.2.1, DEFINITION:
  *   quoted-pair = ("\" (VCHAR / WSP)) / obs-qp
  */
+const fails_P_PAIR = (v_a: string): string => {
+  const holds: boolean = isEmail(`${`${"\"\\"}${v_a}`}${"\"@example.com"}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PAIR = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_PAIR(v_a) === s.why;
+};
+
+const shrink_P_PAIR = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PAIR, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_PAIR = (t: Suite): boolean => {
   const table_a: string[] = [
     "9",
@@ -3263,9 +3597,13 @@ const clause_P_PAIR = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 95 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = isEmail(`${`${"\"\\"}${v_a}`}${"\"@example.com"}`);
-    if (!holds) {
-      return t.fail("[P-PAIR] a backslash quotes any printable character (R-PAIR)", `sample ${i + 1} of 95 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_PAIR(v_a);
+    if (why.length > 0) {
+      t.fail("[P-PAIR] a backslash quotes any printable character (R-PAIR)", `sample ${i + 1} of 95 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PAIR(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PAIR] a backslash quotes any printable character (R-PAIR) — 95 samples");
@@ -3282,6 +3620,28 @@ const clause_P_PAIR = (t: Suite): boolean => {
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
  */
+const fails_P_BACKTICK = (v_a: string, v_b: string): string => {
+  const holds: boolean = (!isEmail(`${`${`${"joe@"}${v_a}`}${v_b}`}${v_a}`) && !isEmail(`${`${`${`${"joe@["}${v_a}`}${v_b}`}${v_a}`}${":x]"}`) && !isEmail(`${`${"joe@[IPv6:"}${v_b}`}${"::]"}`) && isEmail(`${`${"joe@[IPv6:"}${v_a}`}${"::]"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_BACKTICK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("abcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("`", shrinkAt(xs, 1));
+  return fails_P_BACKTICK(v_a, v_b) === s.why;
+};
+
+const shrink_P_BACKTICK = (r_a: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_BACKTICK, why);
+  s.add(shrinkRanks("abcdef", r_a), 1, false);
+  s.add(shrinkRanks("`", r_b), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("abcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("`", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}`;
+};
+
 const clause_P_BACKTICK = (t: Suite): boolean => {
   const table_a: string[] = [
     "dcbf",
@@ -3392,9 +3752,13 @@ const clause_P_BACKTICK = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_a: string = r_a;
     const v_b: string = r_b;
-    const holds: boolean = (!isEmail(`${`${`${"joe@"}${v_a}`}${v_b}`}${v_a}`) && !isEmail(`${`${`${`${"joe@["}${v_a}`}${v_b}`}${v_a}`}${":x]"}`) && !isEmail(`${`${"joe@[IPv6:"}${v_b}`}${"::]"}`) && isEmail(`${`${"joe@[IPv6:"}${v_a}`}${"::]"}`));
-    if (!holds) {
-      return t.fail("[P-BACKTICK] the character before `a` is refused in a domain, in a tag and in an IPv6 address (R-DOMAIN, R-LITERALS)", `sample ${i + 1} of 50 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_BACKTICK(v_a, v_b);
+    if (why.length > 0) {
+      t.fail("[P-BACKTICK] the character before `a` is refused in a domain, in a tag and in an IPv6 address (R-DOMAIN, R-LITERALS)", `sample ${i + 1} of 50 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_BACKTICK(r_a, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-BACKTICK] the character before `a` is refused in a domain, in a tag and in an IPv6 address (R-DOMAIN, R-LITERALS) — 50 samples");
@@ -3408,6 +3772,25 @@ const clause_P_BACKTICK = (t: Suite): boolean => {
  *   IPv4 address, IPv6: and an IPv6 address, or another tag, a colon and
  *   some dtext.
  */
+const fails_P_CONTENT = (v_a: string): string => {
+  const holds: boolean = isEmail(`${`${"joe@[tag:"}${v_a}`}${"]"}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CONTENT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("09AZaz!\"#$%&'()*+,-./:;<=>?@^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_CONTENT(v_a) === s.why;
+};
+
+const shrink_P_CONTENT = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CONTENT, why);
+  s.add(shrinkRanks("09AZaz!\"#$%&'()*+,-./:;<=>?@^_`{|}~", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("09AZaz!\"#$%&'()*+,-./:;<=>?@^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_CONTENT = (t: Suite): boolean => {
   const table_a: string[] = [
     "@-'Z|>Z|&*Z^",
@@ -3614,9 +3997,13 @@ const clause_P_CONTENT = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 200 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = isEmail(`${`${"joe@[tag:"}${v_a}`}${"]"}`);
-    if (!holds) {
-      return t.fail("[P-CONTENT] the content of a general literal is any printable character but a space, a bracket and a backslash (R-LITERALS)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_CONTENT(v_a);
+    if (why.length > 0) {
+      t.fail("[P-CONTENT] the content of a general literal is any printable character but a space, a bracket and a backslash (R-LITERALS)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CONTENT(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CONTENT] the content of a general literal is any printable character but a space, a bracket and a backslash (R-LITERALS) — 200 samples");
