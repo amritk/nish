@@ -28080,18 +28080,6 @@ const DECLARED = [
     changelog: "two memories by default for the wasm-host profile",
     why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
   },
-  // A guarded loader marks a failed release or keep a `trap` only when no
-  // panic recorded its own kind first (guardLoader, src/interop/wasm.ts).
-  ...[
-    ["tests/cases/host_import_string.ts", "host_import_string.mjs"],
-    ["tests/link/net_fetch_async_dns_slow/main.ts", "main.mjs"],
-    ["tests/link/storage_lend_import/main.ts", "main.mjs"],
-  ].map(([program, file]) => ({
-    program,
-    file,
-    changelog: "the panic kind a failed root keep recorded",
-    why: "the guarded loader's catch around the arena release keeps a panic kind already recorded instead of overwriting it with `trap`",
-  })),
   // The security fixes of this release move the std modules they touch and
   // every program that lays out or calls what they changed.
   {
