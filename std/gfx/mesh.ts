@@ -39,6 +39,9 @@
  * when that returns. Small meshes share their buffers. A triangle whose
  * corners run counter-clockwise on the target faces the viewer;
  * `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only them.
+ *
+ * A mesh of `gfxMeshMoving` takes new vertices from `gfxMeshWrite` in any
+ * frame: cloth, ribbons, water and trails.
  */
 // @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/features/module-storage/page.ts): no file for tsc.
 import { nishPageGfxMeshIndices, nishPageGfxMeshNew, nishPageGfxMeshVertices } from "nish/gfx/page"
@@ -121,6 +124,13 @@ const MESH_LARGEST_INDEX: i32 = 65535
  */
 const MESH_WINDOW: i32 = 65536
 
+/** The floats a write copies on the stack at most: 4 KiB, the largest array the compiler keeps there. */
+const PART_FLOATS: i32 = 1024
+
+/** What a mesh's entry in `GFX_MESH_TABLE` ends in once the GPU holds all of it: one that stays as it is, and one that changes. */
+const MESH_FIXED: i32 = 1
+const MESH_MOVING: i32 = 2
+
 /** The floats of `GFX_MESH_INSTANCES`. */
 export const GFX_MAX_INSTANCE_FLOATS: i32 = 65536
 
@@ -146,8 +156,9 @@ export const GFX_MESH_INSTANCES = new Float32Array(65536)
 export const GFX_MESH_FRAME = new Float32Array(256)
 
 /**
- * What each mesh is, for `gfxDrawMesh`. Its number of floats, its number of
- * indices, its largest index, and 1 once the GPU holds all of it.
+ * What each mesh is, for `gfxDrawMesh` and `gfxMeshWrite`. Its number of
+ * floats, its number of indices, its largest index, and what it is ready for:
+ * 0 until the GPU holds all of it, then 1, or 2 for a mesh of `gfxMeshMoving`.
  */
 export const GFX_MESH_TABLE = new Int32Array(1024 * 4)
 
@@ -450,12 +461,13 @@ const entryRow = (name: string, usual: string): i32 => {
 }
 
 /**
- * Sends elements `from` to `end` of a large mesh's vertices. The copy is this
- * call's own, so it is freed before the next one is made: a window is proven
- * in range, and so cannot panic, only when it lends the whole of an array.
+ * Sends elements `from` to `end` of `vertices` to a mesh, from its float `to`.
+ * The copy is this call's own, so it is freed before the next one is made: a
+ * window is proven in range, and so cannot panic, only when it lends the whole
+ * of an array.
  */
-const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
-  if (from < 0 || from >= end || end > toI32(vertices.length)) {
+const sendVertexPart = (id: i32, to: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
+  if (to < 0 || from < 0 || from >= end || end > toI32(vertices.length)) {
     return false
   }
   const size: i32 = end - from
@@ -469,7 +481,7 @@ const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): b
       part[i] = vertices[at]
     }
   }
-  return nishPageGfxMeshVertices(id, toU32(from), part, 0, toU32(part.length)) === 1
+  return nishPageGfxMeshVertices(id, toU32(to), part, 0, toU32(part.length)) === 1
 }
 
 /** `sendVertexPart`, of indices. */
@@ -491,15 +503,21 @@ const sendIndexPart = (id: i32, indices: Int32Array, from: i32, end: i32): boole
   return nishPageGfxMeshIndices(id, toU32(from), part, 0, toU32(part.length)) === 1
 }
 
-/** Sends all of a mesh's vertices, in order. A mesh of one window is not copied. */
-const sendVertices = (id: i32, vertices: Float32Array): boolean => {
+/**
+ * Sends the first `count` floats of `vertices` to a mesh, from its float `to`,
+ * in order. A whole array of one window is not copied.
+ */
+const sendVertices = (id: i32, to: i32, vertices: Float32Array, count: i32): boolean => {
   const floats: i32 = toI32(vertices.length)
-  if (floats <= MESH_WINDOW) {
-    return nishPageGfxMeshVertices(id, 0, vertices, 0, toU32(vertices.length)) === 1
+  if (to > MESH_FLOATS) {
+    return false
   }
-  for (let from: i32 = 0; from >= 0 && from < floats && from < MESH_FLOATS; from += MESH_WINDOW) {
-    const end: i32 = floats - from < MESH_WINDOW ? floats : from + MESH_WINDOW
-    if (!sendVertexPart(id, vertices, from, end)) {
+  if (count === floats && count <= MESH_WINDOW) {
+    return nishPageGfxMeshVertices(id, toU32(to), vertices, 0, toU32(vertices.length)) === 1
+  }
+  for (let from: i32 = 0; from >= 0 && from < count && from < MESH_FLOATS; from += MESH_WINDOW) {
+    const end: i32 = count - from < MESH_WINDOW ? count : from + MESH_WINDOW
+    if (!sendVertexPart(id, to + from, vertices, from, end)) {
       return false
     }
   }
@@ -522,27 +540,15 @@ const sendIndices = (id: i32, indices: Int32Array): boolean => {
 }
 
 /**
- * Sends a mesh of triangles to the GPU, which keeps it until the game ends.
- * Call it from `App.setup`. Both arrays are read during the call and never
- * after it. A mesh declared by a later frame is drawn too, but each call makes
- * its GPU copy in that frame, and natively a program with no mesh from `setup`
- * then also makes what every mesh's instances cross in.
+ * Declares a mesh of `floats` floats and checks its indices, sending neither.
+ * `finishMesh` does the rest.
  *
- * @param vertices the vertices, records of the stride of the shaders that draw it
- * @param indices three indices a triangle, counted in vertices, each 0 to
- * 65535; one or two left over at the end draw nothing
- * @returns the mesh's id, or -1 for no vertices or no indices, an index
- * below 0, past 65535 or not below the number of floats in `vertices`,
- * `GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
- * MiB in all, or no GPU to send it to, as in a page whose game sets neither
- * `App.scene` nor `App.post`. An index past the vertices themselves
- * is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+ * @returns its id, or -1 as `gfxMesh` answers
  */
-export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
+const declareMesh = (floats: i32, indices: Int32Array, kind: i32): i32 => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]
   const usedFloats: f64 = GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT]
   const usedWords: f64 = GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT]
-  const floats: i32 = toI32(vertices.length)
   const count: i32 = toI32(indices.length)
   if (!(n >= 0.0) || n >= toF64(GFX_MAX_MESHES) || floats < 1 || count < 1) {
     return -1
@@ -574,7 +580,7 @@ export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   if (at < 0 || at + 3 >= toI32(GFX_MESH_TABLE.length)) {
     return -1
   }
-  if (nishPageGfxMeshNew(toU32(floats), toU32(count), 0) !== id + 1) {
+  if (nishPageGfxMeshNew(toU32(floats), toU32(count), kind === MESH_MOVING ? 1 : 0) !== id + 1) {
     return -1
   }
   GFX_MESH_TABLE[at] = floats
@@ -584,11 +590,181 @@ export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   GFX_PASS_STATE[GFX_PASS_MESHES_AT] = n + 1.0
   GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = usedFloats + toF64(floats)
   GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = usedWords + words
-  if (!sendVertices(id, vertices) || !sendIndices(id, indices)) {
+  return id
+}
+
+/** Sends a declared mesh its indices, the last of it to come, and marks it ready. */
+const finishMesh = (id: i32, indices: Int32Array, kind: i32): i32 => {
+  const at: i32 = id * GFX_MESH_INTS + 3
+  if (at < 0 || at >= toI32(GFX_MESH_TABLE.length) || !sendIndices(id, indices)) {
     return -1
   }
-  GFX_MESH_TABLE[at + 3] = 1
+  GFX_MESH_TABLE[at] = kind
   return id
+}
+
+/**
+ * Sends a mesh of triangles to the GPU, which keeps it until the game ends.
+ * Call it from `App.setup`. Both arrays are read during the call and never
+ * after it. A mesh declared by a later frame is drawn too, but each call makes
+ * its GPU copy in that frame, and natively a program with no mesh from `setup`
+ * then also makes what every mesh's instances cross in.
+ *
+ * @param vertices the vertices, records of the stride of the shaders that draw it
+ * @param indices three indices a triangle, counted in vertices, each 0 to
+ * 65535; one or two left over at the end draw nothing
+ * @returns the mesh's id, or -1 for no vertices or no indices, an index
+ * below 0, past 65535 or not below the number of floats in `vertices`,
+ * `GFX_MAX_MESHES` meshes already, vertices past 128 MiB or indices past 64
+ * MiB in all, or no GPU to send it to, as in a page whose game sets neither
+ * `App.scene` nor `App.post`. An index past the vertices themselves
+ * is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+ */
+export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
+  const floats: i32 = toI32(vertices.length)
+  const id: i32 = declareMesh(floats, indices, MESH_FIXED)
+  if (id < 0 || id >= GFX_MAX_MESHES || !sendVertices(id, 0, vertices, floats)) {
+    return -1
+  }
+  return finishMesh(id, indices, MESH_FIXED)
+}
+
+/**
+ * Declares a mesh whose vertices change: room for `floats` floats, all 0 until
+ * `gfxMeshWrite` writes them, and triangles that stay as they are. Call it
+ * from `App.setup`, as `gfxMesh`; it takes one of the same ids, and counts
+ * against the same limits. `gfxDrawMesh` draws it.
+ *
+ * @param floats the floats of its vertices, records of the stride of the
+ * shaders that draw it
+ * @param indices as `gfxMesh` takes them
+ * @returns the mesh's id, or -1 for `floats` below 1 and for each reason
+ * `gfxMesh` answers -1
+ */
+export const gfxMeshMoving = (floats: i32, indices: Int32Array): i32 => {
+  const id: i32 = declareMesh(floats, indices, MESH_MOVING)
+  if (id < 0 || id >= GFX_MAX_MESHES) {
+    return -1
+  }
+  return finishMesh(id, indices, MESH_MOVING)
+}
+
+/**
+ * Writes the first `count` floats of `data` to a changing mesh, from its float
+ * `to`, each window of them copied to `part` and sent from there. The last
+ * window ends where the floats do, so it can send some of the one before it
+ * again.
+ */
+const writeWindows = (id: i32, to: i32, data: Float32Array, count: i32, part: Float32Array): boolean => {
+  const size: i32 = toI32(part.length)
+  if (to < 0 || to > MESH_FLOATS || size < 1 || size > PART_FLOATS || size > count) {
+    return false
+  }
+  for (let sent: i32 = 0; sent >= 0 && sent < count && sent < PART_FLOATS; sent += size) {
+    const from: i32 = count - sent < size ? count - size : sent
+    if (from < 0 || from > PART_FLOATS) {
+      return false
+    }
+    for (let i: i32 = 0; i < toI32(part.length) && i < PART_FLOATS; i++) {
+      const at: i32 = from + i
+      if (at >= 0 && at < toI32(data.length)) {
+        part[i] = data[at]
+      }
+    }
+    if (nishPageGfxMeshVertices(id, toU32(to + from), part, 0, toU32(part.length)) !== 1) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Writes 1 to `PART_FLOATS` floats that are part of an array, in one window or
+ * two. Each array here is one the compiler keeps on the stack, as its size is
+ * fixed and at most 4 KiB, and the largest that fits the floats is more than
+ * half of them, so a second window always ends the write.
+ */
+const writePart = (id: i32, to: i32, data: Float32Array, count: i32): boolean => {
+  if (count >= 1024) {
+    return writeWindows(id, to, data, count, new Float32Array(1024))
+  }
+  if (count >= 512) {
+    return writeWindows(id, to, data, count, new Float32Array(512))
+  }
+  if (count >= 256) {
+    return writeWindows(id, to, data, count, new Float32Array(256))
+  }
+  if (count >= 128) {
+    return writeWindows(id, to, data, count, new Float32Array(128))
+  }
+  if (count >= 64) {
+    return writeWindows(id, to, data, count, new Float32Array(64))
+  }
+  if (count >= 32) {
+    return writeWindows(id, to, data, count, new Float32Array(32))
+  }
+  if (count >= 16) {
+    return writeWindows(id, to, data, count, new Float32Array(16))
+  }
+  if (count >= 8) {
+    return writeWindows(id, to, data, count, new Float32Array(8))
+  }
+  if (count >= 4) {
+    return writeWindows(id, to, data, count, new Float32Array(4))
+  }
+  if (count >= 2) {
+    return writeWindows(id, to, data, count, new Float32Array(2))
+  }
+  return writeWindows(id, to, data, count, new Float32Array(1))
+}
+
+/**
+ * Writes the first `count` floats of `data` into a mesh of `gfxMeshMoving`,
+ * from float `to` of it. The rest of the mesh keeps what it had, and `data` is
+ * the program's again when this returns.
+ *
+ * Every write of a frame lands before any draw of that frame, whichever was
+ * called first. Of two writes to one place the second is what every draw of
+ * the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
+ *
+ * A whole array of at most 65,536 floats is sent as it is, and part of an array
+ * of at most 1,024 is copied on the stack, so neither allocates. A longer write
+ * is copied through temporary memory, 65,536 floats at a time, each freed in the
+ * call.
+ *
+ * On a page with two memories, the default, each call this makes to the page
+ * also copies the module's storage out and back, so a few large writes cost less
+ * than many small ones.
+ *
+ * @param mesh a mesh of `gfxMeshMoving`
+ * @param to the first float of the mesh to write
+ * @param data the floats
+ * @param count how many of them to write, at least 1
+ * @returns false for a mesh `gfxMeshMoving` did not declare, `to` below 0,
+ * `count` below 1 or past the end of `data`, or floats past the mesh's end.
+ * Nothing is written then. Refused in `App.scene` or `App.post`, the frame is
+ * not ready either; anywhere else, this answer is the only sign
+ */
+export const gfxMeshWrite = (mesh: i32, to: i32, data: Float32Array, count: i32): boolean => {
+  if (mesh < 0 || mesh >= GFX_MAX_MESHES) {
+    return gfxPassRefuse()
+  }
+  const at: i32 = mesh * GFX_MESH_INTS
+  if (at + 3 >= toI32(GFX_MESH_TABLE.length) || GFX_MESH_TABLE[at + 3] !== MESH_MOVING) {
+    return gfxPassRefuse()
+  }
+  const floats: i32 = toI32(data.length)
+  if (to < 0 || count < 1 || count > floats) {
+    return gfxPassRefuse()
+  }
+  // In f64, where the sum cannot overflow.
+  if (toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {
+    return gfxPassRefuse()
+  }
+  // A whole array is never cut up. sendVertices copies only past one window.
+  const part: boolean = count < floats && count <= PART_FLOATS
+  const sent: boolean = part ? writePart(mesh, to, data, count) : sendVertices(mesh, to, data, count)
+  return sent || gfxPassRefuse()
 }
 
 /**
@@ -614,13 +790,13 @@ export const gfxFrameUniform = (index: i32, value: f64): boolean => {
  * `first` of `GFX_MESH_INSTANCES` first.
  *
  * @param shader a shader of `gfxShaderFrom` with a vertex stride
- * @param mesh a mesh of `gfxMesh`
+ * @param mesh a mesh of `gfxMesh` or `gfxMeshMoving`
  * @param first the first instance's record, counted in the shader's `instanceStride`
  * @param count the instances, at least 1
  * @returns false, and the frame is not ready, for each other refusal of
- * `gfxDraw`, a shader with no vertex stride, a mesh `gfxMesh` did not declare, a mesh
- * with an index past its vertices at the shader's stride, or instances past
- * `GFX_MESH_INSTANCES`
+ * `gfxDraw`, a shader with no vertex stride, a mesh neither of them declared,
+ * a mesh with an index past its vertices at the shader's stride, or instances
+ * past `GFX_MESH_INSTANCES`
  */
 export const gfxDrawMesh = (shader: i32, mesh: i32, first: i32, count: i32): boolean => {
   if (shader < 0 || shader >= GFX_MAX_SHADERS || mesh < 0 || mesh >= GFX_MAX_MESHES) {
@@ -637,7 +813,7 @@ export const gfxDrawMesh = (shader: i32, mesh: i32, first: i32, count: i32): boo
   if (layout + 1 >= toI32(GFX_PASS_SHADERS.length) || at + 3 >= toI32(GFX_MESH_TABLE.length)) {
     return gfxPassRefuse()
   }
-  if (GFX_MESH_TABLE[at + 3] !== 1) {
+  if (GFX_MESH_TABLE[at + 3] < MESH_FIXED) {
     return gfxPassRefuse()
   }
   // In f64, where neither product can overflow.
