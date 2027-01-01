@@ -701,11 +701,13 @@ export const isNativePointer = (table: TypeTable, type: i32): boolean => {
  * WP89 S5a: whether a field of a handle class typed `type` is one it owns: a
  * `CPtr`, an opaque `declare class`, a `HostHandle<K>` or another handle
  * class, each but a `HostHandle` perhaps `| null`: a `HostHandle` is a scalar,
- * refused as nullable before this runs, whose none is `0`.
+ * refused as nullable before this runs, whose none is `0`. WP56: an `i32` too
+ * in `nish:string`'s source, where `FileWriter` owns a descriptor; an `i32` a
+ * program's class holds is a number nobody has to close.
  */
 const ownedFieldType = (ctx: CheckContext, type: i32): boolean => {
   const bare = ctx.table.stripNull(type)
-  if (isNativePointer(ctx.table, bare)) {
+  if (isNativePointer(ctx.table, bare) || (bare === T_I32 && ctx.program.isBuilderLibrary())) {
     return true
   }
   return ctx.table.isStruct(bare) && ctx.table.isHandleClass(bare)

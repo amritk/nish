@@ -26,6 +26,14 @@ export enum BuilderCall {
   TextOf = 6,
   /** `clearIn(b)`: a store of 0 to `length`. */
   Clear = 7,
+  /** `createOut(path)`: `nish_file_create`. */
+  Create = 8,
+  /** `writeOut(fd, text)`: `nish_file_write_builder`. */
+  Write = 9,
+  /** `writeRange(fd, bytes, start, end)`: `nish_file_write` of an array's window. */
+  WriteRange = 10,
+  /** `closeOut(fd)`: `nish_file_close`. */
+  Close = 11,
 }
 
 /** The role of a function of `nish:string`'s source named `name`. */
@@ -48,8 +56,27 @@ const roleNamed = (name: string): BuilderCall => {
   if (name === "textOf") {
     return BuilderCall.TextOf
   }
+  if (name === "createOut") {
+    return BuilderCall.Create
+  }
+  if (name === "writeOut") {
+    return BuilderCall.Write
+  }
+  if (name === "writeRange") {
+    return BuilderCall.WriteRange
+  }
+  if (name === "closeOut") {
+    return BuilderCall.Close
+  }
   return name === "clearIn" ? BuilderCall.Clear : BuilderCall.None
 }
+
+/** Whether `role` is one of a write handle's intrinsics, which write a file and no builder. */
+export const isFileRole = (role: BuilderCall): boolean =>
+  role === BuilderCall.Create ||
+  role === BuilderCall.Write ||
+  role === BuilderCall.WriteRange ||
+  role === BuilderCall.Close
 
 /** The `BuilderCall` role of `sig` where `program` defines it: none takes a type parameter, so the module names them. */
 export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): BuilderCall =>

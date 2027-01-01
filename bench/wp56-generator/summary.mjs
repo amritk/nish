@@ -9,9 +9,10 @@ import { readFileSync } from "node:fs"
 import { medianOf } from "../par-reading.mjs"
 
 const MB = 1e6
-// G2 allows one file's generation this many times the file's own size. `flush.ts`,
-// when it is added, has a tighter limit of its own there: 1 MB.
+// G2 allows one file's generation this many times the file's own size. `flush.ts`
+// never holds the whole file, so its limit is a flat one.
 const SINGLE_FACTOR = 2.5
+const FLUSH_LIMIT = 1
 
 /** `side` to its samples in round order, by row (`files 1000`, `single 3951`). */
 const rows = new Map()
@@ -84,7 +85,7 @@ for (const name of names) {
     if (!key.startsWith("single") || run === undefined) {
       continue
     }
-    const limit = medianOf(at("files 0")) + (SINGLE_FACTOR * run.bytes) / MB
+    const limit = medianOf(at("files 0")) + (name === "flush" ? FLUSH_LIMIT : (SINGLE_FACTOR * run.bytes) / MB)
     const peak = medianOf(run.rss)
     console.log(
       `G2 ${name}: ${peak <= limit ? "met" : "missed"}: one ${(run.bytes / MB).toFixed(2)} MB file peaks at ${peak.toFixed(2)} MB, limit ${limit.toFixed(2)} MB`

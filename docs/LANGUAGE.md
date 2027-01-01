@@ -8875,7 +8875,9 @@ test only when the dispose writes one (`const p = this.f; if (p !== null)`);
 a dispose that is the single call `close(this.f)` calls it with the field as
 it is, `null` included (`ffi_handle_shapes`). The `using` is where the program reaches `ffi`, so
 `--deny ffi` refuses it and names the close (`caps_ffi_handle`,
-`reject_ffi_handle_deny`).
+`reject_ffi_handle_deny`). `nish:fs`'s `FileWriter` is the one handle class
+that owns a file descriptor and no C pointer, and its `using` reaches
+`fs.write` instead ([File I/O](#file-io)).
 
 A panic and `process.exit` do not close: the process ends, and the operating
 system takes back the descriptor. What it does not take back is what a C
@@ -11972,8 +11974,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize` and `fileClose`. An
-import of a [removed `…Result` name](#the-removed-result-names) is refused.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`,
+`fileCreate` and its type `FileWriter`. An import of a [removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -13901,6 +13903,7 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
 | `fileSize` | `i32` | `Result<i64, i32>` | write |
 | `fileClose` | `i32` | `Result<void, i32>` | write |
+| `fileCreate` | `string` | `Result<FileWriter, i32>` | write |
 
 Every file builtin answers a `Result` whose `Err` is the **positive** errno.
 Twelve of them answered something else before #2981: `renameSync`,
@@ -14179,6 +14182,53 @@ place of WASI's own (`EBADF` 8, `ENOENT` 44). `lstatOwnerModeSync` and
 included. Under `--emit-ts` the Node host answers the same numbers.
 
 - *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
+
+**`fileCreate(path: string): Result<FileWriter, i32>`** creates the file at
+mode `0644`, or empties the one there, and keeps it open so that a program can
+write it a part at a time. It is imported from `nish:fs`; there is no global.
+It opens as `writeFileSync` does, a symbolic link as the last component
+refused, and answers `Err` of the same errno.
+
+- **The handle.** `FileWriter` is a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr) whose field is the
+  descriptor, so `using file = fileCreate(path).orReturn()` closes the file at
+  every exit of the block. One that nothing closes is refused (NL2560,
+  `reject_file_create_leak`), and the name does not outlive its block
+  (`reject_file_create_after_close`), so neither is checked at run time. No
+  other class may own an integer field this way
+  (`reject_file_create_plain_class`).
+- **`write(text: Builder): Result<void, i32>`** writes the builder's text
+  where the last write ended, from the builder's own block, and leaves the
+  builder as it was. `clear()` after it keeps the block for the next part.
+- **`writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>`**
+  writes `bytes[start]` up to, not including, `bytes[end]`. The range is
+  checked as `bytes.slice`'s is: a default build proves it or refuses the
+  program, and an `--allow-panics` build stops with `slice out of range`.
+- **A failed write** answers the errno and may have written a part of its
+  bytes. The close answers nothing, so an error the file system reports only
+  at the close is not seen. `writeFileSync` does not report one either.
+- **Capability.** All of it is `fs.write`, the close included, which reaches no
+  `ffi`. A `wasm32` build has no builder and so no write handle (NL2916,
+  `tests/link/file_create_reject_wasm`).
+
+```typescript
+import { fileCreate } from "nish:fs";
+import { builder } from "nish:string";
+
+const save = (path: string, lines: i32): Result<void, i32> => {
+  using file = fileCreate(path).orReturn();
+  const out = builder();
+  for (let i: i32 = 0; i < lines; i++) {
+    out.append(`line ${i}\n`);
+    file.write(out).orReturn();
+    out.clear();
+  }
+  return Ok();
+};
+```
+
+- *Tests:* `file_create`, `tests/link/file_create_text` (natively and under
+  Node).
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
@@ -17897,7 +17947,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
 | `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `fileCreate` and its `FileWriter`'s writes and close (`file_create`) |
 | `net` | every `nish:net` function (`caps_net`); its `NET_*` constants are integers and need none |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

@@ -45,6 +45,7 @@ import {
   isAppendedTemplate,
   isAppendOfText,
   isBuilderIntrinsic,
+  isFileRole,
   mayKeepBuilder,
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
@@ -72,6 +73,7 @@ import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
   CAP_FFI,
+  CAP_FS_WRITE,
   CAP_NONE,
   CAP_UNLABELLED,
   CAPABILITY_COUNT,
@@ -4961,7 +4963,8 @@ class FactCollector {
    * WP53 H1.2: a `new` of a handle class is a `using`'s initialiser, and every
    * exit of its block calls the close the class's dispose names, which is C's:
    * `ffi` is exercised there, named at the `using`, as a call written there
-   * would be (`addCallee`).
+   * would be (`addCallee`). `FileWriter`'s close is the one that is not C's:
+   * it is part of `fileCreate`, and so `fs.write` (WP56).
    */
   noteHandleClose(node: Node): void {
     const info = openedHandle(this.unit.program, this.table, node)
@@ -4972,7 +4975,11 @@ class FactCollector {
       this.facts.callees.add(close.name)
       this.facts.wholeCallees.add(close.name)
       if (this.known !== null) {
-        this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+        if (close.foreign()) {
+          this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+        } else {
+          this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", node, 0)
+        }
       }
     }
   }
@@ -6082,7 +6089,7 @@ const collectStatedFacts = (
 
   // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
   if (isBuilderIntrinsic(program, sig)) {
-    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig), sig.decl))
     return facts
   }
 
@@ -6700,12 +6707,17 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
  * thread's builder stack is allocator state, as the arena is, and counts as no
  * shared write. `textOf` writes only the string it answers, a fresh one. A
  * growth can end the program (`nish_oom`), so only `clearIn`, one store,
- * surely returns.
+ * surely returns. A write handle's four (`isFileRole`) write a file and no
+ * memory a program sees, which is `fs.write`, offered at `at`.
  */
-const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall): BodilessStance => {
+const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall, at: Node): BodilessStance => {
   facts.effect = EFFECT_WRITE
   facts.readsMemory = true
   facts.willReturn = role === BuilderCall.Clear
+  if (isFileRole(role)) {
+    facts.offerCapability(CAP_FS_WRITE, "fileCreate", at, 0)
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
   if (role === BuilderCall.Open) {
     facts.makesBuilders = true
   }

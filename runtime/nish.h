@@ -784,6 +784,14 @@ int32_t nish_file_open(const nish_str *path);
 int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos);
 int64_t nish_file_size(int32_t fd);
 int32_t nish_file_close(int32_t fd);
+/* `fileCreate(path)` and the writes of its `FileWriter` (WP56): a file opened
+ * as `nish_write_file` opens it (`O_TRUNC`, 0644, a link refused) and kept
+ * open. `nish_file_create` answers the descriptor or a negative errno, and
+ * a write 0 or a positive errno, the host's own numbers as
+ * `nish_write_file`'s are. `nish_file_close` closes it. None allocates. */
+int32_t nish_file_create(const nish_str *path);
+int32_t nish_file_write(int32_t fd, const char *data, int64_t n);
+int32_t nish_file_write_builder(int32_t fd, const nish_builder *text);
 /* `renameSync(from, to)`, `unlinkSync(path)` and `writeFileSync(path,
  * bytes)`: rename(2), unlink(2), and every element of a `u8[]` written to a
  * file opened as `nish_write_file` opens it (`O_TRUNC`, 0644, a link refused).

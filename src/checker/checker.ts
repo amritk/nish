@@ -40,10 +40,12 @@ import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
   ASYNC_SPECIFIER,
   isBuiltinSpecifier,
+  isFileWriterImport,
   isNishModule,
   nishExport,
   nishModuleExports,
   nishModuleNames,
+  STRING_SPECIFIER,
   unsafeModule,
 } from "./nish-modules"
 import { DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
@@ -866,6 +868,8 @@ export class Checker {
   }
 
   /**
+   * Sends an import of a builtin module's export that has source to that source.
+   *
    * `WaitOutcome` is the one export of `nish:async` with source behind it
    * (`std/async.ts`), so an import of it is sent there. A module that imports a
    * bounded wait is given an import of its own under a local no declaration
@@ -873,12 +877,17 @@ export class Checker {
    * it. `nish/async` as the program wrote it is refused: one module, one
    * spelling. That is said here and not where a specifier resolves, because by
    * then the imports this makes are spelled the same way.
+   *
+   * `fileCreate` and `FileWriter` of `nish:fs` go to `nish:string` the same
+   * way, where a write handle has its source (`isFileWriterImport`).
    */
   importWaitOutcome(): void {
     let refused: Node = this.program.file
     let bounded = false
     for (const imp of this.program.imports) {
-      if (imp.specifier === ASYNC_STD_SPECIFIER) {
+      if (isFileWriterImport(imp.specifier, imp.importedName)) {
+        imp.specifier = STRING_SPECIFIER
+      } else if (imp.specifier === ASYNC_STD_SPECIFIER) {
         if (imp.decl !== refused) {
           refused = imp.decl
           this.ctx.errored = false

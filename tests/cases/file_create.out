@@ -1,0 +1,12 @@
+lines: 3
+line 0
+line 1
+line 2
+ok
+
+emptied first
+errno 2
+errno 21
+errno 2
+errno 2
+saved 5000

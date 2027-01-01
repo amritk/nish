@@ -36,6 +36,7 @@ import {
   ROLE_FUNCTION,
   StructInfo,
 } from "../../checker/program"
+import { builderRoleIn, isFileRole } from "../builder/check"
 import { DISPOSE_METHOD } from "../parallel/parallel"
 import { Local, sourceLocal } from "../../checker/symbols"
 import { TypeTable } from "../../checker/types"
@@ -362,7 +363,15 @@ const functionNamed = (program: CheckedProgram, name: string): FunctionSig | nul
   return null
 }
 
-/** The `declare function` a dispose's `name` calls: one this module declares or imports. */
+/**
+ * Whether the handle rules take `sig` for what opens and closes a resource: a
+ * `declare function`, or in `nish:string`'s source the intrinsics that stand
+ * where one would, which is how `FileWriter` closes its descriptor.
+ */
+const opensHandles = (program: CheckedProgram, sig: FunctionSig): boolean =>
+  sig.foreign() || isFileRole(builderRoleIn(program, sig))
+
+/** The function a dispose's `name` closes with (`opensHandles`): one this module declares or imports. */
 const foreignNamed = (program: CheckedProgram, name: string): FunctionSig | null => {
   let sig = functionNamed(program, name)
   if (sig === null) {
@@ -372,7 +381,7 @@ const foreignNamed = (program: CheckedProgram, name: string): FunctionSig | null
       }
     }
   }
-  return sig !== null && sig.foreign() ? sig : null
+  return sig !== null && opensHandles(program, sig) ? sig : null
 }
 
 /**
@@ -820,7 +829,7 @@ const indexIn = (list: Node, child: Node): i32 => {
 
 /**
  * The call `node` is a direct argument of, when that call's callee is a
- * `declare function`; `null` otherwise. `up` is how far above `node` its
+ * `declare function` (`opensHandles`); `null` otherwise. `up` is how far above `node` its
  * parentheses end. A `HostHandle` is a scalar a Nish function may take too,
  * and only a foreign one is a use the handle rules follow.
  */
@@ -830,7 +839,7 @@ const foreignCallOf = (walk: HandleWalk, up: i32): Node | null => {
     return null
   }
   const sig = walk.program.nodeCallees[call.id]
-  return sig !== null && sig.foreign() ? call : null
+  return sig !== null && opensHandles(walk.program, sig) ? call : null
 }
 
 /** The refusal of a foreign call that closes a handle's pointer outside its dispose (NL2572), if `call` is one. */
@@ -862,8 +871,15 @@ const topWrite = (walk: HandleWalk, member: Node, name: string): boolean => {
   )
 }
 
-/** Whether `node` is a call of a `declare function`. */
+/**
+ * Whether `node` opens what a native field holds: a call of a `declare
+ * function`, or in `nish:string`'s source the parameter `FileWriter` takes its
+ * descriptor in, since `fileCreate` opens the file first to answer an `Err`.
+ */
 const foreignOpen = (walk: HandleWalk, node: Node): boolean => {
+  if (walk.program.isBuilderLibrary()) {
+    return node.kind === NodeKind.Ident
+  }
   const sig = walk.program.nodeCallees[node.id]
   return node.kind === NodeKind.Call && sig !== null && sig.foreign()
 }

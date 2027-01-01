@@ -1,6 +1,7 @@
 /**
- * WP56 S3: `writeFileSync` and `appendFileSync` take a `Builder`. In the
- * reference both take a string only, so it refuses every program that passes one.
+ * WP56 S3: `writeFileSync` and `appendFileSync` take a `Builder`, and `nish:fs`
+ * gains `fileCreate`. The reference has neither, so it refuses every program
+ * that uses one.
  */
 const changelog = "writeFileSync of a builder"
 
@@ -15,6 +16,6 @@ export const declared = [
     program: "docs/cookbook/runtime-prelude.ts",
     file: "runtime-prelude.ll",
     changelog,
-    why: "the prelude declares every runtime function, so it gains `nish_write_file_builder` and `nish_append_file_builder`",
+    why: "the prelude declares every runtime function, so it gains `nish_write_file_builder`, `nish_append_file_builder`, `nish_file_create`, `nish_file_write` and `nish_file_write_builder`",
   },
 ]

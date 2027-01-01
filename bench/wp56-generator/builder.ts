@@ -1,14 +1,18 @@
 // `today.ts` with a string builder in place of `parts`: one function per file,
 // whose loop appends to a builder that lives outside the arena, so each pass of
-// the loop gives its memory back and the file's text is held once, plus the one
-// copy `toString` makes for the write
-// (docs/wp56-flat-memory-generators.md, section 4). `run.sh` builds and
-// measures it.
+// the loop gives its memory back, and the builder is written as it stands, so
+// the file's text is held once (docs/wp56-flat-memory-generators.md, section 4).
+// The index, the one file whose size follows the number of files, is written a
+// chunk at a time. It is appended to, so the directory has to start empty.
+// `run.sh` builds and measures it.
 //
 // `single` writes every schema into one file in the same shape, so one
 // function's memory is the whole output's.
 import { builder } from "nish:string"
 import { Job, loadJob, Schema, tsType } from "./model"
+
+/** How much of the index is held before it is written. */
+const CHUNK: i32 = 65536
 
 const emitSchema = (outDir: string, schema: Schema): i32 => {
   const out = builder()
@@ -18,7 +22,7 @@ const emitSchema = (outDir: string, schema: Schema): i32 => {
     out.append(`  /** ${field.description} */\n  ${field.name}: ${type};\n`)
   }
   out.append("}\n")
-  writeFileSync(`${outDir}/${schema.name}.ts`, out.toString()).expect("the file cannot be written")
+  writeFileSync(`${outDir}/${schema.name}.ts`, out).expect("the file cannot be written")
   return 0
 }
 
@@ -26,8 +30,12 @@ const emitIndex = (job: Job): i32 => {
   const out = builder()
   for (const schema of job.schemas) {
     out.append(`export * from "./${schema.name}";\n`)
+    if (out.length >= CHUNK) {
+      appendFileSync(`${job.outDir}/index.ts`, out).expect("the file cannot be written")
+      out.clear()
+    }
   }
-  writeFileSync(`${job.outDir}/index.ts`, out.toString()).expect("the file cannot be written")
+  appendFileSync(`${job.outDir}/index.ts`, out).expect("the file cannot be written")
   return 0
 }
 
@@ -41,7 +49,7 @@ const emitSingle = (job: Job): i32 => {
     }
     out.append("}\n")
   }
-  writeFileSync(`${job.outDir}/types.ts`, out.toString()).expect("the file cannot be written")
+  writeFileSync(`${job.outDir}/types.ts`, out).expect("the file cannot be written")
   return 0
 }
 

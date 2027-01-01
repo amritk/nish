@@ -2539,7 +2539,10 @@ argument, `mode`, a `string` only),
 `readdirSync(path)`, `realpathSync(path)`, `statMtimeSync(path)`,
 `lstatOwnerModeSync(path)`; a window at a time, `fileOpen(path)`,
 `fileSize(fd)`, `fileReadAt(fd, buf, off, len, pos)` (short reads: loop to
-`Ok(0)`), `fileClose(fd)` (once only). Not `Result`s: `isDirectorySync(path)`,
+`Ok(0)`), `fileClose(fd)` (once only). To write a part at a time, import `fileCreate`
+from `nish:fs`: `using file = fileCreate(path).orReturn()`, then
+`file.write(sb).orReturn(); sb.clear()` with a `Builder`, or
+`file.writeBytes(bytes, start, end)`; the end of the block closes it. Not `Result`s: `isDirectorySync(path)`,
 `isExecutableSync(path)`, `geteuid()`, `writeBytes(bytes, off, len)` (to
 stdout). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`,
 `createFileExclusiveSync` and every `…Result` name are gone.

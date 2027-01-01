@@ -1,7 +1,8 @@
 # WP56: Generators whose memory stays flat: a string builder, and a scope per file
 
-**Status: accepted (2026-11-13).** S0, S1 and S2 are built: the baseline, the
-guide page and `builder()` from `nish:string`. S3 to S5 are design only. §10 records the decisions: the builder is `builder()` from
+**Status: accepted (2026-11-13).** S0 to S3 are built: the baseline,
+the guide page, `builder()` from `nish:string`, and files from a builder. S4
+and S5 are design only. §10 records the decisions: the builder is `builder()` from
 `nish:string`, the other five questions take this note's
 recommendations, and Q7 adds S5, object graphs in an arena block. Its stages
 are in §9 and on
@@ -193,9 +194,17 @@ appendFileSync(path: string, text: Builder): Result<void, i32>;
 fileCreate(path: string): Result<FileWriter, i32>;   // created, or emptied
 declare class FileWriter {
   write(text: Builder): Result<void, i32>;
-  writeBytes(bytes: u8[], start: i32, end: i32): Result<void, i32>;
+  writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>;
 }
 ```
+
+As built, `FileWriter` lives in `nish:string`'s module beside `Builder`, whose
+block `write` reads, and an import of it or of `fileCreate` from `nish:fs` is
+answered from there. Its one field is the descriptor, an `i32`. Ownership is
+what the checker knows a handle class by, and it grants it to this class by
+its module, so an ordinary class with an `i32` and a dispose is refused as
+before. Its close is `nish_file_close` under `fs.write`. Nothing checks the
+errno of that close: a `using` has no place to put it.
 
 Every answer is a `Result` with a positive errno, as `fileOpen`,
 `fileClose` and the string `writeFileSync` answer today

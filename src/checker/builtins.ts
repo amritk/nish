@@ -1775,11 +1775,11 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 
 /**
  * `writeFileSync`'s four forms, each answering `Result<void, i32>`:
- * `(path, text)` with a string or a `nish:string` builder, `(path, bytes)` with a `u8[]` written as it is, and
- * `(path, text, mode)` with the mode set before the first byte. A
- * freestanding wasm32 build refuses the bytes and mode forms, which need the
- * host's file system; an array literal is checked as the buffer it can only
- * be.
+ * `(path, text)` with a string or a `nish:string` builder, `(path, bytes)` with
+ * a `u8[]` written as it is, and `(path, text, mode)` with the mode set before
+ * the first byte. A freestanding wasm32 build refuses the bytes and mode forms,
+ * which need the host's file system; an array literal is checked as the buffer
+ * it can only be.
  */
 const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
   const name = "writeFileSync"
@@ -1813,7 +1813,7 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
     refuseOnFreestandingWasm(ctx, call, name)
     return answer
   }
-  ctx.error(data, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+  ctx.error(data, `\`${name}\` expects an argument of type string, u8[] or Builder, got ${ctx.table.typeName(got)}`)
   return answer
 }
 

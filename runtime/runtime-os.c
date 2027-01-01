@@ -543,6 +543,27 @@ int32_t nish_file_open(const nish_str *path) {
   return fd;
 }
 
+/* `fileCreate(path)`: opened as `nish_put_file` opens a file to truncate it,
+   behind a descriptor as a streaming read is, or a negative errno. */
+int32_t nish_file_create(const nish_str *path) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  HANDLE h = nish_open_w(w, GENERIC_WRITE, OPEN_ALWAYS, 0, 0, 1, &err);
+  free(w);
+  if (!h) return -err;
+  int32_t r = nish_truncate_h(h);
+  int fd = r ? r : _open_osfhandle((intptr_t)h, _O_BINARY);
+  if (fd >= 0) return fd;
+  CloseHandle(h);
+  return r ? r : -24;
+}
+
+/* A `FileWriter`'s write: 0 or a positive errno, as `writeFileSync` answers. */
+int32_t nish_file_write(int32_t fd, const char *data, int64_t n) {
+  return -nish_put_all_h((HANDLE)_get_osfhandle(fd), data, (uint64_t)n);
+}
+
 int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos) {
   if (pos < 0 || len > INT64_MAX - pos) return -22;
   if (len == 0) return 0;
@@ -1899,6 +1920,17 @@ static int32_t nish_put_file(const nish_str *path, const char *data, uint64_t n,
 #define NISH_PUT_TRUNCATE O_TRUNC
 #define NISH_PUT_APPEND O_APPEND
 
+/* `fileCreate(path)` and its `FileWriter` (WP56): the descriptor of a file
+   opened as `nish_put_file` opens one to truncate it, kept open between
+   writes, or a negative errno. A write answers 0 or a positive errno, as
+   `writeFileSync` does, and `nish_file_close` closes. */
+int32_t nish_file_create(const nish_str *path) {
+  int fd = open(nish_cpath(path), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_TRUNC, 0644);
+  return fd < 0 ? -errno : fd;
+}
+
+int32_t nish_file_write(int32_t fd, const char *data, int64_t n) { return -nish_put_all(fd, data, (uint64_t)n); }
+
 /* ---- Replacing and removing files: `renameSync`, `unlinkSync` and
    `writeFileSync(path, bytes)`. Each answers 0
    (or the bytes written) on success and a negative errno otherwise, so a
@@ -2995,4 +3027,7 @@ int32_t nish_write_file_builder(const nish_str *path, const nish_builder *text) 
 }
 int32_t nish_append_file_builder(const nish_str *path, const nish_builder *text) {
   return nish_put_file(path, text->data, text->length, NISH_PUT_APPEND);
+}
+int32_t nish_file_write_builder(int32_t fd, const nish_builder *text) {
+  return nish_file_write(fd, text->data, text->length);
 }

@@ -236,6 +236,28 @@ function fileClose(fd) {
   }
 }
 
+/**
+ * `fileCreate(path)`'s host call: a descriptor on the emptied file, or a
+ * negative errno, as `writeFileSync`. A path holding a NUL is -2, as
+ * `nish_cpath` answers it.
+ */
+function fileCreate(path) {
+  if (path.includes("\0")) return -2;
+  try {
+    return fs.openSync(path, WRITE_FLAGS, 0o644);
+  } catch (e) {
+    return negErrno(e);
+  }
+}
+
+/** A `FileWriter`'s write: every byte of `data`, a string or a `Uint8Array`, then 0, or a negative errno. */
+function fileWrite(fd, data) {
+  const buf = typeof data === "string" ? Buffer.from(data, "utf8") : data;
+  return errnoOr(0, () => {
+    for (let done = 0; done < buf.length; ) done += fs.writeSync(fd, buf, done);
+  });
+}
+
 /** `writeFileSync(path, data, mode)`'s host call: `WRITE_FLAGS`, so a link at the path is refused. */
 const writeFileSyncMode = (path, data, mode) => putFileMode(path, data, WRITE_FLAGS, mode);
 
@@ -588,6 +610,8 @@ const CALLS = {
   fileReadAt,
   fileSize,
   fileClose,
+  fileCreate,
+  fileWrite,
   writeFileSync,
   appendFileSync,
   writeFileBytesSync,

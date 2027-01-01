@@ -39,7 +39,7 @@ const CAP_EXIT: i32 = 3
 /** A call to a `declare function`. Not a table row: it is the kind of callee, read off its signature. */
 export const CAP_FFI: i32 = 4
 const CAP_FS_READ: i32 = 5
-const CAP_FS_WRITE: i32 = 6
+export const CAP_FS_WRITE: i32 = 6
 const CAP_NET: i32 = 7
 const CAP_PROCESS_SPAWN: i32 = 8
 const CAP_SIGNAL: i32 = 9

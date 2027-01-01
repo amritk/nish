@@ -372,6 +372,8 @@ provide("arena", shim.arena);
 // `nish:string` is `runtime/core.mjs`, whose builder is a list of parts and one
 // `join`: the garbage collector frees it, where native code frees it at the
 // exit of the scope that made it.
+// `nish:fs` is `runtime/core.mjs`, whose file calls are the globals installed
+// above and whose `fileCreate` no global answers.
 // `nish:simd` is `runtime/core.mjs`, whose vectors are typed arrays made once
 // and never written after, so `--emit-ts` output and a program run as it was
 // written share one implementation.
@@ -474,7 +476,7 @@ registerHooks({
     if (specifier === "nish:unsafe") {
       return { url: `data:text/javascript,${encodeURIComponent(unsafeSource)}`, shortCircuit: true };
     }
-    if (specifier === "nish:simd" || specifier === "nish:compact" || specifier === "nish:string") {
+    if (["nish:simd", "nish:compact", "nish:string", "nish:fs"].includes(specifier)) {
       return next(new URL("./core.mjs", import.meta.url).href, context);
     }
     if (specifier === "nish:async") {

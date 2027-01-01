@@ -238,11 +238,12 @@ portabilitySections()
 const linkDealtAway = pickedLinkTests.filter((name) => linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
 
-// `tests/link/builder_file_text` again, natively and under Node, for the file
-// it leaves rather than what it prints (#3842): the link programs check its
-// output, which says nothing about the bytes. It runs where that program does,
-// and is reported as part of it.
-for (const name of pickedLinkTests.filter((n) => n === "builder_file_text" && linkShard(n) === SHARD)) {
+// `tests/link/builder_file_text` and `file_create_text` again, natively and
+// under Node, for the file each leaves rather than what it prints (#3842): the
+// link programs check its output, which says nothing about the bytes. Each runs
+// where that program does, and is reported as part of it.
+const comparedFiles = ["builder_file_text", "file_create_text"]
+for (const name of pickedLinkTests.filter((n) => comparedFiles.includes(n) && linkShard(n) === SHARD)) {
   const entry = path.join(linkDir, name, "main.ts")
   const exe = path.join(buildDir, `${name}-bytes`)
   const wrote = path.join(buildDir, `${name}.txt`)
@@ -265,7 +266,7 @@ for (const name of pickedLinkTests.filter((n) => n === "builder_file_text" && li
     steps: [
       {
         kind: "check",
-        label: `link/${name}: the file a builder writes is the same natively and under Node`,
+        label: `link/${name}: the file it writes is the same natively and under Node`,
         ok: native.ok && hosted.ok && native.bytes.length > 0 && native.bytes.equals(hosted.bytes),
         detail: `native: ${native.said}\nNode: ${hosted.said}`,
       },

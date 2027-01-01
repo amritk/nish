@@ -233,6 +233,24 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
+To write a file a part at a time, import `fileCreate` from `nish:fs`. It
+answers a handle that `using` closes, with a `write` for a
+[builder](generating-files.md#write-a-big-file-in-parts) and a `writeBytes`
+for a range of a `u8[]`:
+
+<!-- nish:ok -->
+```ts
+import { fileCreate } from "nish:fs";
+
+const copyHead = (path: string, bytes: u8[]): Result<void, i32> => {
+  using file = fileCreate(path).orReturn();
+  if (bytes.length >= 16) {
+    file.writeBytes(bytes, 0, 16).orReturn();
+  }
+  return Ok();
+};
+```
+
 `fileSize(fd)` answers a `Result<i64, i32>`, and `lstatOwnerModeSync` and
 `statMtimeSync` answer `Result<i64, i32>` and `Result<f64, i32>`, `Err` of
 the errno where they answered `-1` and `NaN` before #2981. Every one of them

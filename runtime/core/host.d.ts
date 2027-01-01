@@ -67,6 +67,15 @@ export declare function createFileSync(path: string, data: string, mode: i32): R
 export declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /** `appendFileSync(path, text)`: a `nish:string` builder's bytes, `Ok`, or `Err(errno)`. */
 export declare function appendFileSync(path: string, text: Builder): Result<void, i32>;
+/** `nish:fs`'s write handle, documented in `runtime/nish.d.ts`. */
+export declare class FileWriter {
+  private constructor();
+  write(text: Builder): Result<void, i32>;
+  writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>;
+  [Symbol.dispose](): void;
+}
+/** `fileCreate(path)`: `Ok` with the write handle, or `Err(errno)`. */
+export declare function fileCreate(path: string): Result<FileWriter, i32>;
 /** `renameSync(from, to)`: `Ok`, or `Err(errno)`. */
 export declare function renameSync(from: string, to: string): Result<void, i32>;
 /** `unlinkSync(path)`: `Ok`, or `Err(errno)`. */

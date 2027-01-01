@@ -227,6 +227,40 @@ export function appendFileSync(path, data) {
   return statusResult(host.call("appendFileSync", [path, textGiven(data)]));
 }
 
+/**
+ * What `fileCreate` answers: the descriptor it opened, closed by the `using`
+ * that holds it. The compiler refuses a use after that and a handle nothing
+ * closes, so neither is checked here.
+ */
+export class FileWriter {
+  #fd;
+
+  constructor(fd) {
+    this.#fd = fd;
+  }
+
+  write(text) {
+    return statusResult(host.call("fileWrite", [this.#fd, text.toString()]));
+  }
+
+  writeBytes(bytes, start, end) {
+    const from = toIndex(start);
+    const to = toIndex(end);
+    if (!(from >= 0 && from <= to && to <= bytes.length)) panicSlice(from, to, bytes.length);
+    return statusResult(host.call("fileWrite", [this.#fd, Uint8Array.from(bytes.slice(from, to))]));
+  }
+
+  [Symbol.dispose]() {
+    host.call("fileClose", [this.#fd]);
+  }
+}
+
+/** `fileCreate(path)`: `Ok` with the writer, or `Err(errno)`, as `writeFileSync`. */
+export function fileCreate(path) {
+  const fd = host.call("fileCreate", [path]);
+  return fd < 0 ? Err(-fd) : Ok(new FileWriter(fd));
+}
+
 export function isDirectorySync(path) {
   return host.call("isDirectorySync", [path]);
 }

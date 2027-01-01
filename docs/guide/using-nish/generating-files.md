@@ -4,7 +4,7 @@ A code generator reads a description of something, an API, a schema, a set of
 tables, and writes hundreds or thousands of files from it. The text of each
 file is garbage as soon as the file is on disk, so the program should need
 memory for its input and for about one file at a time, not for everything it
-has ever written. This page shows three ways to write such a program, starting
+has ever written. This page shows four ways to write such a program, starting
 with the one to use by default, and how to check that memory stays flat.
 
 The reference sections are
@@ -360,6 +360,61 @@ Four things make it work:
 it grows `targets`. What that loop keeps is the array of regions, one entry per
 target, and none of the text.
 
+## Write a big file in parts
+
+A builder holds a whole file until you write it. Most files are small enough
+for that, but one that grows with the input, such as an index with a line per
+model, can be larger than everything else the program holds. Write such a file
+in parts: `fileCreate` from `nish:fs` opens it once, and you empty the builder
+into it whenever the builder is full enough.
+
+<!-- nish:ok -->
+```ts
+import { fileCreate } from "nish:fs";
+import { builder } from "nish:string";
+
+const FLUSH: i32 = 65536;
+
+const writeIndex = (path: string, names: string[]): Result<void, i32> => {
+  using file = fileCreate(path).orReturn();
+  const out = builder();
+  for (const name of names) {
+    out.append(`export * from "./${name}";\n`);
+    if (out.length >= FLUSH) {
+      file.write(out).orReturn();
+      out.clear();
+    }
+  }
+  return file.write(out); // what is left since the last flush
+};
+
+export const main = (): i32 => {
+  const r = writeIndex("index.ts", ["user", "order"]);
+  if (!r.ok) {
+    console.error(`cannot write index.ts: errno ${r.error}`);
+    return 1;
+  }
+  return 0;
+};
+```
+
+- **`using` closes the file** on every way out of the function, an early
+  `orReturn()` included. A file that nothing closes does not compile.
+- **`write` leaves the builder as it is.** Without the `clear()`, the next
+  write sends the same text again. `clear()` keeps the builder's memory, so the
+  loop reuses one block.
+- **Check every write.** Each answers a `Result`, and one you ignore does not
+  compile. A failed write leaves a file with only part of its text, so remove
+  it, or write to a second name and call `renameSync` at the end if a reader
+  must never see half a file.
+- **The last write is easy to forget.** What was added since the last flush is
+  still in the builder when the loop ends.
+
+`fileCreate` empties a file that is already there. To add to one, use
+`appendFileSync`, which takes a builder too. `file.writeBytes(bytes, start, end)`
+writes part of a `u8[]` between the builder's writes. A `wasm32` build has no
+builder, so it has no `fileCreate` either.
+
 ## Checking that memory stays flat
 
 `Arena.mark()` answers how far the arena has been filled. If a run of the
@@ -456,3 +511,4 @@ with the memory of the call that made the builder.
 | built in one go | a function that answers a number |
 | built inline in a loop body | `using a = arena()` as the body's first line |
 | gathered over several passes, beside others | a region per file, freed once it is written |
+| large, or growing with the input | `fileCreate`, with the builder written and cleared as it fills |

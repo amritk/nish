@@ -1479,6 +1479,9 @@ export const cryptoChecksSections = () => {
         if (ts.isFunctionTypeNode(node)) {
           return `(${node.parameters.map(paramText).join(", ")}) => ${typeText(node.type)}`
         }
+        if (ts.isImportTypeNode(node)) {
+          return node.qualifier.getText()
+        }
         if (ts.isTypeReferenceNode(node)) {
           const name = node.typeName.getText()
           return node.typeArguments ? `${name}<${node.typeArguments.map(typeText).join(", ")}>` : name
