@@ -443,6 +443,15 @@ export const verdictsOf = (rows, sets) => {
   })
 }
 
+/**
+ * What a partial run's verdicts leave out, or `null` for a run the bar can be
+ * read from: it asks about every program `bench/run.mjs` times.
+ */
+export const partialNote = (options) =>
+  options.suite && options.only === null
+    ? null
+    : "These verdicts cover only the rows above. The bar needs every row: --suite without --only."
+
 /** Emit each `UNCHANGED` program and fail on one the rewrite would change. */
 const holdUnchanged = async (nish) => {
   const changed = await pooled(UNCHANGED, async (name) => {
@@ -495,7 +504,8 @@ const timeAll = async (nish, options) => {
     }
     printTable(rows, options.sets)
     console.log("")
-    console.log(`${verdictsOf(rows, options.sets).join("\n")}\n`)
+    const note = partialNote(options)
+    console.log(`${[...verdictsOf(rows, options.sets), ...(note === null ? [] : [note])].join("\n")}\n`)
   }
 }
 

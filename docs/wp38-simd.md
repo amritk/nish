@@ -3838,7 +3838,11 @@ of the minimum from the strict build. The first line of a cell is sample 1 and
 the second is sample 2. The band is a byte-identical copy's distance from the
 strict build, at the minimum or at the median, whichever is more. Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3, 10
 interleaved rounds after one warm-up, single-threaded rows under
-`taskset -c 2`, with the compiler of b29ba072d.
+`taskset -c 2`, with the compiler of b29ba072d. A row is held to its band
+before either is rounded, so a cell can print the same figure as its band and
+still be past it. The bench's process helpers were refactored after these
+samples. A `--suite --runs 1` run at the baseline then gave the same verdicts,
+and `--drift` at the baseline the same output; the tables were not timed again.
 X is in every table for information: the bar does not judge it.
 
 Float programs, baseline:
@@ -3930,7 +3934,9 @@ byte-identical IR under every set, so they are not timed: the integer, string,
 **The regressions, by name:**
 
 - **nbody under F, both samples and both levels.** At the baseline `nsz` causes
-  it; the flag was not isolated at `x86-64-v3`. Under cachegrind the baseline
+  it: timed alone in two more samples of 12 rounds, R with `nsz` is 3.6% and
+  4.2% slower and F 4.8% and 4.2%, while R, and R with `arcp` and `afn`, stay
+  within the copy's 1.2%. The flag was not isolated at `x86-64-v3`. Under cachegrind the baseline
   build runs the same instructions under R, and under R
   with `arcp` and `afn`, as it does strictly (93.9M at 200,000 steps), and 90.5M once `nsz`
   is added. So it runs 3.6% fewer instructions in more time. At the
@@ -3990,6 +3996,21 @@ npm run build
 node bench/fast-math.mjs --suite --pin 2   # every table above
 node bench/fast-math.mjs --drift           # the outputs that move
 ```
+
+The side measurements on nbody and the suite's rows were made by hand:
+
+- **One flag at a time.** Build `bench/nbody.ts` with `--number-mode f64
+  --allow-panics --profile speed` and `CC` set to a script that passes each
+  `.ll` through `withFastMath(text, flags)`, which `bench/fast-math.mjs`
+  exports, before it calls clang. The timings use the program as it is.
+- **Instructions.** The same build with `N` at 200,000, under `valgrind
+  --tool=cachegrind --cache-sim=yes --branch-sim=yes`. For a suite row, run it
+  over the executables the bench leaves in `build/bench/fast-math/`.
+- **Placement.** The script also links an object ahead of the program whose
+  `.text.pad` section is `.skip <bytes>,0xcc`, with `N` at 2,000,000.
+- **The chain.** Cut the loop with the ten `sqrtsd` out of `objdump -d
+  --no-show-raw-insn`, and run `llvm-mca -mcpu=icelake-server -iterations=200`
+  on it with `-noalias=true` and with `-noalias=false`.
 
 #### S20: one 256-bit vector against a pair of 128-bit ones, the bar missed
 
@@ -4128,8 +4149,8 @@ figures in S20.
   machines, and the instruction gate and constant-time checker with it.
 - **`-ffast-math` or contraction under any flag.** Its answers change with the
   optimiser, which no TypeScript reading can match. S18 measured it as the
-  default (§7): spectral is 37% faster and a plain sum 74%, but nbody is 5%
-  slower under the set the owner chose, Mandelbrot fails its own check, and one
+  default (§7): at the baseline spectral is 37% faster and a plain sum 74%, but
+  nbody is 5% slower under the set the owner chose, Mandelbrot fails its own check, and one
   of the 20 test programs that agree with Node stops agreeing.
 - **A C JSON parser in the runtime.** The kernels in §3.1 are byte primitives
   any scanner can use. A whole parser in C would put `std/json` beside the
