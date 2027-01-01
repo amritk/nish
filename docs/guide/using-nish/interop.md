@@ -91,6 +91,39 @@ The promise-returning form, `<name>Async`, works on a copy of each typed array,
 made when you call it. What the function writes to an array parameter stays in
 the copy, so return the array you want back.
 
+### Exporting an `async` function
+
+An exported [`async` function](../language/async.md) gets the same two forms, and
+both run it to its end, tasks it started with `spawn` included:
+
+```ts
+import { sleep } from "nish:async"
+
+export const greet = async (name: string): Promise<string> => {
+  await sleep(50)
+  return `hello ${name}`
+}
+```
+
+```js
+addon.greet("Ada");            // "hello Ada", after blocking Node for 50 ms
+await addon.greetAsync("Ada"); // "hello Ada", with Node free meanwhile
+```
+
+`greet` returns the value itself, not a promise, and holds Node's event loop while
+the function waits. Call `greetAsync` instead, which waits on one of Node's pool
+threads. There are four by default, so a fifth call that waits starts once one of
+them is free; `UV_THREADPOOL_SIZE` sets the number. Pass `--threads` to both `nish`
+and `build.sh` for an addon with `<name>Async` forms.
+
+A task that never ends keeps the export from returning, and a promise from
+settling. Give a wait that may never finish [a
+deadline](../language/async.md#waiting-on-a-timer-or-a-socket).
+
+If only `worker_threads` workers load the addon, load it on the main thread too.
+Otherwise Node unloads it when the last worker ends, and each pool thread that
+waited on a socket leaves a file descriptor open.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the

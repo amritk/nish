@@ -1034,7 +1034,11 @@ export class Emitter {
       this.fn.emit("ret void")
     }
     if (suspends(sig)) {
-      if (writesAddonShim(this.opts) && listedToHost(this.opts, sig)) {
+      // The shim lists every export but `main`, which the process entry runs.
+      const main = this.program.entryMain
+      const isMain = main !== null && sig === main
+      const called = listedToHost(this.opts, sig) && !isMain
+      if (writesAddonShim(this.opts) && called) {
         this.module.addFunction(emitAsyncEntry(this, sig))
       }
       transformAsync(this, sig)

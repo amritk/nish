@@ -60,16 +60,19 @@ a join with its earlier calls started (ASYNC-27, fixed), so the lane records of
 an `awaitAll` of `Result`s, which the first `Err` uses to cancel the other
 calls, are never read after their frame (ASYNC-28, a property checked and found
 to hold), and a `raceAll`, which reuses them, names the call that ended first
-once and for good (ASYNC-29, likewise). Twenty-five findings (ASYNC-1 to ASYNC-19, ASYNC-21 to ASYNC-23 and
-ASYNC-25 to ASYNC-27): sixteen fixed, four open and five decided.
+once and for good (ASYNC-29, likewise). In a Node addon each thread that runs an
+exported `async` function has an executor of its own, which the thread keeps until
+Node ends its environment; a pool thread has no such end (ASYNC-30, open).
+Twenty-six findings (ASYNC-1 to ASYNC-19, ASYNC-21 to ASYNC-23,
+ASYNC-25 to ASYNC-27 and ASYNC-30): sixteen fixed, five open and five decided.
 
 ## Scope
 
 | File | What |
 | --- | --- |
-| `runtime/runtime-async.c` | the task slab and table (`nish_async_spawn`, `nish_async_done`, `nish_async_start`, `nish_async_settle`, `nish_async_table_add`); the running task and its region (`nish_async_enter`, `nish_async_leave`); the waits and their tokens (`nish_async_wait_fd`, `nish_async_sleep`, `nish_async_poll`, `nish_async_poll_outcome`, `nish_async_slot_of`, `nish_async_fire`); the timer heap; the loop (`nish_async_block`, `nish_async_next`); cancellation (`nish_async_task_id`, `nish_async_cancel`, `nish_async_cancelled`, `nish_async_cancel_after`, `nish_async_cancel_task`, `nish_async_disarm`), a lane's cancel (`nish_async_lane_enter`, `nish_async_lane_leave`, `nish_async_lane_cancel`, `nish_async_cancel_waits`) and the bounded wait (`nish_async_wait_fd_within`); `nish_async_copy_str` |
-| `src/features/async/emit.ts` | the emitted driver, `@nish.async.run`, `@nish.async.drain` and `@nish.async.resume`, and each task's spawn, argument copies and await polls; each `awaitAll` call's lane: its start, its region and its poll (`emitAsyncCall`, `emitLanePoll`), and its record in a join of `Result`s or a `raceAll`, whose winner it writes (`emitRaceEnd`) |
-| `src/features/async/check.ts`, `src/features/region/rules.ts` | what a spawned task may be handed (`recordSpawn`, NL2673) and what it may do with what it shares (`taskFindings`, `taskShareObstacle`, NL2609, NL2615, NL2689, NL2690, NL2691); that an `orReturn()` cannot leave a join early (NL2962) |
+| `runtime/runtime-async.c` | the task slab and table (`nish_async_spawn`, `nish_async_done`, `nish_async_start`, `nish_async_settle`, `nish_async_table_add`); the running task and its region (`nish_async_enter`, `nish_async_leave`); the waits and their tokens (`nish_async_wait_fd`, `nish_async_sleep`, `nish_async_poll`, `nish_async_poll_outcome`, `nish_async_slot_of`, `nish_async_fire`); the timer heap; the loop (`nish_async_block`, `nish_async_next`); cancellation (`nish_async_task_id`, `nish_async_cancel`, `nish_async_cancelled`, `nish_async_cancel_after`, `nish_async_cancel_task`, `nish_async_disarm`), a lane's cancel (`nish_async_lane_enter`, `nish_async_lane_leave`, `nish_async_lane_cancel`, `nish_async_cancel_waits`) and the bounded wait (`nish_async_wait_fd_within`); `nish_async_copy_str`; under `NISH_THREADS`, the executor state each thread holds and its release (`nish_async_end`) |
+| `src/features/async/emit.ts` | the entry an addon calls for each exported `async` function (`emitAsyncEntry`, `emitRunToEnd`); the emitted driver, `@nish.async.run`, `@nish.async.drain` and `@nish.async.resume`, and each task's spawn, argument copies and await polls; each `awaitAll` call's lane: its start, its region and its poll (`emitAsyncCall`, `emitLanePoll`), and its record in a join of `Result`s or a `raceAll`, whose winner it writes (`emitRaceEnd`) |
+| `src/features/async/check.ts`, `src/features/region/rules.ts` | what a spawned task may be handed (`recordSpawn`, NL2673) and what it may do with what it shares (`taskFindings`, `taskShareObstacle`, NL2609, NL2615, NL2689, NL2690, NL2691); that an `orReturn()` cannot leave a join early (NL2962); that an addon's exported function which spawns waits for its tasks (`waitForSpawned`) |
 | `runtime/runtime-region.c` | `nish_region_adopt` only, which joins a finished `awaitAll` or `raceAll` lane's region to the caller's arena (the rest of the file is `runtime.md`'s) |
 | `runtime/runtime-async.c` on `_WIN32` (WP79 S4) | the Windows wait: `nish_async_wait_fd`'s socket check and registration, the `WSAPoll` set `nish_async_block` gathers in slot order, `Sleep` for a wait with no socket, and the clock on `QueryPerformanceCounter` |
 | `runtime/runtime.c` | the carved chunk `nish_region_adopt` makes (`NISH_CHUNK_CARVED`) and the walkers that must not free it: `nish_free_until`, `nish_reset_arena`, `nish_arena_keep` |
@@ -91,12 +94,19 @@ wrong task, resume a task twice, read a frame that was given back, or stop
 serving the program's other peers.
 
 **What is not claimed.** The executor is cooperative and runs on the thread
-that runs `main`: it does not preempt a task, and it does not bound how long
-a task waits unless the program asks. A server that must not let one peer
-stall it gives a wait a deadline (`readableWithin`, `writableWithin`), or
-its task one (`cancelAfter`), or cancels the task (`cancel`); `std/net/serve`
-and the async `fetch` do so for the program. A cancel is cooperative too:
-it fails the task's waits, and the task runs on to its end.
+that started the work: the one that runs `main`, or in a Node addon the one that
+called the exported function, which `<name>Async` makes a pool thread. Two
+threads' executors share nothing, and no task moves between them. An executor
+does not preempt a task, and it does not bound how long a task waits unless the
+program asks. An exported function returns only when its own task and every task
+it spawned have ended, so one that never ends holds its thread: the whole event
+loop for `<name>`, one pool thread for `<name>Async`.
+
+A server that must not let one peer stall it gives a wait a deadline
+(`readableWithin`, `writableWithin`), or its task one (`cancelAfter`), or cancels
+the task (`cancel`); `std/net/serve` and the async `fetch` do so for the program.
+A cancel is cooperative too: it fails the task's waits, and the task runs on to
+its end.
 
 ## Findings
 
@@ -131,6 +141,7 @@ it fails the task's waits, and the task runs on to its end.
 | ASYNC-27 | Medium | `src/features/async/check.ts` (`checkAwaitAllDeclaration`), `src/features/async/emit.ts` (`emitAwaitAll`) | Each call of an `awaitAll` starts before the next one's arguments are computed, so an `orReturn()` in a later argument returned from the caller with the earlier calls parked in its frame. Nothing waited for them: the rest of each such call never ran, and what it held open was never closed. Whoever can make that argument an `Err`, a peer whose input it parses for one, chose when. With lane records the pending wait would also hold a pointer into a frame that had ended. | **Fixed** by WP103 S4, by refusal: `orReturn()` in the arguments of any call but the first is NL2962, in a plain join too. It stays legal in the first call's arguments, where nothing has started, and inside an arrow. `tests/cases/reject_async_await_all_or_return` and `reject_async_await_all_or_return_plain` pin the refusal and `async_await_all_or_return` the two kept forms. `orReturn()` is the only expression that returns from a function, and an `await` may not stand in an argument, so nothing else leaves a join early. |
 | ASYNC-28 | Low | `runtime/runtime-async.c` (`nish_async_lane_enter`, `nish_async_lane_cancel`, `nish_async_cancel_waits`, `nish_async_start`, `nish_async_settle`, `nish_async_arm`), `src/features/async/emit.ts` | An `awaitAll` of `Result`s cancels its other calls on the first `Err`. A pending wait points at the lane record it was made in, which lies in the joining task's frame, and a cancel follows that record's `parent`. A wait that outlived the frame, or a task that took over the lane it was spawned in, would have the cancel read freed memory or end waits outside the join. | **Holds.** The join ends only when every call has ended, and a call ends only when its wait has. A task spawned inside a lane starts with none and the spawner's is put back when it settles, and the scan passes over `cancelAfter`'s timer and matches a wait's task before it reads its lane. `tests/link/async_lane_spawn` spawns a task from a lane already cancelled, and it waits its whole time; no check runs these programs under AddressSanitizer; `tests/link/async_lane_deadline` cancels the lane that set the caller's deadline; `tests/link/async_lane_cancel` checks what the cancel reaches and does not; `tests/link/async_lane_probe` drives the entry points from C, with the caller finishing before the queue entry its own cancel made is taken. Linux alone is checked: the lane code is the same on every system, but no check runs it over `kqueue` or `WSAPoll`. |
 | ASYNC-29 | Low | `src/features/async/emit.ts` (`emitRaceEnd`, `emitCancelOthers`), `src/features/async/check.ts` (`checkAwaitAllDeclaration`) | A `raceAll` cancels its other calls when the first one ends, whatever that call answered, so a peer that can make one call end chooses when the others stop. The position it binds decides what the program does next: were it written a second time by a cancelled call that ends later, a program that raced a wait against a timer would read a timeout as an answer, or the reverse. | **Holds.** The position is -1 until the first end and is written only while it is -1, so it names the first call to end, and the lower position of two that end in one poll. It is set to -1 again each time the join is reached. The join still ends only when every call has, so ASYNC-28's argument about the lane records covers it, and an `orReturn()` in a later call's arguments is NL2962 here too. `tests/link/async_race_all` checks the winner of a tie, of a race in a loop, of nested races, of a race whose task is cancelled while it waits and of one reached once the task is cancelled, and that a race against a timer ends at the timer; `tests/cases/reject_async_race_all_or_return` pins the refusal. |
+| ASYNC-30 | Low | `runtime/runtime-async.c` (`nish_async_end`), `src/interop/napi.ts` (`nish_napi_end_async`) | A thread that ran an exported `async` function keeps its executor: the tables, which the next call reuses, and from its first descriptor wait one epoll (kqueue) descriptor. Node tells an addon when a `worker_threads` worker ends, but not when a pool thread does. An addon loaded only by workers is unloaded when the last of them ends, and the pool's threads, which live on, lose the only pointers to what they hold. | **Open.** An ended worker's own state is released: the shim registers `nish_async_end` as an environment cleanup hook, and without it 20 ended workers left 20 descriptors. The pool's is not. With Node's default pool of four, 40 workers run one after another, each loading the addon and making eight `<name>Async` calls that wait on a socket, left 160 descriptors, four for each load. With the addon also loaded on the main thread the same run left none, so loading it there once is the way to avoid the leak. A program that never unloads the addon holds one descriptor for each thread. |
 
 ## Failures that stop the program
 
@@ -165,6 +176,16 @@ it.
   growth of a shared container (ASYNC-10), and the shared object put into
   the task's own memory (ASYNC-12), with a bodiless builtin's facts saying
   what it writes and stores (ASYNC-13).
+- **Threads share no executor state.** Under `NISH_THREADS` every variable
+  `runtime-async.c` writes is thread-local, the Windows poll arrays included,
+  except the Winsock start, which the system counts once per process.
+  `tests/link/napi_async_export` has twelve timers and twelve sockets waiting at
+  once on the pool, and each call gets its own answer. With the variables shared
+  the same run aborts with "nish: a region handle made on another thread".
+- **Nothing in the executor outlives the call that made it.** The entry ends its
+  task and drains what it spawned before the shim releases the arena, and the
+  tables hold `malloc`ed nodes, never arena pointers. The same test makes three
+  hundred calls on the same threads.
 - **Its size is budgeted.** `tests/runtime-budgets.js` holds its `-Oz`
   `.text` to `RUNTIME_ASYNC_TEXT_BUDGET`.
 
@@ -218,6 +239,9 @@ it.
   `tests/link/async_lane_probe`, `tests/link/net_fetch_async_sibling` (ASYNC-28)
 - `tests/cases/async_race_all`, `tests/link/async_race_all`,
   `tests/cases/reject_async_race_all_or_return` (ASYNC-29)
+- `tests/link/napi_async_export` and its four checks in `tests/suite/cli.js`, the
+  addon built and driven from Node (ASYNC-30's ended worker: "descriptors kept by
+  20 ended workers: 0")
 - `link/net_serve`, `link/std_postgres_async`, `link/net_http_fetch` and
   `link/net_http_fetch_tls` in `tests/run.js`'s `windows` section, under Wine
   and natively on `windows-latest`: the Windows wait over sockets (ASYNC-22

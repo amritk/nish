@@ -675,6 +675,16 @@ export const main = async (): Promise<void> => {
 };
 ```
 
+## Exporting one to Node
+
+In a [Node addon](../using-nish/interop.md#exporting-an-async-function) an exported
+`async` function runs until it and every task it spawned have ended, then answers.
+Called as `<name>` it returns the plain value and blocks Node until then; called as
+`<name>Async` it answers a promise and waits on another thread.
+
+Each call runs apart from the others. Tasks take turns only with the tasks of their
+own call, and a task cannot outlive the call that spawned it.
+
 ## Not on WebAssembly
 
 A waiting task is resumed by the native event loop, which a WebAssembly

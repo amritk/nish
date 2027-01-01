@@ -419,6 +419,15 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<IRParam, IRParam, (param) => ...>(xs: readonly IRParam[], f: void): IRParam[] -> @nish.map$$IRParam$$IRParam$fn.21.emitAsyncEntry$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: emitAsyncEntry$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: IRParam[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @emitAsyncEntry$arrow0
 function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow withoutHandles$arrow0
@@ -4473,6 +4482,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   stackSites=0 stackLocals=0
 import CheckContext from "../../checker/context" -> struct CheckContext
 import checkExpression from "../../checker/expressions" -> function @checkExpression
+import privateAbi from "../../codegen/result" -> function @privateAbi
 import resultMethodName from "../../codegen/result" -> function @resultMethodName
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
 import BuiltinExport from "../../checker/nish-modules" -> struct BuiltinExport
@@ -4489,6 +4499,7 @@ import T_STRING from "../../checker/types" -> const T_STRING
 import T_VOID from "../../checker/types" -> const T_VOID
 import TypeTable from "../../checker/types" -> struct TypeTable
 import isNumeric from "../../checker/types" -> function @isNumeric
+import Options from "../../driver/options" -> struct Options
 import Node from "../../syntax/nodes" -> struct Node
 import isPlainSlot from "../../syntax/nodes" -> function @isPlainSlot
 const AWAIT_ALL_MIN: i32 = 2
@@ -4933,3 +4944,20 @@ function cycleMessage(path: FunctionSig[], back: FunctionSig): string -> @cycleM
   local +0:9 names: string[] (const)
   local +1:7 on: boolean (let)
   local +2:14 fn: FunctionSig (const)
+function writesAddonShim(opts: Options): boolean -> @writesAddonShim [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer opts: size=304 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function waitForSpawned(program: CheckedProgram, opts: Options): void -> @waitForSpawned [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: FunctionSig.definedIn FunctionSig.isAsync privateAbi
+  pointer program: size=1176 writesThrough=false captured=false
+  pointer opts: size=304 writesThrough=false captured=false passedTo=privateAbi#0
+  stackSites=0 stackLocals=0
+  local -7:14 sig: FunctionSig (const)
+  local -6:11 called: boolean (const)
+  callee -6:38 privateAbi -> @privateAbi
+  callee -5:21 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee -5:39 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local -2:16 call: ParallelCall (const)

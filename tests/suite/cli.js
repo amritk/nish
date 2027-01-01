@@ -4421,7 +4421,11 @@ export const main = (): i32 => {
           ],
           { cwd: root, timeout: 300_000 }
         )
-        check("napi_async_export: the napi profile builds the addon", built.status === 0, String(built.stderr))
+        check(
+          "napi_async_export: the napi profile builds the addon",
+          built.status === 0,
+          String(built.stderr)
+        )
         const driven =
           built.status === 0
             ? spawnSync("node", [path.join(laterCase, "drive.mjs"), laterFile("later.node")], {

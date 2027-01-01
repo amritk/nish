@@ -466,6 +466,15 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<IRParam, IRParam, (param) => ...>(xs: readonly IRParam[], f: void): IRParam[] -> @nish.map$$IRParam$$IRParam$fn.21.emitAsyncEntry$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: emitAsyncEntry$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: IRParam[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @emitAsyncEntry$arrow0
 function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow withoutHandles$arrow0
@@ -4703,6 +4712,8 @@ import threadsModuleName from "../features/parallel/parallel" -> function @threa
 import isThreadsModule from "../features/parallel/parallel" -> function @isThreadsModule
 import scopeSymbol from "../features/parallel/parallel" -> function @scopeSymbol
 import rejectAwaitCycles from "../features/async/check" -> function @rejectAwaitCycles
+import waitForSpawned from "../features/async/check" -> function @waitForSpawned
+import writesAddonShim from "../features/async/check" -> function @writesAddonShim
 import ChildSites from "../features/region/rules" -> struct ChildSites
 import crossingMessage from "../features/region/rules" -> function @crossingMessage
 import holdsRegion from "../features/region/rules" -> function @holdsRegion
@@ -7241,23 +7252,26 @@ function Compilation.reportPortability(this: Compilation): void -> @Compilation.
   callee +2:9 DiagnosticSink.reportPortabilityReview -> @DiagnosticSink.reportPortabilityReview
 function Compilation.rejectAsync(this: Compilation): void -> @Compilation.rejectAsync [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via rejectAwaitCycles
-  calls: CheckContext.error Compilation.unitOf DiagnosticSink.hasErrors FunctionSig.isAsync isWasmBuild nish_array_grow nish_panic_index nish_str_concat rejectAwaitCycles
+  sharedWrite: via waitForSpawned
+  calls: CheckContext.error Compilation.unitOf DiagnosticSink.hasErrors FunctionSig.isAsync isWasmBuild nish_array_grow nish_panic_index nish_str_concat rejectAwaitCycles waitForSpawned writesAddonShim
   pointer this: size=344 writesThrough=false captured=false passedTo=Compilation.unitOf#0 Compilation.unitOf#0
   stackSites=1 stackLocals=1
   local +0:11 functions: FunctionSig[] (const)
   local +1:16 unit: ModuleUnit (const)
   local +2:18 fn: FunctionSig (const)
   callee +3:13 FunctionSig.isAsync -> @FunctionSig.isAsync
-  local +12:16 cycle: AwaitCycle (const)
-  callee +12:25 rejectAwaitCycles -> @rejectAwaitCycles
-  callee +13:7 CheckContext.error -> @CheckContext.error
-  callee +13:7 Compilation.unitOf -> @Compilation.unitOf
-  callee +15:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
-  callee +18:9 isWasmBuild -> @isWasmBuild
-  local +19:13 fn: FunctionSig (const)
-  callee +20:7 CheckContext.error -> @CheckContext.error
-  callee +20:7 Compilation.unitOf -> @Compilation.unitOf
+  callee +12:9 writesAddonShim -> @writesAddonShim
+  local +13:18 unit: ModuleUnit (const)
+  callee +14:9 waitForSpawned -> @waitForSpawned
+  local +17:16 cycle: AwaitCycle (const)
+  callee +17:25 rejectAwaitCycles -> @rejectAwaitCycles
+  callee +18:7 CheckContext.error -> @CheckContext.error
+  callee +18:7 Compilation.unitOf -> @Compilation.unitOf
+  callee +20:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  callee +23:9 isWasmBuild -> @isWasmBuild
+  local +24:13 fn: FunctionSig (const)
+  callee +25:7 CheckContext.error -> @CheckContext.error
+  callee +25:7 Compilation.unitOf -> @Compilation.unitOf
 function Compilation.unitOf(this: Compilation, fn: FunctionSig): ModuleUnit -> @Compilation.unitOf [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=120
   calls: Compilation.entry

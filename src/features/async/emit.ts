@@ -1014,10 +1014,7 @@ export const emitAsyncEntry = (emitter: Emitter, sig: FunctionSig): IRFunction =
   }
   declareRunToEnd(emitter)
   const body = emitter.fn
-  const params: IRParam[] = []
-  for (const param of body.params) {
-    params.push(new IRParam(param.name, param.type, []))
-  }
+  const params = body.params.map((param) => new IRParam(param.name, param.type, []))
   const fn = new IRFunction(sig.name, params, body.returnType)
   fn.returnAttrs = body.returnAttrs
   fn.linkage = body.linkage
