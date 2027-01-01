@@ -14,7 +14,10 @@ repaired, with its own `HTTP1_E_` code, and a refusal is final. The events,
 the de-chunked body and the error code are the same however the input is cut.
 The parser has no panic site: the program's own mistake, a `feed` window
 outside its buffer, is the refusal `HTTP1_E_WINDOW`. More than 2^30 bytes fed
-and not read, or kept of one head, is the refusal `HTTP1_E_MEMORY_LIMIT`.
+and not read, or kept of one head, is the refusal `HTTP1_E_MEMORY_LIMIT`. The
+first holds whatever the length of `buf`: a program that assigns the parser a
+longer one is refused at the same count, where the parser before WP68 S8 kept
+filling it. The parser itself never grows `buf` past 2^30 bytes.
 
 Every cap is a number the program passes to the constructor, or a constant of
 the module. The writer counts and checks the whole head before it writes a

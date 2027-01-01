@@ -1406,8 +1406,9 @@ the same before and after:
 | a served request's body | `serve_body` | 524,288 | 524,288 |
 | a served request's head | `serve_body` | 256 | 256 |
 
-`ServeExchange.pending` is private to its module, so `tests/link/wp68_grow`
-holds its sizes instead of the bench.
+`ServeExchange.pending` has no row: it is private to its module, so its peak
+was not measured on either side. What is shown is that its size rule answers
+what `serveGrown` did, on the pairs `tests/link/wp68_grow` compares.
 
 ### The server's parser
 

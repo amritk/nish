@@ -14,10 +14,10 @@
 // two trees and interleaves them. The program exits 1 when a case does not
 // read back what it was fed.
 //
-// Not reported: `ServeExchange.pending`, serve.ts's buffer for the part of an
-// answer that does not fit the connection's output. The class is private, so
-// the `serve` case times it (each answer is longer than the output) and
-// tests/link/wp68_grow holds its sizes instead.
+// Not reported: the peak of `ServeExchange.pending`, serve.ts's buffer for the
+// part of an answer that does not fit the connection's output. The class is
+// private, so no peak of it was measured. The `serve` case grows it, and
+// tests/link/wp68_grow holds the rule that sizes it, not the buffer.
 import { readable, spawn, writable } from "nish:async"
 import {
   NET_UNIX_STREAM,
