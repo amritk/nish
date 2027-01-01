@@ -3393,7 +3393,8 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
   if (at === null || why === ScopeBar.Nothing) {
     return ""
   }
-  const value = at.kind === NodeKind.Binary ? sourceText(unit, at.children[1]) : sourceText(unit, at)
+  const assigns = at.kind === NodeKind.Binary && isAssignmentOperator(at.text)
+  const value = sourceText(unit, assigns ? at.children[1] : at)
   const inside = `${value} may be allocated inside ${block}`
   if (why === ScopeBar.LoopOuterLocal) {
     return (
@@ -3504,7 +3505,7 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
 // callee leaves `a` and `b` sharing it. Recursion is settled by a fixpoint
 // from empty summaries (`ArenaGraphs.settle`).
 
-/** Parameters past this many have no bit in a `GraphFlow`; such a callee is opaque. */
+/** Parameters past this many, and `this`, have no bit in a `GraphFlow`; such a callee is opaque. */
 const GRAPH_PARAM_LIMIT: i32 = 30
 
 /** The origins of what a region may hold: see the section above. */
@@ -3781,7 +3782,9 @@ class GraphWalk {
     at: Node,
     name: string
   ): void {
-    if (into !== null && value !== null) {
+    if (into === null) {
+      this.giveUp()
+    } else if (value !== null) {
       this.edges.push(new GraphEdge(value, into, text, true))
       this.exits.push(new GraphExit(into, value, why, at, name))
     }
@@ -3789,7 +3792,9 @@ class GraphWalk {
 
   /** `into` may take new storage for what it holds, at `at`. */
   grow(into: GraphRegion | null, why: ScopeBar, at: Node, name: string): void {
-    if (into !== null) {
+    if (into === null) {
+      this.giveUp()
+    } else {
       this.edges.push(new GraphEdge(this.region(true), into, true, true))
       this.exits.push(new GraphExit(into, null, why, at, name))
     }
@@ -3879,9 +3884,10 @@ class GraphWalk {
       return
     }
     const over = this.value(node.children[1])
-    // A container hands out what it holds. Anything else, a string or a channel,
-    // copies each step into memory of the block's.
-    this.bind(local, over, !this.isContainer(this.program.nodeTypes[node.children[1].id]))
+    const type = this.program.nodeTypes[node.children[1].id]
+    // A container, or the walk `keys()` and `values()` answer, hands out what it
+    // holds. A channel copies each step into memory of the block's.
+    this.bind(local, over, type !== T_VOID && !this.isContainer(type))
     this.statement(node.children[2])
   }
 
@@ -3896,7 +3902,7 @@ class GraphWalk {
     }
   }
 
-  /** The function answers `value` at `at`; a null `value` is a `Result` made there. */
+  /** The function answers `value` at `at`. */
   handOut(value: GraphRegion | null, text: boolean, at: Node): void {
     if (this.summary !== null) {
       this.cover(this.answers, value, text)
@@ -3931,8 +3937,21 @@ class GraphWalk {
     return this.giveUp()
   }
 
-  /** What `node` may hold, null for a value with no memory; every effect inside it is recorded. */
+  /**
+   * What `node` may hold, null for a value with no memory; every effect inside
+   * it is recorded. A null where the type holds memory would read as harmless,
+   * so a form that answers one for a value it cannot place gives the walk up.
+   */
   value(node: Node): GraphRegion | null {
+    const held = this.follow(node)
+    const placed =
+      held !== null ||
+      this.opaque ||
+      (node.kind !== NodeKind.Call && node.kind !== NodeKind.Member && node.kind !== NodeKind.Index)
+    return placed || this.isBare(node) ? held : this.giveUp()
+  }
+
+  follow(node: Node): GraphRegion | null {
     if (this.opaque) {
       return null
     }
@@ -4231,15 +4250,8 @@ class GraphWalk {
     if (keeps) {
       this.grow(into, ScopeBar.LoopCalleeStores, node, named)
     }
-    if (this.isBare(node)) {
-      return null
-    }
-    if (name === "get" || keeps) {
-      return into
-    }
-    const made = this.region(true)
-    this.cover(made, into, false)
-    return made
+    // `keys()` and `values()` are typed as nothing, and hand out what the table holds.
+    return name !== "keys" && name !== "values" && this.isBare(node) ? null : into
   }
 
   /** A call the checker recorded no callee for: a builtin, or a method of a built-in type. */
@@ -4265,7 +4277,8 @@ class GraphWalk {
     const type = program.nodeTypes[receiver.id]
     if (type < 0) {
       const dotted = dottedName(target)
-      return dotted === "" || dotted.startsWith("Arena.") ? this.giveUp() : this.plainCall(node, dotted, args)
+      const rewinds = dotted.startsWith("Arena.") && dotted !== "Arena.mark" && dotted !== "Arena.used"
+      return dotted === "" || rewinds ? this.giveUp() : this.plainCall(node, dotted, args)
     }
     const self = table.stripAbsent(type)
     if (self === T_STRING) {
@@ -4322,7 +4335,8 @@ class GraphWalk {
     }
     if (name === "orReturn") {
       this.handOut(of, false, node)
-      this.cover(this.answers, this.region(true), false)
+      // The error goes back in a `Result` made here, however old `of` is.
+      this.handOut(this.region(true), false, node)
     } else if (name !== "unwrapOr" && name !== "expect") {
       return this.giveUp()
     }
@@ -4355,10 +4369,8 @@ class GraphWalk {
       this.gather(args, false)
       return null
     }
-    if (name === "pop" || name === "slice") {
-      const made = this.gather(args, name === "slice")
-      this.cover(made, into, this.isText(node))
-      return this.isBare(node) ? null : made
+    if (name === "pop") {
+      return this.isBare(node) ? null : into
     }
     return this.giveUp()
   }
@@ -4367,6 +4379,11 @@ class GraphWalk {
   enter(sig: FunctionSig, args: GraphArg[], node: Node): GraphRegion | null {
     const summary = this.graphs.summaryOf(sig)
     if (this.opaque || summary.opaque || sig.restIndex >= 0 || args.length > sig.paramNames.length) {
+      return this.giveUp()
+    }
+    // What a closure captured arrives as parameters this call writes no argument for.
+    const table = this.table
+    if (!sig.captures.every((v: Local): boolean => holdsNoRegion(table, v.type))) {
       return this.giveUp()
     }
     const isResult = this.table.isResult(this.table.stripAbsent(sig.returnType))
@@ -4512,7 +4529,7 @@ class ArenaGraphs {
       sig.body() !== null &&
       !sig.isAsync() &&
       sig.paramNames.length === sig.paramTypes.length &&
-      sig.paramNames.length <= GRAPH_PARAM_LIMIT
+      sig.paramNames.filter((name: string): boolean => name !== "this").length <= GRAPH_PARAM_LIMIT
     )
   }
 
@@ -4552,7 +4569,8 @@ class ArenaGraphs {
     if (body.kind === NodeKind.Block) {
       walk.statement(body)
     } else {
-      walk.giveUp()
+      // An arrow with an expression for a body answers it.
+      walk.handOut(walk.value(body), walk.isText(body), body)
     }
     if (instance !== null) {
       unit.program.leaveInstance()
