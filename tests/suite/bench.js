@@ -299,6 +299,105 @@ export const benchSections = async () => {
         ),
       getbyte.r.stderr
     )
+    // bench/fast-math.mjs writes flags into the IR, so what it flags decides what
+    // docs/wp38-simd.md §7 S18 measured: the operations of a program, never those
+    // of a `std/` module, copied into a program or not, or the `+ 0.0` that stores a
+    // key `-0` as `+0`.
+    const { SETS, readRow, verdictsOf, verdictText, withFastMath } = await import("../../bench/fast-math.mjs")
+    const floatIr = (flags) => `declare double @llvm.sqrt.f64(double)
+declare double @llvm.vector.reduce.fadd.v2f64(double, <2 x double>)
+declare <2 x double> @llvm.masked.load.v2f64.p0(ptr, i32, <2 x i1>, <2 x double>)
+declare double @f(double)
+
+define double @g(double %a, float %b, <2 x double> %v, ptr %p) {
+entry:
+  %0 = fadd ${flags}double %a, 1.000000e+00
+  %1 = fsub ${flags}<2 x double> %v, %v
+  %2 = fmul ${flags}float %b, %b
+  %3 = fdiv ${flags}double %0, %a
+  %4 = frem ${flags}double %3, %a
+  %5 = fneg ${flags}double %4
+  %6 = call ${flags}double @llvm.sqrt.f64(double %5)
+  %7 = tail call ${flags}double @llvm.vector.reduce.fadd.v2f64(double %6, <2 x double> %1)
+  %8 = fadd double %7, 0.000000e+00
+  %9 = fadd float %2, 0.000000e+00
+  %10 = call double @f(double %8)
+  %11 = call <2 x double> @llvm.masked.load.v2f64.p0(ptr %p, i32 8, <2 x i1> zeroinitializer, <2 x double> %1)
+  %12 = fcmp olt double %10, %8
+  ret double %10
+}
+
+define internal noundef double @nish.copied(double noundef %x) {
+entry:
+  %0 = fadd double %x, 0x4338000000000000
+  %1 = fsub double %0, 0x4338000000000000
+  %2 = call double @llvm.sqrt.f64(double %1)
+  ret double %2
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) ptr @nish.copied.map(ptr noundef %p, double noundef %x) {
+entry:
+  %0 = fmul double %x, %x
+  store double %0, ptr %p
+  ret ptr %p
+}
+
+define internal noundef double @after(double noundef %x) {
+entry:
+  %0 = fmul ${flags}double %x, %x
+  ret double %0
+}
+`
+    const strictIr = floatIr("")
+    const stdIr = `source_filename = "std/math.ts"\n${strictIr}`
+    for (const [set, flags] of Object.entries(SETS)) {
+      const flagged = withFastMath(strictIr, flags)
+      check(
+        `bench: fast-math set ${set} flags each float operation and intrinsic call, and no \`+ 0.0\`, other call, std/ module or function copied from one`,
+        flagged === floatIr(`${flags} `) && withFastMath(stdIr, flags) === stdIr,
+        flagged
+      )
+      if (has("llvm-as")) {
+        const as = spawnSync("llvm-as", ["-o", os.devNull], { input: flagged, encoding: "utf8" })
+        check(`bench: llvm-as accepts what fast-math set ${set} writes`, as.status === 0, as.stderr)
+      } else {
+        skip(`bench: llvm-as accepts what fast-math set ${set} writes (no llvm-as)`)
+      }
+    }
+    // The bar: a float row 10% faster, no row past its band, no row that fails its check.
+    const timed = (name, copy, set, copySlow = 110) =>
+      readRow(
+        { name },
+        {
+          times: { strict: [100, 110], copy: [copy, copySlow], R: set === null ? [] : [set, 110] },
+          answers: { strict: "1", copy: "1", R: set === null ? null : "1" },
+        },
+        ["R"]
+      )
+    const barCases = [
+      ["clears", [timed("nbody", 102, 89), timed("sieve", 102, 102)]],
+      // The copy is as fast at the minimum and 2.9% slower at the median: the band is the larger.
+      ["clears", [timed("nbody", 102, 89), timed("sieve", 100, 102, 116)]],
+      ["misses", [timed("nbody", 102, 91)]],
+      ["misses", [timed("sieve", 102, 50)]],
+      ["misses", [timed("nbody", 102, 89), timed("sieve", 102, 103)]],
+      ["misses", [timed("nbody", 102, 89), timed("sieve", 102, null)]],
+    ]
+    const verdicts = barCases.map(([, rows]) => verdictsOf(rows, ["R"])[0])
+    check(
+      "bench: fast-math reads the bar: a float row 10% faster, and no row slower than its band or failing its own check",
+      verdicts.every((text, i) => text.startsWith(`R ${barCases[i][0]} the bar.`)),
+      verdicts.join("\n")
+    )
+    const whole = { suite: true, only: null, levels: ["baseline", "x86-64-v3"], sets: ["R"] }
+    const printed = [{}, { suite: false }, { only: ["nbody"] }, { levels: ["baseline"] }].map((part) =>
+      verdictText(barCases[0][1], { ...whole, ...part })
+    )
+    check(
+      "bench: fast-math says its verdicts are partial unless it timed every row at both levels",
+      printed.every((text, i) => text.startsWith("R clears the bar.") && text.includes("partial") === i > 0),
+      printed.join("\n")
+    )
     const targetLl = caseLl("opt_target_triple")
     if (has("opt") && fs.existsSync(targetLl)) {
       const ir = fs.readFileSync(targetLl, "utf8")

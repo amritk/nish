@@ -67,7 +67,7 @@ export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(33)
+  const state = new Float64Array(36)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   for (let t = 0; t < 8; t++) {
@@ -448,7 +448,7 @@ const fullColour = (pixels) => {
  * A prefix under `dir` like `prefix`, but whose wgpu.h has the shim print each
  * queue write to stderr first: its bytes, then the size of its buffer.
  */
-const countedLibraries = (prefix, dir) => {
+export const countedLibraries = (prefix, dir) => {
   const counted = path.join(dir, "prefix")
   const webgpu = path.join(counted, "include", "webgpu")
   fs.mkdirSync(webgpu, { recursive: true })
