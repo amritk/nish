@@ -31,7 +31,7 @@
   "bench": 327,
   "runtimeCache": 46,
   "stdFsm": 1,
-  "jsonViews": 20,
+  "jsonViews": 10,
   "abiConformance": 9,
   "stdProperty": 3,
   "caseMapping": 30,

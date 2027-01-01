@@ -1,0 +1,1 @@
+`jsonDecodeTable`'s table is of `JsonRaw`, which a JSON table has no row for: its header names the row of a class with fields, so a raw value or a number is decoded into a table as a field of one
