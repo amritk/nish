@@ -13,15 +13,15 @@ const WARM: i32 = 200
 const RUNS: i32 = 2000
 
 /** The status of a GET of `url`, or 0 when it failed. */
-async function status(url: string): Promise<i32> {
+const status = async (url: string): Promise<i32> => {
   const res = await fetch(url)
   if (res.isErr()) {
     return 0
   }
   return res.value.status
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 64)
   if (listen < 0) {
     return 1
@@ -47,4 +47,4 @@ export async function main(): Promise<i32> {
     console.log(`  grew by ${usedAfter - used} bytes`)
   }
   return 0
-}
+};

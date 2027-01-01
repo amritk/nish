@@ -4029,6 +4029,16 @@ export const nishSimdSections = () => {
         wasm.every((x) => x.r.status === 0 && x.line === ""),
         wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n")
       )
+      // WP38 S19: the hints do not read the level, so turning it on adds none.
+      const levelled = ["simd_hint_sum", "simd_hint_find"].map((name) => ({
+        name,
+        ...hinted(name, ["--target", "wasm32", "--cpu", "simd128"]),
+      }))
+      check(
+        "simd hints: wasm32 built with --cpu simd128 gets neither NL9029 nor NL9030 either",
+        levelled.every((x) => x.r.status === 0 && x.line === ""),
+        levelled.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n")
+      )
     }
 
     // WP38 S17: the loop recipe the guide teaches ("Writing loops that
@@ -4105,6 +4115,83 @@ export const nishSimdSections = () => {
       }
     }
   }
+}
+
+/**
+ * WP38 S19: `nish --profile wasi --link --cpu simd128` makes a module that runs
+ * under Node's WASI and holds v128 code. The one the same command makes without
+ * the level is the control: it prints the same and holds none.
+ */
+const simd128WasiChecks = (dir, nish) => {
+  if (!HAS_CLANG || !WASI_SYSROOT || !has("wasm-ld")) {
+    skip("cpu level: --cpu simd128 for WASI needs clang, wasm-ld and a WASI sysroot (set WASI_SYSROOT)")
+    return
+  }
+  const tools = path.join(dir, "wasi-tools")
+  fs.mkdirSync(tools, { recursive: true })
+  const log = path.join(dir, "wasi-cc.log")
+  fs.writeFileSync(path.join(tools, "cc-args"), `#!/bin/sh\necho "$*" >> '${log}'\nexec clang "$@"\n`, {
+    mode: 0o755,
+  })
+  const env = {
+    WASI_SYSROOT,
+    XDG_CACHE_HOME: path.join(dir, "wasi-cache"),
+    CC: "cc-args",
+    PATH: `${tools}:${process.env.PATH}`,
+  }
+  const build = (name, ...flags) => {
+    fs.rmSync(log, { force: true })
+    const module = path.join(dir, `${name}.wasm`)
+    const source = path.join(casesDir, "simd_access.ts")
+    const args = [source, "-o", `${path.join(dir, name)}/`, "--link", module, "--profile", "wasi"]
+    const made = nish([...args, "--allow-panics", ...flags], env)
+    const ran = spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    return {
+      made,
+      ran,
+      bytes: made.status === 0 ? fs.readFileSync(module) : Buffer.alloc(0),
+      runtimeLines: (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "")
+        .split("\n")
+        .filter((l) => /runtime[a-z0-9-]*\.c( |$)/.test(l)),
+    }
+  }
+  const level = build("simd128", "--cpu", "simd128")
+  const base = build("no-simd128")
+  const expected = fs.readFileSync(path.join(casesDir, "simd_access.out"), "utf8")
+  check(
+    "cpu level: a --profile wasi --link --cpu simd128 module runs under Node's WASI and prints what the one without the level does",
+    [level, base].every((m) => m.made.status === 0 && m.ran.status === 0 && m.ran.stdout === expected),
+    [level, base].map((m) => shown(m.made) + shown(m.ran)).join("\n")
+  )
+  // `v128.const` (0xfd 0x0c) and the sixteen lanes of the program's own
+  // `u8x16(1, 2, ..., 15, 255)`. Read from the bytes, so no disassembler is needed.
+  const v128Const = Buffer.from([0xfd, 0x0c, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 255])
+  check(
+    "cpu level: the --cpu simd128 module holds the program's vector as a v128.const, and the one without the level does not",
+    level.bytes.includes(v128Const) && base.bytes.length > 0 && !base.bytes.includes(v128Const),
+    `${level.bytes.length} and ${base.bytes.length} bytes`
+  )
+  const named = build("simd128-named", "--target", "wasm32-wasi", "--cpu", "simd128")
+  check(
+    "cpu level: --target wasm32-wasi beside --profile wasi --link --cpu simd128 is accepted, and its module runs and holds the v128.const",
+    named.made.status === 0 &&
+      named.ran.status === 0 &&
+      named.ran.stdout === expected &&
+      named.bytes.includes(v128Const),
+    shown(named.made) + shown(named.ran)
+  )
+  check(
+    "cpu level: --link --cpu simd128 compiles the runtime with -msimd128, and a link without the level does not",
+    level.runtimeLines.length > 0 &&
+      level.runtimeLines.every((l) => l.includes("-msimd128")) &&
+      base.runtimeLines.length > 0 &&
+      !base.runtimeLines.some((l) => l.includes("-msimd128")),
+    [...level.runtimeLines, ...base.runtimeLines].join("\n")
+  )
 }
 
 export const cpuLevelSections = () => {
@@ -4184,6 +4271,58 @@ export const cpuLevelSections = () => {
         `${r.status}: ${r.stderr}`
       )
     }
+
+    // WP38 S19: `simd128` is wasm32's level. A native build, `nish run` and a
+    // `--link` without the WASI profile, which makes a native executable, refuse it.
+    const simd128 = ["--cpu", "simd128"]
+    const wasmOnly = "--cpu simd128 is a wasm32 level"
+    for (const [what, args, says] of [
+      [
+        "a native --link",
+        ["examples/hello.ts", "--link", path.join(cpuDir, "refused"), ...simd128],
+        wasmOnly,
+      ],
+      ["nish run", ["run", ...simd128, "examples/hello.ts"], wasmOnly],
+      [
+        "nish run --profile wasi",
+        ["run", ...simd128, "--profile", "wasi", "examples/hello.ts"],
+        "`nish run` builds a native binary",
+      ],
+      [
+        "--target wasm32-wasi --link",
+        ["examples/hello.ts", "--target", "wasm32-wasi", "--link", path.join(cpuDir, "refused"), ...simd128],
+        "--cpu simd128 cannot be used with --link unless --profile wasi is given",
+      ],
+      [
+        "--profile wasi and a native --target",
+        [
+          "examples/hello.ts",
+          "--profile",
+          "wasi",
+          "--target",
+          "x86_64-unknown-linux-gnu",
+          "-o",
+          path.join(cpuDir, "refused"),
+          ...simd128,
+        ],
+        "--cpu simd128 is a wasm32 level, and the target is x86_64-unknown-linux-gnu",
+      ],
+    ]) {
+      // A row that wrongly links would otherwise fail every row after it.
+      fs.rmSync(path.join(cpuDir, "refused"), { force: true })
+      const r = nish(args)
+      check(
+        `cpu level: --cpu simd128 with ${what} is refused with exit 2, one line and no code`,
+        r.status === 2 &&
+          r.stdout === "" &&
+          r.stderr.split("\n").filter((l) => l.length > 0).length === 1 &&
+          r.stderr.includes(says) &&
+          !/NL\d{4}/.test(r.stderr) &&
+          !fs.existsSync(path.join(cpuDir, "refused")),
+        shown(r)
+      )
+    }
+    simd128WasiChecks(cpuDir, nish)
 
     if (process.arch !== "x64") {
       skip("cpu level: the level is x86-64's, so this host refuses it and links nothing at it")

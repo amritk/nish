@@ -42,7 +42,7 @@ const decimal = (s: string): i32 => {
 };
 
 /** Reads one request from `fd`, its body by Content-Length. */
-async function readRequest(fd: i32): Promise<Request> {
+const readRequest = async (fd: i32): Promise<Request> => {
   const req: Request = new Request()
   const buf: u8[] = new Array<u8>(8192)
   let len: i32 = 0
@@ -84,7 +84,7 @@ async function readRequest(fd: i32): Promise<Request> {
   const rest: string = first.substring(first.indexOf(" ") + 1, first.length)
   req.target = rest.substring(0, rest.indexOf(" "))
   return req
-}
+};
 
 /** The head of an answer with `status`, `extra` fields and a body of `length`. */
 const head = (status: string, extra: string, length: i32, close: boolean): string => {
@@ -93,7 +93,7 @@ const head = (status: string, extra: string, length: i32, close: boolean): strin
 };
 
 /** Answers the requests on one connection, the `id`th accepted. */
-export async function answerScripted(fd: i32, id: i32, port: i32): Promise<void> {
+export const answerScripted = async (fd: i32, id: i32, port: i32): Promise<void> => {
   while (true) {
     const req: Request = await readRequest(fd)
     const target: string = req.target
@@ -133,7 +133,7 @@ export async function answerScripted(fd: i32, id: i32, port: i32): Promise<void>
     }
   }
   netClose(fd)
-}
+};
 
 /** Shared by `serve` and the checks: set `stopping` to end the accept loop. */
 export class Control {
@@ -146,7 +146,7 @@ export class Control {
  * the listener. Awaited beside the checks rather than spawned, since a
  * spawned task takes no object.
  */
-export async function serveScripted(listen: i32, port: i32, control: Control): Promise<i32> {
+export const serveScripted = async (listen: i32, port: i32, control: Control): Promise<i32> => {
   const peer: u8[] = new Array<u8>(32)
   let id: i32 = 0
   while (!control.stopping) {
@@ -170,4 +170,4 @@ export async function serveScripted(listen: i32, port: i32, control: Control): P
   }
   netClose(listen)
   return id
-}
+};

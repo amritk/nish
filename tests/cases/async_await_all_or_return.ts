@@ -7,26 +7,26 @@ const parse = (text: string): Result<i32, string> => (text === "1" ? Ok(1) : Err
 
 const apply = (text: string, read: (t: string) => Result<i32, string>): i32 => read(text).unwrapOr(-1)
 
-async function slow(value: i32): Promise<Result<i32, string>> {
+const slow = async (value: i32): Promise<Result<i32, string>> => {
   console.log(`start ${value}`)
   await sleep(1)
   return Ok(value)
-}
+};
 
-async function both(text: string): Promise<Result<i32, string>> {
+const both = async (text: string): Promise<Result<i32, string>> => {
   const [a, b] = await awaitAll(
     slow(parse(text).orReturn()),
     slow(apply(text, (t: string): Result<i32, string> => Ok(parse(t).orReturn() + 1)))
   )
   return Ok(a.unwrapOr(0) + b.unwrapOr(0))
-}
+};
 
 const say = (r: Result<i32, string>): string => (r.isOk() ? `ok ${r.value}` : `err ${r.error}`)
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const first = await both("2")
   console.log(say(first))
   const second = await both("1")
   console.log(say(second))
   return 0
-}
+};

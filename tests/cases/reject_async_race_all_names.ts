@@ -2,13 +2,13 @@
 // (NL2963). `awaitAll` takes this shape; `raceAll` takes one name more.
 import { raceAll } from "nish:async"
 
-async function load(x: i32): Promise<i32> {
+const load = async (x: i32): Promise<i32> => {
   return x
-}
+};
 
-async function run(): Promise<i32> {
+const run = async (): Promise<i32> => {
   const [a, b] = await raceAll(load(1), load(2))
   return a + b
-}
+};
 
 export const main = (): i32 => 0

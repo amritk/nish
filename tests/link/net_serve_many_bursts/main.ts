@@ -18,12 +18,12 @@ const BURST: i32 = 4
 /** How far the peak may rise over the bursts, in KiB. */
 const BAND: i64 = 8192
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text(`item ${req.paramNumber(0)}`)
   }
   return refuse(req)
-}
+};
 
 declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
@@ -56,7 +56,7 @@ const peakKib = (): i64 => {
   return toI64(parseInt(status.substring(from, status.indexOf(" kB", at))))
 };
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const conns: Conn[] = []
   for (let k: i32 = 0; k < CONNS; k++) {
     const c: Conn = new Conn(8192)
@@ -105,9 +105,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   console.error(`peak RSS: ${warm} KiB before the bursts, ${last} KiB after`)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/items/:n")
   const limits: ServeLimits = new ServeLimits()
@@ -127,4 +127,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}, failed ${stats.failed}`)
   return 0
-}
+};

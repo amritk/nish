@@ -1,1 +1,1 @@
-`process.argv` requires a `main` entry point
+`process.argv` requires a `main` entry point (this program has no `export const main`)

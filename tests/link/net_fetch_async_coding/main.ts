@@ -11,7 +11,7 @@ import { SHORT, codedAnswer, gzipBomb, longBody } from "../net_http_fetch/coded"
 const MIB: i64 = 1048576
 
 /** Reads one request head from `fd`, or "" when the peer left first. */
-async function readHead(fd: i32): Promise<string> {
+const readHead = async (fd: i32): Promise<string> => {
   const buf: u8[] = new Array<u8>(8192)
   let len: i32 = 0
   while (len < 8192) {
@@ -33,10 +33,10 @@ async function readHead(fd: i32): Promise<string> {
     }
   }
   return ""
-}
+};
 
 /** Answers one request; false when it asked the server to stop. */
-async function answer(fd: i32, bomb: u8[]): Promise<boolean> {
+const answer = async (fd: i32, bomb: u8[]): Promise<boolean> => {
   const head = await readHead(fd)
   const out: u8[] = codedAnswer(head, bomb)
   let at: i32 = 0
@@ -55,10 +55,10 @@ async function answer(fd: i32, bomb: u8[]): Promise<boolean> {
   }
   netClose(fd)
   return !head.startsWith("GET /stop ")
-}
+};
 
 /** Answers connections one after another until one asks for `/stop`. */
-async function serveCoded(listen: i32): Promise<void> {
+const serveCoded = async (listen: i32): Promise<void> => {
   const bomb: u8[] = gzipBomb()
   const peer: u8[] = new Array<u8>(18)
   while (true) {
@@ -78,7 +78,7 @@ async function serveCoded(listen: i32): Promise<void> {
       return
     }
   }
-}
+};
 
 const decoding = (): RequestInit => {
   const init: RequestInit = new RequestInit()
@@ -88,22 +88,22 @@ const decoding = (): RequestInit => {
 }
 
 /** The body `url` answers, or `error N`. */
-async function body(url: string, init: RequestInit): Promise<string> {
+const body = async (url: string, init: RequestInit): Promise<string> => {
   const res = await fetch(url, init)
   if (res.isErr()) {
     return `error ${res.error.code}`
   }
   return res.value.text()
-}
+};
 
 /** The code of a refused fetch, so nothing it allocated outlives this call; 0 when it answered. */
-async function refusal(url: string, init: RequestInit): Promise<i32> {
+const refusal = async (url: string, init: RequestInit): Promise<i32> => {
   const res = await fetch(url, init)
   if (res.isErr()) {
     return res.error.code
   }
   return 0
-}
+};
 
 /** The checks run so far. */
 class Tally {
@@ -122,13 +122,13 @@ class Tally {
 }
 
 /** Fetches `path` and compares its body with `want`. */
-async function gives(tally: Tally, base: string, path: string, init: RequestInit, want: string, what: string): Promise<void> {
+const gives = async (tally: Tally, base: string, path: string, init: RequestInit, want: string, what: string): Promise<void> => {
   const got = await body(`${base}${path}`, init)
   if (got !== want) {
     console.log(`  ${path}: ${got.substring(0, 60)}`)
   }
   tally.check(got === want, what)
-}
+};
 
 /** More than every fetch of `main` allocates between them. */
 const ARENA_ROOM: i32 = 67108864
@@ -146,7 +146,7 @@ const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length)
  * even 8 bytes more goes over it. With 4 KiB receive buffers a refusal adds 6
  * to 14 KiB less, and that much more can go unseen.
  */
-async function bombed(tally: Tally, url: string, init: RequestInit, keeps: i64, what: string): Promise<void> {
+const bombed = async (tally: Tally, url: string, init: RequestInit, keeps: i64, what: string): Promise<void> => {
   let refused: i32 = 0
   let most: i64 = 0
   let oneChunk: boolean = true
@@ -169,9 +169,9 @@ async function bombed(tally: Tally, url: string, init: RequestInit, keeps: i64, 
     console.log(`  a refusal grew the arena by ${most} bytes, ${oneChunk ? "in one chunk" : "past ARENA_ROOM"}`)
   }
   tally.check(refused === 8 && most <= keeps && oneChunk, what)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   // First, while the arena is empty: only then does the chunk stay.
   reserveArena()
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
@@ -293,4 +293,4 @@ export async function main(): Promise<i32> {
   console.log(`content coding, async: ${tally.passed} passed, ${tally.failed} failed`)
   netClose(listen)
   return tally.failed
-}
+};

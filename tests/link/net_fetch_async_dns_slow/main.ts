@@ -72,7 +72,7 @@ const dnsAnswer = (q: u8[], len: i32): u8[] => {
 };
 
 /** Answers `count` queries on `udp`, none of them before the gate opens. */
-async function dnsServer(udp: i32, count: i32): Promise<void> {
+const dnsServer = async (udp: i32, count: i32): Promise<void> => {
   const buf: u8[] = new Array<u8>(1500)
   const from: u8[] = new Array<u8>(DNS_ADDRESS_BYTES)
   const meta: i32[] = [0, 0]
@@ -101,17 +101,17 @@ async function dnsServer(udp: i32, count: i32): Promise<void> {
     answered += 1
   }
   netClose(udp)
-}
+};
 
 /** Once the DNS server holds a query, fetches `/literal` from `port` by address and then lets it answer. */
-async function beside(port: i32): Promise<void> {
+const beside = async (port: i32): Promise<void> => {
   while (gate[ASKED] === 0) {
     await sleep(5)
   }
   const res = await fetch(`http://127.0.0.1:${port}/literal`)
   console.log(res.isOk() ? `literal: ${res.value.status} ${res.value.text()}` : `literal: ${res.error.text}`)
   gate[OPEN] = 1
-}
+};
 
 const initFor = (dns: DnsConfig, outbound: OutboundPolicy | null, connectMs: i32): RequestInit => {
   const init: RequestInit = new RequestInit()
@@ -124,7 +124,7 @@ const initFor = (dns: DnsConfig, outbound: OutboundPolicy | null, connectMs: i32
 };
 
 /** The three lookups through the DNS servers on `dnsPort` and `deadPort`, in turn. */
-async function lookups(port: i32, dnsPort: i32, deadPort: i32): Promise<i32> {
+const lookups = async (port: i32, dnsPort: i32, deadPort: i32): Promise<i32> => {
   const config: DnsConfig = configFor(dnsPort)
   const named = await fetch(`http://slow.test:${port}/named`, initFor(config, null, 5000))
   console.log(named.isOk() ? `named: ${named.value.status} ${named.value.text()}` : `named: ${named.error.text}`)
@@ -141,9 +141,9 @@ async function lookups(port: i32, dnsPort: i32, deadPort: i32): Promise<i32> {
     console.log(`  code ${silent.error.code}`)
   }
   return 0
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   const udp: i32 = udpBind("127.0.0.1", 0, 0)
   const dead: i32 = udpBind("127.0.0.1", 0, 0)
@@ -159,4 +159,4 @@ export async function main(): Promise<i32> {
   netClose(dead)
   console.log(`dns: ${gate[ASKED]} queries asked`)
   return done
-}
+};

@@ -18860,15 +18860,15 @@ the `host` object the page passes.
 // host.ts, the page's
 import type { f64, u32 } from "nish"
 export type Canvas = HostHandle<"canvas">
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb) }
-export function nowMs(): f64 { return performance.now() }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb) }
+export const nowMs = (): f64 => { return performance.now() }
 ```
 
 ```ts
 // draw.ts, compiled with `--target wasm32 --host host.ts`
 import { Canvas, fill, nowMs } from "./host.ts"
 
-export function frame(c: Canvas): f64 {
+export const frame = (c: Canvas): f64 => {
   fill(c, 0x336699)
   return nowMs()
 }
@@ -19048,19 +19048,19 @@ length and bytes before it releases the call's arena.
 
 ```ts
 // host.ts, the page's
-export function say(s: string): void { console.log(s) }
-export function measure(s: string, tag: i32): i32 { return s.length }
+export const say = (s: string): void => { console.log(s) }
+export const measure = (s: string, tag: i32): i32 => { return s.length }
 ```
 
 ```ts
 // main.ts, compiled with `--target wasm32 --host host.ts`
 import { measure, say } from "./host.ts"
 
-export function greet(n: i32): i32 {
+export const greet = (n: i32): i32 => {
   say(`hello ${n}`)
   return measure("é", n)
 }
-export function label(n: i32): string {
+export const label = (n: i32): string => {
   return `#${n}`
 }
 ```

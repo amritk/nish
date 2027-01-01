@@ -39,7 +39,7 @@
 
 import { GFX_APP, GFX_APP_STEP_AT, requestRedraw } from "../gfx/clock"
 import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
-import { GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
+import { GFX_EVENT_TEXT, GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
 import {
@@ -248,8 +248,10 @@ export class UiApp {
       this.height = input.height
       const { events } = input.step
       const isTouched = hasFinger(input)
+      const { routing } = this.ui
+      routing.now = GFX_APP[GFX_APP_STEP_AT]
       for (let i = toI32(0); i < toI32(events.length); i += 1) {
-        if (onEvent !== null) {
+        if (onEvent !== null && events[i].type !== GFX_EVENT_TEXT) {
           onEvent(events[i])
         }
         this.route(events, i, isTouched)
@@ -266,6 +268,12 @@ export class UiApp {
     // The ring goes where this frame put the node, so a node that moved costs a second pass.
     if (this.input.focus.place()) {
       this.again()
+    }
+    const { listens } = this.ui.routing
+    if (listens !== null) {
+      this.ui.routing.stretchX = this.stretchX()
+      this.ui.routing.stretchY = this.stretchY()
+      listens.fire()
     }
     dirty.requestRedraw = ask
     // What a measure function marked waits for the next frame, and asked `already` for it.
@@ -310,6 +318,11 @@ export class UiApp {
       const x = windowToPicture(e.px, this.stretchX())
       const y = windowToPicture(e.py, this.stretchY())
       this.input.pointer(x, y, e.button, e.modifiers, e.action)
+    } else if (e.type === GFX_EVENT_TEXT) {
+      const { written } = this.ui.routing
+      if (written !== null) {
+        written.fire()
+      }
     } else {
       this.input.take(e)
     }

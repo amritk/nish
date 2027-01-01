@@ -11,11 +11,11 @@ import { Router, RouterLimits } from "nish/net/router"
 import { Request, Response, ServeLimits, ServeStats, serveOn } from "nish/net/serve"
 
 // biome-ignore lint/suspicious/useAwait: `serveOn` takes an async handler, and this answer waits on nothing
-async function answer(_req: Request): Promise<Response> {
+const answer = async (_req: Request): Promise<Response> => {
   return new Response(204)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/")
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
@@ -42,4 +42,4 @@ export async function main(): Promise<i32> {
   console.log(`negative response bytes: ${short}`)
   netClose(listener)
   return 0
-}
+};

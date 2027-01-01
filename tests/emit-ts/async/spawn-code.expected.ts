@@ -4,16 +4,16 @@
 import type { i32 } from "nish/runtime"
 import { spawn } from "nish/runtime/async.mjs"
 
-async function double(x: i32): Promise<i32> {
+const double = async (x: i32): Promise<i32> => {
   return Math.imul(x, 2)
-}
+};
 
-async function report(x: i32): Promise<void> {
+const report = async (x: i32): Promise<void> => {
   const d = await double(x)
   console.log(d)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(report(21))
   return 3
-}
+};

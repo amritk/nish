@@ -7,18 +7,18 @@
 import { lend, sleep, spawn } from "nish:async"
 import { Req, pathOf, remember } from "./lib"
 
-async function reads(r: Req): Promise<void> {
+const reads = async (r: Req): Promise<void> => {
   console.log(pathOf(lend(r)))
-}
+};
 
-async function keeps(r: Req): Promise<void> {
+const keeps = async (r: Req): Promise<void> => {
   remember(lend(r), "seen")
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const r = new Req()
   spawn(reads(r))
   spawn(keeps(r))
   await sleep(5)
   return 0
-}
+};

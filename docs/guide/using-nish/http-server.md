@@ -217,7 +217,7 @@ QUIC: false on cleartext HTTP/1.1 and h2c.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `r.methodIs("POST")`, `r.pathIs("/health")` |
-| route parameter `k` | `r.tryParamStart(k)`, `r.tryParamEnd(k)` into `r.head`, `Err` when the route has no parameter `k`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `r.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `r.paramStart(k)`, `r.paramEnd(k)` into `r.head`, -1 when the route has no parameter `k`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `r.paramDecimal(k)` is the number, or -1 |
 | a query value | `r.query("name", out)` form-decodes into `out`; `r.hasQuery("name")`; `r.queryIndex("name")` sets `r.queryValueStart` and `r.queryValueEnd` |
 | a field | `r.header("content-type")` answers its index, or `HANDLER_ABSENT`; `r.valueStart(i)`, `r.valueEnd(i)`; `r.headerIs("accept", "application/json")` |
 
@@ -426,7 +426,12 @@ r.bodyLength)`. Call `server.consume(r, n)` when you are done with the
 first `n` bytes: the rest moves to the front, and the client is given room
 for them again, once half a stream window has been consumed and not yet
 credited. `r.bodyEnded` turns true once the body is complete. Keep the
-request between turns, and answer it once:
+request between turns, and answer it once.
+
+Here `total` is an `i32`, `digits` is a `u8[]` of 11 bytes made before the
+loop, and `putDecimalI32` is from `nish/bytes`: a string made per request
+would stay in memory after it. 11 bytes hold any `i32`. For an `i64` total,
+use 20 bytes and `putDecimalI64`.
 
 ```ts
 while (server.ready()) {
@@ -440,8 +445,7 @@ while (server.ready()) {
     total = total + r.bodyLength
     server.consume(r, r.bodyLength)
     if (r.bodyEnded) {
-      const said: u8[] = ascii(`${total}`)
-      server.send(r, 200, text, said, 0, toI32(said.length))
+      server.send(r, 200, text, digits, 0, putDecimalI32(digits, 0, total))
     }
   }
 }

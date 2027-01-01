@@ -3,18 +3,18 @@
 // answers at once, it reports `cancelled`, and the join binds that answer too.
 import { raceAll, sleep } from "nish:async"
 
-async function quick(ms: i32): Promise<i32> {
+const quick = async (ms: i32): Promise<i32> => {
   await sleep(ms)
   return 7
-}
+};
 
-async function parked(ms: i32): Promise<string> {
+const parked = async (ms: i32): Promise<string> => {
   const slept = await sleep(ms)
   return slept ? "slept" : "cancelled"
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [first, a, b] = await raceAll(parked(60000), quick(1))
   console.log(`winner ${first}: ${a}, ${b}`)
   return 0
-}
+};

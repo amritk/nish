@@ -5,12 +5,12 @@
 import type { i32 } from "nish/runtime"
 import { sleep, spawn } from "nish/runtime/async.mjs"
 
-async function nap(label: string, ms: i32): Promise<void> {
+const nap = async (label: string, ms: i32): Promise<void> => {
   const ok = await sleep(ms)
   console.log(`${label} ${ok}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(nap("late", 30))
   spawn(nap("soon", 5))
   const none = await sleep(-1)
@@ -18,4 +18,4 @@ export async function main(): Promise<i32> {
   await sleep(60)
   console.log("main done")
   return 0
-}
+};

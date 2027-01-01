@@ -11,7 +11,8 @@
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
 // a module that links nish/gfx/audio or nish/gfx/stream, page-gfx-stream.mjs
-// too for the second, page-gfx-mesh.mjs for one that links nish/gfx/mesh,
+// too for the second, page-gfx-text.mjs for one that links nish/gfx/text,
+// page-gfx-mesh.mjs for one that links nish/gfx/mesh,
 // page-gfx-image.mjs for one that links nish/gfx/image, page-gfx-picture.mjs
 // for one that links nish/gfx/picture,
 // page-gfx-input.mjs for one that links nish/gfx/input (the pointer lock, keys
@@ -27,7 +28,7 @@
 // `globalThis` when it is used, never when the module loads, so tests/gfx
 // drives the loop under Node with a fake clock and a fake frame callback.
 
-import { ringOver } from "./page.mjs";
+import { byteRingOver, ringOver } from "./page.mjs";
 import { loadError, loadParts } from "./page-parts.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
@@ -2923,8 +2924,10 @@ export const createGfxInput = ({
     const y = Math.floor(((e.clientY - box.top) * h) / box.height);
     return [Math.min(Math.max(x, 0), w - 1), Math.min(Math.max(y, 0), h - 1)];
   };
-  const keyDown = (e) => {
-    if (e.ctrlKey === true || e.altKey === true || e.metaKey === true) {
+  // A key with Control, Alt or Command is the browser's, unless `isText`: a
+  // text field has uses for some, and asks for those alone.
+  const keyDown = (e, isText = false) => {
+    if (!isText && (e.ctrlKey === true || e.altKey === true || e.metaKey === true)) {
       return;
     }
     const name = keyName(e.key);
@@ -3644,6 +3647,15 @@ const screenFor = async (game, { keepAwake, fullscreen }) => {
   return file.createGfxScreen;
 };
 
+/** page-gfx-text.mjs's half for `game`, or undefined for one that links no nish/gfx/text. */
+const textFor = async (game) => {
+  if (game.layout?.GFX_TEXT_RING === undefined) {
+    return;
+  }
+  const file = await import("./page-gfx-text.mjs").catch(notLoaded("text", "takes text"));
+  return file.createGfxText;
+};
+
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as startGfx does, then
@@ -3811,6 +3823,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   let audio;
   let createLook;
   let createScreen;
+  let createText;
   let renderer;
   let context;
   let format;
@@ -3831,10 +3844,11 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    [audio, createLook, createScreen] = await Promise.all([
+    [audio, createLook, createScreen, createText] = await Promise.all([
       audioFor(game, options.AudioContext),
       lookFor(game),
       screenFor(game, settings),
+      textFor(game),
     ]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
@@ -3903,6 +3917,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     edges: fieldWords(game.memory, game.layout?.GFX_SAFE_EDGES, 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
+  const text = createText?.({
+    canvas,
+    storage: () => game.views().storage,
+    ring: byteRingOver(game.memory, game.layout.GFX_TEXT_RING),
+    input,
+    unlock: () => audio.unlock(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3926,6 +3947,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     listeners.length = 0;
     look.close();
     screen?.close();
+    text?.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3957,6 +3979,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       // First, so that a frame that finds a picture ready draws it.
       passes?.pictures?.step();
       input.flush();
+      text?.poll();
       look.poll();
       input.pollPads();
       input.playRumble();
@@ -3967,7 +3990,13 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
     },
     // What the frame pushed is scheduled now, not a frame later.
     sound: audio.after,
-    after: look.after,
+    after:
+      text === undefined
+        ? look.after
+        : () => {
+            look.after();
+            text.after();
+          },
     // Now, since under GFX_RUN_WAIT_EVENTS no later frame may come. It is
     // `take` itself: an arrow over it cost every game 64 bytes a frame.
     load: passes?.pictures?.take,
@@ -3999,7 +4028,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
-    canvas.focus?.({ preventScroll: true });
+    if (text?.hold() !== true) {
+      canvas.focus?.({ preventScroll: true });
+    }
     // Before the fullscreen request, which uses the gesture up.
     look.gesture(e);
     input.pointerDown(e);
@@ -4014,9 +4045,17 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   on(canvas, "pointercancel", input.pointerCancel);
   on(canvas, "wheel", input.wheel, { passive: false });
   on(canvas, "contextmenu", (e) => e.preventDefault?.());
-  on(canvas, "blur", () => input.focus(false));
-  on(canvas, "focus", () => input.focus(true));
+  // The focus is still the window's while a text field's box has it.
+  on(canvas, "blur", (e) => text?.isNear(e) || input.focus(false));
+  on(canvas, "focus", (e) => {
+    const isNear = text?.isNear(e);
+    text?.hold();
+    if (isNear !== true) {
+      input.focus(true);
+    }
+  });
   look.listen(on);
+  text?.listen(on);
   // Last, for that fullscreen request.
   screen?.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.

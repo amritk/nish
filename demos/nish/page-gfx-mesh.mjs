@@ -93,13 +93,18 @@ const readShader = (s, id) => {
 
 /**
  * The mesh half of a game's passes, made before `setup` on `device`: the
- * module's calls make its meshes and fill them, front to back, and one
- * instance buffer is written once a frame. A call answers 0 for what it will
- * not do, and nothing the module says of a mesh is taken on trust.
+ * module's calls make its meshes, fill them front to back and write the moving
+ * ones again, and one instance buffer is written once a frame. A call answers 0
+ * for what it will not do, and nothing the module says of a mesh is taken on
+ * trust.
  */
 export const createGfxMeshes = ({ device, memory, layout }) => {
   const usage = globalThis.GPUBufferUsage ?? { INDEX: 0x10, VERTEX: 0x20, COPY_DST: 0x8 };
-  /** Each `{ floats, count, vertices, indices, sentFloats, sentIndices, largest }`. */
+  /**
+   * Each `{ floats, count, vertices, indices, moving, sentFloats, sentIndices, largest }`.
+   * A moving mesh is written at any float in any frame. Its buffer starts as
+   * zeroes, so all its floats count as sent.
+   */
   const meshes = [];
   const buffers = [];
   const strides = new Array(MAX_SHADERS).fill(null);
@@ -129,12 +134,13 @@ export const createGfxMeshes = ({ device, memory, layout }) => {
   };
   const placeVertices = shelf(VERTEX_BUFFER, usage.VERTEX);
   const placeIndices = shelf(INDEX_BUFFER, usage.INDEX);
-  // The module's window of `n` elements of 4 bytes, or null when it leaves
-  // memory or is not the next `n` of the `size` its mesh declared.
-  const window = (View, ptr, at, n, to, sent, size) => {
+  // The first byte of the module's window of `n` elements of 4 bytes, or -1 when
+  // it leaves memory, does not start at `sent` or passes the `size` its mesh
+  // declared. Not a view: a moving mesh's writes make no garbage in a frame.
+  const window = (ptr, at, n, to, sent, size) => {
     const from = (ptr >>> 0) + (at >>> 0) * 4;
     const ok = within(n, 1, MAX_WINDOW) && to >>> 0 === sent && sent + n <= size && from % 4 === 0;
-    return ok && from + n * 4 <= memory.buffer.byteLength ? new View(memory.buffer, from, n) : null;
+    return ok && from + n * 4 <= memory.buffer.byteLength ? from : -1;
   };
   /** The mesh the open pass drew last, or null before its first. */
   let bound = null;
@@ -142,7 +148,7 @@ export const createGfxMeshes = ({ device, memory, layout }) => {
     make(floats, count, flags) {
       const words = Math.ceil(count / 2);
       const ok =
-        flags === 0 &&
+        within(flags, 0, 1) &&
         meshes.length < MAX_MESHES &&
         within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&
         within(count, 1, (MAX_MESH_WORDS - heldWords) * 2);
@@ -152,22 +158,26 @@ export const createGfxMeshes = ({ device, memory, layout }) => {
       const indices = placeIndices(words * 4);
       heldFloats += floats;
       heldWords += words;
-      return meshes.push({ floats, count, vertices, indices, sentFloats: 0, sentIndices: 0, largest: 0 });
+      const moving = flags === 1;
+      const sentFloats = moving ? floats : 0;
+      return meshes.push({ floats, count, vertices, indices, moving, sentFloats, sentIndices: 0, largest: 0 });
     },
     vertices(id, to, ptr, at, n) {
       const m = meshes[id];
-      const from = m && window(Float32Array, ptr, at, n, to, m.sentFloats, m.floats);
-      if (!from) return 0;
-      device.queue.writeBuffer(m.vertices.buffer, m.vertices.at + m.sentFloats * 4, from);
-      m.sentFloats += n;
+      const start = m?.moving ? to >>> 0 : m?.sentFloats;
+      const from = m ? window(ptr, at, n, to, start, m.floats) : -1;
+      if (from < 0) return 0;
+      device.queue.writeBuffer(m.vertices.buffer, m.vertices.at + start * 4, memory.buffer, from, n * 4);
+      if (!m.moving) m.sentFloats += n;
       return 1;
     },
     // A write is a multiple of 4 bytes, so only a mesh's last window may be
     // odd: a 0 follows it.
     indices(id, to, ptr, at, n) {
       const m = meshes[id];
-      const from = m && window(Uint32Array, ptr, at, n, to, m.sentIndices, m.count);
-      if (!from || (n % 2 !== 0 && m.sentIndices + n !== m.count)) return 0;
+      const start = m ? window(ptr, at, n, to, m.sentIndices, m.count) : -1;
+      if (start < 0 || (n % 2 !== 0 && m.sentIndices + n !== m.count)) return 0;
+      const from = new Uint32Array(memory.buffer, start, n);
       let largest = m.largest;
       for (let i = 0; i < n; i++) {
         largest = Math.max(largest, from[i]);

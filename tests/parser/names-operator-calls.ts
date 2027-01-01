@@ -4,43 +4,43 @@
 // `void (0)` are calls here, as they were before WP33 R1 parsed the
 // operators, because a name followed by `(` is always a call to this parser
 // (`Parser.operandAhead`). `tests/run.js` reads each call out of the IR.
-function typeof(x: i32): i32 {
+const typeof = (x: i32): i32 => {
   return x + 1
 }
 
-function delete(x: i32): i32 {
+const delete = (x: i32): i32 => {
   return x + 2
 }
 
-function void(x: i32): i32 {
+const void = (x: i32): i32 => {
   return x + 3
 }
 
-function instanceof(x: i32): i32 {
+const instanceof = (x: i32): i32 => {
   return x + 4
 }
 
-function in(x: i32): i32 {
+const in = (x: i32): i32 => {
   return x + 5
 }
 
-function yield(x: i32): i32 {
+const yield = (x: i32): i32 => {
   return x + 6
 }
 
-function await(x: i32): i32 {
+const await = (x: i32): i32 => {
   return x + 7
 }
 
-function satisfies(x: i32): i32 {
+const satisfies = (x: i32): i32 => {
   return x + 8
 }
 
-function as(x: i32): i32 {
+const as = (x: i32): i32 => {
   return x + 9
 }
 
-function of(x: i32): i32 {
+const of = (x: i32): i32 => {
   return x + 10
 }
 

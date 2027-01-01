@@ -347,16 +347,9 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
       "--cpu simd128 in a native build",
       noC,
       [...simd, "-o", `${never}.ll`],
-      "--cpu simd128 is for a page's module",
+      "--cpu simd128 is a wasm32 level",
     ],
-    ["--cpu simd128 under --profile wasi", noC, [...asPage, ...simd, ...wasi], "--profile wasi"],
     ["--cpu simd128 beside --link", noC, [...wasm32, ...simd, "--link", never], "cannot be used with --link"],
-    [
-      "--cpu simd128 for wasm32-wasi",
-      noC,
-      [...simd, "--target", "wasm32-wasi", "-o", `${never}.ll`],
-      "--cpu simd128 is for a page's module",
-    ],
   ]) {
     const run = compile(entry, ...flags)
     check(
@@ -398,4 +391,17 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
     attributes.test(text(inlined.modules[0])) && !text(called.modules[0]).includes("simd128"),
     text(inlined.modules[0])
   )
+  // WP38 S19: a WASI build takes the level too, by its profile or by its target.
+  for (const [what, name, flags] of [
+    ["--profile wasi", "profile-wasi", wasi],
+    ["--target wasm32-wasi", "target-wasi", ["--target", "wasm32-wasi"]],
+  ]) {
+    const at = path.join(out, `simd-${name}.ll`)
+    const run = compile(noC, ...simd, ...flags, "-o", at)
+    check(
+      `page-c: --cpu simd128 with ${what} is accepted and writes the feature in the IR`,
+      run.status === 0 && attributes.test(text(at)),
+      shown(run)
+    )
+  }
 }
