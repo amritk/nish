@@ -1,0 +1,2 @@
+`check(report).orReturn()` may be allocated inside the `using arena()` block
+is handed back by `orReturn()`

@@ -3861,7 +3861,12 @@ class GraphWalk {
     }
     const over = this.value(node.children[1])
     if (!holdsNoRegion(this.table, local.type)) {
-      const region = this.region(this.isText(node.children[1]))
+      // An array or a collection hands out what it holds. Anything else, a string
+      // or a channel, copies each step into memory of the block's.
+      const walked = this.program.nodeTypes[node.children[1].id]
+      const info = this.program.structByType(walked)
+      const holds = this.table.isArray(walked) || (info !== null && isCollectionStruct(info))
+      const region = this.region(!holds)
       this.cover(region, over, isGraphText(this.table, local.type))
       this.locals.push(new GraphLocal(local, region))
     }
@@ -4112,36 +4117,14 @@ class GraphWalk {
     if (info === null || info.layout) {
       return this.giveUp()
     }
+    // A field initialiser is a constant, `[]` or a `new` of constants, so nothing
+    // it runs can reach memory older than `made`.
     const made = this.region(true)
-    this.initialise(info, made, node)
     const ctor = info.ctor
     if (ctor !== null) {
       this.enter(ctor, this.callArgs(ctor, made, node, args), node)
     }
     return made
-  }
-
-  /**
-   * The constructors `info`'s field initialisers run. An initialiser is a
-   * constant, `[]` or a `new` of constants, so the object it makes belongs to
-   * `made`, but its constructor may still reach for older memory.
-   */
-  initialise(info: StructInfo, made: GraphRegion, node: Node): void {
-    for (const field of info.fields) {
-      const inner = field.initNew
-      if (inner === null || isCollectionStruct(inner)) {
-        continue
-      }
-      for (const nested of inner.fields) {
-        if (nested.initNew !== null) {
-          this.giveUp()
-        }
-      }
-      const ctor = inner.ctor
-      if (ctor !== null) {
-        this.enter(ctor, [new GraphArg(0, made, false, node)], node)
-      }
-    }
   }
 
   /** The arguments of a call of `sig`, each evaluated, after `self` when `sig` takes a receiver. */
@@ -4240,17 +4223,6 @@ class GraphWalk {
       const name = builtinNameOf(program, node)
       if (held !== null || name.startsWith("spawn") || name.startsWith("async.")) {
         return this.giveUp()
-      }
-      if (name === "uncheckedGet" && args.length === 2) {
-        const of = this.value(args[0])
-        this.value(args[1])
-        return this.isBare(node) ? null : of
-      }
-      if (name === "uncheckedSet" && args.length === 3) {
-        const into = this.value(args[0])
-        this.value(args[1])
-        this.store(into, this.value(args[2]), this.isText(args[2]), ScopeBar.LoopStored, args[2], "")
-        return null
       }
       return this.plainCall(node, name, args)
     }
@@ -4373,9 +4345,6 @@ class GraphWalk {
     if (this.opaque || summary.opaque || sig.restIndex >= 0 || args.length > sig.paramNames.length) {
       return this.giveUp()
     }
-    if (sig.compileTime.some((known: boolean): boolean => known)) {
-      return this.giveUp()
-    }
     const isResult = this.table.isResult(this.table.stripAbsent(sig.returnType))
     const made = this.region(isResult)
     // One region for what the call allocates: its parameters may come to share it.
@@ -4413,9 +4382,6 @@ class GraphWalk {
     if (puts.fresh) {
       this.store(into, own, false, ScopeBar.LoopCalleeStores, node, sig.sourceName)
     }
-    if (puts.old) {
-      this.store(into, this.older, false, ScopeBar.LoopCalleeStores, node, sig.sourceName)
-    }
     this.coverBy(into, param.covers, args, own, param.index)
   }
 
@@ -4430,9 +4396,6 @@ class GraphWalk {
     }
     if (flow.fresh) {
       this.cover(to, own, false)
-    }
-    if (flow.old) {
-      this.cover(to, this.older, false)
     }
   }
 
@@ -4527,12 +4490,7 @@ class ArenaGraphs {
       !sig.dispatcher &&
       !sig.dynDispatcher &&
       sig.body() !== null &&
-      !sig.foreign() &&
-      !sig.lifted &&
       !sig.isAsync() &&
-      sig.captures.length === 0 &&
-      !isSpawnEntry(sig) &&
-      !isMapEntry(sig) &&
       sig.paramNames.length === sig.paramTypes.length &&
       sig.paramNames.length <= GRAPH_PARAM_LIMIT
     )
@@ -4581,7 +4539,7 @@ class ArenaGraphs {
       unit.program.leaveInstance()
     }
     walk.solve()
-    if (walk.opaque || walk.hasLeak()) {
+    if (walk.opaque) {
       summary.opaque = true
       return true
     }

@@ -1,0 +1,2 @@
+`message` may be allocated inside the `using arena()` block
+is stored into a field of `older`

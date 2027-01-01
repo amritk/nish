@@ -1,0 +1,2 @@
+`Section.constructor` is called inside the `using arena()` block
+stores an allocation into memory, where this analysis stops following it
