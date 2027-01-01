@@ -78,7 +78,7 @@ const fail = (msg) => {
 
 const KERNELS = ["mat-vec", "depth"]
 /** The arguments each kernel's rows run with: one row per entry. */
-const ROWS = { "mat-vec": [[]], depth: [["s0"], ["log"]] }
+const ROWS = { "mat-vec": [[]], depth: [["s0"], ["log"]], mandelbrot: [[]] }
 const FORMS = ["vector", "scalar", "checked", "unchecked", "simd"]
 const LABEL = {
   vector: "1 C vector",
@@ -135,7 +135,7 @@ for (const name of only) {
 }
 const formKernels = widthOnly ? [] : KERNELS.filter((k) => only.has(k))
 const widthKernels = ALL_KERNELS.filter((k) => only.has(k))
-const nishc = formKernels.length > 0 ? compilerFrom(process.argv) : null
+const nishc = formKernels.length > 0 ? compilerFrom(argv) : null
 
 const cpuinfo = (() => {
   try {
@@ -235,14 +235,13 @@ const requirePortable = (file, target = []) => {
     fail(`${rel(file)} is not portable, refusing to time it: its IR has\n  ${hit.trim()}`)
   }
 }
-for (const kernel of formKernels) {
-  requirePortable(path.join(srcDir, `${kernel}-vector.c`))
-}
-for (const kernel of widthKernels) {
-  for (const file of Object.values(WIDTH[kernel])) {
-    for (const target of Object.values(LEVELS)) {
-      requirePortable(path.join(srcDir, file), target)
-    }
+const vectorForms = new Set([
+  ...formKernels.map((kernel) => `${kernel}-vector.c`),
+  ...widthKernels.flatMap((kernel) => Object.values(WIDTH[kernel])),
+])
+for (const file of vectorForms) {
+  for (const target of Object.values(LEVELS)) {
+    requirePortable(path.join(srcDir, file), target)
   }
 }
 for (const kernel of formKernels) {
@@ -332,6 +331,9 @@ const timeProcess = (cmd, args) => () => {
   return { ms, answer: r.stdout.trim() }
 }
 
+/** `--runs`, rounded up so that each of `columns` builds goes first equally often. */
+const roundsOf = (columns) => Math.ceil(runs / columns) * columns
+
 /**
  * Builds timed against each other in rotating rounds, as bench/simd-s0.mjs
  * does, so a slow stretch of a shared machine falls on every column rather
@@ -343,7 +345,7 @@ const timeAlternating = (what, builds) => {
   const n = builds.length
   const times = builds.map(() => [])
   let answer = null
-  const rounds = Math.ceil(runs / n) * n
+  const rounds = roundsOf(n)
   for (let i = 0; i <= rounds; i++) {
     const order = builds.map((_, j) => (i + 1 + j) % n)
     for (const k of order) {
@@ -423,7 +425,7 @@ const cpu = cpuinfo.match(/^model name\s*:\s*(.+)$/m)?.[1].trim() ?? "unknown"
 const clang = run(CC, ["--version"], "clang --version").stdout.split("\n")[0]
 /** What a section's figures rest on: its rounds, the commit, the CPU and the compiler. */
 const conditions = (columns) =>
-  `${Math.ceil(runs / columns) * columns} rotating rounds of ${columns} after one warm-up, at ${commit}, on ${cpu} (${process.arch}), ${clang}`
+  `${roundsOf(columns)} rotating rounds of ${columns} after one warm-up, at ${commit}, on ${cpu} (${process.arch}), ${clang}`
 if (formKernels.length > 0) {
   console.log(`\n${conditions(FORMS.length + (self ? 1 : 0))}`)
   for (const line of summary) {
@@ -472,9 +474,11 @@ const buildWidths = (kernel) => {
 const WIDTH_LABEL = { pair: "128-bit pair", copy: "128-bit pair (copy)", wide: "256-bit" }
 console.log("\nS20: one 256-bit vector against a pair of 128-bit ones")
 const widthSummary = []
+let widthColumns = 0
 for (const kernel of widthKernels) {
   const columns = buildWidths(kernel)
-  for (const args of ROWS[kernel] ?? [[]]) {
+  widthColumns = columns.length
+  for (const args of ROWS[kernel]) {
     const name = [kernel, ...args].join(" ")
     const r = timeAlternating(
       name,
@@ -497,7 +501,7 @@ for (const kernel of widthKernels) {
     }
   }
 }
-console.log(`\n${conditions(Object.keys(LEVELS).length * (self ? 3 : 2))}`)
+console.log(`\n${conditions(widthColumns)}`)
 for (const line of widthSummary) {
   console.log(line)
 }
