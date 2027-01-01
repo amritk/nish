@@ -141,7 +141,10 @@ export const declared = [
     ["main.ll", "net_http_server_carriers_client.ll", "rig.ll"],
     link(["net_http_server_h2_refused", "net_http_server_trailers_h3"])
   ),
-  ...moved(["main.ll"], link(["net_http_server_steps_full", "net_http_server_steps_split"])),
+  ...moved(
+    ["main.ll"],
+    link(["net_http_server_steps_full", "net_http_server_steps_split", "net_request_memory"])
+  ),
   ...moved(["static.ll", "std-net-static.ll"], ["bench/std-net-static.ts"]),
   ...moved(["main.ll", "static.ll"], ["examples/game-net-chat/main.ts"]),
   ...moved(
