@@ -2,8 +2,8 @@
 // client.wasm, writes key presses into the module's input ring through a view
 // made once, calls `frame(dtMs)` from `requestAnimationFrame`, and hands the
 // instance list the frame laid out to the GPU straight from linear memory:
-// `queue.writeBuffer` under WebGPU, `bufferSubData` under WebGL 2. Every view
-// is made at start-up; the memory is fixed by `--memory`, so none goes stale.
+// `queue.writeBuffer`. Every view is made at start-up; the memory is fixed by
+// `--memory`, so none goes stale.
 //
 // build.mjs strips the types and rewrites the three imports below to the files
 // it writes beside it (client.mjs, host.js, nish-page.mjs).
@@ -48,7 +48,7 @@ const ALL_KEYS: number = 31
 /** One key per input bit, for a script that types: bit 1 is ArrowUp, and so on. */
 export const CODES: readonly string[] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]
 
-/** What the page draws with: the host module's two shader calls, then the frames. */
+/** What the page draws with: the host module's shader call, then the frames. */
 export interface Renderer extends Gpu {
   /** Makes the instance buffer, `bytes` long, before the module's `init` runs. */
   prepare(bytes: number): void
@@ -59,8 +59,6 @@ export interface Renderer extends Gpu {
 /** A loaded arena and the record of what it stepped. */
 export interface Arena {
   readonly module: Exports
-  /** Whether the page renders with WebGPU; false is WebGL 2. */
-  readonly webgpu: boolean
   /** Puts the press of `bits` in the input ring; false when the ring is full. */
   press(bits: number): boolean
   /** Puts the release of `bits` in the input ring; false when the ring is full. */
@@ -80,7 +78,7 @@ export interface Arena {
 /**
  * Loads the arena from `bytes` and starts it from `seed`. Nothing it answers
  * allocates per frame but the loader's call wrapper and the renderer's own
- * objects: under WebGPU, a command encoder, its pass, its command buffer and
+ * objects: a command encoder, its pass, its command buffer and
  * the canvas texture's view, each frame, which the browser's API gives no way
  * to reuse. The log is made here, `logCap` words long.
  *
@@ -101,7 +99,7 @@ export const startArena = (bytes: BufferSource, renderer: Renderer, seed: number
   let count = 0
   let lost = 0
   renderer.prepare(module.layout.INSTANCES.length * 4)
-  const webgpu = module.init(seed) === 1
+  module.init(seed)
   const frame = (dtMs: number): number => {
     const n = module.frame(dtMs)
     const steps = stepped[0]
@@ -119,7 +117,6 @@ export const startArena = (bytes: BufferSource, renderer: Renderer, seed: number
   const hex = (word: number): string => (word >>> 0).toString(16).padStart(8, "0")
   return {
     module,
-    webgpu,
     press: (bits) => ring.push(bits & 255),
     release: (bits) => ring.push((bits & 255) << 8),
     frame,
@@ -180,16 +177,16 @@ export const runs = (log: Int32Array, n: number): string[] => {
   return out
 }
 
-/** The WebGPU path, or null when the browser has no adapter. */
-const webgpuRenderer = async (canvas: HTMLCanvasElement): Promise<Renderer | null> => {
+/** The WebGPU path; throws when the browser has no adapter. */
+const webgpuRenderer = async (canvas: HTMLCanvasElement): Promise<Renderer> => {
   const adapter = navigator.gpu === undefined ? null : await navigator.gpu.requestAdapter()
   if (adapter === null) {
-    return null
+    throw new Error("wasm-arena: this page needs WebGPU, and the browser offers no adapter")
   }
   const device = await adapter.requestDevice()
   const context = canvas.getContext("webgpu")
   if (context === null) {
-    return null
+    throw new Error("wasm-arena: the canvas gave no WebGPU context")
   }
   const format = navigator.gpu.getPreferredCanvasFormat()
   context.configure({ device, format, alphaMode: "opaque" })
@@ -223,9 +220,7 @@ const webgpuRenderer = async (canvas: HTMLCanvasElement): Promise<Renderer | nul
           entries: [{ binding: 0, resource: { buffer } }],
         })
       }
-      return true
     },
-    program: () => undefined,
     draw: (f32, at, n) => {
       if (buffer === null || pipeline === null || group === null) {
         return
@@ -244,67 +239,17 @@ const webgpuRenderer = async (canvas: HTMLCanvasElement): Promise<Renderer | nul
   }
 }
 
-/** The WebGL 2 path: the same quads, the instance list as one vec4 attribute. */
-const webglRenderer = (canvas: HTMLCanvasElement): Renderer => {
-  const gl = canvas.getContext("webgl2")
-  if (gl === null) {
-    throw new Error("wasm-arena: this browser has neither WebGPU nor WebGL 2")
-  }
-  const buffer = gl.createBuffer()
-  const vao = gl.createVertexArray()
-  const compile = (kind: number, src: string): WebGLShader => {
-    const shader = gl.createShader(kind)
-    if (shader === null) {
-      throw new Error("wasm-arena: createShader failed")
-    }
-    gl.shaderSource(shader, src)
-    gl.compileShader(shader)
-    if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== true) {
-      throw new Error(`wasm-arena: ${gl.getShaderInfoLog(shader)}`)
-    }
-    return shader
-  }
-  return {
-    prepare: (bytes) => {
-      gl.bindVertexArray(vao)
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW)
-      gl.enableVertexAttribArray(0)
-      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0)
-      gl.vertexAttribDivisor(0, 1)
-    },
-    shader: () => false,
-    program: (vertex, fragment) => {
-      const program = gl.createProgram()
-      gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex))
-      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment))
-      gl.linkProgram(program)
-      if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) {
-        throw new Error(`wasm-arena: ${gl.getProgramInfoLog(program)}`)
-      }
-      gl.useProgram(program)
-      gl.clearColor(0.02, 0.02, 0.06, 1)
-    },
-    draw: (f32, at, n) => {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f32, at, n * 4)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
-    },
-  }
-}
-
-/** What `main` was told to do besides run: a hook after each frame, and whether WebGPU may be used. */
+/** What `main` was told to do besides run, with a hook after each frame. */
 export interface MainOptions {
   readonly seed: number
   readonly logCap: number
-  readonly webgpu: boolean
   readonly afterFrame?: (arena: Arena, n: number) => void
 }
 
 /**
- * Runs the arena on `canvas`: fetches `wasmUrl`, picks WebGPU when the
- * browser has an adapter and WebGL 2 when not, listens for keys, and draws
- * a frame on every `requestAnimationFrame`.
+ * Runs the arena on `canvas`: fetches `wasmUrl`, listens for keys, and draws a
+ * frame with WebGPU on every `requestAnimationFrame`. It throws when the
+ * browser has no WebGPU adapter.
  *
  * @param canvas - the canvas to draw on
  * @param wasmUrl - where client.wasm is served
@@ -317,7 +262,7 @@ export const main = async (
   options: MainOptions
 ): Promise<Arena> => {
   const bytes = await (await fetch(wasmUrl)).arrayBuffer()
-  const renderer = (options.webgpu ? await webgpuRenderer(canvas) : null) ?? webglRenderer(canvas)
+  const renderer = await webgpuRenderer(canvas)
   const arena = startArena(bytes, renderer, options.seed, options.logCap)
   addEventListener("keydown", (e) => {
     const bits = keyBits(e.code)

@@ -1,11 +1,12 @@
-// The screen a page shows a viewer whose browser cannot run a nish/gfx game:
-// the steps that turn WebGPU on, where this browser can run it, or the list of
-// browsers that do, where it cannot. page-gfx-advice.mjs words the same in a
-// sentence. A page imports this file once `gfxSupport` has refused, so a page
-// that runs never requests it. Plain ECMAScript importing only its sibling,
-// which is loaded already by then.
+// The screen a page shows a viewer whose browser cannot run its game, for lack
+// of WebGPU: the steps that turn it on, where this browser can run it, or the
+// list of browsers that do, where it cannot. page-gfx-advice.mjs words the same
+// in a sentence. A page imports this file once `gfxSupport`, or a start, has
+// refused, so a page that runs never requests it. Plain ECMAScript importing
+// only that small sibling, so a page that draws through nish/page/game need not
+// ship page-gfx.mjs for it.
 
-import { gfxBrowserOf } from "./page-gfx.mjs";
+import { gfxBrowserOf } from "./page-gfx-advice.mjs";
 
 // The first version that runs WebGPU without a setting, by browser and system,
 // from https://github.com/gpuweb/gpuweb/wiki/Implementation-Status (read
