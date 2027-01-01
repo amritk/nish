@@ -1,19 +1,44 @@
 /** The programs that call the new methods, which only the candidate compiles. */
 const CALLS = [
-  "bench/httparena/main.ts",
   "examples/game-net-chat/main.ts",
   "examples/http-app/main.ts",
-  "tests/link/httparena_entry/main.ts",
   "tests/link/net_handler_try_answers/main.ts",
   "tests/link/net_http_app/main.ts",
   "tests/link/net_http_server_bad_param/main.ts",
-  "tests/link/net_prefork_spread/main.ts",
   "tests/link/net_request_memory/main.ts",
   "tests/link/net_static_memory_rounds/main.ts",
 ]
 
 /** The files each other program that imports the HTTP server modules moves. */
 const MOVED = {
+  "bench/httparena/main.ts": [
+    "db.ll",
+    "grpc.ll",
+    "handler.ll",
+    "http-server.ll",
+    "main.ll",
+    "server.ll",
+    "static.ll",
+  ],
+  "tests/link/httparena_entry/main.ts": [
+    "bench_httparena_server.ll",
+    "db.ll",
+    "grpc.ll",
+    "handler.ll",
+    "http-server.ll",
+    "main.ll",
+    "net_tls_rsa_server_h3.ll",
+    "static.ll",
+  ],
+  "tests/link/net_prefork_spread/main.ts": [
+    "db.ll",
+    "grpc.ll",
+    "handler.ll",
+    "http-server.ll",
+    "main.ll",
+    "server.ll",
+    "static.ll",
+  ],
   "bench/http1-server.ts": ["handler.ll", "http1-server.ll"],
   "bench/pg-carrier.ts": ["handler.ll", "pg-carrier.ll", "postgres-carrier.ll"],
   "bench/serve-plain/main.ts": ["handler.ll", "main.ll", "serve.ll"],
