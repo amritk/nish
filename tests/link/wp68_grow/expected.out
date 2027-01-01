@@ -1,0 +1,53 @@
+PASS  pairs of lengths asked
+PASS  handler.ts: sizes that moved
+PASS  serve.ts, `pending` included: sizes that moved
+PASS  both http1 inputs: sizes that moved
+PASS  both http1 heads: sizes that moved
+PASS  websocket.ts input: sizes that moved
+PASS  websocket.ts message: sizes that moved
+PASS  doubled: enough already
+PASS  doubled: nothing needed
+PASS  doubled: no first size
+PASS  doubled: a negative length
+PASS  to fit: a negative length
+PASS  to fit: the least length
+PASS  to fit: a length whose double wraps
+PASS  growBytes: the length asked for
+PASS  growBytes: the bytes kept
+PASS  growBytes: zeros past them
+PASS  growBytes: `old` is not changed
+PASS  growBytes: nothing to keep
+PASS  growBytes: a window past `old`
+PASS  growBytes: a window before `old`
+PASS  growBytes: a negative count
+PASS  growBytes: more to keep than room
+PASS  growBytes: no room
+PASS  growBytes: a negative length
+PASS  Http1Parser.buf: its lengths
+PASS  Http1Parser.buf: its bytes after each growth
+PASS  Http1Parser.buf: read as it lands
+PASS  Http1Parser.head: its lengths
+PASS  Http1Parser.head: its bytes after each growth
+PASS  Http1Parser.buf: a window past the start
+PASS  Http1Parser.buf: that window's bytes
+PASS  Http1Parser.buf: that window's buffer
+PASS  Http1ResponseParser.buf: its lengths
+PASS  Http1ResponseParser.buf: its bytes after each growth
+PASS  Http1ResponseParser.head: its lengths
+PASS  Http1ResponseParser.head: its fields
+PASS  Http1ResponseParser.head: its bytes after each growth
+PASS  Http1ResponseParser.buf: a window past the start
+PASS  Http1ResponseParser.buf: that window's bytes
+PASS  Http1ResponseParser.buf: that window's buffer
+PASS  WsDecoder.buf, one frame: its lengths
+PASS  WsDecoder.message, one frame: its lengths
+PASS  WsDecoder, one frame: the message's bytes
+PASS  WsDecoder.buf, in parts: its lengths
+PASS  WsDecoder.message, in parts: its lengths
+PASS  WsDecoder, in parts: the message's bytes
+PASS  WsDecoder.buf, in small parts: its lengths
+PASS  WsDecoder.message, in small parts: its lengths
+PASS  WsDecoder, in small parts: the message's bytes
+PASS  WsDecoder.buf, unread: its lengths
+PASS  WsDecoder.buf, unread: its bytes after each growth
+wp68 grow: 52 passed, 0 failed, 0 skipped

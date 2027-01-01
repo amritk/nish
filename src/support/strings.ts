@@ -131,7 +131,7 @@ export const f32Hex = (value: f64): string => f64Hex(toF64(toF32(value)))
  * `JSON.stringify` also passes through. The compiler's own copy of
  * `std/molecules/json-escape.ts`'s escape: it writes into a `StringBuilder`
  * where that writes into a `u8[]`, and importing the file by its path would
- * give it two package identities (docs/wp68-shared-libraries.md, section 16).
+ * give it two package identities (docs/wp68-shared-libraries.md, section 17).
  */
 export const jsonQuote = (s: string): string => {
   const out = new StringBuilder()

@@ -42,7 +42,7 @@ const JSON_DECIMAL_BASE: i32 = 10
  * `tryCopyBytes`; a shorter one keeps the byte loop. Runs were slower at 8
  * bytes, within 5% at 13 and 1.8x faster at 16 with few escapes. Turning back
  * to single bytes where escapes are close together was slower than runs at 16,
- * 64 and 1024 bytes (docs/wp68-shared-libraries.md, section 16).
+ * 64 and 1024 bytes (docs/wp68-shared-libraries.md, section 17).
  */
 const JSON_PLAIN_RUN_MIN: i32 = 16
 
@@ -50,7 +50,7 @@ const JSON_PLAIN_RUN_MIN: i32 = 16
  * The letter of the short escape for `code`, or `0` when it has none.
  * `std/json.ts` keeps a copy of this, of `lowerHexDigit` and of `isPlainByte` for
  * `JsonWriter.string`, which an import slows down
- * (docs/wp68-shared-libraries.md, section 16).
+ * (docs/wp68-shared-libraries.md, section 17).
  */
 const shortEscape = (code: i32): i32 => {
   if (code === JSON_QUOTE || code === JSON_BACKSLASH) {
@@ -155,7 +155,7 @@ export const putJsonBytes = (buf: u8[], at: i32, bytes: u8[], off: i32, len: i32
       continue
     }
     // `putJsonEscape`'s body, written out: a call here makes a window of 15
-    // bytes 5 to 12% slower (docs/wp68-shared-libraries.md, section 16).
+    // bytes 5 to 12% slower (docs/wp68-shared-libraries.md, section 17).
     const letter: i32 = shortEscape(code)
     if (letter !== 0) {
       if (o < 0 || o >= cap - 1) {
@@ -231,7 +231,7 @@ const putJsonRuns = (buf: u8[], at: i32, bytes: u8[], off: i32, len: i32): i32 =
  * `at + count` when that is no more than `length`, and -1 when it is more or
  * any of the three is negative. Each step is a difference the compiler proves,
  * so no sum can overflow. A copy of `jsonSpanEnd` in `std/json.ts`
- * (docs/wp68-shared-libraries.md, section 16).
+ * (docs/wp68-shared-libraries.md, section 17).
  */
 const spanEnd = (length: i32, at: i32, count: i32): i32 => {
   if (length < 0 || at < 0 || count < 0) {

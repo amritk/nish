@@ -943,7 +943,7 @@ const JSON_LOWER_A: i32 = 97
  * This, `jsonHexByte` and `jsonIsPlainByte` are the molecule's `shortEscape`,
  * `lowerHexDigit` and `isPlainByte`, kept here for `putEscaped`: imported, they are
  * inlined only at link time, and a string with one escape in sixteen bytes is
- * written slower (docs/wp68-shared-libraries.md, section 16).
+ * written slower (docs/wp68-shared-libraries.md, section 17).
  */
 const jsonShortEscape = (code: i32): i32 => {
   if (code === JSON_QUOTE || code === JSON_BACKSLASH) {

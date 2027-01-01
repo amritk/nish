@@ -3790,6 +3790,98 @@ clang -c ${work}/pad.s -o ${work}/pad.o && exec clang ${work}/pad.o "$@"
 fs.rmSync(work, { recursive: true })
 ```
 
+#### S20: one 256-bit vector against a pair of 128-bit ones, the bar missed
+
+Q4 (§8) fixed `nish:simd` at 128 bits. S20 measures what that costs, in C's
+portable vectors and with no compiler change. The bar, set before the run, has
+two halves:
+
+- at `x86-64-v3`, one 256-bit vector is at least 1.5x faster than the same
+  kernel written with two 128-bit vectors, at the minimum, on a numeric kernel
+  or the byte scan, in both of two samples;
+- at the default target, the 256-bit form is no slower than the pair, beyond
+  the noise band.
+
+**The kernels.** Each has two forms in
+[`bench/simd-s3a/`](../bench/simd-s3a/) that do the same work per step and
+differ only in the width of the vector.
+
+- **mat-vec** is S3a's. The pair is its form 1, two `f64x2` accumulators
+  (`mat-vec-vector.c`), and the wide form is one `f64x4`.
+- **depth** is S3a's scan over the same two documents, in blocks of 32 bytes.
+  The pair classifies a block as two 16-byte vectors and the wide form as one
+  of 32. Both walk the same hit mask.
+- **mandelbrot** is `bench/blood/mandelbrot.ts`'s bitmap at N = 4000, eight
+  pixels at a time: four `f64x2` against two `f64x4`, which is two pairs.
+  Both forms run all eight lanes until the last escapes.
+
+Both forms are built with `clang -O3 -ffp-contract=off -fno-vectorize
+-fno-slp-vectorize`, with and without `-march=x86-64-v3`. The
+auto-vectorisers are off because they can join a pair into `ymm` registers,
+which would time one width twice. The script checks that too: it refuses a run
+in which the pair computes in `ymm`, or in which the wide form at `x86-64-v3`
+does not. S3a's checks also hold: every form of a row prints one checksum, and
+no form uses a target intrinsic.
+
+**The runs.** Two samples of `node bench/simd-s3a.mjs --width --self --runs
+12`: 12 rotating rounds of six columns after one warm-up, at `b29ba072d` plus
+this stage's files in `bench/`. The machine was a cloud VM on an Intel Xeon
+Processor @ 2.30GHz (x64, 4 vCPUs, AVX2 present) with Ubuntu clang 18.1.3.
+Times are in ms and each cell is min / median. The ratios are computed from
+the printed times. Above 1, the 256-bit form is faster. The band is the same
+ratio for the pair over a byte-identical copy of itself.
+
+| sample 1 | target | 128-bit pair | its copy | 256-bit | **256-bit over the pair** | the band |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| mat-vec | default | 286.6 / 287.8 | 286.8 / 287.4 | 287.3 / 288.2 | **0.998x / 0.999x** | 1.001x / 0.999x |
+| mat-vec | x86-64-v3 | 254.0 / 254.6 | 253.9 / 254.5 | 211.7 / 212.4 | **1.200x / 1.199x** | 1.000x / 1.000x |
+| depth s0 | default | 200.2 / 205.1 | 202.6 / 204.3 | 198.7 / 201.7 | **1.008x / 1.017x** | 1.012x / 0.996x |
+| depth s0 | x86-64-v3 | 207.0 / 208.8 | 207.8 / 209.0 | 180.3 / 182.4 | **1.148x / 1.145x** | 1.004x / 1.001x |
+| depth log | default | 69.1 / 70.1 | 69.3 / 70.0 | 67.5 / 68.3 | **1.024x / 1.026x** | 1.003x / 0.999x |
+| depth log | x86-64-v3 | 69.1 / 69.9 | 69.1 / 69.8 | 62.2 / 64.2 | **1.111x / 1.089x** | 1.000x / 0.999x |
+| mandelbrot | default | 218.2 / 219.4 | 217.9 / 218.3 | 220.7 / 222.1 | **0.989x / 0.988x** | 0.999x / 0.995x |
+| mandelbrot | x86-64-v3 | 222.0 / 222.8 | 222.1 / 222.9 | 142.1 / 143.6 | **1.562x / 1.552x** | 1.000x / 1.000x |
+
+| sample 2 | target | 128-bit pair | its copy | 256-bit | **256-bit over the pair** | the band |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| mat-vec | default | 287.3 / 291.7 | 288.0 / 292.5 | 289.5 / 292.1 | **0.992x / 0.999x** | 1.002x / 1.003x |
+| mat-vec | x86-64-v3 | 254.7 / 256.9 | 255.2 / 271.2 | 212.6 / 215.0 | **1.198x / 1.195x** | 1.002x / 1.056x |
+| depth s0 | default | 204.2 / 206.3 | 203.1 / 206.1 | 198.4 / 204.6 | **1.029x / 1.008x** | 0.995x / 0.999x |
+| depth s0 | x86-64-v3 | 207.7 / 211.1 | 207.2 / 210.8 | 179.1 / 183.2 | **1.160x / 1.152x** | 0.998x / 0.999x |
+| depth log | default | 69.3 / 70.3 | 69.8 / 71.2 | 66.8 / 69.9 | **1.037x / 1.006x** | 1.007x / 1.013x |
+| depth log | x86-64-v3 | 69.9 / 72.6 | 69.4 / 71.3 | 62.4 / 64.9 | **1.120x / 1.119x** | 0.993x / 0.982x |
+| mandelbrot | default | 217.6 / 218.6 | 218.5 / 219.2 | 221.0 / 222.1 | **0.985x / 0.984x** | 1.004x / 1.003x |
+| mandelbrot | x86-64-v3 | 221.5 / 226.2 | 221.5 / 222.8 | 141.7 / 142.5 | **1.563x / 1.587x** | 1.000x / 0.985x |
+
+**The reading: a miss, on the second half.**
+
+- **At `x86-64-v3`, only mandelbrot reaches 1.5x**, and it does so in both
+  samples: 1.562x and 1.563x at the minimum. mat-vec reaches 1.20x. The byte
+  scan reaches 1.15x and 1.16x on s0, and 1.11x and 1.12x on log.
+- **At the default target, mandelbrot's 256-bit form is slower than its
+  pair**: 0.989x and 0.985x at the minimum, 1.2% and 1.6% slower at the median,
+  against bands of 0.999x and 1.004x. The gap is small, and it is outside the
+  band in both samples. Clang splits each `f64x4` into two `xmm` halves there,
+  and then allocates and spills registers differently from the pair.
+- **The gap persists at three loop alignments, and its size moves with them.**
+  Both forms were rebuilt by hand with `-falign-loops=16`, `32` and `64` added to
+  the flags above. The pair and the 256-bit form took 216.3 and 220.1 ms, 217.0
+  and 221.6 ms, and 214.0 and 225.9 ms at the minimum (0.983x, 0.979x and
+  0.947x). That is one sample of 12 rotating rounds after one warm-up, with no
+  copy to give a band, so it does not rule out code layout as the cause.
+- mat-vec and the byte scan are within 1% of their pairs or faster at the
+  default target.
+
+So the width is worth 1.56x to one numeric kernel on an AVX2 build, and it
+costs that kernel between 1% and 2% at the default target. By the bar as written,
+256-bit types are not built.
+
+**Not measured.** ARM, because no AArch64 machine was at hand; NEON's vectors
+are 128 bits wide, so a 256-bit type would be split there as it is at x86-64's
+default target. wasm was not run either: `simd128` has no 256-bit vector. Other
+x86-64 machines were not measured. `nish:simd` itself was not, since it has no
+256-bit type to time.
+
 ---
 
 ## 8. Decisions
@@ -3812,6 +3904,17 @@ builds anything else.
 | Q9 | S7, the offset-index credit | build it ahead of S2 and S3; leave it to WP15 | **Ahead of both** (2026-10-16), and found built: #561 had landed it on 2026-10-10 (§7, S7). |
 | Q10 | S3, `nish:simd`, on S3a's figures | build it with §3.2's surface; decline it into §9 | **Build it** (2026-10-30). Both bar kernels cleared 1.5x in S3a (#658), and the byte half is not reachable by S6c's runtime classifier (§7, S6c). The surface is §3.2 as revised: `u16x8` for `i16x8`, four value-only mask types and the operation table. Built in three stages, the last measuring S3's bar (§7, S3). |
 | Q11 | `x86-64-v4` for `--cpu`, which clears S2's bar against the baseline but not against `x86-64-v3` | build it; keep it out | **Keep it out** (2026-11-12). A level must add over the one already shipped, and v4 is 3.6–7.4% slower than `x86-64-v3` on spectral and gains on neither nbody nor vec3 (§7, *S2's later levels*). |
+
+**Q4, measured in S20: 128 only stands.** One 256-bit vector was timed against
+a pair of 128-bit ones, in C, on mat-vec, the byte-depth scan and mandelbrot
+(§7, S20). At `x86-64-v3` mandelbrot is 1.56x faster at the minimum in both
+samples, above the 1.5x bar. mat-vec is at 1.20x and the byte scan at 1.11x to
+1.16x. The bar also asks that the 256-bit form lose nothing at the default
+target. There mandelbrot is 1.2% and 1.6% slower at the median, beyond the
+noise band in both samples, so the bar is missed and no 256-bit type is built.
+ARM and wasm are unmeasured. A later stage that finds the default target's loss
+gone, or that asks for the types at `--cpu x86-64-v3` only, has its `x86-64-v3`
+figures in S20.
 
 ---
 
