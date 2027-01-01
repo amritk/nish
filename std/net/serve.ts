@@ -80,8 +80,10 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
+import { growDoubled } from "nish/atoms/grow"
 import { copyBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
+import { growBytes } from "nish/molecules/grow"
 import { HttpRequest } from "nish/net/handler"
 import { HTTP1_NO_BODY } from "nish/net/http1-codec"
 import {
@@ -912,6 +914,9 @@ const serveSpanBuffer = (start: i32, end: i32): u8[] => {
 /** The most an `i32` holds. */
 const I32_MOST: i32 = 2147483647
 
+/** The least a body or pending buffer is allocated at; `growDoubled` doubles from it. */
+const SERVE_FIRST_SIZE: i32 = 64
+
 /** `2 * maxParams + 2` slots for a router's spans, for a `maxParams` the router took (0 to 256). */
 const serveParamSlots = (maxParams: i32): i32 => {
   if (maxParams < 0 || maxParams > 65535) {
@@ -1102,19 +1107,6 @@ const serveAllowAppend = (value: u8[], bytes: u8[], start: i32, end: i32): void 
       value.push(bytes[k])
     }
   }
-}
-
-/** A buffer size at least `need`, doubling from `have` (64 at least). */
-const serveGrown = (have: i32, need: i32): i32 => {
-  let size: i32 = have < 64 ? 64 : have
-  while (size < need) {
-    // `size` starts at 64 and only doubles, so the low test never holds.
-    if (size < 0 || size > 1073741823) {
-      break
-    }
-    size = size * 2
-  }
-  return size < need ? need : size
 }
 
 /** One slot's exchange: what it needs after its task's spawn, and its record until then. */
@@ -1491,9 +1483,12 @@ class ServeConns {
         }
         const need: i32 = toI32(sum)
         if (toI32(r.body.length) < need) {
-          const grown: u8[] = serveU8s(serveGrown(toI32(r.body.length), need))
-          copyBytes(grown, 0, r.body, 0, r.bodyLength)
-          r.body = grown
+          r.body = growBytes(
+            r.body,
+            0,
+            r.bodyLength,
+            growDoubled(toI32(r.body.length), need, SERVE_FIRST_SIZE)
+          )
         }
         copyBytes(r.body, r.bodyLength, conn.data, conn.dataStart, n)
         r.bodyLength = need
@@ -1948,7 +1943,7 @@ class ServeConns {
       if (taken < len) {
         const rest: i32 = len - taken
         if (toI32(e.pending.length) < rest) {
-          e.pending = serveU8s(serveGrown(toI32(e.pending.length), rest))
+          e.pending = serveU8s(growDoubled(toI32(e.pending.length), rest, SERVE_FIRST_SIZE))
         }
         copyBytes(e.pending, 0, body, taken, rest)
         e.pendingEnd = rest
