@@ -407,15 +407,21 @@ export const gpuComputePipelineRelease = (pipeline: GpuHostComputePipeline): voi
 }
 
 /**
- * Creates an RGBA8 texture a shader samples.
+ * Creates a texture a shader samples.
  *
  * @param device the device
  * @param width the width in pixels
  * @param height the height in pixels
- * @returns the texture, or 0 when the device threw
+ * @param format `GPU_FORMAT_RGBA8` or `GPU_FORMAT_R8`
+ * @returns the texture, or 0 for a side of 0 or another format, or when the
+ * device threw
  */
-export const gpuTextureCreate = (device: GpuHostDevice, width: u32, height: u32): GpuHostTexture =>
-  unbound(device, width, height)
+export const gpuTextureCreate = (
+  device: GpuHostDevice,
+  width: u32,
+  height: u32,
+  format: u32
+): GpuHostTexture => unbound(device, width, height, format)
 
 /**
  * Creates a texture a pass draws into and a later pass samples.
@@ -435,22 +441,36 @@ export const gpuOffscreenCreate = (
 ): GpuHostTexture => unbound(device, width, height, format)
 
 /**
- * Copies every pixel of `texture` from `pixels[at, at + n)`, RGBA, top row first.
+ * Copies the `width` by `height` pixels of `texture` whose top left is
+ * (`x`, `y`), top row first, from byte `start` of `pixels[at, at + n)` on.
  *
  * @param device the device whose queue copies it
  * @param texture the texture
  * @param pixels the bytes
- * @param at the first byte copied
- * @param n how many bytes: the texture's width * height * 4
- * @returns 0, or -1 when `n` is another count
+ * @param at the first byte lent
+ * @param n how many bytes are lent
+ * @param start the byte of those the first pixel starts at
+ * @param x the left of the pixels written
+ * @param y the top of the pixels written
+ * @param width how many pixels across
+ * @param height how many pixels down
+ * @param row the bytes from one row's first pixel to the next row's
+ * @returns 0, or -1 for pixels outside the texture, a `row` shorter than
+ * `width` pixels, or rows that end past the bytes lent
  */
 export const gpuTextureWrite = (
   device: GpuHostDevice,
   texture: GpuHostTexture,
   pixels: u8[],
   at: u32,
-  n: u32
-): i32 => unbound(device, texture, pixels, at, n)
+  n: u32,
+  start: u32,
+  x: u32,
+  y: u32,
+  width: u32,
+  height: u32,
+  row: u32
+): i32 => unbound(device, texture, pixels, at, n, start, x, y, width, height, row)
 
 /**
  * Destroys a texture and drops the page's hold on it.

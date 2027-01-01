@@ -24,7 +24,7 @@ import {
   createRenderPipeline,
   createShaderModule,
 } from "nish/gpu/pipeline"
-import { GPU_FILTER_NEAREST, GPU_TEXTURE_MAX, createBindGroup, createComputeBindGroup, createSampler, createTexture } from "nish/gpu/texture"
+import { GPU_FILTER_NEAREST, GPU_TEXTURE_MAX, createBindGroup, createAlphaTexture, createComputeBindGroup, createSampler, createTexture } from "nish/gpu/texture"
 import { GPU_MAX_WORKGROUPS, beginCompute, beginFrame, createRenderTarget } from "nish/gpu/frame"
 
 const WGSL: string = `
@@ -200,6 +200,19 @@ const bindings = (gpu: GpuContext): Result<boolean, GpuError> => {
   using tex = createTexture(gpu, 2, 2).orReturn()
   const short: u8[] = [1, 2, 3, 4]
   say("texture write 4 bytes of 16", errOf(tex.write(gpu, short)))
+  const two: u8[] = [1, 2, 3, 4, 5, 6, 7, 8]
+  say("texture part past the right", errOf(tex.writePart(gpu, 1, 0, 2, 1, two, 0, 8)))
+  say("texture part past the bottom", errOf(tex.writePart(gpu, 0, 1, 1, 2, two, 0, 4)))
+  say("texture part at -1", errOf(tex.writePart(gpu, -1, 0, 1, 1, two, 0, 4)))
+  say("texture part at 2147483647", errOf(tex.writePart(gpu, 0, 2147483647, 1, 1, two, 0, 4)))
+  say("texture part of no rows", errOf(tex.writePart(gpu, 0, 0, 1, 0, two, 0, 4)))
+  say("texture part with overlapping rows", errOf(tex.writePart(gpu, 0, 0, 2, 1, two, 0, 7)))
+  say("texture part past its bytes", errOf(tex.writePart(gpu, 0, 0, 1, 2, two, 1, 4)))
+  say("texture part from -1", errOf(tex.writePart(gpu, 0, 0, 1, 1, two, -1, 4)))
+  tex.writePart(gpu, 1, 0, 1, 2, two, 0, 4).orReturn()
+  using alpha = createAlphaTexture(gpu, 2, 2).orReturn()
+  say("alpha texture write 8 bytes of 4", errOf(alpha.write(gpu, two)))
+  alpha.write(gpu, short).orReturn()
   say("createSampler filter 2", errOf(trySampler(gpu, 2)))
   using sampler = createSampler(gpu, GPU_FILTER_NEAREST).orReturn()
   using shader = createShaderModule(gpu, WGSL).orReturn()

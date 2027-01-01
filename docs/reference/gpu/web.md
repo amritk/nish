@@ -376,7 +376,7 @@ Drops the program's hold on a context.
 
 <scalar-card title="gpu​Texture​Create" icon="phosphor/regular/function" href="#gputexturecreate">
 
-Creates an RGBA8 texture a shader samples.
+Creates a texture a shader samples.
 
 </scalar-card>
 
@@ -388,7 +388,7 @@ Destroys a texture and drops the page's hold on it.
 
 <scalar-card title="gpu​Texture​Write" icon="phosphor/regular/function" href="#gputexturewrite">
 
-Copies every pixel of `texture` from `pixels[at, at + n)`, RGBA, top row first.
+Copies the `width` by `height` pixels of `texture` whose top left is (`x`, `y`), top row first, from byte `start` of `pixels[at, at + n)` on.
 
 </scalar-card>
 
@@ -1926,13 +1926,14 @@ the context
 
 ### gpuTextureCreate
 
-Creates an RGBA8 texture a shader samples.
+Creates a texture a shader samples.
 
 ```ts
 const gpuTextureCreate: (
   device: GpuHostDevice,
   width: u32,
   height: u32,
+  format: u32,
 ) => GpuHostTexture
 ```
 
@@ -1954,9 +1955,16 @@ the height in pixels
 
 </scalar-field>
 
+<scalar-field name="format" type="u32" required>
+
+`GPU_FORMAT_RGBA8` or `GPU_FORMAT_R8`
+
+</scalar-field>
+
 <scalar-field name="returns" type="GpuHostTexture">
 
-the texture, or 0 when the device threw
+the texture, or 0 for a side of 0 or another format, or when the
+device threw
 
 </scalar-field>
 
@@ -1976,7 +1984,8 @@ the texture
 
 ### gpuTextureWrite
 
-Copies every pixel of `texture` from `pixels[at, at + n)`, RGBA, top row first.
+Copies the `width` by `height` pixels of `texture` whose top left is
+(`x`, `y`), top row first, from byte `start` of `pixels[at, at + n)` on.
 
 ```ts
 const gpuTextureWrite: (
@@ -1985,6 +1994,12 @@ const gpuTextureWrite: (
   pixels: u8[],
   at: u32,
   n: u32,
+  start: u32,
+  x: u32,
+  y: u32,
+  width: u32,
+  height: u32,
+  row: u32,
 ) => i32
 ```
 
@@ -2008,19 +2023,56 @@ the bytes
 
 <scalar-field name="at" type="u32" required>
 
-the first byte copied
+the first byte lent
 
 </scalar-field>
 
 <scalar-field name="n" type="u32" required>
 
-how many bytes: the texture's width * height * 4
+how many bytes are lent
+
+</scalar-field>
+
+<scalar-field name="start" type="u32" required>
+
+the byte of those the first pixel starts at
+
+</scalar-field>
+
+<scalar-field name="x" type="u32" required>
+
+the left of the pixels written
+
+</scalar-field>
+
+<scalar-field name="y" type="u32" required>
+
+the top of the pixels written
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+how many pixels across
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+how many pixels down
+
+</scalar-field>
+
+<scalar-field name="row" type="u32" required>
+
+the bytes from one row's first pixel to the next row's
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-0, or -1 when `n` is another count
+0, or -1 for pixels outside the texture, a `row` shorter than
+`width` pixels, or rows that end past the bytes lent
 
 </scalar-field>
 

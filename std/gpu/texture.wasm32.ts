@@ -4,7 +4,14 @@
 // stay on the page until a pass sets it, where the page makes the
 // `GPUBindGroup`. It imports its sibling twins by path, so TypeScript reads
 // the page's classes here, as the wasm32 build does.
-import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
+import {
+  GpuContext,
+  GpuError,
+  GPU_ERROR_DEVICE_LOST,
+  GPU_ERROR_USAGE,
+  GPU_FORMAT_R8,
+  GPU_FORMAT_RGBA8,
+} from "nish/gpu/context"
 import { Buffer } from "nish/gpu/buffer"
 import { RenderTarget } from "nish/gpu/frame"
 import { ComputePipeline, RenderPipeline } from "nish/gpu/pipeline"
@@ -39,9 +46,9 @@ export const GPU_FILTER_LINEAR: i32 = 1
 export const GPU_TEXTURE_MAX: i32 = 16384
 
 /**
- * An RGBA8 texture a shader samples, `width` x `height` pixels, starting as
- * zero. Open one with `createTexture` and `using`, after the `GpuContext` it
- * borrows.
+ * A texture a shader samples, `width` x `height` pixels, starting as zero.
+ * Open an RGBA8 one with `createTexture`, or one of a byte a pixel with
+ * `createAlphaTexture`, and `using`, after the `GpuContext` it borrows.
  */
 export class Texture {
   /** @internal Read by std/gpu. */
@@ -50,20 +57,24 @@ export class Texture {
   width: u32
   /** Its height in pixels. */
   height: u32
+  /** The bytes a pixel takes: 4, or 1 for an alpha texture. */
+  readonly texelBytes: u32
 
   /**
-   * Opens a `width` x `height` texture on `gpu`'s device. `createTexture`
-   * calls it once it has checked both sides.
+   * Opens a `width` x `height` texture on `gpu`'s device. `createTexture` and
+   * `createAlphaTexture` call it once they have checked both sides.
    *
    * @param gpu the context whose device it lives on
    * @param width the width in pixels
    * @param height the height in pixels
+   * @param format `GPU_FORMAT_RGBA8` or `GPU_FORMAT_R8`
    */
-  constructor(gpu: GpuContext, width: u32, height: u32) {
+  constructor(gpu: GpuContext, width: u32, height: u32, format: i32) {
     const d = gpu.device
-    this.texture = gpuTextureCreate(d, width, height)
+    this.texture = gpuTextureCreate(d, width, height, toU32(format))
     this.width = width
     this.height = height
+    this.texelBytes = format === GPU_FORMAT_R8 ? 1 : 4
   }
 
   /**
@@ -77,24 +88,101 @@ export class Texture {
   }
 
   /**
-   * Copies every pixel from `pixels`, RGBA one byte a channel, `width * 4`
-   * bytes a row, top row first.
+   * Copies every pixel from `pixels`, one byte a channel, with no bytes
+   * between the rows, top row first.
    *
    * @param gpu the context it was opened on
-   * @param pixels exactly `width * height * 4` bytes
+   * @param pixels exactly `width * height * 4` bytes, or `width * height` for
+   * an alpha texture
    * @returns Ok, or an Err for another length or a texture the device refused
    */
   write(gpu: GpuContext, pixels: u8[]): Result<boolean, GpuError> {
+    const want = toU64(this.width) * toU64(this.height) * toU64(this.texelBytes)
+    if (toU64(pixels.length) !== want) {
+      const why =
+        this.texelBytes === 1
+          ? "an alpha texture's write is width * height bytes"
+          : "a texture's write is width * height * 4 bytes"
+      return Err(new GpuError(GPU_ERROR_USAGE, why))
+    }
+    return this.writePart(
+      gpu,
+      0,
+      0,
+      toI32(this.width),
+      toI32(this.height),
+      pixels,
+      0,
+      toI32(this.width * this.texelBytes)
+    )
+  }
+
+  /**
+   * Copies `width` by `height` pixels into the texture with their top left at
+   * (`x`, `y`), and leaves the rest of it as it was. They are read from
+   * `pixels[at]` on, each row `row` bytes after the one above it, so a part of
+   * a larger picture is written from where it lies.
+   *
+   * @param gpu the context it was opened on
+   * @param x the left of the pixels written
+   * @param y the top of the pixels written
+   * @param width how many pixels across, 1 or more
+   * @param height how many pixels down, 1 or more
+   * @param pixels the bytes, one a channel
+   * @param at the byte of `pixels` the first pixel starts at
+   * @param row the bytes from one row's first pixel to the next row's, at
+   * least `width` pixels' worth
+   * @returns Ok, or an Err for pixels that end outside the texture, rows that
+   * overlap or end past `pixels`, or a texture the device refused
+   */
+  writePart(
+    gpu: GpuContext,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    pixels: u8[],
+    at: i32,
+    row: i32
+  ): Result<boolean, GpuError> {
     const d = gpu.device
     const t = this.texture
     if (d === 0 || t === 0) {
       return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the texture has no device"))
     }
-    const want = toU64(this.width) * toU64(this.height) * 4
-    if (toU64(pixels.length) !== want) {
-      return Err(new GpuError(GPU_ERROR_USAGE, "a texture's write is width * height * 4 bytes"))
+    const inside =
+      toI64(x) + toI64(width) <= toI64(this.width) && toI64(y) + toI64(height) <= toI64(this.height)
+    if (
+      !inside ||
+      x < 0 ||
+      y < 0 ||
+      width <= 0 ||
+      height <= 0 ||
+      width > GPU_TEXTURE_MAX ||
+      height > GPU_TEXTURE_MAX
+    ) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a part written lies inside its texture"))
     }
-    if (gpuTextureWrite(d, t, pixels, 0, toU32(pixels.length)) !== 0) {
+    const used = this.texelBytes === 1 ? width : width * 4
+    const span = toI64(row) * toI64(height - 1) + toI64(used)
+    if (row < used || at < 0 || toI64(at) + span > toI64(pixels.length)) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a part's rows do not overlap, and lie inside its pixels"))
+    }
+    if (
+      gpuTextureWrite(
+        d,
+        t,
+        pixels,
+        0,
+        toU32(pixels.length),
+        toU32(at),
+        toU32(x),
+        toU32(y),
+        toU32(width),
+        toU32(height),
+        toU32(row)
+      ) !== 0
+    ) {
       return Err(new GpuError(GPU_ERROR_USAGE, "the texture refused the write"))
     }
     return Ok(true)
@@ -109,6 +197,17 @@ export class Texture {
   }
 }
 
+/** Opens a texture of `format` once the device and both sides are checked. */
+const openTexture = (gpu: GpuContext, width: i32, height: i32, format: i32): Result<Texture, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (width <= 0 || height <= 0 || width > GPU_TEXTURE_MAX || height > GPU_TEXTURE_MAX) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "a texture's sides are 1 to GPU_TEXTURE_MAX"))
+  }
+  return Ok(new Texture(gpu, toU32(width), toU32(height), format))
+}
+
 /**
  * Opens a `width` x `height` RGBA8 texture on `gpu`'s device.
  *
@@ -117,15 +216,21 @@ export class Texture {
  * @param height the height in pixels, 1 to `GPU_TEXTURE_MAX`
  * @returns the texture, or an Err for a lost device or a side out of range
  */
-export const createTexture = (gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> => {
-  if (gpu.lost()) {
-    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
-  }
-  if (width <= 0 || height <= 0 || width > GPU_TEXTURE_MAX || height > GPU_TEXTURE_MAX) {
-    return Err(new GpuError(GPU_ERROR_USAGE, "a texture's sides are 1 to GPU_TEXTURE_MAX"))
-  }
-  return Ok(new Texture(gpu, toU32(width), toU32(height)))
-}
+export const createTexture = (gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> =>
+  openTexture(gpu, width, height, GPU_FORMAT_RGBA8)
+
+/**
+ * Opens a `width` x `height` texture of one byte a pixel on `gpu`'s device: a
+ * mask, or the coverage of glyphs. A shader reads the byte as the red channel,
+ * 0 to 1, with green and blue 0 and alpha 1.
+ *
+ * @param gpu the context whose device it lives on
+ * @param width the width in pixels, 1 to `GPU_TEXTURE_MAX`
+ * @param height the height in pixels, 1 to `GPU_TEXTURE_MAX`
+ * @returns the texture, or an Err for a lost device or a side out of range
+ */
+export const createAlphaTexture = (gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> =>
+  openTexture(gpu, width, height, GPU_FORMAT_R8)
 
 /**
  * A sampler that clamps to a texture's edge. Open one with `createSampler`

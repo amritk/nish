@@ -187,8 +187,10 @@ import {
   nishgfx_surface_release,
   nishgfx_surface_srgb,
   nishgfx_texture_create,
+  nishgfx_texture_create_format,
   nishgfx_texture_release,
   nishgfx_texture_write,
+  nishgfx_texture_write_part,
   nishgfx_window_create,
   nishgfx_window_keep_awake,
   nishgfx_window_release,
@@ -814,6 +816,12 @@ A width x height RGBA8Unorm texture a shader samples, written with nishgfx_textu
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​texture_​create_​format" icon="phosphor/regular/function" href="#nishgfx_texture_create_format">
+
+A width x height texture as nishgfx_texture_create() makes, of the format named: 0x16, RGBA8Unorm, or 0x01, R8Unorm, which is one byte a pixel.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​texture_​release" icon="phosphor/regular/function" href="#nishgfx_texture_release">
 
 Release a texture.
@@ -822,7 +830,13 @@ Release a texture.
 
 <scalar-card title="nishgfx_​texture_​write" icon="phosphor/regular/function" href="#nishgfx_texture_write">
 
-Copy a texture's every pixel from data, width * 4 bytes per row, top row first, on the device's queue.
+Copy a texture's every pixel from data, top row first with no bytes between the rows, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​texture_​write_​part" icon="phosphor/regular/function" href="#nishgfx_texture_write_part">
+
+Copy the width x height pixels of a texture whose top left is (x, y) from data[at] on, each row of them row bytes after the one above it.
 
 </scalar-card>
 
@@ -4696,6 +4710,53 @@ when the device answers none
 
 </scalar-field>
 
+<a id="nishgfx_texture_create_format" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_texture_create_format
+
+A width x height texture as nishgfx_texture_create() makes, of the format
+named: 0x16, RGBA8Unorm, or 0x01, R8Unorm, which is one byte a pixel.
+
+```ts
+const nishgfx_texture_create_format: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+) => NishGfxTexture | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+0x16 or 0x01, WGPUTextureFormat's numbers
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxTexture | null">
+
+the texture, or null for another format, a side outside 1 to
+NISHGFX_TEXTURE_MAX, or when the device answers none
+
+</scalar-field>
+
 <a id="nishgfx_texture_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_texture_release
@@ -4718,8 +4779,8 @@ the texture to release
 
 ### nishgfx_texture_write
 
-Copy a texture's every pixel from data, width * 4 bytes per row, top row
-first, on the device's queue.
+Copy a texture's every pixel from data, top row first with no bytes between
+the rows, on the device's queue.
 
 ```ts
 const nishgfx_texture_write: (
@@ -4744,19 +4805,110 @@ the texture written
 
 <scalar-field name="data" type="readonly u8[]" required>
 
-the pixels, RGBA, one byte a channel
+the pixels, one byte a channel
 
 </scalar-field>
 
 <scalar-field name="len" type="u64" required>
 
-the bytes data holds, exactly width * height * 4
+the bytes data holds, exactly width * height * 4, or width *
+height for an R8Unorm texture
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 0, or -1 for a null argument or another len (nothing is written)
+
+</scalar-field>
+
+<a id="nishgfx_texture_write_part" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_texture_write_part
+
+Copy the width x height pixels of a texture whose top left is (x, y) from
+data[at] on, each row of them row bytes after the one above it.
+
+```ts
+const nishgfx_texture_write_part: (
+  device: NishGfxDevice,
+  texture: NishGfxTexture,
+  x: u32,
+  y: u32,
+  width: u32,
+  height: u32,
+  data: readonly u8[],
+  len: u64,
+  at: u64,
+  row: u32,
+) => i32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="texture" type="NishGfxTexture" required>
+
+the texture written
+
+</scalar-field>
+
+<scalar-field name="x" type="u32" required>
+
+the rectangle's left, in pixels
+
+</scalar-field>
+
+<scalar-field name="y" type="u32" required>
+
+the rectangle's top, in pixels
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the rectangle's width, 1 or more, ending inside the texture
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the rectangle's height, 1 or more, ending inside the texture
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly u8[]" required>
+
+the pixels, one byte a channel
+
+</scalar-field>
+
+<scalar-field name="len" type="u64" required>
+
+the bytes data holds
+
+</scalar-field>
+
+<scalar-field name="at" type="u64" required>
+
+the byte of data the rectangle's first pixel starts at
+
+</scalar-field>
+
+<scalar-field name="row" type="u32" required>
+
+the bytes from one row's first pixel to the next row's, at least
+the bytes of width pixels
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a rectangle outside the texture, a
+row shorter than width pixels, or rows that end past len (nothing is written)
 
 </scalar-field>
 

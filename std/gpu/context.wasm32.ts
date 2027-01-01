@@ -43,6 +43,8 @@ export const GPU_ERROR_USAGE: i32 = 5
 export const GPU_FORMAT_RGBA8: i32 = 0x16
 /** The WGPUTextureFormat of a texture whose bytes are sRGB: RGBA8UnormSrgb. A shader reads and writes it in linear light. */
 export const GPU_FORMAT_RGBA8_SRGB: i32 = 0x17
+/** One byte a pixel, which a shader reads as red: what `createAlphaTexture` opens. */
+export const GPU_FORMAT_R8: i32 = 0x01
 
 // Each handle's type, named as context.ts names it, so an importer reads one
 // class on both targets: here a handle into one of the page's tables, whose

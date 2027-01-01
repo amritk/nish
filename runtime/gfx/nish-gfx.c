@@ -211,6 +211,7 @@ struct NishGfxEncoder {
 
 struct NishGfxTexture {
   uint32_t width, height;
+  uint32_t texel; /* bytes a pixel: 4 for RGBA8Unorm, 1 for R8Unorm */
   WGPUTexture texture;
   WGPUTextureView view;
 };
@@ -1868,19 +1869,25 @@ static void group_build(NishGfxBindGroup *g) {
 /* ---- textures and samplers --------------------------------------------- */
 
 NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
+  return nishgfx_texture_create_format(dev, width, height, WGPUTextureFormat_RGBA8Unorm);
+}
+
+NishGfxTexture *nishgfx_texture_create_format(NishGfxDevice *dev, uint32_t width, uint32_t height, uint32_t format) {
+  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_R8Unorm) return NULL;
   if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
     return NULL;
   NishGfxTexture *t = calloc(1, sizeof *t);
   if (t == NULL) return NULL;
   t->width = width;
   t->height = height;
+  t->texel = format == WGPUTextureFormat_R8Unorm ? 1 : 4;
   WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
   desc.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
   desc.dimension = WGPUTextureDimension_2D;
   desc.size.width = width;
   desc.size.height = height;
   desc.size.depthOrArrayLayers = 1;
-  desc.format = WGPUTextureFormat_RGBA8Unorm;
+  desc.format = (WGPUTextureFormat)format;
   t->texture = wgpuDeviceCreateTexture(dev->device, &desc);
   created(dev, NISHGFX_CREATED_TEXTURES, t->texture);
   t->view = t->texture != NULL ? wgpuTextureCreateView(t->texture, NULL) : NULL;
@@ -1892,18 +1899,33 @@ NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint3
 }
 
 int32_t nishgfx_texture_write(NishGfxDevice *dev, NishGfxTexture *t, const void *data, size_t len) {
-  if (dev == NULL || t == NULL || data == NULL) return -1;
+  if (t == NULL) return -1;
   /* width and height are at most 16384, so width * 4 and its product with
    * height fit 32 and 64 bits. */
-  uint32_t row = t->width * 4;
+  uint32_t row = t->width * t->texel;
   if (len != (size_t)row * t->height) return -1;
+  return nishgfx_texture_write_part(dev, t, 0, 0, t->width, t->height, data, len, 0, row);
+}
+
+int32_t nishgfx_texture_write_part(NishGfxDevice *dev, NishGfxTexture *t, uint32_t x, uint32_t y, uint32_t width,
+                                   uint32_t height, const void *data, size_t len, size_t at, uint32_t row) {
+  if (dev == NULL || t == NULL || data == NULL || width == 0 || height == 0) return -1;
+  if (width > t->width || x > t->width - width || height > t->height || y > t->height - height) return -1;
+  /* width and height are at most 16384 here and row is 32 bits, so the bytes
+   * the rows span, height - 1 whole rows and the last one's width, fit 64. */
+  uint32_t used = width * t->texel;
+  if (row < used || at > len) return -1;
+  uint64_t span = (uint64_t)row * (height - 1) + used;
+  if (span > len - at) return -1;
   WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
   dst.texture = t->texture;
+  dst.origin.x = x;
+  dst.origin.y = y;
   WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
   layout.bytesPerRow = row;
-  layout.rowsPerImage = t->height;
-  WGPUExtent3D size = {t->width, t->height, 1};
-  wgpuQueueWriteTexture(dev->queue, &dst, data, len, &layout, &size);
+  layout.rowsPerImage = height;
+  WGPUExtent3D size = {width, height, 1};
+  wgpuQueueWriteTexture(dev->queue, &dst, (const uint8_t *)data + at, (size_t)span, &layout, &size);
   return 0;
 }
 

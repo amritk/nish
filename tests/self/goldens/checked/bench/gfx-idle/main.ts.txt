@@ -1383,7 +1383,7 @@ function GfxNative.writeTexture(this: GfxNative, gpu: GpuContext, texture: Textu
   calls: nish.GpuError.constructor nish_alloc_struct nishgfx_texture_write
   pointer this: size=16 writesThrough=false captured=false
   pointer gpu: size=56 writesThrough=false captured=false
-  pointer texture: size=16 writesThrough=false captured=false
+  pointer texture: size=24 writesThrough=false captured=false
   pointer pixels: size=0 writesThrough=false captured=false passedTo=nishgfx_texture_write#2
   stackSites=0 stackLocals=0
   local -8:11 d: NishGfxDevice | null (const)
@@ -1528,8 +1528,8 @@ function GfxScene.bind(this: GfxScene, table: Buffer, atlas: Texture, frame: Tex
   calls: nishgfx_bind_group_buffer nishgfx_bind_group_texture
   pointer this: size=16 writesThrough=false captured=false
   pointer table: size=16 writesThrough=false captured=false
-  pointer atlas: size=16 writesThrough=false captured=false
-  pointer frame: size=16 writesThrough=false captured=false
+  pointer atlas: size=24 writesThrough=false captured=false
+  pointer frame: size=24 writesThrough=false captured=false
   pointer camera: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -8:11 g: NishGfxBindGroup | null (const)
@@ -3043,8 +3043,8 @@ function gfxBindFrame(group: BindGroup, overlay: BindGroup, scene: GfxScene, tab
   pointer overlay: size=8 writesThrough=false captured=false passedTo=nish.BindGroup.bindTexture#0
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxScene.bind#0
   pointer table: size=16 writesThrough=false captured=false passedTo=nish.GfxScene.bind#1
-  pointer atlas: size=16 writesThrough=false captured=false passedTo=nish.GfxScene.bind#2
-  pointer frame: size=16 writesThrough=false captured=false passedTo=nish.BindGroup.bindTexture#2 nish.BindGroup.bindTexture#2 nish.GfxScene.bind#3
+  pointer atlas: size=24 writesThrough=false captured=false passedTo=nish.GfxScene.bind#2
+  pointer frame: size=24 writesThrough=false captured=false passedTo=nish.BindGroup.bindTexture#2 nish.BindGroup.bindTexture#2 nish.GfxScene.bind#3
   pointer camera: size=16 writesThrough=false captured=false passedTo=nish.GfxScene.bind#4
   stackSites=0 stackLocals=0
   callee +0:3 BindGroup.bindTexture -> @nish.BindGroup.bindTexture
@@ -3056,7 +3056,7 @@ function GfxFrameLend.constructor(this: GfxFrameLend, gpu: GpuContext, frame: Te
   calls: nishgfx_frame_bind
   pointer this: size=8 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
-  pointer frame: size=16 writesThrough=false captured=false
+  pointer frame: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 d: NishGfxDevice | null (const)
   local -1:11 t: NishGfxTexture | null (const)
@@ -3304,6 +3304,7 @@ const GPU_ERROR_DEVICE_LOST: i32 = 4 [exported]
 const GPU_ERROR_USAGE: i32 = 5 [exported]
 const GPU_FORMAT_RGBA8: i32 = 22 [exported]
 const GPU_FORMAT_RGBA8_SRGB: i32 = 23 [exported]
+const GPU_FORMAT_R8: i32 = 1 [exported]
 const MESSAGE_CAP: i32 = 256
 struct GpuError (class) size=16 align=8 exported
   field kind: i32 index=0 offset=0
@@ -3942,7 +3943,19 @@ function nishgfx_texture_create(device: NishGfxDevice, width: u32, height: u32):
   sharedWrite: foreign
   pointer device: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nishgfx_texture_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxTexture | null -> @nishgfx_texture_create_format [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer device: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function nishgfx_texture_write(device: NishGfxDevice, texture: NishGfxTexture, data: readonly u8[], len: u64): i32 -> @nishgfx_texture_write [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer device: size=0 writesThrough=true captured=false
+  pointer texture: size=0 writesThrough=true captured=false
+  pointer data: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_texture_write_part(device: NishGfxDevice, texture: NishGfxTexture, x: u32, y: u32, width: u32, height: u32, data: readonly u8[], len: u64, at: u64, row: u32): i32 -> @nishgfx_texture_write_part [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer device: size=0 writesThrough=true captured=false
@@ -4514,6 +4527,8 @@ import GpuContext from "nish/gpu/context" -> struct GpuContext
 import GpuError from "nish/gpu/context" -> struct GpuError
 import GPU_ERROR_DEVICE_LOST from "nish/gpu/context" -> const GPU_ERROR_DEVICE_LOST
 import GPU_ERROR_USAGE from "nish/gpu/context" -> const GPU_ERROR_USAGE
+import GPU_FORMAT_R8 from "nish/gpu/context" -> const GPU_FORMAT_R8
+import GPU_FORMAT_RGBA8 from "nish/gpu/context" -> const GPU_FORMAT_RGBA8
 import Buffer from "nish/gpu/buffer" -> struct Buffer
 import RenderTarget from "nish/gpu/frame" -> struct RenderTarget
 import ComputePipeline from "nish/gpu/pipeline" -> struct ComputePipeline
@@ -4530,20 +4545,22 @@ import nishgfx_bind_group_sampler from "nish/gpu/sys" -> function @nishgfx_bind_
 import nishgfx_bind_group_texture from "nish/gpu/sys" -> function @nishgfx_bind_group_texture
 import nishgfx_sampler_create from "nish/gpu/sys" -> function @nishgfx_sampler_create
 import nishgfx_sampler_release from "nish/gpu/sys" -> function @nishgfx_sampler_release
-import nishgfx_texture_create from "nish/gpu/sys" -> function @nishgfx_texture_create
+import nishgfx_texture_create_format from "nish/gpu/sys" -> function @nishgfx_texture_create_format
 import nishgfx_texture_release from "nish/gpu/sys" -> function @nishgfx_texture_release
-import nishgfx_texture_write from "nish/gpu/sys" -> function @nishgfx_texture_write
+import nishgfx_texture_write_part from "nish/gpu/sys" -> function @nishgfx_texture_write_part
 const GPU_FILTER_NEAREST: i32 = 0 [exported]
 const GPU_FILTER_LINEAR: i32 = 1 [exported]
 const GPU_TEXTURE_MAX: i32 = 16384 [exported]
 const BINDING_REFUSED: string = "a binding is 0 or above, and a group takes at most 16"
-struct Texture (class) size=16 align=8 exported
+struct Texture (class) size=24 align=8 exported
   field texture: NishGfxTexture | null index=0 offset=0 readonly
   field width: u32 index=1 offset=8
   field height: u32 index=2 offset=12
+  field texelBytes: u32 index=3 offset=16 readonly
   constructor -> @nish.Texture.constructor
   method ready -> @nish.Texture.ready
   method write -> @nish.Texture.write
+  method writePart -> @nish.Texture.writePart
 struct Sampler (class) size=8 align=8 exported
   field sampler: NishGfxSampler | null index=0 offset=0 readonly
   constructor -> @nish.Sampler.constructor
@@ -4561,39 +4578,56 @@ struct ComputeBindGroup (class) size=8 align=8 exported
   constructor -> @nish.ComputeBindGroup.constructor
   method ready -> @nish.ComputeBindGroup.ready
   method bindBuffer -> @nish.ComputeBindGroup.bindBuffer
-function Texture.constructor(this: Texture, gpu: GpuContext, width: u32, height: u32): void -> @nish.Texture.constructor [exported constructor]
+function Texture.constructor(this: Texture, gpu: GpuContext, width: u32, height: u32, format: i32): void -> @nish.Texture.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   escaping: height width
-  calls: nishgfx_texture_create
-  pointer this: size=16 writesThrough=true captured=false
+  calls: nishgfx_texture_create_format
+  pointer this: size=24 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 d: NishGfxDevice | null (const)
-  callee +0:33 nishgfx_texture_create -> @nishgfx_texture_create
+  callee +0:33 nishgfx_texture_create_format -> @nishgfx_texture_create_format
 function Texture.ready(this: Texture): boolean -> @nish.Texture.ready [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: NishGfxTexture | null (const)
 function Texture.write(this: Texture, gpu: GpuContext, pixels: u8[]): Result<boolean, GpuError> -> @nish.Texture.write [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
-  sharedWrite: +0:9
-  calls: nish.GpuError.constructor nish_alloc_struct nishgfx_texture_write
-  pointer this: size=16 writesThrough=false captured=false
-  pointer gpu: size=56 writesThrough=false captured=false
-  pointer pixels: size=0 writesThrough=false captured=false passedTo=nishgfx_texture_write#2
+  sharedWrite: via nish.Texture.writePart
+  calls: nish.GpuError.constructor nish.Texture.writePart nish_alloc_struct
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.Texture.writePart#0
+  pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.Texture.writePart#1
+  pointer pixels: size=0 writesThrough=false captured=false passedTo=nish.Texture.writePart#6
   stackSites=0 stackLocals=0
-  local -9:11 d: NishGfxDevice | null (const)
-  local -8:11 t: NishGfxTexture | null (const)
-  callee -6:18 new GpuError -> @nish.GpuError.constructor
-  local -4:11 want: u64 (const)
-  callee -2:18 new GpuError -> @nish.GpuError.constructor
-  callee +0:9 nishgfx_texture_write -> @nishgfx_texture_write
-  callee +1:18 new GpuError -> @nish.GpuError.constructor
-function createTexture(gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> -> @nish.createTexture [exported]
+  local +0:11 want: u64 (const)
+  local +2:13 why: string (const)
+  callee +6:18 new GpuError -> @nish.GpuError.constructor
+  callee +8:12 Texture.writePart -> @nish.Texture.writePart
+function Texture.writePart(this: Texture, gpu: GpuContext, x: i32, y: i32, width: i32, height: i32, pixels: u8[], at: i32, row: i32): Result<boolean, GpuError> -> @nish.Texture.writePart [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: +0:7
+  escaping: width
+  calls: nish.GpuError.constructor nish_alloc_struct nishgfx_texture_write_part
+  pointer this: size=24 writesThrough=false captured=false
+  pointer gpu: size=56 writesThrough=false captured=false
+  pointer pixels: size=0 writesThrough=false captured=false passedTo=nishgfx_texture_write_part#6
+  stackSites=0 stackLocals=0
+  local -24:11 d: NishGfxDevice | null (const)
+  local -23:11 t: NishGfxTexture | null (const)
+  callee -21:18 new GpuError -> @nish.GpuError.constructor
+  local -19:11 inside: boolean (const)
+  callee -8:18 new GpuError -> @nish.GpuError.constructor
+  local -6:11 used: i32 (const)
+  local -5:11 span: i64 (const)
+  callee -3:18 new GpuError -> @nish.GpuError.constructor
+  callee +0:7 nishgfx_texture_write_part -> @nishgfx_texture_write_part
+  callee +13:18 new GpuError -> @nish.GpuError.constructor
+function openTexture(gpu: GpuContext, width: i32, height: i32, format: i32): Result<Texture, GpuError> -> @nish.openTexture
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.GpuContext.lost
+  escaping: format
   calls: nish.GpuContext.lost nish.GpuError.constructor nish.Texture.constructor nish_alloc_struct nishgfx_texture_release
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GpuContext.lost#0 nish.Texture.constructor#1
   stackSites=0 stackLocals=0
@@ -4601,6 +4635,22 @@ function createTexture(gpu: GpuContext, width: i32, height: i32): Result<Texture
   callee +1:16 new GpuError -> @nish.GpuError.constructor
   callee +4:16 new GpuError -> @nish.GpuError.constructor
   callee +6:13 new Texture -> @nish.Texture.constructor
+function createTexture(gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> -> @nish.createTexture [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.openTexture
+  escaping: height width
+  calls: nish.openTexture
+  pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.openTexture#0
+  stackSites=0 stackLocals=0
+  callee +0:3 openTexture -> @nish.openTexture
+function createAlphaTexture(gpu: GpuContext, width: i32, height: i32): Result<Texture, GpuError> -> @nish.createAlphaTexture [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.openTexture
+  escaping: height width
+  calls: nish.openTexture
+  pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.openTexture#0
+  stackSites=0 stackLocals=0
+  callee +0:3 openTexture -> @nish.openTexture
 function Sampler.constructor(this: Sampler, gpu: GpuContext, filter: u32): void -> @nish.Sampler.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
@@ -4660,7 +4710,7 @@ function BindGroup.bindTexture(this: BindGroup, binding: i32, texture: Texture):
   sharedWrite: +0:24
   calls: nish.GpuError.constructor nish_alloc_struct nishgfx_bind_group_texture
   pointer this: size=8 writesThrough=false captured=false
-  pointer texture: size=16 writesThrough=false captured=false
+  pointer texture: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 g: NishGfxBindGroup | null (const)
   local -4:11 t: NishGfxTexture | null (const)

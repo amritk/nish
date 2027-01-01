@@ -513,22 +513,53 @@ const boundChecks = (check) => {
   }
   {
     const { host, device, d } = opened()
-    const t = host.gpuTextureCreate(d, 2, 2)
-    const short = host.gpuTextureWrite(d, t, new Uint8Array(16), 0, 15)
-    const past = host.gpuTextureWrite(d, t, new Uint8Array(16), 4, 16)
-    const whole = host.gpuTextureWrite(d, t, new Uint8Array(16), 0, 16)
+    const t = host.gpuTextureCreate(d, 2, 2, 0x16)
+    const short = host.gpuTextureWrite(d, t, new Uint8Array(16), 0, 15, 0, 0, 0, 2, 2, 8)
+    const past = host.gpuTextureWrite(d, t, new Uint8Array(16), 4, 16, 0, 0, 0, 2, 2, 8)
+    const whole = host.gpuTextureWrite(d, t, new Uint8Array(16), 0, 16, 0, 0, 0, 2, 2, 8)
     const writes = device.log.filter(([k]) => k === "writeTexture")
     check(
       `${p} writes a texture only with exactly its width x height x 4 bytes, inside module memory`,
       short === -1 && past === -1 && whole === 0 && writes.length === 1,
       JSON.stringify({ short, past, whole, writes: writes.length })
     )
+    // Each part is refused for one reason alone: the bytes it names are right.
+    const part = (n, x, y, w, h, row, start = 0) =>
+      host.gpuTextureWrite(d, t, new Uint8Array(64), 0, n, start, x, y, w, h, row)
+    const before = device.log.length
+    const parts = {
+      "past the right": part(4, 2, 0, 1, 1, 4),
+      "past the bottom": part(4, 0, 2, 1, 1, 4),
+      "wider than the texture": part(12, 0, 0, 3, 1, 12),
+      "taller than the texture": part(12, 0, 0, 1, 3, 4),
+      "of no columns": part(0, 0, 0, 0, 1, 4),
+      "of no rows": part(0, 0, 0, 1, 0, 4),
+      "with overlapping rows": part(12, 0, 0, 2, 2, 4),
+      "at a fractional x": part(4, 0.5, 0, 1, 1, 4),
+      "that starts past its bytes": part(4, 0, 0, 1, 1, 4, 5),
+      "that starts too late to fit": part(8, 0, 0, 1, 1, 4, 5),
+      "that starts before its bytes": part(8, 0, 0, 1, 1, 4, -4),
+    }
+    const refused = Object.entries(parts).filter(([, answer]) => answer !== -1)
+    check(
+      `${p} refuses a write of a part outside its texture, of no pixels, or with overlapping rows`,
+      refused.length === 0 && device.log.length === before && part(12, 1, 0, 1, 2, 8) === 0,
+      JSON.stringify(parts)
+    )
+    const mask = host.gpuTextureCreate(d, 2, 2, 0x01)
+    check(
+      `${p} makes a texture of one byte a pixel, and none of a format std/gpu does not name`,
+      host.gpuTextureWrite(d, mask, new Uint8Array(16), 0, 4, 0, 0, 0, 2, 2, 2) === 0 &&
+        host.gpuTextureWrite(d, mask, new Uint8Array(16), 0, 3, 0, 0, 0, 2, 2, 2) === -1 &&
+        host.gpuTextureCreate(d, 2, 2, 0x17) === 0,
+      ""
+    )
     check(
       `${p} creates no sampler with a filter std/gpu does not name`,
       host.gpuSamplerCreate(d, 2) === 0 && host.gpuSamplerCreate(d, 1) !== 0,
       ""
     )
-    check(`${p} creates no texture with a side of 0`, host.gpuTextureCreate(d, 0, 4) === 0, "")
+    check(`${p} creates no texture with a side of 0`, host.gpuTextureCreate(d, 0, 4, 0x16) === 0, "")
   }
   {
     const { host, tables, device, d } = opened()
@@ -667,7 +698,8 @@ const boundChecks = (check) => {
       "an unknown pipeline to a pass": () => host.gpuPassSetPipeline(pass, 999),
       "a stale buffer to a pass": () => host.gpuPassSetVertexBuffer(pass, b, 4),
       "a negative pass": () => host.gpuPassSetPipeline(-1, q),
-      "a fractional texture": () => host.gpuTextureWrite(d, t + 0.5, new Uint8Array(64), 0, 64),
+      "a fractional texture": () =>
+        host.gpuTextureWrite(d, t + 0.5, new Uint8Array(64), 0, 64, 0, 0, 0, 4, 4, 16),
     }
     const missed = Object.entries(cases)
       .map(([why, f]) => [why, thrown(f)])
@@ -722,14 +754,15 @@ const boundChecks = (check) => {
         offsetQueued[0].message.includes("reaches past a buffer"),
       JSON.stringify(offsetQueued)
     )
-    const t = host.gpuTextureCreate(d, 2, 2)
+    const t = host.gpuTextureCreate(d, 2, 2, 0x16)
     const textureWrites = () => device.log.filter(([k]) => k === "writeTexture").length
-    const negative = host.gpuTextureWrite(d, t, new Uint8Array(32), -16, 16)
-    const fractional = host.gpuTextureWrite(d, t, new Uint8Array(32), 0.5, 16)
+    const negative = host.gpuTextureWrite(d, t, new Uint8Array(32), -16, 16, 0, 0, 0, 2, 2, 8)
+    const fractional = host.gpuTextureWrite(d, t, new Uint8Array(32), 0.5, 16, 0, 0, 0, 2, 2, 8)
+    const partial = host.gpuTextureWrite(d, t, new Uint8Array(32), 0, 16.5, 0, 0, 0, 2, 2, 8)
     check(
-      `${p} refuses a texture write whose window has a negative or fractional at`,
-      negative === -1 && fractional === -1 && textureWrites() === 0,
-      JSON.stringify({ negative, fractional, writes: textureWrites() })
+      `${p} refuses a texture write whose window has a negative or fractional at, or a fractional n`,
+      negative === -1 && fractional === -1 && partial === -1 && textureWrites() === 0,
+      JSON.stringify({ negative, fractional, partial, writes: textureWrites() })
     )
     const s = host.gpuShaderCreate(d, "")
     const words = new Uint32Array([F32X2, 0, 0, F32X3, 8, 1])

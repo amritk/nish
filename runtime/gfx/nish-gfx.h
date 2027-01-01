@@ -971,16 +971,50 @@ int32_t nishgfx_bind_group_sampler(NishGfxBindGroup *group, uint32_t binding, Ni
  */
 NishGfxTexture *nishgfx_texture_create(NishGfxDevice *device, uint32_t width, uint32_t height);
 /**
- * Copy a texture's every pixel from data, width * 4 bytes per row, top row
- * first, on the device's queue.
+ * A width x height texture as nishgfx_texture_create() makes, of the format
+ * named: 0x16, RGBA8Unorm, or 0x01, R8Unorm, which is one byte a pixel.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param format 0x16 or 0x01, WGPUTextureFormat's numbers
+ * @returns the texture, or null for another format, a side outside 1 to
+ *   NISHGFX_TEXTURE_MAX, or when the device answers none
+ */
+NishGfxTexture *nishgfx_texture_create_format(NishGfxDevice *device, uint32_t width, uint32_t height, uint32_t format);
+/**
+ * Copy a texture's every pixel from data, top row first with no bytes between
+ * the rows, on the device's queue.
  *
  * @param device the device whose queue writes
  * @param texture the texture written
- * @param data the pixels, RGBA, one byte a channel
- * @param len the bytes data holds, exactly width * height * 4
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds, exactly width * height * 4, or width *
+ *   height for an R8Unorm texture
  * @returns 0, or -1 for a null argument or another len (nothing is written)
  */
 int32_t nishgfx_texture_write(NishGfxDevice *device, NishGfxTexture *texture, const void *data, size_t len);
+/**
+ * Copy the width x height pixels of a texture whose top left is (x, y) from
+ * data[at] on, each row of them row bytes after the one above it.
+ *
+ * @param device the device whose queue writes
+ * @param texture the texture written
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @param row the bytes from one row's first pixel to the next row's, at least
+ *   the bytes of width pixels
+ * @returns 0, or -1 for a null argument, a rectangle outside the texture, a
+ *   row shorter than width pixels, or rows that end past len (nothing is written)
+ */
+int32_t nishgfx_texture_write_part(NishGfxDevice *device, NishGfxTexture *texture, uint32_t x, uint32_t y,
+                                   uint32_t width, uint32_t height, const void *data, size_t len, size_t at,
+                                   uint32_t row);
 /**
  * Release a texture.
  *
