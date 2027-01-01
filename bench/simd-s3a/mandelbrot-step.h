@@ -1,8 +1,8 @@
-/* Adapted from bench/blood/mandelbrot.ts, a port of a program in Blood's
-   benchmark suite (https://github.com/anomalyco/blood-benchmarks), upstream
-   file benches/clbg-kernels/mandelbrot/main.blood at commit 0e90979.
-   Copyright (c) 2026 Anomaly.
+/* Adapted from bench/blood/mandelbrot.ts, whose notice is:
+   Ported to Nish from Blood's benchmark suite
+   (https://github.com/anomalyco/blood-benchmarks). Copyright (c) 2026 Anomaly.
    Used under the MIT License; see bench/blood/LICENSE.
+   Upstream file: benches/clbg-kernels/mandelbrot/main.blood, at commit 0e90979.
    The program is the Computer Language Benchmarks Game's mandelbrot,
    https://benchmarksgame-team.pages.debian.net/benchmarksgame/.
    Copyright (c) 2004-2008 Brent Fulgham, 2005-2025 Isaac Gouy.

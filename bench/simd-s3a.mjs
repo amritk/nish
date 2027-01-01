@@ -13,7 +13,7 @@
 //                 S20's rows alone)
 //     --self      time a byte-identical copy of the Nish checked binary as a last column, and
 //                 in S20's rows one of the paired binary at each target
-//     --width     S20's rows alone, which need no Nish compiler
+//     --width     S20's rows alone, which need no Nish compiler (nor does --only mandelbrot)
 //
 // Each kernel is written five ways in bench/simd-s3a/:
 //
@@ -57,9 +57,9 @@
 // in one rotation. The wide form has to gain at the second without losing at the
 // first. -ffp-contract=off stays on at both, since x86-64-v3 has an FMA. The
 // vectorizers are off, so that ymm arithmetic in a binary comes from the
-// kernel's own vectors: a pair clang merged into ymm, or a wide form it split at
-// x86-64-v3, is refused untimed. x86-64-v3 is left out, and said to be, on a
-// machine that cannot run it.
+// kernel's own vectors: a pair with any ymm arithmetic, or a wide form with none at
+// x86-64-v3, is refused untimed. x86-64-v3 is left out, and said to be, unless
+// /proc/cpuinfo lists its features, so it is measured on Linux alone.
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -70,7 +70,6 @@ import { compileArgv, compilerFrom } from "./compiler.mjs"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const srcDir = path.join(root, "bench", "simd-s3a")
 const outDir = path.join(root, "build", "bench", "simd-s3a")
-const nishc = compilerFrom(process.argv)
 
 const fail = (msg) => {
   console.error(`bench/simd-s3a.mjs: ${msg}`)
@@ -104,7 +103,7 @@ let runs = 7
 let only = new Set(ALL_KERNELS)
 let self = false
 let widthOnly = false
-const argv = nishc.rest
+const argv = process.argv
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--runs") {
     runs = Number(argv[++i])
@@ -114,6 +113,11 @@ for (let i = 2; i < argv.length; i++) {
     self = true
   } else if (argv[i] === "--width") {
     widthOnly = true
+  } else if (argv[i] === "--compiler") {
+    // compilerFrom reads the path, when a Nish form is to be built.
+    if (argv[++i] === undefined) {
+      fail("--compiler needs a path")
+    }
   } else {
     fail(`unknown option ${argv[i]}`)
   }
@@ -131,6 +135,7 @@ for (const name of only) {
 }
 const formKernels = widthOnly ? [] : KERNELS.filter((k) => only.has(k))
 const widthKernels = ALL_KERNELS.filter((k) => only.has(k))
+const nishc = formKernels.length > 0 ? compilerFrom(process.argv) : null
 
 const cpuinfo = (() => {
   try {
@@ -256,7 +261,7 @@ for (const kernel of formKernels) {
   }
 }
 console.log(
-  `portability: no target intrinsic in any vector form's source or IR, ${widthOnly ? "C alone" : "C or nish:simd"} (the x86-64 and AArch64 probes are caught)`
+  `portability: no target intrinsic in any vector form's source or IR, ${formKernels.length > 0 ? "C or nish:simd" : "C alone"} (the x86-64 and AArch64 probes are caught)`
 )
 
 // ---- Builds ----------------------------------------------------------------------------------
@@ -436,7 +441,7 @@ if (formKernels.length > 0) {
 const ymmCount = (file, target) =>
   run(CC, [...WIDTH_FLAGS, ...target, "-S", rel(file), "-o", "-"], `assembly of ${rel(file)}`)
     .stdout.split("\n")
-    .filter((line) => /^\s*(?!v?mov|vbroadcast)\w+\s[^#]*%ymm\d/.test(line)).length
+    .filter((line) => /^\s*(?!v?mov|vp?broadcast)\w+\s[^#]*%ymm\d/.test(line)).length
 
 /** One column per form and target of `kernel`, each built and its register width checked. */
 const buildWidths = (kernel) => {
@@ -497,5 +502,5 @@ for (const line of widthSummary) {
   console.log(line)
 }
 if (!hasV3) {
-  console.log("x86-64-v3: not measured, this machine cannot run it")
+  console.log("x86-64-v3: not measured, /proc/cpuinfo does not list its features on this machine")
 }
