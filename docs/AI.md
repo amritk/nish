@@ -1749,7 +1749,8 @@ export const main = (): i32 => {
 - An **interface** is a struct of fields that may also declare plain method
   signatures, `area(): i32;` — no bodies, no `extends`, no `new`. Every
   class that `implements` it defines each signature with the same types, and
-  a signature is called only through `<T extends I>`, never on a plain `I`.
+  a signature is called through `<T extends I>` or a `Dyn<I>` (`nish:dyn`),
+  never on a plain `I`.
 - **`class C implements I` requires `I`'s fields to be `C`'s first fields**, in
   order, with identical types; `C` may declare more after them. A `C` then
   converts to an `I` wherever one is expected. **This is the only widening in
@@ -3018,10 +3019,11 @@ export const main = (): i32 => {
   a `Result` or an argument for a generic `T` it is refused (NL2935; NL2328 for
   `<T extends I>`), and so is `Dyn<I> | null` (NL2010): store a `kind` field and
   `switch`, or a discriminated union.
-- A class implements only an interface declared **in its own module**; an
-  imported one is refused (NL2079; NL2137 if generic), except the built-in
-  `Error`. To mix your class with a library's, declare your own interface and
-  wrap the library's class in one that implements it.
+- A class cannot implement an interface that **another module of yours or a
+  library** declares (NL2079; NL2137 if generic). `Error`, and `Compact` and
+  `Wide` from `nish:compact`, are the compiler's own and are accepted. To mix
+  your class with a library's, declare your own interface and wrap the library's
+  class in one that implements it.
 - An exported function with a `Dyn` in its signature is refused (NL2936) except
   in a native `--link` build that declares no C function and writes no header,
   typings or Node-API module.

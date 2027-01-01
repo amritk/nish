@@ -406,9 +406,11 @@ The order matters: a class whose fields match the interface's in some other
 order, or that has them after a field of its own, is refused, because the
 interface reads each field at a fixed offset.
 
-The interface has to be declared in the same module as the class. Naming one
-you imported is refused (`NL2079`, or `NL2137` for a generic interface), unless
-it is the built-in `Error`.
+An interface of your own has to be declared in the same module as the class.
+Naming one that another of your modules or a library declares is refused
+(`NL2079`, or `NL2137` for a generic interface). `Error`, and `Compact` and
+`Wide` from [`nish:compact`](compact-classes.md), are the compiler's own, and a
+class in any module can implement them.
 [Interfaces in a library](dynamic-dispatch.md#interfaces-in-a-library) shows
 what to write instead.
 

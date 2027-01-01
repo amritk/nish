@@ -3,9 +3,9 @@
 **Status: stages 1 and 2 have shipped. One of stage 2's 15 gate cases,
 periodic K=2, is slower than the hand program, and a repeat run put another,
 strategy K=16, 0.6% over it; the owner accepted both
-([§8](#the-stage-2-gate-measured)). Stage 3 was built as a prototype, missed
-its gate on 9 of 10 cases and has not landed: a stored `Dyn<I>` stays refused
-(NL2935).**
+([§8](#the-stage-2-gate-measured)). Stage 3 has not landed: a prototype
+of its array elements alone missed the gate on 9 of 10 cases, and a stored
+`Dyn<I>` stays refused (NL2935).**
 
 - **Shipped:** `Dyn<I>` in a local, a parameter and a return, and the idiom for
   it in [AI.md](AI.md) and [the guide](guide/language/dynamic-dispatch.md).
@@ -16,8 +16,8 @@ its gate on 9 of 10 cases and has not landed: a stored `Dyn<I>` stays refused
   and 2.283x at worst, and misses 9 of 10. The thin pointer (§11) is 1.242x and
   3.056x, and misses 5 of 10.
 - **Still refused:** a `Dyn<I>` in a field, an array, a `Map` or a `Result`
-  (NL2935) or a `| null` (NL2010), and a class that implements an interface its
-  module imports (NL2079), which
+  (NL2935) or a `| null` (NL2010), and a class that implements an interface
+  another user module declares (NL2079), which
   [#1987](https://github.com/amritk/nish/issues/1987) tracks outside this work
   package.
 

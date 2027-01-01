@@ -64,8 +64,8 @@ An instance converts by itself where a `Dyn<Shape>` is expected; there is
 nothing to wrap or cast. `===` and `!==` between two of them ask whether they
 hold the same object.
 
-A class has to live in the same module as the interface it implements, so all
-the classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
+A class has to live in the same module as `Shape` to implement it, so all the
+classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
 that take or return a `Dyn<Shape>` can be in other modules only when nothing
 outside the program can call them: in a native `--link` build that declares no C
 function and writes no C header, TypeScript declarations or Node-API module. In
@@ -141,7 +141,7 @@ field, add a method that returns it.
 A library can export an interface, the classes that implement it and the
 functions over them. Your program can make those classes, pass them around as
 a `Dyn<Shape>` and write its own functions over them. It cannot add a class of
-its own, because an interface you import cannot be implemented:
+its own, because a class cannot implement an interface the library declares:
 
 <!-- nish:ok -->
 ```ts shapes.ts
@@ -173,8 +173,7 @@ export const main = (): i32 => areaOf(new Square()) + areaOf(new Dot());
 ```
 
 Leaving `implements` out does not help: both `<T extends Shape>` and
-`Dyn<Shape>` ask for a class that declares it. The built-in `Error` is the one
-interface a class in any module can implement.
+`Dyn<Shape>` ask for a class that declares it.
 
 ### Adding a class of your own
 
@@ -227,13 +226,14 @@ export const main = (): i32 => {
 
 ### Writing a library
 
-- If callers need to bring their own behaviour, take a function, such as
-  `(area: () => i32)`, instead of an interface with methods. A caller passes
-  `() => dot.area()`.
+- If callers need to bring their own behaviour, export a function that takes a
+  function, such as `(area: () => i32)`, instead of an interface with methods. A
+  caller passes `() => dot.area()`, where `dot` is a `const` or a parameter: an
+  arrow passed this way cannot read a `let` or `this`.
 - If the library's own classes are the whole set, export functions that take
   `<T extends Shape>`. An exported function with a `Dyn<Shape>` in its
-  signature ties every program that uses it to the native `--link` build
-  described [above](#choosing-a-class-at-run-time).
+  signature ties every program that imports the module to the native `--link`
+  build described [above](#choosing-a-class-at-run-time).
 
 ## Converting where the object is made
 
