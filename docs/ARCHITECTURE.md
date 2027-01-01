@@ -541,13 +541,15 @@ and each is closed separately:
   of a type that can hold a pointer, stores only a value `isOld` proves
   predates the pass (a literal, `this`, an outer local, a field or element
   read — an inline element only when its array is old, and the `.value` or
-  `.error` of a `Result` only when the `Result` is — the `const` variable
-  of a nested `for...of` over an old array, a call to a function that
-  allocates nothing and hands back no new argument or the payload of one, or
-  a choice of two of those). A compound assignment
-  to such a local is refused, and `push` is allowed only onto a `const` the
-  body initialised with a fresh literal or `new Array`, because growth moves
-  the data block into the arena.
+  `.error` of a `Result` only when the `Result` is, or when that arm was built
+  around an old value (`answersOld`: an `Ok`/`Err` here, or a call that puts
+  no memory of its own in the payload and was handed only old arguments) — the
+  `const` variable of a nested `for...of` over an old array, a call to a
+  function that allocates nothing and hands back no new argument or the
+  payload of one, or a choice of two of those). A compound assignment to such
+  a local is refused, and `push` is allowed only onto a `const` the body
+  initialised with a fresh literal or `new Array`, because growth moves the
+  data block into the arena.
 - **Return.** A pointer a `return` in the body answers must be `isOld`; the
   release runs after the value is computed and before the `ret`, and a
   scalar tail call sinks it ahead of the call exactly as the function scope

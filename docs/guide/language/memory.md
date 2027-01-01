@@ -373,7 +373,10 @@ console.log(longest);
 ```
 
 The text or object inside a `Result` counts as built where the `Result` was,
-so `longest = r.value` is refused too when `r` was made in the block.
+so `longest = r.value` is refused too when `r` was made in the block. A lookup
+is accepted: with `const r = find(names, i)`, where `find` answers
+`Ok(names[i])` and `names` was built before the block, `r.value` is as old as
+`names`.
 
 What has to outlive the block is allocated before the block opens. The check
 is cautious, so it also refuses some blocks that would in fact be safe, such

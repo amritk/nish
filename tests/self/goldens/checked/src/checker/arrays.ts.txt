@@ -5663,7 +5663,7 @@ function calledName(call: Node): string -> @src_checker_arrays$.calledName
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
-function arrayMethodOf(call: Node): string -> @arrayMethodOf
+function arrayMethodOf(call: Node): string -> @arrayMethodOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq rewrittenArrayMethod src_checker_arrays$.calledName
   pointer call: size=40 writesThrough=false captured=false passedTo=src_checker_arrays$.calledName#0

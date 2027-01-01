@@ -24,6 +24,14 @@ const ownCases = [
     "mem_result_payload_held",
     "a helper keeps the payload through an object, an array, a `let` or a recursion",
   ],
+  [
+    "mem_result_payload_holder_kept",
+    "a helper puts the payload in an object or array of its own and hands it on from there",
+  ],
+  [
+    "mem_result_payload_outlives",
+    "a loop or a recursion keeps the payload in a holder older than the pass or the call",
+  ],
 ].map(([name, what]) => ({
   program: `tests/cases/${name}.ts`,
   file: `${name}.ll`,
@@ -184,6 +192,12 @@ export const declared = [
     file: "main.ll",
     changelog,
     why: "a program new in this change: a helper in another module keeps the payload, and the loop that called it no longer releases it",
+  },
+  {
+    program: "tests/cases/mem_result_payload_holder.ts",
+    file: "mem_result_payload_holder.ll",
+    changelog,
+    why: "a program new in this change: `olderPayload` releases the file it read into an array of its own, which leaves `main` nothing to release",
   },
   ...reclaims.flatMap((program) => [reclaimed(program, "packages.ll"), reclaimed(program, "compilation.ll")]),
   reclaimed("src/compile.ts", "compilation.ll"),

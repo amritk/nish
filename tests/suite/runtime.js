@@ -5473,19 +5473,33 @@ export const arrayChecksSections = async () => {
       if (!asan.hasAsanRuntime()) {
         skip("result payload asan: clang has no AddressSanitizer runtime here")
       } else {
-        const names = fs
-          .readdirSync(casesDir)
-          .filter((f) => f.startsWith("mem_result_payload_") && f.endsWith(".ts"))
-          .map((f) => f.slice(0, -3))
-        for (const name of names) {
-          const res = asan.runUnderAsan(path.join(casesDir, `${name}.ts`), {
+        const programs = [
+          ...fs
+            .readdirSync(casesDir)
+            .filter((f) => f.startsWith("mem_result_payload_") && f.endsWith(".ts"))
+            .map((f) => ({
+              name: f.slice(0, -3),
+              src: path.join(casesDir, f),
+              out: path.join(casesDir, `${f.slice(0, -3)}.out`),
+            })),
+          ...fs
+            .readdirSync(linkDir)
+            .filter((d) => d.startsWith("mem_result_payload_"))
+            .map((d) => ({
+              name: `link ${d}`,
+              src: path.join(linkDir, d, "main.ts"),
+              out: path.join(linkDir, d, "expected.out"),
+            })),
+        ]
+        for (const { name, src, out } of programs) {
+          const res = asan.runUnderAsan(src, {
             compiler: { label: NISH, cmd: NISH, prefix: [] },
-            exe: path.join(dir, name),
+            threads: name.endsWith("_parallel"),
+            exe: path.join(dir, name.replace(" ", "-")),
           })
           check(
             `result payload: ${name} reads no released memory under ASan`,
-            res.kind === "clean" &&
-              res.stdout === fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"),
+            res.kind === "clean" && res.stdout === fs.readFileSync(out, "utf8"),
             JSON.stringify({ kind: res.kind, detail: res.detail, error: res.error, stdout: res.stdout })
           )
         }

@@ -1688,7 +1688,7 @@ const calledName = (call: Node): string => {
 }
 
 /** The array method `call` was rewritten from, or `""`. */
-const arrayMethodOf = (call: Node): string => {
+export const arrayMethodOf = (call: Node): string => {
   const name = calledName(call)
   return name === "" ? "" : rewrittenArrayMethod(name)
 }
