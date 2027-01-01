@@ -121,6 +121,7 @@
     "std-gfx-scale": { "n": 2000000, "instructions": 152489603, "commit": "bd9c05181", "valgrind": "valgrind-3.22.0" },
     "std-gfx-math": { "n": 4000, "instructions": 281434428, "commit": "6fc05558", "valgrind": "valgrind-3.22.0" },
     "std-gfx-noise": { "n": 200000, "instructions": 249907485, "commit": "f84a835a", "valgrind": "valgrind-3.22.0" },
+    "std-gfx-drawing": { "n": 15000, "instructions": 840931353, "commit": "cd5693a7", "valgrind": "valgrind-3.22.0" },
     "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "std-signals-list": { "n": 200, "instructions": 330316779, "commit": "23d62376d", "valgrind": "valgrind-3.22.0" },
     "std-ui-node": { "n": 2000, "instructions": 145360290, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },

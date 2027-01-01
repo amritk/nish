@@ -2395,6 +2395,21 @@
                               ]
                             }
                           },
+                          "/drawing": {
+                            "type": "page",
+                            "title": "drawing",
+                            "filepath": "docs/reference/gfx/drawing.md",
+                            "head": {
+                              "title": "drawing · Nish",
+                              "meta": [{ "property": "og:title", "content": "drawing" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/drawing"
+                                }
+                              ]
+                            }
+                          },
                           "/ease": {
                             "type": "page",
                             "title": "ease",
