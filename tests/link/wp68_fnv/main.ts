@@ -1,9 +1,11 @@
 // `nish/atoms/hash` beside the steps it was written from, kept here as they
-// stood: the byte step in `u32`, which `std/net/postgres.ts` and the compiler
-// still carry, `std/net/tls/ticket.ts`'s old one in a masked `u64`, and
-// `std/net/router.ts`'s, which takes a whole word. The published FNV-1a answers
-// pin the constants, so a change to every copy at once is caught too.
+// stood: the byte step in `u32`, as `std/net/postgres.ts` and the compiler had
+// it, `std/net/tls/ticket.ts`'s in a masked `u64`, and `std/net/router.ts`'s,
+// which takes a whole word. The published FNV-1a answers pin the constants, so a
+// change to every copy at once is caught too, and one ticket id's slot pins the
+// basis and the modulus `TlsTicketStrikes.home` puts around the step.
 import { fnv1aStep } from "nish/atoms/hash";
+import { TlsTicketStrikes } from "nish/net/tls/ticket";
 import { Suite } from "nish/testing";
 
 const BASIS: u32 = 2166136261;
@@ -55,5 +57,13 @@ export const main = (): i32 => {
   t.eqI64("no byte answers otherwise than the u32 step", toI64(bytesWrong), 0);
   t.eqI64("no byte answers otherwise than the masked u64 step", toI64(maskedWrong), 0);
   t.eqI64("no word answers otherwise than the router's step", toI64(wordsWrong), 0);
+
+  // FNV-1a of "ticket-nonce", 12 bytes, is 0x2a8dcb57; the slot is that modulo 1000.
+  const id: u8[] = [];
+  const text: string = "ticket-nonce";
+  for (let i: i32 = 0; i < text.length; i++) {
+    id.push(toU8(text.charCodeAt(i)));
+  }
+  t.eqI64("a ticket id's slot", toI64(new TlsTicketStrikes(1000).home(id)), 703);
   return t.done();
 };

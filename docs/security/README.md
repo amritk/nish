@@ -57,7 +57,7 @@ findings fixed and open, by severity, from the records themselves.
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check, and the cost of key, anchor and tag lookups) |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `isResultConstructorCall` in `src/codegen/result.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` |
-| HTTP router | [router.md](router.md) | `std/net/router.ts`; `std/atoms/hash.ts`, the FNV-1a step TLS tickets share |
+| HTTP router | [router.md](router.md) | `std/net/router.ts`; `std/atoms/hash.ts`, the FNV-1a step that TLS tickets and the PostgreSQL batcher share |
 | Static files | [static.md](static.md) | `std/net/static.ts` |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` |
 | Glob patterns | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `std/glob.ts` |

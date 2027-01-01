@@ -1,9 +1,9 @@
 // WP68 S9 (docs/wp68-shared-libraries.md §16): the FNV-1a loops std/ and src/
-// carry, timed over the same keys. `compiler` is the real one, `hashString` of
+// had before the atom, and the atom, timed over the same keys. `compiler` is the real one, `hashString` of
 // src/support/map.ts, so a change to that file moves its line here;
 // bench/map-vs-stringmap.ts times a copy of it, which such a change does not
-// move. `atom` calls the shipped `fnv1aStep` of `nish/atoms/hash`, as the std/
-// callers do. The other sides are this file's own loops, one per shape a copy had.
+// move. `atom` calls the shipped `fnv1aStep` of std/atoms/hash.ts, by the
+// relative path src/ imports it by. The other sides are this file's own loops, one per shape a copy had.
 //
 // Each side hashes every key of the same list and folds the hashes into a
 // checksum the program prints; all must agree. `twin` is `loop` letter for
@@ -19,13 +19,13 @@
 // compiler's scopes hold, and "paths", 64 to 127 bytes long, where the loop
 // outweighs the call.
 import { monotonicNanos } from "nish:process"
-import { fnv1aStep } from "nish/atoms/hash"
+import { fnv1aStep } from "../std/atoms/hash"
 import { hashString } from "../src/support/map"
 
 const ROUNDS: i32 = 9
 const KEYS: i32 = 4096
 
-/** The loop `src/support/map.ts` has, transcribed: the baseline. */
+/** The loop `src/support/map.ts` had, transcribed: the baseline. */
 const loopHash = (key: string): i32 => {
   let hash: u32 = 2166136261
   let i = 0
