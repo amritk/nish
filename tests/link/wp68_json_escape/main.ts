@@ -63,18 +63,40 @@ const settled = (w: JsonWriter, room: i32, want: u8[]): boolean =>
     ? w.failed === 0 && same(w.buf, w.end, want)
     : w.failed === JSON_WRITE_FULL && w.end === 0;
 
-/** Whether every writer spells `src` as the old loop does, in a buffer of `room` bytes. */
-const agree = (src: u8[], want: u8[], room: i32): boolean => {
+/** `src` with `pad` quotes before it and after it: a window read from the wrong place, or too long, writes one of them. */
+const between = (src: u8[], pad: i32): u8[] => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < pad; i++) {
+    out.push(34);
+  }
+  for (const byte of src) {
+    out.push(byte);
+  }
+  for (let i: i32 = 0; i < pad; i++) {
+    out.push(34);
+  }
+  return out;
+};
+
+/**
+ * Whether every writer spells `src` as the old loop does, in a buffer of `room`
+ * bytes, and the three that take a window also when it lies inside more bytes.
+ */
+const agree = (src: u8[], want: u8[], room: i32): boolean =>
+  agreeIn(src, src, 0, want, room) && agreeIn(src, between(src, 3), 3, want, room);
+
+/** `agree` with `src` read from `all`, where it starts at `off`. */
+const agreeIn = (src: u8[], all: u8[], off: i32, want: u8[], room: i32): boolean => {
   const n: i32 = toI32(src.length);
   const text: string = String.fromBytes(src, 0, n);
   const byString = new JsonWriter(new Array<u8>(room), 0);
   byString.string(text);
   const byBytes = new JsonWriter(new Array<u8>(room), 0);
-  byBytes.stringBytes(src, 0, n);
+  byBytes.stringBytes(all, off, n);
   const put: u8[] = new Array<u8>(room);
-  const end: i32 = jsonPutString(put, 0, src, 0, n);
+  const end: i32 = jsonPutString(put, 0, all, off, n);
   const shared: u8[] = new Array<u8>(room);
-  const sharedEnd: i32 = putJsonBytes(shared, 0, src, 0, n);
+  const sharedEnd: i32 = putJsonBytes(shared, 0, all, off, n);
   const fits: boolean = room >= toI32(want.length);
   return (
     settled(byString, room, want) &&

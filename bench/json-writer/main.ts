@@ -19,7 +19,7 @@
 // the cursor and one byte whose place moves with the iteration.
 import { JsonWriter } from "nish/json"
 
-/** The bytes a random escaped byte is picked from: two of the seven short escapes' kinds and two control bytes. */
+/** The bytes a random escaped byte is picked from: three with a short escape (`"`, `\`, a newline) and a control byte that takes `\u00xx`. */
 const ESCAPED: readonly u8[] = [34, 92, 10, 1]
 
 /** `texts` texts of `length` lower-case letters, one byte in `every` (a power of two) one of `ESCAPED`. */

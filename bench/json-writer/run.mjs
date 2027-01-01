@@ -20,7 +20,9 @@
 // Beside the two bodies and the doubles, one string value is written from a
 // `string` and from the bytes of a `u8[]`, at lengths on both sides of the 16
 // bytes where the byte writer turns to runs, with one byte in 256 and one in
-// 16 escaped. The text modes scale `--count` down with their length.
+// 16 escaped. The text modes scale `--count` down with their length. A
+// `string` mode and the `bytes` mode of the same length and density write the same
+// texts, so their checksums must agree too.
 //
 // `main.ts` beside this file is built once with `--link` (the speed profile)
 // and copied byte for byte. The build and its copy run in alternating rounds,
@@ -167,6 +169,16 @@ for (let round = 0; round <= timed; round++) {
         times[m][k].push(r.ns)
       }
     }
+  }
+}
+
+// Both writers were given the same texts, so they left the same bytes.
+for (let m = 0; m < MODES.length; m++) {
+  const twin = MODES.findIndex((mode) => mode.name === MODES[m].name.replace(/^string /, "bytes "))
+  if (twin > m && answers[twin] !== answers[m]) {
+    fail(
+      `${MODES[twin].name} printed ${answers[twin]}, and ${MODES[m].name} printed ${answers[m]}`
+    )
   }
 }
 

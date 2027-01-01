@@ -18,7 +18,11 @@
 // case's output does not change from round to round, since it reads no byte.
 // WP68 S5 added `dense` and `words` over bytes, 16-byte strings at 1 in 16, and
 // a second report a case, of the same texts quoted from a `string`: `textA` is
-// the shipped loop there, `textB` its twin and `textRuns` a run at a time:
+// the loop of `putEscaped` in std/json.ts, `textB` its twin and `textRuns` a run
+// at a time. They leave out `putPlain`, which the shipped writer tries first, and
+// the writer itself, and `dense` has no side over a `string`. The candidates are
+// here and not in bench/json-writer because that bench times two compilers'
+// builds of the shipped writer, and here all sides quote one text in one program:
 //
 //   build/seed/bin/nish bench/wp68-json-escape.ts --allow-panics --link build/wp68-json-escape --profile speed
 //   taskset -c 2 build/wp68-json-escape
@@ -247,9 +251,13 @@ const DENSE_RUN: i32 = 16
 /**
  * `runs` with a density switch: after a run shorter than `DENSE_RUN` the next
  * `DENSE_RUN` bytes go one at a time, so text full of escapes does not pay for
- * two calls at each. A window shorter than that never looks for a run.
+ * two calls at each. A window shorter than that goes to `byteA`, as one below
+ * `JSON_PLAIN_RUN_MIN` goes to the byte loop in `putJsonBytes`.
  */
 const dense = (out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 => {
+  if (len < DENSE_RUN) {
+    return byteA(out, at0, src, off, len)
+  }
   const cap: i32 = toI32(out.length)
   let at: i32 = at0
   if (at < 0 || at >= cap) {
@@ -259,7 +267,7 @@ const dense = (out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 => {
   at += 1
   const stop: i32 = off + len
   let i: i32 = off
-  let next: i32 = len < DENSE_RUN ? stop : off
+  let next: i32 = off
   while (i >= 0 && i < stop && i < toI32(src.length)) {
     if (i >= next) {
       const run: i32 = skipJsonPlain(src, i, stop)
