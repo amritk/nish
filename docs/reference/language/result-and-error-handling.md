@@ -487,7 +487,9 @@ out after the function has run, so what the function did stays done
 
 An exported `async` function crosses by both forms too. Each runs the task, and every
 task it spawned, to the end before it answers: `<name>` on the calling thread and
-`<name>Async` on a pool thread, where each thread has an executor of its own
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
 (`tests/link/napi_async_export`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
