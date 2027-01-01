@@ -373,13 +373,13 @@ const start = async (settings, options) => {
 // --- Touch, and a fallback to a fresh canvas --------------------------------
 
 {
-  // WebGL 2 fails to compile, so the presenter falls back to 2D on a fresh canvas.
+  // The WebGPU pipeline does not build, so the presenter falls back to 2D on a fresh canvas.
   const falls = [];
   const { world, game, run, state } = await start(
-    { contexts: ["webgl2", "2d"], glCompiles: false },
+    { contexts: ["webgpu", "2d"], pipelineFails: true },
     { onFallback: (from, to) => falls.push([from, to]) }
   );
-  check("fallback: reported through onFallback", falls.at(-1)?.join() === "webgl2,canvas2d", JSON.stringify(falls));
+  check("fallback: reported through onFallback", falls.at(-1)?.join() === "webgpu,canvas2d", JSON.stringify(falls));
   const fresh = game.presenter.canvas;
   check("fallback: the presenter's canvas is the page's", world.current === fresh);
   check("fallback: the listeners are on the fresh canvas", (fresh.listeners.get("keydown") ?? []).length === 1);
@@ -404,18 +404,17 @@ const start = async (settings, options) => {
   game.stop();
 }
 
-// --- The WebGL 2 tier, and a mouse --------------------------------------------
+// --- The WebGPU tier, and a mouse ---------------------------------------------
 
 {
-  const { game, run, state } = await start({ contexts: ["webgl2"] });
-  check("webgl2: the tier when WebGPU is missing", game.presenter.backend === "webgl2", game.presenter.backend);
+  const { world, game, run, state } = await start({ contexts: ["webgpu"] });
+  check("webgpu: the tier when it is there", game.presenter.backend === "webgpu", game.presenter.backend);
   const canvas = game.presenter.canvas;
   canvas.dispatch("pointermove", { pointerType: "mouse", clientX: 100, clientY: 180 });
   run(1);
   // 640x360 CSS pixels over 320x180: x 100 is frame x 50.
   check("mouse: a move puts the paddle under the pointer", Math.abs(state().BALL[4] - 50) < 1e-9, state().BALL[4]);
-  const gl = canvas.context;
-  check("webgl2: the frame uploaded", gl.calls.some((c) => c[0] === "texSubImage2D" || c[0] === "texImage2D"));
+  check("webgpu: the frame uploaded", world.device.writes.length > 0);
   const made = audio.made;
   audio.failNext = true;
   canvas.dispatch("pointerdown", { pointerType: "mouse", pointerId: 9, button: 0, clientX: 100, clientY: 180 });
@@ -576,7 +575,7 @@ const without = (strip) => ({
     await refusal("game.wasm", { keys: "ArrowLeft" }),
     await refusal("game.wasm", { touch: { zones: [{ x: 0, y: 0, width: 1, height: 1 }] } }),
     await refusal("game.wasm", { onError: "log" }),
-    await refusal("game.wasm", { prefer: "webgl" }),
+    await refusal("game.wasm", { prefer: "webgl2" }),
     await refusal("game.wasm", { seed: 1.5 }),
     await refusal("game.wasm", { sound: true }),
   ];

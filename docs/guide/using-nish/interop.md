@@ -392,8 +392,8 @@ A program that draws into an `Int32Array` of 0xRRGGBB pixels, row by row,
 can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
-**`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
-Canvas 2D, and keeps the first that works. Its `present(pixels, width,
+**`createPresenter(canvas, options?)`** tries WebGPU, then Canvas
+2D, and keeps the first that works. Its `present(pixels, width,
 height)` uploads the pixels and draws them scaled with nearest-neighbour
 sampling, letterboxed in black to keep their aspect. Pass the module's own
 view: the presenter reads it in place and copies nothing first. It keeps
@@ -450,15 +450,15 @@ runFixedStep({
 
 Each tier that does not work is recorded in `presenter.attempts` with the
 browser's reason (`navigator.gpu is missing`, `requestAdapter answered
-null`, `getContext("webgl2") answered null`, ...) and passed to
+null`, `getContext("webgpu") answered null`, ...) and passed to
 `onFallback`, so a fallback is never silent. When none works,
-`createPresenter` rejects with every tier's reason. `prefer: "webgl2"` or
-`prefer: "canvas2d"` starts lower down the list, as a page's own
-`?renderer=` switch might ask; the tiers above it are not tried.
+`createPresenter` rejects with every tier's reason. `prefer: "canvas2d"`
+starts on Canvas 2D, as a page's own `?renderer=` switch might ask; WebGPU is
+not tried.
 
-A tier can also be lost while the page runs: a WebGPU device lost or an
-error nothing captured, or a `webglcontextlost` event. The presenter then
-moves to the next tier down before the next frame and calls `onFallback`.
+WebGPU can also be lost while the page runs, by a device lost or an error
+nothing captured. The presenter then moves to Canvas 2D before the next
+frame and calls `onFallback`.
 A canvas keeps the first kind of context it hands out, so the next tier
 gets a fresh `<canvas>`: a copy of the element made by `cloneNode`, put in
 the old one's place. It has the same id, classes, style and size, but not
@@ -468,7 +468,7 @@ there. It is the only way to reach it while `createPresenter` is still
 running; after, `presenter.canvas` is the element on screen, as `fit` reads
 it above. A canvas not in the document has no place for the copy to take,
 so the copy is not in the document either: put `presenter.canvas` where you
-want it. The tier given up releases its device or context as it goes.
+want it. The tier given up releases its device as it goes.
 `presenter.resize` throws a `RangeError` on a size that is not a finite
 number of at least 0, or a pixel ratio that is not above 0.
 
@@ -1129,8 +1129,7 @@ puts the pieces above together: a fixed-step arena of a few hundred bodies
 that a page drives every frame. `sim.ts` is the simulation, in module
 storage; `client.ts` reads the input ring once per tick, steps it and writes
 the instance list the page draws; `host.ts` is the host module that creates
-the WebGPU shader (or, with no WebGPU adapter, the WebGL 2 program) from the
-text the module generates; `page.ts` makes its views once, pushes key
+the WebGPU shader from the text the module generates; `page.ts` makes its views once, pushes key
 presses into the ring and draws with `queue.writeBuffer` over the instance
 list. `build.mjs` writes the page, ready to serve, and a native replay:
 
@@ -1139,10 +1138,11 @@ $ node examples/wasm-arena/build.mjs --nish $NISH/build/nish --out build/arena
 $ cd build/arena/web && python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000/`: WebGPU needs a secure context, which
-`localhost` is and a `file:` or `data:` page is not. Memory is fixed with
+Open `http://localhost:8000/` in a browser with WebGPU, which the page needs.
+WebGPU needs a secure context, which `localhost` is and a `file:` or `data:`
+page is not. Memory is fixed with
 `--memory 4`, so its `byteLength` never changes and the page's views stay
-valid for as long as it runs. The page loads its 14 KB module with
+valid for as long as it runs. The page loads its 12 KB module with
 `loadSync`, far under the 8 MB Chromium allows on the main thread (above);
 the soak in CI checks that limit is still where this page says.
 

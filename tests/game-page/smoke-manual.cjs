@@ -6,10 +6,10 @@
 //
 // It needs Playwright and a Chromium it can launch (it installs neither). It
 // serves the built directory and opens index.html once per tier (WebGPU when
-// the browser offers it, WebGL 2 with `navigator.gpu` hidden, Canvas 2D with
-// both GPU contexts refused). Each run reads the screen back at the paddle
-// and the ball, holds ArrowLeft and checks the paddle moved on screen and in
-// the module's storage, then presses space and checks the ball was served.
+// the browser offers it, Canvas 2D with `navigator.gpu` hidden). Each run
+// reads the screen back at the paddle and the ball, holds ArrowLeft and checks
+// the paddle moved on screen and in the module's storage, then presses space
+// and checks the ball was served.
 // A WebGPU whose queue never completes work (some headless builds) is
 // reported, its pixels not checked; a browser with no WebGPU has that run
 // reported as skipped.
@@ -25,16 +25,10 @@ const dir = path.resolve(root, process.argv[2] ?? "build/game-starter");
 const TYPES = { ".html": "text/html", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 
 const HIDE_GPU = `Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });`;
-const REFUSE_GPU_CONTEXTS = `${HIDE_GPU}
-const getContext = HTMLCanvasElement.prototype.getContext;
-HTMLCanvasElement.prototype.getContext = function (type, options) {
-  return type === "webgpu" || type === "webgl2" ? null : getContext.call(this, type, options);
-};`;
 
 const runs = [
   { name: "WebGPU", init: "", needs: "webgpu" },
-  { name: "navigator.gpu hidden (WebGL 2)", init: HIDE_GPU, needs: "webgl2" },
-  { name: "both GPU contexts refused (Canvas 2D)", init: REFUSE_GPU_CONTEXTS, needs: "canvas2d" },
+  { name: "navigator.gpu hidden (Canvas 2D)", init: HIDE_GPU, needs: "canvas2d" },
 ];
 
 // The viewport is the game's 320x180 frame at scale 2, so frame pixel (x, y)

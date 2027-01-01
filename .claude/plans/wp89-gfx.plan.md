@@ -458,7 +458,7 @@ stages:
 
 ## Context
 
-Nish draws today only in the browser, and only in software. A wasm32 game writes 0xRRGGBB pixels into `GAME_FRAME` ([std/host/game.ts](../../std/host/game.ts), [std/raster.ts](../../std/raster.ts)). The page's presenter uploads them through WebGPU, WebGL 2 or Canvas 2D ([runtime/page-frame.mjs](../../runtime/page-frame.mjs)) and drives the fixed-step `init`/`step`/`draw` exports ([browser-games guide](../../docs/guide/using-nish/browser-games.md)). There is no native window, no GPU draw call from Nish, and no SDL, wgpu, Dawn or mobile plan or issue.
+Nish draws today only in the browser, and only in software. A wasm32 game writes 0xRRGGBB pixels into `GAME_FRAME` ([std/host/game.ts](../../std/host/game.ts), [std/raster.ts](../../std/raster.ts)). The page's presenter uploads them through WebGPU or Canvas 2D ([runtime/page-frame.mjs](../../runtime/page-frame.mjs)) and drives the fixed-step `init`/`step`/`draw` exports ([browser-games guide](../../docs/guide/using-nish/browser-games.md)). There is no native window, no GPU draw call from Nish, and no SDL, wgpu, Dawn or mobile plan or issue.
 
 What the compiler offers this work, from the research:
 
@@ -846,7 +846,7 @@ The same demo sources, built for wasm32, live on one page. Depends on S7, S8 and
 **As shipped** (`docs/wp89-gfx.md` §20): each demo has a page entry, `examples/gfx/demos/web/<name>.ts`, that wires the modules its native entry runs to the names `nish/page/gfx` calls, since the native flag parsing does not link for `--profile wasm-host`. The page runs dynamic resolution: an auto-scale controller in `runtime/page-gfx.mjs` starts the raymarch and the diorama at 960 by 540 and lowers the scale to a quarter on a slow adapter, which reverses S9's scale-1 rule for the page (§6). Swarm and terrain need threads that a page build lacked, so they went to S19b, and Terrain's presenter fallback below went with them.
 
 - **`examples/gfx/demos/build.mjs`** builds each demo with `--target wasm32 --profile wasm-host` into `docs/site/demos/` and writes its manifest (name, wasm size raw and gzip). `--check` rebuilds into a temporary directory and exits non-zero on any difference, as `examples/break-web/build.mjs --check` does. The output is generated, never edited by hand.
-- **The page.** A card per demo; selecting one starts it full-window through `nish/page/gfx` with the HUD on. With no WebGPU it says so and starts nothing; Terrain falls back to `nish/page/game`'s presenter, which has WebGL 2 and Canvas 2D paths.
+- **The page.** A card per demo; selecting one starts it full-window through `nish/page/gfx` with the HUD on. With no WebGPU it says so and starts nothing; Terrain falls back to `nish/page/game`'s presenter, which has a Canvas 2D path.
 - **Check.** Headless Chromium on SwiftShader runs each demo for 120 frames and checks the canvas is not blank, mirroring the WP50 presenter checks in `tests/run.js`.
 
 ### Decided

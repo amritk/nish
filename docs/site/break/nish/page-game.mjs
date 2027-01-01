@@ -146,8 +146,8 @@ const validate = (url, options) => {
     "sound is false or { muted }"
   );
   expect(
-    options.prefer === undefined || ["webgpu", "webgl2", "canvas2d"].includes(options.prefer),
-    `prefer is "webgpu", "webgl2" or "canvas2d", not ${JSON.stringify(options.prefer)}`
+    options.prefer === undefined || ["webgpu", "canvas2d"].includes(options.prefer),
+    `prefer is "webgpu" or "canvas2d", not ${JSON.stringify(options.prefer)}`
   );
   expect(
     options.signal === undefined || typeof options.signal?.addEventListener === "function",

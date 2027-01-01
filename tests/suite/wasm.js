@@ -7929,7 +7929,7 @@ export const run = (x: i32): i32 => {
 
   // ---- nish/page/frame: the framebuffer presenter and the fixed-step loop ------------
   // tests/page-frame/check.mjs runs runtime/page-frame.mjs under Node against fake
-  // WebGPU, WebGL 2 and Canvas 2D objects and prints a line per check. A real
+  // WebGPU and Canvas 2D objects and prints a line per check. A real
   // browser is not run here: tests/page-frame/smoke-manual.cjs is the manual
   // Chromium smoke a change to the presenter is tried with.
   if (dealtHere("wasmPages")) {
@@ -7943,7 +7943,7 @@ export const run = (x: i32): i32 => {
       // or no count at all. The count is pinned, so a check that goes missing
       // (a block skipped, a loop that ran short) is caught too; a check added or
       // removed moves it.
-      const PAGE_FRAME_CHECKS = 114
+      const PAGE_FRAME_CHECKS = 92
       const out = res.stdout.split("\n")
       const lines = out.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
       const counted = out.find((line) => line.startsWith("checks: "))
@@ -7971,7 +7971,7 @@ export const run = (x: i32): i32 => {
           "",
           "export const start = async (canvas: HTMLCanvasElement, pixels: Int32Array): Promise<number> => {",
           "  const presenter = await createPresenter(canvas, {",
-          '    prefer: "webgl2",',
+          '    prefer: "canvas2d",',
           "    onFallback: (from: Backend, to: Backend, reason: string) => console.warn(from, to, reason),",
           "  })",
           "  presenter.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio)",
@@ -8193,7 +8193,7 @@ export const run = (x: i32): i32 => {
           "    stepsPerSecond: 120,",
           "    maxStepsPerFrame: 4,",
           "    sound: { muted: true },",
-          '    prefer: "webgl2",',
+          '    prefer: "canvas2d",',
           "    onFallback: (from: Backend, to: Backend, reason: string, fresh: HTMLCanvasElement) => console.warn(from, to, reason, fresh),",
           "    loader: { load: async (source: WebAssembly.Module) => source },",
           "    imports: {},",

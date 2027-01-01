@@ -5,13 +5,12 @@
 //
 // It needs Playwright and a Chromium it can launch (it installs neither). It
 // presents an 8x4 test pattern on a 64x48 canvas once per tier (WebGPU when
-// the browser offers it, WebGL 2 with `navigator.gpu` hidden, Canvas 2D with
-// both GPU contexts refused), reads the canvas back, and prints the pixels it
+// the browser offers it, Canvas 2D with `navigator.gpu` hidden), reads the canvas back, and prints the pixels it
 // expected and found at the centre of each pattern cell, plus the letterbox,
 // read from a screenshot of the canvas. A WebGPU whose queue never completes
 // work (some headless builds) is reported, its pixels not checked, and a
 // browser with no WebGPU at all has that run reported as skipped.
-// A last run loses the WebGL 2 context and checks the fall to Canvas 2D.
+// The WebGPU run then destroys its device and checks the fall to Canvas 2D.
 
 const http = require("node:http");
 const fs = require("node:fs");
@@ -59,6 +58,16 @@ window.decode = async (base64) => {
   return { size: bitmap.width + "x" + bitmap.height, cells, border };
 };
 
+// The presenter's own device, kept so a run can lose it.
+let device = null;
+if (navigator.gpu) {
+  const requestDevice = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (descriptor) {
+    device = await requestDevice.call(this, descriptor);
+    return device;
+  };
+}
+
 let presenter = null;
 const falls = [];
 
@@ -102,8 +111,8 @@ window.start = async (prefer) => {
   };
 };
 
-window.loseWebGl = async () => {
-  presenter.canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext();
+window.loseDevice = async () => {
+  device.destroy();
   await new Promise((r) => setTimeout(r, 50));
   presenter.present(pixels, 8, 4);
   return {
@@ -134,16 +143,10 @@ window.ready = true;
 </script></body></html>`;
 
 const HIDE_GPU = `Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });`;
-const REFUSE_GPU_CONTEXTS = `${HIDE_GPU}
-const getContext = HTMLCanvasElement.prototype.getContext;
-HTMLCanvasElement.prototype.getContext = function (type, options) {
-  return type === "webgpu" || type === "webgl2" ? null : getContext.call(this, type, options);
-};`;
 
 const runs = [
   { name: "WebGPU", init: "", prefer: "webgpu", needs: "webgpu" },
-  { name: "navigator.gpu hidden (WebGL 2, then its context lost)", init: HIDE_GPU, prefer: "webgpu" },
-  { name: "both GPU contexts refused (Canvas 2D)", init: REFUSE_GPU_CONTEXTS, prefer: "webgpu" },
+  { name: "navigator.gpu hidden (Canvas 2D)", init: HIDE_GPU, prefer: "webgpu", needs: "canvas2d" },
 ];
 
 const hex = (n) => n.toString(16).padStart(6, "0");
@@ -211,12 +214,12 @@ const main = async () => {
     } else {
       failed = failed || mismatched !== 0 || !borderBlack;
     }
-    if (started.backend === "webgl2") {
-      const lost = await page.evaluate(() => window.loseWebGl());
+    if (started.backend === "webgpu") {
+      const lost = await page.evaluate(() => window.loseDevice());
       const after = await read();
       const lossMismatched = after.cells.filter((c, i) => c !== started.expected[i]).length;
       console.log(
-        `after loseContext(): backend ${lost.backend}, ${32 - lossMismatched}/32 cells match, ` +
+        `after the device is destroyed: backend ${lost.backend}, ${32 - lossMismatched}/32 cells match, ` +
           `fresh canvas keeps id and class: ${lost.canvasKept}`
       );
       console.log(`  onFallback: ${lost.falls.join(" | ")}`);

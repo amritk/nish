@@ -9,7 +9,7 @@
 // loads, so tests/page-frame runs them under Node against fakes.
 
 /** The tiers, best first. A fallback only ever moves down this list. */
-const TIERS = ["webgpu", "webgl2", "canvas2d"];
+const TIERS = ["webgpu", "canvas2d"];
 
 // The WebGPU flag values are fixed by the specification; spelling them here
 // rather than reading `GPUTextureUsage` keeps the module free of a global that
@@ -43,30 +43,6 @@ struct Out {
 
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   return vec4f(textureSample(frame, nearest, in.uv).rgb, 1.0);
-}
-`;
-
-/** The same triangle for WebGL 2, from `gl_VertexID` alone: no buffer is bound. */
-const GLSL_VERTEX = `#version 300 es
-out vec2 uv;
-void main() {
-  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-  uv = vec2(p.x, 1.0 - p.y);
-}
-`;
-
-/**
- * The bytes are uploaded as RGBA, so a 0x00RRGGBB word arrives as
- * (BB, GG, RR, 00): `.bgr` puts the channels back, and alpha is forced to 1.
- */
-const GLSL_FRAGMENT = `#version 300 es
-precision highp float;
-uniform sampler2D frame;
-in vec2 uv;
-out vec4 color;
-void main() {
-  color = vec4(texture(frame, uv).bgr, 1.0);
 }
 `;
 
@@ -250,124 +226,6 @@ const buildWebGpu = async (state) => {
   return tier;
 };
 
-/** The WebGL 2 tier: a texture upload of the same bytes and the same triangle. */
-const buildWebGl2 = (state) => {
-  const canvas = state.canvas;
-  const gl = canvas.getContext("webgl2", {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    premultipliedAlpha: false,
-  });
-  if (gl === null) {
-    refuse('getContext("webgl2") answered null');
-  }
-  state.touched = true;
-  // Browsers cap the live WebGL contexts a page holds, so a context this tier
-  // gives up is lost on purpose rather than left on the abandoned canvas.
-  const loseContext = () => {
-    const extension = gl.getExtension("WEBGL_lose_context");
-    if (extension !== null && !gl.isContextLost()) {
-      extension.loseContext();
-    }
-  };
-  if (gl.isContextLost()) {
-    refuse("the WebGL 2 context was lost before it was used");
-  }
-  const shaders = [];
-  const program = gl.createProgram();
-  const compile = (kind, source) => {
-    const shader = gl.createShader(kind);
-    shaders.push(shader);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== true) {
-      refuse(`a WebGL 2 shader did not compile: ${gl.getShaderInfoLog(shader)}`);
-    }
-    return shader;
-  };
-  try {
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, GLSL_VERTEX));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, GLSL_FRAGMENT));
-    gl.linkProgram(program);
-    if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) {
-      refuse(`the WebGL 2 program did not link: ${gl.getProgramInfoLog(program)}`);
-    }
-  } catch (error) {
-    for (const shader of shaders) {
-      gl.deleteShader(shader);
-    }
-    gl.deleteProgram(program);
-    loseContext();
-    throw error;
-  }
-  // A linked program keeps what it needs: the shaders can go now.
-  for (const shader of shaders) {
-    gl.deleteShader(shader);
-  }
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.useProgram(program);
-  gl.uniform1i(gl.getUniformLocation(program, "frame"), 0);
-  gl.clearColor(0, 0, 0, 1);
-
-  // `texSubImage2D` wants a Uint8Array for UNSIGNED_BYTE, so the Int32Array is
-  // viewed as bytes. The view is made again only when the caller's array
-  // moves: a new buffer after `memory.grow`, or a different span of it.
-  let bytes = null;
-  let width = 0;
-  let height = 0;
-  const box = { x: 0, y: 0, w: 0, h: 0 };
-  const tier = {
-    backend: "webgl2",
-    present: (pixels, w, h) => {
-      const length = w * h * 4;
-      if (
-        bytes === null ||
-        bytes.buffer !== pixels.buffer ||
-        bytes.byteOffset !== pixels.byteOffset ||
-        bytes.length !== length
-      ) {
-        bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, length);
-      }
-      if (w !== width || h !== height) {
-        width = w;
-        height = h;
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-      } else {
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-      }
-      letterbox(box, gl.drawingBufferWidth, gl.drawingBufferHeight, w, h);
-      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.viewport(box.x, box.y, box.w, box.h);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    },
-    release: () => {
-      canvas.removeEventListener("webglcontextlost", onLost);
-      if (!gl.isContextLost()) {
-        gl.deleteTexture(texture);
-        gl.deleteProgram(program);
-        loseContext();
-      }
-    },
-  };
-  // `preventDefault` tells the browser the page handles the loss; the
-  // presenter does, by moving to the next tier rather than waiting for a
-  // restore that may never come.
-  const onLost = (event) => {
-    event.preventDefault();
-    state.lose(tier, "the WebGL 2 context was lost");
-  };
-  canvas.addEventListener("webglcontextlost", onLost);
-  return tier;
-};
-
 /**
  * The Canvas 2D tier, which needs no GPU: the words are swizzled into an
  * ImageData on a canvas the framebuffer's size, which is then drawn scaled
@@ -417,11 +275,11 @@ const buildCanvas2d = (state) => {
   };
 };
 
-const BUILDERS = { webgpu: buildWebGpu, webgl2: buildWebGl2, canvas2d: buildCanvas2d };
+const BUILDERS = { webgpu: buildWebGpu, canvas2d: buildCanvas2d };
 
 /**
- * Makes a presenter on `canvas`, trying WebGPU, then WebGL 2, then Canvas 2D,
- * and keeping the first that builds. Each tier that refuses is recorded in
+ * Makes a presenter on `canvas`, trying WebGPU, then Canvas 2D, and keeping
+ * the first that builds. Each tier that refuses is recorded in
  * `attempts` with its reason and reported to `onFallback`.
  *
  * A canvas keeps the first context type it was given, so once a tier has taken
@@ -436,7 +294,7 @@ const BUILDERS = { webgpu: buildWebGpu, webgl2: buildWebGl2, canvas2d: buildCanv
  * @param canvas - the canvas to present on
  * @param options - `prefer`, the tier to start from (the tiers above it are
  *   not tried), and `onFallback`, called each time a tier is given up for the
- *   next one, at creation or later on a lost device or context
+ *   next one, at creation or later on a lost device
  * @returns the presenter, once a tier has built; it rejects, naming every
  *   tier's reason, when none does
  */
@@ -470,8 +328,8 @@ export const createPresenter = async (canvas, options) => {
       } catch (error) {
         report(error);
       }
-      // Every tier below WebGPU builds synchronously, so a fallback is over
-      // before the next frame is presented.
+      // Canvas 2D builds synchronously, so a fallback is over before the next
+      // frame is presented.
       buildFrom(TIERS.indexOf(tier.backend) + 1, tier.backend, reason);
     },
   };

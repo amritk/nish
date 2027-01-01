@@ -4,7 +4,7 @@ A game written in Nish runs in a browser as a WebAssembly module and a page
 that calls one function. The module draws into a framebuffer, reads the keys
 and the pointer from a queue, and hands the page its sounds as samples. The
 page, `nish/page/game`, does everything a browser needs: it loads the module,
-puts the frames on a `<canvas>` through WebGPU, WebGL 2 or Canvas 2D, turns
+puts the frames on a `<canvas>` through WebGPU or Canvas 2D, turns
 keyboard, mouse and touch events into the module's input, and plays its
 sounds through Web Audio. Neither side knows much about the other, so the same
 game runs on a 60 Hz laptop and a 240 Hz monitor, with or without a GPU.
@@ -996,18 +996,17 @@ says where the file goes.
 
 ## Fallback tiers
 
-The page draws with the best the browser offers: WebGPU, then WebGL 2, then
-Canvas 2D. A tier that fails to start, or whose GPU is lost while the game
-runs, is given up for the next one, and the game goes on without a restart.
+The page draws through WebGPU, and through Canvas 2D in a browser without it.
+When WebGPU fails to start, or the GPU is lost while the game runs, the page
+moves to Canvas 2D and the game goes on without a restart.
 A canvas that has had one context cannot take another, so a fallback puts a
 fresh canvas in the old one's place, with its listeners moved over; read
 `game.presenter.canvas` again afterwards. `onFallback(from, to, reason,
 canvas)` is called each time, for a page that logs it or styles the new
 canvas.
 
-`prefer` starts lower down: `prefer: "webgl2"` never tries WebGPU, and
-`prefer: "canvas2d"` uses no GPU at all. A query parameter is a handy way to
-try each tier:
+`prefer: "canvas2d"` starts on Canvas 2D and never tries WebGPU. A query
+parameter is a handy way to try each tier:
 
 ```js
 const prefer = new URLSearchParams(location.search).get("renderer") ?? undefined;
@@ -1017,7 +1016,7 @@ const game = await startGame(canvas, "./game.wasm", {
 });
 ```
 
-All three draw the same pixels; Canvas 2D costs more CPU for a large frame.
+Both draw the same pixels; Canvas 2D costs more CPU for a large frame.
 
 ## 120 and 240 Hz displays
 

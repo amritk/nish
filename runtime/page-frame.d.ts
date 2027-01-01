@@ -1,11 +1,11 @@
 /**
  * `nish/page/frame`: puts a wasm module's 0xRRGGBB framebuffer on a canvas
- * through WebGPU, WebGL 2 or Canvas 2D, and runs a fixed-step loop that
+ * through WebGPU or Canvas 2D, and runs a fixed-step loop that
  * renders on every animation frame (docs/guide/using-nish/interop.md).
  */
 
-/** A way of drawing on the canvas, best first: WebGPU, WebGL 2, Canvas 2D. */
-export type Backend = "webgpu" | "webgl2" | "canvas2d";
+/** A way of drawing on the canvas, best first: WebGPU, then Canvas 2D. */
+export type Backend = "webgpu" | "canvas2d";
 
 /** A tier given up, and why: refused when it was built, or lost later. */
 export interface Attempt {
@@ -21,7 +21,7 @@ export interface PresenterOptions {
   readonly prefer?: Backend;
   /**
    * Called each time a tier is given up for the next one, when the presenter
-   * is created or later, on a lost device or context. An error it throws is
+   * is created or later, on a lost device. An error it throws is
    * passed to `reportError` and the fallback goes on.
    *
    * @param from - the tier given up
@@ -68,13 +68,13 @@ export interface Presenter {
    * @param devicePixelRatio - device pixels per CSS pixel
    */
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void;
-  /** Releases the tier's device or context; `present` then draws nothing, and no fallback follows. */
+  /** Releases the tier's device; `present` then draws nothing, and no fallback follows. */
   destroy(): void;
 }
 
 /**
- * Makes a presenter on `canvas`, trying WebGPU, then WebGL 2, then Canvas 2D,
- * and keeping the first that builds. A tier lost later is replaced by the next
+ * Makes a presenter on `canvas`, trying WebGPU, then Canvas 2D, and keeping
+ * the first that builds. A tier lost later is replaced by the next
  * one down, on a fresh canvas element when the old one already holds a context.
  *
  * @param canvas - the canvas to present on

@@ -1,8 +1,8 @@
 // Stand-ins for the browser objects runtime/page-frame.mjs talks to: a
-// document and canvas, a WebGPU adapter and device, a WebGL 2 context, a
-// Canvas 2D context and the animation-frame clock. Each records what it was
-// asked to do, so tests/page-frame/check.mjs can read the calls back; each
-// refusal the presenter must handle is a switch on the `World` that made it.
+// document and canvas, a WebGPU adapter and device, a Canvas 2D context and
+// the animation-frame clock. Each records what it was asked to do, so
+// tests/page-frame/check.mjs can read the calls back; each refusal the
+// presenter must handle is a switch on the `World` that made it.
 
 /** A canvas keeps the first context type it hands out; any other then answers null, as the HTML standard has it. */
 class FakeCanvas {
@@ -105,100 +105,6 @@ const make2d = (world, canvas) => {
   return ctx;
 };
 
-const GL = {
-  COMPILE_STATUS: 0x8b81,
-  LINK_STATUS: 0x8b82,
-  VERTEX_SHADER: 0x8b31,
-  FRAGMENT_SHADER: 0x8b30,
-  TEXTURE_2D: 0x0de1,
-  TEXTURE_MIN_FILTER: 0x2801,
-  TEXTURE_MAG_FILTER: 0x2800,
-  TEXTURE_WRAP_S: 0x2802,
-  TEXTURE_WRAP_T: 0x2803,
-  NEAREST: 0x2600,
-  CLAMP_TO_EDGE: 0x812f,
-  RGBA: 0x1908,
-  RGBA8: 0x8058,
-  UNSIGNED_BYTE: 0x1401,
-  COLOR_BUFFER_BIT: 0x4000,
-  TRIANGLES: 0x0004,
-};
-
-const makeGl = (world, canvas) => {
-  const gl = {
-    ...GL,
-    canvas,
-    lost: world.glLostAtStart,
-    calls: [],
-    sources: [],
-    params: [],
-    get drawingBufferWidth() {
-      return canvas.width;
-    },
-    get drawingBufferHeight() {
-      return canvas.height;
-    },
-    isContextLost: () => gl.lost,
-    createShader: (kind) => ({ kind }),
-    shaderSource: (shader, source) => {
-      gl.sources.push(source);
-    },
-    compileShader: () => undefined,
-    getShaderParameter: () => world.glCompiles,
-    getShaderInfoLog: () => "fake compile log",
-    createProgram: () => ({}),
-    attachShader: () => undefined,
-    linkProgram: () => undefined,
-    getProgramParameter: () => world.programLinks,
-    getProgramInfoLog: () => "fake link log",
-    createTexture: () => ({}),
-    bindTexture: () => undefined,
-    texParameteri: (target, name, value) => {
-      gl.params.push([name, value]);
-    },
-    useProgram: () => undefined,
-    getUniformLocation: () => ({}),
-    uniform1i: () => undefined,
-    clearColor: () => undefined,
-    texImage2D: (...args) => {
-      world.count.texImage2D++;
-      gl.calls.push(["texImage2D", ...args]);
-    },
-    texSubImage2D: (...args) => {
-      gl.calls.push(["texSubImage2D", ...args]);
-    },
-    viewport: (...args) => {
-      gl.calls.push(["viewport", ...args]);
-    },
-    clear: () => undefined,
-    drawArrays: (...args) => {
-      gl.calls.push(["drawArrays", ...args]);
-    },
-    deleteTexture: () => {
-      if (world.glDeleteThrows) {
-        throw new Error("fake deleteTexture error");
-      }
-      world.count.glDeleted++;
-    },
-    deleteShader: () => {
-      world.count.glShadersDeleted++;
-    },
-    deleteProgram: () => {
-      world.count.glProgramsDeleted++;
-    },
-    getExtension: (name) =>
-      name === "WEBGL_lose_context"
-        ? {
-            loseContext: () => {
-              gl.lost = true;
-              world.count.glContextsLost++;
-            },
-          }
-        : null,
-  };
-  return gl;
-};
-
 const makeGpuContext = (world) => {
   const view = { kind: "canvas view" };
   const context = {
@@ -211,6 +117,9 @@ const makeGpuContext = (world) => {
     },
     unconfigured: 0,
     unconfigure: () => {
+      if (world.unconfigureThrows) {
+        throw new Error("fake unconfigure error");
+      }
       context.configured = null;
       context.unconfigured++;
     },
@@ -337,12 +246,10 @@ const makeDevice = (world) => {
  * `adapter: "throw"` rejects, `deviceFails` rejects `requestDevice`,
  * `configureFails` and `shaderModuleFails` throw from `configure` and
  * `createShaderModule`, `pipelineFails` rejects the pipeline, `pipelineGated`
- * holds it until `world.finishPipeline()`, `glCompiles: false` and
- * `programLinks: false` fail the WebGL 2 shader and program,
- * `glLostAtStart` hands out a WebGL 2 context already lost,
- * `offscreen2d: false` makes the framebuffer-sized canvas refuse a 2D
- * context, `contexts` lists the context types the page's canvas will hand
- * out, and `glDeleteThrows` makes `deleteTexture` throw.
+ * holds it until `world.finishPipeline()`, `unconfigureThrows` throws from
+ * the WebGPU context's `unconfigure`, `offscreen2d: false` makes the
+ * framebuffer-sized canvas refuse a 2D context, and `contexts` lists the
+ * context types the page's canvas will hand out.
  */
 export class World {
   constructor(settings) {
@@ -355,14 +262,10 @@ export class World {
     this.finishPipeline = null;
     this.configureFails = s.configureFails === true;
     this.shaderModuleFails = s.shaderModuleFails === true;
-    this.glCompiles = s.glCompiles !== false;
-    this.programLinks = s.programLinks !== false;
-    this.glLostAtStart = s.glLostAtStart === true;
+    this.unconfigureThrows = s.unconfigureThrows === true;
     this.offscreen2d = s.offscreen2d !== false;
-    this.glDeleteThrows = s.glDeleteThrows === true;
-    this.contexts = new Set(s.contexts || ["webgpu", "webgl2", "2d"]);
-    this.count = { createTexture: 0, createBindGroup: 0, createImageData: 0, texImage2D: 0, glDeleted: 0,
-      glShadersDeleted: 0, glProgramsDeleted: 0, glContextsLost: 0 };
+    this.contexts = new Set(s.contexts || ["webgpu", "2d"]);
+    this.count = { createTexture: 0, createBindGroup: 0, createImageData: 0 };
     this.requests = { adapter: 0, device: 0 };
     this.canvases = [];
     this.device = null;
@@ -394,11 +297,6 @@ export class World {
     }
     if (type === "webgpu") {
       return makeGpuContext(this);
-    }
-    if (type === "webgl2") {
-      const gl = makeGl(this, canvas);
-      gl.options = options;
-      return gl;
     }
     if (type === "2d") {
       const ctx = make2d(this, canvas);

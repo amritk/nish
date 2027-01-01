@@ -39,7 +39,7 @@ const CEILINGS = {
   "page-datagram.mjs": 2851, // measured 2,768
   "page-device.mjs": 1436, // measured 1,395
   "page-fetch.mjs": 2062, // measured 2,002
-  "page-frame.mjs": 5482, // measured 5,323
+  "page-frame.mjs": 4365, // measured 4,238
   "page-game.mjs": 5898, // measured 5,797
   "page-gfx-advice.mjs": 872, // measured 847
   "page-gfx-audio.mjs": 1996, // measured 1,938
