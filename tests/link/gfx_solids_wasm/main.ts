@@ -282,6 +282,12 @@ const checkTorusPart = (): void => {
   const full = torusPartShape(2.0, 0.5, 64, 32, toF32(2.0 * Math.PI))
   verdict("part of a torus: a full turn holds 2 π² t² r", nearlyFills(volumeOf(full), 2.0 * Math.PI * Math.PI * 0.5))
   verdict("part of a torus: a full turn meets itself to the bit", isSame(placeOf(full, 0), placeOf(full, 64)))
+  // The 33 vertices of each disc follow the 65 by 33 of the side.
+  let meets = true
+  for (let vertex = 2145; vertex < 2178; vertex++) {
+    meets = meets && isSame(placeOf(full, vertex), placeOf(full, vertex + 33))
+  }
+  verdict("part of a torus: the two discs of a full turn meet to the bit", meets)
   verdict(
     "part of a torus: more than a full turn is a full turn",
     sameShape(torusPartShape(2.0, 0.5, 64, 32, 100.0), torusPartShape(2.0, 0.5, 64, 32, ENDLESS)) &&
@@ -311,6 +317,17 @@ const checkCapsule = (): void => {
     round = round && isNear(place, new V3(normal.x * 0.5, end + normal.y * 0.5, normal.z * 0.5))
   }
   verdict("capsule: its ends are half balls", round)
+  // Row by row down one side, the picture goes as far as the outline does.
+  const wide = capsuleShape(2.0, 1.0, 64, 4)
+  const arc = Math.PI * 2.0 + 1.0
+  let even = true
+  for (let vertex = 0; vertex < verticesOf(wide); vertex++) {
+    const normal = normalOf(wide, vertex)
+    const bend = 2.0 * Math.atan2(Math.hypot(normal.x, normal.z), normal.y)
+    const high: f64 = placeOf(wide, vertex).y > 0.0 ? 0.0 : 1.0
+    even = even && Math.abs(float(wide, vertex, 7) - (bend + high) / arc) < 0.0005
+  }
+  verdict("capsule: the picture is even along the outline", even)
 }
 
 const checkLathe = (): void => {
@@ -369,6 +386,33 @@ const noSeam = (shape: GfxShape): boolean => {
   return true
 }
 
+/**
+ * Whether the picture goes round a ball as the angle from -z by way of -x does, and
+ * each corner on the axis has the u half way between the two others of its triangle.
+ */
+const wraps = (shape: GfxShape): boolean => {
+  for (let triangle = 0; triangle < trianglesOf(shape); triangle++) {
+    for (let corner = 0; corner < 3; corner++) {
+      const vertex = cornerOf(shape, triangle, corner)
+      const normal = normalOf(shape, vertex)
+      const u = float(shape, vertex, 6)
+      if (Math.hypot(normal.x, normal.z) > 0.000001) {
+        const turns = u - Math.atan2(-normal.x, -normal.z) / (2.0 * Math.PI)
+        if (Math.abs(turns - Math.round(turns)) > 0.000001) {
+          return false
+        }
+      } else {
+        const next = float(shape, cornerOf(shape, triangle, corner + 1), 6)
+        const last = float(shape, cornerOf(shape, triangle, corner + 2), 6)
+        if (Math.abs(u - (next + last) / 2.0) > 0.000001) {
+          return false
+        }
+      }
+    }
+  }
+  return true
+}
+
 const checkBall = (): void => {
   checkBallShape("ball of 20", ballShape(1.0, 0, 0.0, 0), 60, 60)
   const ball = ballShape(1.0, 2, 0.0, 0)
@@ -376,6 +420,7 @@ const checkBall = (): void => {
   verdict("ball: is closed", edgesMeet(ball, 0))
   verdict("ball: every corner is on the sphere, its normal straight out", radiiWithin(ball, 1.0, 1.0))
   verdict("ball: no triangle crosses the seam", noSeam(ball))
+  verdict("ball: the picture goes once round, and a pole is over the middle of its triangle", wraps(ball))
   const fine = ballShape(1.0, 5, 0.0, 0)
   verdict("ball: is 11220 vertices and 61440 indices at detail 5", countsAre(fine, 11220, 61440))
   verdict("ball: holds 4/3 π r³", nearlyFills(volumeOf(fine), (Math.PI * 4.0) / 3.0))
@@ -384,6 +429,8 @@ const checkBall = (): void => {
   verdict("lumpy ball: is closed", edgesMeet(rock, 0))
   verdict("lumpy ball: no corner moves by more than its share", radiiWithin(rock, 1.5, 2.5))
   verdict("lumpy ball: corners do move", !radiiWithin(rock, 1.7, 2.3))
+  verdict("lumpy ball: some move in", !radiiWithin(rock, 1.9, 2.5))
+  verdict("lumpy ball: some move out", !radiiWithin(rock, 1.5, 2.1))
   verdict("lumpy ball: the same seed gives the same lumps", sameShape(rock, ballShape(2.0, 2, 0.25, 7)))
   verdict("lumpy ball: another seed gives others", !sameShape(rock, ballShape(2.0, 2, 0.25, 8)))
   verdict("lumpy ball: any seed will do", !sameShape(ballShape(2.0, 2, 1.0, I32_MIN), ballShape(2.0, 2, 1.0, I32_MAX)))
@@ -470,6 +517,13 @@ const checkOutlines = (): void => {
   verdict("flat outline: points along a straight side are kept", covers(straight, 8, 4.0))
   verdict("flat outline: teeth of a comb", covers(comb(20), 80, 20.0 + 19.0 * 2.0))
   verdict("flat outline: a star of 256 points", covers(star(256), 256, Math.sin(Math.PI / 128.0) * 76.8))
+
+  // A triangle with a far corner on one of its sides is no ear: cutting it here
+  // would leave points that no ears cover.
+  const first: f64[] = [4.0, 0.0, 2.0, 2.0, 2.0, 0.0, 3.0, 1.0, 1.0, 4.0, 1.0, 0.0]
+  const second: f64[] = [3.0, 1.0, 3.0, 4.0, 1.0, 0.0, 4.0, 0.0, 3.0, 2.0, 2.0, 0.0]
+  verdict("flat outline: a corner on one side of an ear", near(areaOf(flatShape(first)), 6.5))
+  verdict("flat outline: a corner on the other side of an ear", near(areaOf(flatShape(second)), 5.5))
 
   const solid = extrudeShape(ell(), 2.0)
   checkShape("extruded outline", solid, 36, 60)
@@ -560,6 +614,16 @@ const post = (points: i32): f64[] => {
 }
 
 const checkRefusals = (): void => {
+  const pipe: f64[] = [1.0, 0.0, 1.0, 1.0]
+  verdict(
+    "256 steps round are allowed",
+    !isEmpty(openCylinderShape(1.0, 1.0, 1.0, 256)) &&
+      !isEmpty(torusPartShape(2.0, 0.5, 256, 8, 1.0)) &&
+      !isEmpty(torusPartShape(2.0, 0.5, 8, 256, 1.0)) &&
+      !isEmpty(capsuleShape(1.0, 1.0, 256, 4)) &&
+      !isEmpty(latheShape(pipe, 256)) &&
+      !isEmpty(ringShape(1.0, 2.0, 256))
+  )
   checkBadSize("0", 0.0)
   checkBadSize("-1", -1.0)
   checkBadSize("NaN", NOT_A_NUMBER)
@@ -636,6 +700,15 @@ const checkRefusals = (): void => {
     "a profile of more than 200000 triangles",
     isEmpty(latheShape(post(392), 256)) && countsAre(latheShape(post(391), 256), 100487, 599040)
   )
+  const thick: f64[] = [1.0, 0.0]
+  for (let point: i32 = 1; point < 50000; point++) {
+    thick.push(1.0)
+    thick.push(1.0)
+  }
+  const fits = countsAre(latheShape(thick, 3), 200000, 18)
+  thick.push(1.0)
+  thick.push(1.0)
+  refused("a profile of more than 200000 vertices", fits && isEmpty(latheShape(thick, 3)))
   refused("a profile past the longest there is", isEmpty(latheShape(post(100001), 3)))
 
   const two: f64[] = [0.0, 0.0, 1.0, 0.0]
@@ -656,6 +729,20 @@ const checkRefusals = (): void => {
   badOutline("with no area", line)
   badOutline("of two equal halves that cross", bow)
   badOutline("of 257 points", star(257))
+  // A corner that lies on another side leaves no ear, whichever point comes first.
+  const pinched: f64[] = [0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 2.0, 0.0, 0.0, 4.0]
+  let eachEmpty = true
+  for (let from: i32 = 0; from < 10; from += 2) {
+    const turned: f64[] = []
+    for (let index: i32 = 0; index < 10; index++) {
+      const at = (from + index) % 10
+      if (at >= 0 && at < toI32(pinched.length)) {
+        turned.push(pinched[at])
+      }
+    }
+    eachEmpty = eachEmpty && isEmpty(flatShape(turned))
+  }
+  refused("an outline with a corner on another of its sides", eachEmpty)
 }
 
 /**

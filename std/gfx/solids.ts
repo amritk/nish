@@ -741,7 +741,7 @@ const edgeOf = (points: f64[], point: i32, count: i32): f64 => {
 const outlineOf = (outline: f64[]): f64[] => {
   const none: f64[] = []
   const length = toI32(outline.length)
-  if (length % 2 !== 0 || length < 6 || length > OUTLINE * 2) {
+  if (length % 2 !== 0 || length > OUTLINE * 2) {
     return none
   }
   const count = length / 2
@@ -752,13 +752,7 @@ const outlineOf = (outline: f64[]): f64[] => {
     if (!isPlace(x) || !isPlace(y)) {
       return none
     }
-    if (edgeOf(outline, point, count) === 0.0) {
-      return none
-    }
     area += turnOf(outline, 0, point, point + 1 === count ? 0 : point + 1)
-  }
-  if (area === 0.0) {
-    return none
   }
   const points: f64[] = []
   for (let point: i32 = 0; point < count; point++) {

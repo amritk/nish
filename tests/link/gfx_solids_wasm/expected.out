@@ -21,6 +21,7 @@ PASS part of a torus: begins on the +x axis, and that end faces back
 PASS part of a torus: goes the way mat4RotateY turns, and that end faces on
 PASS part of a torus: a full turn holds 2 π² t² r
 PASS part of a torus: a full turn meets itself to the bit
+PASS part of a torus: the two discs of a full turn meet to the bit
 PASS part of a torus: more than a full turn is a full turn
 PASS capsule: has 40 vertices and 144 indices
 PASS capsule: every triangle faces as its normals do
@@ -35,6 +36,7 @@ PASS capsule of one row: every vertex is used
 PASS capsule: is 592 vertices and 3072 indices at 32 by 8
 PASS capsule: holds π r² h + 4/3 π r³
 PASS capsule: its ends are half balls
+PASS capsule: the picture is even along the outline
 PASS lathe: has 34 vertices and 48 indices
 PASS lathe: every triangle faces as its normals do
 PASS lathe: every normal has length 1, every picture coordinate is in range
@@ -64,6 +66,7 @@ PASS ball: every vertex is used
 PASS ball: is closed
 PASS ball: every corner is on the sphere, its normal straight out
 PASS ball: no triangle crosses the seam
+PASS ball: the picture goes once round, and a pole is over the middle of its triangle
 PASS ball: is 11220 vertices and 61440 indices at detail 5
 PASS ball: holds 4/3 π r³
 PASS lumpy ball: has 300 vertices and 960 indices
@@ -73,6 +76,8 @@ PASS lumpy ball: every vertex is used
 PASS lumpy ball: is closed
 PASS lumpy ball: no corner moves by more than its share
 PASS lumpy ball: corners do move
+PASS lumpy ball: some move in
+PASS lumpy ball: some move out
 PASS lumpy ball: the same seed gives the same lumps
 PASS lumpy ball: another seed gives others
 PASS lumpy ball: any seed will do
@@ -88,6 +93,8 @@ PASS flat outline: the first point stays first
 PASS flat outline: points along a straight side are kept
 PASS flat outline: teeth of a comb
 PASS flat outline: a star of 256 points
+PASS flat outline: a corner on one side of an ear
+PASS flat outline: a corner on the other side of an ear
 PASS extruded outline: has 36 vertices and 60 indices
 PASS extruded outline: every triangle faces as its normals do
 PASS extruded outline: every normal has length 1, every picture coordinate is in range
@@ -108,6 +115,7 @@ PASS ring: both edges are open
 PASS ring: faces up
 PASS ring: covers π (R² - r²)
 PASS ring: the picture lies as planeShape shows it
+PASS 256 steps round are allowed
 PASS refused: a size of 0
 PASS refused: a size of -1
 PASS refused: a size of NaN
@@ -135,6 +143,7 @@ PASS refused: a profile with a y past an f32
 PASS refused: a profile that does not move
 PASS refused: a profile that stays on the axis
 PASS refused: a profile of more than 200000 triangles
+PASS refused: a profile of more than 200000 vertices
 PASS refused: a profile past the longest there is
 PASS refused: an outline that is empty
 PASS refused: an outline of two points
@@ -146,6 +155,7 @@ PASS refused: an outline that ends where it begins
 PASS refused: an outline with no area
 PASS refused: an outline of two equal halves that cross
 PASS refused: an outline of 257 points
+PASS refused: an outline with a corner on another of its sides
 PASS crossing outlines: one with no ear left is refused
 PASS crossing outlines: any other has only vertices of its own
 all checks passed
