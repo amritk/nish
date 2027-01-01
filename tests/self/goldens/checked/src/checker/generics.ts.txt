@@ -5124,13 +5124,15 @@ function reachForeignMember(ctx: CheckContext, info: StructInfo, symbols: boolea
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: info symbols
-  calls: StringSet.add nish_array_grow reachForeignLayout
+  calls: CheckedProgram.isJsonTyped StringSet.add nish_array_grow reachForeignLayout
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignLayout#0
   pointer info: size=232 writesThrough=true captured=true passedTo=reachForeignLayout#1
   pointer walked: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   pointer pending: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -4:8 StringSet.add -> @StringSet.add
+  callee -5:8 StringSet.add -> @StringSet.add
+  local -2:9 again: boolean (const)
+  callee -2:28 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
   callee -1:7 reachForeignLayout -> @reachForeignLayout
 function registerForeignLayouts(ctx: CheckContext, root: StructInfo, from: CheckContext, symbols: boolean): void -> @registerForeignLayouts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
