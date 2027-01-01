@@ -1813,7 +1813,10 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
     refuseOnFreestandingWasm(ctx, call, name)
     return answer
   }
-  ctx.error(data, `\`${name}\` expects an argument of type string, u8[] or Builder, got ${ctx.table.typeName(got)}`)
+  ctx.error(
+    data,
+    `\`${name}\` expects an argument of type string, u8[] or Builder, got ${ctx.table.typeName(got)}`
+  )
   return answer
 }
 

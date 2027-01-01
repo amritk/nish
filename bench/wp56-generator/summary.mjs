@@ -85,7 +85,8 @@ for (const name of names) {
     if (!key.startsWith("single") || run === undefined) {
       continue
     }
-    const limit = medianOf(at("files 0")) + (name === "flush" ? FLUSH_LIMIT : (SINGLE_FACTOR * run.bytes) / MB)
+    const limit =
+      medianOf(at("files 0")) + (name === "flush" ? FLUSH_LIMIT : (SINGLE_FACTOR * run.bytes) / MB)
     const peak = medianOf(run.rss)
     console.log(
       `G2 ${name}: ${peak <= limit ? "met" : "missed"}: one ${(run.bytes / MB).toFixed(2)} MB file peaks at ${peak.toFixed(2)} MB, limit ${limit.toFixed(2)} MB`

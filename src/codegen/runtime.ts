@@ -698,11 +698,7 @@ export class RuntimeTable {
     )
     // `fileCreate` and its `FileWriter`'s writes (WP56), for the same reasons.
     this.add(
-      mayNotReturn(
-        "nish_file_create",
-        `declare noundef i32 @nish_file_create(${STR_NOCAP})`,
-        EFFECT_WRITE
-      )
+      mayNotReturn("nish_file_create", `declare noundef i32 @nish_file_create(${STR_NOCAP})`, EFFECT_WRITE)
     )
     this.add(
       mayNotReturn(
