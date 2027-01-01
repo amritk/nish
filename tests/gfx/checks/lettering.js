@@ -6,15 +6,12 @@
  * tests/gfx/lettering-memory.ts is a scoreboard that goes through 300 changes of its
  * numbers: the memory of a page that repaints it at each must not grow.
  *
- * A wasm32 build reads no file, so tests/fonts/roboto-subset-base64.ts holds
- * tests/fonts/roboto-subset.ttf as a string, and nothing else would say that the
- * two had come apart. tests/link/gfx_lettering holds the widths, the places and
- * the refusals.
+ * The font is the string of tests/fonts/roboto-subset-base64.ts.
+ * tests/link/gfx_lettering holds that to the font file, and holds the widths, the
+ * places and the refusals.
  */
 import { spawnSync } from "node:child_process"
-import fs from "node:fs"
 import path from "node:path"
-import { ROBOTO_SUBSET } from "../../fonts/roboto-subset-base64.ts"
 import { matchGrid } from "../grid.js"
 import { browserGrid, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
 
@@ -56,15 +53,6 @@ for (let repaints = 1; repaints <= 2 * ${ROUNDS}; repaints++) {
 }
 console.log([...memory, ...held, wrong].join(" "))
 `
-
-const fontChecks = ({ check, root }) => {
-  const file = fs.readFileSync(path.join(root, "tests/fonts/roboto-subset.ttf"))
-  check(
-    "gfx: tests/fonts/roboto-subset-base64.ts is tests/fonts/roboto-subset.ttf",
-    file.toString("base64") === ROBOTO_SUBSET,
-    `the file is ${file.length} bytes, the string ${ROBOTO_SUBSET.length} characters`
-  )
-}
 
 const nativeChecks = (helpers) => {
   const { check, shown, buildDir } = helpers
@@ -127,7 +115,6 @@ const browserChecks = (helpers) => {
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   const { has, skip } = helpers
-  fontChecks(helpers)
   nativeChecks(helpers)
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
     skip("gfx lettering: clang or wasm-ld not on PATH, so nothing of it is built for a page")

@@ -128,6 +128,7 @@ export const BY_HAND = {
       "std/ui/app.ts",
       "std/ui/controls.ts",
       "std/ui/text-input.ts",
+      "tests/fonts/roboto-subset-base64.ts",
       "tests/gfx/**",
       "tests/host-save/browser.mjs",
       "tests/link/std_host_save_wasm32/**",

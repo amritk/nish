@@ -9,10 +9,12 @@ PASS drop
 PASS drop: no size of 0
 PASS drop: no size below 0
 PASS drop: no size that is no number
+PASS drop: no size over the most
 PASS sizeToFit: room to spare
 PASS sizeToFit: just room
 PASS sizeToFit: never wider than the room
 PASS sizeToFit: fills the room
+PASS sizeToFit: takes nothing off a size that fits
 PASS sizeToFit: no room
 PASS sizeToFit: room below 0
 PASS sizeToFit: room that is no number

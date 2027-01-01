@@ -90,6 +90,7 @@ const widths = (face: Face, words: GfxLettering): void => {
   verdict("drop: no size of 0", words.drop(0) === 0)
   verdict("drop: no size below 0", words.drop(-40) === 0)
   verdict("drop: no size that is no number", words.drop(0 / 0) === 0)
+  verdict("drop: no size over the most", words.drop(LETTERING_MAX_SIZE + 1) === 0)
 }
 
 const sizes = (words: GfxLettering): void => {
@@ -98,14 +99,17 @@ const sizes = (words: GfxLettering): void => {
   verdict("sizeToFit: just room", words.sizeToFit(WORDS, 64, wide) === 64)
   let isInside = true
   let isLargest = true
+  let exact: i32 = 0
   for (let room: i32 = 1; room < 200; room++) {
     const size = words.sizeToFit(WORDS, 64, toF64(room) * 1.37)
     const got = words.width(WORDS, size)
     isInside = isInside && got <= toF64(room) * 1.37
+    exact += size < 64 && size === (64 * (toF64(room) * 1.37)) / wide ? 1 : 0
     isLargest = isLargest && (size === 64 || near(got, toF64(room) * 1.37, 0.000000001))
   }
   verdict("sizeToFit: never wider than the room", isInside)
   verdict("sizeToFit: fills the room", isLargest)
+  verdict("sizeToFit: takes nothing off a size that fits", exact > 0)
   verdict("sizeToFit: no room", words.sizeToFit(WORDS, 64, 0) === 0)
   verdict("sizeToFit: room below 0", words.sizeToFit(WORDS, 64, -200) === 0)
   verdict("sizeToFit: room that is no number", words.sizeToFit(WORDS, 64, 0 / 0) === 0)
