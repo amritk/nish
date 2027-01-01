@@ -521,7 +521,7 @@ const isAnchor = (name: string, colon: boolean): boolean => {
   return true
 }
 
-/** The array index a pointer's token spells, or `-1`: decimal digits with no leading zero. */
+/** The array index a pointer's token spells, or `-1`: decimal digits (`c & 15` is one's value) with no leading zero. */
 const tokenIndex = (token: string): i32 => {
   const n: i32 = toI32(token.length)
   if (n === 0 || n > 9 || (n > 1 && unitAt(token, 0) === 48)) {
@@ -533,7 +533,7 @@ const tokenIndex = (token: string): i32 => {
     if (!isDigit(c)) {
       return -1
     }
-    value = addSizes(timesSizes(value, 10), c - 48)
+    value = addSizes(timesSizes(value, 10), c & 15)
   }
   return value
 }
@@ -543,7 +543,7 @@ const tokenIndex = (token: string): i32 => {
  * alone: a counted repeat multiplies what it repeats, and a class is one, with
  * one more for each 16 units of its text, which its ranges cost to search. It
  * is what a pattern is charged by, before it is compiled and each time it runs,
- * and errs high.
+ * and errs high. A count's digit is its code's low four bits.
  */
 const patternSize = (p: string): i32 => {
   const n: i32 = toI32(p.length)
@@ -573,7 +573,7 @@ const patternSize = (p: string): i32 => {
       let most: i32 = 1
       while (i < n && unitAt(p, i) !== 125) {
         const d: i32 = unitAt(p, i)
-        count = isDigit(d) ? addSizes(timesSizes(count, 10), d - 48) : 0
+        count = isDigit(d) ? addSizes(timesSizes(count, 10), d & 15) : 0
         most = count > most ? count : most
         i++
       }

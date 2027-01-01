@@ -13,17 +13,17 @@ export const main = (): i32 => {
   const t = new Suite("wp68 digit");
 
   let wrong: i32 = NONE;
-  let digits: i32 = 0;
+  const seen: string[] = [];
   for (let c: i32 = -256; c < 65536; c++) {
     if (isDigit(c) !== compares(c)) {
       wrong = c;
     }
     if (isDigit(c)) {
-      digits++;
+      seen.push(String.fromCharCode(c));
     }
   }
   t.eqI32("no code isDigit answers otherwise than the compares", wrong, NONE);
-  t.eqI32("ten codes are digits", digits, 10);
+  t.eqStr("the codes that are digits, in order", seen.join(""), "0123456789");
 
   // What the compares themselves answer, at each end of the run.
   t.ok("/ is not a digit", !isDigit(47));

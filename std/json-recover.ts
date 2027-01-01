@@ -1234,10 +1234,10 @@ const isMark = (c: i32): boolean =>
   c === JSON_RECOVER_COMMA ||
   c === JSON_RECOVER_COLON
 
-/** The value of hexadecimal digit `c`, or `-1`. */
+/** The value of hexadecimal digit `c`, or `-1`; `0` to `9` by its low four bits, which need no range proof. */
 const hexOf = (c: i32): i32 => {
   if (isDigit(c)) {
-    return c - 48
+    return c & 15
   }
   if (c >= 97 && c <= 102) {
     return c - 87
