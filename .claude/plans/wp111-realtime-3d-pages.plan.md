@@ -286,7 +286,7 @@ A real-time 3D page draws an instanced, shadowed, antialiased scene, reads a loc
 | Depth | `depth24plus` with compare `less`, always with a colour target | S4 |
 | Shadows, MSAA | No comparison sampler, no sampled depth, no bias, no sample count | S5 |
 | A cheap frame | Every frame with passes also draws a sprite pass into a scene texture and copies it to the window, and the page replay builds new descriptor objects each time | S5, S6 |
-| WebGL 2 | Only [`runtime/page-frame.mjs`](../../runtime/page-frame.mjs)'s framebuffer presenter | None: S8 was dropped, and `nish/gfx` uses WebGPU only |
+| WebGL 2 | None | None: S8 was dropped, and `nish/gfx` uses WebGPU only |
 | Mouse look, gyro | [`std/gfx/input.ts`](../../std/gfx/input.ts) has absolute positions and keys by character | S9 |
 | Distance and occlusion in sound | [`std/gfx/audio.ts`](../../std/gfx/audio.ts) has volume and pan, 16 voices | S10 |
 | Datagrams | [`nish/host/socket`](../../std/host/socket.wasm32.ts) is one WebSocket; WebTransport was out of its scope | S11 |

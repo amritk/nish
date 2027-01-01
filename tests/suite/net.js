@@ -7413,7 +7413,7 @@ export const main = (): void => {}
           )
         ) {
           // The count is pinned, as game-page's is: a check that goes missing is caught.
-          const GAME_NET_CHAT_CHECKS = 15
+          const GAME_NET_CHAT_CHECKS = 16
           const res = spawnSync(
             process.execPath,
             [path.join(root, "examples", "game-net-chat", "check.mjs"), out],

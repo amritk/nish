@@ -91,6 +91,8 @@ const PAGE = [
   "page-fetch.mjs",
   "page-device.mjs",
   "page-save.mjs",
+  "page-gfx-help.mjs",
+  "page-gfx-advice.mjs",
   "page.mjs",
 ]
 
@@ -386,9 +388,13 @@ const run = (cmd, args) => {
 
 // The source imports nish/page/game from the runtime; the copy, from beside it.
 const PAGE_FROM = '"../../runtime/page-game.mjs"'
+// So does its nish/page/gfx-help.
+const HELP_FROM = '"../../runtime/page-gfx-help.mjs"'
 const page = fs.readFileSync(path.join(here, "break.mjs"), "utf8")
-if (!page.includes(PAGE_FROM)) {
-  fail(`break.mjs no longer imports ${PAGE_FROM}; update build.mjs to match`)
+for (const from of [PAGE_FROM, HELP_FROM]) {
+  if (!page.includes(from)) {
+    fail(`break.mjs no longer imports ${from}; update build.mjs to match`)
+  }
 }
 
 const nishVersion = askVersion()
@@ -435,7 +441,10 @@ for (const name of ["ll", "game.d.ts", "game.wasm.sites.json"]) {
 for (const file of PAGE) {
   fs.copyFileSync(path.join(root, "runtime", file), path.join(out, "nish", file))
 }
-fs.writeFileSync(path.join(out, "break.mjs"), page.replace(PAGE_FROM, '"./nish/page-game.mjs"'))
+fs.writeFileSync(
+  path.join(out, "break.mjs"),
+  page.replace(PAGE_FROM, '"./nish/page-game.mjs"').replace(HELP_FROM, '"./nish/page-gfx-help.mjs"')
+)
 for (const [name, text] of Object.entries(answers)) {
   fs.writeFileSync(path.join(out, name), text)
 }
