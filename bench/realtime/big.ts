@@ -674,15 +674,7 @@ const turnCamera = (facing: f64): void => {
 }
 
 /** Writes instance `id`: a place on the ground, a scale, a turn, a shade and a first joint. */
-const instance = (
-  id: i32,
-  x: f64,
-  z: f64,
-  scale: f64,
-  turn: f64,
-  shade: f64,
-  joint: i32
-): void => {
+const instance = (id: i32, x: f64, z: f64, scale: f64, turn: f64, shade: f64, joint: i32): void => {
   if (id < 0 || id >= INSTANCES) {
     return
   }
@@ -825,15 +817,7 @@ export const post = (alpha: f64): void => {
   walk(facing)
   wave()
   instance(GROUND_INSTANCE, 0.0, 0.0, 1.0, 0.0, 1.0, 0)
-  instance(
-    BANNER_INSTANCE,
-    Math.sin(facing) * 12.0,
-    Math.cos(facing) * 12.0,
-    1.0,
-    facing + Math.PI,
-    1.0,
-    0
-  )
+  instance(BANNER_INSTANCE, Math.sin(facing) * 12.0, Math.cos(facing) * 12.0, 1.0, facing + Math.PI, 1.0, 0)
   for (let i: i32 = 0; i < CLIP.length; i++) {
     gfxFrameUniform(i, toF64(CLIP[i]))
   }
