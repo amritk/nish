@@ -1,8 +1,8 @@
 // nish/gfx's per-frame and per-game caps (WP89 S12b), native only: what
 // tests/gfx/checks/passes.js reads for each. Setup declares 8 targets and
 // 32 shaders, then a 9th and a 33rd, which must each answer -1. Frame 0's
-// scene hook records 257 passes, one past `GFX_MAX_COMMANDS`; frame 1's
-// records a pass and 65 draws, one past `GFX_MAX_DRAWS`; frame 2's records
+// scene hook records 2,049 passes, one past `GFX_MAX_COMMANDS`; frame 1's
+// records a pass and 513 draws, one past `GFX_MAX_DRAWS`; frame 2's records
 // a pass and a draw. The first two frames must be marked not ready, the
 // third ready, and none may panic: the program runs to 0. Its last line pins
 // nish/gfx/pass's sRGB format to std/gpu's.
@@ -31,8 +31,8 @@ const FULL: f64 = 1.0
 // `GFX_MAX_SHADERS`, `GFX_MAX_COMMANDS` and `GFX_MAX_DRAWS`.
 const TARGETS: i32 = 8
 const SHADERS: i32 = 32
-const COMMANDS: i32 = 256
-const DRAWS: i32 = 64
+const COMMANDS: i32 = 2048
+const DRAWS: i32 = 512
 
 // A full-screen triangle in black.
 const BLACK_WGSL: string = `

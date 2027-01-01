@@ -15,6 +15,8 @@ import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { WEBGPU_FLAGS } from "../gfx/chromium.js";
+import { offscreenCanvas } from "../page-frame/offscreen.mjs";
 
 const dir = path.resolve(process.argv[2]);
 const { chromium } = createRequire(path.resolve(process.argv[3]))("playwright");
@@ -106,7 +108,9 @@ const profile = async (name, options = {}) => {
     headless: true,
     viewport: { width: 160, height: 160 },
     ...options,
+    args: [...WEBGPU_FLAGS, ...(options.args ?? [])],
   });
+  await context.addInitScript(offscreenCanvas);
   context.setDefaultTimeout(PATIENCE_MS);
   contexts.push(context);
   return context;
@@ -135,12 +139,12 @@ const play = async (page, url) => {
       const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     });
-    const canvas = page.locator("canvas");
-    const before = await canvas.screenshot();
+    const picture = () => evaluate(page, () => globalThis.picture());
+    const before = await picture();
     await page.keyboard.press("Space");
     let moved = false;
     for (let i = 0; i < 20 && !moved; i++) {
-      moved = !before.equals(await canvas.screenshot());
+      moved = before !== (await picture());
     }
     return { title, wasm, moved, errors };
   } catch (error) {
@@ -293,7 +297,7 @@ try {
   await site.stop();
   const offline = await play(page, site.url);
   check("the game plays with its server stopped", plays(offline, "second"), offline);
-  const named = await play(page, `${site.url}index.html?renderer=canvas2d`);
+  const named = await play(page, `${site.url}index.html?from=home`);
   check("it opens by index.html and with a query as well, with its server stopped", plays(named, "second"), named);
   const fresh = await context.newPage();
   const again = await play(fresh, site.url);
@@ -415,12 +419,22 @@ try {
   const lanPage = insecure.pages()[0];
   lanPage.on("console", (message) => warnings.push(message.text()));
   await lanPage.goto(`http://game.test:${lan.port}/`);
-  await lanPage.waitForFunction(() => globalThis.game !== undefined);
-  const secure = await evaluate(lanPage, () => isSecureContext);
+  await lanPage.waitForSelector("main h1, main h2");
+  const shown = await evaluate(lanPage, () => ({
+    secure: isSecureContext,
+    help: document.querySelector("main").textContent,
+    canvas: document.querySelector("canvas") !== null,
+    game: globalThis.game !== undefined,
+  }));
   check(
-    "over plain HTTP the game starts, and asks for no worker",
-    !secure && !lan.asked.includes("sw.js") && !warnings.some((text) => text.includes("offline")),
-    { secure, warnings, asked: lan.asked }
+    "over plain HTTP, where a browser has no WebGPU, the page says so in the game's place, and asks for no worker",
+    !shown.secure &&
+      shown.help.includes("https://") &&
+      !shown.canvas &&
+      !shown.game &&
+      !lan.asked.includes("sw.js") &&
+      !warnings.some((text) => text.includes("offline")),
+    { shown, warnings, asked: lan.asked }
   );
 } catch (error) {
   check("the run finished", false, String(error?.stack ?? error).replaceAll("\n", " | "));

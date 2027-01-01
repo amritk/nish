@@ -1,8 +1,10 @@
 /**
- * The screen a page shows a viewer whose browser cannot run a nish/gfx game:
- * how to turn WebGPU on where this browser can run it, and which browsers run
- * it where this one cannot. A page imports this module only once `gfxSupport`
- * has refused, so a page that runs never fetches it.
+ * The screen a page shows a viewer whose browser cannot run its game for lack
+ * of WebGPU: how to turn it on where this browser can run it, and which
+ * browsers run it where this one cannot. It serves `nish/page/gfx`,
+ * `nish/page/game` and `nish/page/frame` alike. A page imports this module only
+ * once `gfxSupport`, or a start, has refused, so a page that runs never
+ * fetches it.
  */
 
 import type { GfxUnsupportedReason } from "./page-gfx.js";
@@ -70,7 +72,7 @@ export declare function gfxHelpOf(
  * WebGPU. Its elements carry `gfx-help-*` classes and no style of their own.
  *
  * @param target - the element to fill
- * @param support - what `gfxSupport` answered, or what `startGfx` threw
+ * @param support - what `gfxSupport` answered, or what `startGfx`, `startGame` or `createPresenter` threw
  * @returns the words shown
  */
 export declare function showGfxHelp(

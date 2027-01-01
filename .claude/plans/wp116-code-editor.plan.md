@@ -476,7 +476,7 @@ If the live page breaks for visitors, the change is one revert.
 - **These changes may merge without asking:** removing CodeMirror's packages from the playground's `package.json` and lockfile, and adding new files' names to `scripts/ci-scope.mjs`. Anything else in those files waits. Asked 2026-12-27.
 - **`knip.json` may also change without asking,** only to add the new editor files (S1, S9) and to remove CodeMirror's entries and the test address's (S10). Any other change to it waits. Asked 2026-12-27.
 - **It goes ahead of everything else in the queue.** Asked 2026-12-27.
-- **A browser without WebGPU gets a plain text box** that still writes, runs and shares programs. Asked 2026-12-27: that, a WebGL 2 fallback for `nish/ui` only as one more stage, or a message. The owner chose the text box now and WebGL as a possible follow-up. `nish/gfx` stays WebGPU only ([#3795](https://github.com/amritk/nish/issues/3795)).
+- **A browser without WebGPU gets a plain text box** that still writes, runs and shares programs. Asked 2026-12-27: that, a WebGL 2 fallback for `nish/ui` only as one more stage, or a message. The owner chose the text box, and on 2026-12-29 dropped WebGL as a possible follow-up. `nish/gfx` and `nish/ui` stay WebGPU only ([#3795](https://github.com/amritk/nish/issues/3795)).
 - **Assumed:** S2 and S3 go ahead while the first phone test waits, because they hold no phone code and a desktop editor needs them too.
 - **The font** is a subset of Cousine 1.21, which is under Apache-2.0. The plan assumed JetBrains Mono, whose licence (OFL-1.1) `.claude/licensing.md` does not allow. The owner chose to replace the font on 2026-12-29 ([#4417](https://github.com/amritk/nish/issues/4417)).
 - **Assumed:** English only for the editor's own words, one file, one cursor.
@@ -506,7 +506,7 @@ If the live page breaks for visitors, the change is one revert.
 - Right-to-left text and scripts that need shaping, as in WP92.
 - Native phone apps. A phone here is a phone's browser.
 - Replacing xterm.js.
-- Drawing the editor without WebGPU. A WebGL 2 fallback for `nish/ui`, whose painter is one shader over one instance buffer, is a possible follow-up. The estimate is one stage after WP92 S14, about 5 KB more on those browsers only, and a GLSL copy of the shader to keep in step.
+- Drawing the editor without WebGPU. A WebGL 2 fallback for `nish/ui` is declined, like the one for `nish/gfx` in [#3795](https://github.com/amritk/nish/issues/3795).
 - Cleaning up CodeMirror before it is replaced.
 
 ## Tests
