@@ -2202,10 +2202,11 @@ export const main = (): i32 => {
   or any member stored; after a `switch`, what its exits left (each `break`,
   the last clause's end, and the unmatched case when there is no `default`);
   after a loop, what its condition leaves false at the head, joined until it
-  no longer changes, and each `break`, as `tsc` reads it. In a loop, a path
-  `h.k`, or a local in a shape LANGUAGE.md lists under "Accepted here, refused
-  by `tsc`" (a store inside an expression, a swap), holds every member the body
-  stored, or the whole type, so a few comparisons `tsc` refuses compile.
+  no longer changes, and each `break`, as `tsc` reads it. In a loop, a
+  local or a path `h.k` in a shape LANGUAGE.md lists under "Accepted here,
+  refused by `tsc`" (a field read through an element, a swap) holds every member
+  the body stored, or the whole type, so a few comparisons `tsc` refuses
+  compile.
 - **Refused by design:** unions as `Map`/`Set` keys (NL2353), a generic
   class as a variant (NL2522), covariant arrays (`Circle[]` is not
   `Shape[]`), inferred unions (an unannotated ternary or array of two
