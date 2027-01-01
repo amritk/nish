@@ -29,10 +29,10 @@ an ASCII identifier (`[A-Za-z_][A-Za-z0-9_]*`), a number a decimal integer
 clang computed, a string macro one literal of printable ASCII with no quote or
 backslash inside it, and a comment line printable ASCII. A declaration that
 fails the check is listed as not bound, and if a string reaches the writer
-unchecked anyway the import is refused and nothing is written. An override is
-trusted to describe the library: one that names nothing in the header, or
-changes nothing, is refused, but a hostile overrides file can still make a
-binding wrong (CI-A4). A module written for one data model is refused by a
+unchecked anyway the import is refused and nothing is written. An overrides
+file states no fact about memory: one that tries to, names nothing in the
+header, or changes nothing is refused. It can still leave a function out or
+type a macro wrongly (CI-A4). A module written for one data model is refused by a
 build for the other (NL3062).
 One whose plain `char` has the other sign is refused too (NL3073).
 
@@ -59,7 +59,7 @@ accepted limit (CI-A8) and one property no test reaches.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `volatileElements`, `variableDecl`, `functionPointer`, `isFunctionPointer`, `typedefTarget`, `namelessRecord`, `isVolatile`, `callbackType`, `callbackValue`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `functionType`, `withoutConst`, `splitParams`, `firstDeclarator`, `typedefWord`, `elementSpelling`, `isUnnamed`, `isUnnamedEnum`, `nameGroup`, `isArrayGroup`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `refuseFunctions`, `memoryKey`, `memoryKeyIn`, `noteAnnotations`, `claimNote`, `claimFunctionNote`, `claimParamNotes`, `applyNotes`, `applyNote`, `applyFunctionNote`, `countWhy`, `checkFunctionNotes`, `noteMisplaced`, `macroHides`, `statesMemory`, `memoryClaims`, `takesNull`, `returnNonnull`, `isCountType`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `volatileElements`, `variableDecl`, `functionPointer`, `isFunctionPointer`, `typedefTarget`, `namelessRecord`, `isVolatile`, `callbackType`, `callbackValue`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `functionType`, `withoutConst`, `splitParams`, `firstDeclarator`, `typedefWord`, `elementSpelling`, `isUnnamed`, `isUnnamedEnum`, `nameGroup`, `isArrayGroup`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory`, `memoryFix` and `writeCompanion` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
@@ -325,9 +325,9 @@ one, is written through `word` as an integer (`arrayField`), and its element is 
 `f32` or `f64`, which a `declare class` lays out inline at C's size and
 alignment for an element of that type; any other element, and an element type
 with its own `aligned` attribute, leaves the struct listed. In a
-`CountedBy<u8[], "n">` the overrides file picks which parameter is the count
-(`readParamOverride` finds it among the function's parameters); the name
-written is that parameter's name from the header, after the same renaming as
+`CountedBy<u8[], "n">` the header's `nish:count(n)` or `nish:size(n)` picks
+which parameter is the count (`applyNote` finds it among the function's
+parameters); the name written is that parameter's name from the header, after the same renaming as
 any parameter (`nishName`; an unnamed one is `argN`, N its position from 0,
 or `argN_K` while another parameter already holds that name, in
 `uniqueArgNames`), and goes through `word` as an identifier.
@@ -338,12 +338,10 @@ result. The `nonnull` function attribute (`NonNullAttr`) is not read: clang's
 JSON AST names the attribute but not the parameter indices it covers, so
 honouring it would mean guessing; a parameter it covers is bound as the
 defaults say: `string` for a `const char *`, the struct's class or `CPtr` for
-a struct pointer, both non-null, so the caller cannot pass `NULL` there even
-where the library accepts it; `CPtr | null` for a `void *`, an `unsigned char
-*` or a `const` pointer to a number; and an out class for a pointer to a
-number the function writes. `"nullable": true` in the overrides file adds the
-`| null` to a `const char *` or a struct pointer; `paramType` never adds a
-`| null` that a header's `_Nonnull` removes.
+a struct pointer, `CPtr` for a `void *`, an `unsigned char *` or a `const`
+pointer to a number, and an out class for a pointer to a number the function
+writes. None of them is null, so the caller cannot pass `NULL` even where the
+library accepts it, until the header marks that parameter `_Nullable`.
 
 Tests: `c-import: every tests/c-import header writes its golden module`
 (`basic.h`'s `KE` and `KP`, an escape and two pieces, are listed, not
@@ -473,44 +471,41 @@ constructor that leaves its own pointer in an object it is given.
 ### An override the header does not support
 
 `readOverrides` refuses, with exit 1 and nothing written, a file that is not a
-JSON object, names another header, has an unknown key, names a function,
-parameter or free function the header does not declare, makes a non-pointer
-nullable, sets `return` on a function that does not return a pointer (CI-3),
-or binds a buffer that is not a `void *` or `char *`, or whose count is not
-another parameter of the function, is the buffer itself, is another buffer,
-or is not a `u8`, `u16`, `u32` or `u64` (an `unsigned char` included) passed
-by value or through a non-`const` pointer (`isCountType`). Which parameter
-is the count comes only from the overrides file (the name written is that
-parameter's own, renamed as any parameter is and checked by `word`): no count
-is guessed from a parameter's name, and clang 18's JSON AST carries no `counted_by` on a parameter, so the
-header cannot name one. `readonly` is refused on a buffer the header lets the function
-write, and on a `const` one, which is bound `readonly` already. `"return":
-"nullable"` is refused on a result the header marks `_Nonnull` or
-`returns_nonnull`. A file with none of `allow`, `functions` and `macros`, an empty
-`"functions"` or `"macros"` and an empty parameter object are refused. In
-`macros`, a name that is not a function-like macro the header defines, or is
-also a function, is refused, and so is a signature that is not one C
-prototype, that clang refuses, that the macro does not fit, or that holds a
-nullability mark or an attribute (`claimsMemory`): whether a pointer may be
-null or is owned is the header's to say. An
-override that would change nothing is refused too (`checkOverride`, after
-every name is decided): one on a function that is not bound for any reason
-(`inline` without `static`, declared with an `asm` label or `alias`,
-outside `allow`, declared only in an included
-header, a name Nish reserves, or a type the generator cannot read), one whose
-declaration comes out the same with and without it, an owned freer that is not
-bound, an empty function object, `"nullable": false`, `"readonly": false`, an
-empty `"buffer"`, `"nullable"` on a buffer, on a `_Nonnull` parameter or on one
-already bound with `| null` or as an out class, a `"return"` the result already
-has, an `allow` glob that matches no function and no variable, and a key
-written twice in one object, which JSON readers settle differently (the JSON
-reader refuses it while parsing). A stale override cannot silently bind a renamed function, or silently
-stop applying. `-o` naming the overrides file is refused before clang runs.
+JSON object, names another header, has an unknown key, or holds none of `allow`
+and `macros`. Every `"functions"` key is refused (`refuseFunctions`), because
+what a function takes and gives is the header's to say. When what it holds is
+`buffer`, `readonly`, `nullable`, `nonnull` or `owned`, the message names the
+annotation the header needs (`memoryFix`).
 
-Tests: `c-import: the override file ${json} is refused` (twenty-one files, one per
-refusal), `c-import: the override file ${json} for ${header} is refused`
-(nineteen files, one per change-nothing case or count shape) and `c-import: -o naming the
-overrides file is refused, and the file is kept`.
+In `macros`, an empty object is refused, and so is a name that is not a
+function-like macro the header defines, or is also a function, and a signature
+that is not one C prototype, that clang refuses, that the macro does not fit,
+or that holds a nullability mark or an attribute (`claimsMemory`): whether a
+pointer may be null or is owned is the header's to say.
+
+An `allow` glob that matches no function and no variable is refused, and so is
+a key written twice in one object, which JSON readers settle differently (the
+JSON reader refuses it while parsing). So a stale override cannot silently stop
+applying to a renamed function. `-o` naming the overrides file is refused
+before clang runs.
+
+Tests: `c-import: the override file ${json} is refused` (twenty-one files),
+`c-import: the override file ${json} for ${header} is refused` (twenty-six
+files, on functions of other shapes) and `c-import: -o naming the overrides
+file is refused, and the file is kept`.
+
+### An annotation the header gets wrong
+
+A count is refused when it is on a pointer that is not one the annotation can
+describe, or when what it names is not another parameter of the function, is
+the buffer itself, is another buffer, or is not a `u8`, `u16`, `u32` or `u64`
+(an `unsigned char` included) passed by value or through a non-`const` pointer
+(`countWhy`, `isCountType`, `checkFunctionNotes`). No count is guessed from a parameter's name, and
+clang 18's JSON AST carries no `counted_by` on a parameter, so the annotation
+is the one place a header names it.
+
+Tests: every entry of `tests/c-import/notes.refusals.json`, and `c-import:
+the header's ${declaration} is refused` in `tests/suite/link.js`.
 
 ### A module for another data model
 
@@ -596,7 +591,7 @@ called. What holds:
 - **`null` only where the declaration takes it.** A `null` at a callback
   parameter not declared `| null` is refused (NL2941), so C is not handed a
   function pointer it would call without testing. `nish c-import` declares one
-  `| null` only for `_Nullable` or an override (`callbackType`). Tests:
+  `| null` only for `_Nullable` (`callbackType`). Tests:
   `tests/link/c_callback_reject_null`, `tests/cases/c_callback_null` (C gets
   `NULL`), and `callbacks.h` in `tests/c-import`.
 - **A callback the module cannot describe is not bound.** One that takes or
@@ -756,15 +751,13 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   but clang has already written the whole stream to the
   scratch directory, which `scratchBeside` removes afterwards. A header that
   expands to gigabytes fills the disk beside `-o` for the length of the run.
-- **CI-A4 (Low). A hostile overrides file can make a binding wrong.** The overrides
-  file says what the header cannot: that a pointer may be null, that a result
-  is owned and by which freer, that two parameters are a buffer and its
-  length. `readOverrides` refuses one that names something the header does not
-  declare or changes nothing, but it cannot check a claim against the library:
-  an override that pairs a buffer with the wrong count, or calls a result
-  nullable that never is, binds a declaration that is wrong in the way a
-  hand-written `declare function` can be. The file is as trusted as the
-  header beside it; review it with the header.
+- **CI-A4 (Low). A hostile overrides file can make a binding wrong.** What it
+  decides is which functions and variables are bound (`allow`) and which C
+  signature a macro has (`macros`). Clang checks that the macro fits the
+  signature, but a macro that casts its arguments fits a wrong one too, and
+  then reads what the program passed as something else. No fact about memory
+  comes from the file (`refuseFunctions`, `claimsMemory`). Review it with the
+  header beside it.
 - **CI-A9 (Low). The header's ownership marks are trusted.** A handle class
   closes its object with the function the header marks `ownership_takes`. A
   header that marks the wrong function makes a program free an object the
@@ -792,11 +785,6 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   a count on a pointer that may be null are refused (`tests/c-import/notes.h`
   and its `notes.refusals.json`). So is a nullability mark an attribute macro
   hides from clang 18 (`macroHides`).
-
-Since WP99 S12 the sentences above that let the overrides file state a buffer,
-a null or an owner no longer hold: `refuseFunctions` refuses every
-`"functions"` key, and the header's annotations say it instead. What is left
-of CI-A4 is which functions are bound and what a macro's C type is.
 - **CI-A13 (Low). Checking a package runs clang on it.** `nish check`, and an
   editor that runs it, start clang on the header a repository's
   `package.json` names, with that repository's include directories and
@@ -814,7 +802,7 @@ of CI-A4 is which functions are bound and what a macro's C type is.
 | --- | --- | --- | --- | --- |
 | CI-1 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `resolve`) | A typedef declared again as itself (`typedef T T;`, which C11 allows) was stored over the first, so following `T` led back to `T` until a depth cap of 32 stopped it, and every function using `T` was listed as not bound. | **Fixed** before the command shipped: the first declaration is kept, so a typedef names only earlier ones and following them ends; the depth cap is gone. Before, `c-import: every tests/c-import header writes its golden module` listed `f6: returns a typedef chain deeper than 32`; after, `f6` is `declare function f6(): i64`. |
 | CI-2 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `unsafePath`) | Only the header's resolved path was checked, and only for a quote, a backslash and a newline, but the overrides and output paths are also written into the module's first comment lines: a newline or U+2028 in either began a line of code in the generated module. | **Fixed** before the command shipped: every path is refused when it holds a quote, a backslash, a control byte, U+2028 or U+2029, before clang runs. Before, `c-import: ${what} is refused before clang runs, and nothing is written` wrote the module; after, each case exits 1 and writes nothing. |
-| CI-3 | Low | `src/tools/c-import/c-import.ts` (`readFunctionOverrides`) | `"return": "nullable"` (or `"nonnull"`, or `owned`) on a function that returns no pointer was accepted and ignored, so an override file that no longer matched its header was not caught. | **Fixed** before the command shipped: it is refused, naming the function. Before, `c-import: the override file { "functions": { "db_close": { "return": "nullable" } } } is refused` exited 0; after, it exits 1 with `` `db_close` does not return a pointer``. |
+| CI-3 | Low | `src/tools/c-import/c-import.ts` (`readFunctionOverrides`, since removed) | `"return": "nullable"` (or `"nonnull"`, or `owned`) on a function that returns no pointer was accepted and ignored, so an override file that no longer matched its header was not caught. | **Fixed** before the command shipped: it is refused, naming the function. Before, `c-import: the override file { "functions": { "db_close": { "return": "nullable" } } } is refused` exited 0; after, it exits 1 with `` `db_close` does not return a pointer``. |
 | CI-5 | Medium | `src/tools/c-import/c-import.ts` (`resolve`, `emit`) | A parameter or result type clang spells with an `__attribute__` or `typeof` was listed as not bound with clang's spelling quoted, and that spelling carries an attribute's string argument as written: `int __attribute__((btf_type_tag("*/ export const pwned = 1 /*"))) *p` closed the not-bound comment and put a line of code into the generated module. | **Fixed** before the command shipped: a declaration with an attribute, a `typeof` or an unnamed type is listed with a fixed reason and no spelling, and `reportLine` (then named `commentSafe`) replaces any report line that holds `*/`, `/*` or a line break with its name and a fixed reason. Before, `attrs.h`'s `tagged` wrote `export const pwned = 1` into the module; after, `c-import: every tests/c-import header writes its golden module` pins `tagged: declared with an attribute the generator cannot read`. |
 | CI-6 | Medium | `src/tools/c-import/c-import.ts` (`emit`, `functionDecl`, `decideNames`, `whyNotClass`, `readEnum`) | Names were copied into the module as clang gave them, and clang accepts `$` and Unicode letters in an identifier: a function `pаss` with a Cyrillic `а` was declared under a name that reads as `pass`, a struct `wіdget` became `declare class wіdget`, and `get$value`, a field `$bad` and an enumerator `MODE_$B` were written as they stood, so a header could put look-alike or bidirectional-control names into a module that is read as reviewed code. | **Fixed** before the command shipped: every string taken from the header, the overrides or the command line is written through `Importer.word`, which checks it with `emittable` as an identifier, integer, string body or comment line, and the same check before a declaration is chosen lists it as not bound (`its name is not an ASCII identifier`). Before, `hostile.h` wrote `declare function get$value(x: i32): i32`, `declare function pаss(x: i32): i32`, `declare class wіdget`, `$bad: i32` and `export const MODE_$B: i32 = 1`; after, `c-import: every tests/c-import header writes its golden module` pins each listed and only `use_box(b: CPtr)` and `MODE_A` written. |
 | CI-7 | Medium | `src/tools/c-import/c-import.ts` (`readDefine`, `emit`) | A string macro was copied when its body was one literal with no backslash, whatever bytes it held, so `#define SNEAKY "admin<U+202E>txt.exe"` put a right-to-left override into a Nish string literal, which an editor shows reversed (`adminexe.txt`). | **Fixed** before the command shipped: a string body is copied only when every byte is printable ASCII (0x20 to 0x7e) with no `"` or `\` inside, checked by `emittable` when the macro is read and again when it is written. Before, `hostile.h` wrote `export const SNEAKY: string = "admin\u202etxt.exe"` (the byte itself) and `export const CAFE: string = "café"`; after, both are listed as `a string the generator does not copy (escapes, pieces, or bytes that are not printable ASCII)` and only `GREETING` is written. |
@@ -822,11 +810,11 @@ of CI-A4 is which functions are bound and what a macro's C type is.
 | CI-9 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `readEnum`, `readFunction`) | A typedef or function declared again kept only what its first declaration said, though clang puts an attribute on the declaration that spells it, and an enum declared again was read as a new one: `typedef T T __attribute__((aligned(16)));` after `typedef long long T;` left `T` unmarked, so a struct with a `T` field was bound as a `declare class` whose layout is not the C one; and `enum high;` after the definition replaced the enum with an empty one, so every parameter of type `enum high`, those declared before it included, was bound as `i32` though the enum is unsigned. | **Fixed** in review: an `aligned` on any declaration of a typedef marks it, an enum declaration with no enumerators names the enum already read, and a later `returns_nonnull` marks the function. Before, `layout.h` wrote `declare class la` and `declare function use_la(v: la): i32`, and `enums.h` wrote `take_high(h: i32)` and `take_high_again(h: i32)`; after, `c-import: every tests/c-import header writes its golden module` pins `struct la: field \`a\` is a typedef with its own \`aligned\` attribute`, `use_la(v: CPtr)` and both functions taking `u32`. The mark is not ordered: a struct declared before the `aligned` redeclaration, which clang lays out with the typedef's natural alignment, is listed as not bound too. That over-refusal is accepted, since it fails closed (the struct stays a `CPtr`). |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, so a header that puts escape bytes into an `#error` line writes them to the terminal. | **Open, accepted.** The same text running clang on the header prints; the module is not written. The text can include lines of any file the header `#include`s (see [Accepted limits](#accepted-limits)). |
 | CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to the header, the overrides file, an `--include` file or a header inside an `--include` directory, kept where no `--include` path covers it, passes, and the file both names share is overwritten. | **Open.** The command line has to name the link, and the same `-o` can already name any file no guard covers. Untested: no check runs `nish c-import` on such a link. |
-| CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_setopt`, `curl_easy_getinfo`) is held to the types of `CVarArg` and no more, because no header says what each argument is. A `string` passed where C writes, `curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, text)`, compiles, and C writes over the text. The same holds for how many arguments a `scanf` call passes and the size of what each one points to; for a format parameter that is not a `string` (C's `char *` without `const`, or `wchar_t *`); for a format the header marks `gnu_printf` or `gnu_scanf`, which clang 18 does not list, or with a kind nish does not know (`printf0`, `kprintf`, `strfmon`); for a `scanf` mark whose first argument is 0, whose format is bound as a plain `string` with no line saying so; for a format parameter an overrides file makes a buffer, which drops the mark; for a variadic function that keeps a `string` pointer after the call (`CURLOPT_POSTFIELDS`), which needs a `CPtr` to memory the program holds; for a hand-written declaration that leaves `CFormat` off, whatever another module's says; for the NULL that ends the arguments of `execl`, `execlp` and `execle`, which no argument spells and whose absence is not reported; and for a library's variadic function declared by hand with a fixed arity and nowhere else. | **Open.** The call is as trusted as any hand-written `declare function`; wrap such a function in one with fixed parameters. |
+| CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_setopt`, `curl_easy_getinfo`) is held to the types of `CVarArg` and no more, because no header says what each argument is. A `string` passed where C writes, `curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, text)`, compiles, and C writes over the text. The same holds for how many arguments a `scanf` call passes and the size of what each one points to; for a format parameter that is not a `string` (C's `char *` without `const`, or `wchar_t *`); for a format the header marks `gnu_printf` or `gnu_scanf`, which clang 18 does not list, or with a kind nish does not know (`printf0`, `kprintf`, `strfmon`); for a `scanf` mark whose first argument is 0, whose format is bound as a plain `string` with no line saying so; for a format parameter a header annotates as a buffer, which drops the mark; for a variadic function that keeps a `string` pointer after the call (`CURLOPT_POSTFIELDS`), which needs a `CPtr` to memory the program holds; for a hand-written declaration that leaves `CFormat` off, whatever another module's says; for the NULL that ends the arguments of `execl`, `execlp` and `execle`, which no argument spells and whose absence is not reported; and for a library's variadic function declared by hand with a fixed arity and nowhere else. | **Open.** The call is as trusted as any hand-written `declare function`; wrap such a function in one with fixed parameters. |
 | CI-A1 | Low | the header's `#include` | A header can include any file the user can read; nothing of it reaches the module. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A2 | Low | clang's run | A header can make the preprocessor work for a long time, and clang has no timeout. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A3 | Low | `readCapped`, `openDump` | The size cap applies after clang has written the whole stream to the scratch directory. | Accepted: [Accepted limits](#accepted-limits). |
-| CI-A4 | Low | `readOverrides` | A hostile overrides file can make a binding wrong. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A4 | Low | `readOverrides` | A hostile overrides file can leave a function out or give a macro a wrong C type. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A5 | Low | `callbackEntry` | The guard knows a registration of the function is in flight on the thread, not which one. Untested. | Accepted: [A Nish function C calls back](#a-nish-function-c-calls-back). |
 | CI-A6 | Low | a callback's `CPtr` arguments | C's arguments are trusted. | Accepted: [A Nish function C calls back](#a-nish-function-c-calls-back). |
 | CI-A7 | Low | `callbackEntry` | On `wasm32` the depth counter is a plain global, so the thread half is not checked. Untested. | Accepted: [A Nish function C calls back](#a-nish-function-c-calls-back). |

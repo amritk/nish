@@ -8771,10 +8771,10 @@ declare function compress(
 ): i32
 ```
 
-- **The spelling is on the buffer, because that is where C and the WP66
-  override file write it.** Clang spells the same fact `__counted_by(n)` on
-  the pointer, and the override JSON `nish c-import` reads writes it as
-  `"dest": {"buffer": "destLen"}`. `CountedBy<T, N>` is a type alias for `T`
+- **The spelling is on the buffer, because that is where a header writes
+  it.** Clang spells the same fact `__counted_by(n)` on the pointer, and a
+  header says it to `nish c-import` as `annotate("nish:size(destLen)")`, or
+  `nish:count` for elements, on the pointer. `CountedBy<T, N>` is a type alias for `T`
   to TypeScript, so a declaration still type-checks under `tsc` once a
   `.d.ts` only `tsc` reads declares `type CountedBy<T, N extends string> = T`
   (Nish refuses a generic type alias in its own source). A count-side spelling,
@@ -8824,12 +8824,8 @@ declare function compress(
   form, and elsewhere it is refused as above.
 - **`runtime/nish.d.ts` does not declare `CountedBy` yet:** a module that
   uses it under `tsc` declares the alias itself. `nish c-import` writes it on
-  a buffer whose override names a count that is not a `u64` straight after
-  it.
-- **The header names the count, not the overrides file.** Since WP99 S12 an
-  overrides file that holds a `"buffer"` is refused. The header writes
-  `annotate("nish:size(destLen)")`, or `nish:count` for elements, on the
-  buffer, and `nish c-import` writes the `CountedBy` from that.
+  a buffer whose annotation names a count that is not a `u64` straight after
+  it. An overrides file cannot name a count: a `"buffer"` in one is refused.
 
 #### A handle class: a class that owns a `CPtr`
 
