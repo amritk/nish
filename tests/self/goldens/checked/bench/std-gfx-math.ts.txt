@@ -2084,8 +2084,8 @@ module std/gfx/shapes.ts [package nish]
 import GFX_VERTEX_F32X2 from "nish/gfx/mesh" -> const GFX_VERTEX_F32X2
 import GFX_VERTEX_F32X3 from "nish/gfx/mesh" -> const GFX_VERTEX_F32X3
 import GfxShaderDesc from "nish/gfx/mesh" -> struct GfxShaderDesc
-const LARGEST: f64 = 3.4028234663852886e+38
-const MOST: i32 = 200000
+const LARGEST: f64 = 3.4028234663852886e+38 [exported]
+const MOST: i32 = 200000 [exported]
 struct GfxShape (class) size=16 align=8 exported
   field vertices: f32[] index=0 offset=0 readonly
   field indices: i32[] index=1 offset=8 readonly
@@ -2238,12 +2238,12 @@ function torusShape(radius: f32, tube: f32, around: i32, along: i32): GfxShape -
   local +15:11 first: i32 (const)
   callee +16:5 ring -> @nish.ring
   callee +18:7 strip -> @nish.strip
-function emptyShape(): GfxShape -> @nish.emptyShape
+function emptyShape(): GfxShape -> @nish.emptyShape [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.GfxShape.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
-  callee +0:36 new GfxShape -> @nish.GfxShape.constructor
-function blank(vertices: i32, triangles: i32): GfxShape -> @nish.blank
+  callee +0:43 new GfxShape -> @nish.GfxShape.constructor
+function blank(vertices: i32, triangles: i32): GfxShape -> @nish.blank [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.GfxShape.constructor nish.emptyShape nish_alloc_struct
   stackSites=0 stackLocals=0
@@ -2252,21 +2252,21 @@ function blank(vertices: i32, triangles: i32): GfxShape -> @nish.blank
   local +3:9 corners: i32 (const)
   callee +5:12 emptyShape -> @nish.emptyShape
   callee +7:10 new GfxShape -> @nish.GfxShape.constructor
-function isSize(size: f32): boolean -> @nish.isSize
+function isSize(size: f32): boolean -> @nish.isSize [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function held(count: i32, least: integer<0, 256>): integer<0, 256> -> @nish.held
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: count least
   stackSites=0 stackLocals=0
-function vertex(shape: GfxShape, index: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64, u: f64, v: f64): void -> @nish.vertex
+function vertex(shape: GfxShape, index: i32, x: f64, y: f64, z: f64, nx: f64, ny: f64, nz: f64, u: f64, v: f64): void -> @nish.vertex [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   pointer shape: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:9 out: f32[] (const)
   local -4:9 at: i32 (const)
-function triangle(shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void -> @nish.triangle
+function triangle(shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void -> @nish.triangle [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: a b c
@@ -2274,7 +2274,7 @@ function triangle(shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void -> 
   stackSites=0 stackLocals=0
   local -8:9 out: i32[] (const)
   local -4:9 at: i32 (const)
-function strip(shape: GfxShape, index: i32, columns: integer<0, 256>, above: i32, below: i32): void -> @nish.strip
+function strip(shape: GfxShape, index: i32, columns: i32, above: i32, below: i32): void -> @nish.strip [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.triangle
   calls: nish.triangle
@@ -2284,7 +2284,7 @@ function strip(shape: GfxShape, index: i32, columns: integer<0, 256>, above: i32
   local +1:11 right: i32 (const)
   callee +2:5 triangle -> @nish.triangle
   callee +3:5 triangle -> @nish.triangle
-function ring(shape: GfxShape, first: i32, columns: integer<0, 256>, radius: f64, y: f64, out: f64, up: f64, v: f64): void -> @nish.ring
+function ring(shape: GfxShape, first: i32, columns: i32, radius: f64, y: f64, out: f64, up: f64, v: f64): void -> @nish.ring [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.vertex
   escaping: up v y
@@ -2297,7 +2297,7 @@ function ring(shape: GfxShape, first: i32, columns: integer<0, 256>, radius: f64
   local +4:11 x: f64 (const)
   local +5:11 z: f64 (const)
   callee +6:5 vertex -> @nish.vertex
-function tips(shape: GfxShape, first: i32, columns: integer<0, 256>, y: f64, out: f64, up: f64, v: f64): void -> @nish.tips
+function tips(shape: GfxShape, first: i32, columns: i32, y: f64, out: f64, up: f64, v: f64): void -> @nish.tips [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.vertex
   escaping: up v y
