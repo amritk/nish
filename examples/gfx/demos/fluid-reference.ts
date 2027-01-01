@@ -194,8 +194,8 @@ const dyeCentre = (d: i32): f64 => (toF64(d) + 0.5) / toF64(FLUID_DYE) - 0.5
 
 /** The first float of density grid `which` (0 or 1) in the grid's dens0. */
 const gridAt = (g: FluidGrid, which: f64): integer<0, 4194304> => {
-  const { dnx: a, dny: b } = g
-  const n = a * b
+  const { dnx, dny } = g
+  const n = dnx * dny
   if (which > 0.5 && n >= 0 && n <= DYES) {
     return n
   }

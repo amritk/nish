@@ -15,7 +15,8 @@ refuses, what bounds its work, and the test that pins each property.
 **Anchors.** Every `file:line` below is at the change that adds the modules
 (WP64 S3a, #2610); a bare `:line` is in `std/temporal-tzif.ts`. The
 `std/temporal.ts` and `std/temporal-tzdata.ts` lines are at the change that
-adds the embedded database (WP64 S6). The embedded database (WP64 S6) is cited by file and function: its
+adds the embedded database (WP64 S6). The lines WP95 S5 (#2482) moved are at
+that change. The embedded database (WP64 S6) is cited by file and function: its
 tables are written at compile time, so its lines after the marker are not the
 file's.
 

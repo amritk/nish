@@ -14,7 +14,8 @@ others refuse, and [the schema validator](#the-schema-validator).
 **Anchors.** Every `file:line` below is at `4411ea9`, the module's head in this
 change, on top of `main` at `ce9d394`, except where a paragraph names another
 commit: the bulk scans and `numberU64` (#597's tokenizer-scan stage) are
-anchored at `2d9a369f`. The typed layer's section states its own anchors.
+anchored at `2d9a369f`. The typed layer's section states its own anchors. The
+`std/json-value.ts` lines WP95 S5 (#2482) moved are at that change.
 
 **Result.** Every one of JSONTestSuite's 95 `y_` files is accepted with the
 token stream `JSON.parse` gives it, numbers bit for bit, and every one of its

@@ -1,7 +1,8 @@
 # Security record: `nish:term` (raw mode, stdin reads, terminal size) and `std/term`
 
 The record covers the terminal module added in #854 (dd4df49) and the
-`std/term` screen and key decoder it serves. Anchors are at `804120e`.
+`std/term` screen and key decoder it serves. Anchors are at `804120e`,
+except the `std/term.ts` lines WP95 S5 (#2482) moved, which are at that change.
 
 **Result.** Five findings (one Medium, four Low), all fixed. There is no
 memory-safety finding. `readStdin`'s range is checked

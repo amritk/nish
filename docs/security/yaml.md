@@ -18,7 +18,7 @@ vector scans load nothing past the text.
 **Anchors.** Every `std/yaml-json.ts` line below is at `9efc0ea`, on the branch
 of #1072, and every `std/yaml.ts` line at `69ac0c90`, before the vector scans
 of #1946, which are named by function; the findings name the commit that fixed
-each. Round 1 of #1072's review, at
+each. The `std/yaml-json.ts` lines WP95 S5 (#2482) moved are at that change. Round 1 of #1072's review, at
 `cee74d4`, found YJ-1 to YJ-3; round 2, at `099862e`, found YJ-4 and YJ-5.
 YJ-5's fix was made on `187336a6`, and YJ-6 to YJ-8 were recorded for #2453.
 
