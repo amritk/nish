@@ -14,6 +14,19 @@ const DECLARES =
 const CONSTANTS =
   "`nish/json-typed` now imports nish/bytes itself, so the module comes one place earlier in the program and the number in its constant tables' names is one less"
 
+/** The programs a default run reports as refused by both for their sidecars: compared only under `--no-sidecars`. */
+const BARE = [
+  "docs/cookbook/json-kind-union.ts",
+  "docs/cookbook/json-union.ts",
+  "tests/link/compact_json/main.ts",
+  "tests/link/json_enum_string/main.ts",
+  "tests/link/json_kind_union/main.ts",
+  "tests/link/json_tagged_union/main.ts",
+  "tests/link/schema_coerce/main.ts",
+  "tests/link/schema_discriminator/main.ts",
+  "tests/link/schema_unions/main.ts",
+]
+
 const entries = (why, rows) => rows.map(([program, file]) => ({ program, file, changelog, why }))
 
 export const declared = [
@@ -22,6 +35,12 @@ export const declared = [
     file: "exit",
     changelog,
     why: "a program new in this change that imports `JsonTable` from nish/json-typed, which the reference does not export, so only the candidate compiles it",
+  },
+  {
+    program: "tests/link/json_table/main.ts",
+    file: "exit",
+    changelog,
+    why: "a program new in this change that imports `JsonTable` from nish/json-typed, which the reference does not export; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
   },
   ...entries(MODULE, [
     ["examples/merge-patch.ts", "json-typed.ll"],
@@ -124,4 +143,9 @@ export const declared = [
     ["tests/link/class_private_json/main.ts", "std_bytes.ll"],
     ["tests/link/json_zero_cost/main.ts", "bytes.ll"],
   ]),
+  ...entries(
+    MODULE,
+    BARE.map((program) => [program, "json-typed.ll"])
+  ),
+  ...entries(DECLARES, [["tests/link/schema_coerce/main.ts", "main.ll"]]),
 ]
