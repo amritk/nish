@@ -4357,6 +4357,90 @@ export const main = (): i32 => {
       }
     }
 
+    // ---- WP97 S15: an exported `async` function that waits ----------------------------------
+    // Such a function is emitted as a resume function alone, so the shim called a name the
+    // object did not define and Node refused the addon. `drive.mjs` loads it and prints every
+    // answer, from the calling thread and from the pool: twelve calls waiting at once, a pool
+    // thread used again, and `worker_threads` workers that end. Sixteen pool threads, so the
+    // twelve really wait together and one executor shared between threads is seen.
+    if (!only || "napi_async_export".includes(only) || "interop".includes(only)) {
+      const laterDir = path.join(buildDir, "napi_async_export")
+      const laterFile = (name) => path.join(laterDir, name)
+      const laterCase = path.join(linkDir, "napi_async_export")
+      fs.mkdirSync(laterDir, { recursive: true })
+      const emitted = spawnNish(
+        [
+          "tests/link/napi_async_export/later.ts",
+          "-o",
+          laterFile("later.ll"),
+          "--threads",
+          "--emit-napi-async",
+          laterFile("shim.c"),
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(
+        "napi_async_export: every export has both forms",
+        emitted.status === 0 && !fs.readFileSync(laterFile("shim.c"), "utf8").includes("-- no `"),
+        emitted.stderr
+      )
+      const nodeInclude =
+        process.env.NODE_INCLUDE || path.join(path.dirname(process.execPath), "..", "include", "node")
+      if (!fs.existsSync(path.join(nodeInclude, "node_api.h"))) {
+        skip(
+          `Node headers not found (${path.join(nodeInclude, "node_api.h")}): napi_async_export addon build skipped`
+        )
+      } else if (!has("clang")) {
+        skip("clang not found: napi_async_export addon build skipped")
+      } else if (emitted.status === 0) {
+        const strict = spawnSync(
+          "clang",
+          [
+            ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-DNISH_THREADS=1", "-fsyntax-only"],
+            ...[`-I${path.join(root, "runtime")}`, `-I${nodeInclude}`, laterFile("shim.c")],
+          ],
+          { timeout: 60_000 }
+        )
+        check(
+          "napi_async_export: the shim compiles under -std=c11 -Wall -Wextra -Werror",
+          strict.status === 0,
+          String(strict.stderr)
+        )
+        const built = spawnSync(
+          "bash",
+          [
+            "scripts/build.sh",
+            laterFile("later.ll"),
+            "runtime/runtime.c",
+            laterFile("shim.c"),
+            "-o",
+            laterFile("later.node"),
+            "--profile",
+            "napi",
+            "--threads",
+          ],
+          { cwd: root, timeout: 300_000 }
+        )
+        check("napi_async_export: the napi profile builds the addon", built.status === 0, String(built.stderr))
+        const driven =
+          built.status === 0
+            ? spawnSync("node", [path.join(laterCase, "drive.mjs"), laterFile("later.node")], {
+                cwd: root,
+                encoding: "utf8",
+                env: { ...process.env, UV_THREADPOOL_SIZE: "16" },
+                timeout: 120_000,
+              })
+            : null
+        check(
+          "napi_async_export: an exported async function runs to its end, on each thread's own executor",
+          driven !== null &&
+            driven.status === 0 &&
+            driven.stdout === fs.readFileSync(path.join(laterCase, "drive.expected"), "utf8"),
+          String(built.stderr) + (driven ? driven.stdout + driven.stderr : "")
+        )
+      }
+    }
+
     // ---- WP8: the interop declarations under tsc ------------------------------------------
     // Every `.d.ts` the two sections above queued, each held to what
     // `tsc --noEmit --strict <file>` says about it alone, but in one process and one

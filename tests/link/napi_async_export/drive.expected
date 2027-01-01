@@ -1,0 +1,31 @@
+later: [1,2,255]
+laterAsync: [1,2,255]
+later: []
+laterAsync: []
+rest: undefined
+restAsync: undefined
+tagged: 20
+taggedAsync: 20
+trail: "é0 é1 é2 end"
+trailAsync: "é0 é1 é2 end"
+half: {"ok":true,"value":4}
+halfAsync: {"ok":true,"value":4}
+half: {"ok":false,"error":"7 is odd"}
+halfAsync: {"ok":false,"error":"7 is odd"}
+quick: 2
+quickAsync: 2
+drained: [7,7,7]
+drainedAsync: [7,7,7]
+nested: [1,0,0,0]
+nestedAsync: [1,0,0,0]
+both: 44
+bothAsync: 44
+received: 200
+receivedAsync: 200
+twelve at once: [0,4,8,12,16,20,24,28,32,36,40,44]
+this thread meanwhile: 400
+twelve strings at once: true
+twelve sockets at once: [1,2,3,4,5,6,7,8,9,10,11,12]
+300 more on the same threads: 150
+a worker's own calls: [12,"w0 w1 w2 end",9]
+descriptors kept by 20 ended workers: 0

@@ -59,6 +59,7 @@ import {
   ASYNC_AWAIT,
   AsyncRegistry,
   emitAsyncCall,
+  emitAsyncEntry,
   emitAsyncMain,
   emitAwaitAll,
   emitKernelWait,
@@ -69,6 +70,7 @@ import {
   suspends,
   transformAsync,
 } from "../features/async/emit"
+import { writesAddonShim } from "../features/async/check"
 import { jsonRouteOf } from "../features/json/typed"
 import { isExecutorCall } from "../checker/nish-modules"
 import {
@@ -403,13 +405,14 @@ export const crossesMemories = (opts: Options): boolean => {
 export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
 
 /**
- * WP59 S3: whether the loader lists `sig`: a function the build describes to
- * its host (`FunctionSig.described`: the root package's own, so no std or
+ * WP59 S3: whether the host's description of the build lists `sig`, a page's
+ * loader and an addon's shim alike: a function the build describes to its
+ * host (`FunctionSig.described`: the root package's own, so no std or
  * dependency function) that is an external symbol (every one under
  * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
  * `src/interop/abi.ts` lists them.
  */
-const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
+const listedToHost = (opts: Options, sig: FunctionSig): boolean =>
   sig.described && !privateAbi(opts, sig.exported)
 
 /**
@@ -418,7 +421,7 @@ const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
  * crossing helpers its loader calls and no others.
  */
 const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
-  listedToPage(opts, sig) && wasmCarries(table, sig)
+  listedToHost(opts, sig) && wasmCarries(table, sig)
 
 /** The LLVM type a C function takes a parameter of the type `type` in, without its extension. */
 export const foreignParamType = (table: TypeTable, type: i32): string =>
@@ -1031,6 +1034,9 @@ export class Emitter {
       this.fn.emit("ret void")
     }
     if (suspends(sig)) {
+      if (writesAddonShim(this.opts) && listedToHost(this.opts, sig)) {
+        this.module.addFunction(emitAsyncEntry(this, sig))
+      }
       transformAsync(this, sig)
     }
     return this.fn
@@ -2221,7 +2227,7 @@ export class Emitter {
    */
   exportTakesRange(): boolean {
     const { table, opts } = this
-    return this.program.functions.some((sig) => listedToPage(opts, sig) && takesRange(table, sig))
+    return this.program.functions.some((sig) => listedToHost(opts, sig) && takesRange(table, sig))
   }
 
   /**
