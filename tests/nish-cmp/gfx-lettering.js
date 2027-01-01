@@ -2,7 +2,11 @@
 // library does not have that module, so it refuses them.
 const changelog = "WP117 S4 — signs and scoreboards in a real font"
 
-export const declared = ["tests/link/gfx_lettering/main.ts"].map((program) => ({
+export const declared = [
+  "bench/std-gfx-drawing.ts",
+  "tests/link/gfx_lettering/main.ts",
+  "tests/link/gfx_lettering_wasm/main.ts",
+].map((program) => ({
   program,
   file: "exit",
   changelog,

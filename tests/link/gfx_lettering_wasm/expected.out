@@ -18,10 +18,12 @@ PASS middle: half the width before x
 PASS right: the width before x
 PASS the letters stand on y
 PASS and are as high as the font says
-PASS a hole stays open
+PASS a pair is written as close as it is measured
+PASS a hole stays open and the curves are round
 PASS the path before stays
 PASS as an eraser
 PASS as a clip
+PASS stroke draws all the way round
 PASS spaces add nothing
 PASS no size of 0
 PASS no size below 0
@@ -38,6 +40,13 @@ PASS the path before no place still fills
 PASS a closed part before no place stays closed
 PASS no text on a refused path
 PASS and the path stays refused
+PASS the same text again takes no more memory
 PASS kept: the first call writes
 PASS kept: a later call writes the same letters in another order
 PASS kept: and the first text again
+PASS a part that ends at a control point
+PASS a part that starts at a control point
+PASS a part of control points only
+PASS large glyphs are written
+PASS and not all of them are kept
+PASS letters after them are written

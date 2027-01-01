@@ -460,7 +460,8 @@ export class Scoreboard {
 }
 ```
 
-`image` is a `gfxImage` of 512 by 128, as the sign at the top of this page makes.
+`image` is made as for the sign at the top of this page, but with
+`new GfxImageDesc(512, 128)`.
 
 ## When a call answers false
 
@@ -495,6 +496,7 @@ program, and makes the memory of a page about 34 MiB larger.
 `clear` needs none, and `fillRect` needs none unless `at` has turned it. The
 first `clip()` adds a byte for each pixel of the picture.
 
-A `GfxLettering` keeps the outline of each letter that it has written, and its room for
-one line. Make one for each font and keep it. To write the same letters again then
-takes no more memory, whatever the size and the order.
+A `GfxLettering` keeps the outlines of the letters that it has written, up to
+several hundred, and its room for one line. Make one for each font and keep it. To
+write the same text again at the same size then takes no more memory. A new letter, a
+larger size or a longer text can take more.

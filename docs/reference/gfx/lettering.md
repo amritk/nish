@@ -22,13 +22,14 @@ import { GfxDrawing } from "nish/gfx/drawing"
 import { GfxLettering, LETTERING_MIDDLE } from "nish/gfx/lettering"
 import { parseFont } from "nish/font/ttf"
 
-// Writes a word in the middle of a sign, as large as the sign lets it be.
-export const write = (bytes: u8[], sign: GfxDrawing, word: string): boolean => {
+// `bytes` is a TrueType file.
+export const letteringIn = (bytes: u8[]): GfxLettering | null => {
   const font = parseFont(bytes)
-  if (font.isErr()) {
-    return false
-  }
-  const words = new GfxLettering(new Face(font.value))
+  return font.isOk() ? new GfxLettering(new Face(font.value)) : null
+}
+
+// Writes a word in the middle of a sign, as large as the sign lets it be.
+export const write = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
   const size = words.sizeToFit(word, 64, 220)
   sign.begin()
   return words.add(sign, word, 128, 64 + words.drop(size), size, LETTERING_MIDDLE) && sign.fill()
@@ -48,8 +49,9 @@ A text is one line, and as wide as `TextLines` of `nish/ui/text` makes it, kerni
 and all. A line feed in it counts as a space.
 
 A `GfxLettering` keeps the room that it needed for one text for the next one, and the
-outline of each letter that it added. Make one for each font, and not one for each
-text. To add a text again, or others of the same letters, then takes no more memory.
+outlines of the letters that it added, up to several hundred. Make one for each font,
+and not one for each text. To paint the same text again at the same size then takes no
+more memory. A new letter, a larger size or a longer text can take more.
 
 ## Classes
 

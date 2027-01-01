@@ -7,13 +7,14 @@
  *     import { GfxLettering, LETTERING_MIDDLE } from "nish/gfx/lettering"
  *     import { parseFont } from "nish/font/ttf"
  *
- *     // Writes a word in the middle of a sign, as large as the sign lets it be.
- *     export const write = (bytes: u8[], sign: GfxDrawing, word: string): boolean => {
+ *     // `bytes` is a TrueType file.
+ *     export const letteringIn = (bytes: u8[]): GfxLettering | null => {
  *       const font = parseFont(bytes)
- *       if (font.isErr()) {
- *         return false
- *       }
- *       const words = new GfxLettering(new Face(font.value))
+ *       return font.isOk() ? new GfxLettering(new Face(font.value)) : null
+ *     }
+ *
+ *     // Writes a word in the middle of a sign, as large as the sign lets it be.
+ *     export const write = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
  *       const size = words.sizeToFit(word, 64, 220)
  *       sign.begin()
  *       return words.add(sign, word, 128, 64 + words.drop(size), size, LETTERING_MIDDLE) && sign.fill()
@@ -26,8 +27,9 @@
  * and all. A line feed in it counts as a space.
  *
  * A `GfxLettering` keeps the room that it needed for one text for the next one, and the
- * outline of each letter that it added. Make one for each font, and not one for each
- * text. To add a text again, or others of the same letters, then takes no more memory.
+ * outlines of the letters that it added, up to several hundred. Make one for each font,
+ * and not one for each text. To paint the same text again at the same size then takes no
+ * more memory. A new letter, a larger size or a longer text can take more.
  */
 
 import { FONT_MAX_POINTS, Outline } from "../font/ttf"
@@ -53,6 +55,13 @@ const ANY_ROOM: f64 = 1e18
 // What a size that came out too large by rounding is multiplied by: 1 - 2^-50. The
 // size and the width it gives are a few roundings of 2^-53 each.
 const A_BIT_LESS: f64 = 1 - 1 / 1125899906842624
+
+// How many points the kept outlines can have when a `GfxLettering` keeps one more, and
+// how many each outline counts for besides its own. A point takes 17 bytes. A small file
+// can have thousands of glyphs of `FONT_MAX_POINTS` each, and to keep them all would take
+// gigabytes.
+const KEPT_POINTS: f64 = 131072
+const OUTLINE_COST: f64 = 128
 
 const isSize = (size: f64): boolean => size > 0 && size <= LETTERING_MAX_SIZE
 
@@ -116,6 +125,10 @@ export class GfxLettering {
   // a text that is painted again and again must not ask for it again.
   private readonly glyphs: i32[] = []
   private readonly outlines: Outline[] = []
+  // What `outlines` counts for, in points.
+  private points: f64 = 0
+  // Where a glyph goes that is not kept.
+  private readonly spare: Outline = new Outline()
 
   /**
    * Lettering in a font.
@@ -151,8 +164,11 @@ export class GfxLettering {
     const end = line.start(1)
     for (let i: i32 = 0; i < end; i++) {
       trace(drawing, this.outline(line.glyph(i)), scale, left + line.x(i), y)
+      if (!drawing.keepPath()) {
+        return false
+      }
     }
-    return drawing.keepPath()
+    return true
   }
 
   /**
@@ -205,7 +221,8 @@ export class GfxLettering {
     return isSize(size) ? ((toF64(ascent) + toF64(descent)) / 2) * (size / toF64(unitsPerEm)) : 0
   }
 
-  // The outline of a glyph, which is empty for one that the font cannot give.
+  // The outline of a glyph, which is empty for one that the font cannot give. It holds
+  // until the next call.
   private outline(glyph: i32): Outline {
     const { glyphs, outlines } = this
     for (let i: i32 = 0; i < toI32(glyphs.length) && i < toI32(outlines.length); i++) {
@@ -213,10 +230,14 @@ export class GfxLettering {
         return outlines[i]
       }
     }
-    const made = new Outline()
+    const isKept = this.points < KEPT_POINTS
+    const made = isKept ? new Outline() : this.spare
     this.face.font.outline(glyph, made).isOk()
-    glyphs.push(glyph)
-    outlines.push(made)
+    if (isKept) {
+      glyphs.push(glyph)
+      outlines.push(made)
+      this.points += OUTLINE_COST + toF64(made.points)
+    }
     return made
   }
 
