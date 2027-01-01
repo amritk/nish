@@ -18,6 +18,14 @@
 // `--rounds` is 5 by default and at least 3, since a spread of one or two
 // ratios is no band; widen it when the band is wider than the difference.
 //
+// `--headers browser` sends each request with the headers of a desktop browser
+// (`browser-headers.mjs`) and adds a row for HTTP/2 from a client that indexes
+// none of them (`--encoder-header-table-size=0`). h2load repeats one request,
+// so in the plain HTTP/2 row every header after the first is an index and no
+// string is decoded; in the added row, as over HTTP/3, each request carries
+// them as literals. The HTTPS/1.1 row is left out: the interop server holds an
+// HTTP/1.1 head to less than that cookie and answers 431.
+//
 // Linux only (`taskset`), run from the repository root (the `www` path).
 //
 // HTTP/3: h2load speaks it only when built with ngtcp2 and nghttp3, which
@@ -31,6 +39,7 @@
 // it runs `--h3-requests` (2,000) rather than `--requests`.
 import { spawn, spawnSync } from "node:child_process"
 import { availableParallelism } from "node:os"
+import { browserHeaders } from "./browser-headers.mjs"
 
 const args = process.argv.slice(2)
 let a = null
@@ -41,6 +50,7 @@ let clients = 16
 let streams = 8
 let slots = 64
 let h3Requests = 2000
+let headers = "none"
 for (let k = 0; k < args.length; k++) {
   const arg = args[k]
   if (arg === "--bin") {
@@ -59,6 +69,8 @@ for (let k = 0; k < args.length; k++) {
     h3Requests = Number(args[++k])
   } else if (arg === "--slots") {
     slots = Number(args[++k])
+  } else if (arg === "--headers") {
+    headers = args[++k]
   } else {
     a = null
     break
@@ -66,7 +78,7 @@ for (let k = 0; k < args.length; k++) {
 }
 if (a === null) {
   console.error(
-    "usage: node bench/h2load.mjs --bin <server> [--against <server>] [--rounds n] [--requests n] [--clients n] [--streams n] [--h3-requests n] [--slots n]"
+    "usage: node bench/h2load.mjs --bin <server> [--against <server>] [--rounds n] [--requests n] [--clients n] [--streams n] [--h3-requests n] [--slots n] [--headers none|browser]"
   )
   process.exit(2)
 }
@@ -79,6 +91,10 @@ for (const [name, n] of Object.entries(counts)) {
     console.error(`--${name} wants a whole number from 1`)
     process.exit(2)
   }
+}
+if (headers !== "none" && headers !== "browser") {
+  console.error("--headers wants none or browser")
+  process.exit(2)
 }
 if (rounds < 3) {
   console.error("--rounds wants at least 3: the spread of fewer ratios is no noise band")
@@ -157,6 +173,7 @@ const h2load = async (extra, url, n) => {
     String(clients),
     "-n",
     String(n),
+    ...(headers === "browser" ? browserHeaders.flatMap((h) => ["-H", h]) : []),
     ...extra,
     url,
   ]
@@ -201,18 +218,40 @@ const measure = async () => {
   }
 
   scenarios.push(
-    {
-      name: `HTTPS/1.1 h2load --h1 c=${clients}`,
-      run: (s) => h2load(["--h1"], `https://127.0.0.1:${s.h1s}/hello`, requests),
-    },
+    ...(headers === "browser"
+      ? []
+      : [
+          {
+            name: `HTTPS/1.1 h2load --h1 c=${clients}`,
+            run: (s) => h2load(["--h1"], `https://127.0.0.1:${s.h1s}/hello`, requests),
+          },
+        ]),
     {
       name: `HTTP/2 h2load c=${clients} m=${streams}`,
       run: (s) => h2load(["-m", String(streams)], `https://127.0.0.1:${s.h2}/hello.txt`, requests),
     },
+    ...(headers === "browser"
+      ? [
+          {
+            name: `HTTP/2 h2load c=${clients} m=${streams}, nothing indexed`,
+            run: (s) =>
+              h2load(
+                ["-m", String(streams), "--encoder-header-table-size=0"],
+                `https://127.0.0.1:${s.h2}/hello.txt`,
+                requests
+              ),
+          },
+        ]
+      : []),
     h3Native
       ? {
-          name: `HTTP/3 h2load c=${clients}`,
-          run: (s) => h2load(["--alpn-list=h3"], `https://127.0.0.1:${s.quic}/hello.txt`, requests),
+          name: `HTTP/3 h2load c=${clients} m=${streams}`,
+          run: (s) =>
+            h2load(
+              ["--alpn-list=h3", "-m", String(streams)],
+              `https://127.0.0.1:${s.quic}/hello.txt`,
+              requests
+            ),
         }
       : { name: `HTTP/3 main h3-load c=1, ${h3Requests} requests, in process`, run: (_s, bin) => h3Load(bin) }
   )
@@ -240,7 +279,7 @@ try {
   stopAll()
 }
 
-console.log(`a ${a}, b ${b}: ${rounds} rounds, ${requests} requests each, ${slots} slots`)
+console.log(`a ${a}, b ${b}: ${rounds} rounds, ${requests} requests each, ${slots} slots, ${headers} headers`)
 console.log("| scenario | a req/s | b req/s | b / a (min–max) |")
 console.log("| --- | ---: | ---: | ---: |")
 for (const [k, scenario] of scenarios.entries()) {

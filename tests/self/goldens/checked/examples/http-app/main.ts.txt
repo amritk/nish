@@ -52540,7 +52540,7 @@ module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 unsafe import 94:10 wrappingAdd from "nish:unsafe"
-unsafe call 1843:26 wrappingAdd (node 7186)
+unsafe call 1866:26 wrappingAdd (node 7333)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -52842,18 +52842,20 @@ function hpackHuffmanDecode(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -18:7 acc: u64 (let)
-  local -15:7 bits: u32 (let)
-  local -14:9 end: i64 (const)
-  local -13:7 i: i32 (let)
-  local -6:9 row: u32 (let)
-  local -4:13 next: u32 (const)
-  local -3:13 found: u32 (const)
-  local +6:9 sym: i32 (let)
-  local +16:13 code: u32 (const)
-  local +20:13 at: i64 (const)
-  local +22:15 slot: u32 (const)
-  local +33:13 ones: u64 (const)
+  local -33:7 acc: u64 (let)
+  local -30:7 bits: u32 (let)
+  local -29:9 end: i64 (const)
+  local -28:7 i: i32 (let)
+  local -24:13 four: u32 (const)
+  local -11:9 taken: u32 (let)
+  local -9:13 next: u32 (const)
+  local -8:13 entry: u32 (const)
+  local +8:9 row: u32 (let)
+  local +9:9 sym: i32 (let)
+  local +19:13 code: u32 (const)
+  local +23:13 at: i64 (const)
+  local +25:15 slot: u32 (const)
+  local +40:13 ones: u32 (const)
 function HpackCursor.constructor(this: HpackCursor, buf: u8[], off: i32, len: i32): void -> @nish.HpackCursor.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf len off

@@ -11198,3 +11198,93 @@ load on the same 4 cores, five interleaved rounds of 3 seconds, gave
 The change lies between two runs of one binary. At that size nearly all the CPU
 is in the kernel and in the server's own per-event work, so the gain is for
 servers that receive larger messages.
+
+## HPACK and QPACK: decoding Huffman strings
+
+A browser compresses its user agent, cookies and other long header values with
+HPACK's Huffman code. Over HTTP/3 Nish decodes them again on every request,
+because it keeps no table of a client's earlier headers; over HTTP/2 only when a
+value is new or the client does not use that table. `hpackHuffmanDecode` now keeps
+the bits it has not decoded at the top of its register, takes a code with one
+shift, and refills four bytes at a time. Each table entry holds the symbol beside
+its code's length. Every string is accepted, refused and decoded as before.
+
+Measured on 2027-01-02 on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4
+logical cores, Linux. The base is the same tree with `std/net/hpack.ts` from
+`2aaf409c2`, and the change is the commit that adds this section. Rounds
+are interleaved, a ratio is the median of each round's own ratio with its lowest
+and highest, and the last column is the base against a copy of itself.
+
+**Requests a second**, the interop test server under `h2load` with a desktop
+browser's headers, a 1.2 KB cookie among them, 15 rounds of 400,000 requests:
+
+| load | base | build | against the base | band |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP/2 h2load c=32 m=10 | 240,231 | 242,202 | +0.8% [-8.0, +6.4] | -0.1% [-8.0, +4.8] |
+| HTTP/2 h2load c=32 m=10, nothing indexed | 103,669 | 110,495 | +5.9% [+1.1, +16.3] | -2.1% [-4.7, -0.3] |
+| HTTP/3 h2load c=32 m=10 | 81,228 | 84,999 | +3.9% [-1.1, +8.0] | -1.6% [-6.9, +2.9] |
+
+"Nothing indexed" is a client that turned HPACK's table of repeated headers off.
+To measure them again, build the same server twice, with a `git checkout` of the
+old file between them. The HTTP/3 row needs the `h2load` that
+`bench/h3-latency/build-tools.sh` installs, on the `PATH`:
+
+```sh
+build/nish tests/link/net_interop_server/main.ts -o build/b.ir/ --link build/interop-b --allow-panics
+git checkout 2aaf409c2 -- std/net/hpack.ts
+build/nish tests/link/net_interop_server/main.ts -o build/a.ir/ --link build/interop-a --allow-panics
+git checkout HEAD -- std/net/hpack.ts
+node bench/h2load.mjs --bin build/interop-a --against build/interop-b --headers browser \
+  --clients 32 --streams 10 --rounds 15 --requests 400000
+```
+
+**Server CPU a request**, in microseconds, nine rounds of 5 seconds with 32
+connections, the server alone on one core. This rig is not in the tree, so this
+table cannot be rerun from `main`:
+
+| load | base | build | against the base | rounds lower | band |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HTTP/3, full load, browser headers | 11.62 | 11.16 | -4.3% [-5.4, -3.4] | 9 of 9 | +0.2% [-1.5, +5.2] |
+| HTTP/3, full load, no extra headers | 3.93 | 3.89 | -0.4% [-2.6, +5.1] | 6 of 9 | -0.1% [-1.5, +1.7] |
+| HTTP/3, 19,200 requests/s, browser headers | 19.47 | 18.95 | -2.2% [-8.0, +0.4] | 8 of 9 | +0.0% [-5.5, +4.5] |
+| HTTP/2, full load, browser headers | 4.08 | 4.11 | +3.0% [-5.0, +5.4] | 3 of 9 | +2.7% [-2.8, +7.7] |
+| HTTP/2, full load, browser headers, nothing indexed | 9.53 | 9.04 | -5.3% [-7.9, +3.7] | 8 of 9 | -0.3% [-3.6, +1.0] |
+| HTTP/2, 19,200 requests/s, browser headers, nothing indexed | 19.91 | 17.83 | -7.8% [-20.4, +1.4] | 7 of 9 | +2.1% [-8.2, +10.8] |
+
+HTTP/3 at full load with browser headers spends 4.3% less CPU on a request, and
+each of its nine rounds is outside the band. HTTP/2 with nothing indexed has its
+median outside the band, but its rounds overlap it. Ordinary HTTP/2, and both
+protocols at a moderate load, did not move by more than the noise. In five
+profiles of the HTTP/3 load the base spent a median of 46% of the server's CPU
+in `hpackHuffmanDecode`.
+
+**The decoder alone**, `bench/hpack-huffman.ts`, in nanoseconds to decode each set
+of strings once, 11 rounds on one core (`bench/README.md` has the commands):
+
+| strings | base | build | against the base | band |
+| --- | ---: | ---: | ---: | ---: |
+| a desktop browser, 1.2 KB cookie | 4,237 | 3,639 | -14.2% [-15.8, -6.5] | -0.4% [-2.2, +4.2] |
+| an API client, short fields | 115 | 80 | -30.3% [-34.5, -23.9] | -3.0% [-7.2, +22.7] |
+| only 24-bit codes | 27,036 | 23,752 | -12.2% [-13.7, -10.2] | -0.1% [-1.3, +2.3] |
+| only 10-bit codes | 5,005 | 5,363 | +7.4% [+4.3, +8.8] | +0.2% [-1.6, +2.0] |
+
+**What costs more.** Instructions counted with callgrind, over strings of 2 KB and of
+1 to 32 octets made of one or two code lengths. A long string of only 10-bit codes
+takes 101.21 an octet instead of 90.61 (+11.7%), a string of one octet 117 instead
+of 105, and a two-octet string holding a 13-bit code 147 instead of 130. The
+slowest string fell from 186.87 an octet to 166.00, both short ones of 30-bit codes,
+and the slowest of 2 KB from 183.05 to 157.69, so a peer's most expensive string is
+cheaper than it was.
+
+### Measured and not kept
+
+- **Reserving the output and storing by index** instead of `push` was slower, and
+  would have let the length a peer sends decide an allocation.
+- **A wider table.** The 1,533 symbols of the browser's headers need 1,488, 1,350
+  or 1,156 lookups with a table of 10, 11 or 12 bits that can hold two symbols, for
+  at least four times the table in the cache of a server doing other work.
+- **Remembering decoded strings on a connection** was not built. For an allowlist of
+  fields other than cookies it would save at most about 0.7 µs of a browser request,
+  an estimate made on an earlier base and before the cost of comparing and copying. For cookies it would
+  keep a credential longer, and let the timing of a shared connection help somebody
+  guess it.

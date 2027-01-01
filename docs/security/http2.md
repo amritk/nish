@@ -282,6 +282,28 @@ the second of which hands each Huffman function and a cursor a window past
 its one byte and prints each answer; with a guard removed, its line changes
 or the read past the buffer panics).
 
+`hpackHuffmanDecode` keeps the bits it has not decoded at the top of its
+register, and each entry of the eight-bit table holds its symbol and its code's
+length. The zeros below the last bits can look like the rest of a code, so a
+code is taken only when its length is within the bits held; the end of the
+string, where that matters, still has to be padding of at most seven bits, all
+ones. Nothing is reserved from the length a peer sends: `out` grows only as
+octets are decoded.
+
+The table is 257 entries of four bytes, 1,028 bytes on the heap for each
+`HpackHuffman`. It is read at the next eight coded bits, and the branches follow
+the lengths of the codes, so the decoder's time and the cache lines it touches
+depend on the value it decodes, a cookie or an `authorization` field included.
+It is not constant time and no promise here rests on it being so: a secret is
+kept from a peer's guesses by the never-indexed representation (RFC 7541 §7.1).
+
+`net_hpack` holds the function to a second decoder that walks the code
+bit by bit: on every string of up to two octets, on each of the 257 codes
+(EOS is one) starting at every bit of an octet, whole, an octet short, an octet
+over and with its padding spoiled, and on 4,000 mixed strings, with the same
+answer and the same octets left in `out`
+(`link/net_hpack: exits with 0 and stdout matches expected.out`).
+
 HPACK's checks on the numbers the program chooses answer too, since the
 examples-strict work: `hpack.ts` has no panic site left. `hpackEncodeInteger`,
 `HpackEncoder.encodeField`, `setMaxTableSize`, `setSettingsLimit` and

@@ -543,10 +543,10 @@ export class HpackHuffman {
    */
   lengths: i32[]
   /**
-   * Two tables in one, so that the second takes no memory of its own: the low 16 bits of entry `i` are the
-   * `i`th symbol in code order, and the high 16 bits, for `i` below 256, are the symbol whose code the octet
-   * `i` starts with and that code's length, as `length << 8 | symbol`, or 0 when the code is longer than
-   * eight bits.
+   * Two tables in one, so that the second takes no memory of its own. Bits 6 to 14 of entry `i` are the
+   * `i`th symbol in code order (nine bits, for EOS is 256). For `i` below 256, the other fields are the code
+   * the octet `i` starts with: its length in bits 0 to 5 and its symbol in bits 16 to 23, both 0 when that
+   * code is longer than eight bits.
    * @internal Read by `hpackHuffmanDecode`; not for callers.
    */
   symbols: i32[]
@@ -621,7 +621,7 @@ export class HpackHuffman {
         const at: i32 = this.countAt[len]
         const next: i32 = this.firstCode[len]
         if (at >= 0 && at < toI32(this.symbols.length) && next < 1073741824) {
-          this.symbols[at] = sym
+          this.symbols[at] = sym << 6
           this.codes[sym] = next
           this.countAt[len] = at + 1
           this.firstCode[len] = next + 1
@@ -646,7 +646,7 @@ export class HpackHuffman {
     }
     // A code of `len` bits starts the `2^(8 - len)` octets from the code itself, moved to the top. Unsigned:
     // the shift is at most three and the run at most eight octets, so neither sum can wrap. The code tells
-    // its octets from every other code's, so each entry's high bits are set once.
+    // its octets from every other code's, so each entry's two fields are set once.
     for (
       let sym: i32 = 0;
       sym < 256 && sym < toI32(this.lengths.length) && sym < toI32(this.codes.length);
@@ -659,7 +659,7 @@ export class HpackHuffman {
         for (let k: u32 = 0; k < toU32(1) << spare; k += 1) {
           const at: u32 = start + k
           if (at < 256 && at < toU32(this.symbols.length)) {
-            this.symbols[at] = this.symbols[at] | (((len << 8) | sym) << 16)
+            this.symbols[at] = this.symbols[at] | (sym << 16) | len
           }
         }
       }
@@ -806,32 +806,50 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
   if (off < 0 || len < 0 || off > toI32(src.length) || len > toI32(src.length) - off) {
     return HPACK_ERR_WINDOW
   }
-  // The bits read and not yet decoded are the low `bits` of `acc`; what is above them is spent, and every
-  // read masks it off.
+  // The bits read and not yet decoded are the top `bits` of `acc`, and every bit below them is 0: the next
+  // octet is a shift by a constant, and taking a code is a shift by its length.
   let acc: u64 = 0
-  // Unsigned: a refill stops at 56 or more and adds eight at a time, so it never passes 63, and a symbol
-  // takes no more than it holds.
+  // Unsigned: a refill adds only what fits above 64 - `bits`, so it never passes 64, and a symbol takes no
+  // more than it holds.
   let bits: u32 = 0
   const end: i64 = toI64(off) + toI64(len)
   let i: i32 = off
   while (true) {
-    while (bits < 56 && i >= 0 && toI64(i) < end && i < toI32(src.length)) {
-      acc = (acc << toU64(8)) | toU64(src[i])
+    // Four bytes at once while the window has them, then what fits one at a time.
+    if (bits <= 32 && i >= 0 && toI64(i) + 4 <= end && i <= toI32(src.length) - 4) {
+      const four: u32 =
+        (toU32(src[i]) << 24) | (toU32(src[i + 1]) << 16) | (toU32(src[i + 2]) << 8) | toU32(src[i + 3])
+      acc = acc | (toU64(four) << toU64(32 - bits))
+      bits += 32
+      i += 4
+    }
+    while (bits <= 56 && i >= 0 && toI64(i) < end && i < toI32(src.length)) {
+      acc = acc | (toU64(src[i]) << toU64(56 - bits))
       bits += 8
       i += 1
     }
-    let row: u32 = 5
-    if (bits >= 8) {
-      const next: u32 = toU32((acc >> toU64(bits - 8)) & toU64(255))
-      const found: u32 = next < toU32(h.symbols.length) ? toU32(h.symbols[next]) >> 16 : 0
-      if (found !== 0) {
-        bits -= found >> 8
-        out.push(toU8(found & 255))
-        continue
+    // Every code of eight bits or fewer in turn, until one is longer or is not all there: the zeros below
+    // the last bits can look like the rest of a code, which its length against `bits` tells.
+    let taken: u32 = 1
+    while (taken !== 0) {
+      const next: u32 = toU32(acc >> toU64(56))
+      const entry: u32 = next < toU32(h.symbols.length) ? toU32(h.symbols[next]) : 0
+      taken = entry & 63
+      if (taken > bits) {
+        taken = 0
       }
-      row = 9
+      if (taken !== 0) {
+        acc = acc << toU64(taken)
+        bits -= taken
+        out.push(toU8((entry >> 16) & 255))
+      }
     }
-    // No code of eight bits or fewer, or fewer than eight bits left: each longer length is tried in turn.
+    // A longer code may not be all there yet.
+    if (bits < toU32(HPACK_HUFFMAN_MAX_BITS) && toI64(i) < end) {
+      continue
+    }
+    // Each length past eight is tried in turn.
+    let row: u32 = 9
     let sym: i32 = -1
     while (row <= bits) {
       if (
@@ -842,7 +860,7 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
       ) {
         return HPACK_ERR_HUFFMAN_PADDING
       }
-      const code: u32 = toU32((acc >> toU64(bits - row)) & ((toU64(1) << toU64(row)) - toU64(1)))
+      const code: u32 = toU32(acc >> toU64(64 - row))
       // The difference is taken in `i64`, where it cannot overflow: the code is under 2^30 and every
       // table entry an `i32`. Past the test `at` is in `[0, 2^31)`, which `toU32` keeps whole, and the
       // slot is `u32` like the rank it starts from; a slot outside `symbols` matches no code.
@@ -852,21 +870,26 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
         if (slot >= toU32(h.symbols.length)) {
           return HPACK_ERR_HUFFMAN_PADDING
         }
-        sym = h.symbols[slot] & 65535
+        sym = (h.symbols[slot] >> 6) & 511
         break
       }
       row += 1
     }
     if (sym < 0) {
-      // Thirty bits always end a symbol, so this is the end of the input: what is left is padding.
-      const ones: u64 = (toU64(1) << toU64(bits)) - toU64(1)
-      return bits > 7 || (acc & ones) !== ones ? HPACK_ERR_HUFFMAN_PADDING : HPACK_OK
+      // Thirty bits always end a symbol, so this is the end of the input: what is left is padding, which
+      // with ones below it is an octet of ones.
+      if (bits > 7) {
+        return HPACK_ERR_HUFFMAN_PADDING
+      }
+      const ones: u32 = (toU32(1) << (8 - bits)) - 1
+      return (toU32(acc >> toU64(56)) | ones) !== 255 ? HPACK_ERR_HUFFMAN_PADDING : HPACK_OK
     }
     if (sym === HPACK_EOS) {
       return HPACK_ERR_HUFFMAN_EOS
     }
-    out.push(toU8(sym))
+    acc = acc << toU64(row)
     bits -= row
+    out.push(toU8(sym))
   }
 }
 

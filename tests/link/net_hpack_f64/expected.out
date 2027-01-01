@@ -104,6 +104,12 @@ PASS  every byte value round-trips
 PASS  the empty string codes to nothing
 PASS  a window decodes alone
 PASS  a window's symbols
+PASS  every string of up to two octets is asked
+PASS  and decodes as it does bit by bit
+PASS  every code at every start and end decodes as it does bit by bit
+PASS  with every verdict among them
+PASS  long strings decode as they do bit by bit
+PASS  the strings of codes whole, the random ones refused
 PASS  a 34-byte entry fits a 60-byte table
 PASS  a 61-byte entry empties a 60-byte table
 PASS  two newest of forty survive eviction
@@ -207,4 +213,4 @@ PASS  static field, an empty value of a named entry, indexable, huffman
 PASS  static field, an empty value of a named entry, never indexed, plain
 PASS  static field, an empty value of a named entry, never indexed, huffman
 PASS  static fields are appended in turn
-hpack: 209 passed, 0 failed, 0 skipped
+hpack: 215 passed, 0 failed, 0 skipped

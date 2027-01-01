@@ -769,6 +769,32 @@ node bench/run.mjs --only crypto                   # --record, from this runner 
 The two drivers below time Nish against itself only: they are baselines for
 one kernel's own work packages, not comparisons with other languages.
 
+## HPACK Huffman decoding
+
+`hpack-huffman.ts` times `hpackHuffmanDecode`, the function HTTP/2 and HTTP/3
+decode every Huffman-coded field with, on four shapes: a desktop browser's
+headers with a 1.2 KB cookie, a plain API client's short ones, and strings of
+only 24-bit or only 10-bit codes, which a hostile peer would send. It is not in
+this suite's tables and has no twins. Build it in a checkout of each version
+and alternate the two programs; their checksums must agree.
+
+```bash
+npm run build
+build/nish bench/hpack-huffman.ts -o build/hpack-huffman/ --link build/hpack-huffman/run --profile speed --allow-panics
+build/hpack-huffman/run 15    # lowest and median ns per 1,000 passes, and the coded octets, per shape
+```
+
+Every pass decodes the same strings, so the processor predicts them better than
+it would a server's next request: read the figures as the function's, not as a
+request's. For a whole request, build the interop server in both checkouts,
+copy the base's here as `build/interop-a`, and let `h2load.mjs` send those
+browser headers, with an h2load that speaks HTTP/3 for its HTTP/3 row:
+
+```bash
+build/nish tests/link/net_interop_server/main.ts -o build/interop.ir/ --link build/interop-b --allow-panics
+node bench/h2load.mjs --bin build/interop-a --against build/interop-b --headers browser --clients 32 --streams 10 --rounds 15 --requests 400000
+```
+
 ## AES-GCM
 
 `aes-gcm.ts` times the AEADs on the sizes a server seals and opens. AES-128-GCM
@@ -1976,7 +2002,7 @@ interop server's `WebTransport` bound beside an HTTP/3 slot when that slot
 is first served as `h3`. Two scripts measure what that costs and what it serves:
 
 ```bash
-build/nish tests/link/net_interop_server/main.ts -o build/interop.ir/ --link build/interop
+build/nish tests/link/net_interop_server/main.ts -o build/interop.ir/ --link build/interop --allow-panics
 node bench/pool-rss.mjs --bin build/interop --slots 16,64,256,1024    # memory and time to listen
 node bench/pool-rss.mjs --bin build/interop --slots 64,256 --per-pool # what one slot of each pool costs
 node bench/h2load.mjs --bin build/interop                             # throughput against itself: the noise band

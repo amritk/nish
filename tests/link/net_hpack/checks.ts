@@ -8,7 +8,8 @@
 // compared with the RFC's hex, then the RFC's hex decoded by an `HpackDecoder`
 // and compared with the list. After every step both tables are compared with
 // the RFC's listing of the dynamic table, entry by entry, and with its size.
-// `huffmanChecks` holds every code of Appendix B, `tableChecks` the eviction
+// `huffmanChecks` holds every code of Appendix B, `huffmanTwinChecks` the
+// decoder to one that reads bit by bit, `tableChecks` the eviction
 // and size-update rules C does not reach, and `refusalChecks` every block the
 // decoder must refuse. `staticChecks` holds `hpackEncodeStaticField` to the
 // bytes an `HpackEncoder` with an empty dynamic table writes.
@@ -736,6 +737,201 @@ export const huffmanChecks = (t: Suite): void => {
 };
 
 /**
+ * Appendix B as a binary tree, which reads a string one bit at a time: the plain
+ * decoder the library's is held to. Node `n`'s branches are `next[2n]` and
+ * `next[2n + 1]`: a node above 0, 0 for none, or `-1 - symbol`.
+ */
+class CodeTree {
+  next: i32[];
+
+  constructor() {
+    this.next = [0, 0];
+    const codes: string = appendixBCodes();
+    const lengths: string = appendixBLengths();
+    for (let sym: i32 = 0; sym <= 256; sym += 1) {
+      const code: i64 = digitsAt(codes, sym, 8, 16);
+      let node: i32 = 0;
+      for (let bit: i32 = toI32(digitsAt(lengths, sym, 2, 10)) - 1; bit >= 0; bit -= 1) {
+        const branch: i32 = node * 2 + toI32((code >> toI64(bit)) & toI64(1));
+        if (bit === 0) {
+          this.next[branch] = -1 - sym;
+        } else {
+          if (this.next[branch] === 0) {
+            this.next[branch] = toI32(this.next.length) / 2;
+            this.next.push(0);
+            this.next.push(0);
+          }
+          node = this.next[branch];
+        }
+      }
+    }
+  }
+
+  /** `hpackHuffmanDecode`'s contract over `src[off, off + len)`, a window inside `src`. */
+  decode(src: u8[], off: i32, len: i32, out: u8[]): i32 {
+    let node: i32 = 0;
+    let depth: i32 = 0;
+    let ones: boolean = true;
+    for (let k: i32 = 0; k < len * 8; k += 1) {
+      const bit: i32 = (toI32(src[off + k / 8]) >> ((k % 8) ^ 7)) & 1;
+      const to: i32 = this.next[node * 2 + bit];
+      depth += 1;
+      ones = ones && bit === 1;
+      node = to;
+      if (to < 0) {
+        if (to === -257) {
+          return HPACK_ERR_HUFFMAN_EOS;
+        }
+        out.push(toU8(-1 - to));
+        node = 0;
+        depth = 0;
+        ones = true;
+      }
+    }
+    return depth > 7 || !ones ? HPACK_ERR_HUFFMAN_PADDING : HPACK_OK;
+  }
+}
+
+/** Both decoders over one window, each after the octet its `out` already holds. Counts what was asked and what differed. */
+class Twins {
+  asked: i32;
+  differed: i32;
+  ok: i32;
+  eos: i32;
+  padding: i32;
+  h: HpackHuffman;
+  tree: CodeTree;
+
+  constructor() {
+    this.asked = 0;
+    this.differed = 0;
+    this.ok = 0;
+    this.eos = 0;
+    this.padding = 0;
+    this.h = new HpackHuffman();
+    this.tree = new CodeTree();
+  }
+
+  ask(src: u8[], off: i32, len: i32): void {
+    const got: u8[] = [toU8(7)];
+    const want: u8[] = [toU8(7)];
+    const verdict: i32 = hpackHuffmanDecode(this.h, src, off, len, got);
+    const expected: i32 = this.tree.decode(src, off, len, want);
+    let same: boolean = verdict === expected && toI32(got.length) === toI32(want.length);
+    for (let k: i32 = 0; same && k < toI32(got.length); k += 1) {
+      same = got[k] === want[k];
+    }
+    this.asked += 1;
+    this.differed += same ? 0 : 1;
+    this.ok += expected === HPACK_OK ? 1 : 0;
+    this.eos += expected === HPACK_ERR_HUFFMAN_EOS ? 1 : 0;
+    this.padding += expected === HPACK_ERR_HUFFMAN_PADDING ? 1 : 0;
+  }
+}
+
+/** Appends the low `len` bits of `code` to `bits`, one element a bit, the first bit first. */
+const pushBits = (bits: u8[], code: i64, len: i32): void => {
+  for (let k: i32 = len - 1; k >= 0; k -= 1) {
+    bits.push(toU8((code >> toI64(k)) & toI64(1)));
+  }
+};
+
+/** `bits` as octets, after `lead` octets of zeros and before two more, filled up to the octet with ones. */
+const packed = (bits: u8[], lead: i32): u8[] => {
+  const bytes: u8[] = [];
+  for (let k: i32 = 0; k < lead; k += 1) {
+    bytes.push(toU8(0));
+  }
+  for (let at: i32 = 0; at < toI32(bits.length); at += 8) {
+    let octet: i32 = 0;
+    for (let k: i32 = at; k < at + 8; k += 1) {
+      octet = octet * 2 + (k < toI32(bits.length) ? toI32(bits[k]) : 1);
+    }
+    bytes.push(toU8(octet));
+  }
+  bytes.push(toU8(0));
+  bytes.push(toU8(0));
+  return bytes;
+};
+
+/**
+ * `hpackHuffmanDecode` against a decoder that reads one bit at a time: the
+ * verdict and every octet appended, which an error keeps too. Every string of
+ * up to two octets; then each of the 257 codes, EOS among them, after nought to
+ * thirteen short codes, so that it starts at every bit of an octet and on
+ * either side of every refill, with the string ending in its padding, one octet
+ * early, in a padding bit that is 0, and one octet of ones late; then long
+ * strings of random octets, and of random codes.
+ */
+export const huffmanTwinChecks = (t: Suite): void => {
+  const twins = new Twins();
+  const none: u8[] = [];
+  twins.ask(none, 0, 0);
+  for (let a: i32 = 0; a < 256; a += 1) {
+    const one: u8[] = [toU8(255), toU8(a), toU8(0)];
+    twins.ask(one, 1, 1);
+    for (let b: i32 = 0; b < 256; b += 1) {
+      const two: u8[] = [toU8(0), toU8(a), toU8(b), toU8(255)];
+      twins.ask(two, 1, 2);
+    }
+  }
+  t.eqI32("every string of up to two octets is asked", twins.asked, 65793);
+  t.eqI32("and decodes as it does bit by bit", twins.differed, 0);
+
+  const codes: string = appendixBCodes();
+  const lengths: string = appendixBLengths();
+  const ends = new Twins();
+  for (let sym: i32 = 0; sym <= 256; sym += 1) {
+    const code: i64 = digitsAt(codes, sym, 8, 16);
+    const len: i32 = toI32(digitsAt(lengths, sym, 2, 10));
+    for (let before: i32 = 0; before <= 13; before += 1) {
+      const bits: u8[] = [];
+      for (let k: i32 = 0; k < before; k += 1) {
+        // "a", five bits: 00011.
+        pushBits(bits, 3, 5);
+      }
+      pushBits(bits, code, len);
+      const whole: i32 = (toI32(bits.length) + 7) / 8;
+      const good: u8[] = packed(bits, 1);
+      ends.ask(good, 1, whole);
+      ends.ask(good, 1, whole - 1);
+      ends.ask(good, 1, whole + 1);
+      good[1 + whole] = toU8(255);
+      ends.ask(good, 1, whole + 1);
+      if (toI32(bits.length) % 8 !== 0) {
+        good[whole] = toU8(toI32(good[whole]) - 1);
+        ends.ask(good, 1, whole);
+      }
+    }
+  }
+  t.eqI32("every code at every start and end decodes as it does bit by bit", ends.differed, 0);
+  t.ok("with every verdict among them", ends.ok > 0 && ends.eos > 0 && ends.padding > 0);
+
+  const long = new Twins();
+  let seed: u32 = 2463534242;
+  for (let round: i32 = 0; round < 4000; round += 1) {
+    const bits: u8[] = [];
+    const size: i32 = round % 97;
+    for (let k: i32 = 0; k < size; k += 1) {
+      seed = seed ^ (seed << 13);
+      seed = seed ^ (seed >> 17);
+      seed = seed ^ (seed << 5);
+      if (round % 2 === 0) {
+        pushBits(bits, toI64(seed >> 24), 8);
+      } else {
+        const sym: i32 = toI32((seed >> 16) & 255);
+        pushBits(bits, digitsAt(codes, sym, 8, 16), toI32(digitsAt(lengths, sym, 2, 10)));
+      }
+    }
+    const lead: i32 = round % 5;
+    const bytes: u8[] = packed(bits, lead);
+    long.ask(bytes, lead, toI32(bytes.length) - lead - 2);
+  }
+  t.eqI32("long strings decode as they do bit by bit", long.differed, 0);
+  t.ok("the strings of codes whole, the random ones refused", long.ok >= 2000 && long.eos + long.padding > 1000);
+};
+
+/**
  * What Appendix C does not reach: an entry larger than the table, eviction
  * long enough to compact the table's arrays, size updates both ways, and the
  * encoder's choice of representation when a table already holds the field.
@@ -961,6 +1157,7 @@ export const hpackChecks = (): i32 => {
   const t = new Suite("hpack");
   rfcChecks(t);
   huffmanChecks(t);
+  huffmanTwinChecks(t);
   tableChecks(t);
   refusalChecks(t);
   staticChecks(t);
