@@ -9221,7 +9221,7 @@ export const total = (n: i32): i32 => fill(n).length;
       const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
       check(
         `named_files ${flag}: an unnamed file's function is listed under the symbol its IR defines`,
-        defined && text.includes('"fill$"') && !text.includes('"fill"'),
+        defined && text.includes('"symbol":"fill$"') && !text.includes('"symbol":"fill"'),
         `defined: ${defined}\n${text}\n${shown(reported)}`
       )
     }

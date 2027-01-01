@@ -3270,7 +3270,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   An export of a file of the package the command line does not name is
   importable inside the program. No sidecar declares its functions or its
   methods, and the symbol of each is `hidden` and one no C name spells: a
-  function's takes a final `$`, and a method's (`C.m`) already holds a `.`
+  function's takes a final `$`, an instance of a generic one already holds a `$`
+  (`id$i32`), and a method's (`C.m`) a `.`
   (`tests/link/named_files_ir`, `named_files_header`, `named_files_type_only`).
   Its types are another matter. A header still defines the struct of a class or
   an interface such a file declares, and a handle an offered signature names

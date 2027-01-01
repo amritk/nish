@@ -1,1 +1,1 @@
-x
+util.ts:4:5: error: `panic` may panic here, and a module `noPanic` lists
