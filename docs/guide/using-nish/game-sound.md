@@ -863,6 +863,64 @@ explosive, a flash and smoke, and `Bomb` has the beep, planting, defusing and th
 blast. `bulletCrack`, `bulletWhiz` and `ricochet` make the sounds of a bullet.
 All of them start and end in silence, and none goes above 0.95.
 
+### Tune a sound
+
+`gunHandling`, `grenade`, `bomb`, `bulletCrack`, `bulletWhiz`, `ricochet` and
+`drumHit` take a `Tuning` as their last argument. It has three numbers, and each
+multiplies what the sound has already, so 1 changes nothing:
+
+| Field | What it multiplies | Held to |
+| --- | --- | --- |
+| `loudness` | the peak, which stays below 0.95 | 0 to 4 |
+| `pitch` | every pitch in the sound | 0.25 to 4 |
+| `length` | how long the sound is, and when each part of it comes | 0.25 to 4 |
+
+`drumHit` also takes a seed before the tuning, and another seed is another take
+of the same drum:
+
+<!-- nish:ok -->
+```ts
+import { Handling, gunHandling } from "nish/sound/guns"
+import { Drum, drumHit } from "nish/sound/instruments"
+import { Tuning } from "nish/sound/parts"
+
+const RATE: i32 = 48000
+
+export const main = (): i32 => {
+  // A magazine for a bigger gun: lower, slower and quieter.
+  const heavy = new Tuning()
+  heavy.pitch = 0.7
+  heavy.length = 1.5
+  heavy.loudness = 0.8
+  const plain = gunHandling(RATE, Handling.MagazineIn, 1)
+  const big = gunHandling(RATE, Handling.MagazineIn, 1, heavy)
+  console.log(`a magazine of ${plain.length} samples, and ${big.length} when it is tuned`)
+
+  // A short, high snare, and a second take of it.
+  const tight = new Tuning()
+  tight.pitch = 1.3
+  tight.length = 0.5
+  const first = drumHit(Drum.Snare, 1, tight)
+  const second = drumHit(Drum.Snare, 2, tight)
+  console.log(`a snare of ${drumHit(Drum.Snare).length} samples, and two takes of ${first.length} and ${second.length}`)
+  return 0
+}
+```
+
+```
+a magazine of 19200 samples, and 28800 when it is tuned
+a snare of 15360 samples, and two takes of 7680 and 7680
+```
+
+`handlingSeconds`, `grenadeSeconds` and `bombSeconds` answer for a sound without
+a tuning, so multiply by your `length`. An explosion is at the highest peak
+already, so a `loudness` above 1 does not raise it. Each sound is made when you
+call the function, so make your tuned sounds while the game loads.
+
+`gunShot` has a `GunSound` instead, and the instruments have no tuning. If you
+pass one of these functions as a value, wrap it in an arrow with the arguments
+you need: `(rate: i32, seed: i32): f32[] => bulletCrack(rate, seed)`.
+
 ### A shot in the world
 
 A fast bullet makes two bangs. It flies faster than sound and drags a crack
@@ -1087,6 +1145,9 @@ road, bass, bar 1, position 5: "H2" is not a note
 `ElectricPiano`, `Bells`, and the drums, which `drumKit` makes. They are worked
 out by the program, so there are no files to load. Each pitched one covers the
 range of notes you give it, and works out one note in every four.
+
+To make one drum, for your own sound effect or a kit of your own, call
+[`drumHit`](#tune-a-sound) with a seed and a `Tuning`.
 
 `renderAll` does that at once. To keep a loading screen moving, call
 `render(world, 48000)` once a frame instead, until it answers false: each call
