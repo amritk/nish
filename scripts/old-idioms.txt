@@ -138,7 +138,7 @@ consecutive-loads std/net/quic-recovery.ts 4
 consecutive-loads std/net/quic-stream.ts 11
 consecutive-loads std/net/quic.ts 10
 consecutive-loads std/net/serve.ts 21
-consecutive-loads std/net/static.ts 4
+consecutive-loads std/net/static.ts 3
 consecutive-loads std/net/tls-tcp.ts 5
 consecutive-loads std/net/tls.ts 5
 consecutive-loads std/net/tls/client.ts 1
@@ -217,11 +217,11 @@ loop-push src/checker/declarations.ts 1
 loop-push src/checker/expressions.ts 18
 loop-push src/checker/generics.ts 23
 loop-push src/checker/hygiene.ts 4
-loop-push src/checker/loop-flow.ts 5
+loop-push src/checker/loop-flow.ts 2
 loop-push src/checker/members.ts 4
 loop-push src/checker/program.ts 1
 loop-push src/checker/script.ts 3
-loop-push src/checker/statements.ts 5
+loop-push src/checker/statements.ts 4
 loop-push src/checker/structs.ts 4
 loop-push src/checker/types.ts 6
 loop-push src/checker/visibility.ts 1
@@ -377,7 +377,7 @@ stem-prefix std/net/dns-message.ts 7
 stem-prefix std/net/dns-resolver.ts 25
 stem-prefix std/net/dns.ts 11
 stem-prefix std/net/grpc.ts 8
-stem-prefix std/net/handler.ts 22
+stem-prefix std/net/handler.ts 21
 stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
 stem-prefix std/net/http-fields.ts 19
@@ -405,8 +405,8 @@ stem-prefix std/net/quic-recovery.ts 8
 stem-prefix std/net/quic-stream.ts 17
 stem-prefix std/net/quic.ts 19
 stem-prefix std/net/router.ts 12
-stem-prefix std/net/serve.ts 25
-stem-prefix std/net/static.ts 20
+stem-prefix std/net/serve.ts 24
+stem-prefix std/net/static.ts 19
 stem-prefix std/net/tls-tcp.ts 2
 stem-prefix std/net/tls.ts 22
 stem-prefix std/net/tls/client.ts 7
@@ -437,4 +437,4 @@ stem-prefix std/text.ts 2
 stem-prefix std/yaml-json.ts 7
 stem-prefix std/yaml-lines.ts 2
 stem-prefix std/yaml-write.ts 10
-stem-prefix std/yaml.ts 38
+stem-prefix std/yaml.ts 37

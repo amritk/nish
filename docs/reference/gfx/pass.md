@@ -74,6 +74,9 @@ import {
   GFX_PASS_SHADERS_AT,
   GFX_PASS_SHADER_BYTES,
   GFX_PASS_SHADER_ERRORS,
+  GFX_PASS_SKELETONS_AT,
+  GFX_PASS_SKELETON_JOINTS_AT,
+  GFX_PASS_SKIN_JOINTS_AT,
   GFX_PASS_SLOT_FLOATS,
   GFX_PASS_SPLIT_AT,
   GFX_PASS_STATE,
@@ -327,7 +330,7 @@ For nish/gfx/mesh: marks the frame not ready, for a refused record.
 
 <scalar-card title="gfx​Pass​Reset" icon="phosphor/regular/function" href="#gfxpassreset">
 
-For a runner: forgets every target, shader, compute shader, storage, mesh and image, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage, mesh, image and skeleton, before a game's `setup`.
 
 </scalar-card>
 
@@ -1262,7 +1265,7 @@ false, for the refusing function to answer
 ### gfxPassReset
 
 For a runner: forgets every target, shader, compute shader, storage,
-mesh and image, before a game's `setup`.
+mesh, image and skeleton, before a game's `setup`.
 
 ```ts
 const gfxPassReset: () => void
@@ -2307,7 +2310,7 @@ A pass draws over what its target holds.
 
 </scalar-card>
 
-<scalar-card title="256" icon="phosphor/regular/hash">
+<scalar-card title="2,048" icon="phosphor/regular/hash">
 
 `GFX_MAX_COMMANDS: i32`
 
@@ -2323,7 +2326,7 @@ The compute shaders a game declares at most.
 
 </scalar-card>
 
-<scalar-card title="64" icon="phosphor/regular/hash">
+<scalar-card title="512" icon="phosphor/regular/hash">
 
 `GFX_MAX_DRAWS: i32`
 
@@ -2647,6 +2650,35 @@ Each shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an in
 
 </scalar-card>
 
+<scalar-card title="33" icon="phosphor/regular/hash">
+
+`GFX_PASS_SKELETONS_AT: i32`
+
+`GFX_PASS_STATE`'s slots for `nish/gfx/skin`: the skeletons declared, the
+joints they hold together, and how many joints of `GFX_SKIN_JOINTS` have been
+posed since the block was last sent. They are here for the same reason the
+meshes' are.
+
+</scalar-card>
+
+<scalar-card title="34" icon="phosphor/regular/hash">
+
+`GFX_PASS_SKELETON_JOINTS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that counts the joints the skeletons hold.
+
+</scalar-card>
+
+<scalar-card title="35" icon="phosphor/regular/hash">
+
+`GFX_PASS_SKIN_JOINTS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that holds one past the highest joint posed since
+the block was last sent. The runner sets it back to 0 once it has sent them,
+and no frame does, so the poses of a frame that is not drawn are not lost.
+
+</scalar-card>
+
 <scalar-card title="64" icon="phosphor/regular/hash">
 
 `GFX_PASS_SLOT_FLOATS: i32`
@@ -2677,9 +2709,9 @@ groups the runner rebuilt this frame, how many compute shaders and storages
 were declared, whether the frame has recorded a `gfxPass`, the floats and
 the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
 and the window's depth format, whether the frame drew into it, its size,
-whether the frame used the scene, and how many images `nish/gfx/image`
-made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
-runner reads.
+whether the frame used the scene, how many images `nish/gfx/image` made
+and their bytes, and what `nish/gfx/skin` counts. The `GFX_PASS_*_AT`
+constants name the slots a runner reads.
 
 </scalar-card>
 

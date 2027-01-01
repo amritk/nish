@@ -3,13 +3,15 @@
  * canvas: the keyboard, pointer and touch read into its input ring, its
  * sounds played through Web Audio, its framebuffer presented by
  * `nish/page/frame` at a fixed step rate (docs/guide/using-nish/browser-games.md).
+ * It needs WebGPU: a page whose browser offers none shows `nish/page/gfx-help`'s
+ * screen.
  */
 import type { DatagramOptions } from "./page-datagram.js";
 import type { FetchOptions } from "./page-fetch.js";
-import type { Backend, Presenter } from "./page-frame.js";
+import type { Presenter } from "./page-frame.js";
 import type { SocketOptions } from "./page-socket.js";
 
-export type { Backend, Presenter } from "./page-frame.js";
+export type { Presenter } from "./page-frame.js";
 
 /** A rectangle of the canvas, in fractions of its CSS box, that holds a key down while a finger is on it. */
 export interface TouchZone {
@@ -62,24 +64,13 @@ export interface GameOptions {
   readonly maxStepsPerFrame?: number;
   /** `false` asks the module for no sounds; `{ muted: true }` starts muted. On by default. */
   readonly sound?: false | { readonly muted?: boolean };
-  /** The presenter tier to start from; the tiers above it are not tried. WebGPU by default. */
-  readonly prefer?: Backend;
   /**
-   * Called each time a presenter tier is given up for the next one. The
-   * game's listeners have already moved to `canvas`.
+   * Called once when the module throws (a panic) in `step` or `draw`, its
+   * frame cannot be presented, or the GPU is lost. The game has already
+   * stopped, as `stop()` stops it. Without it the error is thrown from the
+   * animation frame, or for a lost GPU passed to `reportError`.
    *
-   * @param from - the tier given up
-   * @param to - the tier tried next
-   * @param reason - why `from` was given up
-   * @param canvas - the canvas `to` presents on
-   */
-  onFallback?(from: Backend, to: Backend, reason: string, canvas: HTMLCanvasElement): void;
-  /**
-   * Called once when the module throws (a panic) in `step` or `draw`, or its
-   * frame cannot be presented. The game has already stopped, as `stop()`
-   * stops it. Without it the error is thrown from the animation frame.
-   *
-   * @param error - what was thrown
+   * @param error - what was thrown, or what the browser said of the lost GPU
    */
   onError?(error: unknown): void;
   /** Aborting it rejects a start still loading with its reason, or stops a running game. */
@@ -118,7 +109,7 @@ export interface GameOptions {
 
 /** A game started by `startGame`. */
 export interface Game {
-  /** The presenter drawing the frames; read `presenter.canvas` again after a fallback. */
+  /** The presenter drawing the frames. */
   readonly presenter: Presenter;
   /** The module's exports, as its loader returned them. */
   readonly module: unknown;
@@ -147,10 +138,11 @@ export declare const DEFAULT_TOUCH: TouchOptions;
  * `sound` runs for ids 0, 1, ... until it answers 0; then `step` runs
  * `stepsPerSecond` times a second and `draw` once per display frame.
  *
- * @param canvas - the canvas to draw on; a fallback may replace it, see `presenter.canvas`
+ * @param canvas - the canvas to draw on
  * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the seed, the keys and touch zones the game reads, the sound, the tier, the loader
- * @returns the running game; it rejects when an option is malformed, the start is aborted, or the module cannot be fetched or lacks an export or storage it needs
+ * @param options - the seed, the keys and touch zones the game reads, the sound, the loader
+ * @returns the running game; it rejects when an option is malformed, the start is aborted, or the module cannot be fetched or lacks an export or storage it needs, and, where the browser
+ *   offers no WebGPU, with the error `createPresenter` rejects with, which `showGfxHelp` takes
  */
 export declare function startGame(
   canvas: HTMLCanvasElement,

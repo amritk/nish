@@ -67,14 +67,14 @@ export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(33)
+  const state = new Float64Array(36)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   for (let t = 0; t < 8; t++) {
     targets[t * TARGET_FLOATS + 6] = 1
   }
   const computes = new Int32Array(8 * COMPUTE_INTS)
-  const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
+  const commands = new Float64Array(Math.max(2048, records.length) * COMMAND_FLOATS)
   const shaders = new Int32Array(32 * SHADER_INTS)
   for (const [c, r] of records.entries()) {
     commands.set(r, c * COMMAND_FLOATS)
@@ -131,7 +131,7 @@ const REFUSALS = [
   ["a draw sampling the scene inside the scene's pass", [pass(SCENE), draw(0, 0, -1, -1, SCENE)]],
   ["a draw of a dead shader", [pass(0), draw(1, 0)]],
   ["a draw of a shader never declared", [pass(0), draw(2, 0)]],
-  ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
+  ["a draw of uniform slot 512", [pass(0), draw(0, 512)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
   ["an unknown op", [pass(0), [6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]],
@@ -142,7 +142,7 @@ const REFUSALS = [
   ["a draw binding a storage the device did not make", [pass(0), draw(0, 0, -1, -1, -1, 6, 1, STORAGES)]],
   ["a dispatch of a dead compute shader", [dispatch(1, 0), pass(0), draw(0, 1)]],
   ["a dispatch of a compute shader never declared", [dispatch(2, 0), pass(0), draw(0, 1)]],
-  ["a dispatch of uniform slot 64", [dispatch(0, 64), pass(0), draw(0, 1)]],
+  ["a dispatch of uniform slot 512", [dispatch(0, 512), pass(0), draw(0, 1)]],
   ["a dispatch of 65536 workgroups along x", [dispatch(0, 0, 65536, 1, 1), pass(0), draw(0, 1)]],
   ["a dispatch of 65536 workgroups along y", [dispatch(0, 0, 1, 65536, 1), pass(0), draw(0, 1)]],
   ["a dispatch of 65536 workgroups along z", [dispatch(0, 0, 1, 1, 65536), pass(0), draw(0, 1)]],
@@ -191,8 +191,8 @@ const pageChecks = ({ check }) => {
   }
   const counted = [
     ["presenting an undeclared target", storageOf([pass(0), draw(0, 0)], { present: 2 })],
-    ["of more than 256 commands", storageOf(Array.from({ length: 257 }, () => pass(0)))],
-    ["of more than 64 draws", storageOf([pass(0)], { draws: 65 })],
+    ["of more than 2048 commands", storageOf(Array.from({ length: 2049 }, () => pass(0)))],
+    ["of more than 512 draws", storageOf([pass(0)], { draws: 513 })],
   ]
   for (const [what, s] of counted) {
     check(
@@ -346,9 +346,15 @@ const scaleChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 /**
  * `file` under tests/gfx linked natively into `buildDir/<name>` and run: its
  * run, or null when it is not built or no GPU adapter answers, which a
- * failed check or a skip reports.
+ * failed check or a skip reports. `libraries(prefix, dir)` answers the prefix
+ * the shim is built against, in place of the fetched one.
  */
-export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
+export const nativeRun = (
+  { check, skip, shown, nish, root, buildDir },
+  file,
+  name,
+  libraries = (prefix) => prefix
+) => {
   const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip(
@@ -363,7 +369,7 @@ export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, na
   const built = spawnSync(nish, [path.join("tests", "gfx", file), "--link", exe], {
     cwd: root,
     encoding: "utf8",
-    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    env: { ...process.env, NISH_GFX_PREFIX: libraries(prefix, dir) },
   })
   check(`gfx: tests/gfx/${file} links natively`, built.status === 0, shown(built))
   if (built.status !== 0) {
@@ -385,8 +391,11 @@ export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, na
 const CAPS_LINES = [
   ["8 targets are declared and a 9th answers -1", "targets 8 then -1"],
   ["32 shaders are declared and a 33rd answers -1", "shaders 32 then -1"],
-  ["a frame that records 257 commands keeps 256, refuses the 257th and is not drawn", "commands 256 ready 0"],
-  ["a frame that records 65 draws keeps 64, refuses the 65th and is not drawn", "draws 64 ready 0"],
+  [
+    "a frame that records 2049 commands keeps 2048, refuses the 2049th and is not drawn",
+    "commands 2048 ready 0",
+  ],
+  ["a frame that records 513 draws keeps 512, refuses the 513th and is not drawn", "draws 512 ready 0"],
   ["the frame after the two refused ones, within every cap, is drawn", "after ready 1"],
   ["nish/gfx/pass's GFX_FORMAT_RGBA8_SRGB is std/gpu's GPU_FORMAT_RGBA8_SRGB", "srgb same 1"],
 ]
@@ -436,9 +445,68 @@ const fullColour = (pixels) => {
 }
 
 /**
+ * A prefix under `dir` like `prefix`, but whose wgpu.h has the shim print each
+ * queue write to stderr first: its bytes, then the size of its buffer.
+ */
+export const countedLibraries = (prefix, dir) => {
+  const counted = path.join(dir, "prefix")
+  const webgpu = path.join(counted, "include", "webgpu")
+  fs.mkdirSync(webgpu, { recursive: true })
+  fs.symlinkSync(path.join(prefix, "lib"), path.join(counted, "lib"), "junction")
+  fs.symlinkSync(path.join(prefix, "include", "SDL3"), path.join(counted, "include", "SDL3"), "junction")
+  fs.copyFileSync(path.join(prefix, "include", "webgpu", "webgpu.h"), path.join(webgpu, "webgpu.h"))
+  fs.copyFileSync(path.join(prefix, "include", "webgpu", "wgpu.h"), path.join(webgpu, "wgpu-real.h"))
+  fs.writeFileSync(
+    path.join(webgpu, "wgpu.h"),
+    [
+      "#ifndef COUNTED_WGPU_H",
+      "#define COUNTED_WGPU_H",
+      "#include <stdio.h>",
+      '#include "wgpu-real.h"',
+      "static inline void counted_write(WGPUQueue q, WGPUBuffer b, uint64_t at, const void *data, size_t bytes) {",
+      '  fprintf(stderr, "write %llu of %llu\\n", (unsigned long long)bytes,',
+      "          (unsigned long long)wgpuBufferGetSize(b));",
+      "  wgpuQueueWriteBuffer(q, b, at, data, bytes);",
+      "}",
+      "#define wgpuQueueWriteBuffer counted_write",
+      "#endif",
+      "",
+    ].join("\n")
+  )
+  return counted
+}
+
+// The bytes of the native runner's uniform buffer: 512 slots of 256.
+const UNIFORM_BUFFER_BYTES = 131072
+
+/**
+ * tests/gfx/passes-few-native.ts linked against `countedLibraries` and run:
+ * each of its 4 frames of two draws writes two uniform slots, 128 floats, and
+ * not the whole array.
+ */
+const fewChecks = (helpers) => {
+  const ran = nativeRun(helpers, "passes-few-native.ts", "passes-few", countedLibraries)
+  if (ran === null) {
+    return
+  }
+  const writes = [...ran.stderr.matchAll(/^write (\d+) of (\d+)$/gm)]
+  const floats = writes.filter((w) => Number(w[2]) === UNIFORM_BUFFER_BYTES).map((w) => Number(w[1]) / 4)
+  helpers.check(
+    "gfx: natively, a frame of two draws writes 128 floats of uniforms, its two slots and no more",
+    JSON.stringify(floats) === "[128,128,128,128]",
+    `floats ${JSON.stringify(floats)}\n${ran.stderr.slice(0, 2000)}`
+  )
+  helpers.check(
+    "gfx: natively, the second of a frame's two draws reads the slot written last: the frame is green",
+    ran.stdout.includes("frames 4 unready 0\ncolour 0 255 0\n"),
+    ran.stdout
+  )
+}
+
+/**
  * tests/gfx/passes-full.ts natively and in headless Chromium: a frame of
- * exactly 256 commands, 64 of them draws, is drawn, and its 64th draw reads
- * the last uniform slot, at byte 16128, so the frame is green.
+ * exactly 2048 commands, 512 of them draws, is drawn, and its 512th draw reads
+ * the last uniform slot, at byte 130816, so the frame is green.
  */
 const fullChecks = (helpers) => {
   const { has, check, skip, shown, root } = helpers
@@ -446,17 +514,17 @@ const fullChecks = (helpers) => {
   if (ran !== null) {
     const lines = ran.stdout.split("\n")
     check(
-      "gfx: natively, a frame records exactly 256 commands, 64 of them draws, with none refused",
-      lines.includes("commands 256 draws 64"),
+      "gfx: natively, a frame records exactly 2048 commands, 512 of them draws, with none refused",
+      lines.includes("commands 2048 draws 512"),
       ran.stdout
     )
     check(
-      "gfx: natively, every frame of exactly 256 commands and 64 draws is drawn",
+      "gfx: natively, every frame of exactly 2048 commands and 512 draws is drawn",
       lines.includes("frames 4 unready 0"),
       ran.stdout
     )
     check(
-      "gfx: natively, the 64th draw of a frame reads the last uniform slot: the frame is green",
+      "gfx: natively, the 512th draw of a frame reads the last uniform slot: the frame is green",
       lines.includes("colour green"),
       ran.stdout
     )
@@ -495,12 +563,12 @@ const fullChecks = (helpers) => {
   const lines = String(answer.answered ?? "").split("\n")
   const frames = /^frames (\d+) unready (\d+)$/.exec(lines[1] ?? "")
   check(
-    "gfx: nish/page/gfx draws 4 frames or more of exactly 256 commands and 64 draws with no device error, none of them unready",
+    "gfx: nish/page/gfx draws 4 frames or more of exactly 2048 commands and 512 draws with no device error, none of them unready",
     answer.error === undefined &&
       answer.running === true &&
       answer.errors?.length === 0 &&
       answer.failures?.length === 0 &&
-      lines[0] === "commands 256 draws 64" &&
+      lines[0] === "commands 2048 draws 512" &&
       frames !== null &&
       Number(frames[1]) >= 4 &&
       frames[2] === "0",
@@ -508,7 +576,7 @@ const fullChecks = (helpers) => {
   )
   const colour = pixels.length === 64 * 36 * 4 ? fullColour(pixels) : "?"
   check(
-    "gfx: in the browser, the 64th draw of a frame reads the last uniform slot: the frame is green",
+    "gfx: in the browser, the 512th draw of a frame reads the last uniform slot: the frame is green",
     colour === "green",
     `colour ${colour}\n${detail}`
   )
@@ -1043,7 +1111,7 @@ const COMPUTE_REFUSALS = [
   "gfxStorage refuses 0 bytes",
   "gfxStorage refuses 134,217,729 bytes, one past its cap",
   "gfxStorage takes 134,217,728 bytes, its cap",
-  "a frame that records 65 dispatches keeps 64 and refuses the 65th",
+  "a frame that records 513 dispatches keeps 512 and refuses the 513th",
   "a dispatch recorded after the frame's first gfxPass is refused",
   "gfxDrawInstanced refuses 4,194,305 instances, one past its cap",
   "a game declares 8 storages and a 9th answers -1",
@@ -1473,6 +1541,7 @@ export default (helpers) => {
   scaleChecks(helpers)
   capsChecks(helpers)
   fullChecks(helpers)
+  fewChecks(helpers)
   trailChecks(helpers)
   depthChecks(helpers)
   hdrChecks(helpers)

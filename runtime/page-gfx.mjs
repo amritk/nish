@@ -117,8 +117,8 @@ const FRAME_OVERLAY = 6;
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
 const PASS_MAX_SHADERS = 32;
-const PASS_MAX_COMMANDS = 256;
-const PASS_MAX_DRAWS = 64;
+const PASS_MAX_COMMANDS = 2048;
+const PASS_MAX_DRAWS = 512;
 const PASS_MAX_TARGET_SIDE = 16384;
 const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
@@ -183,6 +183,11 @@ const PASS_DEPTH_SAMPLER_BINDING = 9;
 // gfxBindImage's four texture_2d_array<f32> and the repeating sampler.
 const PASS_IMAGE_BINDING = 10;
 const PASS_IMAGE_SAMPLER_BINDING = 14;
+// GFX_SKIN_JOINTS, 1,024 joints of 12 floats: only a game that imports
+// nish/gfx/skin has the binding and its buffer.
+const PASS_JOINT_BINDING = 15;
+const PASS_MAX_JOINTS = 1024;
+const PASS_JOINT_BYTES = 48;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -227,6 +232,10 @@ const PASS_SCENE_USED = 30;
 // The images made and their bytes: `nish/gfx/image` counts them.
 const PASS_IMAGES = 31;
 const PASS_IMAGE_BYTES = 32;
+// The skeletons declared, and one past the highest joint posed since the
+// joints were last sent: what sends them sets it back to zero.
+const PASS_SKELETONS = 33;
+const PASS_SKIN_JOINTS = 35;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -1031,6 +1040,7 @@ const passReset = (s, format, width, height) => {
   st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   st[PASS_IMAGES] = 0;
   st[PASS_IMAGE_BYTES] = 0;
+  st.fill(0, PASS_SKELETONS, PASS_SKIN_JOINTS + 1);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -1709,6 +1719,7 @@ export const createGfxPasses = async ({
     COMPUTE: 0x4,
   };
   const storage = () => game.views().storage;
+  const skinned = game.layout?.GFX_SKIN_JOINTS !== undefined;
   const format = String(canvasFormat).endsWith("-srgb")
     ? PASS_FORMAT_RGBA8_SRGB
     : PASS_FORMAT_RGBA8;
@@ -1891,6 +1902,15 @@ export const createGfxPasses = async ({
           texture: { sampleType: "float", viewDimension: "2d-array" },
         })),
         { binding: PASS_IMAGE_SAMPLER_BINDING, visibility, sampler: { type: "filtering" } },
+        ...(skinned
+          ? [
+              {
+                binding: PASS_JOINT_BINDING,
+                visibility,
+                buffer: { type: "uniform", minBindingSize: PASS_MAX_JOINTS * PASS_JOINT_BYTES },
+              },
+            ]
+          : []),
       ],
     });
     const layout = device.createPipelineLayout({
@@ -1907,6 +1927,13 @@ export const createGfxPasses = async ({
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(frame);
+    const joints = skinned
+      ? device.createBuffer({
+          size: PASS_MAX_JOINTS * PASS_JOINT_BYTES,
+          usage: usage.UNIFORM | usage.COPY_DST,
+        })
+      : null;
+    if (joints !== null) made.push(joints);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -2001,6 +2028,7 @@ export const createGfxPasses = async ({
       pictures,
       uniforms,
       frame,
+      joints,
       storagePlaceholder,
       storages,
       computes,
@@ -2332,6 +2360,7 @@ export const createGfxRenderer = ({
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
         ...imageEntries(packed),
         { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
+        ...(passes.joints ? [{ binding: PASS_JOINT_BINDING, resource: { buffer: passes.joints } }] : []),
       ],
     });
     groupKeys[6 * g] = b1;
@@ -2722,6 +2751,19 @@ export const createGfxRenderer = ({
           );
         }
         passes.meshes?.write(st, passes.frame);
+        if (passes.joints) {
+          const posed = st[PASS_SKIN_JOINTS];
+          if (Number.isInteger(posed) && posed > 0 && posed <= PASS_MAX_JOINTS) {
+            device.queue.writeBuffer(
+              passes.joints,
+              0,
+              memory.buffer,
+              layout.GFX_SKIN_JOINTS.at,
+              posed * PASS_JOINT_BYTES,
+            );
+          }
+          st[PASS_SKIN_JOINTS] = 0;
+        }
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }
@@ -3503,32 +3545,6 @@ export const adapterNameOf = (info) => {
   }
   const named = [info?.vendor, info?.architecture].filter((v) => typeof v === "string" && v.trim() !== "");
   return named.length > 0 ? named.join(" ") : null;
-};
-
-/**
- * The browser family a page's no-WebGPU advice is worded for, from its user
- * agent: "firefox-linux", "firefox-android" and "firefox" because Firefox
- * turns WebGPU on by platform; "apple" for Safari and for every browser on an
- * iPhone or iPad, which are all WebKit and get WebGPU with the system;
- * "chromium" for Chrome, Edge and the browsers built on them; else "other".
- * The advice is all it decides: nothing here is refused by family, since a
- * browser's own answer to `requestAdapter` is the only test of support.
- *
- * @param userAgent - the page's `navigator.userAgent`
- * @returns the family
- */
-export const gfxBrowserOf = (userAgent) => {
-  const ua = typeof userAgent === "string" ? userAgent : "";
-  if (/Firefox\//.test(ua)) {
-    // Firefox for Android names Android and not Linux; checked first anyway.
-    return /Android/.test(ua) ? "firefox-android" : /Linux/.test(ua) ? "firefox-linux" : "firefox";
-  }
-  if (/Chrome\/|Chromium\//.test(ua)) {
-    return "chromium";
-  }
-  // Every iOS browser (CriOS, FxiOS, EdgiOS) names Safari/ and not Chrome/ or
-  // Firefox/, so this one test catches them with Safari itself.
-  return /Safari\//.test(ua) ? "apple" : "other";
 };
 
 /**

@@ -236,10 +236,9 @@ then call `next()` until it answers `WS_NEED_MORE`.
 
 </scalar-detail>
 
-Fragments are joined: `WS_MESSAGE` comes once, with the whole message, and
-control frames between the fragments of a message come out in their place
-(§5.4). `WS_CLOSE` and `WS_ERROR` are final and repeat on every later call;
-input after them is dropped.
+Fragments are joined into one `WS_MESSAGE`, and control frames between them
+come out in their place (§5.4). `WS_CLOSE` and `WS_ERROR` are final and repeat
+on every later call; input after them is dropped.
 
 <scalar-callout type="warning">
 
@@ -265,10 +264,9 @@ input after them is dropped.
 
 <scalar-detail title="The encoder">
 
-**The encoder** is `websocketFrame`, which writes one frame with the mask a
-client supplies (the mask key is randomness, so it is an argument here), and
-`websocketClosePayload` for a close frame's code and reason. Both refuse
-(`null`) what the decoder would.
+**The encoder** is `websocketFrame`, which writes one frame with the mask key
+a client supplies (randomness, so an argument here), and `websocketClosePayload`
+for a close frame's code and reason. Both refuse (`null`) what the decoder would.
 
 </scalar-detail>
 

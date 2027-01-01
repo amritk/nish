@@ -16,13 +16,15 @@ draws its own pixels instead of sprites can still use the loop, through
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
 | boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
+| characters that move on a skeleton | [`gfxSkeleton`, `gfxSkinPose`](gfx-characters.md) |
 | pictures on your own shapes | [`gfxImage`, `gfxBindImage`](gfx-images.md) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 | a screen that stays on, and room for the notch | [`app.keepAwake`, `app.landscape`, `safeLeft`](#on-a-phone) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
 `nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
-`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
+`nish/gfx/skin`, `nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and
+`nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -569,6 +571,7 @@ bindings are fixed, in group 0:
 | 9 | the linear `sampler_comparison` that reads binding 8 |
 | 10, 11, 12, 13 | the [images](gfx-images.md) `gfxBindImage` names, `texture_2d_array<f32>` |
 | 14 | a linear sampler that repeats |
+| 15 | the joints [`gfxSkinPose`](gfx-characters.md) fills, which `WGSL_SKIN` declares |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -616,9 +619,9 @@ export const main = (): i32 => {
 A record the pass API refuses answers false (or -1) and marks the frame not
 ready: a draw with no pass open, of a shader that did not compile or whose
 format is not its target's, of 0 or more than 65536 vertices, or sampling
-the target its own pass draws into; a bind past 1 to 3; or a frame past 256
-records or 64 draws. A frame that is not ready draws none of its passes:
-the sprites go into a cleared scene and the window shows it.
+the target its own pass draws into; a bind past 1 to 3; or a frame past
+2,048 records or 512 draws. A frame that is not ready draws none of its
+passes: the sprites go into a cleared scene and the window shows it.
 `gfxPassesReady()` says whether this frame's passes will be drawn.
 
 WGSL that does not compile does not end the game: the shader is dead, a draw
@@ -770,7 +773,7 @@ export const main = (): i32 => {
 - `gfxDrawMesh(shader, mesh, first, count)` draws `count` instances, starting
   at instance `first`. It goes into the open pass, so `gfxPass`, `gfxBind` and
   `gfxUniform` work as they do for `gfxDraw`, and it counts as one of the
-  frame's 64 draws.
+  frame's 512 draws.
 - `gfxFrameUniform(index, value)` sets float 0 to 255 of a block that every
   draw of the frame shares: `@binding(7) var<uniform> f: array<vec4<f32>, 64>`.
   Put the camera and the lights there.
@@ -801,6 +804,9 @@ instances past `GFX_MESH_INSTANCES`.
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
 once for colour, so a frame holds 40 draws.
+
+A mesh whose corners follow a skeleton, so that one draw holds many characters
+in poses of their own, is in [Characters that move on a skeleton](gfx-characters.md).
 
 ### Depth formats and a depth pre-pass
 
@@ -1116,7 +1122,7 @@ In `scene`, `gfxDispatch(compute, x, y, z)` records a dispatch of 1 to
 runs every dispatch of the frame, in the order recorded, before any pass,
 so the frame's draws read what they wrote. Each dispatch reads the uniform
 block as `gfxUniform` left it at that dispatch, never a draw's, and counts
-against the 64 draws a frame.
+against the 512 draws a frame.
 
 To draw it, `gfxStorageBind(storage)` names the storage the next draws
 read at binding 6, in the vertex stage, the fragment stage or both, and `gfxDrawInstanced(shader, vertexCount, instances)`
@@ -1297,7 +1303,7 @@ frame not ready for a storage never declared, an offset that is negative or
 not a multiple of 4, a count below 1 or above `data.length`, a range that
 ends past the storage, a frame whose writes would carry more than
 `GFX_MAX_WRITE_FLOATS` floats, a write recorded after a dispatch or a
-pass, and a write past the frame's 256 commands. In a browser the page
+pass, and a write past the frame's 2,048 commands. In a browser the page
 checks each write again before it draws the frame.
 
 A native build counts what its device makes: `app.buffersCreated` and
@@ -1975,6 +1981,7 @@ if (!support.ok) {
 ```
 
 Import it like this, after the refusal, so a page that runs never downloads it.
+It imports `page-gfx-advice.mjs`, so a page that copies the files ships both.
 Its elements have `gfx-help-*` classes and no styles, so they take your
 page's. `gfxHelpOf(reason, userAgent, touchPoints)` answers the same words as
 an object, for a page that draws its own. Both go by the user agent, which does

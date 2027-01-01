@@ -730,6 +730,23 @@ export const capturedReads = (program: CheckedProgram, node: Node, out: Node[]):
 }
 
 /**
+ * Whether `call` calls the value a local holds: `f(x)`, where `f` is a `const`
+ * arrow, a parameter or a capture. Such a call gets its callee only once every
+ * body has checked (`resolveReferences`), so until then it looks like a builtin
+ * called by its own name, and a test that matches a builtin by its spelling
+ * asks this first: a local may be called `panic` or `uncheckedGet`, and taking
+ * it for the builtin drops a bounds check the program needs
+ * (`tests/cases/bounds_guard_local_panic`, `bounds_local_unchecked`).
+ */
+export const callsLocal = (program: CheckedProgram, call: Node): boolean => {
+  let callee = call.children[0]
+  while (callee.kind === NodeKind.Paren) {
+    callee = callee.children[0]
+  }
+  return callee.kind === NodeKind.Ident && program.nodeLocals[callee.id] !== null
+}
+
+/**
  * `nish:secret`: a question `secret(v)` leaves for the whole-program facts,
  * because the body that asks it cannot answer it alone: whether `sig`'s
  * result is a value nothing else holds (`param` is ""), or whether `sig` keeps

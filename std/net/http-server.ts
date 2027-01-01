@@ -2414,7 +2414,12 @@ export class HttpServer {
     const want: string = HTTP_SERVER_H2C_PREFACE
     let got: i32 = s.got
     while (got >= 0 && got < toI32(head.length)) {
-      const n: i32 = netRead(fd, head, got, toI32(head.length) - got)
+      const size: i32 = toI32(head.length)
+      const at: i32 = got
+      if (at < 0 || at >= size) {
+        break
+      }
+      const n: i32 = netRead(fd, head, at, size - at)
       if (n === HTTP_SERVER_ACCEPT_NONE) {
         return false
       }
@@ -2425,7 +2430,6 @@ export class HttpServer {
       // `netRead` answers at most the `room` bytes it was asked for, so `gap`
       // is never negative and `end` is `got + n`, at most the head's 24. A
       // larger answer would end the head at its last byte.
-      const size: i32 = toI32(head.length)
       const room: i32 = size - got
       let end: i32 = size
       if (room >= 0) {
