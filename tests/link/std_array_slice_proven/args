@@ -1,1 +1,1 @@
---deny-panics
+tests/link/std_array_slice_proven/done.ts --deny-panics

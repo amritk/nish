@@ -1,1 +1,1 @@
---deny-panics
+tests/link/caller_contract_forward/done.ts --deny-panics
