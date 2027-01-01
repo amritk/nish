@@ -28,7 +28,7 @@ stages:
         content: Reword the NL2229 and NL2149 messages from export function main to the arrow spelling and grep every expected file — see WP22 D
         status: pending
       - id: d-allowlist
-        content: Drain tests/function-spelling-allowlist.txt (59 entries on 2026-12-21) and the async definitions, keeping only the rejection cases, parser fixtures and `declare function` — see WP22 D
+        content: Drain tests/function-spelling-allowlist.txt (63 entries on 2027-01-01) and the async definitions, keeping only the rejection cases, parser fixtures and `declare function` — see WP22 D
         status: pending
 ---
 
@@ -52,3 +52,26 @@ Likely files: `src/syntax/parser.ts`, `src/checker/statements.ts` (`refuseBindin
 2. Leave it undone: no break, but two spellings stay accepted.
 
 **Decided by the owner on 2026-11-23 (#1923): option 1.** Stage D rejects `function` definitions, rewords NL2229 and NL2149, and drains the allowlist, as a breaking minor while on 0.x. The `async` case is settled first. That case turned out to need only the codemod, as shown above.
+
+### Refined 2027-01-01, against `c752df88`
+
+**Owns:** `src/syntax/parser.ts`, `src/syntax/nodes.ts`, `src/checker/statements.ts`, `src/checker/checker.ts`, `src/checker/builtins.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `src/diagnostics/**`, `src/features/module-storage/host.ts`, `src/features/compat/**`, `src/capabilities/c-symbols.ts`, `src/driver/compilation.ts`, `src/interop/abi.ts`, `std/gpu/web.ts`, `scripts/arrowify.mjs`, `scripts/inline-functions.mjs`, `tests/function-spelling-allowlist.txt`, `tests/suite/selfhost.js`, `tests/cases/**`, `tests/link/**`, `tests/wordings/**`, `tests/emit-ts/**`, `tests/parser/**`, `tests/host-import/**`, `tests/host-window/**`, `tests/fix/**`, `tests/panic/**`, `tests/postgres/**`, `tests/differential/arrow-parity/**`, `bench/**/*.ts`, `examples/wasm-arena/**`, `docs/cookbook/**`, `docs/IR_COOKBOOK.md`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/FAQ.md`, `docs/wp10-ci.md`, `docs/wp22-arrow-functions.md`, `docs/guide/**`, `runtime/nish.d.ts`
+
+**Shared (append-only):** `tests/run.js`, `tests/suite/sections.js`, `scripts/shard-costs.mjs`, `tests/section-reads.json`, `tests/nish-cmp/**` (a new file)
+
+Generated, regenerated and never merged by hand: `tests/self/goldens/**`, `tests/differential/goldens/**`, `docs/reference/**`, `docs/site/break/**`, `demos/**`.
+
+**Recount.** §7's pattern finds 932 definitions, 197 of them not `async`, in 339 files: `src` 0, `std` 54 (all in `std/gpu/web.ts`), `tests` 832 (136 not `async`), `bench` 42 (3), `examples` 2 (2), `docs` 2 (2). The `async` ones grew by 236 since 2026-12-21, because nothing refuses a new one yet. Count again when the work starts.
+
+**Order inside the one pull request.** The host-module reader first, then the codemod, then the rewrite and its goldens, then the rewording, and the refusal as the last commit. Before the merge, every open pull request's diff is scanned for an added `function` definition. The merge waits for each one that has one, or that pull request moves to the arrow first.
+
+**Settled while refining.** `docs/cookbook/fn-add-function.ts` and `tests/differential/arrow-parity/declared.ts` exist to show that the two spellings agree (§9a), and both go with the spelling. The refusal is placed as §9a says: a flag set by the parser, refused in `refuseBindingForm` after NL2203 and the `export default` refusal.
+
+### Acceptance criteria
+
+1. A top-level `function` or `async function` with a body is a compile error whose message names the function and the arrow spelling, and `--fix` rewrites it to an arrow that compiles.
+2. `declare function`, and the overload and optional-parameter programs under the opt-in compat features, compile as before.
+3. A host module that exports `export const f = (...): T => ...` is imported and called by a wasm32 program, and `std/gpu/web.ts` has no `function` definition.
+4. The diagnostics that named `export function main` name the arrow spelling.
+5. §7's pattern over `src std tests bench examples docs` finds only files the allowlist names as rejection cases, parser fixtures, fix inputs or compat programs.
+6. `docs/LANGUAGE.md` states the rule and its exceptions, and no guide page shows a `function` definition as accepted code.
