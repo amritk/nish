@@ -4483,6 +4483,9 @@ function roleNamed(name: string): BuilderCall -> @src_features_builder_check$.ro
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function isFileRole(role: BuilderCall): boolean -> @isFileRole [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function builderRoleIn(program: CheckedProgram, sig: FunctionSig): BuilderCall -> @builderRoleIn [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isBuilderLibrary FunctionSig.definedIn src_features_builder_check$.roleNamed

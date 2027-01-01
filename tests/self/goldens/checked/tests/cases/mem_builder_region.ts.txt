@@ -83,6 +83,11 @@ struct Builder (class) size=24 align=8 exported
   method appendBuilder -> @nish.Builder.appendBuilder
   method toString -> @nish.Builder.toString
   method clear -> @nish.Builder.clear
+struct FileWriter (class) size=4 align=4 exported
+  field fd: i32 index=0 offset=0 readonly
+  constructor -> @nish.FileWriter.constructor
+  method write -> @nish.FileWriter.write
+  method writeBytes -> @nish.FileWriter.writeBytes
 function Builder.reserve(this: Builder, bytes: i32): void -> @nish.Builder.reserve [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bytes
@@ -160,6 +165,54 @@ function clearIn(b: Builder): void -> @nish.clearIn
   pointer b: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:39 clearIn -> @nish.clearIn
+function FileWriter.constructor(this: FileWriter, fd: i32): void -> @nish.FileWriter.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: fd
+  pointer this: size=4 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function FileWriter.write(this: FileWriter, text: Builder): Result<void, i32> -> @nish.FileWriter.write [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  calls: nish.writeOut
+  pointer this: size=4 writesThrough=false captured=false
+  pointer text: size=24 writesThrough=false captured=false passedTo=nish.writeOut#1
+  stackSites=2 stackLocals=0
+  local +0:11 code: i32 (const)
+  callee +0:18 writeOut -> @nish.writeOut
+function FileWriter.writeBytes(this: FileWriter, bytes: readonly u8[], start: i32, end: i32): Result<void, i32> -> @nish.FileWriter.writeBytes [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false returnDeref=8
+  escaping: end start
+  calls: nish.writeRange nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=4 writesThrough=false captured=false
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.writeRange#1
+  stackSites=2 stackLocals=0
+  local +0:11 code: i32 (const)
+  callee +0:18 writeRange -> @nish.writeRange
+function createOut(path: string): i32 -> @nish.createOut
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  callee +0:42 createOut -> @nish.createOut
+function writeOut(fd: i32, text: Builder): i32 -> @nish.writeOut
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer text: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:51 writeOut -> @nish.writeOut
+function writeRange(fd: i32, bytes: readonly u8[], start: i32, end: i32): i32 -> @nish.writeRange
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer bytes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:82 writeRange -> @nish.writeRange
+function closeOut(fd: i32): i32 -> @nish.closeOut
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  callee +0:36 closeOut -> @nish.closeOut
+function fileCreate(path: string): Result<FileWriter, i32> -> @nish.fileCreate [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: path
+  calls: nish.FileWriter.constructor nish.closeOut nish.createOut nish_alloc_struct
+  stackSites=0 stackLocals=0
+  local +0:9 fd: i32 (const)
+  callee +0:14 createOut -> @nish.createOut
+  callee +5:13 new FileWriter -> @nish.FileWriter.constructor
 function builder(): Builder -> @nish.builder [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.openIn nish_alloc_struct

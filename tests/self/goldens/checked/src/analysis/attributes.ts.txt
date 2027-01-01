@@ -4471,6 +4471,7 @@ import builderRoleIn from "../features/builder/check" -> function @builderRoleIn
 import isAppendedTemplate from "../features/builder/check" -> function @isAppendedTemplate
 import isAppendOfText from "../features/builder/check" -> function @isAppendOfText
 import isBuilderIntrinsic from "../features/builder/check" -> function @isBuilderIntrinsic
+import isFileRole from "../features/builder/check" -> function @isFileRole
 import mayKeepBuilder from "../features/builder/check" -> function @mayKeepBuilder
 import isRegionIntrinsic from "../features/region/check" -> function @isRegionIntrinsic
 import isShmSource from "../features/shm-window/window" -> function @isShmSource
@@ -4500,6 +4501,7 @@ import netOption from "../checker/nish-modules" -> function @netOption
 import numericLiteralValue from "../checker/constants" -> function @numericLiteralValue
 import builtinCapability from "../capabilities/capabilities" -> function @builtinCapability
 import CAP_FFI from "../capabilities/capabilities" -> const CAP_FFI
+import CAP_FS_WRITE from "../capabilities/capabilities" -> const CAP_FS_WRITE
 import CAP_NONE from "../capabilities/capabilities" -> const CAP_NONE
 import CAP_UNLABELLED from "../capabilities/capabilities" -> const CAP_UNLABELLED
 import CAPABILITY_COUNT from "../capabilities/capabilities" -> const CAPABILITY_COUNT
@@ -7407,9 +7409,9 @@ function FactCollector.noteInitializers(this: FactCollector, info: StructInfo, s
 function FactCollector.noteHandleClose(this: FactCollector, node: Node): void -> @FactCollector.noteHandleClose [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
-  calls: FunctionFacts.offerCapability StringSet.add openedHandle ownedCloses
+  calls: FunctionFacts.offerCapability FunctionSig.foreign StringSet.add openedHandle ownedCloses
   pointer this: size=96 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true passedTo=openedHandle#2 FunctionFacts.offerCapability#3
+  pointer node: size=40 writesThrough=true captured=true passedTo=openedHandle#2 FunctionFacts.offerCapability#3 FunctionFacts.offerCapability#3
   stackSites=0 stackLocals=0
   local +0:11 info: StructInfo | null (const)
   callee +0:18 openedHandle -> @openedHandle
@@ -7417,7 +7419,9 @@ function FactCollector.noteHandleClose(this: FactCollector, node: Node): void ->
   callee +4:25 ownedCloses -> @ownedCloses
   callee +5:7 StringSet.add -> @StringSet.add
   callee +6:7 StringSet.add -> @StringSet.add
-  callee +8:9 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
+  callee +8:13 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +9:11 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
+  callee +11:11 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
 function FactCollector.noteForeignString(this: FactCollector, arg: Node): void -> @FactCollector.noteForeignString [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addCallees
@@ -8232,18 +8236,25 @@ function markRegionIntrinsic(facts: FunctionFacts): BodilessStance -> @markRegio
   local +7:9 each: ParamStance (const)
   callee +7:16 new ParamStance -> @ParamStance.constructor
   callee +8:10 new BodilessStance -> @BodilessStance.constructor
-function markBuilderIntrinsic(facts: FunctionFacts, role: BuilderCall): BodilessStance -> @markBuilderIntrinsic
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+function markBuilderIntrinsic(facts: FunctionFacts, role: BuilderCall, at: Node): BodilessStance -> @markBuilderIntrinsic
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
-  calls: BodilessStance.constructor ParamStance.constructor nish_alloc_struct statesNothing
-  pointer facts: size=560 writesThrough=true captured=false
+  escaping: role
+  calls: BodilessStance.constructor FunctionFacts.offerCapability ParamStance.constructor isFileRole nish_alloc_struct statesNothing
+  pointer facts: size=560 writesThrough=true captured=false passedTo=FunctionFacts.offerCapability#0
+  pointer at: size=40 writesThrough=true captured=true passedTo=FunctionFacts.offerCapability#3
   stackSites=0 stackLocals=0
-  callee +10:12 new BodilessStance -> @BodilessStance.constructor
-  callee +10:31 statesNothing -> @statesNothing
-  callee +10:48 statesNothing -> @statesNothing
-  callee +12:10 new BodilessStance -> @BodilessStance.constructor
-  callee +13:5 new ParamStance -> @ParamStance.constructor
-  callee +14:5 statesNothing -> @statesNothing
+  callee +3:7 isFileRole -> @isFileRole
+  callee +4:5 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
+  callee +5:12 new BodilessStance -> @BodilessStance.constructor
+  callee +5:31 statesNothing -> @statesNothing
+  callee +5:48 statesNothing -> @statesNothing
+  callee +14:12 new BodilessStance -> @BodilessStance.constructor
+  callee +14:31 statesNothing -> @statesNothing
+  callee +14:48 statesNothing -> @statesNothing
+  callee +16:10 new BodilessStance -> @BodilessStance.constructor
+  callee +17:5 new ParamStance -> @ParamStance.constructor
+  callee +18:5 statesNothing -> @statesNothing
 function markShmWindow(facts: FunctionFacts): BodilessStance -> @markShmWindow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3

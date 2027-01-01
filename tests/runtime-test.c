@@ -87,6 +87,10 @@ int32_t nish_append_file(const nish_str *, const nish_str *);
 typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
 typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
 int32_t nish_write_file_builder(const nish_str *, const nish_builder *);
+int32_t nish_file_create(const nish_str *);
+int32_t nish_file_write(int32_t, const char *, int64_t);
+int32_t nish_file_write_builder(int32_t, const nish_builder *);
+int32_t nish_file_close(int32_t);
 int32_t nish_append_file_builder(const nish_str *, const nish_builder *);
 /* runtime-host.c (WP34 N3). */
 int32_t nish_signal_fd(void);

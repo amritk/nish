@@ -36054,6 +36054,8 @@ export const interfaceBytes = (name: string, fields: readonly string[]): i32 => 
 
 ```llvm
 %struct.Builder = type { i64, i32, i32, i64 }
+%struct.FileWriter = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 %struct.nish_builders = type { i8*, i32 }
@@ -36290,8 +36292,9 @@ export const writeIndex = (path: string, names: readonly string[]): i32 => {
 
 ```llvm
 %struct.Builder = type { i64, i32, i32, i64 }
-%struct.nish_array = type { i64, i64, i8* }
+%struct.FileWriter = type { i32 }
 %struct.nish_result.void.i32 = type { i1, i32 }
+%struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 %struct.nish_builders = type { i8*, i32 }
 
@@ -44203,6 +44206,9 @@ declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapt
 declare noundef i32 @nish_append_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_write_file_builder(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull align 8 nocapture readonly) #3
 declare noundef i32 @nish_append_file_builder(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull align 8 nocapture readonly) #3
+declare noundef i32 @nish_file_create(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noundef i32 @nish_file_write(i32 noundef, i8* nocapture noundef readonly, i64 noundef) #3
+declare noundef i32 @nish_file_write_builder(i32 noundef, i8* noundef nonnull align 8 nocapture readonly) #3
 declare noundef i32 @nish_rename(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_write_file_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture readonly) #3

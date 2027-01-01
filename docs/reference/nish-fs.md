@@ -6,9 +6,11 @@ Files and directories: read, write, rename, remove and list paths on the host's 
 
 ```ts
 import {
+  FileWriter,
   appendFileSync,
   createFileSync,
   fileClose,
+  fileCreate,
   fileOpen,
   fileReadAt,
   fileSize,
@@ -59,6 +61,12 @@ Create the file or append to it, and write `data`.
 <scalar-card title="file​Close" icon="phosphor/regular/function" href="#fileclose">
 
 Close a descriptor `fileOpen` gave.
+
+</scalar-card>
+
+<scalar-card title="file​Create" icon="phosphor/regular/function" href="#filecreate">
+
+Create or truncate the file at mode `0644` and keep it open for writing, for output that goes out a part at a time.
 
 </scalar-card>
 
@@ -146,14 +154,21 @@ Create or truncate the file at mode `0644` and write `data`.
 
 </scalar-card>
 
+<scalar-card title="File​Writer" icon="phosphor/regular/cube" href="#filewriter">
+
+A file being written a part at a time, made only by `fileCreate`.
+
+</scalar-card>
+
 </scalar-grid>
 
 <scalar-callout type="info">
 
-Each export is the global of the same name, renamed: the compiler emits the
-same IR for either spelling. Paths are relative to the working directory.
-Every call that can fail answers a `Result`, its `Err` the positive errno,
-on every host, and a result the program drops is refused. Under Node,
+Each export but `fileCreate` and `FileWriter` is the global of the same name,
+renamed: the compiler emits the same IR for either spelling. Paths are
+relative to the working directory. Every call that can fail answers a
+`Result`, its `Err` the positive errno, on every host, and a result the
+program drops is refused. Under Node,
 `runtime/nish.mjs` takes the errno from the `code` of the error Node throws
 (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `22`).
 
@@ -315,6 +330,31 @@ a descriptor from `fileOpen`.
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
 `Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
+
+</scalar-field>
+
+### fileCreate
+
+Create or truncate the file at mode `0644` and keep it open for writing, for
+output that goes out a part at a time. Hold it with `using`, which closes it:
+`using file = fileCreate(path).orReturn()`. A symbolic link as the last
+component of `path` is refused, as `writeFileSync` refuses it. A `wasm32`
+build has no write handle (NL2916). Capability: fs.write.
+
+```ts
+const fileCreate: (path: string) => Result<FileWriter, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to write.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;FileWriter, i32&gt;">
+
+`Ok` of the open file, or `Err` of a positive errno: `2` ENOENT for a
+  missing directory, `13` EACCES, `24` EMFILE, `40` ELOOP.
 
 </scalar-field>
 
@@ -845,3 +885,25 @@ The file's mode, `0..0o777`; the setuid, setgid and sticky
   `13` EACCES, `40` ELOOP, `1` EPERM.
 
 </scalar-field>
+
+## Classes
+
+### FileWriter
+
+A file being written a part at a time, made only by `fileCreate`. It holds
+the descriptor, so a write names no path and opens nothing.
+
+It is a handle: a `using` declaration holds it, and the end of that scope
+closes the file. A handle nothing closes, and a use of one after its close,
+are refused when the program is compiled, so neither is checked when it runs.
+Closing answers nothing: each write answers for its own bytes.
+
+```ts
+class FileWriter
+```
+
+| Member | |
+| --- | --- |
+| `[Symbol.dispose](): void` | Closes the file. `using` calls it at the end of the scope. |
+| `write(text: import("nish:string").Builder): Result<void, i32>` | Writes the builder's text where the last write ended, out of the builder's own block, and leaves the builder as it was: `clear()` after it keeps the block for the next part. A failed write may have written a part of the text. A result the program drops is refused. Under Node it writes `text.toString()`. Capability: fs.write. |
+| `writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>` | Writes `bytes[start]` up to, not including, `bytes[end]`, as they are, where the last write ended. A range that is not `0 <= start <= end <= bytes.length` stops the program with `slice out of range: [start, end) of length n`. A result the program drops is refused. Capability: fs.write. |

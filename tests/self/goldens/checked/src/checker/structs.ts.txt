@@ -4876,12 +4876,13 @@ function isNativePointer(table: TypeTable, type: i32): boolean -> @isNativePoint
 function ownedFieldType(ctx: CheckContext, type: i32): boolean -> @ownedFieldType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.isHandleClass TypeTable.isStruct TypeTable.stripNull isNativePointer
+  calls: CheckedProgram.isBuilderLibrary TypeTable.isHandleClass TypeTable.isStruct TypeTable.stripNull isNativePointer
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 bare: i32 (const)
   callee +0:16 TypeTable.stripNull -> @TypeTable.stripNull
   callee +1:7 isNativePointer -> @isNativePointer
+  callee +1:62 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
   callee +4:10 TypeTable.isStruct -> @TypeTable.isStruct
   callee +4:38 TypeTable.isHandleClass -> @TypeTable.isHandleClass
 function literalInitializerType(ctx: CheckContext, expr: Node, want: i32): i32 -> @literalInitializerType
