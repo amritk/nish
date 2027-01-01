@@ -329,6 +329,15 @@ S3, S4, S10a, S12, S14 and S15 merged in run 2, and S9 stays deferred. Eleven st
 - **Merging.** S10b and S16 may lower `PRE_RULE_LINES` and `PRE_RULE_SHA256` under the decision on #2677. The other nine spec a cryptographic module or one that reads the network, and wait for the owner's yes.
 - **Left out.** #4228, #4229, #4230 and #4231 are follow-ups of run 2 and are built on their own issues. Criterion 1 waits on #4228 and criterion 9 on #4229.
 
+## Run 4 — checked against `main` at c752df88 (2027-01-01)
+
+S8d (#3030) is the only stage of this run. S9 (#3029) and #2682 stay deferred. The two decoders still exist under the same names, and S8d's line references are now where they are on `main`. vector is still pinned at 0.8.1. Run 2's and Run 3's rules on survivors, failing rows, CI, claims, pushing early and the baseline still apply.
+
+- **The pin may move.** #4567 plans a newer vector and is not merged. If the pin moves before S8d merges, S8d merges `main` and generates its files again with the new version.
+- **Only one baseline line goes.** S8d drops `std/net/hpack.ts RFC7541`. `std/net/hpack.ts RFC9113` and `std/net/http2-client.ts RFC7541` stay.
+- **New copies are named.** `rfcs/rfc7541.txt` and `.refcache/reference.RFC.7541.xml` are both named in `THIRD_PARTY_NOTICES.md` in the same pull request: #4496 went red in `quick` for a file that was not.
+- **Merging.** HPACK reads the network, and the decision on #3031 does not list #3030, so S8d waits for the owner's yes once it is reviewed and green.
+
 ## VSPEC S1 — RFC 6455 websocketAcceptKey
 
 `websocketAcceptKey(key: string): string` in [`std/net/websocket.ts`](../../std/net/websocket.ts). RFC 6455 §1.3 prints the key `dGhlIHNhbXBsZSBub25jZQ==` and the accept value `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`; §4.2.2 repeats the construction. Add rows from python's `base64.b64encode(hashlib.sha1(key + GUID).digest())` as command sources, and a property that every result is 28 characters of base64.
@@ -456,9 +465,9 @@ Done (#3041, issue #3028 closed), with one gap: vector 0.8.x refuses a `null` ro
 
 **Owns:** `specs/rfc7541-hpack-decode.*`, `contracts/rfc7541-hpack-decode*.json`, `test/spec/rfc7541-hpack-decode.ts`, `rfcs/rfc7541.txt`, `.refcache/reference.RFC.7541.xml`
 
-`hpackDecodeInteger` and `hpackHuffmanDecode` in [`std/net/hpack.ts`](../../std/net/hpack.ts): C.1.1–C.1.3 (10 in a 5-bit prefix, 1337, 42) and the Huffman-coded strings of C.4. The `HpackCursor` (`new HpackCursor(buf, off, len)`, `:858`) and the `HpackHuffman` table (`new HpackHuffman()`, `:529`) go through `/* make … */`; a decode that needs the dynamic table (C.3, C.5) is out of scope until S7's call-sequence form exists.
+`hpackDecodeInteger` and `hpackHuffmanDecode` in [`std/net/hpack.ts`](../../std/net/hpack.ts): C.1.1–C.1.3 (10 in a 5-bit prefix, 1337, 42) and the Huffman-coded strings of C.4. The `HpackCursor` (`new HpackCursor(buf, off, len)`, `:850`) and the `HpackHuffman` table (`new HpackHuffman()`, `:507`) go through `/* make … */`; a decode that needs the dynamic table (C.3, C.5) is out of scope until S7's call-sequence form exists.
 
-`hpackHuffmanDecode` appends the decoded octets to `out` and answers only a status (`:762`), so C.4's decoded strings need S7's appended-output form; until then they stay out of scope with that refusal. Its status is the answer vector reads, and a header block is attacker input, so the spec holds RFC 7541's refusals as rows on the documented codes, never a panic: `hpackDecodeInteger` answers `HPACK_ERR_TRUNCATED` on `1f` alone and on `1f 9a` (a continuation byte with nothing after it) and `HPACK_ERR_INTEGER_OVERFLOW` on `1f ff ff ff ff 0f` (past 2^31 - 1) and on five continuation bytes all with the high bit set (`hpackDecodeInteger`, `:934`); `hpackHuffmanDecode` answers `HPACK_OK` on each C.4 string's bytes, `HPACK_ERR_HUFFMAN_PADDING` on padding longer than seven bits (`ff ff`, §5.2) and on padding that is not all ones, and `HPACK_ERR_HUFFMAN_EOS` on the 30-bit EOS code (`ff ff ff fc`, §5.2).
+`hpackHuffmanDecode` appends the decoded octets to `out` and answers only a status (`:776`), so C.4's decoded strings need S7's appended-output form; until then they stay out of scope with that refusal. Its status is the answer vector reads, and a header block is attacker input, so the spec holds RFC 7541's refusals as rows on the documented codes, never a panic: `hpackDecodeInteger` answers `HPACK_ERR_TRUNCATED` on `1f` alone and on `1f 9a` (a continuation byte with nothing after it) and `HPACK_ERR_INTEGER_OVERFLOW` on `1f ff ff ff ff 0f` (past 2^31 - 1) and on five continuation bytes all with the high bit set (`hpackDecodeInteger`, `:951`); `hpackHuffmanDecode` answers `HPACK_OK` on each C.4 string's bytes, `HPACK_ERR_HUFFMAN_PADDING` on padding longer than seven bits (`ff ff`, §5.2) and on padding that is not all ones, and `HPACK_ERR_HUFFMAN_EOS` on the 30-bit EOS code (`ff ff ff fc`, §5.2).
 
 ## VSPEC S9a — SHA test 3, one million a
 
