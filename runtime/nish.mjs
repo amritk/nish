@@ -57,7 +57,9 @@
  * (`runtime/node.mjs`) it installs, so this module adds only what is Node's to
  * add — the globals, the module hooks and `process.argv`.
  */
+import { existsSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as shim from "./shim.mjs";
 
 /** Install `value` as a global unless the program declared its own. */
@@ -467,7 +469,11 @@ export const free = (r) => {
 `;
 const TERM_EXPORTS = ["readStdin", "waitStdin", "isTerminal", "terminalSize", "setRawMode", "setTerminalRestore"];
 const termSource = TERM_EXPORTS.map((name) => `export const ${name} = globalThis.${name};`).join("\n");
-const STD_URL = new URL("../std/", import.meta.url).href;
+// The library's directory as it is named from here, and as Node names a file in
+// it once links are followed: they differ when `std/` itself is a link.
+const STD_URL = new URL("../std/", import.meta.url);
+const STD_URLS = [STD_URL.href];
+if (existsSync(STD_URL)) STD_URLS.push(`${pathToFileURL(realpathSync(fileURLToPath(STD_URL))).href}/`);
 registerHooks({
   resolve: (specifier, context, next) => {
     if (specifier === "nish:secret") {
@@ -490,7 +496,11 @@ registerHooks({
     }
     // An atom or a molecule names a module of the library relatively and without
     // the extension, as the compiler resolves it.
-    if (specifier.startsWith("../") && !specifier.endsWith(".ts") && context.parentURL?.startsWith(STD_URL)) {
+    if (
+      specifier.startsWith("../") &&
+      !specifier.endsWith(".ts") &&
+      STD_URLS.some((std) => context.parentURL?.startsWith(std))
+    ) {
       return next(new URL(`${specifier}.ts`, context.parentURL).href, context);
     }
     return specifier.startsWith("nish/")
