@@ -3434,7 +3434,9 @@ export const main = (): number => {
       ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
       ["JsonWriter.keyQuoted", ["copyShort"]],
       ["copyShort", ["copyText", "wordAt", "trySetU32LE", "longAt", "trySetU64LE"]],
-      ["jsonWriterPutText", ["copyText"]],
+      ["JsonWriter.boolean", ["jsonWriterPutText"]],
+      ["JsonWriter.nullValue", ["jsonWriterPutText"]],
+      ["jsonWriterPutText", ["trySetU32LE"]],
     ]) {
       const start = jsonIr
         .split("\n")

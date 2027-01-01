@@ -127,6 +127,11 @@ const JSON_COMMA: i32 = 44
 const JSON_COLON: i32 = 58
 const JSON_BACKSLASH: i32 = 92
 const JSON_LETTER_U: i32 = 117
+const JSON_LETTER_E: i32 = 101
+/** `true`, the first four letters of `false`, and `null`, as `jsonWriterPutText` stores them. */
+const JSON_WORD_TRUE: i32 = 0x65757274
+const JSON_WORD_FALS: i32 = 0x736c6166
+const JSON_WORD_NULL: i32 = 0x6c6c756e
 const JSON_OPEN_BRACKET: i32 = 91
 const JSON_CLOSE_BRACKET: i32 = 93
 const JSON_OPEN_BRACE: i32 = 123
@@ -1459,14 +1464,19 @@ export class JsonWriter {
    * @param v - the value to write.
    */
   boolean(v: boolean): void {
-    if (jsonWriterValueDue(this) && jsonWriterPutText(this, v ? "true" : "false")) {
+    if (
+      jsonWriterValueDue(this) &&
+      (v
+        ? jsonWriterPutText(this, JSON_WORD_TRUE, 0)
+        : jsonWriterPutText(this, JSON_WORD_FALS, JSON_LETTER_E))
+    ) {
       jsonWriterValueDone(this)
     }
   }
 
   /** `null`. The method is not named `null`, which the parser refuses as a member name. */
   nullValue(): void {
-    if (jsonWriterValueDue(this) && jsonWriterPutText(this, "null")) {
+    if (jsonWriterValueDue(this) && jsonWriterPutText(this, JSON_WORD_NULL, 0)) {
       jsonWriterValueDone(this)
     }
   }
@@ -1847,19 +1857,31 @@ const fillQuotedKey = (buf: u8[], at: i32, quoted: string): void => {
 }
 
 /**
- * The bytes of `text`, which needs no escaping, at the cursor; all of them or,
- * with `JSON_WRITE_FULL`, none.
+ * `true`, `false` or `null` at the cursor: four bytes as one word, the first in
+ * its low byte, and `last` after them unless it is 0. All of it or, with
+ * `JSON_WRITE_FULL`, none.
  */
-const jsonWriterPutText = (w: JsonWriter, text: string): boolean => {
+const jsonWriterPutText = (w: JsonWriter, text: i32, last: i32): boolean => {
   const buf: u8[] = w.buf
-  const n: i32 = toI32(text.length)
+  const cap: i32 = toI32(buf.length)
   const at: i32 = w.end
-  if (at < 0 || at > toI32(buf.length) - n) {
-    w.failed = JSON_WRITE_FULL
-    return false
+  const word: u32 = toU32(text)
+  if (at >= 0 && at < cap - 4 && trySetU32LE(buf, at, word)) {
+    if (last !== 0) {
+      buf[at + 4] = toU8(last)
+      w.end = at + 5
+      return true
+    }
+    w.end = at + 4
+    return true
   }
-  w.end = copyText(buf, at, text)
-  return true
+  // The last four bytes of the buffer, which hold a word and not a fifth byte.
+  if (last === 0 && at >= 0 && at <= cap - 4 && trySetU32LE(buf, at, word)) {
+    w.end = at + 4
+    return true
+  }
+  w.failed = JSON_WRITE_FULL
+  return false
 }
 
 /**
