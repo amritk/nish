@@ -77,7 +77,7 @@
           "capabilities": [],
           "functions": [
             {
-              "name": "isDigit",
+              "name": "isDigitCode",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
@@ -2246,7 +2246,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/json-format.ts:553:39", "proven": true },
+                { "kind": "overflow", "at": "std/json-format.ts:553:43", "proven": true },
                 { "kind": "overflow", "at": "std/json-format.ts:554:5", "proven": true },
                 { "kind": "overflow", "at": "std/json-format.ts:556:31", "proven": true }
               ]
@@ -3082,8 +3082,8 @@
                 { "kind": "overflow", "at": "std/json-tokenizer.ts:1130:7", "proven": true },
                 { "kind": "overflow", "at": "std/json-tokenizer.ts:1137:31", "proven": true },
                 { "kind": "overflow", "at": "std/json-tokenizer.ts:1137:40", "proven": true },
-                { "kind": "index", "at": "std/json-tokenizer.ts:1137:70", "proven": true },
-                { "kind": "overflow", "at": "std/json-tokenizer.ts:1137:74", "proven": true },
+                { "kind": "index", "at": "std/json-tokenizer.ts:1137:74", "proven": true },
+                { "kind": "overflow", "at": "std/json-tokenizer.ts:1137:78", "proven": true },
                 { "kind": "overflow", "at": "std/json-tokenizer.ts:1143:11", "proven": true },
                 { "kind": "overflow", "at": "std/json-tokenizer.ts:1146:30", "proven": true },
                 { "kind": "index", "at": "std/json-tokenizer.ts:1146:36", "proven": true },

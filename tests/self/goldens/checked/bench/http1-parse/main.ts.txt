@@ -1815,7 +1815,7 @@ function growBytes(old: readonly u8[], from: i32, live: i32, size: i32): u8[] ->
   local +0:9 grown: u8[] (const)
   callee +1:22 tryCopyBytes -> @nish.tryCopyBytes
 module std/net/url.ts [package nish]
-import isDigit from "nish/atoms/ascii" -> function @nish.isDigit
+import isDigitCode from "nish/atoms/ascii" -> function @nish.isDigitCode
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 const URL_DECODE_FORM: i32 = 1 [exported]
 const URL_DECODE_LENIENT: i32 = 2 [exported]
@@ -2170,21 +2170,21 @@ function urlIsAlpha(c: i32): boolean -> @nish.urlIsAlpha
 function urlIsUnreserved(c: i32): boolean -> @nish.urlIsUnreserved
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.isDigit nish.urlIsAlpha
+  calls: nish.isDigitCode nish.urlIsAlpha
   stackSites=0 stackLocals=0
   callee +0:3 urlIsAlpha -> @nish.urlIsAlpha
-  callee +0:20 isDigit -> @nish.isDigit
+  callee +0:20 isDigitCode -> @nish.isDigitCode
 function urlIsIpv4(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv4
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a
-  calls: nish.isDigit
+  calls: nish.isDigitCode
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 parts: i32 (let)
   local +1:7 i: i32 (let)
   local +8:11 start: i32 (const)
   local +9:9 value: i32 (let)
-  callee +19:7 isDigit -> @nish.isDigit
+  callee +19:7 isDigitCode -> @nish.isDigitCode
   local +24:11 digits: i32 (const)
 function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -2202,7 +2202,7 @@ function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
 function urlLooksNumeric(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlLooksNumeric
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b
-  calls: nish.hexCodeValue nish.isDigit
+  calls: nish.hexCodeValue nish.isDigitCode
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -2210,7 +2210,7 @@ function urlLooksNumeric(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlLooks
   local +5:7 start: i32 (let)
   local +12:7 i: i32 (let)
   callee +21:60 hexCodeValue -> @nish.hexCodeValue
-  callee +26:58 isDigit -> @nish.isDigit
+  callee +26:58 isDigitCode -> @nish.isDigitCode
 function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish.urlReadAuthority
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2241,7 +2241,7 @@ function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish
 function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b h
-  calls: nish.isDigit nish.urlFind nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
+  calls: nish.isDigitCode nish.urlFind nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:11 close: i32 (const)
@@ -2253,7 +2253,7 @@ function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
   callee +21:12 urlIsUnreserved -> @nish.urlIsUnreserved
   local +30:7 last: i32 (let)
   local +37:9 tail: i32 (const)
-  callee +39:6 isDigit -> @nish.isDigit
+  callee +39:6 isDigitCode -> @nish.isDigitCode
   callee +40:5 urlLooksNumeric -> @nish.urlLooksNumeric
   callee +41:6 urlIsIpv4 -> @nish.urlIsIpv4
 function urlPortOf(bytes: u8[], a: i32, b: i32): i32 -> @nish.urlPortOf
@@ -2277,7 +2277,7 @@ function urlIsHostPort(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsHostP
 function urlReadReference(s: string): Url | null -> @nish.urlReadReference
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.isDigit nish.urlBytesOf nish.urlEscapeAt nish.urlFind nish.urlIsAlpha nish.urlLowerString nish.urlReadAuthority nish.urlSlice nish_alloc_struct
+  calls: nish.isDigitCode nish.urlBytesOf nish.urlEscapeAt nish.urlFind nish.urlIsAlpha nish.urlLowerString nish.urlReadAuthority nish.urlSlice nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 maybe: u8[] | null (const)
   callee +0:30 urlBytesOf -> @nish.urlBytesOf
@@ -2300,7 +2300,7 @@ function urlReadReference(s: string): Url | null -> @nish.urlReadReference
   local +42:9 j: i32 (let)
   local +44:13 c: i32 (const)
   callee +45:13 urlIsAlpha -> @nish.urlIsAlpha
-  callee +45:30 isDigit -> @nish.isDigit
+  callee +45:30 isDigitCode -> @nish.isDigitCode
   local +51:13 scheme: string | null (const)
   callee +51:37 urlLowerString -> @nish.urlLowerString
   local +66:11 end: i32 (const)
@@ -2403,10 +2403,10 @@ function isEncodeSet(set: i32): boolean -> @nish.isEncodeSet
 function encodeKeeps(b: i32, set: i32): boolean -> @nish.encodeKeeps
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b
-  calls: nish.isDigit nish.urlIsAlpha
+  calls: nish.isDigitCode nish.urlIsAlpha
   stackSites=0 stackLocals=0
   callee +0:7 urlIsAlpha -> @nish.urlIsAlpha
-  callee +0:24 isDigit -> @nish.isDigit
+  callee +0:24 isDigitCode -> @nish.isDigitCode
 function encodesToOne(b: i32, set: i32): boolean -> @nish.encodesToOne
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b set
@@ -2536,7 +2536,7 @@ function FormWriter.finish(this: FormWriter): u8[] -> @nish.FormWriter.finish [e
   callee +24:11 formDelimiterAt -> @nish.formDelimiterAt
   callee +25:11 formTextAt -> @nish.formTextAt
 module std/atoms/ascii.ts [package nish]
-function isDigit(code: i32): boolean -> @nish.isDigit [exported]
+function isDigitCode(code: i32): boolean -> @nish.isDigitCode [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 import HTTP1_BODY from "nish/net/http1-codec" -> const HTTP1_BODY

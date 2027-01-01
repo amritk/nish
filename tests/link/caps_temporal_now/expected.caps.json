@@ -43,7 +43,7 @@
           "capabilities": [],
           "functions": [
             {
-              "name": "isDigit",
+              "name": "isDigitCode",
               "exported": true,
               "capabilities": [],
               "witnesses": {},

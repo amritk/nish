@@ -1423,7 +1423,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
   callee +0:7 rangesInside -> @nish.rangesInside
   callee +1:15 orderWalk -> @nish.orderWalk
 module std/ui/editor/tokens.ts [package nish]
-import isDigit from "../../atoms/ascii" -> function @nish.isDigit
+import isDigitCode from "../../atoms/ascii" -> function @nish.isDigitCode
 import equalBytes from "../../bytes" -> function @nish.equalBytes
 import tryCopyBytes from "../../bytes" -> function @nish.tryCopyBytes
 import bufferClamp from "./buffer" -> function @nish.bufferClamp
@@ -1623,10 +1623,10 @@ function isNameStart(c: i32): boolean -> @nish.isNameStart
 function isNameByte(c: i32): boolean -> @nish.isNameByte [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.isDigit nish.isNameStart
+  calls: nish.isDigitCode nish.isNameStart
   stackSites=0 stackLocals=0
   callee +0:48 isNameStart -> @nish.isNameStart
-  callee +0:66 isDigit -> @nish.isDigit
+  callee +0:66 isDigitCode -> @nish.isDigitCode
 function startsOperand(c: i32): boolean -> @nish.startsOperand
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
@@ -1665,7 +1665,7 @@ function withEquals(third: i32): i32 -> @nish.withEquals
 function operatorLength(bytes: u8[], at: i32, end: i32): i32 -> @nish.operatorLength
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at end
-  calls: nish.bufferPlus nish.byteIn nish.isDigit nish.withEquals
+  calls: nish.bufferPlus nish.byteIn nish.isDigitCode nish.withEquals
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.byteIn#0 nish.byteIn#0 nish.byteIn#0 nish.byteIn#0
   stackSites=0 stackLocals=0
   local +0:9 c: i32 (const)
@@ -1678,7 +1678,7 @@ function operatorLength(bytes: u8[], at: i32, end: i32): i32 -> @nish.operatorLe
   callee +2:31 bufferPlus -> @nish.bufferPlus
   callee +29:34 withEquals -> @nish.withEquals
   callee +31:34 withEquals -> @nish.withEquals
-  callee +34:16 isDigit -> @nish.isDigit
+  callee +34:16 isDigitCode -> @nish.isDigitCode
   callee +36:36 withEquals -> @nish.withEquals
   callee +42:16 withEquals -> @nish.withEquals
   callee +50:16 withEquals -> @nish.withEquals
@@ -1705,9 +1705,9 @@ function skipName(bytes: u8[], from: i32, end: i32): i32 -> @nish.skipName
 function isDigitOrGap(c: i32): boolean -> @nish.isDigitOrGap
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.isDigit
+  calls: nish.isDigitCode
   stackSites=0 stackLocals=0
-  callee +0:43 isDigit -> @nish.isDigit
+  callee +0:43 isDigitCode -> @nish.isDigitCode
 function skipDigits(bytes: u8[], from: i32, end: i32): i32 -> @nish._________std_ui_editor_tokens$.skipDigits
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: end from
@@ -1866,7 +1866,7 @@ function LineLexer.code(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at
-  calls: nish.LineLexer.comment nish.LineLexer.name nish.LineLexer.operator nish.LineLexer.template nish.LineLexer.text nish.LineLexer.token nish.bufferPlus nish.byteIn nish.isDigit nish.isNameStart nish.skipName nish.skipNumber
+  calls: nish.LineLexer.comment nish.LineLexer.name nish.LineLexer.operator nish.LineLexer.template nish.LineLexer.text nish.LineLexer.token nish.bufferPlus nish.byteIn nish.isDigitCode nish.isNameStart nish.skipName nish.skipNumber
   pointer this: size=64 writesThrough=true captured=false passedTo=nish.LineLexer.token#0 nish.LineLexer.comment#0 nish.LineLexer.name#0 nish.LineLexer.template#0 nish.LineLexer.text#0 nish.LineLexer.token#0 nish.LineLexer.token#0 nish.LineLexer.token#0 nish.LineLexer.operator#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.byteIn#0 nish.byteIn#0 nish.LineLexer.comment#1 nish.LineLexer.name#1 nish.LineLexer.template#1 nish.LineLexer.text#1 nish.skipNumber#0 nish.skipName#0 nish.LineLexer.operator#1
   stackSites=0 stackLocals=0
@@ -1885,8 +1885,8 @@ function LineLexer.code(this: LineLexer, bytes: u8[], at: i32): boolean -> @nish
   callee -6:39 bufferPlus -> @nish.bufferPlus
   callee -3:14 LineLexer.text -> @nish.LineLexer.text
   callee -3:35 bufferPlus -> @nish.bufferPlus
-  callee -1:9 isDigit -> @nish.isDigit
-  callee -1:37 isDigit -> @nish.isDigit
+  callee -1:9 isDigitCode -> @nish.isDigitCode
+  callee -1:41 isDigitCode -> @nish.isDigitCode
   callee +1:14 LineLexer.token -> @nish.LineLexer.token
   callee +1:47 skipNumber -> @nish.skipNumber
   callee +6:11 LineLexer.token -> @nish.LineLexer.token
@@ -2656,7 +2656,7 @@ function TokenWalk.take(this: TokenWalk, at: i32): void -> @nish.TokenWalk.take 
   callee +3:16 bufferPlus -> @nish.bufferPlus
   callee +3:33 LineTokens.endOf -> @nish.LineTokens.endOf
 module std/atoms/ascii.ts [package nish]
-function isDigit(code: i32): boolean -> @nish.isDigit [exported]
+function isDigitCode(code: i32): boolean -> @nish.isDigitCode [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 import Suite from "nish/testing" -> struct Suite
