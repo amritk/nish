@@ -5020,8 +5020,7 @@ class FactCollector {
       // WP56: a write handle's `fs.write` is the program's that calls it. Offered
       // in the builder module's own functions, it would be every builder's.
       if (this.known !== null && reachesFileWriter(this.unit.program, this.table, callee)) {
-        const reached = callee.owner === null ? "fileCreate" : `FileWriter.${callee.sourceName}`
-        this.facts.offerCapability(CAP_FS_WRITE, reached, call, 0)
+        this.facts.offerCapability(CAP_FS_WRITE, callee.sourceName, call, 0)
       }
       this.addComposedCallee(callee.name, call)
       this.noteArguments(call, callee)

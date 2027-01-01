@@ -30,11 +30,17 @@ export const declared = [
     changelog,
     why: "a program new in this change: it writes a `Builder` to a file, where the reference takes a string only (NL2268)",
   })),
-  ...["tests/cases/file_create.ts", "tests/cases/file_create_borrowed.ts", "tests/link/file_create_factory/main.ts", "tests/link/file_create_range/main.ts", "tests/link/file_create_text/main.ts"].map((program) => ({
+  ...[
+    "tests/cases/file_create.ts",
+    "tests/cases/file_create_borrowed.ts",
+    "tests/link/file_create_factory/main.ts",
+    "tests/link/file_create_range/main.ts",
+    "tests/link/file_create_text/main.ts",
+  ].map((program) => ({
     program,
     file: "exit",
     changelog,
-    why: "a program new in this change: it opens a file with `fileCreate`, which the reference does not have",
+    why: "a program new in this change: it imports `fileCreate` or `FileWriter`, which the reference does not have",
   })),
   ...builderPrograms.flatMap(([program, files]) =>
     files.map((file) => ({
