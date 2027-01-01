@@ -5461,6 +5461,37 @@ export const arrayChecksSections = async () => {
       }
     }
 
+    // ---- A payload a callee hands out of its `Result` parameter (CG-21, #2895) -------------
+    // The cases print what they read after later allocations, which shows a
+    // released payload only when something wrote over it. Under the ASAN runtime
+    // a released block is freed, so any read of one is a report.
+    if (!only || "result payload asan".includes(only)) {
+      const dir = path.join(buildDir, "result-payload-asan")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const asan = await import("../differential/asan.js")
+      if (!asan.hasAsanRuntime()) {
+        skip("result payload asan: clang has no AddressSanitizer runtime here")
+      } else {
+        const names = fs
+          .readdirSync(casesDir)
+          .filter((f) => f.startsWith("mem_result_payload_") && f.endsWith(".ts"))
+          .map((f) => f.slice(0, -3))
+        for (const name of names) {
+          const res = asan.runUnderAsan(path.join(casesDir, `${name}.ts`), {
+            compiler: { label: NISH, cmd: NISH, prefix: [] },
+            exe: path.join(dir, name),
+          })
+          check(
+            `result payload: ${name} reads no released memory under ASan`,
+            res.kind === "clean" &&
+              res.stdout === fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"),
+            JSON.stringify({ kind: res.kind, detail: res.detail, error: res.error, stdout: res.stdout })
+          )
+        }
+      }
+    }
+
     // ---- A compact class under AddressSanitizer (WP48 stage 2a) ----------------------------
     // The ASAN runtime (-DNISH_ASAN) mallocs every block and reserves no range,
     // so an offset could not name one. tests/differential/asan.js runs the

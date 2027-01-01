@@ -540,9 +540,11 @@ and each is closed separately:
 - **Outer locals.** An assignment in the body to a local not declared in it,
   of a type that can hold a pointer, stores only a value `isOld` proves
   predates the pass (a literal, `this`, an outer local, a field or element
-  read — an inline element only when its array is old — the `const` variable
+  read — an inline element only when its array is old, and the `.value` or
+  `.error` of a `Result` only when the `Result` is — the `const` variable
   of a nested `for...of` over an old array, a call to a function that
-  allocates nothing, or a choice of two of those). A compound assignment
+  allocates nothing and hands back no new argument or the payload of one, or
+  a choice of two of those). A compound assignment
   to such a local is refused, and `push` is allowed only onto a `const` the
   body initialised with a fresh literal or `new Array`, because growth moves
   the data block into the arena.

@@ -1,0 +1,7 @@
+true
+param result the payload of the file
+param text text made of build/mem_result_payload_fn_value.txt
+field result the payload of the file
+field text text made of build/mem_result_payload_fn_value.txt
+store result the payload of the file
+store text text made of build/mem_result_payload_fn_value.txt

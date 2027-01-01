@@ -16820,7 +16820,7 @@ when the rule fails.
 
   | Route | Refused when | Code | Test |
   | --- | --- | --- | --- |
-  | assigned to a local declared outside the block | the value is not older than the block (a literal, a parameter or outer local, a field or element read, a call that allocates nothing) | NL2418 | `reject_using_arena_outer_local` |
+  | assigned to a local declared outside the block | the value is not older than the block (a literal, a parameter or outer local, a field or element read, a call that allocates nothing); the `.value` or `.error` of a `Result` is as old as the `Result`, read here or in a function called with it | NL2418 | `reject_using_arena_outer_local`, `reject_using_arena_payload`, `_callee` |
   | stored into a field, `o.f = v` | `v` is not older than the block, unless the field is a number, a `boolean` or an `enum` | NL2419 | `reject_using_arena_field` |
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
   | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |

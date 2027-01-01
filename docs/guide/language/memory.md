@@ -372,6 +372,9 @@ for (const row of rows) {
 console.log(longest);
 ```
 
+The text or object inside a `Result` counts as built where the `Result` was,
+so `longest = r.value` is refused too when `r` was made in the block.
+
 What has to outlive the block is allocated before the block opens. The check
 is cautious, so it also refuses some blocks that would in fact be safe, such
 as one that builds a `Map`; when it does, move that work out of the block.
