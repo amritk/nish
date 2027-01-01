@@ -1333,8 +1333,7 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
  * spawned `string` into the task's region (docs/security/async.md).
  *
  * Measured **2,596 bytes** on 2026-11-07 with clang 18.1.3 on linux-x64, the same with
- * `-DNISH_THREADS=1`: the executor runs on the thread that called `main` and keeps no
- * thread-local state, so it has one row. A sixteenth translation unit, linked only into a
+ * `-DNISH_THREADS=1` at the time; the threads build has a row of its own below. A sixteenth translation unit, linked only into a
  * program whose IR declares a `nish_async_*` function (scripts/build.sh), so a program
  * that never awaits a wait or spawns carries none of it. The budget is the next 256-byte
  * boundary above the measurement.
@@ -1361,6 +1360,14 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
  * the next 256-byte boundary.
  */
 const RUNTIME_ASYNC_TEXT_BUDGET = 4608
+/**
+ * The same file with `-DNISH_THREADS=1`, where every thread has an executor of its own:
+ * the state is thread-local, and `nish_async_end` releases it for a thread that ends
+ * (docs/security/async.md, ASYNC-30). Measured **5,923 bytes** against 4,591 on 2027-01-01
+ * with clang 18.1.3 on linux-x64; the next 256-byte boundary. The build without threads
+ * did not move.
+ */
+const RUNTIME_ASYNC_THREADS_TEXT_BUDGET = 6144
 
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-keychain.c`
@@ -1857,6 +1864,12 @@ export const RUNTIME_BUDGETS = [
     ["-DNISH_ARENA_RANGE=1", "-DNISH_THREADS=1"],
   ],
   ["runtime/runtime-async.c", RUNTIME_ASYNC_TEXT_BUDGET, "RUNTIME_ASYNC_TEXT_BUDGET", []],
+  [
+    "runtime/runtime-async.c",
+    RUNTIME_ASYNC_THREADS_TEXT_BUDGET,
+    "RUNTIME_ASYNC_THREADS_TEXT_BUDGET",
+    ["-DNISH_THREADS=1"],
+  ],
   ["runtime/runtime-keychain.c", RUNTIME_KEYCHAIN_TEXT_BUDGET, "RUNTIME_KEYCHAIN_TEXT_BUDGET", []],
   [
     "runtime/sqlite/nish-sqlite.c",
