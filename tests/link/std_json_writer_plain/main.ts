@@ -17,8 +17,10 @@
 //   node tests/link/std_json_writer_plain/generate.mjs
 //
 // The writes that copy in overlapping words, a quoted key of 0 to 80 bytes and
-// `true`, `false` and `null`, also go into every buffer from empty to nine bytes
-// over, each byte of it compared: nothing may be written outside the text.
+// `true`, `false` and `null`, also go into every buffer from one that ends where
+// the text starts to one nine bytes over, each byte of it compared: nothing may
+// be written outside the text. The three are written at offset 0 as well, where
+// the first of those buffers is empty.
 //
 // `tests/run.js` also runs this file under Node, where a `u32` is a number.
 import { JSON_WRITE_FULL, JSON_WRITE_OK, JsonWriter } from "nish/json"
@@ -158,20 +160,20 @@ const checkInteger = (t: Tally, v: i32): void => {
 const UNTOUCHED: i32 = 165
 
 /**
- * `want` written by `which` (`true`, `false`, `null`, or `want` as a quoted
- * key) into every buffer of up to nine bytes more than it needs: whole, or
- * refused with the cursor after the last piece that fits, and no byte outside
- * the text changed.
+ * `want` written at `start` by `which` (`true`, `false`, `null`, or `want` as a
+ * quoted key) into every buffer from one that ends where `want` starts to one
+ * with nine bytes more than it needs: whole, or refused with the cursor after
+ * the last piece that fits, and no byte outside the text changed.
  */
-const checkRoom = (t: Tally, which: i32, want: string): void => {
-  const first: i32 = which === 3 ? START + 1 : START
+const checkRoom = (t: Tally, which: i32, want: string, start: i32): void => {
+  const first: i32 = which === 3 ? start + 1 : start
   const size: i32 = first + toI32(want.length)
   for (let cap: i32 = first; cap <= size + 9; cap += 1) {
     const buf = new Array<u8>(cap)
     for (let i: i32 = 0; i < toI32(buf.length); i += 1) {
       buf[i] = toU8(UNTOUCHED)
     }
-    const w = new JsonWriter(buf, START)
+    const w = new JsonWriter(buf, start)
     if (which === 3) {
       w.beginObject()
       w.keyQuoted(want)
@@ -187,7 +189,7 @@ const checkRoom = (t: Tally, which: i32, want: string): void => {
     for (let i: i32 = 0; i < toI32(buf.length); i += 1) {
       const k: i32 = i - first
       const b: i32 = toI32(buf[i])
-      if (which === 3 && i === START) {
+      if (which === 3 && i === start) {
         right = right && b === 123
       } else if (k >= 0 && k < toI32(want.length) && (fits || which === 3)) {
         // A refused key may leave some of its own bytes past the cursor.
@@ -227,11 +229,13 @@ export const main = (): i32 => {
   }
   console.log(`integers: ${t.cases} writes, hash ${t.hash}`)
   const room = new Tally()
-  checkRoom(room, 0, "true")
-  checkRoom(room, 1, "false")
-  checkRoom(room, 2, "null")
+  for (const start of [0, START]) {
+    checkRoom(room, 0, "true", start)
+    checkRoom(room, 1, "false", start)
+    checkRoom(room, 2, "null", start)
+  }
   for (let n: i32 = 0; n <= 80; n += 1) {
-    checkRoom(room, 3, text(n, -1, 0))
+    checkRoom(room, 3, text(n, -1, 0), START)
   }
   console.log(`room: ${room.cases} writes`)
   console.log(`${wrong + t.wrong + room.wrong} wrong`)

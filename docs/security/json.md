@@ -947,13 +947,17 @@ which would end the string early or make the text invalid.
 
 `copyShort` copies a quoted key in words of eight or four bytes, and its last
 word is the key's last eight or four bytes, so it writes over some that are
-already there and never past the key. It refuses a key longer than the room left
-before it stores anything, and each store is bounds-checked as well.
+already there and never past the key. `keyQuoted` refuses a key longer than the
+room left, with `JSON_WRITE_FULL`, before it calls `copyShort`. `copyShort` does
+not refuse: given too little room, it falls back to `copyText`, which stops at
+the end of the buffer. Each store is bounds-checked as well.
 `jsonWriterPutText` writes `true`, `false` and `null` as one word of four bytes,
-with the last letter of `false` after it, by the same rule. The `room` line of
-`tests/link/std_json_writer_plain` writes each of the three, and a quoted key of
-each length from 0 to 80, into every buffer from an empty one to one nine bytes
-larger than the text, and compares every byte of the buffer.
+with the last letter of `false` after it: all of the text, or none of it and
+`JSON_WRITE_FULL`. The `room` line of `tests/link/std_json_writer_plain` writes
+each of the three, and a quoted key of each length from 0 to 80, into every
+buffer from one that ends where the text starts to one nine bytes larger than
+the text needs, and compares every byte of the buffer. It writes the three at
+offset 0 as well, where the first of those buffers is empty.
 
 `tests/link/std_json_writer_plain` puts each of 44 byte kinds at every
 position of every length from 0 to 36 as `string` and `key`, with exact room and
