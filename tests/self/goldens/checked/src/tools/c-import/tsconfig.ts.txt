@@ -102,13 +102,14 @@ function withCPaths(text: string): TsconfigEdit -> @withCPaths [exported]
   local +16:9 options: TsconfigObject (const)
   callee +16:19 readObject -> @readObject
   callee +18:12 notEdited -> @notEdited
-  callee +22:14 notEdited -> @notEdited
-  callee +24:9 readObject -> @readObject
-  callee +25:14 notEdited -> @notEdited
-  callee +27:17 withMember -> @withMember
-  local +30:9 paths: TsconfigObject (const)
-  callee +30:17 readObject -> @readObject
-  callee +32:12 notEdited -> @notEdited
-  callee +37:7 readObject -> @readObject
-  callee +38:12 notEdited -> @notEdited
-  callee +40:15 withMember -> @withMember
+  local +20:9 baseUrl: string (const)
+  local +21:9 based: boolean (const)
+  callee +21:17 readObject -> @readObject
+  callee +24:14 notEdited -> @notEdited
+  callee +27:14 notEdited -> @notEdited
+  callee +29:17 withMember -> @withMember
+  local +32:9 paths: TsconfigObject (const)
+  callee +32:17 readObject -> @readObject
+  callee +34:12 notEdited -> @notEdited
+  callee +40:12 notEdited -> @notEdited
+  callee +42:15 withMember -> @withMember

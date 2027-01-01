@@ -5468,7 +5468,12 @@ import Array.prototype.every from "nish/array" -> generic function every
 const LISTING_MAX: i64 = 16777216
 const SOURCE_IR_MAX: i64 = 268435456
 const NO_PROOF: string = "-"
-struct CImportSite (class) size=88 align=8 exported
+struct DefinedForm (class) size=24 align=8
+  field flags: string index=0 offset=0
+  field names: StringSet index=1 offset=8
+  field why: string index=2 offset=16
+  constructor -> @DefinedForm.constructor
+struct CImportSite (class) size=104 align=8 exported
   field source: SourceFile index=0 offset=0
   field dir: string index=1 offset=8
   field realDir: string index=2 offset=16
@@ -5480,6 +5485,8 @@ struct CImportSite (class) size=88 align=8 exported
   field grant: LinkRequest index=8 offset=64
   field cacheDir: string index=9 offset=72
   field refused: string index=10 offset=80
+  field proof: string index=11 offset=88
+  field defined: DefinedForm[] index=12 offset=96
   constructor -> @CImportSite.constructor
   method allows -> @CImportSite.allows
 struct CImportUse (class) size=56 align=8 exported
@@ -5510,11 +5517,18 @@ struct WrittenModule (class) size=16 align=8
   field why: string index=0 offset=0
   field record: string index=1 offset=8
   constructor -> @WrittenModule.constructor
+function DefinedForm.constructor(this: DefinedForm, flags: string): void -> @DefinedForm.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: flags
+  calls: StringSet.constructor nish_alloc_struct
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:18 new StringSet -> @StringSet.constructor
 function CImportSite.constructor(this: CImportSite, source: SourceFile, dir: string, realDir: string, ownerName: string, ownerDir: string): void -> @CImportSite.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: dir ownerDir ownerName realDir source
   calls: CImportsManifest.constructor LinkRequest.constructor nish_alloc_struct
-  pointer this: size=88 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   pointer source: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 new CImportsManifest -> @CImportsManifest.constructor
@@ -5524,7 +5538,7 @@ function CImportSite.allows(this: CImportSite, key: string, entry: string): bool
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
   calls: LinkRequest.list nish_str_eq
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 granted: ManifestList | null (const)
   callee +0:21 LinkRequest.list -> @LinkRequest.list
@@ -5532,7 +5546,7 @@ function CImportUse.constructor(this: CImportUse, site: CImportSite, entry: CImp
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: entry path site
   pointer this: size=56 writesThrough=true captured=false
-  pointer site: size=88 writesThrough=true captured=true
+  pointer site: size=104 writesThrough=true captured=true
   pointer entry: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function CModulePlace.constructor(this: CModulePlace, rootDir: string, target: string, triple: string, recordRoot: string): void -> @CModulePlace.constructor [exported constructor]
@@ -5540,19 +5554,12 @@ function CModulePlace.constructor(this: CModulePlace, rootDir: string, target: s
   escaping: recordRoot rootDir target triple
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function cacheSegments(target: string, part: string): string[] -> @cacheSegments
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+function cModuleDir(target: string, part: string): string -> @cModuleDir [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: part target
-  calls: nish_array_grow
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-function cModuleDir(rootDir: string, target: string, part: string): string -> @cModuleDir [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: part rootDir target
-  calls: cacheSegments joinPath nish_alloc_struct
+  calls: joinPath
   stackSites=1 stackLocals=0
-  callee +0:3 joinPath -> @joinPath
-  callee +0:22 cacheSegments -> @cacheSegments
+  callee +0:69 joinPath -> @joinPath
 function makeDirsBelow(rootDir: string, realRoot: string, below: string): string -> @makeDirsBelow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeDirsBelow
@@ -5570,15 +5577,14 @@ function makeDirsBelow(rootDir: string, realRoot: string, below: string): string
   callee +10:16 realPath -> @realPath
   callee +14:19 joinPath -> @joinPath
 function makeCacheDir(rootDir: string, dir: string): string -> @makeCacheDir
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
-  escaping: rootDir
-  calls: joinPath makeDirsBelow nish_panic_slice nish_str_concat nish_str_new realPath
-  stackSites=1 stackLocals=0
+  escaping: dir rootDir
+  calls: makeDirsBelow nish_str_concat realPath
+  stackSites=0 stackLocals=0
   local +0:9 root: string | null (const)
   callee +0:16 realPath -> @realPath
   callee +4:10 makeDirsBelow -> @makeDirsBelow
-  callee +4:57 joinPath -> @joinPath
 function insideOf(path: string, dir: string): boolean -> @insideOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_str_eq
@@ -5597,7 +5603,7 @@ function includeDirectory(site: CImportSite, dir: string): string | null -> @inc
   sharedWrite: via realPath
   escaping: dir
   calls: insideOf joinPath manifestLinkOutside nish_is_dir nish_str_at realPath
-  pointer site: size=88 writesThrough=false captured=false
+  pointer site: size=104 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:9 real: string | null (const)
   callee +0:16 realPath -> @realPath
@@ -5609,7 +5615,7 @@ function packageFile(site: CImportSite, name: string): string | null -> @package
   sharedWrite: via realPath
   escaping: name
   calls: insideOf joinPath realPath
-  pointer site: size=88 writesThrough=false captured=false
+  pointer site: size=104 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:9 real: string | null (const)
   callee +0:16 realPath -> @realPath
@@ -5618,7 +5624,7 @@ function packageFile(site: CImportSite, name: string): string | null -> @package
 function cImportUngranted(site: CImportSite, entry: CImportEntry): string -> @cImportUngranted
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CImportSite.allows entriesOf manifestLinkOutside nish_str_concat nish_str_eq
-  pointer site: size=88 writesThrough=false captured=false passedTo=CImportSite.allows#0 CImportSite.allows#0 CImportSite.allows#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=CImportSite.allows#0 CImportSite.allows#0 CImportSite.allows#0
   pointer entry: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 scheme: string (const)
@@ -5632,16 +5638,23 @@ function cImportUngranted(site: CImportSite, entry: CImportEntry): string -> @cI
   callee +14:21 entriesOf -> @entriesOf
   callee +15:9 manifestLinkOutside -> @manifestLinkOutside
   callee +15:38 CImportSite.allows -> @CImportSite.allows
+function pathProblem(path: string): string -> @pathProblem
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: path
+  calls: nish_str_concat unsafePath
+  stackSites=0 stackLocals=0
+  callee +0:3 unsafePath -> @unsafePath
 function addFlag(args: CImportArgs, flag: string, value: string): string -> @addFlag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via takeFlag
   escaping: flag value
-  calls: nish_str_concat nish_str_eq takeFlag unsafePath
+  calls: nish_str_concat nish_str_eq pathProblem takeFlag
   pointer args: size=88 writesThrough=true captured=false passedTo=takeFlag#0
   stackSites=0 stackLocals=0
-  callee +0:24 unsafePath -> @unsafePath
-  local +3:9 why: string (const)
-  callee +3:15 takeFlag -> @takeFlag
+  local +0:9 unsafe: string (const)
+  callee +0:39 pathProblem -> @pathProblem
+  local +4:9 why: string (const)
+  callee +4:15 takeFlag -> @takeFlag
 function addFlags(args: CImportArgs, flag: string, values: string[]): string -> @addFlags
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addFlag
@@ -5658,7 +5671,7 @@ function addLinkFlags(args: CImportArgs, site: CImportSite): string -> @addLinkF
   sharedWrite: via includeDirectory
   calls: CImportSite.allows addFlag entriesOf includeDirectory manifestLinkOutside nish_str_concat nish_str_eq takeFlag
   pointer args: size=88 writesThrough=true captured=false passedTo=addFlag#0 takeFlag#0
-  pointer site: size=88 writesThrough=false captured=false passedTo=includeDirectory#0 CImportSite.allows#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=includeDirectory#0 CImportSite.allows#0
   stackSites=0 stackLocals=0
   local +0:14 dir: string (const)
   callee +0:21 entriesOf -> @entriesOf
@@ -5678,7 +5691,7 @@ function addReadFlags(args: CImportArgs, site: CImportSite, entry: CImportEntry,
   sharedWrite: via addLinkFlags
   calls: addFlag addFlags addLinkFlags entriesOf includeDirectory manifestLinkOutside nish.filter$str$fn.19.addReadFlags$arrow0 nish_str_concat nish_str_eq
   pointer args: size=88 writesThrough=true captured=false passedTo=addLinkFlags#0 addFlag#0 addFlags#0 addFlags#0 addFlag#0 addFlag#0
-  pointer site: size=88 writesThrough=false captured=false passedTo=addLinkFlags#1 includeDirectory#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=addLinkFlags#1 includeDirectory#0
   pointer entry: size=64 writesThrough=false captured=false
   pointer answer: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=0
@@ -5730,16 +5743,16 @@ function scanHeader(args: CImportArgs, site: CImportSite, entry: CImportEntry, t
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
   escaping: scratch triple
-  calls: HeaderScan.constructor basename clangText firstError importCompiler makeRulePaths nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_write_file packageFile readCommand realPath runClang unsafePath
+  calls: HeaderScan.constructor basename clangText firstError importCompiler makeRulePaths nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_write_file packageFile pathProblem readCommand realPath runClang
   pointer args: size=88 writesThrough=false captured=false passedTo=readCommand#0
-  pointer site: size=88 writesThrough=false captured=false passedTo=packageFile#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=packageFile#0
   pointer entry: size=64 writesThrough=false captured=false
   stackSites=3 stackLocals=1
   local -13:9 out: HeaderScan (const)
   callee -13:15 new HeaderScan -> @HeaderScan.constructor
   local -12:9 own: string | null (const)
   callee -12:15 packageFile -> @packageFile
-  callee -11:23 unsafePath -> @unsafePath
+  callee -11:37 pathProblem -> @pathProblem
   local -7:9 stub: string (const)
   local -6:9 included: string (const)
   local -1:9 argv: string[] (const)
@@ -5763,7 +5776,7 @@ function includedPath(site: CImportSite, item: string, files: string[]): string 
   sharedWrite: via packageFile
   escaping: item
   calls: nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new packageFile
-  pointer site: size=88 writesThrough=false captured=false passedTo=packageFile#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=packageFile#0
   pointer files: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -5778,7 +5791,7 @@ function addSources(args: CImportArgs, site: CImportSite, entry: CImportEntry, s
   sharedWrite: +0:3
   calls: addFlag includedPath nish_is_dir nish_str_concat packageFile
   pointer args: size=88 writesThrough=true captured=false passedTo=addFlag#0
-  pointer site: size=88 writesThrough=false captured=false passedTo=includedPath#0 packageFile#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=includedPath#0 packageFile#0
   pointer entry: size=64 writesThrough=false captured=false
   pointer scan: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5826,16 +5839,15 @@ function textOf(path: string): string -> @src_driver_c_modules$.textOf
   local +0:9 read: Result<string, i32> (const)
 function placeFile(scratch: string, path: string, text: string): string -> @placeFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_is_dir
-  escaping: path
-  calls: nish_is_dir nish_spawn nish_str_concat nish_write_file
-  stackSites=1 stackLocals=0
+  sharedWrite: via nish_write_file
+  calls: nish_rename nish_str_concat nish_write_file
+  stackSites=2 stackLocals=0
   local +0:9 made: string (const)
 function ownSources(site: CImportSite): string[] -> @ownSources
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via packageFile
   calls: entriesOf nish_array_grow nish_is_dir packageFile
-  pointer site: size=88 writesThrough=false captured=false passedTo=packageFile#0
+  pointer site: size=104 writesThrough=false captured=false passedTo=packageFile#0
   stackSites=0 stackLocals=0
   local +0:9 sources: string[] (const)
   local +1:14 name: string (const)
@@ -5863,7 +5875,7 @@ function ownWord(site: CImportSite, files: string[], system: string[], found: st
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
   calls: insideOf nish.some$str$fn.14.ownWord$arrow0 nish.some$str$fn.14.ownWord$arrow1 realPath
-  pointer site: size=88 writesThrough=false captured=false
+  pointer site: size=104 writesThrough=false captured=false
   pointer files: size=0 writesThrough=false captured=false
   pointer system: size=0 writesThrough=true captured=false passedTo=nish.some$str$fn.14.ownWord$arrow0#0
   pointer found: size=0 writesThrough=true captured=false passedTo=nish.some$str$fn.14.ownWord$arrow1#0
@@ -5885,63 +5897,78 @@ function inertDefine(define: string): boolean -> @inertDefine
   local +4:12 i: i32 (let)
   local +5:11 c: i32 (const)
 function proofForms(triple: string): string[][] -> @proofForms
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_at
-  stackSites=1 stackLocals=0
-  local +0:9 speed: string[] (const)
-  local +1:9 size: string[] (const)
-  local +5:14 word: string (const)
-function sourceCommand(site: CImportSite, triple: string, form: string[]): string[] -> @sourceCommand
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: triple
-  calls: CImportArgs.constructor addLinkFlags nish_array_grow readCommand
-  pointer site: size=88 writesThrough=false captured=false passedTo=addLinkFlags#1
-  pointer form: size=0 writesThrough=false captured=false passedTo=readCommand#2
-  stackSites=1 stackLocals=1
-  local -4:9 flags: CImportArgs (const)
-  callee -4:17 new CImportArgs -> @CImportArgs.constructor
-  callee -2:3 addLinkFlags -> @addLinkFlags
-  local -1:9 argv: string[] (const)
-  callee -1:16 readCommand -> @readCommand
-function addDefined(defined: StringSet, site: CImportSite, source: string, form: string[], triple: string, scratch: string): string -> @addDefined
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: scratch source triple
-  calls: StringSet.add clangText firstError nish_array_grow nish_panic_slice nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new runClang sourceCommand splitByte
-  pointer defined: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
-  pointer site: size=88 writesThrough=false captured=false passedTo=sourceCommand#0
-  pointer form: size=0 writesThrough=false captured=false passedTo=sourceCommand#2 runClang#0
+  calls: nish_array_grow nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from
   stackSites=1 stackLocals=0
-  local -2:9 argv: string[] (const)
-  callee -2:16 sourceCommand -> @sourceCommand
-  local -1:14 word: string (const)
-  local +2:9 run: ClangRun (const)
-  callee +2:15 runClang -> @runClang
-  callee +4:70 firstError -> @firstError
-  callee +4:81 clangText -> @clangText
-  local +6:14 line: string (const)
-  callee +6:22 splitByte -> @splitByte
-  callee +6:32 clangText -> @clangText
-  local +7:11 at: i32 (const)
-  local +8:11 end: i32 (const)
-  local +10:11 kept: boolean (const)
-  callee +15:7 StringSet.add -> @StringSet.add
-function proofOf(site: CImportSite, sources: string[], triple: string, scratch: string): string -> @proofOf
+  local -12:11 page: string (const)
+  local -5:9 debug: string[] (const)
+  local -4:9 speed: string[] (const)
+  local -3:9 size: string[] (const)
+  local -2:9 forms: string[][] (const)
+  local -1:14 form: string[] (const)
+  local +5:16 form: string[] (const)
+  local +9:16 form: string[] (const)
+  local +13:14 word: string (const)
+function sourceFlags(site: CImportSite): CImportArgs -> @sourceFlags
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
+  sharedWrite: via addLinkFlags
+  calls: CImportArgs.constructor addLinkFlags nish_alloc_struct
+  pointer site: size=104 writesThrough=false captured=false passedTo=addLinkFlags#1
+  stackSites=0 stackLocals=0
+  local +0:9 flags: CImportArgs (const)
+  callee +0:17 new CImportArgs -> @CImportArgs.constructor
+  callee +2:3 addLinkFlags -> @addLinkFlags
+function definedAs(site: CImportSite, form: string[], triple: string, scratch: string): DefinedForm -> @definedAs
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: +0:3
+  escaping: scratch triple
+  calls: DefinedForm.constructor StringSet.add clangText firstError nish_alloc_struct nish_array_grow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new ownSources readCommand runClang sourceFlags splitByte
+  pointer site: size=104 writesThrough=false captured=false passedTo=sourceFlags#0 ownSources#0
+  pointer form: size=0 writesThrough=false captured=false passedTo=readCommand#2 runClang#0
+  stackSites=1 stackLocals=0
+  local -7:9 flags: string (const)
+  local -6:14 known: DefinedForm (const)
+  local -1:9 out: DefinedForm (const)
+  callee -1:15 new DefinedForm -> @DefinedForm.constructor
+  local +1:9 own: CImportArgs (const)
+  callee +1:15 sourceFlags -> @sourceFlags
+  local +2:14 source: string (const)
+  callee +2:24 ownSources -> @ownSources
+  local +3:11 argv: string[] (const)
+  callee +3:18 readCommand -> @readCommand
+  local +4:16 word: string (const)
+  local +7:11 run: ClangRun (const)
+  callee +7:17 runClang -> @runClang
+  callee +9:75 firstError -> @firstError
+  callee +9:86 clangText -> @clangText
+  local +12:16 line: string (const)
+  callee +12:24 splitByte -> @splitByte
+  callee +12:34 clangText -> @clangText
+  local +13:13 at: i32 (const)
+  local +14:13 end: i32 (const)
+  local +16:13 kept: boolean (const)
+  callee +21:9 StringSet.add -> @StringSet.add
+function proofOf(site: CImportSite, triple: string, scratch: string): string -> @proofOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: scratch triple
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addFileLines clangText makeRulePaths nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 proofForms runClang sha256Hex sourceCommand
-  pointer site: size=88 writesThrough=false captured=false passedTo=sourceCommand#0
-  pointer sources: size=0 writesThrough=false captured=false
-  stackSites=2 stackLocals=1
-  local -5:9 key: StringBuilder (const)
-  callee -5:15 new StringBuilder -> @StringBuilder.constructor
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor addFileLines clangText makeRulePaths nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 ownSources proofForms readCommand runClang sha256Hex sourceFlags
+  pointer site: size=104 writesThrough=true captured=false passedTo=sourceFlags#0 ownSources#0
+  stackSites=4 stackLocals=3
+  local -8:9 key: StringBuilder (const)
+  callee -8:15 new StringBuilder -> @StringBuilder.constructor
+  local -7:9 own: CImportArgs (const)
+  callee -7:15 sourceFlags -> @sourceFlags
+  local -6:9 seen: StringSet (const)
+  callee -6:16 new StringSet -> @StringSet.constructor
+  local -5:9 files: string[] (const)
   local -4:14 form: string[] (const)
   callee -4:22 proofForms -> @proofForms
   local -3:16 source: string (const)
+  callee -3:26 ownSources -> @ownSources
   local -2:13 argv: string[] (const)
-  callee -2:20 sourceCommand -> @sourceCommand
+  callee -2:20 readCommand -> @readCommand
   local -1:18 word: string (const)
   local +2:13 run: ClangRun (const)
   callee +2:19 runClang -> @runClang
@@ -5949,25 +5976,27 @@ function proofOf(site: CImportSite, sources: string[], triple: string, scratch: 
   callee +3:57 makeRulePaths -> @makeRulePaths
   callee +3:71 clangText -> @clangText
   callee +7:7 StringBuilder.add -> @StringBuilder.add
-  callee +8:7 addFileLines -> @addFileLines
-  callee +11:10 sha256Hex -> @sha256Hex
-  callee +11:20 StringBuilder.toText -> @StringBuilder.toText
+  local +8:18 path: string (const)
+  callee +9:9 StringBuilder.add -> @StringBuilder.add
+  callee +10:13 StringSet.add -> @StringSet.add
+  callee +16:3 addFileLines -> @addFileLines
+  callee +17:16 sha256Hex -> @sha256Hex
+  callee +17:26 StringBuilder.toText -> @StringBuilder.toText
 function ClaimCheck.constructor(this: ClaimCheck, proof: string, why: string): void -> @ClaimCheck.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: proof why
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function checkClaims(claims: MemoryClaim[], use: CImportUse, read: string[], sources: string[], answer: PkgConfigFlags, triple: string, scratch: string): ClaimCheck -> @checkClaims
+function checkClaims(claims: MemoryClaim[], use: CImportUse, read: string[], answer: PkgConfigFlags, triple: string, scratch: string): ClaimCheck -> @checkClaims
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via systemDirs
   escaping: scratch triple
-  calls: ClaimCheck.constructor StringSet.constructor StringSet.has addDefined entriesOf nish.every$str$fn.18.checkClaims$arrow1 nish.every$str$fn.18.checkClaims$arrow2 nish.map$str$str$fn.18.checkClaims$arrow0 nish_alloc_struct nish_str_concat ownWord proofForms proofOf systemDirs
+  calls: ClaimCheck.constructor StringSet.has definedAs entriesOf nish.every$str$fn.18.checkClaims$arrow1 nish.every$str$fn.18.checkClaims$arrow2 nish.map$str$str$fn.18.checkClaims$arrow0 nish_alloc_struct nish_str_concat ownWord proofForms proofOf systemDirs
   pointer claims: size=0 writesThrough=false captured=false
   pointer use: size=56 writesThrough=false captured=false
   pointer read: size=0 writesThrough=false captured=false passedTo=ownWord#1
-  pointer sources: size=0 writesThrough=false captured=false passedTo=proofOf#1
   pointer answer: size=40 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=0 stackLocals=0
   callee +0:12 new ClaimCheck -> @ClaimCheck.constructor
   local +2:9 site: CImportSite (const)
   local +2:17 entry: CImportEntry (const)
@@ -5991,19 +6020,16 @@ function checkClaims(claims: MemoryClaim[], use: CImportUse, read: string[], sou
   local +13:7 plain: boolean (let)
   local +14:14 form: string[] (const)
   callee +14:22 proofForms -> @proofForms
-  local +15:11 defined: StringSet (const)
-  callee +15:21 new StringSet -> @StringSet.constructor
-  local +16:16 source: string (const)
-  local +17:13 why: string (const)
-  callee +17:19 addDefined -> @addDefined
-  callee +19:16 new ClaimCheck -> @ClaimCheck.constructor
-  local +22:16 claim: MemoryClaim (const)
-  callee +23:12 StringSet.has -> @StringSet.has
-  local +24:15 asked: string (const)
-  local +25:15 why: string (const)
-  callee +25:21 ownWord -> @ownWord
-  callee +28:16 new ClaimCheck -> @ClaimCheck.constructor
-  callee +33:10 new ClaimCheck -> @ClaimCheck.constructor
+  local +15:11 defined: DefinedForm (const)
+  callee +15:21 definedAs -> @definedAs
+  callee +17:14 new ClaimCheck -> @ClaimCheck.constructor
+  local +19:16 claim: MemoryClaim (const)
+  callee +20:12 StringSet.has -> @StringSet.has
+  local +21:15 asked: string (const)
+  local +22:15 why: string (const)
+  callee +22:21 ownWord -> @ownWord
+  callee +25:16 new ClaimCheck -> @ClaimCheck.constructor
+  callee +30:10 new ClaimCheck -> @ClaimCheck.constructor
 function WrittenModule.constructor(this: WrittenModule, why: string, record: string): void -> @WrittenModule.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: record why
@@ -6013,34 +6039,34 @@ function writeModule(args: CImportArgs, use: CImportUse, key: string, read: stri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via generateCModule
   escaping: companion key scratch triple
-  calls: WrittenModule.constructor checkClaims generateCModule nish_alloc_struct nish_spawn nish_str_concat ownSources placeFile recordText sha256Hex
+  calls: WrittenModule.constructor checkClaims fileFingerprint generateCModule nish_alloc_struct nish_str_concat nish_str_eq nish_unlink placeFile recordText sha256Hex
   pointer args: size=88 writesThrough=false captured=false passedTo=generateCModule#0
   pointer use: size=56 writesThrough=false captured=false passedTo=checkClaims#1
   pointer read: size=0 writesThrough=false captured=false passedTo=checkClaims#2
-  pointer answer: size=40 writesThrough=false captured=false passedTo=checkClaims#4
-  stackSites=0 stackLocals=0
-  local +0:9 site: CImportSite (const)
-  local +0:17 entry: CImportEntry (const)
+  pointer answer: size=40 writesThrough=false captured=false passedTo=checkClaims#3
+  stackSites=1 stackLocals=0
+  local +0:9 entry: CImportEntry (const)
   local +1:9 made: CModule (const)
   callee +1:16 generateCModule -> @generateCModule
   callee +3:12 new WrittenModule -> @WrittenModule.constructor
   local +8:9 check: ClaimCheck (const)
   callee +8:17 checkClaims -> @checkClaims
-  callee +8:53 ownSources -> @ownSources
   callee +10:12 new WrittenModule -> @WrittenModule.constructor
-  local +15:11 why: string (const)
-  callee +15:17 placeFile -> @placeFile
-  callee +17:14 new WrittenModule -> @WrittenModule.constructor
-  callee +20:10 new WrittenModule -> @WrittenModule.constructor
-  callee +21:5 placeFile -> @placeFile
-  callee +24:9 recordText -> @recordText
-  callee +27:11 sha256Hex -> @sha256Hex
-  callee +28:47 sha256Hex -> @sha256Hex
+  callee +14:42 fileFingerprint -> @fileFingerprint
+  callee +15:14 new WrittenModule -> @WrittenModule.constructor
+  local +18:11 why: string (const)
+  callee +18:17 placeFile -> @placeFile
+  callee +20:14 new WrittenModule -> @WrittenModule.constructor
+  callee +23:10 new WrittenModule -> @WrittenModule.constructor
+  callee +24:5 placeFile -> @placeFile
+  callee +27:9 recordText -> @recordText
+  callee +30:11 sha256Hex -> @sha256Hex
+  callee +31:47 sha256Hex -> @sha256Hex
 function keptFresh(kept: string, key: string, use: CImportUse, companion: string, triple: string, scratch: string): boolean -> @keptFresh
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fileFingerprint
   escaping: companion key scratch triple
-  calls: fileFingerprint nish_str_at nish_str_concat nish_str_eq ownSources proofOf recordText
+  calls: fileFingerprint nish_str_at nish_str_concat nish_str_eq proofOf recordText
   pointer use: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 module: string (const)
@@ -6048,10 +6074,9 @@ function keptFresh(kept: string, key: string, use: CImportUse, companion: string
   local +1:9 beside: string (const)
   callee +1:18 fileFingerprint -> @fileFingerprint
   callee +2:16 recordText -> @recordText
-  local +5:9 proof: string (const)
-  callee +5:17 proofOf -> @proofOf
-  callee +5:35 ownSources -> @ownSources
-  callee +6:39 recordText -> @recordText
+  local +9:9 proof: string (const)
+  callee +9:17 proofOf -> @proofOf
+  callee +10:39 recordText -> @recordText
 function moduleIn(place: CModulePlace, use: CImportUse, scratch: string): string -> @moduleIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -6097,7 +6122,7 @@ function moduleIn(place: CModulePlace, use: CImportUse, scratch: string): string
 function writeCModule(place: CModulePlace, use: CImportUse): string -> @writeCModule [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeCacheDir
-  calls: cImportUngranted makeCacheDir moduleIn nish_spawn nish_str_concat realPath scratchBeside
+  calls: cImportUngranted dirname makeCacheDir moduleIn nish_spawn nish_str_concat realPath scratchBeside
   pointer place: size=32 writesThrough=false captured=false passedTo=moduleIn#0
   pointer use: size=56 writesThrough=true captured=false passedTo=moduleIn#1
   stackSites=0 stackLocals=0
@@ -6107,6 +6132,7 @@ function writeCModule(place: CModulePlace, use: CImportUse): string -> @writeCMo
   callee +4:15 makeCacheDir -> @makeCacheDir
   local +8:9 scratch: string (const)
   callee +8:19 scratchBeside -> @scratchBeside
+  callee +10:51 dirname -> @dirname
   local +12:9 real: string (const)
   callee +12:16 realPath -> @realPath
   local +13:9 why: string (const)

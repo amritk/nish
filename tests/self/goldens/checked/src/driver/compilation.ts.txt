@@ -5850,6 +5850,7 @@ struct Compilation (class) size=368 align=8 exported
   method cModule -> @Compilation.cModule
   method makeCModule -> @Compilation.makeCModule
   method syncCImports -> @Compilation.syncCImports
+  method cModulePath -> @Compilation.cModulePath
   method cRootDir -> @Compilation.cRootDir
   method cImportSiteOf -> @Compilation.cImportSiteOf
   method libraryCImports -> @Compilation.libraryCImports
@@ -6612,10 +6613,10 @@ function Compilation.cModule(this: Compilation, unit: ModuleUnit, identity: stri
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via Compilation.cImportSiteOf
   escaping: identity
-  calls: CImportsManifest.entry Compilation.cImportSiteOf Compilation.makeCModule joinPath nish_alloc_struct nish_panic_slice nish_str_concat nish_str_eq nish_str_new
-  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.cImportSiteOf#0 Compilation.makeCModule#0
+  calls: CImportsManifest.entry Compilation.cImportSiteOf Compilation.cModulePath Compilation.makeCModule nish_alloc_struct nish_panic_slice nish_str_concat nish_str_eq nish_str_new
+  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.cImportSiteOf#0 Compilation.cModulePath#0 Compilation.makeCModule#0
   pointer unit: size=120 writesThrough=false captured=false passedTo=Compilation.cImportSiteOf#1
-  stackSites=1 stackLocals=0
+  stackSites=0 stackLocals=0
   local +0:11 out: ResolvedModule (const)
   local +1:11 site: CImportSite | null (const)
   callee +1:18 Compilation.cImportSiteOf -> @Compilation.cImportSiteOf
@@ -6623,7 +6624,7 @@ function Compilation.cModule(this: Compilation, unit: ModuleUnit, identity: stri
   local +7:11 entry: CImportEntry | null (const)
   callee +7:40 CImportsManifest.entry -> @CImportsManifest.entry
   local +12:11 path: string (const)
-  callee +12:18 joinPath -> @joinPath
+  callee +12:18 Compilation.cModulePath -> @Compilation.cModulePath
   local +16:16 made: CImportUse (const)
   callee +21:17 Compilation.makeCModule -> @Compilation.makeCModule
 function Compilation.makeCModule(this: Compilation, site: CImportSite, entry: CImportEntry, path: string): string -> @Compilation.makeCModule [exported method]
@@ -6632,7 +6633,7 @@ function Compilation.makeCModule(this: Compilation, site: CImportSite, entry: CI
   escaping: path
   calls: CImportUse.constructor CModulePlace.constructor Compilation.cRootDir Compilation.cTarget nish_alloc_struct nish_array_grow nish_str_concat resolveTarget writeCModule
   pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.cTarget#0 Compilation.cRootDir#0
-  pointer site: size=88 writesThrough=true captured=true passedTo=CImportUse.constructor#1
+  pointer site: size=104 writesThrough=true captured=true passedTo=CImportUse.constructor#1
   pointer entry: size=64 writesThrough=true captured=true passedTo=CImportUse.constructor#2
   stackSites=1 stackLocals=0
   local -8:11 spec: string (const)
@@ -6649,9 +6650,9 @@ function Compilation.syncCImports(this: Compilation, dir: string): i32 -> @Compi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: dir
-  calls: Compilation.identityOf Compilation.makeCModule Compilation.rootCImports DiagnosticSink.hasErrors DiagnosticSink.report joinPath nish_array_grow nish_panic_overflow nish_str_concat
-  pointer this: size=368 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootCImports#0 Compilation.makeCModule#0
-  stackSites=1 stackLocals=0
+  calls: Compilation.cModulePath Compilation.identityOf Compilation.makeCModule Compilation.rootCImports DiagnosticSink.hasErrors DiagnosticSink.report nish_array_grow nish_panic_overflow
+  pointer this: size=368 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootCImports#0 Compilation.makeCModule#0 Compilation.cModulePath#0
+  stackSites=0 stackLocals=0
   callee +1:24 Compilation.identityOf -> @Compilation.identityOf
   local +2:11 site: CImportSite | null (const)
   callee +2:18 Compilation.rootCImports -> @Compilation.rootCImports
@@ -6661,8 +6662,17 @@ function Compilation.syncCImports(this: Compilation, dir: string): i32 -> @Compi
   local +15:16 entry: CImportEntry (const)
   local +16:13 why: string (const)
   callee +16:19 Compilation.makeCModule -> @Compilation.makeCModule
-  callee +16:49 joinPath -> @joinPath
+  callee +16:49 Compilation.cModulePath -> @Compilation.cModulePath
   callee +18:9 DiagnosticSink.report -> @DiagnosticSink.report
+function Compilation.cModulePath(this: Compilation, site: CImportSite, name: string): string -> @Compilation.cModulePath [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.cRootDir
+  calls: Compilation.cRootDir joinPath nish_str_concat
+  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.cRootDir#0
+  pointer site: size=104 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  callee +0:12 joinPath -> @joinPath
+  callee +0:22 Compilation.cRootDir -> @Compilation.cRootDir
 function Compilation.cRootDir(this: Compilation): string -> @Compilation.cRootDir [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.manifestDirAbove
@@ -6693,8 +6703,8 @@ function Compilation.cImportSiteOf(this: Compilation, unit: ModuleUnit, identity
 function Compilation.libraryCImports(this: Compilation): CImportSite | null -> @Compilation.libraryCImports [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CImportSite.constructor Compilation.cRootDir Compilation.cTarget Compilation.identityOf Compilation.keptCImports Compilation.libraryRoot Compilation.readCImportTable SourceFile.constructor cModuleDir joinPath nish_alloc_struct nish_array_grow nish_read_file nish_str_index_of nish_str_index_of_from
-  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.keptCImports#0 Compilation.identityOf#0 Compilation.cRootDir#0 Compilation.cTarget#0 Compilation.readCImportTable#0
+  calls: CImportSite.constructor Compilation.cTarget Compilation.identityOf Compilation.keptCImports Compilation.libraryRoot Compilation.readCImportTable SourceFile.constructor cModuleDir joinPath nish_alloc_struct nish_array_grow nish_read_file nish_str_index_of nish_str_index_of_from
+  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.keptCImports#0 Compilation.identityOf#0 Compilation.cTarget#0 Compilation.readCImportTable#0
   stackSites=2 stackLocals=0
   local -13:11 dir: string (const)
   callee -13:17 joinPath -> @joinPath
@@ -6710,15 +6720,14 @@ function Compilation.libraryCImports(this: Compilation): CImportSite | null -> @
   callee -2:18 new CImportSite -> @CImportSite.constructor
   callee -2:47 Compilation.identityOf -> @Compilation.identityOf
   callee -1:21 cModuleDir -> @cModuleDir
-  callee -1:32 Compilation.cRootDir -> @Compilation.cRootDir
-  callee -1:49 Compilation.cTarget -> @Compilation.cTarget
+  callee -1:32 Compilation.cTarget -> @Compilation.cTarget
   callee +1:5 Compilation.readCImportTable -> @Compilation.readCImportTable
 function Compilation.rootCImports(this: Compilation, dir: string): CImportSite | null -> @Compilation.rootCImports [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: dir
-  calls: Compilation.cRootDir Compilation.cTarget Compilation.identityOf Compilation.keptCImports Compilation.packageCImports cModuleDir joinPath
-  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.keptCImports#0 Compilation.packageCImports#0 Compilation.identityOf#0 Compilation.cRootDir#0 Compilation.cTarget#0
+  calls: Compilation.cTarget Compilation.identityOf Compilation.keptCImports Compilation.packageCImports cModuleDir joinPath
+  pointer this: size=368 writesThrough=false captured=false passedTo=Compilation.keptCImports#0 Compilation.packageCImports#0 Compilation.identityOf#0 Compilation.cTarget#0
   stackSites=1 stackLocals=0
   local -7:11 path: string (const)
   callee -7:18 joinPath -> @joinPath
@@ -6728,14 +6737,13 @@ function Compilation.rootCImports(this: Compilation, dir: string): CImportSite |
   callee -2:18 Compilation.packageCImports -> @Compilation.packageCImports
   callee -2:50 Compilation.identityOf -> @Compilation.identityOf
   callee +0:23 cModuleDir -> @cModuleDir
-  callee +0:34 Compilation.cRootDir -> @Compilation.cRootDir
-  callee +0:51 Compilation.cTarget -> @Compilation.cTarget
+  callee +0:34 Compilation.cTarget -> @Compilation.cTarget
 function Compilation.dependencyCImports(this: Compilation, name: string, dir: string, realDir: string): CImportSite | null -> @Compilation.dependencyCImports [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: dir name realDir
-  calls: Compilation.cRootDir Compilation.cTarget Compilation.dependencyLabel Compilation.grantCImports Compilation.keptCImports Compilation.packageCImports Compilation.shownDir cModuleDir joinPath nish_panic_slice nish_str_concat nish_str_new packageSymbolPrefix sha256Hex
-  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.keptCImports#0 Compilation.packageCImports#0 Compilation.shownDir#0 Compilation.cRootDir#0 Compilation.cTarget#0 Compilation.dependencyLabel#0 Compilation.grantCImports#0
+  calls: Compilation.cTarget Compilation.dependencyLabel Compilation.grantCImports Compilation.keptCImports Compilation.packageCImports Compilation.shownDir cModuleDir joinPath nish_panic_slice nish_str_concat nish_str_new packageSymbolPrefix sha256Hex
+  pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.keptCImports#0 Compilation.packageCImports#0 Compilation.shownDir#0 Compilation.cTarget#0 Compilation.dependencyLabel#0 Compilation.grantCImports#0
   stackSites=1 stackLocals=0
   local -12:11 path: string (const)
   callee -12:18 joinPath -> @joinPath
@@ -6750,8 +6758,7 @@ function Compilation.dependencyCImports(this: Compilation, name: string, dir: st
   callee -1:19 sha256Hex -> @sha256Hex
   callee -1:29 Compilation.shownDir -> @Compilation.shownDir
   callee +0:21 cModuleDir -> @cModuleDir
-  callee +0:32 Compilation.cRootDir -> @Compilation.cRootDir
-  callee +0:49 Compilation.cTarget -> @Compilation.cTarget
+  callee +0:32 Compilation.cTarget -> @Compilation.cTarget
   callee +1:18 Compilation.dependencyLabel -> @Compilation.dependencyLabel
   callee +2:5 Compilation.grantCImports -> @Compilation.grantCImports
 function Compilation.cTarget(this: Compilation): string -> @Compilation.cTarget [exported method]
@@ -6789,7 +6796,7 @@ function Compilation.readCImportTable(this: Compilation, site: CImportSite, at: 
   escaping: at end
   calls: DiagnosticSink.report manifestCImports refusedManifest
   pointer this: size=368 writesThrough=false captured=false
-  pointer site: size=88 writesThrough=true captured=false
+  pointer site: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:18 manifestCImports -> @manifestCImports
   local +1:16 problem: ManifestProblem (const)
@@ -6801,7 +6808,7 @@ function Compilation.grantCImports(this: Compilation, site: CImportSite, name: s
   escaping: name this
   calls: Compilation.rootManifest LinkManifest.grantFor manifestLink manifestNish nish.map$str$str$fn.32.Compilation.grantCImports$arrow0 nish_str_concat
   pointer this: size=368 writesThrough=true captured=true passedTo=Compilation.rootManifest#0
-  pointer site: size=88 writesThrough=true captured=false
+  pointer site: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -10:11 root: SourceFile | null (const)
   callee -10:18 Compilation.rootManifest -> @Compilation.rootManifest
