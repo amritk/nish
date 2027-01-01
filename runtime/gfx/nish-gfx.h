@@ -34,6 +34,9 @@
 #define NISHGFX_SIZE(n) __attribute__((annotate("nish:size(" #n ")")))
 #define NISHGFX_COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
 #define NISHGFX_NULLABLE _Nullable
+/* Clang wants a word on every pointer once one has it, and here the unmarked ones are the non-null. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnullability-completeness"
 #else
 #define NISHGFX_SIZE(n)
 #define NISHGFX_COUNT(n)
@@ -1492,6 +1495,10 @@ int32_t nishgfx_adapter_name(NishGfxAdapter *adapter, void *out NISHGFX_SIZE(cap
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__clang__)
+#pragma clang diagnostic pop
 #endif
 
 #endif /* NISH_GFX_H */

@@ -119,8 +119,8 @@ and not a dependency's, and adds this to the `paths` of the
 ```
 
 Run it again after you change a header. The rest of `tsconfig.json` is left as
-it was. A file with no `paths` that extends another one, and a file with a
-`baseUrl`, are not edited: the command prints the entry for you to add, and
+it was. A file that extends another one, and a file with a `baseUrl`, are not
+edited: the command prints the entry for you to add, and
 exits 1. An entry for `"c:*"` that is there already is left alone.
 
 ## A library whose header says nothing about memory
@@ -248,3 +248,9 @@ your root `package.json` grants them by name, next to
 Without the grant the import is refused (NL3077), before `clang` runs. The
 entry's `pkgConfig`, its `link` libraries, and a directory outside the package
 each need a grant too, and the message names the one that is missing.
+
+Granting a name lets that package's C run in your program. The build compiles
+the C in the header and links it, so a function the header marks
+`__attribute__((constructor))` runs before `main`, even if you call nothing the
+header declares. The entry's `defines` come with the grant. Read the header
+before you grant it, as you would read a file under `sources`.

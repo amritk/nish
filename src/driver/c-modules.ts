@@ -29,7 +29,7 @@ import {
 import { addFileLines, fileFingerprint, makeRulePaths, sha256Hex } from "./run-cache"
 import { SourceFile } from "../diagnostics/diagnostics"
 import { pushAll } from "../interop/abi"
-import { basename, dirname, joinPath } from "../support/paths"
+import { dirname, joinPath } from "../support/paths"
 import { StringSet } from "../support/map"
 import { splitByte, StringBuilder } from "../support/strings"
 import {
@@ -123,6 +123,8 @@ export class CImportUse {
   path: string
   /** The C or C++ file that goes with it, or empty. */
   companion: string
+  /** Every file the header was read from, itself among them. */
+  files: string[]
   /** The directories, defines and standard the header was read with, which that file is compiled with too. */
   includeDirs: string[]
   defines: string[]
@@ -133,6 +135,7 @@ export class CImportUse {
     this.entry = entry
     this.path = path
     this.companion = ""
+    this.files = []
     this.includeDirs = []
     this.defines = []
     this.std = ""
@@ -430,13 +433,16 @@ const scanHeader = (
   }
   const none: string[] = []
   const listed = makeRulePaths(clangText(run.out)) ?? none
-  const ending = `/${basename(entry.header)}`
+  // The package's file is opened by its real path, which a link's name is no part of. One the
+  // include path finds is opened by its directory and the whole name, not the last part of it:
+  // another header's own `sub/one.h` is no answer to `<one.h>` while a link is.
+  const wanted = own ?? `/${entry.header}`
   const stubReal = realPath(stub) ?? stub
   for (const path of listed) {
     if (path !== stub && path !== stubReal) {
       out.files.push(path)
-      // The first such file is the one the stub includes: clang lists them as it opens them.
-      if (out.header.length === 0 && path.endsWith(ending)) {
+      // Clang lists files as it opens them, and it opens the one the stub includes before what that includes.
+      if (out.header.length === 0 && (own === null ? path.endsWith(wanted) : path === wanted)) {
         out.header = path
       }
     }
@@ -507,12 +513,17 @@ const moduleKey = (
   entry: CImportEntry,
   triple: string,
   scan: HeaderScan,
+  answer: PkgConfigFlags,
   version: string
 ): string => {
   const key = new StringBuilder()
   key.add(`${CLI} ${VERSION}\n`)
   for (const word of readCommand(args, triple, [])) {
     key.add(`word ${word.length} ${word}\n`)
+  }
+  // `-I` says where a header is read from, not whose word it is: the same one from `includeDirs` is not trusted.
+  for (const dir of answer.includeDirs) {
+    key.add(`trusted ${dir.length} ${dir}\n`)
   }
   key.add(`clang ${version.length} ${version}\n`)
   key.add(`target ${args.target}\nout ${args.out.length} ${args.out}\n`)
@@ -945,7 +956,7 @@ const moduleIn = (place: CModulePlace, use: CImportUse, scratch: string): string
   const asked: string[] = [importCompiler(), "--version"]
   const version = clangText(runClang(asked, scratch, LISTING_MAX, false).out)
   const companion = companionPath(use.path, entry.cxx)
-  const key = moduleKey(args, entry, place.triple, scan, version)
+  const key = moduleKey(args, entry, place.triple, scan, answer, version)
   const record =
     place.recordRoot.length === 0
       ? ""
@@ -965,6 +976,7 @@ const moduleIn = (place: CModulePlace, use: CImportUse, scratch: string): string
       spawnSync(["mv", "-f", "--", `${scratch}/record`, record])
     }
   }
+  use.files = scan.files
   use.includeDirs = args.includeDirs
   use.defines = args.defines
   use.std = args.std

@@ -4,6 +4,7 @@
 #define COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
 #define OWNED(t) __attribute__((ownership_returns(t)))
 #define TAKES(t, n) __attribute__((ownership_takes(t, n)))
+#define NOTE(text) __attribute__((annotate(text)))
 #define HOLDS(t, n) __attribute__((ownership_holds(t, n)))
 
 /** One open file. */
@@ -18,13 +19,15 @@ int file_write(struct file *f, const uint8_t *from COUNT(from_len), uint32_t fro
 void file_label(struct file *f, const char *_Nullable label);
 int file_tag(int kind, struct file *f, const char *tag);
 int file_copy(struct file *to, struct file *from);
-const char *file_error(const struct file *f);
+const char *file_error(const struct file *f) NOTE("nish:string");
+/* Unannotated, so a `CPtr`, which no method can give back. */
+const char *file_plain_error(const struct file *f);
 /* A parameter named like the function, and like the method's own local. */
 int file_p(struct file *f, int file_p, int p);
 /* Lent back, not owned: still a pointer. */
 struct file *file_current(void);
 /* Reached through a pointer to a pointer: an out class, not a handle. */
-int file_try(struct file **out);
+int file_try(struct file **out NOTE("nish:out"));
 
 /* Never null, and complete, so its class name was the struct's own. The free
    returns a value, which the dispose drops. */
@@ -86,7 +89,7 @@ void file_small(struct file *f, const uint8_t *a COUNT(n), uint8_t n);
 void file_user(struct file *f, void *user);
 void *file_data(struct file *f);
 int file_two(struct file *f, const char *_Nullable a, const char *_Nullable b);
-int file_stat(struct file *f, int *size);
+int file_stat(struct file *f, int *size NOTE("nish:out"));
 
 /* A second opener of a type, and one whose own ownership type has its own closer. */
 struct file *file_dup(int fd) OWNED(file);

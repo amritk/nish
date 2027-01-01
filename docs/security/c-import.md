@@ -338,9 +338,10 @@ result. The `nonnull` function attribute (`NonNullAttr`) is not read: clang's
 JSON AST names the attribute but not the parameter indices it covers, so
 honouring it would mean guessing; a parameter it covers is bound as the
 defaults say: `string` for a `const char *`, the struct's class or `CPtr` for
-a struct pointer, `CPtr` for a `void *`, an `unsigned char *` or a `const`
-pointer to a number, and an out class for a pointer to a number the function
-writes. None of them is null, so the caller cannot pass `NULL` even where the
+a struct pointer, and `CPtr` for every other pointer. How much C reads or
+writes through a pointer, and whether a `char *` result ends in a NUL, are
+facts only the header can state, so an out class needs `nish:out` and a
+`string` result needs `nish:string`. None of them is null, so the caller cannot pass `NULL` even where the
 library accepts it, until the header marks that parameter `_Nullable`.
 
 Tests: `c-import: every tests/c-import header writes its golden module`
@@ -351,7 +352,7 @@ are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
 the goldens `names.h` (reserved names and collisions), `globals.h`,
 `globals-clash.h`, `globals-wasm32.h`, `globals-allow.h` and `address.h` (variables), `callbacks.h` (callbacks, bound and listed), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
-listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
+listed, not bound), `c-import: sqlite3.h binds the unannotated out pointer of sqlite3_open as an address and lists what it cannot bind`,
 `c-import: an umbrella header binds only its own function without --include`,
 `c-import: a symbolic link out of an --include directory does not bring its target in`,
 and `c-import: each of the 300 functions clang finds in sqlite3.h is bound or listed as not bound`.
@@ -697,9 +698,18 @@ generator. Each property below names the check that fails without it: the
   `nish.cImports` does nothing until the root's
   `nish.link.dependencies.<package>` lists the name under `cImports`, and its
   `pkgConfig`, its `link` libraries and an `includeDirs` outside its package
-  need grants of their own. The refusal (NL3077) comes before clang or
-  `pkg-config` starts (`c_import_dep_ungranted`,
-  `c_import_dep_outside`, `c_import_dep_library`).
+  need grants of their own. The refusal comes before clang or `pkg-config`
+  starts: NL3077 for the name (`c_import_dep_ungranted`), NL3061 for a
+  directory outside the package (`c_import_dep_outside`) or a library
+  (`c_import_dep_library`).
+- **The grant of a name lets the dependency's C run.** The build compiles and
+  links the C file made from the granted header, so a
+  `__attribute__((constructor))` in that header runs before `main`, whether or
+  not the program calls anything it declares. The entry's own `defines` come
+  with the grant; the `defines` of the dependency's `nish.link` need their
+  own. Grant a name as you would grant the package's `sources` (`a granted
+  dependency's header compiles with its defines, and its constructor runs
+  before main`).
 - **A manifest names no flag and no path out of its package.** An unknown key
   is refused (NL3075: `c_import_unknown_key`). `header`, `overrides` and
   `include` are relative paths that stay inside the package, or a name clang
@@ -795,7 +805,9 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   header that marks the wrong function makes a program free an object the
   wrong way, as a wrong prototype makes it call one the wrong way. The
   companion likewise compiles the header's macros and static functions, which
-  then run when the program calls them, as the linked library's code does.
+  run when the program calls them, as the linked library's code does. One the
+  header marks `__attribute__((constructor))` runs at program start, called or
+  not.
 - **CI-A10 (Low). A C++ header is trusted for what C++ does not say.** A
   function that keeps the `const char *` or the reference it is given past the
   call reads freed memory later, as it would from a C++ caller that let the

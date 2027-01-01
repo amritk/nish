@@ -40,7 +40,7 @@ struct wc_span { int64_t start; int64_t len; };
 
 counter *wc_new(enum wc_mode mode);
 int wc_feed(counter *c, const char *text);
-int64_t wc_total(counter *c, int64_t *words);
+int64_t wc_total(counter *c, int64_t *words __attribute__((annotate("nish:out"))));
 int wc_last(counter *c, struct wc_span *span);
 char *wc_report(counter *c);
 void wc_free(counter *c);
@@ -95,7 +95,7 @@ Each part of the header becomes one kind of declaration:
 | a struct the header only names (`typedef struct counter counter`) that a bound function returns | an exported opaque class, `export declare class counter {}`: a pointer to it is a `counter` |
 | an enum constant, an integer `#define` | an `export const` of `i32`, `u32`, `i64` or `u64`, by the C type of the constant or of its enum |
 | a string `#define` of printable ASCII | an `export const` of `string` |
-| a pointer to a number a function writes into (`int64_t *`) | an out class, `OutI64`, with one `value` field |
+| a pointer to a number or to a pointer, marked `nish:out` (`int64_t *`) | an [out class](#annotations-what-a-type-does-not-say), `OutI64`, with one `value` field |
 | a result marked `ownership_returns` | a [handle class](#handle-classes-a-result-the-caller-owns), which `using` closes |
 | a `static` function with its body in the header, a function-like macro the overrides file types, for wasm a [host import](#functions-the-page-supplies) | a function of a [companion C file](#macros-and-static-inline-functions-the-companion-c-file) |
 | a `/** … */` comment just before a function, struct, enum constant or `#define` | the same comment, on the declaration it writes |
@@ -110,9 +110,14 @@ field and a pointer to `_Bool` are not bound.
 
 The defaults for pointers are the safe ones:
 
-A `const char *` parameter is a `string`, which is never null; a
-`const char *` result is `string | null`. Where the C function accepts
-`NULL`, the header says so with `_Nullable` (below).
+A `const char *` parameter is a `string`, which is never null. Where the C
+function accepts `NULL`, the header says so with `_Nullable` (below).
+
+A `const char *` result is a `CPtr | null`, because its type does not say that
+the text ends in a NUL. Read it with `readCString` from `nish:unsafe` after a
+null check, or mark the function
+[`nish:string`](#annotations-what-a-type-does-not-say) to get a
+`string | null`.
 
 A pointer to a struct the header defines, and the command binds, is the
 struct's class as a parameter, never null unless the header marks it
@@ -137,7 +142,7 @@ A struct the header only names is an opaque class of its own, so a
 comment at the end of the module says which. For example: no bound
 function returns it
 (no value of the class could exist), a function takes a pointer to a
-pointer to it (`counter **`, which only an `OutPtr` holds), a result is
+pointer to it (`counter **`), a result is
 marked as owned (below), a struct's field points to it, or its name is taken by
 another declaration (or is not a name Nish can write).
 
@@ -147,14 +152,12 @@ whether you must free it.
 A `void *` or `unsigned char *` parameter is a `CPtr`, or a `CPtr | null`
 when the header marks it `_Nullable`.
 
-A `const` pointer to a number (`const int64_t *`) is a `CPtr`, not an
-out class: C reads it and does not write it. A pointer to a `const` pointer
-(`char *const *`) is a `CPtr` for the same reason.
-
-A non-`const` pointer to a number (`int64_t *`) or to a pointer is an out
-class, such as `OutI64` or `OutPtr`, which C writes into. An array
-parameter (`int64_t counts[4]`) is a pointer in C, so it is an out class
-too.
+A pointer to a number (`int64_t *`) or to a pointer (`counter **`) is a
+`CPtr`: C may write one element through it, or a hundred, and the type does
+not say which. An array parameter (`int64_t counts[4]`) is a pointer in C, so
+it is a `CPtr` too. Where C writes exactly one element, mark the parameter
+[`nish:out`](#annotations-what-a-type-does-not-say): it is then an out class,
+such as `OutI64` or `OutPtr`.
 
 Clang's `_Nonnull` and `_Nullable` on the outermost pointer of a parameter
 or result set its nullability (a `_Nullable` parameter is `string | null`
@@ -434,7 +437,8 @@ bind today:
 - a function that takes a `va_list` (`vprintf`), one that returns
   a function pointer, and one that takes a pointer to one spelled in place
   (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
-  an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
+  a `CPtr`, or an [`OutPtr`](interop.md#calling-c-from-nish-declare-function)
+  where the header marks it `nish:out`;
 - `syscall`, and a function of the header's own that takes the name of a
   variadic C library function (`void warn(const char *)`) with other parameters;
 - a function whose [callback](#callbacks) takes or returns a struct by value,
@@ -531,7 +535,7 @@ declare function words_language(): string | null;
 | `ownership_returns(T)` and `ownership_takes(T, n)` | the caller owns the result, and the second function's `n`th parameter [frees it](#handle-classes-a-result-the-caller-owns) |
 | `nish:size(n)` on a pointer to bytes | the buffer holds `n` bytes: a `u8[]`, `readonly` when C only reads it |
 | `nish:count(n)` on a pointer | the buffer holds `n` elements: a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]` |
-| `nish:string` on a function | its `char *` result ends in a NUL and stays C's: a `string \| null`, copied |
+| `nish:string` on a function | its `char *` or `const char *` result ends in a NUL and stays C's: a `string \| null`, copied |
 | `nish:string(n)` on a `const char *` | text passed with its length: a `readonly u8[]`, which needs no NUL |
 | `nish:out` on a parameter | C writes one element through it: an out class, which the command checks it can be |
 
@@ -971,6 +975,10 @@ is listed as not bound when it has none.
 | `const char *` | `string`; as a result, `string \| null` |
 | `const X &`, `X &` or `const X *` parameter, for a class `X` the module binds | the handle, which must not be empty |
 | a result `X &` from a method of `X` that is not `const`, as in `box.reset().grow(1)` | nothing: call the next method on the same handle. If the method gives another object, the call returns an `Err` after it has run |
+
+The `nish:` [annotations](#annotations-what-a-type-does-not-say) are not read
+in a C++ header. A `const char *` result is text here without one, and a
+parameter marked `nish:out` is still left out.
 
 ### What a C++ import leaves out
 

@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "survey/part.h"
+#define NOTE(text) __attribute__((annotate(text)))
 
 /* Bound today. */
 typedef struct survey_db survey_db;
@@ -26,11 +27,11 @@ float survey_f32(float a);
 double survey_f64(double a, float b);
 void survey_void(void);
 size_t survey_strlen(const char *s);
-const char *survey_name(int32_t i);
-int32_t survey_open(const char *path, survey_db **out);
+const char *survey_name(int32_t i) NOTE("nish:string");
+int32_t survey_open(const char *path, survey_db **out NOTE("nish:out"));
 int32_t survey_exec(survey_db *db, int64_t n);
 void survey_close(survey_db *db);
-int32_t survey_count(int32_t *out);
+int32_t survey_count(int32_t *out NOTE("nish:out"));
 double survey_norm(const survey_pt *p);
 int32_t survey_set_mode(enum survey_mode m);
 survey_lock *survey_lock_new(void);

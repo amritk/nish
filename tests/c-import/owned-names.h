@@ -71,7 +71,7 @@ struct box *box_copy(struct box *b, box_maker with) OWNED(box);
 void *raw_new(void) OWNED(raw);
 static inline void TAKES(raw, 1) raw_free(void *r) { (void)r; }
 
-/* A free that takes a string or an out class cannot take the `CPtr`. */
+/* A free that takes a string cannot take the `CPtr`; one that takes an `int *` can. */
 char *text_new(void) OWNED(text);
 void text_free(const char *t) TAKES(text, 1);
 int *count_new(void) OWNED(count);

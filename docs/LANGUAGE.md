@@ -10224,21 +10224,27 @@ module's are. `cImports` is one more key of the `"nish"` field, written once.
   annotation in a header of the package counts only for a function that one of
   its `nish.link` `sources` defines, with the flags of a debug build and with
   those of an optimized one
-  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`). In a header
-  that `clang` or `pkg-config` finds outside the package, it counts, unless the
+  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`). In a
+  header outside the package that `clang` finds in its system directories, or in
+  one `pkg-config` names, it counts, unless the
   entry reads that header with a file of the package, or a define whose value
   is not a whole number
-  (`c_import_note_system`, `c_import_note_define`). The tag of a union is such a
+  (`c_import_note_system`, `c_import_note_define`). One found through the
+  entry's own `includeDirs` is held to the rule for a header of the package
+  (`tests/c-import/build.js`). The tag of a union is such a
   fact for a function that reaches its struct (`c_import_note_tag`).
 - **Every header is read with the `defines` of the package's `nish.link`** as
   well as the entry's own (`tests/link/c_import_link_define`), and the C file
   beside the module is compiled with the entry's `std`
   (`tests/link/c_import_build`).
-- **A dependency's `c:` import needs the root's grant** (NL3077):
+- **A dependency's `c:` import needs the root's grant of its name** (NL3077):
   `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
   What the entry links, its `pkgConfig`, and a directory outside the package
-  are granted beside it as for `nish.link`
-  (`tests/link/c_import_dep`, `c_import_dep_ungranted`, `c_import_dep_outside`).
+  are granted beside it as for `nish.link`, and refused without (NL3061). The
+  entry's `defines` come with the name, and the dependency's C is compiled and
+  linked, so a constructor in the header runs before `main`
+  (`tests/link/c_import_dep`, `c_import_dep_ungranted`, `c_import_dep_outside`,
+  `c_import_dep_library`).
 - **The module is written to `.nish/c/<target>/<name>.ts`** in the root
   package, `host` standing for no `--target`, and a C file beside it when the
   header needs one, which the build compiles and links. Both are written again

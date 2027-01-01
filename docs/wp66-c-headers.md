@@ -270,12 +270,11 @@ is refused by a build for another (D3).
 | --- | --- | --- |
 | `const char *` argument | `string` (borrowed) | `string \| null` with `_Nullable`; `readonly u8[]` with `nish:string(n)` |
 | `char *` argument | `CPtr` | `u8[]` with `nish:size(n)` or `nish:count(n)` |
-| `const char *` result | `string \| null` (copied) | `string` with `_Nonnull` or `returns_nonnull` |
-| `char *` result | `CPtr \| null` | `string \| null` with `nish:string`; a handle class with `ownership_returns(T)` |
+| `const char *`, `char *` result | `CPtr \| null` | `string \| null` with `nish:string` (copied), `string` with `_Nonnull` or `returns_nonnull` beside it; a handle class with `ownership_returns(T)` |
 | `const void *`, `const unsigned char *` argument | `CPtr` | `readonly u8[]` with `nish:size(n)` or `nish:count(n)` |
 | `void *`, `unsigned char *` argument | `CPtr` | `u8[]` with `nish:size(n)` or `nish:count(n)` |
-| `T *` to a scalar | a one-field out class (§6.3) | the same with `nish:out`, which checks that it can be one |
-| `T **` to a pointer | a one-field out class holding `CPtr \| null` | — |
+| `T *` to a scalar | `CPtr` | a one-field out class (§6.3) with `nish:out` |
+| `T **` to a pointer | `CPtr` | a one-field out class holding `CPtr \| null` with `nish:out` |
 | `struct S *`, `S` complete and fits | the `declare class S` | — |
 | `struct S *`, `S` opaque | `CPtr` (after S3, the opaque class `S`) | — |
 | any other result pointer | `CPtr \| null` | `CPtr` with `_Nonnull`; a handle class with `ownership_returns(T)` |
@@ -288,7 +287,7 @@ wrong call.
 
 ### 6.3 Out-parameters
 
-A scalar out-parameter becomes a one-field `declare class`, named for its
+An out-parameter the header marks `nish:out` becomes a one-field `declare class`, named for its
 type and shared across the file:
 
 ```ts

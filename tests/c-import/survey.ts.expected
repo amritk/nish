@@ -85,6 +85,7 @@ export declare function survey_twice_inline(x: i32): i32
 export declare function survey_on_event(db: CPtr, cb: (arg0: CPtr | null, arg1: i32) => void, user: CPtr): i32
 
 /* Not bound:
+ *   NOTE: a function-like macro
  *   struct survey_db: stays a `CPtr`: `survey_open` takes a pointer to a pointer to it, which only a `CPtr` can stand for
  *   survey_vprintf: parameter `ap` is a `va_list`
  *   SURVEY_OPEN: a function-like macro

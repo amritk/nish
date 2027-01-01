@@ -4761,8 +4761,9 @@ export class Importer {
 
   /**
    * The Nish type of a parameter of type `t`, or `!` and the reason it has
-   * none. `written` says that the function writes one element through it. Only
-   * `_Nullable` lets a caller pass null.
+   * none. `written` says that the header states the function writes one element
+   * through it, and only then is there an out class. Only `_Nullable` lets a
+   * caller pass null.
    */
   paramType(t: CType, written: boolean): string {
     if (isFunctionPointer(t)) {
@@ -4783,11 +4784,8 @@ export class Importer {
       return opaque
     }
     if (t.pointers === 2 || t.base === BASE_FNPTR) {
-      if (t.constPointee) {
-        // `T *const *`: the function reads the pointer; an out class would say it writes.
-        return opaque
-      }
-      return this.outClass("ptr")
+      // Without the fact, or with a `T *const *` it only reads, an out class would say what the header does not.
+      return written && !t.constPointee ? this.outClass("ptr") : opaque
     }
     if (t.base === BASE_CHAR) {
       if (written && !t.constPointee && this.valueType(t) === "u8") {
@@ -4807,11 +4805,8 @@ export class Importer {
       if (t.scalar === "boolean") {
         return "!a pointer to `_Bool`"
       }
-      if (t.constPointee) {
-        // The function reads through it: an out class would say it writes.
-        return opaque
-      }
-      return this.outClass(t.scalar)
+      // `float *v`, `int fds[2]`: C does not say how many elements cross, or which way.
+      return written && !t.constPointee ? this.outClass(t.scalar) : opaque
     }
     if (t.base === BASE_RECORD) {
       const index = this.recordOf(t.tag)
@@ -4839,8 +4834,8 @@ export class Importer {
       // An owned result is freed by handle, so it is a `CPtr` even for `char *`.
       return nonnull ? "CPtr" : "CPtr | null"
     }
-    const text = f.stringResult || t.constBase
-    if (t.pointers === 1 && t.base === BASE_CHAR && t.sign === CHAR_PLAIN && text) {
+    // `const` does not say that the bytes end in a NUL: only the annotation does.
+    if (t.pointers === 1 && t.base === BASE_CHAR && t.sign === CHAR_PLAIN && f.stringResult) {
       return nonnull ? "string" : "string | null"
     }
     const index = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1

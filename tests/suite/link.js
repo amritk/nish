@@ -5356,16 +5356,17 @@ export const cImportSections = () => {
         shown(tableRun)
       )
 
-      // The vendored amalgamation's header, bound with no override, opens a
-      // database through `sqlite3_open`'s out class and compares the library's
-      // version string with the header's `SQLITE_VERSION` macro.
+      // The vendored amalgamation's header says nothing about memory, so what
+      // `sqlite3_open` writes through and what `sqlite3_libversion` answers are
+      // addresses.
       const sqliteModule = path.join(cImportDir, "sqlite3.ts")
       const sqlite = cImport([path.join(root, "runtime", "sqlite", "sqlite3.h"), "-o", sqliteModule])
       const sqliteText = sqlite.status === 0 ? fs.readFileSync(sqliteModule, "utf8") : ""
       check(
-        "c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind",
+        "c-import: sqlite3.h binds the unannotated out pointer of sqlite3_open as an address and lists what it cannot bind",
         sqlite.status === 0 &&
-          sqliteText.includes("declare function sqlite3_open(filename: string, ppDb: OutPtr): i32\n") &&
+          sqliteText.includes("declare function sqlite3_open(filename: string, ppDb: CPtr): i32\n") &&
+          sqliteText.includes("declare function sqlite3_libversion(): CPtr | null\n") &&
           sqliteText.includes("export const SQLITE_OK: i32 = 0\n") &&
           sqliteText.includes(
             "declare function sqlite3_exec(arg0: CPtr, sql: string, callback: " +
@@ -5375,21 +5376,46 @@ export const cImportSections = () => {
           sqliteText.includes(" *   SQLITE_TRANSIENT: not an integer constant\n"),
         shown(sqlite)
       )
-      // SQLite passes a callback whatever context it is given, null included,
-      // which its header leaves unsaid: a copy that says it takes the `null`
-      // the program has no context to pass instead of.
-      const sqliteContext = "  void *,                                    /* 1st argument to callback */"
-      const sqliteHeader = fs.readFileSync(path.join(root, "runtime", "sqlite", "sqlite3.h"), "utf8")
+      // A copy of the header that states what SQLite documents: the handle and
+      // the message are written once, the version ends in a NUL, and a
+      // callback is passed whatever context it is given, null included.
+      const sqliteNotes = [
+        [
+          "  void *,                                    /* 1st argument to callback */",
+          "void *",
+          "void *_Nullable",
+        ],
+        ["  char **errmsg ", "errmsg", 'errmsg __attribute__((annotate("nish:out")))'],
+        [
+          "SQLITE_API int sqlite3_open(\n  const char *filename,   /* Database filename (UTF-8) */\n  sqlite3 **ppDb ",
+          "ppDb",
+          'ppDb __attribute__((annotate("nish:out")))',
+        ],
+        [
+          "SQLITE_API const char *sqlite3_libversion(void);",
+          "(void)",
+          '(void) __attribute__((annotate("nish:string")))',
+        ],
+      ]
       const sqliteSays = path.join(cImportDir, "sqlite3.h")
       fs.writeFileSync(
         sqliteSays,
-        sqliteHeader.replace(sqliteContext, sqliteContext.replace("void *,", "void *_Nullable,"))
+        sqliteNotes.reduce(
+          (text, [line, from, to]) => text.replace(line, line.replace(from, to)),
+          fs.readFileSync(path.join(root, "runtime", "sqlite", "sqlite3.h"), "utf8")
+        )
       )
       const sqliteSaid = cImport([sqliteSays, "-o", sqliteModule])
       const sqliteSaidText = sqliteSaid.status === 0 ? fs.readFileSync(sqliteModule, "utf8") : ""
       check(
         "c-import: sqlite3_exec takes a null context only where the header says it may be null",
         sqliteText.includes("=> i32, arg3: CPtr, ") && sqliteSaidText.includes("=> i32, arg3: CPtr | null, "),
+        shown(sqliteSaid)
+      )
+      check(
+        "c-import: sqlite3_open has an out class and sqlite3_libversion a string where the header annotates them",
+        sqliteSaidText.includes("declare function sqlite3_open(filename: string, ppDb: OutPtr): i32\n") &&
+          sqliteSaidText.includes("declare function sqlite3_libversion(): string | null\n"),
         shown(sqliteSaid)
       )
       fs.writeFileSync(
@@ -5459,9 +5485,12 @@ export const main = (): i32 => {
       // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
       // hold a `CPtr`, and no function bound before it gained one. S7 raised
-      // SQLite's the same way, by the variadic functions it bound.
+      // SQLite's the same way, by the variadic functions it bound. S12 lowered
+      // what SQLite's header types and raised its ceiling: that header says
+      // neither that an `int *` is written nor that a `char *` ends in a NUL,
+      // so both are addresses now, and a call that answers one costs what C's does.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 73, untypedPositions: 399, atCost: 230 },
+        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 61, untypedPositions: 437, atCost: 251 },
         "tests/c-import/survey.h": { bound: 33, typed: 27, untypedPositions: 8, atCost: 30 },
       }
       const surveyRun = spawnSync(

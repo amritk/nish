@@ -193,6 +193,9 @@ export const withCPaths = (text: string): TsconfigEdit => {
   if (based) {
     return notEdited(baseUrl)
   }
+  if (inherits) {
+    return notEdited('it extends a config whose "baseUrl" can decide what a path in "paths" is relative to')
+  }
   edit.text = withMember(text, paths, "      ", C_PATHS_ENTRY)
   return edit
 }

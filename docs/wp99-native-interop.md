@@ -1079,23 +1079,28 @@ Three choices the plan left open:
 - **A parameter with no annotation is never null**, and a result with none
   may be, so a library that takes `NULL` needs its `_Nullable`.
 
-The survey of §3.1, run again with S12's compiler, gives the counts of its
-"After S7" table: no row moves. None of the twelve headers carries an annotation, and S12 binds a shape no differently without one: what changes is
-that `CPtr | null` becomes `CPtr` for a parameter, which is untyped either way.
-The survey now also lists the functions it counts as not typed, under "Bound
-opaque: needs annotation":
+The survey of §3.1, run again with S12's compiler. None of the eleven library
+headers carries an annotation, so a shape whose memory the C type does not
+state is now opaque (D11): a pointer to a number or to a pointer is a `CPtr`,
+where it was an out class, and a `const char *` result is a `CPtr | null`,
+where it was a copied `string`. What the library headers
+bind and leave out does not move; typed falls and untyped positions rise. More calls are at
+C's cost, because the copy of a `const char *` result is gone until a header
+asks for it with `nish:string`. The survey now also lists the functions it
+counts as not typed, under "Bound opaque: needs annotation", and the last
+column counts them:
 
-| Header | Bound opaque |
-| --- | ---: |
-| `zlib.h` | 22 |
-| `png.h` | 235 |
-| `sqlite3.h` | 218 |
-| `expat.h` | 35 |
-| `lzma.h` | 50 |
-| `pcre2.h` | 106 |
-| `yaml.h` | 15 |
-| `ncurses.h` | 71 |
-| `openssl/sha.h` | 18 |
-| `openssl/evp.h` | 725 |
-| `sqlite/sqlite3.h` (vendored) | 224 |
-| `tests/c-import/survey.h` (fixture) | 6 |
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound | Bound opaque |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 80 | 54 | 43 | 79 | 10 | 26 |
+| `png.h` | 240 | 5 | 512 | 228 | 57 | 235 |
+| `sqlite3.h` | 288 | 58 | 424 | 244 | 22 | 230 |
+| `expat.h` | 68 | 29 | 47 | 40 | 7 | 39 |
+| `lzma.h` | 107 | 52 | 93 | 107 | 22 | 55 |
+| `pcre2.h` | 210 | 93 | 225 | 198 | 134 | 117 |
+| `yaml.h` | 48 | 31 | 27 | 46 | 21 | 17 |
+| `ncurses.h` | 452 | 356 | 120 | 446 | 211 | 96 |
+| `openssl/sha.h` | 23 | 5 | 28 | 23 | 4 | 18 |
+| `openssl/evp.h` | 734 | 8 | 1343 | 659 | 138 | 726 |
+| `sqlite/sqlite3.h` (vendored) | 297 | 61 | 437 | 251 | 22 | 236 |
+| `tests/c-import/survey.h` (fixture) | 33 | 27 | 8 | 30 | 5 | 6 |

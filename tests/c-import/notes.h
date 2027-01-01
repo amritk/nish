@@ -9,6 +9,8 @@ char *title_copy(int id) NOTE("nish:string");
 char *title_raw(int id);
 const char *title_const(int id) NOTE("nish:string");
 const char *title_plain(int id);
+const char *_Nonnull title_sure(int id) NOTE("nish:string");
+const char *_Nonnull title_sure_plain(int id);
 
 /* `nish:string(n)`: bytes passed with their length, which no NUL has to end. */
 int say(const char *text NOTE("nish:string(len)"), size_t len);
@@ -26,6 +28,18 @@ int take_bytes(void *into NOTE("nish:size(got)"), size_t *got);
 int next_int(int *value NOTE("nish:out"));
 int next_int_plain(int *value);
 int next_ptr(void **value NOTE("nish:out"));
+int next_ptr_plain(void **value);
+struct node;
+int next_node(struct node **value NOTE("nish:out"));
+int next_node_plain(struct node **value);
+int next_float(float *value NOTE("nish:out"));
+int next_float_plain(float *value);
+int next_byte(unsigned char *value NOTE("nish:out"));
+int next_byte_plain(unsigned char *value);
+/* As a parameter, an array is a pointer to its first element. */
+int next_pair(int fds[2]);
+int next_size(size_t *value NOTE("nish:out"));
+int next_size_plain(size_t *_Nullable value);
 
 /* A later declaration may say it, or say it again. */
 int put_late(const void *data, size_t len);

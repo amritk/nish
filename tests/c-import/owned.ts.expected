@@ -278,7 +278,9 @@ declare function late_free(l: CPtr): void
  *   COUNT: a function-like macro
  *   OWNED: a function-like macro
  *   TAKES: a function-like macro
+ *   NOTE: a function-like macro
  *   HOLDS: a function-like macro
+ *   file_plain_error: takes the handle `file`, but its result is of type `CPtr | null`, which no method can give back
  *   lost_new: returns an owned pointer, and no function the module binds is marked `ownership_takes(lost, 1)` with that pointer alone
  *   struct pair: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
  *   pair_new: returns an owned pointer that `pair_free` and `pair_free_now` both free, and a handle has one; "allow" picks it

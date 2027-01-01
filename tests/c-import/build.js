@@ -183,6 +183,145 @@ const sysroot = process.env.WASI_SYSROOT
   check("a dependency's `c:one` is its own, beside the root's", ran.stdout === "1\n2\n", shown(ran))
 }
 
+// A header that is a link is the file it leads to, whatever that file includes.
+for (const [name, files, link, entry] of [
+  ["a link in the package", { "c/real_one.h": "#define ONE 1\n" }, "c/one.h", {}],
+  [
+    "a link to a header that includes another `one.h`",
+    { "c/real_one.h": '#include "sub/one.h"\n#define ONE 1\n', "c/sub/one.h": "#define INNER 2\n" },
+    "c/one.h",
+    {},
+  ],
+  [
+    "a link in an include directory",
+    { "inc/real_one.h": '#include "sub/one.h"\n#define ONE 1\n', "inc/sub/one.h": "#define INNER 2\n" },
+    "inc/one.h",
+    { header: "one.h", includeDirs: ["inc"] },
+  ],
+]) {
+  const { "c/one.h": _, ...rest } = one("", entry)
+  const dir = packageOf(`linked ${name}`.replace(/[^a-z]+/g, "-"), { ...rest, ...files })
+  fs.symlinkSync("real_one.h", path.join(dir, link))
+  const ran = nish(dir, ["run", "main.ts"])
+  check(`a header that is ${name} is bound`, ran.stdout === "1\n", shown(ran))
+}
+
+// The C file beside a module is as much a cached answer as the module is.
+{
+  const dir = packageOf("companion-edited", {
+    ...one("static inline int one_of(void) { return 1; }\n"),
+    "main.ts":
+      'import { one_of_inline } from "c:one"\n\nexport const main = (): i32 => {\n  console.log(one_of_inline())\n  return 0\n}\n',
+  })
+  const first = nish(dir, ["run", "main.ts"])
+  const companion = path.join(dir, ".nish", "c", "host", "one.c")
+  const text = fs.existsSync(companion) ? fs.readFileSync(companion, "utf8") : ""
+  fs.writeFileSync(companion, `${text}#error edited\n`)
+  const again = nish(dir, ["run", "main.ts"])
+  check(
+    "a module's C file edited by hand is written again, not compiled",
+    first.stdout === "1\n" && again.stdout === "1\n" && fs.readFileSync(companion, "utf8") === text,
+    shown(first) + shown(again)
+  )
+}
+
+// pkg-config's word for a directory is not the package's: the same `-I` from `includeDirs` is trusted with nothing.
+{
+  const installed = packageOf("installed", {
+    "include/far.h": 'int far_sum(const int *at __attribute__((annotate("nish:count(n)"))), unsigned n);\n',
+    "bin/pkg-config": `#!/bin/sh\necho "-I${work}/installed/include"\n`,
+  })
+  fs.chmodSync(path.join(installed, "bin", "pkg-config"), 0o755)
+  const packageWith = (more) => ({
+    name: "distrusted",
+    nish: { cImports: { far: { header: "far.h", ...more } } },
+  })
+  const dir = packageOf("distrusted", {
+    "package.json": packageWith({ pkgConfig: "far" }),
+    "main.ts": 'import type {} from "c:far"\n\nexport const main = (): i32 => 0\n',
+    "tsconfig.json": "{}",
+  })
+  const sync = () =>
+    nish(dir, ["c-import", "--sync"], {
+      PATH: `${path.join(installed, "bin")}:${process.env.PATH}`,
+    })
+  const asked = sync()
+  packageOf("distrusted", {
+    "package.json": packageWith({ includeDirs: [path.join(installed, "include")] }),
+  })
+  const named = sync()
+  check(
+    "a module made on pkg-config's word is not read again once the package names the directory itself",
+    asked.status === 0 &&
+      named.status === 1 &&
+      named.stderr.includes("no file of its `nish.link.sources` defines `far_sum`"),
+    shown(asked) + shown(named)
+  )
+}
+
+// What the `cImports` grant lets a dependency do: its C is compiled and linked, so a constructor runs before `main`.
+{
+  const dir = packageOf("dep-constructor", {
+    "package.json": {
+      name: "dep-constructor",
+      dependencies: { dep: "1" },
+      nish: {
+        capabilities: { dependencies: { dep: ["ffi"] } },
+        link: { dependencies: { dep: { cImports: ["one"] } } },
+      },
+    },
+    "main.ts":
+      'import { dep } from "dep"\n\nexport const main = (): i32 => {\n  console.log("main")\n  return dep() === 1 ? 0 : 1\n}\n',
+    "node_modules/dep/package.json": {
+      name: "dep",
+      version: "1.0.0",
+      exports: { ".": { nish: "./index.ts" } },
+      nish: { cImports: { one: { header: "c/one.h", defines: ["EARLY=7"] } } },
+    },
+    "node_modules/dep/index.ts":
+      'import { one_of_inline } from "c:one"\n\nexport const dep = (): i32 => one_of_inline()\n',
+    "node_modules/dep/c/one.h":
+      '#include <stdio.h>\nstatic inline int one_of(void) { return 1; }\nstatic __attribute__((constructor)) void early(void) { printf("early %d\\n", EARLY); fflush(stdout); }\n',
+  })
+  const ran = nish(dir, ["run", "main.ts"])
+  check(
+    "a granted dependency's header compiles with its defines, and its constructor runs before main",
+    ran.status === 0 && ran.stdout === "early 7\nmain\n",
+    shown(ran)
+  )
+}
+
+// A library whose C import has no C file of its own is still made from the header.
+{
+  const dir = packageOf("library", {
+    ...one('#include "value.h"\n#define ONE 1\n'),
+    "c/value.h": "#define INNER 2\n",
+    "lib.ts": 'import { ONE } from "c:one"\n\nexport const got = (): i32 => ONE\n',
+  })
+  const out = path.join(dir, "out")
+  const built = nish(dir, [
+    "lib.ts",
+    "-o",
+    `${out}/`,
+    "--emit-header",
+    path.join(out, "lib.h"),
+    "--emit-rust",
+    path.join(out, "lib.rs"),
+    "--lib",
+    "static",
+    "--link",
+    path.join(out, "lib.a"),
+  ])
+  const text = built.status === 0 ? fs.readFileSync(path.join(out, "lib.rs"), "utf8") : ""
+  check(
+    "--emit-rust has cargo watch every header a C import was read from",
+    ["one.h", "value.h"].every((name) =>
+      text.includes(`cargo:rerun-if-changed=${fs.realpathSync(path.join(dir, "c", name))}`)
+    ),
+    shown(built) + text
+  )
+}
+
 // An annotated function whose body is in the header needs no source that defines it.
 {
   const dir = packageOf("inlined", {
@@ -242,6 +381,12 @@ const sysroot = process.env.WASI_SYSROOT
   const kept = [
     ["has the entry already", '{ "compilerOptions": { "paths": { "c:*": ["mine/*"] } } }', 0, ""],
     ["extends a config", '{ "extends": "./base.json" }', 1, "it extends a config"],
+    [
+      "extends a config and has paths",
+      '{ "extends": "./base.json", "compilerOptions": { "paths": { "x/*": ["./x/*"] } } }',
+      1,
+      'it extends a config whose "baseUrl"',
+    ],
     ["has a baseUrl", '{ "compilerOptions": { "baseUrl": "src" } }', 1, 'its "baseUrl" decides'],
     ["is a list", "[{}]", 1, "it is not a JSON object"],
     ["is cut short", '{ "compilerOptions": ', 1, "it is not a JSON object"],

@@ -39,6 +39,7 @@ for (const [name, nishField, why] of [
   ["pkg-config-flag", entry({ pkgConfig: "-lz" }), "`-lz` is not a pkg-config package name"],
   ["std-words", entry({ std: "c17;" }), "is no name of a C or C++ standard"],
   ["lang-other", entry({ lang: "rust" }), "is neither `c` nor `c++`"],
+  ["link-flag", entry({ link: ["-Wl,-rpath,/tmp"] }), "`-Wl,-rpath,/tmp`"],
   ["include-climbs", entry({ include: ["../x/"] }), "climbs out of the package's directory"],
   ["include-text", entry({ include: "c/" }), "`include` is not an array"],
   ["define-spaced", entry({ defines: ["a b"] }), "`a b` is not a `NAME` or `NAME=VALUE`"],

@@ -2479,7 +2479,8 @@ const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32
 
 /**
  * What a library is built from, for a build that watches it: the program's
- * modules, manifests and capability lock, and what `links` compiles and links.
+ * modules, manifests, capability lock and the headers it imports, and what
+ * `links` compiles and links.
  * An installed compiler's own library changes only with its `package.json`. A
  * list of headers that could not be had becomes a path that never exists, which
  * cargo takes as always changed.
@@ -2508,6 +2509,10 @@ const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean
     links.sources.map((source): string => source.path)
   )
   pushAll(out, links.includes)
+  // A header with no C file beside its module is in no source's list.
+  for (const use of compilation.cUses) {
+    pushAll(out, use.files)
+  }
   pushAll(out, links.prebuilt)
   addLibraryFiles(out, links, libraryFileNames(links), 0)
   if (links.includesUnlisted) {

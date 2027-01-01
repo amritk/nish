@@ -3,10 +3,6 @@
 // Data model: LP64
 // Regenerate: nish c-import callbacks.h --target x86_64-unknown-linux-gnu -o callbacks.ts
 
-declare class OutPtr {
-  value: CPtr | null
-}
-
 declare class cb_point {
   a: i32
 }
@@ -17,7 +13,7 @@ declare class cb_either {
 }
 
 export declare function cb_qsort(base: CPtr, count: u64, size: u64, compare: (arg0: CPtr | null, arg1: CPtr | null) => i32): void
-declare function cb_exec(db: CPtr, sql: string, callback: (arg0: CPtr | null, arg1: i32, arg2: CPtr | null, arg3: CPtr | null) => i32, ctx: CPtr, errmsg: OutPtr): i32
+export declare function cb_exec(db: CPtr, sql: string, callback: (arg0: CPtr | null, arg1: i32, arg2: CPtr | null, arg3: CPtr | null) => i32, ctx: CPtr, errmsg: CPtr): i32
 export declare function cb_sink_n(n: i32): void
 export declare function cb_sink_pp(a: string, b: string): void
 export declare function cb_sink_len(n: i32): void

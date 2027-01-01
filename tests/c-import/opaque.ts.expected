@@ -25,10 +25,6 @@ export class blob {
   }
 }
 
-declare class OutPtr {
-  value: CPtr | null
-}
-
 export declare class conn {}
 
 export declare class chan {}
@@ -45,7 +41,7 @@ export declare function conn_send(c: conn, msg: string, len: u64): i32
 export declare function conn_close(c: conn): void
 export declare function conn_chan(c: conn, id: i32): chan | null
 export declare function chan_id(ch: chan): i32
-declare function stmt_prepare(c: conn, sql: string, out: OutPtr): i32
+export declare function stmt_prepare(c: conn, sql: string, out: CPtr): i32
 export declare function stmt_next(s: CPtr): CPtr | null
 export declare function stmt_done(s: CPtr): void
 declare function outer_inner(o: outer): CPtr | null
