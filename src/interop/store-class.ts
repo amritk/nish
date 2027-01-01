@@ -762,7 +762,11 @@ const emptyValue = (type: i32): string => {
   return type === T_BOOL ? "false" : "0"
 }
 
-/** The Nish module that carries the plan's classes to the page. */
+/**
+ * The Nish module that carries the plan's classes to the page. It is compiled
+ * in the program's own number mode, where a `.length` or a bare literal may be
+ * an `f64`, so every slot and index it computes is spelled as an `i32`.
+ */
 export const storeModuleText = (reader: StoreRecogniser): string => {
   const plan = reader.plan
   const p = plan.prefix
@@ -905,7 +909,7 @@ const classText = (reader: StoreRecogniser, k: i32, type: string, scope: string)
   const i = h & 65535
   const t = app.t${k}
   const g = app.g${k}
-  if (h < 0 || i >= t.length || i >= g.length || g[i] !== h >> 16) return null
+  if (h < 0 || i >= toI32(t.length) || i >= toI32(g.length) || g[i] !== h >> 16) return null
   return t[i]
 }
 const ${q}open = (h: i32): ${q}Slot | null => {
@@ -924,11 +928,11 @@ export const ${q}new = (): i32 => {
   const t = app.t${k}
   const g = app.g${k}
   const free = app.f${k}
-  let i = t.length
+  let i: i32 = toI32(t.length)
   if (free.length > 0) i = free.pop()
   if (i < 0 || i > 65535) return -1
-  if (i >= t.length) {
-    i = t.length
+  if (i >= toI32(t.length)) {
+    i = toI32(t.length)
     t.push(null)
     g.push(0)
   }
@@ -938,7 +942,7 @@ export const ${q}new = (): i32 => {
   const store = new ${type}(${args.join(", ")})
   app.rt.end()
   if (entered) scope.leave()
-  if (i >= t.length || i >= g.length) return -1
+  if (i >= toI32(t.length) || i >= toI32(g.length)) return -1
   t[i] = new ${q}Slot(store, scope)
   return (g[i] << 16) | i
 }
@@ -950,7 +954,7 @@ export const ${q}free = (h: i32): void => {
   const g = app.g${k}
   const i = h & 65535
   s.scope.dispose()
-  if (i >= t.length || i >= g.length) return
+  if (i >= toI32(t.length) || i >= toI32(g.length)) return
   t[i] = null
   const made = g[i]
   if (made >= 0 && made < 32767) {
@@ -998,7 +1002,7 @@ export const ${q}watch = (h: i32, j: i32, on: boolean): void => {
   const s = ${q}at(h)
   if (s === null) return
   const watches = s.watches
-  if (j < 0 || j >= watches.length || j >= ${made.signals.length}) return
+  if (j < 0 || j >= toI32(watches.length) || j >= ${made.signals.length}) return
   const old = watches[j]
   if (old !== null) {
     if (on) return
@@ -1010,7 +1014,7 @@ export const ${q}watch = (h: i32, j: i32, on: boolean): void => {
   const entered = s.scope.enter()
   const made = ${p}app().w${k}.effect(new ${q}Watch(h, j + ${made.signals[0].id}, s.store), ${q}run)
   if (entered) s.scope.leave()
-  if (j < watches.length) watches[j] = made
+  if (j < toI32(watches.length)) watches[j] = made
 }`
 }
 
@@ -1080,7 +1084,7 @@ export const ${q}t${j} = (h: i32): i32[] => {
   if (s === null) return stamps
   const list = ${read}
   const n = list.length()
-  for (let i = 0; i < n; i++) stamps.push(list.stamp(i))
+  for (let i: i32 = 0; i < n; i++) stamps.push(list.stamp(i))
   return stamps
 }`)
   if (signal.kind === SIGNAL_STRINGS) {

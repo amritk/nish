@@ -1213,13 +1213,17 @@ export class Compilation {
    * to what they hold any module to. A class it cannot carry is refused here,
    * on the class, and then no module is written. Nothing imports it: its path
    * has no `.ts`, and it names the classes it uses by module number, so they
-   * need no `export`.
+   * need no `export`. A build that writes a native shim can keep no root, so it
+   * gets no module and the class is refused as any export of an `Rt` is.
    */
   addStoreBridge(): boolean {
     if (
       !isFreestandingWasmBuild(this.opts) ||
       !this.opts.strictExports ||
       this.opts.emitTs.length > 0 ||
+      this.opts.emitHeader.length > 0 ||
+      this.opts.emitNapi.length > 0 ||
+      this.opts.emitNapiAsync.length > 0 ||
       this.dumpOnly ||
       this.stores !== null ||
       this.modules.length === 0 ||
