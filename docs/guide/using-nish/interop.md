@@ -832,8 +832,8 @@ page calls afterwards.
 - Call `dispose()` when the page is done with a store: the module keeps a
   store until then. Any later call on it throws an `Error`.
 - A panic ends the module, so every store it made throws from then on.
-- `nish_reset_arena()` forgets every store. Create new ones after it, and do
-  not use the old ones.
+- `nish_reset_arena()` disposes every store, so an old one throws and its
+  listeners are not called again. Create new ones after it.
 
 Anything the page cannot be given is refused where you wrote it, with the
 rewrite in the message. The one that surprises people is NL4026: a `Map`, a
@@ -843,7 +843,9 @@ instead.
 
 A store needs the loader, so build with `--emit-dts`. `-o` names a directory,
 because the compiler writes `counter.store.ll` beside `counter.ll`, and the
-link takes every `.ll` there. In any other build the class is an ordinary one.
+link takes every `.ll` there. A native build, or one with
+`--no-strict-exports`, has no page to give a store to, so it refuses the export
+(NL2733).
 
 The rules: [LANGUAGE.md → Store classes](../../reference/language/declarations.md#store-classes-a-class-of-signals-the-page-holds).
 

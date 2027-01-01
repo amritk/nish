@@ -211,7 +211,7 @@ guide says to read only `[at, at + n)`.
 Each property below is pinned by a test that fails if it stops holding,
 except where it says otherwise.
 
-**A store's handle reaches that store or nothing.** (WH-15.) The bridge is a
+**A store's handle reaches that store or nothing, until the arena is reset.** (WH-15.) The bridge is a
 Nish module the checker, the panic prover and the root rules hold to what they
 hold any module to, so an index it cannot prove is a compile error and not a
 trap. The page's numbers are read in one place, `Nb0at`. A page that
@@ -219,10 +219,12 @@ instantiates the bytes itself and calls the raw exports gets the same answers.
 The loader never keeps a pointer between calls, which a root compaction would
 leave dangling.
 
-`nish_reset_arena` drops every store and starts the generations
-again, so a handle kept across it can name a store made after it: the wrong
-store of the same class, never memory outside one. The user guide says to drop
-the old stores.
+`nish_reset_arena` drops every store and starts the generations again. The
+loader counts its resets, so a store made before one throws and its listeners
+are forgotten. Pinned by the lines "after a reset" to "fresh reads" of
+`tests/link/store_class/kinds.expected.out`. A page that calls the raw exports
+has no such count: a handle it kept across a reset can name a store made after
+it, the wrong store of the same class and never memory outside one.
 
 **What a store keeps `private` is named nowhere the page reads.** The loader
 and the `.d.ts` carry only public members. Pinned by "store_class: the .d.ts

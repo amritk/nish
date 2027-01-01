@@ -2724,11 +2724,18 @@ refuses any program of two modules.
   `tests/wordings/nl4030_store_item_writable`) and of a type that crosses
   (NL4029, `tests/wordings/nl4029_store_item_field`); a change is
   `set(i, new Item(…))`.
-- **Only that class, in that build.** On another target, without `--emit-dts`,
-  with `--no-strict-exports` or `--emit-header`, and in a module that is not
-  the entry, it is an ordinary class. An export of any other class or function
-  that reaches an `Rt` stays refused, because a host could then hold its
-  function references (NL2733).
+- **Its name is its own in the loader.** A store class named like a member the
+  loader has (`memory`, `layout`, `views`, and `threads` with `--threads`), or
+  like a function another module exports, is NL4033
+  (`tests/wordings/nl4033_store_loader_name`).
+- **An arena reset disposes every store.** `nish_reset_arena` and
+  `nish_free_arena` empty the root the instances are in, so each call on a store
+  made before one throws, as it does after `dispose`.
+- **Only that class, in that build.** On another target, with
+  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
+  module that is not the entry, nothing is generated, and the export is refused
+  as one of any other class or function that reaches an `Rt` is, because a host
+  could then hold its function references (NL2733).
 
 ### Type aliases
 

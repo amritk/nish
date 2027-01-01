@@ -543,11 +543,14 @@ export class EmittedModule {
   ir: string
   /** `ModuleUnit.name`: what `-o <file.ll>` lists when there is more than one. */
   name: string
+  /** Whether the compiler wrote the module (`addStoreBridge`), so no message names it. */
+  generated: boolean
 
-  constructor(stem: string, ir: string, name: string) {
+  constructor(stem: string, ir: string, name: string, generated: boolean) {
     this.stem = stem
     this.ir = ir
     this.name = name
+    this.generated = generated
   }
 }
 
@@ -1240,6 +1243,7 @@ export class Compilation {
     for (const info of program.structList) {
       if (info.origin === entry.source && reader.isStoreClass(info)) {
         reader.read(info)
+        this.refuseLoaderName(reader, info)
       }
     }
     if (this.sink.count() > before) {
@@ -1267,7 +1271,46 @@ export class Compilation {
         }
       }
     }
-    const collected = this.collectRoot(load)
+    return this.collectRoot(load)
+  }
+
+  /**
+   * The loader answers a store class under the class's own name, beside what it
+   * answers for every module and the functions the program exports. A second
+   * member of that name would replace the first, so the class is refused.
+   */
+  refuseLoaderName(reader: StoreRecogniser, info: StructInfo): void {
+    const name = info.name
+    if (
+      name === "memory" ||
+      name === "layout" ||
+      name === "views" ||
+      (name === "threads" && this.opts.threads)
+    ) {
+      reader.reportName(info, "a member the wasm loader has of its own")
+      return
+    }
+    for (const unit of this.modules) {
+      if (unit.packageName !== ROOT_PACKAGE) {
+        continue
+      }
+      for (const sig of unit.checker.program.functions) {
+        if (sig.exported && sig.owner === null && sig.sourceName === name) {
+          reader.reportName(info, `a function \`${unit.source.path}\` exports`)
+          return
+        }
+      }
+    }
+  }
+
+  /**
+   * Nothing outside the program reaches a store class but through the bridge,
+   * so the class and its methods are exported no longer: `hostVisible` reads
+   * these flags. Called once every import is bound, because another module of
+   * the program may import the class, and that is refused of a class with no
+   * `export`.
+   */
+  hideStores(reader: StoreRecogniser): void {
     for (const store of reader.plan.classes) {
       store.info.exported = false
       for (const sig of store.info.methodSigs) {
@@ -1279,7 +1322,6 @@ export class Compilation {
         ctor.hidden = true
       }
     }
-    return collected
   }
 
   /** Read one root's import graph, and take what that reported out of the sink. */
@@ -2461,6 +2503,10 @@ export class Compilation {
       }
       this.table.viewer = unit.source.path
       unit.checker.bindImports(targets)
+    }
+    const reader = this.stores
+    if (reader !== null) {
+      this.hideStores(reader)
     }
     this.table.viewer = ""
     this.warnUnsafeImports()
@@ -6373,7 +6419,8 @@ export class Compilation {
           new EmittedModule(
             stem,
             emitProgram(analysed, this.table, this.opts, this.runtime, facts, copies, registry),
-            unit.name
+            unit.name,
+            this.isStoreBridge(unit)
           )
         )
       }

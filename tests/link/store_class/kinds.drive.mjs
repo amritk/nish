@@ -74,6 +74,21 @@ counter.dispose()
 console.log(thrown(() => counter.actions.add(1)))
 console.log(`shelf after it ${signals.small.read()} ${signals.on.read()}`)
 
+// An arena reset ends every store, and the next one takes the first slot again:
+// what is left of the old store neither reads it, disposes it nor hears from it.
+const old = m.Counter.create()
+const offOld = old.signals.count.watch(() => heard.push("old"))
+m.nish_reset_arena()
+const fresh = m.Counter.create()
+fresh.signals.count.watch(() => heard.push("fresh"))
+step("after a reset", () => fresh.actions.add(7))
+console.log(thrown(() => old.signals.count.read()))
+console.log(thrown(() => old.actions.add(1)))
+offOld()
+old.dispose()
+step("old one disposed", () => fresh.actions.add(1))
+console.log(`fresh reads ${fresh.signals.count.read()}`)
+
 // A page that instantiates the bytes itself sends any number it likes (WH-15):
 // each raw export answers as it does for a disposed store, and the live store
 // keeps what it held.

@@ -4652,6 +4652,7 @@ struct StoreRecogniser (class) size=72 align=8 exported
   method signalsSource -> @StoreRecogniser.signalsSource
   method isStoreClass -> @StoreRecogniser.isStoreClass
   method report -> @StoreRecogniser.report
+  method reportName -> @StoreRecogniser.reportName
   method read -> @StoreRecogniser.read
   method readConstructor -> @StoreRecogniser.readConstructor
   method readParameter -> @StoreRecogniser.readParameter
@@ -4885,6 +4886,14 @@ function StoreRecogniser.report(this: StoreRecogniser, node: Node, text: string)
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 DiagnosticSink.report -> @DiagnosticSink.report
+function StoreRecogniser.reportName(this: StoreRecogniser, info: StructInfo, what: string): void -> @StoreRecogniser.reportName [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StoreRecogniser.report
+  calls: StoreRecogniser.report nish_panic_index nish_str_concat
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0
+  pointer info: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 StoreRecogniser.report -> @StoreRecogniser.report
 function StoreRecogniser.read(this: StoreRecogniser, info: StructInfo): void -> @StoreRecogniser.read [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

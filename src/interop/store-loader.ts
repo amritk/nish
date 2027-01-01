@@ -104,6 +104,15 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
   const listeners = new Map();
   const waiting = new Set();
   let draining = false;
+  let era = 0;
+  /** An arena reset empties the table every store is in, and the handles start again: a store made before it is disposed. */
+  const forget = (reset) => () => {
+    reset();
+    era++;
+    for (const cells of listeners.values()) cells.clear();
+    listeners.clear();
+    waiting.clear();
+  };
   /** Run the listeners of every signal the call changed. A listener may call an action: what that changes joins this round. */
   const settle = () => {
     if (listeners.size === 0) return;
@@ -131,9 +140,11 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
   /** One store: its handle, closed to every call once it is disposed. */
   const storeOf = (name, h, free, watch) => {
     if (h < 0) throw new RangeError(name + ": too many stores are alive");
-    let open = true;
+    const born = era;
+    let disposed = false;
+    const open = () => !disposed && born === era;
     const live = () => {
-      if (!open) throw new Error(name + ": this store was disposed");
+      if (!open()) throw new Error(name + ": this store was disposed");
       return h;
     };
     const act = (result) => {
@@ -152,15 +163,15 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
       }
       cells.add(cell);
       return () => {
-        if (!cells.delete(cell) || cells.size > 0 || !open) return;
+        if (!cells.delete(cell) || cells.size > 0 || !open()) return;
         listeners.delete(key);
         if (state.dead === null) watch(h, j, false);
       };
     };
     const dispose = () => {
-      if (!open) return;
+      if (!open()) return;
       free(h);
-      open = false;
+      disposed = true;
       for (const [key, cells] of [...listeners]) {
         if (Math.floor(key / 65536) !== h) continue;
         cells.clear();
@@ -292,7 +303,10 @@ export interface NishList<T> extends NishSignal<readonly T[]> {
   /** The item at \`i\`, which is below \`stamps().length\`. */
   item(i: number): T;
 }
-/** One store. Every call after \`dispose\` throws, and a second \`dispose\` does nothing. */
+/**
+ * One store. Every call after \`dispose\` throws, and a second \`dispose\` does nothing.
+ * \`nish_reset_arena\` and \`nish_free_arena\` dispose every store there is.
+ */
 export interface NishStore<Signals, Actions> {
   readonly signals: Signals;
   readonly actions: Actions;

@@ -26,6 +26,11 @@ shelf beside it: small
 unwatched: 
 Error: Counter: this store was disposed
 shelf after it 7 true
+after a reset: fresh
+Error: Counter: this store was disposed
+Error: Counter: this store was disposed
+old one disposed: fresh
+fresh reads 8
 forged adds 0 0 0 0 0 0 0 0
 forged reads 0 0 0 0 0 0 0 0
 live reads 5

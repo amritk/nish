@@ -212,8 +212,8 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
  * A store class a `wasm32` entry exports (WP97 S12) is not visible, and nor are
  * its methods: a page holds a number for an instance and calls the exports of
  * the module `src/interop/store-class.ts` writes, never the class. That module's
- * exports are, like any module's. `addStoreBridge` in `src/driver/compilation.ts`
- * clears `exported` on the class, so the callers here need no rule of their own.
+ * exports are, like any module's. `hideStores` in `src/driver/compilation.ts` clears
+ * `exported` on the class, so the callers here need no rule of their own.
  */
 export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean): boolean =>
   isEntry || (!mode.closedWorld && openWorldVisible(mode, exported))

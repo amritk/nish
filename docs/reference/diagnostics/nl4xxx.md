@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 32 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 33 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -733,4 +733,31 @@ export class Counter {
 
 ```log
 Method `addAll` of the store class `Counter` does not reach the page: its parameter `values` is `i32[]`, and a public method takes and gives numbers, booleans and strings — make it `private`, or pass the parts that cross
+```
+
+## NL4033
+
+The message of an error contains:
+
+```log
+…, and the page reaches a store class under the name of the class, so the loader would answer two things named `…
+```
+
+[`nl4033_store_loader_name.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4033_store_loader_name.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4033_store_loader_name.d.ts`):
+
+```ts
+// The loader answers the page's reads of `memory` itself, so a class of that name has no place.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class memory {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+`memory` is the name of a member the wasm loader has of its own, and the page reaches a store class under the name of the class, so the loader would answer two things named `memory`; rename the class
 ```

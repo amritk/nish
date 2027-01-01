@@ -5082,7 +5082,7 @@ function sqliteCacheKey(root: string, sqliteDir: string, profile: string, cpu: s
 function (module) => ...(module: EmittedModule): boolean -> @anyReadsTrustStore$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: declaresPrefixed
-  pointer module: size=24 writesThrough=false captured=false
+  pointer module: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:28 declaresPrefixed -> @declaresPrefixed
 function (source) => ...(source: LinkSource): string -> @linkSetLines$arrow0

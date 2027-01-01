@@ -1598,8 +1598,9 @@ export const generateWasmLoader = (
     }
     lines.push("  return {")
     lines.push("    memory,")
-    lines.push("    nish_reset_arena: raw.nish_reset_arena,")
-    lines.push("    nish_free_arena: raw.nish_free_arena,")
+    for (const reset of ["nish_reset_arena", "nish_free_arena"]) {
+      lines.push(stores === null ? `    ${reset}: raw.${reset},` : `    ${reset}: forget(raw.${reset}),`)
+    }
   } else {
     pushAll(lines, wasmResultHelpers(table, bridge.bridged, guard))
     pushAll(lines, wasmRangeHelper(table, bridge.bridged, guard))

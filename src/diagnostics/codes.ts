@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1212
+export const RULE_COUNT: i32 = 1213
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -797,6 +797,8 @@ const diagnosticRules = (): string[] => [
   "NL2746",
   "`const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing",
   "NL2285",
+  ", and the page reaches a store class under the name of the class, so the loader would answer two things named `",
+  "NL4033",
   "` is a macro over a thread-local, not a variable to link against, so read it with `cErrno()` from `nish:unsafe`",
   "NL2921",
   "`, whose links C would read as pointers; a `declare class` holds no object of a class that implements `Compact`",

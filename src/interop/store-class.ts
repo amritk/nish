@@ -432,6 +432,14 @@ export class StoreRecogniser {
     this.sink.report(this.source, node.start, node.end, text)
   }
 
+  /** Refuse the class `info` for its name, which is already the name of `what`. */
+  reportName(info: StructInfo, what: string): void {
+    this.report(
+      info.decl.children[0],
+      `\`${info.name}\` is the name of ${what}, and the page reaches a store class under the name of the class, so the loader would answer two things named \`${info.name}\`; rename the class`
+    )
+  }
+
   /** Read one store class into the plan. */
   read(info: StructInfo): void {
     this.className = info.name

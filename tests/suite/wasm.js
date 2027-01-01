@@ -2627,8 +2627,8 @@ export const wasiLinksSections = async () => {
         const run = refusal(name, source)
         check(`store_class: ${what} stays refused`, refuses(run, reached), shown(run))
       }
-      // Every other kind of build has no page to hand a store to, so there the class is
-      // the ordinary one it was, refused for the `Rt` its constructor takes.
+      // Every other kind of build has no page to hand a store to, so there nothing is
+      // generated and the export is refused for the `Rt` its constructor takes.
       for (const [name, what, flags] of [
         ["native", "a native build", []],
         ["loose", "--no-strict-exports", [...wasm, "--no-strict-exports"]],
@@ -2636,7 +2636,7 @@ export const wasiLinksSections = async () => {
       ]) {
         const run = refusal(name, good, flags)
         check(
-          `store_class: under ${what} the class is an ordinary one, and stays refused`,
+          `store_class: under ${what} no store is generated, and the export stays refused`,
           refuses(run, reached),
           shown(run)
         )
@@ -2644,9 +2644,60 @@ export const wasiLinksSections = async () => {
       const single = compile(path.join(sources, "todos.ts"), "2", path.join(dir, "single.ll"), wasm)
       check(
         "store_class: -o with one .ll file is refused, since a store entry is two modules at least",
-        single.status === 1 && !fs.existsSync(path.join(dir, "single.ll")),
+        single.status === 1 &&
+          !fs.existsSync(path.join(dir, "single.ll")) &&
+          single.stderr.includes("and one the compiler adds") &&
+          !single.stderr.includes(".store"),
         shown(single)
       )
+
+      // The loader answers one member per name, so a store class takes none that is
+      // there already: its own, and the functions the other modules export.
+      for (const name of ["memory", "layout", "views", "threads"]) {
+        const source = good.map((line) => line.replace("class Good", `class ${name}`))
+        const flags = ["--emit-dts", path.join(dir, "name.d.ts")]
+        const run = refusal("name", source, [...wasm, "--threads", ...flags])
+        check(
+          `store_class: a store class named \`${name}\`, which the loader has, is refused`,
+          refuses(run, `\`${name}\` is the name of a member the wasm loader has of its own`),
+          shown(run)
+        )
+      }
+      fs.writeFileSync(path.join(dir, "named.ts"), "export const Good = (): i32 => 7\n")
+      const named = refusal("same", [
+        'import { Good as seven } from "./named"',
+        ...good,
+        "export const n = (): i32 => seven()",
+      ])
+      check(
+        "store_class: a store class named like a function another module exports is refused",
+        refuses(named, "`Good` is the name of a function"),
+        shown(named)
+      )
+      // The class is hidden from the page, not from the program: a module the entry
+      // imports may import it back and call its methods. The class holds no signal,
+      // because an export outside the entry that reaches an `Rt` through one is refused.
+      fs.writeFileSync(
+        path.join(dir, "asks.ts"),
+        'import { Good } from "./back"\nexport const ask = (g: Good): i32 => g.one()\n'
+      )
+      const back = refusal("back", [
+        'import { Rt } from "nish/signals"',
+        'import { ask } from "./asks"',
+        "export class Good {",
+        "  private n: i32",
+        "  constructor(rt: Rt) {",
+        "    this.n = 1",
+        "  }",
+        "  one(): i32 {",
+        "    return this.n",
+        "  }",
+        "  two(): i32 {",
+        "    return ask(this)",
+        "  }",
+        "}",
+      ])
+      check("store_class: a module the entry imports calls the store class", back.status === 0, shown(back))
 
       // The rows of the "what crosses" table of docs/guide/using-nish/interop.md that do
       // not: a field a store cannot keep, private ones included, a public member, and an
