@@ -401,6 +401,7 @@ const PROGRAMS = {
     "websocket.ll",
   ],
   "tests/link/net_http1/main.ts": ["bytes.ll", "hex.ll"],
+  "tests/link/net_http1_accept_from/main.ts": ["hex.ll", "http1-client-codec.ll", "rsa.ll", "websocket.ll"],
   "tests/link/net_http1_chunk_window/main.ts": ["bytes.ll", "hex.ll"],
   "tests/link/net_http1_client/main.ts": ["bytes.ll", "hex.ll", "http1-client-codec.ll"],
   "tests/link/net_http1_client_f64/main.ts": ["bytes.ll", "hex.ll", "http1-client-codec.ll"],
