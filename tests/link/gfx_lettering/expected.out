@@ -3,14 +3,19 @@ PASS width: kerning brings A and V together
 PASS width: a line feed is a space
 PASS width: nothing in an empty text
 PASS width: no size of 0
+PASS width: the most
 PASS width: no size over the most
 PASS drop
 PASS drop: no size of 0
+PASS drop: no size below 0
+PASS drop: no size that is no number
 PASS sizeToFit: room to spare
 PASS sizeToFit: just room
 PASS sizeToFit: never wider than the room
 PASS sizeToFit: fills the room
 PASS sizeToFit: no room
+PASS sizeToFit: room below 0
+PASS sizeToFit: room that is no number
 PASS sizeToFit: no size
 PASS sizeToFit: the most
 PASS left: starts at x
@@ -27,6 +32,7 @@ PASS stroke draws all the way round
 PASS spaces add nothing
 PASS no size of 0
 PASS no size below 0
+PASS the most is a size
 PASS no size over the most
 PASS no size that is no number
 PASS no side below
@@ -47,8 +53,10 @@ PASS kept: and the first text again
 PASS a part that ends at a control point
 PASS a part that starts at a control point
 PASS a part of control points only
+PASS five large glyphs do not fit a path
 PASS large glyphs are written
 PASS and not all of them are kept
 PASS letters after them are written
-PASS large glyphs that are cut short are left out
+PASS large glyphs that are cut short add no points
+PASS large glyphs that are cut short are no refusal
 PASS and not all of their room is kept

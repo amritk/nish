@@ -11,8 +11,6 @@
 // `counts` answers what the loop left behind and `report` adds the grid. A
 // page runs this through nish/page/gfx; tests/gfx/lettering-native.ts prints
 // `report` natively, for tests/gfx/checks/lettering.js to compare.
-import { base64StdPadDecode } from "nish/crypto/base64url"
-import { parseFont } from "nish/font/ttf"
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
 import { DRAWING_ERASE, DRAWING_OVER, GfxDrawing } from "nish/gfx/drawing"
 import { GfxImageDesc, gfxBindImage, gfxImage, gfxImageWrite } from "nish/gfx/image"
@@ -28,8 +26,7 @@ import {
   gfxTargetScaled,
 } from "nish/gfx/pass"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
-import { Face } from "nish/ui/text"
-import { ROBOTO_SUBSET } from "../fonts/roboto-subset-base64"
+import { makeLettering } from "./lettering-font"
 
 const WIDTH: i32 = 128
 const HEIGHT: i32 = 72
@@ -110,21 +107,6 @@ const paint = (sign: GfxDrawing, words: GfxLettering): void => {
   did(sign.fill())
 }
 
-/** Takes the font from its string. */
-const open = (): void => {
-  const bytes = base64StdPadDecode(ROBOTO_SUBSET)
-  if (bytes === null) {
-    did(false)
-    return
-  }
-  const font = parseFont(bytes)
-  if (font.isErr()) {
-    did(false)
-    return
-  }
-  WORDS[0] = new GfxLettering(new Face(font.value))
-}
-
 /** Declares the target and the shader, and paints the sign into the image. */
 export const setup = (): void => {
   IDS[1] = gfxTargetScaled(1, GFX_FORMAT_SCENE)
@@ -135,9 +117,11 @@ export const setup = (): void => {
   const sign = new GfxDrawing(WIDTH, HEIGHT)
   PICTURE[0] = sign
   CAMERA[0] = new Camera2D(128.0, 72.0)
-  open()
-  const words = WORDS[0]
-  if (words !== null) {
+  const words = makeLettering()
+  WORDS[0] = words
+  if (words === null) {
+    did(false)
+  } else {
     paint(sign, words)
   }
   did(gfxImageWrite(IDS[2], 0, sign.pixels))

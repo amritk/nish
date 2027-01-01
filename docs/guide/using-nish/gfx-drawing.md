@@ -337,7 +337,7 @@ stands for a character that it does not have, and
 `add` answers `false` and leaves the path as it was when:
 
 - the size is not above 0, or is above 1,024;
-- `x` or `y` is not a number, or is too far from 0;
+- a letter would stand at a place that is not a number, or is too far from 0;
 - the side is not one of the three;
 - the letters do not fit the path;
 - the path [refuses already](#when-a-call-answers-false).
@@ -350,12 +350,16 @@ one can be many times that. `pyftsubset`, from
 [fontTools](https://github.com/fonttools/fonttools), cuts one down:
 
 ```console
-$ pyftsubset Roboto-Regular.ttf --unicodes=U+0020-007E --no-hinting --output-file=sign.ttf
+$ pyftsubset Roboto-Regular.ttf --unicodes=U+0020-007E --no-hinting --notdef-outline --output-file=sign.ttf
 ```
+
+Without `--notdef-outline` the font's own sign is empty, and a character that is not in
+the font leaves a gap.
 
 **Ask the page for it.** Put `sign.ttf` beside the page. `nish/host/fetch` starts the
 request in one frame, and a later frame finds the answer. It takes at most 65,536
-bytes, and makes one request at a time:
+bytes, and makes one request at a time. This is for a program that makes no other
+request:
 
 <!-- nish:ok --target wasm32 -->
 ```ts
@@ -417,7 +421,7 @@ export const letteringOf = (text: string): GfxLettering | null => {
 }
 ```
 
-The string makes the program a third larger than the font is.
+The string is a third longer than the font file.
 
 ## Repaint a scoreboard
 
@@ -457,9 +461,12 @@ export class Scoreboard {
     if (!words.add(board, score, 256, 64 + words.drop(size), size, LETTERING_MIDDLE) || !board.fill()) {
       return false
     }
+    if (!gfxImageWrite(this.image, 0, board.pixels)) {
+      return false
+    }
     this.home = home
     this.away = away
-    return gfxImageWrite(this.image, 0, board.pixels)
+    return true
   }
 }
 ```
@@ -503,4 +510,5 @@ first `clip()` adds a byte for each pixel of the picture.
 A `GfxLettering` keeps the outlines of the letters that it has written, up to
 several hundred, and its room for one line. Make one for each font and keep it. To
 write a text again at the same size then takes no more memory when all of its letters
-are kept. A new letter, a larger size or a longer text can take more.
+are kept. A new letter, a larger size or a longer text can take more. So can the strings
+that a program makes: `show` above makes one for each new score.

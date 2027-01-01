@@ -10,5 +10,5 @@ export const declared = [
   program,
   file: "exit",
   changelog,
-  why: "a case new in this change: it imports nish/gfx/lettering, which the reference's standard library does not have, so the reference refuses it",
+  why: "it imports nish/gfx/lettering, which the reference's standard library does not have, so the reference refuses it",
 }))

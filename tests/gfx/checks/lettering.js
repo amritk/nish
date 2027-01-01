@@ -3,8 +3,8 @@
  * paints a sign with three texts, hands it to an image and draws that on a plane.
  * Both legs are held to tests/gfx/grids/lettering.txt, and a native run of 600
  * frames says that painting the same sign again allocates nothing.
- * tests/gfx/lettering-memory.ts is a scoreboard, whose numbers change on each of
- * 300 repaints: a page's memory never shrinks, so one that grew would show it.
+ * tests/gfx/lettering-memory.ts is a scoreboard that goes through 300 changes of its
+ * numbers: the memory of a page that repaints it at each must not grow.
  *
  * A wasm32 build reads no file, so tests/fonts/roboto-subset-base64.ts holds
  * tests/fonts/roboto-subset.ttf as a string, and nothing else would say that the
@@ -20,27 +20,41 @@ import { browserGrid, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
 
 const ROUNDS = 300
 
-// Repaints the scoreboard of the build in argv[1], and prints the bytes of its
-// memory after the second repaint and after the last, then how many repaints were
-// refused or left the picture as it was.
+// Repaints the scoreboard of the build in argv[1] through its changes, twice. Prints
+// the bytes of its memory after the second repaint and after the last, the bytes that
+// it holds after each time through, and how many repaints were refused or left the
+// picture as it was. What it holds can still rise the first time through, when a text
+// has more letters or edges than any before it, so only the two whole times compare.
+// The `memory` that the page exports is the one it exchanges with its host, which the
+// program's own data is not in: `nish_memory_bytes` measures the program's. The loader
+// gives it to no caller, so it is taken from the instance that the loader makes.
 const REPAINT = `
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 const dir = process.argv[1]
 const { loadSync } = await import(pathToFileURL(join(dir, "main.mjs")).href)
+let raw = null
+WebAssembly.Instance = class extends WebAssembly.Instance {
+  constructor(...args) {
+    super(...args)
+    raw = this.exports
+  }
+}
 const page = loadSync(new WebAssembly.Module(readFileSync(join(dir, "main.wasm"))))
 let wrong = page.makeBoard() ? 0 : 1
-let second = 0
+const memory = []
+const held = []
 let sum = 0
-for (let round = 1; round <= ${ROUNDS}; round++) {
+for (let repaints = 1; repaints <= 2 * ${ROUNDS}; repaints++) {
   const was = sum
-  const isDone = page.repaint(round)
+  const isDone = page.repaint((repaints - 1) % ${ROUNDS})
   sum = page.sum()
   if (!isDone || sum === was) wrong++
-  if (round === 2) second = page.memory.buffer.byteLength
+  if (repaints === 2 || repaints === 2 * ${ROUNDS}) memory.push(Number(raw.nish_memory_bytes()))
+  if (repaints % ${ROUNDS} === 0) held.push(page.held())
 }
-console.log(second + " " + page.memory.buffer.byteLength + " " + wrong)
+console.log([...memory, ...held, wrong].join(" "))
 `
 
 const fontChecks = ({ check, root }) => {
@@ -70,7 +84,7 @@ const nativeChecks = (helpers) => {
   })
   check(
     "gfx lettering: natively, 600 frames allocate nothing after the first",
-    long.status === 0 && long.stdout.split("\n")[0] === "frames 600 unready 0 leftover 0",
+    long.status === 0 && long.stdout.startsWith("frames 600 unready 0 leftover 0\nrefused 0\n"),
     shown(long)
   )
 }
@@ -85,15 +99,20 @@ const memoryChecks = (helpers) => {
     encoding: "utf8",
     timeout: 120000,
   })
-  const [second, last, wrong] = ran.stdout.trim().split(" ").map(Number)
+  const [memory, lastMemory, held, lastHeld, wrong] = ran.stdout.trim().split(" ").map(Number)
   check(
-    `gfx lettering: in a page, each of ${ROUNDS} repaints of a scoreboard changes its picture`,
+    `gfx lettering: in a page, each of ${2 * ROUNDS} repaints of a scoreboard changes its picture`,
     ran.status === 0 && wrong === 0,
     shown(ran)
   )
   check(
-    `gfx lettering: in a page, ${ROUNDS} repaints of a scoreboard take no more memory than 2`,
-    ran.status === 0 && second > 0 && last === second,
+    `gfx lettering: in a page, ${2 * ROUNDS} repaints of a scoreboard leave its memory the size it was after 2`,
+    ran.status === 0 && memory > 0 && lastMemory === memory,
+    shown(ran)
+  )
+  check(
+    `gfx lettering: in a page, a scoreboard that goes through ${ROUNDS} changes again holds no more than after the first time`,
+    ran.status === 0 && held > 0 && lastHeld === held,
     shown(ran)
   )
 }

@@ -83,10 +83,13 @@ const widths = (face: Face, words: GfxLettering): void => {
   verdict("width: a line feed is a space", words.width("A\nV", 40) === words.width("A V", 40))
   verdict("width: nothing in an empty text", words.width("", 40) === 0)
   verdict("width: no size of 0", words.width("A", 0) === 0)
+  verdict("width: the most", near(words.width("A", LETTERING_MAX_SIZE), words.width("A", 1) * LETTERING_MAX_SIZE, 0.001))
   verdict("width: no size over the most", words.width("A", LETTERING_MAX_SIZE + 1) === 0)
   const middle = (toF64(face.font.ascent) + toF64(face.font.descent)) / 2
   verdict("drop", near(words.drop(40), (middle * 40) / toF64(face.font.unitsPerEm), 0.000001))
   verdict("drop: no size of 0", words.drop(0) === 0)
+  verdict("drop: no size below 0", words.drop(-40) === 0)
+  verdict("drop: no size that is no number", words.drop(0 / 0) === 0)
 }
 
 const sizes = (words: GfxLettering): void => {
@@ -104,6 +107,8 @@ const sizes = (words: GfxLettering): void => {
   verdict("sizeToFit: never wider than the room", isInside)
   verdict("sizeToFit: fills the room", isLargest)
   verdict("sizeToFit: no room", words.sizeToFit(WORDS, 64, 0) === 0)
+  verdict("sizeToFit: room below 0", words.sizeToFit(WORDS, 64, -200) === 0)
+  verdict("sizeToFit: room that is no number", words.sizeToFit(WORDS, 64, 0 / 0) === 0)
   verdict("sizeToFit: no size", words.sizeToFit(WORDS, -1, 100) === 0)
   verdict("sizeToFit: the most", words.sizeToFit("A", 5000, 100000) === LETTERING_MAX_SIZE)
 }
@@ -189,6 +194,9 @@ const refusals = (words: GfxLettering): void => {
   const picture = board()
   verdict("no size of 0", !words.add(picture, "O", 100, 50, 0, LETTERING_LEFT))
   verdict("no size below 0", !words.add(picture, "O", 100, 50, -4, LETTERING_LEFT))
+  picture.begin()
+  verdict("the most is a size", words.add(picture, "O", 100, 50, LETTERING_MAX_SIZE, LETTERING_LEFT))
+  picture.begin()
   verdict("no size over the most", !words.add(picture, "O", 100, 50, LETTERING_MAX_SIZE + 1, LETTERING_LEFT))
   verdict("no size that is no number", !words.add(picture, "O", 100, 50, 0 / 0, LETTERING_LEFT))
   verdict("no side below", !words.add(picture, "O", 100, 50, 40, -1))
@@ -323,6 +331,10 @@ const written = (words: GfxLettering, text: string): GfxDrawing => {
 // needs 278,528 for its points.
 const ODD_MEMORY: f64 = 8000000
 
+// Five large glyphs: 81,920 points, where a path takes 65,536. All of their points are
+// at one place, so no ink shows whether they were written. This does.
+const LARGE: string = "\u0100\u0101\u0102\u0103\u0104"
+
 // Adds each of the 40 large glyphs, and answers whether all of them were taken.
 const addLarge = (words: GfxLettering): boolean => {
   const picture = board()
@@ -349,7 +361,8 @@ const largeGlyphs = (words: GfxLettering, added: string, room: string): void => 
 // text, and the room they took counts.
 const cutFont = (font: Font): void => {
   const words = new GfxLettering(new Face(font))
-  largeGlyphs(words, "large glyphs that are cut short are left out", "and not all of their room is kept")
+  verdict("large glyphs that are cut short add no points", words.add(board(), LARGE, 0, 50, 40, LETTERING_LEFT))
+  largeGlyphs(words, "large glyphs that are cut short are no refusal", "and not all of their room is kept")
 }
 
 const oddFont = (font: Font): void => {
@@ -361,6 +374,7 @@ const oddFont = (font: Font): void => {
   verdict("a part that starts at a control point", isSame(written(words, "b"), written(words, "a")))
   verdict("a part of control points only", isSame(written(words, "c"), ring))
 
+  verdict("five large glyphs do not fit a path", !words.add(board(), LARGE, 0, 50, 40, LETTERING_LEFT))
   const full = new GfxLettering(face)
   largeGlyphs(full, "large glyphs are written", "and not all of them are kept")
   // These are not kept, so each takes the place of the one before it.
