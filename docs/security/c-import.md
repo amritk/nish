@@ -714,13 +714,15 @@ generator. Each property below names the check that fails without it: the
 - **The build writes inside the package.** A `.nish`, or a directory below
   it, that is a symbolic link is refused ("a `.nish` that is a symbolic link
   is refused, and nothing is written through it").
-- **A header can ask the page's host for a function, and nothing else in C
-  can.** For wasm, a function with `import_module` and `import_name` is called
+- **A header can ask the page's host for a function, and other C only for one
+  a header names.** For wasm, a function with `import_module` and `import_name` is called
   through the companion, which includes the header, so clang applies the two
-  names and none of their text is copied (`tests/c-import/host-wasm32.h`). The
-  companion's imports are the only C ones a page's link lets through ("the
+  names and none of their text is copied (`tests/c-import/host-wasm32.h`). A
+  page's link lets through the companion's imports and no others ("the
   same C with nothing to say c-import wrote it may not ask the page for
-  anything"). A `static inline` body in the same header can call such an
+  anything"). The link compares names, not files: once a header declares an
+  import, C of the program that asks for the same module and name is let
+  through too, and reaches the same function. A `static inline` body in the same header can call such an
   import too. What answers is the object the page passes to `load`, so a
   header gets no power the page did not hand it, and a name the page does not
   supply stops the module from loading.
@@ -729,13 +731,28 @@ generator. Each property below names the check that fails without it: the
   in a system or `pkg-config` directory. From any other header it is refused
   unless a file of the package's `nish.link.sources` defines the function
   (`c_import_note_elsewhere`), so a package cannot restate what `free` or
-  `memcpy` of another library does.
+  `memcpy` of another library does. The definition must be there in each of a
+  few compiles that between them turn on and off every flag `scripts/build.sh`
+  gives a package's C that the C can test, so an `#ifdef` of `__OPTIMIZE__` or
+  `NDEBUG` cannot show it to the check and hide it from the link
+  (`c_import_note_optimized`, "a definition under … backs no memory fact"). The
+  check does not try every combination of flags: a definition hidden under a
+  pair of them that no compile has together passes, and its memory fact is then
+  the package's word about another library. It is looked for again
+  when a file the package's C reads has changed ("a definition that
+  leaves a file the package's C includes takes the memory fact with it"). A `nish:tag` is such a
+  fact for every function that reaches its struct (`c_import_note_tag`).
+- **A system header is believed only as it is installed.** When the entry
+  reads it with a file of the package, or a define that is more than a name or
+  a whole number, the package could redefine the words its annotations are
+  written in, so each memory fact in it needs the package's own C as above
+  (`c_import_note_system`, `c_import_note_define`).
 - **An override states no memory fact and no type**
   (`c_import_memory_override`, `c_import_abi_override`).
 
 `nish c-import --sync` writes the same modules for an editor, by the same
 code, and edits one file, the `tsconfig.json` beside the `package.json`. It
-changes only the `"c:*"` entry of `paths`, and leaves a file it cannot edit
+adds only the `"c:*"` entry of `paths`, and leaves a file it cannot edit
 that way alone ("the `"c:*"` entry" checks). A build never reads that file.
 
 ## Accepted limits
@@ -795,11 +812,12 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   a count on a pointer that may be null are refused (`tests/c-import/notes.h`
   and its `notes.refusals.json`). So is a nullability mark an attribute macro
   hides from clang 18 (`macroHides`).
-- **CI-A13 (Low). Checking a package runs clang on it.** `nish check`, and an
-  editor that runs it, start clang on the header a repository's
-  `package.json` names, with that repository's include directories and
-  defines, and `pkg-config` when it is named. Neither runs the repository's
-  code, but CI-A1 and CI-A2 then hold for opening it. A program with no `c:`
+- **CI-A13 (Low). Compiling a package runs clang on it, linked or not.**
+  `nish main.ts` without `--link`, and `nish c-import --sync`, start clang on
+  the header a repository's `package.json` names, with that repository's include directories and
+  defines, on the C of its `nish.link.sources` when that header states a memory
+  fact, and `pkg-config` when it is named. Neither runs the repository's
+  code, but CI-A1 and CI-A2 then hold for compiling it. A program with no `c:`
   import starts neither.
 - **CI-A14 (Low). The C that backs a header's claim is not read for it.** The
   build checks that a file in `nish.link.sources` defines the function, not
@@ -833,5 +851,5 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-A10 | Low | a C++ header | A C++ header is trusted for what C++ does not say. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted. | Accepted: [Accepted limits](#accepted-limits). |
-| CI-A13 | Low | `src/driver/c-modules.ts` (`writeCModule`) | `nish check` of a package starts clang, and `pkg-config`, on what its `nish.cImports` names. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A13 | Low | `src/driver/c-modules.ts` (`writeCModule`) | A compile that links nothing still starts clang, and `pkg-config`, on what a package's `nish.cImports` names. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A14 | Low | `src/driver/c-modules.ts` (`claimsWhy`) | A memory annotation is checked against where the function is defined, not against what it does. | Accepted: [Accepted limits](#accepted-limits). |

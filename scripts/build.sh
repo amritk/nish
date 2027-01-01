@@ -280,6 +280,8 @@
 #                            absolute path (`nish.link.includeDirs`, WP99 S11).
 #   --link-define <define>   after the same two: compile that one source with
 #                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
+#   --link-std <name>        after the same two: compile that one source with
+#                            -std=<name> (`std` of a `nish.cImports` entry).
 #   --link-host-imports <file>
 #                            after the --link-source (or --link-depends) of that
 #                            same file: a page may
@@ -342,7 +344,7 @@ inline_to=""                           # --inline <file.mjs>: wasm-host's bytes 
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file>: a package's own C or C++, compiled into the link
 link_hosts=()                          # --link-host-imports: for each of link_sources, 1 or empty
-link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
+link_flags=()                          # --link-include, --link-define, --link-std: the -I, -D and -std of one source ...
 link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
 link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
 link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a package ships
@@ -419,7 +421,7 @@ while [ $# -gt 0 ]; do
       file_args=()
       while IFS= read -r flag || [ -n "$flag" ]; do
         case "$flag" in
-          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-host-imports|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
+          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-std|--link-host-imports|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
           *) echo "error: --link-file: $link_file has '$flag' where a --link- flag belongs" >&2; exit 2 ;;
         esac
         IFS= read -r value || [ -n "$value" ] || { echo "error: --link-file: $link_file ends after $flag, which takes a value" >&2; exit 2; }
@@ -451,7 +453,7 @@ while [ $# -gt 0 ]; do
         *) echo "error: --link-depends takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_depends="$2"; shift 2 ;;
-    --link-include|--link-define)
+    --link-include|--link-define|--link-std)
       [ ${#link_sources[@]} -gt 0 ] || [ -n "$link_depends" ] || { echo "error: $1 follows the --link-source or --link-depends it is for" >&2; exit 2; }
       if [ "$1" = --link-include ]; then
         case "${2-}" in
@@ -459,6 +461,9 @@ while [ $# -gt 0 ]; do
           *) echo "error: --link-include takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
         esac
         link_flags+=("-I$2")
+      elif [ "$1" = --link-std ]; then
+        [[ "${2-}" =~ ^[a-z0-9:+]+$ ]] || { echo "error: --link-std takes the name of a C or C++ standard, not '${2-}'" >&2; exit 2; }
+        link_flags+=("-std=$2")
       else
         [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*(=.*)?$ ]] || { echo "error: --link-define takes NAME or NAME=VALUE, not '${2-}'" >&2; exit 2; }
         link_flags+=("-D$2")
@@ -1641,11 +1646,11 @@ case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
 # its .c name on the one link line, with the profile's flags, unless it has a
-# --link-include or --link-define: those are one package's, and a flag on the
+# --link-include, --link-define or --link-std: those are one package's, and a flag on the
 # link line is every input's, so such a source is compiled here on its own. So
 # is each C++ source: `clang++` on the link line would read the C there as C++.
 # The files a package ships built follow, then where to look and what for.
-own_flags() {                          # <n>: sets `own`, the -I and -D of link_sources[n]
+own_flags() {                          # <n>: sets `own`, the -I, -D and -std of link_sources[n]
   local i
   own=()
   for ((i = 0; i < ${#link_flags[@]}; i++)); do

@@ -51,7 +51,7 @@ The module is the one [`nish c-import`](c-import.md) writes, under the same
 rules, so that page says how each C type arrives in Nish. Use `nish c-import`
 when you want the module checked in, and a `c:` import when you want the
 build to keep it up to date. Both need `clang`, and a `c:` import needs it on
-every machine that builds the program, `nish check` and an editor included.
+every machine that compiles the program, without `--link` too.
 
 ## What an entry holds
 
@@ -73,7 +73,8 @@ required:
 `includeDirs`, `defines`, `pkgConfig` and `link` are arrays of strings where
 [`nish.link`](interop.md#calling-c-from-nish-declare-function) has arrays,
 except that `pkgConfig` is one name here. C files of your own still go in
-`nish.link.sources`. A key the build does not know is refused (NL3075), and so
+`nish.link.sources`, and the `defines` of `nish.link` are set for every header
+the build reads. A key the build does not know is refused (NL3075), and so
 is a value it cannot take (NL3076). A header the build could not bind is
 NL3079, which says why.
 
@@ -109,7 +110,8 @@ it:
 $ nish c-import --sync
 ```
 
-It works on the nearest `package.json`, and adds this to the `paths` of the
+It works on the nearest `package.json`, for that package's own `c:` imports
+and not a dependency's, and adds this to the `paths` of the
 `tsconfig.json` beside it:
 
 ```json
@@ -117,8 +119,9 @@ It works on the nearest `package.json`, and adds this to the `paths` of the
 ```
 
 Run it again after you change a header. The rest of `tsconfig.json` is left as
-it was. When the file extends another one, or has a `baseUrl`, the command
-does not edit it: it prints the entry for you to add, and exits 1.
+it was. A file with no `paths` that extends another one, and a file with a
+`baseUrl`, are not edited: the command prints the entry for you to add, and
+exits 1. An entry for `"c:*"` that is there already is left alone.
 
 ## A library whose header says nothing about memory
 
@@ -208,8 +211,19 @@ export const main = (): i32 => {
 
 The function must be yours. An annotation in your package's header about a
 function that no file in `nish.link.sources` defines is refused (NL3079): it
-would be your guess about somebody else's code. An installed library's own
-header, in a system directory or where `pkg-config` says, is believed.
+would be your guess about somebody else's code. The function must be defined
+whichever flags a build gives your C, so do not put it under an `#ifdef` of
+`NDEBUG` or `__OPTIMIZE__`. The build tries a few sets of those flags, not every
+combination, and checks again when your C changes.
+A [tag on a union](c-import.md#a-union-with-a-tag) counts as such an
+annotation for each function that takes or returns the struct.
+
+An installed library's own header, in a system directory or where `pkg-config`
+says, is believed when it is read as it is installed. An entry that reads it
+together with a header of your package, or with a define whose value is not a
+whole number, is refused once the header states something about memory: give the
+system header an entry of its own. The `defines` of `nish.link` reach every
+entry, so move such a define from there into a C file.
 
 ## A dependency's `c:` imports
 

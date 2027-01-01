@@ -7801,39 +7801,39 @@ function Importer.readFunction(this: Importer, node: i32, inHeader: boolean): vo
   callee +10:13 Importer.claimParamNotes -> @Importer.claimParamNotes
   callee +12:22 Importer.kindIs -> @Importer.kindIs
   callee +15:22 Importer.kindIs -> @Importer.kindIs
-  callee +17:23 Importer.noteMark -> @Importer.noteMark
-  callee +17:54 Importer.noteHostImport -> @Importer.noteHostImport
-  callee +18:25 Importer.attrWhy -> @Importer.attrWhy
-  callee +23:23 Importer.typeWhy -> @Importer.typeWhy
-  callee +23:36 Importer.qualType -> @Importer.qualType
-  local +28:11 f: CFunc (const)
-  callee +28:15 new CFunc -> @CFunc.constructor
-  callee +31:18 Importer.qualType -> @Importer.qualType
-  callee +32:18 Importer.flag -> @Importer.flag
-  callee +34:18 Importer.textIs -> @Importer.textIs
-  callee +35:32 Importer.flag -> @Importer.flag
-  callee +37:14 Importer.here -> @Importer.here
-  callee +38:24 Importer.docOf -> @Importer.docOf
-  local +39:11 children: i32 (const)
-  callee +39:22 Importer.inner -> @Importer.inner
-  local +40:11 n: i32 (const)
-  callee +40:15 Importer.count -> @Importer.count
-  local +41:14 i: i32 (let)
-  local +42:13 child: i32 (const)
-  callee +42:21 CJson.at -> @CJson.at
-  callee +43:11 Importer.kindIs -> @Importer.kindIs
-  local +44:15 pname: string (const)
-  callee +44:23 Importer.text -> @Importer.text
-  callee +46:27 Importer.qualType -> @Importer.qualType
-  callee +48:9 Importer.claimParamNotes -> @Importer.claimParamNotes
-  callee +49:18 Importer.kindIs -> @Importer.kindIs
-  callee +52:18 Importer.kindIs -> @Importer.kindIs
-  callee +54:19 Importer.noteMark -> @Importer.noteMark
-  callee +54:63 Importer.noteHostImport -> @Importer.noteHostImport
-  callee +55:17 Importer.attrWhy -> @Importer.attrWhy
-  callee +58:5 Importer.uniqueArgNames -> @Importer.uniqueArgNames
-  callee +60:15 Importer.typeWhy -> @Importer.typeWhy
-  callee +62:5 StringMap.set -> @StringMap.set
+  callee +18:14 Importer.noteMark -> @Importer.noteMark
+  callee +19:14 Importer.noteHostImport -> @Importer.noteHostImport
+  callee +22:25 Importer.attrWhy -> @Importer.attrWhy
+  callee +27:23 Importer.typeWhy -> @Importer.typeWhy
+  callee +27:36 Importer.qualType -> @Importer.qualType
+  local +32:11 f: CFunc (const)
+  callee +32:15 new CFunc -> @CFunc.constructor
+  callee +35:18 Importer.qualType -> @Importer.qualType
+  callee +36:18 Importer.flag -> @Importer.flag
+  callee +38:18 Importer.textIs -> @Importer.textIs
+  callee +39:32 Importer.flag -> @Importer.flag
+  callee +41:14 Importer.here -> @Importer.here
+  callee +42:24 Importer.docOf -> @Importer.docOf
+  local +43:11 children: i32 (const)
+  callee +43:22 Importer.inner -> @Importer.inner
+  local +44:11 n: i32 (const)
+  callee +44:15 Importer.count -> @Importer.count
+  local +45:14 i: i32 (let)
+  local +46:13 child: i32 (const)
+  callee +46:21 CJson.at -> @CJson.at
+  callee +47:11 Importer.kindIs -> @Importer.kindIs
+  local +48:15 pname: string (const)
+  callee +48:23 Importer.text -> @Importer.text
+  callee +50:27 Importer.qualType -> @Importer.qualType
+  callee +52:9 Importer.claimParamNotes -> @Importer.claimParamNotes
+  callee +53:18 Importer.kindIs -> @Importer.kindIs
+  callee +56:18 Importer.kindIs -> @Importer.kindIs
+  callee +59:10 Importer.noteMark -> @Importer.noteMark
+  callee +60:10 Importer.noteHostImport -> @Importer.noteHostImport
+  callee +63:17 Importer.attrWhy -> @Importer.attrWhy
+  callee +66:5 Importer.uniqueArgNames -> @Importer.uniqueArgNames
+  callee +68:15 Importer.typeWhy -> @Importer.typeWhy
+  callee +70:5 StringMap.set -> @StringMap.set
 function Importer.attrWhy(this: Importer, child: i32): string -> @Importer.attrWhy [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: child
@@ -8972,12 +8972,12 @@ function Importer.wrap(this: Importer, f: CFunc, taken: StringSet): void -> @Imp
   callee -1:21 isCSpelling -> @isCSpelling
   callee -1:51 some<string, (type) => ...> -> @nish.some$str$fn.20.Importer.wrap$arrow0
   callee -1:80 isCSpelling -> @isCSpelling
-  local +8:11 suffix: string (const)
-  local +9:11 base: string (const)
-  local +10:9 count: i32 (let)
-  callee +11:12 Importer.isWrapperTaken -> @Importer.isWrapperTaken
-  callee +11:32 underscored -> @underscored
-  callee +14:16 underscored -> @underscored
+  local +8:9 suffix: string (let)
+  local +14:11 base: string (const)
+  local +15:9 count: i32 (let)
+  callee +16:12 Importer.isWrapperTaken -> @Importer.isWrapperTaken
+  callee +16:32 underscored -> @underscored
+  callee +19:16 underscored -> @underscored
 function Importer.isWrapperTaken(this: Importer, symbol: string, taken: StringSet): boolean -> @Importer.isWrapperTaken [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: symbol

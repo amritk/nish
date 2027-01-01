@@ -539,14 +539,17 @@ The `nish:` words are `__attribute__((annotate("...")))` strings, written
 after a parameter's name or after a function's parameters. Other compilers
 ignore them, and annotations that do not start with `nish:` are left alone.
 `n` is another parameter of the same function: an unsigned integer, or a
-pointer to one that C writes the length through. A `size_t` straight after
-its buffer keeps the plain form, `(data: u8[], len: u64)`. Any other length
-is named on the buffer with `CountedBy`. Either way the call checks the
-length against the array before C runs.
+pointer to one that C writes the length through. It is the name in the
+declaration that carries the annotation, when a header declares the function
+twice. On a 64-bit target a `size_t` straight after its buffer keeps the plain
+form, `(data: u8[], len: u64)`. Any other length, and a `size_t` on `wasm32`,
+is named on the buffer with `CountedBy`. Either way the call checks the length
+against the array before C runs.
 
 A `nish:` word the command does not know, one on a declaration it cannot
 describe, and one that names no parameter are refused, and no module is
-written. So is a count on a pointer marked `_Nullable`.
+written. So is a count on a pointer marked `_Nullable`, and one on a pointer
+the function takes or keeps.
 
 Clang 18 loses a `_Nonnull` or `_Nullable` that an attribute macro follows.
 The command refuses such a parameter and says so; put the macro first:
@@ -754,7 +757,9 @@ export const main = (): i32 => {
 - Every string C would read is checked for a NUL byte in the middle, and a
   buffer's length is filled in from the buffer.
 - Who frees an object comes only from the header. A header you do not own can be included by a small one of
-  your own that declares the functions again with them.
+  your own that declares the functions again with them. Only `nish c-import`
+takes such a header: a [`c:` import](c-build-imports.md#a-library-whose-header-says-nothing-about-memory)
+refuses it unless your package's C defines the functions.
 
 A marked result that is not a pointer to a struct, such as a `void *` or a
 `char *`, has no name to give a class. It is bound as a pointer, with a comment

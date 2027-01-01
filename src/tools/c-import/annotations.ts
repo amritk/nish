@@ -28,15 +28,34 @@ const startsNode = (dump: string, at: i32): boolean => {
   return true
 }
 
-/** Where the text of the annotation on the line from `at` to `end` starts, or -1 when the line shows none. */
-const textStart = (dump: string, at: i32, end: i32): i32 => {
-  const line = dump.slice(at, end)
-  const plain = line.indexOf('> "')
-  const inherited = line.indexOf('> Inherited "')
-  if (inherited >= 0 && (plain < 0 || inherited < plain)) {
-    return at + inherited + 13
+/** What stands before the text of an annotation an earlier declaration spelled, and before any other's. */
+const INHERITED: string = '> Inherited "'
+const SPELLED: string = '> "'
+
+/** Whether `line` shows an annotation clang copied from an earlier declaration. */
+const isInherited = (line: string): boolean => {
+  const spelled = line.indexOf(SPELLED)
+  const inherited = line.indexOf(INHERITED)
+  return inherited >= 0 && (spelled < 0 || inherited < spelled)
+}
+
+/** Where the text of the annotation on `line` starts, or -1 when the line shows none. */
+const textStart = (line: string): i32 => {
+  const before = isInherited(line) ? INHERITED : SPELLED
+  const at = line.indexOf(before)
+  return at < 0 ? -1 : at + before.length
+}
+
+/** One annotation as clang's text dump spells it. */
+export class Annotation {
+  text: string
+  /** Whether clang copied it from an earlier declaration of the same function, and this one does not spell it. */
+  inherited: boolean
+
+  constructor(text: string, inherited: boolean) {
+    this.text = text
+    this.inherited = inherited
   }
-  return plain < 0 ? -1 : at + plain + 3
 }
 
 /** Whether the character before `end` is a quote. */
@@ -50,11 +69,11 @@ const lineEnd = (dump: string, from: i32): i32 => {
 }
 
 /**
- * The text of each annotation in clang's text dump, in the order clang lists
+ * Each annotation in clang's text dump, in the order clang lists
  * them. `null` when a line does not have the form this reads.
  */
-export const annotationTexts = (dump: string): string[] | null => {
-  const texts: string[] = []
+export const annotationTexts = (dump: string): Annotation[] | null => {
+  const texts: Annotation[] = []
   let from = 0
   while (true) {
     const at = dump.indexOf(NODE, from)
@@ -66,10 +85,12 @@ export const annotationTexts = (dump: string): string[] | null => {
       continue
     }
     let end = lineEnd(dump, at)
-    const open = textStart(dump, at, end)
-    if (open < 0) {
+    const line = dump.slice(at, end)
+    const start = textStart(line)
+    if (start < 0) {
       return null
     }
+    const open = at + start
     // clang writes a newline in the text as it is. A text line that itself ends
     // in a quote cuts the text short there, which no `nish:` form accepts.
     while (!quoteBefore(dump, end) || end - 1 < open) {
@@ -78,7 +99,7 @@ export const annotationTexts = (dump: string): string[] | null => {
       }
       end = lineEnd(dump, end + 1)
     }
-    texts.push(dump.slice(open, end - 1))
+    texts.push(new Annotation(dump.slice(open, end - 1), isInherited(line)))
     from = end
   }
 }

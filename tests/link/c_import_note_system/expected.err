@@ -1,0 +1,1 @@
+a system header says how `dirname` uses memory, and it is read with a file or a define of the package, which can change what it says: name the system header in a `nish.cImports` entry of its own, without those

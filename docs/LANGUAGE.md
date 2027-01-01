@@ -10222,8 +10222,18 @@ module's are. `cImports` is one more key of the `"nish"` field, written once.
   one, or that gives a declared function a signature, is refused
   (`tests/link/c_import_memory_override`, `c_import_abi_override`). A memory
   annotation in a header of the package counts only for a function that one of
-  its `nish.link` `sources` defines (`tests/link/c_import_note_elsewhere`). In
-  a header that `clang` or `pkg-config` finds outside the package, it counts.
+  its `nish.link` `sources` defines, with the flags of a debug build and with
+  those of an optimized one
+  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`). In a header
+  that `clang` or `pkg-config` finds outside the package, it counts, unless the
+  entry reads that header with a file of the package, or a define whose value
+  is not a whole number
+  (`c_import_note_system`, `c_import_note_define`). The tag of a union is such a
+  fact for a function that reaches its struct (`c_import_note_tag`).
+- **Every header is read with the `defines` of the package's `nish.link`** as
+  well as the entry's own (`tests/link/c_import_link_define`), and the C file
+  beside the module is compiled with the entry's `std`
+  (`tests/link/c_import_build`).
 - **A dependency's `c:` import needs the root's grant** (NL3077):
   `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
   What the entry links, its `pkgConfig`, and a directory outside the package

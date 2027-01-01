@@ -87,6 +87,15 @@ refused(
   one(plain, { includeDirs: [path.join(work, "never")] }),
   "of `includeDirs` is not a directory here"
 )
+refused(
+  "link-dir-quoted",
+  {
+    ...one(plain),
+    "package.json": { nish: { ...entry({}), link: { includeDirs: ["q'd"] } } },
+    "q'd/keep.h": plain,
+  },
+  "`nish.link` has an include directory the build cannot use"
+)
 refused("header-missing", { "package.json": one(plain)["package.json"] }, "clang cannot read `c/one.h`")
 refused('quo"te', one(plain), "holds a quote")
 

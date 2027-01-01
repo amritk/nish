@@ -50,7 +50,7 @@ import { FORMAT_NONE, FORMAT_SCANF, variadicFixed } from "../../capabilities/c-s
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
-import { annotationTexts, tagNote, wordNote } from "./annotations"
+import { WordNote, annotationTexts, tagNote, wordNote } from "./annotations"
 import {
   COMPANION_MARKER,
   WRAPPER_LINES,
@@ -1869,6 +1869,8 @@ export class Importer {
   noteFields: i32[]
   /** For a `NOTE_FUNC`, the function it is on; `noteFields` then holds its parameter, or -1 for the function itself. */
   noteFuncs: i32[]
+  /** For a `NOTE_FUNC`, the parameter names the declaration it stands in spells, which a redeclaration may change. */
+  noteNames: string[][]
   /** The names the header gives something, which a class named after a field may not take. */
   takenNames: StringSet
   /** The handle classes `decideHandles` makes. */
@@ -1891,6 +1893,7 @@ export class Importer {
     this.noteRecords = []
     this.noteFields = []
     this.noteFuncs = []
+    this.noteNames = []
     this.takenNames = new StringSet()
     this.wrappers = new StringBuilder()
     this.handles = []
@@ -2364,6 +2367,7 @@ export class Importer {
         this.noteRecords.push(NOTE_LOOSE)
         this.noteFields.push(0)
         this.noteFuncs.push(0)
+        this.noteNames.push([])
       }
     }
   }
@@ -2381,23 +2385,34 @@ export class Importer {
     }
   }
 
-  /** Says that the annotation at node `at` is on parameter `param` of function `func`, or on the function for -1. */
-  claimFunctionNote(at: i32, func: i32, param: i32): void {
+  /**
+   * Says that the annotation at node `at` is on parameter `param` of function
+   * `func`, or on the function for -1, in a declaration that spells its
+   * parameters `names`.
+   */
+  claimFunctionNote(at: i32, func: i32, param: i32, names: string[]): void {
     this.claimNote(at, NOTE_FUNC, param)
     const note = this.itemNotes.indexOf(at)
     const i = this.noteBase + note
-    if (note >= 0 && i >= 0 && i < this.noteFuncs.length) {
+    if (note >= 0 && i >= 0 && i < this.noteFuncs.length && i < this.noteNames.length) {
       this.noteFuncs[i] = func
+      this.noteNames[i] = names
     }
   }
 
-  /** Claims each annotation of `child`, which declares parameter `param` of function `func`. */
-  claimParamNotes(child: i32, func: i32, param: i32): void {
+  /**
+   * Claims each annotation of `child`, which declares the next parameter of
+   * function `func`, and adds what that declaration calls it to `names`. Every
+   * annotation of the declaration holds the same `names`, so each sees them all.
+   */
+  claimParamNotes(child: i32, func: i32, names: string[]): void {
+    const param = toI32(names.length)
+    names.push(this.text(child, "name"))
     const inner = this.inner(child)
     for (let i = 0; i < this.count(inner); i++) {
       const at = this.doc.at(inner, i)
       if (this.kindIs(at, "AnnotateAttr")) {
-        this.claimFunctionNote(at, func, param)
+        this.claimFunctionNote(at, func, param, names)
       }
     }
   }
@@ -2526,13 +2541,17 @@ export class Importer {
     let why = ""
     for (let i = 0; i < texts.length && i < this.noteRecords.length && i < this.noteFields.length; i++) {
       const record = this.noteRecords[i]
-      if (record !== NOTE_COPY && texts[i].startsWith("nish:")) {
-        why =
-          record === NOTE_FUNC && i < this.noteFuncs.length
-            ? this.applyFunctionNote(texts[i], this.noteFuncs[i], this.noteFields[i])
-            : this.applyNote(texts[i], record, this.noteFields[i])
+      const text = texts[i].text
+      const onFunction = record === NOTE_FUNC && i < this.noteFuncs.length && i < this.noteNames.length
+      // The declaration that spelled an inherited one has been read, and with
+      // its own parameter names, which this one may give to other parameters.
+      const copied = record === NOTE_COPY || (onFunction && texts[i].inherited)
+      if (!copied && text.startsWith("nish:")) {
+        why = onFunction
+          ? this.applyFunctionNote(text, this.noteFuncs[i], this.noteFields[i], this.noteNames[i])
+          : this.applyNote(text, record, this.noteFields[i])
         if (why.length > 0) {
-          refused = texts[i]
+          refused = text
           break
         }
       }
@@ -2572,11 +2591,11 @@ export class Importer {
 
   /**
    * Reads the annotation `text` on parameter `param` of function `func`, or on
-   * the function itself for -1, and answers why it cannot, or empty. A
-   * redeclaration repeats the annotations it inherits, so one that says the
-   * same again is no error.
+   * the function itself for -1, and answers why it cannot, or empty. `names`
+   * are the parameters as the declaration that spells it calls them. A
+   * redeclaration may say the same again.
    */
-  applyFunctionNote(text: string, func: i32, param: i32): string {
+  applyFunctionNote(text: string, func: i32, param: i32, names: string[]): string {
     const note = wordNote(text)
     if (note === null || func < 0 || func >= this.funcs.length) {
       return noteMisplaced(text)
@@ -2598,7 +2617,8 @@ export class Importer {
       return noteMisplaced(text)
     }
     const t = this.resolve(f.paramTypes[param])
-    const where = `is on \`${f.name}\` parameter \`${f.paramNames[param]}\``
+    const spelled = param < names.length && names[param].length > 0
+    const where = `is on \`${f.name}\` parameter \`${spelled ? names[param] : f.paramNames[param]}\``
     let said = COUNT_OUT
     let why = ""
     if (note.word === "out" && note.argument.length === 0) {
@@ -2607,9 +2627,9 @@ export class Importer {
       note.argument.length > 0 &&
       (note.word === "count" || note.word === "size" || note.word === "string")
     ) {
-      said = toI32(f.paramNames.indexOf(note.argument))
+      said = toI32(names.indexOf(note.argument))
       const hidden = macroHides(f.paramTypes[param])
-      why = hidden.length > 0 ? hidden : this.countWhy(f, t, note.word, said)
+      why = hidden.length > 0 ? hidden : this.countWhy(f, t, note, said)
     } else {
       return noteMisplaced(text)
     }
@@ -2636,8 +2656,9 @@ export class Importer {
     )
   }
 
-  /** Why parameter `count` of `f` does not count what a parameter of type `t` points to, as `word` says, or empty. */
-  countWhy(f: CFunc, t: CType, word: string, count: i32): string {
+  /** Why parameter `count` of `f` does not count what a parameter of type `t` points to, as `note` says, or empty. */
+  countWhy(f: CFunc, t: CType, note: WordNote, count: i32): string {
+    const word = note.word
     const element = bufferElement(t)
     if (element.length === 0) {
       return `, and a buffer is a \`void *\` or \`char *\`, or a pointer to \`uint16_t\`, \`uint32_t\`, \`int32_t\` or \`float\`${bufferWhy(t)}`
@@ -2656,7 +2677,7 @@ export class Importer {
     }
     return this.isCountType(this.resolve(f.paramTypes[count]))
       ? ""
-      : `, and its count \`${f.paramNames[count]}\` must be a \`u8\`, \`u16\`, \`u32\` or \`u64\`, passed by value or through a pointer the function writes`
+      : `, and its count \`${note.argument}\` must be a \`u8\`, \`u16\`, \`u32\` or \`u64\`, passed by value or through a pointer the function writes`
   }
 
   /** Refuses what two facts of one function say that cannot both hold, once each is known. */
@@ -2670,6 +2691,12 @@ export class Importer {
       }
       for (let i = 0; i < f.counts.length && i < f.paramNames.length; i++) {
         const count = f.counts[i]
+        if (count >= 0 && f.own.moves(i)) {
+          this.fail(
+            `\`${f.name}\` parameter \`${f.paramNames[i]}\` in ${this.headerAbs} is a pointer the function takes or keeps, which is a \`CPtr\`, so it cannot also be a buffer with a count`,
+            1
+          )
+        }
         if (count >= 0 && count < f.counts.length && count < f.paramNames.length && f.counts[count] >= 0) {
           this.fail(
             `\`${f.name}\` parameter \`${f.paramNames[i]}\` in ${this.headerAbs}: its count \`${f.paramNames[count]}\` is a buffer itself, not a count`,
@@ -3421,7 +3448,7 @@ export class Importer {
       return true
     }
     if (this.kindIs(child, "AnnotateAttr")) {
-      this.claimFunctionNote(child, owner, -1)
+      this.claimFunctionNote(child, owner, -1, [])
       return true
     }
     return false
@@ -3464,12 +3491,11 @@ export class Importer {
           first.doc = first.doc.length > 0 ? first.doc : this.docOf(node)
         }
         const again = this.inner(node)
-        let param: i32 = 0
+        const names: string[] = []
         for (let i = 0; i < this.count(again); i++) {
           const child = this.doc.at(again, i)
           if (this.kindIs(child, "ParmVarDecl")) {
-            this.claimParamNotes(child, seen, param)
-            param += 1
+            this.claimParamNotes(child, seen, names)
           } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
             // clang puts `returns_nonnull` on the declaration that spells it.
             first.returnsNonNull = true
@@ -3503,14 +3529,15 @@ export class Importer {
     f.doc = inHeader ? this.docOf(node) : ""
     const children = this.inner(node)
     const n = this.count(children)
+    // Apart from `paramNames`, which gives a name to a parameter that has none.
+    const names: string[] = []
     for (let i = 0; i < n; i++) {
       const child = this.doc.at(children, i)
       if (this.kindIs(child, "ParmVarDecl")) {
-        const pname = this.text(child, "name")
-        f.paramNames.push(pname)
+        f.paramNames.push(this.text(child, "name"))
         f.paramTypes.push(this.qualType(child))
         f.counts.push(COUNT_NONE)
-        this.claimParamNotes(child, toI32(this.funcs.length), toI32(f.counts.length) - 1)
+        this.claimParamNotes(child, toI32(this.funcs.length), names)
       } else if (this.kindIs(child, "CompoundStmt")) {
         f.noSymbol = true
         f.isStaticBody = f.isStatic
@@ -5850,7 +5877,44 @@ export class Importer {
       f.returnsNonNull ||
       f.counts.some((count) => count !== COUNT_NONE) ||
       this.returnNonnull(f) ||
-      this.takesNull(f)
+      this.takesNull(f) ||
+      this.statesTag(f)
+    )
+  }
+
+  /**
+   * Whether a union whose tag the header names can be reached from `f`'s result
+   * or a parameter. The module reads the member the tag says is live, so the
+   * function that fills the union has to agree with the header about it.
+   */
+  statesTag(f: CFunc): boolean {
+    const seen: boolean[] = this.records.map((_) => false)
+    const self = this
+    return (
+      this.reachesTag(this.resolve(this.returnSpelling(f)), seen) ||
+      f.paramTypes.some((spelling) => self.reachesTag(self.resolve(spelling), seen))
+    )
+  }
+
+  /** Whether a value of type `t`, or what it points to, holds such a union. */
+  reachesTag(t: CType, seen: boolean[]): boolean {
+    return t.base === BASE_RECORD && this.recordHasTag(this.recordOf(t.tag), seen)
+  }
+
+  /** `reachesTag` of the record `index`, each asked once. */
+  recordHasTag(index: i32, seen: boolean[]): boolean {
+    if (index < 0 || index >= this.records.length || index >= seen.length || seen[index]) {
+      return false
+    }
+    seen[index] = true
+    const r = this.records[index]
+    const self = this
+    return (
+      r.tagMembers.length > 0 ||
+      r.tagField.length > 0 ||
+      r.unnamed.some((inner) => self.recordHasTag(inner, seen)) ||
+      r.fieldRecords.some((inner) => self.recordHasTag(inner, seen)) ||
+      r.fieldTypes.some((spelling) => self.reachesTag(self.resolve(spelling), seen))
     )
   }
 

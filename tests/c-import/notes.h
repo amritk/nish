@@ -33,6 +33,14 @@ int put_late(const void *data NOTE("nish:size(len)"), size_t len);
 int put_twice(const void *data NOTE("nish:size(len)"), size_t len);
 int put_twice(const void *data NOTE("nish:size(len)"), size_t len);
 
+/* An annotation counts by the names of the declaration it stands in. */
+int put_swapped(const void *data, size_t a, size_t b);
+int put_swapped(const void *data NOTE("nish:size(a)"), size_t b, size_t a);
+int put_renamed(const void *data NOTE("nish:size(a)"), size_t a, size_t b);
+int put_renamed(const void *data, size_t b, size_t a);
+int put_unnamed(const void *, size_t);
+int put_unnamed(const void *data NOTE("nish:size(len)"), size_t len);
+
 /* Another tool's annotation is none of ours. */
 int other_tool(const void *data NOTE("lint:size(len)"), size_t len) NOTE("lint:string");
 
@@ -83,4 +91,16 @@ extern int bad NOTE("nish:count(n)");
 int bad(const void *_Nonnull data NOTE("nish:size(len)"), size_t len);
 #elif BAD == 21
 int bad(_Bool *out NOTE("nish:out"));
+#elif BAD == 22
+int bad(const void *data, size_t len);
+int bad(const void *bytes NOTE("nish:size(len)"), size_t count);
+#elif BAD == 23
+/* No declaration names the parameter, and the module's name for it is not the header's. */
+int bad(const void *data NOTE("nish:size(arg1)"), size_t);
+#elif BAD == 24
+int bad(const void *data NOTE("nish:size(a)"), size_t a, size_t b);
+int bad(const void *data NOTE("nish:size(a)"), size_t b, size_t a);
+#elif BAD == 25
+void *bad_make(void) __attribute__((ownership_returns(blob)));
+void bad(void *data NOTE("nish:size(len)"), size_t len) __attribute__((ownership_takes(blob, 1)));
 #endif

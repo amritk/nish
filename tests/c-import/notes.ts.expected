@@ -32,6 +32,9 @@ declare function next_int_plain(value: OutI32): i32
 declare function next_ptr(value: OutPtr): i32
 export declare function put_late(data: readonly u8[], len: u64): i32
 export declare function put_twice(data: readonly u8[], len: u64): i32
+export declare function put_swapped(data: CountedBy<readonly u8[], "b">, a: u64, b: u64): i32
+export declare function put_renamed(data: readonly u8[], a: u64, b: u64): i32
+export declare function put_unnamed(arg0: readonly u8[], arg1: u64): i32
 export declare function other_tool(data: CPtr, len: u64): i32
 
 /* Not bound:

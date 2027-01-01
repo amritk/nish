@@ -346,6 +346,112 @@ for (const [header, attribute] of [
   )
 }
 
+// A memory annotation rests on the package's C, so a change to any file that C is
+// compiled from checks the module again, and one it does not rest on does not.
+{
+  const sum = "int one_sum(const int *at, unsigned n) { return n == 0 ? 0 : at[0]; }\n"
+  const files = {
+    ...one(
+      'int one_sum(const int *at __attribute__((annotate("nish:count(n)"))), unsigned n);\n#define ONE 1\n'
+    ),
+    "package.json": {
+      name: "backed",
+      nish: { cImports: { one: { header: "c/one.h" } }, link: { sources: ["c/one.c"] } },
+    },
+    "c/one.c": '#include "one-body.h"\n',
+    "c/one-body.h": sum,
+  }
+  const dir = packageOf("backed", files)
+  const module = path.join(dir, ".nish", "c", "host", "one.ts")
+  const build = () => nish(dir, ["main.ts", "-o", "out/"])
+  const first = build()
+  const long = new Date(2001, 1, 1)
+  fs.utimesSync(module, long, long)
+  const again = build()
+  check(
+    "a build that changes nothing leaves a module with memory facts alone",
+    first.status === 0 && again.status === 0 && fs.statSync(module).mtimeMs === long.getTime(),
+    shown(first) + shown(again)
+  )
+  fs.writeFileSync(path.join(dir, "c", "one-body.h"), "int one_other(void) { return 1; }\n")
+  const gone = build()
+  check(
+    "a definition that leaves a file the package's C includes takes the memory fact with it",
+    gone.status === 1 && gone.stderr.includes("no file of its `nish.link.sources` defines `one_sum`"),
+    shown(gone)
+  )
+}
+
+// A definition is believed only when every build has it. Each of these hides it
+// behind one flag `scripts/build.sh` can give the package's C.
+{
+  const count = '__attribute__((annotate("nish:count(n)")))'
+  const hidden = (name, condition, args = [], link = {}) => {
+    const dir = packageOf(name, {
+      ...one(`int one_sum(const int *at ${count}, unsigned n);\n#define ONE 1\n`),
+      "package.json": {
+        name,
+        nish: { cImports: { one: { header: "c/one.h" } }, link: { sources: ["c/one.c"], ...link } },
+      },
+      "c/one.c": `${condition}\nint one_sum(const int *at, unsigned n) { return n == 0 ? 0 : at[0]; }\n#endif\nint one_kept;\n`,
+    })
+    return nish(dir, ["main.ts", ...args, "-o", "out/"])
+  }
+  const native = [
+    "#ifndef NDEBUG",
+    "#ifdef NDEBUG",
+    "#ifndef __OPTIMIZE__",
+    "#ifndef __OPTIMIZE_SIZE__",
+    "#if !defined(__OPTIMIZE__) || defined(__OPTIMIZE_SIZE__)",
+    "#ifndef _FORTIFY_SOURCE",
+    "#ifndef _REENTRANT",
+    "#if !defined(__PIC__) || defined(__PIE__)",
+    "#ifndef NISH_THREADS",
+    "#ifndef NISH_ARENA_DEBUG",
+    "#ifndef NISH_ARENA_RANGE",
+    ...(process.arch === "x64" ? ["#ifndef __AVX2__"] : []),
+  ]
+  const page = ["#ifndef __OPTIMIZE_SIZE__", "#ifdef __OPTIMIZE_SIZE__", "#ifndef __wasm_simd128__"]
+  const gone = "no file of its `nish.link.sources` defines `one_sum`"
+  for (const [conditions, args, target] of [
+    [native, [], "host"],
+    [page, ["--target", "wasm32", "--emit-link", "main.link"], "wasm32"],
+  ]) {
+    for (const [at, condition] of conditions.entries()) {
+      const ran = hidden(`hidden-${target}-${at}`, condition, args)
+      check(
+        `a definition under \`${condition}\` backs no memory fact (${target})`,
+        ran.status === 1 && ran.stderr.includes(gone),
+        shown(ran)
+      )
+    }
+  }
+  const whole = hidden("hidden-nowhere", "#ifndef ONE_NEVER")
+  check("a definition every build has backs one", whole.status === 0, shown(whole))
+}
+
+// A define of `nish.link` reaches every header, so an entry of its own does not
+// take a system header out of its reach, and the message does not say it does.
+{
+  const dir = packageOf("shared-define", {
+    "package.json": {
+      name: "shared-define",
+      nish: {
+        cImports: { one: { header: "libgen.h" } },
+        link: { defines: ["dirname=__attribute__((returns_nonnull)) dirname"] },
+      },
+    },
+    "main.ts":
+      'import { dirname } from "c:one"\n\nexport const main = (): i32 => {\n  dirname(null)\n  return 0\n}\n',
+  })
+  const ran = nish(dir, ["main.ts", "-o", "out/"])
+  check(
+    "a system header read with a word of `nish.link.defines` says which define to move",
+    ran.status === 1 && ran.stderr.includes("every header is read with the `defines` of `nish.link`"),
+    shown(ran)
+  )
+}
+
 // A page's header may declare what the page's host answers, and the wasm module
 // imports it under the header's own module and name.
 if (sysroot === undefined) {
@@ -449,6 +555,23 @@ console.log(named.filter((one) => one.startsWith("page")).sort().join(", "), pag
     check(
       `--link-host-imports ${what} is refused`,
       ran.status === 2 && ran.stderr.includes("error: --link-host-imports follows the --link-source"),
+      shown(ran)
+    )
+  }
+  for (const std of ["", "c11 -fplugin=x", "-c11"]) {
+    const ran = buildSh([
+      "--link-source",
+      companion,
+      "--link-std",
+      std,
+      "-o",
+      "never.wasm",
+      "--profile",
+      "wasm-host",
+    ])
+    check(
+      `--link-std ${JSON.stringify(std)} is refused`,
+      ran.status === 2 && ran.stderr.includes("error: --link-std takes the name of a C or C++ standard"),
       shown(ran)
     )
   }
