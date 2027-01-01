@@ -14,6 +14,11 @@
  * instructions, `avx2` the AVX2 schedule, which NISH_SHA256=avx2 asks for on a
  * CPU that has both.
  *
+ * With `-DSTAIN=N` it is linked with a kernel whose AVX2 body is replaced by
+ * `nish_sha256_stain`, which fills the N bytes below the body's return address,
+ * and says how many are left: 0 says that `nish_sha256_burn` reaches all of
+ * them.
+ *
  * tests/suite/simd.js compiles this file with runtime/runtime-sha256.c and
  * `-flto`, the way scripts/build.sh links a program, at the levels its
  * profiles use. The call goes through a wrapper that is not inlined, so a
@@ -67,6 +72,16 @@ static nish_array view(void *data, int64_t length) {
   return a;
 }
 
+#ifdef STAIN
+#define TEXT_(x) #x
+#define TEXT(x) TEXT_(x)
+uint8_t nish_stain_byte;
+__asm__(".text\n.globl nish_sha256_stain\n.type nish_sha256_stain, @function\nnish_sha256_stain:\n"
+        "  movq $-" TEXT(STAIN) ", %rcx\n  movb nish_stain_byte(%rip), %al\n"
+        "1: movb %al, (%rsp,%rcx)\n  incq %rcx\n  jnz 1b\n  retq\n"
+        ".size nish_sha256_stain, .-nish_sha256_stain\n");
+#endif
+
 int main(void) {
   h_view = view(h, STATE);
   w_view = view(w, SCHEDULE);
@@ -77,6 +92,20 @@ int main(void) {
     printf("sha256-dead-stack: no SHA instructions\n");
     return 0;
   }
+#ifdef STAIN
+  // Two values, and a byte counts when it held both: an address the harness
+  // leaves there has the same bytes in both runs, so it is never a stain.
+  static const uint8_t stains[2] = {0x5c, 0xa3};
+  for (run = 0; run < 2; run++) {
+    nish_stain_byte = stains[run];
+    paint();
+    run_block();
+    grab(dead[run]);
+  }
+  int left = 0;
+  for (int j = 0; j < DEPTH; j++) left += dead[0][j] == stains[0] && dead[1][j] == stains[1];
+  printf("sha256-dead-stack: path %s %d of %d stained bytes left\n", path, left, STAIN);
+#else
   for (run = 0; run < 2; run++) {
     for (int j = 0; j < STATE; j++) h[j] = (run ? 0x9e3779b9u : 0x1234567u) * (uint32_t)(j + 3);
     for (int j = 0; j < BLOCK; j++) block[j] = (uint8_t)(run ? j * 5 + 1 : j * 11 + 7);
@@ -87,5 +116,6 @@ int main(void) {
   int left = 0;
   for (int j = 0; j < DEPTH; j++) left += dead[0][j] != dead[1][j];
   printf("sha256-dead-stack: path %s block %d\n", path, left);
+#endif
   return 0;
 }

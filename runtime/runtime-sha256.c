@@ -48,9 +48,9 @@
  * words the Nish body writes W into, so it adds no buffer the callers do not
  * already wipe (std/crypto/hmac.ts wipes each hasher's `schedule` with its
  * state and pending block). What the compiler spills of its state words,
- * `nish_sha256_burn` overwrites before the call returns. The registers
- * themselves keep what the last round left in them: no store from C reaches
- * those (docs/security/crypto-sha256-hw.md, SHA256HW-2).
+ * `nish_sha256_burn` overwrites before the call returns, and
+ * `nish_sha256_forget` zeroes the registers the last round left its values in
+ * (docs/security/crypto-sha256-hw.md, SHA256HW-2).
  *
  * The algorithm is FIPS 180-4 §6.2.2; the instruction sequences are the ones
  * the instructions are defined for, written here from Intel's "Intel SHA
@@ -264,15 +264,26 @@ static NISH_SHA256_AVX2 __attribute__((noinline)) void nish_sha256_block_avx2(ch
   s[0] += a, s[1] += b, s[2] += c, s[3] += d, s[4] += e, s[5] += f, s[6] += g, s[7] += h;
 }
 
-/* Overwrites the stack the AVX2 body had: eight words of state, two
-   temporaries and three pointers do not fit the general registers at every
-   level, so the compiler parks some of them below its frame. Both functions
-   are `noinline` and called one after the other from one frame, so `area`
-   starts where that body's frame did and reaches past its end. */
-typedef long long nish_sha256_v128 __attribute__((vector_size(16), aligned(8)));
-static __attribute__((noinline, NISH_SHA256_NO_LIBC)) void nish_sha256_burn(void) {
-  volatile nish_sha256_v128 area[NISH_SHA256_BURN / 16];
-  for (int i = 0; i < NISH_SHA256_BURN / 16; i++) area[i] = (nish_sha256_v128){0, 0};
+/* Zeroes the NISH_SHA256_BURN bytes below its own return address: the stack
+   where the AVX2 body, which its caller has just called, kept what did not fit
+   the general registers (eight words of state, two temporaries and three
+   pointers). In assembly, with no prologue, so that the area starts where that
+   body's frame did: as a C array it moved with the frame the compiler gave this
+   function, and left the top eight bytes. SSE stores, since the body ends in
+   `vzeroupper` and a baseline build has no AVX. */
+__attribute__((naked, noinline)) static void nish_sha256_burn(void) {
+  __asm__ volatile("subq $%c0, %%rsp\n\t"
+                   "xorps %%xmm0, %%xmm0\n\t"
+                   "movl $%c0, %%eax\n"
+                   "1:\n\t"
+                   "movups %%xmm0, -16(%%rsp,%%rax)\n\t"
+                   "movups %%xmm0, -32(%%rsp,%%rax)\n\t"
+                   "subl $32, %%eax\n\t"
+                   "jnz 1b\n\t"
+                   "addq $%c0, %%rsp\n\t"
+                   "retq"
+                   :
+                   : "i"(NISH_SHA256_BURN));
 }
 #else
 /* One block. SHA256H and SHA256H2 run four rounds on ABCD and EFGH together,
@@ -304,6 +315,39 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
 }
 #endif
 
+/* Zeroes every vector register and every general one a callee may leave
+   changed: the last message words and the chaining state are in them when a
+   body returns. By number, so a change of register allocation cannot open a
+   gap. */
+NISH_SHA256_INLINE void nish_sha256_forget(void) {
+#if defined(NISH_SHA256_X86)
+  __asm__ volatile("pxor %%xmm0, %%xmm0\n\tpxor %%xmm1, %%xmm1\n\tpxor %%xmm2, %%xmm2\n\tpxor %%xmm3, %%xmm3\n\t"
+                   "pxor %%xmm4, %%xmm4\n\tpxor %%xmm5, %%xmm5\n\tpxor %%xmm6, %%xmm6\n\tpxor %%xmm7, %%xmm7\n\t"
+                   "pxor %%xmm8, %%xmm8\n\tpxor %%xmm9, %%xmm9\n\tpxor %%xmm10, %%xmm10\n\tpxor %%xmm11, %%xmm11\n\t"
+                   "pxor %%xmm12, %%xmm12\n\tpxor %%xmm13, %%xmm13\n\tpxor %%xmm14, %%xmm14\n\tpxor %%xmm15, %%xmm15\n\t"
+                   "xorl %%eax, %%eax\n\txorl %%ecx, %%ecx\n\txorl %%edx, %%edx\n\txorl %%esi, %%esi\n\t"
+                   "xorl %%edi, %%edi\n\txorl %%r8d, %%r8d\n\txorl %%r9d, %%r9d\n\txorl %%r10d, %%r10d\n\t"
+                   "xorl %%r11d, %%r11d"
+                   :
+                   :
+                   : "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11",
+                     "xmm12", "xmm13", "xmm14", "xmm15", "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11",
+                     "cc", "memory");
+#else
+  __asm__ volatile(
+      "movi v0.16b, #0\n\tmovi v1.16b, #0\n\tmovi v2.16b, #0\n\tmovi v3.16b, #0\n\t"
+      "movi v4.16b, #0\n\tmovi v5.16b, #0\n\tmovi v6.16b, #0\n\tmovi v7.16b, #0\n\t"
+      "movi v16.16b, #0\n\tmovi v17.16b, #0\n\tmovi v18.16b, #0\n\tmovi v19.16b, #0\n\t"
+      "movi v20.16b, #0\n\tmovi v21.16b, #0\n\tmovi v22.16b, #0\n\tmovi v23.16b, #0\n\t"
+      "movi v24.16b, #0\n\tmovi v25.16b, #0\n\tmovi v26.16b, #0\n\tmovi v27.16b, #0\n\t"
+      "movi v28.16b, #0\n\tmovi v29.16b, #0\n\tmovi v30.16b, #0\n\tmovi v31.16b, #0"
+      :
+      :
+      : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24",
+        "v25", "v26", "v27", "v28", "v29", "v30", "v31", "memory");
+#endif
+}
+
 /* The answer: 0 until the first call, then 1 for the SHA-256 instructions, 2
    for the Nish path or 3 for the AVX2 body, with runtime-aes.c's relaxed
    atomics for the same reason. */
@@ -322,11 +366,12 @@ NISH_SHA256_TARGET int32_t nish_sha256_compress(nish_array *h, const nish_array 
   if (__atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED) == 3) {
     nish_sha256_block_avx2(h->data, (uint32_t *)(void *)w->data, src->data + at);
     nish_sha256_burn();
-    __asm__(""); /* not a tail call, which would run one frame higher */
+    nish_sha256_forget();
     return 1;
   }
 #endif
   nish_sha256_block(h->data, src->data + at);
+  nish_sha256_forget();
   return 1;
 }
 
