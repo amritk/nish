@@ -1426,9 +1426,11 @@ layout and not with a change to the work.
 
 ### The loop over a `string`, moved
 
-§6 rule 2 stops a stage at a slower caller, and only the owner can record one as
-an exception. `jsonWriterPutString` stayed off the molecule because five forms of
-moving it were built, and each makes a row slower past its band:
+`jsonWriterPutString` keeps its own escape loop in `std/json.ts`. §6 rule 2 stops
+a stage at a slower caller unless the owner records an exception, and the owner
+[recorded this one on 2027-01-01](https://github.com/amritk/nish/issues/1965#issuecomment-8271801596).
+Five forms of moving the loop were built, and each makes a row slower past its
+band:
 
 - **A**: the whole writer in the molecule, behind one call.
 - **B**: `putPlain` and `putEscaped` in the molecule, and `jsonWriterPutString`
@@ -1470,8 +1472,10 @@ against its own copy in brackets. Bold marks a median slower past its band.
 | bytes 1024, 1 in 16 | -4.0 / -4.3 (1.8 / 0.9) | **+4.3 / +1.5 (4.0 / 0.9)** | **-1.7 / +1.1 (3.9 / 0.1)** | n/a | n/a | n/a |
 
 A is slower on every string up to 64 bytes. B is the best form: it
-writes most strings faster, and it makes a 64-byte string with one escape in 256
-bytes 4% slower and byte windows of 8 and 15 bytes 5 to 8% slower, in both runs.
+writes most strings faster, and in both runs it makes these medians slower: a
+64-byte string with one escape in 256 bytes by 4%, byte windows of 8 and 15 bytes
+by 5 to 8%, and byte windows of 16, 64 and 1024 bytes with one escape in 16 by 1
+to 2%.
 No form leaves that 64-byte row level.
 
 Instructions for one write, from the same builds (n/a: not counted):
