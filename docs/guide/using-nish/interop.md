@@ -91,6 +91,47 @@ The promise-returning form, `<name>Async`, works on a copy of each typed array,
 made when you call it. What the function writes to an array parameter stays in
 the copy, so return the array you want back.
 
+### Exporting an `async` function
+
+An exported [`async` function](../language/async.md) gets the same two forms, and
+both run it to its end, tasks it started with `spawn` included:
+
+```ts
+import { sleep } from "nish:async"
+
+export const greet = async (name: string): Promise<string> => {
+  await sleep(50)
+  return `hello ${name}`
+}
+```
+
+```js
+addon.greet("Ada");            // "hello Ada", after blocking Node for 50 ms
+await addon.greetAsync("Ada"); // "hello Ada", with Node free meanwhile
+```
+
+`greet` returns the value itself, not a promise, and holds Node's event loop while
+the function waits. Call `greetAsync` instead, which waits on one of Node's pool
+threads. There are four by default, so a fifth call that waits starts once one of
+them is free; `UV_THREADPOOL_SIZE` sets the number. Pass `--threads` to both `nish`
+and `build.sh` for an addon with `<name>Async` forms.
+
+A task that never ends keeps the export from returning, and a promise from
+settling. Give a wait that may never finish [a
+deadline](../language/async.md#waiting-on-a-timer-or-a-socket).
+
+An addon built with `--threads` whose exported `async` functions wait stays
+loaded until the process ends, even after the last `worker_threads` worker that
+used it has ended. Each thread keeps the memory its largest call needed for its
+tasks and uses it again for the next call. A worker gives its share back when it
+ends. A pool thread does not.
+
+On Linux with glibc, a process that loads several different addons built with
+`--threads` can run out of the space glibc sets aside for their thread-local
+state. The load then fails with `cannot allocate memory in static TLS block`.
+Raise the space with an environment variable when you start Node:
+`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=8192`.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the
@@ -392,10 +433,10 @@ A program that draws into an `Int32Array` of 0xRRGGBB pixels, row by row,
 can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
-**`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
-Canvas 2D, and keeps the first that works. Its `present(pixels, width,
-height)` uploads the pixels and draws them scaled with nearest-neighbour
-sampling, letterboxed in black to keep their aspect. Pass the module's own
+**`createPresenter(canvas, options?)`** draws on the canvas through
+WebGPU. Its `present(pixels, width, height)` uploads the pixels and draws them
+scaled with nearest-neighbour sampling, letterboxed in black to keep their
+aspect. Pass the module's own
 view: the presenter reads it in place and copies nothing first. It keeps
 its textures, buffers and descriptors from frame to frame, making them
 again only when the framebuffer's size changes.
@@ -431,7 +472,10 @@ import { bytes } from "./screen.bytes.mjs";
 const screen = loadSync(bytes);
 const canvas = document.querySelector("canvas");
 const presenter = await createPresenter(canvas, {
-  onFallback: (from, to, reason) => console.warn(`${from} -> ${to}: ${reason}`),
+  onLost: (error) => {
+    loop.stop();
+    console.error(error);
+  },
 });
 const fit = () => {
   const box = presenter.canvas.getBoundingClientRect();
@@ -440,7 +484,7 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-runFixedStep({
+const loop = runFixedStep({
   stepsPerSecond: 60,
   step: () => screen.step(),
   // views() after the step: a memory that grew has a new buffer.
@@ -448,27 +492,20 @@ runFixedStep({
 });
 ```
 
-Each tier that does not work is recorded in `presenter.attempts` with the
-browser's reason (`navigator.gpu is missing`, `requestAdapter answered
-null`, `getContext("webgl2") answered null`, ...) and passed to
-`onFallback`, so a fallback is never silent. When none works,
-`createPresenter` rejects with every tier's reason. `prefer: "webgl2"` or
-`prefer: "canvas2d"` starts lower down the list, as a page's own
-`?renderer=` switch might ask; the tiers above it are not tried.
+In a browser that gives the page no WebGPU, `createPresenter` rejects with an
+error whose `code` is `"no-adapter"`, whose `reason` is `"insecure"`,
+`"no-webgpu"`, `"no-adapter"` or `"no-device"`, and whose message names what the
+browser answered. Nothing else draws the frames: show the viewer
+[how to get WebGPU](browser-games.md#browsers-without-webgpu) instead. Any
+other failure, such as a canvas that already has a `2d` context, rejects with an
+error that has no `reason`.
 
-A tier can also be lost while the page runs: a WebGPU device lost or an
-error nothing captured, or a `webglcontextlost` event. The presenter then
-moves to the next tier down before the next frame and calls `onFallback`.
-A canvas keeps the first kind of context it hands out, so the next tier
-gets a fresh `<canvas>`: a copy of the element made by `cloneNode`, put in
-the old one's place. It has the same id, classes, style and size, but not
-the event listeners added to the old one. `onFallback` gets that canvas as
-its fourth argument, `(from, to, reason, canvas)`: add those listeners again
-there. It is the only way to reach it while `createPresenter` is still
-running; after, `presenter.canvas` is the element on screen, as `fit` reads
-it above. A canvas not in the document has no place for the copy to take,
-so the copy is not in the document either: put `presenter.canvas` where you
-want it. The tier given up releases its device or context as it goes.
+WebGPU can also be lost while the page runs, by a device lost or an error
+nothing captured. `onLost` is then called once with the error, and `present`
+draws nothing from there on: stop the loop, and call `createPresenter` again to
+go on. Without `onLost` the error goes to `reportError`.
+
+`presenter.destroy()` releases the device.
 `presenter.resize` throws a `RangeError` on a size that is not a finite
 number of at least 0, or a pixel ratio that is not above 0.
 
@@ -1129,8 +1166,7 @@ puts the pieces above together: a fixed-step arena of a few hundred bodies
 that a page drives every frame. `sim.ts` is the simulation, in module
 storage; `client.ts` reads the input ring once per tick, steps it and writes
 the instance list the page draws; `host.ts` is the host module that creates
-the WebGPU shader (or, with no WebGPU adapter, the WebGL 2 program) from the
-text the module generates; `page.ts` makes its views once, pushes key
+the WebGPU shader from the text the module generates; `page.ts` makes its views once, pushes key
 presses into the ring and draws with `queue.writeBuffer` over the instance
 list. `build.mjs` writes the page, ready to serve, and a native replay:
 
@@ -1139,10 +1175,11 @@ $ node examples/wasm-arena/build.mjs --nish $NISH/build/nish --out build/arena
 $ cd build/arena/web && python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000/`: WebGPU needs a secure context, which
-`localhost` is and a `file:` or `data:` page is not. Memory is fixed with
+Open `http://localhost:8000/` in a browser with WebGPU, which the page needs.
+WebGPU needs a secure context, which `localhost` is and a `file:` or `data:`
+page is not. Memory is fixed with
 `--memory 4`, so its `byteLength` never changes and the page's views stay
-valid for as long as it runs. The page loads its 14 KB module with
+valid for as long as it runs. The page loads its 12 KB module with
 `loadSync`, far under the 8 MB Chromium allows on the main thread (above);
 the soak in CI checks that limit is still where this page says.
 

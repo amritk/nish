@@ -4,7 +4,7 @@
 
 No `import` is needed; builtins are resolved by name. The libc-backed ones may
 also be imported from a `nish:` module, which is the same builtin under a name
-that cannot be shadowed (see [Builtin modules](#builtin-modules-nish) below).
+that no declaration of the module can shadow (see [Builtin modules](#builtin-modules-nish) below).
 Effects (`none`, `read`, `write`) are what the call does to the purity of the
 enclosing function
 ([ARCHITECTURE.md](https://github.com/amritk/nish/blob/main/docs/ARCHITECTURE.md#attribute-soundness-rules)).
@@ -116,11 +116,14 @@ import { write } from "nish:io";
   (`reject_nish_unknown_module`); a name a module does not export is
   `` Module `nish:fs` has no export `statSync` ``
   (`reject_nish_unknown_export`). Both list what does exist.
-- **An imported builtin cannot be shadowed**, and that is the reason to prefer
-  one. A global builtin is consulted only when no user function of that name is
-  in scope, so declaring one silently replaces it; declaring one that collides
+- **An imported builtin cannot be shadowed by a declaration of the module**, and
+  that is the reason to prefer one. A global builtin is consulted only when no
+  user function of that name is in scope, so declaring one silently replaces it; declaring one that collides
   with an import is `` `panic` is already declared in this module `` instead
-  (`reject_nish_import_clash`).
+  (`reject_nish_import_clash`). A parameter or a local of a function may still
+  take the name, as it may take any other, and a call of it there is a call of
+  that local and never of the builtin (`bounds_guard_local_exit`,
+  `contract_guard_shadowed_misuse`).
 - A name keeps its kind. `argv`, `platform` and `arch` are values, and calling
   one is refused (`reject_nish_property_call`); the functions are not values:
   a builtin is not a capture-free top-level function of this program, so it
@@ -1409,6 +1412,9 @@ line, or the callee and its parameter that keep it (NL2512,
 `reject_secret_alias_unwrap_or`, `reject_secret_alias_unwrap_helper`,
 `reject_secret_alias_unwrap_local`, `reject_secret_alias_constructor`,
 `reject_secret_alias_receiver`, `reject_secret_alias_pop`,
+`reject_secret_alias_local_call`, `reject_secret_alias_element_call` and
+`reject_secret_alias_local_ok` for a function value, which may answer what it
+captured,
 `reject_secret_alias_for_of`, and `reject_secret_alias_capture_map`,
 `_from`, `_map_into`, `_reduce` and `_spawn`, and
 `reject_secret_alias_spawn_arg` and `_spawn_with` for a task's argument,

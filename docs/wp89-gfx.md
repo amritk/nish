@@ -316,11 +316,11 @@ framesInFlight })`: S8 builds `App` and `runApp(app)` as written here.
 The loop's clock and limits are the ones the browser page already uses
 ([browser-games.md](guide/using-nish/browser-games.md#120-and-240-hz-displays)):
 `step` at a fixed rate, at most `maxStepsPerFrame` of them a frame (8 by
-default, `runtime/page-frame.mjs:646`), a frame longer than a quarter of a
+default, `runtime/page-frame.mjs:312`), a frame longer than a quarter of a
 second counted as a quarter second (`LONGEST_FRAME_MS = 250`,
-`runtime/page-frame.mjs:617`), then `update(dt)` once and `draw(alpha)`
+`runtime/page-frame.mjs:283`), then `update(dt)` once and `draw(alpha)`
 once. The `update` hook is new work: the page's `runFixedStep`
-(`runtime/page-frame.mjs:641`) has only a step and a render, so S8 adds the
+(`runtime/page-frame.mjs:307`) has only a step and a render, so S8 adds the
 per-frame call on both sides, in `std/gfx/app.ts` and
 `runtime/page-gfx.mjs`.
 
@@ -853,11 +853,11 @@ nothing.
   surface's size and unstyled.
 - **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
   the targets `gfxBind` names, 4 a 128-byte uniform block (64 bytes before §24) read at a dynamic
-  offset (64 slots of 256 bytes, one per draw), 5 a nearest
-  sampler. Entries `vs` and `fs`, no vertex buffer.
-- **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
-  records and 64 draws a frame, 65,536 vertices a draw, a side of 1 to
-  16,384 (`GFX_MAX_*`).
+  offset (512 slots of 256 bytes, one per draw; 64 slots before WP114), 5 a
+  nearest sampler. Entries `vs` and `fs`, no vertex buffer.
+- **The capacities.** 8 targets, 32 shaders and 65,536 bytes of WGSL, 2,048
+  records and 512 draws a frame (256 and 64 before WP114), 65,536 vertices a
+  draw, a side of 1 to 16,384 (`GFX_MAX_*`).
 - **The refusals.** A declaration past a capacity, a side of 0, a divisor of
   0 or an empty shader answers -1. A draw with no pass open, of a dead
   shader, of a shader whose format is not its target's, of 0 or too many
@@ -1079,7 +1079,7 @@ allocates nothing.
   `gfxCompute` ids over the same storage; dispatched in one frame they run
   in the order recorded.
 - **The dispatches.** A dispatch is recorded before the frame's first
-  `gfxPass` and counts against `GFX_MAX_DRAWS` (64). The runner runs every
+  `gfxPass` and counts against `GFX_MAX_DRAWS` (512). The runner runs every
   dispatch of the frame, in record order, in one compute pass before the
   render passes, so a draw reads what the frame's dispatches wrote.
 - **The uniform a dispatch reads.** The `gfxUniform` set before a
@@ -1105,7 +1105,7 @@ allocates nothing.
 - **The refusals.** A storage of 0 bytes or past the cap, and a compute
   with an empty source or entry or past a capacity, answer -1. A dispatch
   after the frame's first `gfxPass`, of an unknown or dead compute shader,
-  with a count out of range, or past 64 draws and dispatches; a draw of 0
+  with a count out of range, or past 512 draws and dispatches; a draw of 0
   or more than 4,194,304 instances; and a bind of an unknown storage answer
   false and mark the frame not ready. WGSL that does not compile marks the
   compute dead, and `gfxComputeError` reads why, as `gfxShaderError` does.

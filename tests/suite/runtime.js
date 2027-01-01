@@ -45,7 +45,6 @@ import {
   linkNative,
   linkTests,
   only,
-  optOutArgs,
   panicCount,
   panicsListsRuns,
   root,
@@ -7373,6 +7372,8 @@ export const cSymbolsSections = () => {
     //     leaves undefined and what it defines (`fmin`, `fmaxf`, ...);
     //   - the N-API shim `--emit-napi` writes for `tests/c-symbols/napi.ts`: what
     //     it leaves undefined, apart from the program's own exports it calls;
+    //   - the shim `--emit-napi-async` writes for `tests/link/napi_async_export`, whose
+    //     exports wait, with `-DNISH_THREADS`: the same;
     //   - `tests/c-symbols/math.ts`, which calls every `Math` builtin LLVM can
     //     lower to libm and `%` on `f64` and `f32`, linked with the runtime at `-O0`, and at `-Oz` and `-O3`
     //     with LTO and `--save-temps`: what its LTO object and its executable
@@ -7545,6 +7546,40 @@ export const cSymbolsSections = () => {
             built.error === null ? symbolsIn(["-u"], built.objects) : null,
             built.error,
             new Set(["add", "scale", "greet", "total", "flag"])
+          )
+          // The shim of an addon whose exports wait calls more: what keeps it loaded, and the
+          // work items of the `<name>Async` forms. Its exports are the ones its table names.
+          const asyncShim = path.join(napiDir, "async-shim.c")
+          const asyncGen = spawnNish(
+            [
+              path.join(root, "tests", "link", "napi_async_export", "later.ts"),
+              "-o",
+              `${napiDir}${path.sep}`,
+              "--threads",
+              "--emit-napi-async",
+              asyncShim,
+            ],
+            { cwd: root, encoding: "utf8" }
+          )
+          const asyncBuilt =
+            asyncGen.status === 0
+              ? compileUnits(
+                  [asyncShim],
+                  ["-O2", "-DNISH_THREADS=1", `-I${nodeInclude}`, `-I${path.join(root, "runtime")}`],
+                  "napi-async-obj"
+                )
+              : { objects: [], error: `--emit-napi-async failed:\n${asyncGen.stderr}` }
+          holds(
+            "the N-API shim of an addon that runs tasks leaves undefined",
+            asyncBuilt.error === null ? symbolsIn(["-u"], asyncBuilt.objects) : null,
+            asyncBuilt.error,
+            new Set(
+              asyncGen.status === 0
+                ? [...fs.readFileSync(asyncShim, "utf8").matchAll(/^ {2}\{"(\w+)", nish_shim_sync_/gm)].map(
+                    (m) => m[1]
+                  )
+                : []
+            )
           )
         }
         // LLVM treats a function whose name and type are a C library function's
@@ -8047,7 +8082,6 @@ export const sizeBudgetsSections = () => {
               : spawnNish(
                   [
                     src,
-                    ...optOutArgs(src),
                     "--target",
                     "wasm32",
                     "--memories",
@@ -8130,7 +8164,6 @@ export const sizeBudgetsSections = () => {
             const twoCompiled = spawnNish(
               [
                 src,
-                ...optOutArgs(src),
                 "--target",
                 "wasm32",
                 ...hostArgs,

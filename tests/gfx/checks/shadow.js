@@ -590,7 +590,7 @@ const fourFrames = (frame) => [[...MAP, ...frame("128x72")], frame("128x72"), fr
 const CONFIGURED = Array(2).fill({ format: "rgba8unorm", viewFormats: ["rgba8unorm-srgb"] })
 
 /** The buffers a frame writes: the program's uniforms, meshes and storage. */
-const PASS_WRITES = [16384, 1024, 262144]
+const PASS_WRITES = [131072, 1024, 262144]
 /** The sprites', written by the frames that have some. */
 const SPRITE_WRITES = [32, 4096, 2097152]
 

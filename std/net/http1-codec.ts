@@ -81,8 +81,10 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
+import { growDoubled } from "nish/atoms/grow"
 import { hexCodeValue } from "nish/atoms/hex"
 import { putDecimalI32, tryCopyBytes } from "nish/bytes"
+import { growBytes } from "nish/molecules/grow"
 import { urlIsHostPort } from "nish/net/url"
 import {
   and,
@@ -853,18 +855,17 @@ const http1Reserve = (p: Http1Parser, len: i32): boolean => {
     http1Fail(p, 413, "more than 2^30 bytes buffered")
     return false
   }
-  let size: u32 = capacity < toU32(HTTP1_FIRST_INPUT) ? toU32(HTTP1_FIRST_INPUT) : capacity
-  while (size - live < want) {
-    size = size * 2
-  }
+  // At most `HTTP1_MOST_INPUT`, just asked, so it fits an `i32`.
+  const need: i32 = toI32(live + want)
   // A fresh array when it has to grow, and the same one otherwise: either way
   // the live bytes move to the front, and every index into them moves too.
   // One move, overlapping when the buffer is the same one; the offsets keep it
   // in range.
-  const buf: u8[] = size === capacity ? old : http1Grown(old, from, live, size)
-  if (size === capacity && !tryCopyBytes(buf, 0, old, from, toI32(live))) {
-    // Never false: the window was checked above. Were it, the parser is
-    // refused rather than left with bytes it did not move.
+  const same: boolean = need <= toI32(capacity)
+  const buf: u8[] = same ? old : http1Grown(old, from, toI32(live), need, HTTP1_FIRST_INPUT)
+  if (same ? !tryCopyBytes(buf, 0, old, from, toI32(live)) : toI32(buf.length) < need) {
+    // Never so: the window was checked above. Were it, the parser is refused
+    // rather than left with bytes it did not move.
     http1Fail(p, 400, "the input window is out of order")
     return false
   }
@@ -881,29 +882,16 @@ const http1Reserve = (p: Http1Parser, len: i32): boolean => {
 }
 
 /**
- * A buffer of `size` bytes whose first `live` are `old[from ..]`: one zeroed
- * allocation and one bulk copy. The first input buffer, `HTTP1_FIRST_INPUT`
- * bytes, is the common one and copies nothing. Its callers cap `size` below
- * 2^31 (twice `HTTP1_MOST_INPUT`), so clearing its top bit (`<< 1 >>> 1`),
- * which is what proves the allocation's length non-negative, changes nothing.
+ * The first `live` bytes of `old[from ..]` in a buffer doubled, from `first`
+ * at least, until it holds `need`. An empty `old` has nothing to copy, and its
+ * branch is what keeps `http1HeadGrow` too large to inline: in `next`, it
+ * costs every line of a head some spills (`docs/wp68-shared-libraries.md` §16).
  */
-const http1Grown = (old: u8[], from: i32, live: u32, size: u32): u8[] => {
-  if (old.length === 0 && size === toU32(HTTP1_FIRST_INPUT)) {
-    return new Array<u8>(HTTP1_FIRST_INPUT)
+const http1Grown = (old: u8[], from: i32, live: i32, need: i32, first: i32): u8[] => {
+  if (first > 0 && old.length === 0 && live === 0 && need <= first) {
+    return new Array<u8>(first)
   }
-  if (old.length === 0 && size === toU32(HTTP1_FIRST_HEAD)) {
-    return new Array<u8>(HTTP1_FIRST_HEAD)
-  }
-  const n: i32 = toI32((size << toU32(1)) >>> toU32(1))
-  const buf: u8[] = new Array<u8>(n)
-  // `live` is the count from `from` to the end of the bytes in `old`, so the
-  // window always fits and `to` is its end; -1 copies nothing.
-  const to: i32 = http1WindowEnd(old, from, toI32(live))
-  if (from >= 0 && to > from) {
-    const count: i32 = to - from
-    tryCopyBytes(buf, 0, old, from, count < n ? count : n)
-  }
-  return buf
+  return growBytes(old, from, live, growDoubled(toI32(old.length), need, first))
 }
 
 /** Refuses the input with `status`. Answers `HTTP1_ERROR`, so a caller can `return` it. */
@@ -1270,7 +1258,7 @@ const http1HeadIs = (bytes: u8[], a: i32, b: i32, word: string, fold: boolean): 
  */
 const http1HeadGrow = (p: Http1Parser, n: i32): boolean => {
   const old: u8[] = p.head
-  const capacity: u32 = toU32(old.length)
+  const capacity: i32 = toI32(old.length)
   // u32 throughout: each term is at most 2^30 once checked, so no sum wraps.
   const at: u32 = toU32(p.headLength)
   const more: u32 = n < 0 ? toU32(0) : toU32(n)
@@ -1279,12 +1267,8 @@ const http1HeadGrow = (p: Http1Parser, n: i32): boolean => {
     return false
   }
   const want: u32 = at + more + toU32(16)
-  let size: u32 = capacity < toU32(HTTP1_FIRST_HEAD) ? toU32(HTTP1_FIRST_HEAD) : capacity
-  while (size < want) {
-    size = size * 2
-  }
-  if (size !== capacity) {
-    p.head = http1Grown(old, 0, capacity, size)
+  if (want > toU32(capacity)) {
+    p.head = http1Grown(old, 0, capacity, toI32(want), HTTP1_FIRST_HEAD)
   }
   return true
 }

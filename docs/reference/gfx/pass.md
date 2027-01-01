@@ -2307,7 +2307,7 @@ A pass draws over what its target holds.
 
 </scalar-card>
 
-<scalar-card title="256" icon="phosphor/regular/hash">
+<scalar-card title="2,048" icon="phosphor/regular/hash">
 
 `GFX_MAX_COMMANDS: i32`
 
@@ -2323,7 +2323,7 @@ The compute shaders a game declares at most.
 
 </scalar-card>
 
-<scalar-card title="64" icon="phosphor/regular/hash">
+<scalar-card title="512" icon="phosphor/regular/hash">
 
 `GFX_MAX_DRAWS: i32`
 

@@ -277,7 +277,12 @@ uint64_t nish_region_lane(void *at);
  * `nish_async_lane_enter` and `nish_async_lane_leave` go around each stretch the
  * call runs, and `nish_async_lane_cancel` ends the running task's waits made in
  * that lane or in one inside it, as `nish_async_cancel` ends a task's; every
- * later wait there, and `nish_async_cancelled`, answers cancelled too. */
+ * later wait there, and `nish_async_cancelled`, answers cancelled too.
+ *
+ * Under `NISH_THREADS` each thread has an executor of its own, and a node, a
+ * token and a handle mean something only on the thread that made them.
+ * `nish_async_end` frees the calling thread's, with no task live; a Node addon's
+ * shim calls it when a thread's environment ends. */
 #define NISH_LANE_CANCELLED ((uint64_t)1)
 typedef struct nish_lane {
   struct nish_lane *parent; /* the lane the join itself runs in, or null */
@@ -304,6 +309,9 @@ int64_t nish_async_task_id(void);
 int32_t nish_async_cancel(int64_t handle);
 int32_t nish_async_cancelled(void);
 int32_t nish_async_cancel_after(int64_t handle, int32_t ms);
+#ifdef NISH_THREADS
+void nish_async_end(void);
+#endif
 
 /* ---- String operations ------------------------------------------------- */
 /* Copy `len` bytes into a new arena string (`bytes` need not be terminated). */
