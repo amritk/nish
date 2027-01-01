@@ -99,7 +99,8 @@ const listed = [
   bench/gfx-raytrace/main bench/http1-parse/main bench/http1-request/main bench/httparena/main
   bench/jwt-verify/main bench/lexer bench/pg-decode/main bench/quic-goodput
   bench/runtime-copies/main bench/sha256-block/main bench/sha256/main bench/sqlite-feed/main
-  bench/wp28-s6/main bench/wp68-be-load bench/wp68-json-escape bench/wp68-utf8
+  bench/wp28-s6/main bench/wp68-be-load bench/wp68-grow bench/wp68-grow-policy
+  bench/wp68-json-escape bench/wp68-utf8
   docs/cookbook/mod-main examples/multi/main examples/relay/main src/analysis/arena-report
   src/analysis/attributes src/analysis/bounds src/analysis/compact-rule src/analysis/escape
   src/analysis/fill-dead src/analysis/inline-arrays src/analysis/panics src/analysis/ranges
@@ -370,6 +371,8 @@ const handles =
 const crossing =
   "An unnamed file offers a page nothing, so its module no longer names what a page's call needs of the runtime."
 const reset = "The private method `SlotState.reset` was hidden already, beside methods that are hidden now."
+const besideAccept =
+  "An unnamed file's export is spelled apart, beside the declaration of `Http1Server.acceptFrom` the release lacks."
 const unspelled =
   "Only an unnamed file's export has the type that no host can spell, so the build is accepted."
 
@@ -412,6 +415,12 @@ export const declared = [
     links("net_http1_server_f64 net_interop_server net_interop_server_f64 net_tls_rsa_server"),
     ["net_http1_server_harness.ll"],
     reset
+  ),
+  ...rows(["bench/wp68-grow"], ["wp68-grow.ll"], besideAccept),
+  ...rows(
+    links("net_http_server_bad_listen net_http_server_send_window"),
+    ["main.ll", "taken.ll"],
+    besideAccept
   ),
   ...rows(
     links(`
