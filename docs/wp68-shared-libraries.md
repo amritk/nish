@@ -1382,4 +1382,12 @@ storage and constant symbols of the modules after it in a link are still
 numbered one higher, in every program that reaches the router or the TLS server.
 `tests/nish-cmp/fnv-atom.js` declares those files beside the four callers'.
 
-@@SIZES@@
+**Sizes.** `build/nish` goes from 9,469,024 to 9,711,152 bytes, 2.6% larger,
+all of it in `.text`. Moving `fnv1a` is the only change to the compiler's code.
+The likely cause, which was not traced, is that the step is now in a module of
+its own, so LLVM can only inline it at the link, after `fnv1a` and its callers
+have been optimised without it. The compiler is not slower for it. Compiling
+the `src/` of `e1cd07f4`, 12 interleaved rounds under `taskset -c 2`, takes
+5.205 s (5.019-5.729) before, 5.157 (4.934-5.377) for a copy of the same binary
+and 5.212 (4.898-6.106) after. `bench/web-frameworks/nish/http-server` at
+`--profile speed` goes from 824,072 to 824,104.
