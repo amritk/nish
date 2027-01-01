@@ -4848,6 +4848,69 @@ Every row is inside the copy's range. The identical copy was the faster side in 
 The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
 <!-- http1-not-kept:end -->
 
+<!-- http-pgo-narrow:begin -->
+<a id="http-pgo-narrow"></a>
+
+## HTTP/1.1 and WebSocket server: a profile trained on part of the traffic
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Does `--pgo-use` make a server faster, and what happens to requests the training run never made? Each of two programs was trained twice, each time on part of what it serves, and then every build was timed on all of it. Work like the training got cheaper in three of eight cases. One kind of request that was not in the training got 14.5% dearer than in a build with no profile.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 30b9ea6ba, `--allow-panics --profile speed`, clang and `llvm-profdata` 18.1.3 |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+| Server | `taskset` to CPU 3; the client is not pinned |
+| Rounds | 20, interleaved, after 1 uncounted; every build gave the same replies |
+| Programs | `bench/web-frameworks/nish/http-server/main.ts` (64 connections), and a server of one GET route and a WebSocket echo (16 connections) |
+
+**What to read.** Figures are the server's CPU for one request or message at a fixed rate, as a median with its middle half in brackets. A change is the median of the rounds' own changes. The copy is a second file with the same bytes as the build with no profile, so its column is the noise. A change is called clear when at least 16 of 20 rounds fall on one side and its median is outside the copy's middle half. That rule was set while reading the results, not before the run.
+
+**Work like the training.** Three are clear: the GETs at 10,000 and 20,000 a second, and the POST. The rest are not.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | GET `/user/:id` | 16.03 (14.75–18.98) | 14.61 (13.90–16.21) | -7.9% (-16.3 to +1.7), 15 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | GET `/user/:id` | 5.05 (4.89–5.47) | 4.67 (4.52–5.09) | -8.1% (-10.0 to -3.7), 17 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | POST JSON and two more | 36.98 (35.26–41.16) | 33.40 (31.57–36.44) | -11.6% (-13.9 to -6.1), 18 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | GET | 5.90 (5.68–6.30) | 5.65 (5.47–6.01) | -5.7% (-9.3 to -1.3), 16 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | WebSocket | 4.93 (4.71–5.29) | 4.75 (4.36–5.14) | -7.1% (-11.1 to +1.2), 15 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | WebSocket | 5.33 (4.95–6.29) | 5.11 (4.75–5.51) | -7.5% (-14.5 to +2.1), 13 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | WebSocket | 14.15 (13.18–15.82) | 13.70 (13.33–14.66) | +3.3% (-6.2 to +6.4), 9 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | GET | 15.74 (14.71–17.02) | 14.79 (14.21–16.18) | -2.7% (-8.1 to +2.5), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+**Work the training did not have.** Only the POST is clear, and it is slower. Trained on `GET /user/:id` alone, the server uses 41.60 µs for a POST of 100 JSON items, where a build with no profile uses 36.98.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | POST JSON and two more | 16.03 (14.75–18.98) | 15.17 (14.24–18.86) | -1.5% (-6.5 to +5.2), 11 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | POST JSON and two more | 5.05 (4.89–5.47) | 4.77 (4.66–5.17) | -2.9% (-6.1 to +0.6), 14 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | GET `/user/:id` | 36.98 (35.26–41.16) | 41.60 (39.75–43.49) | +14.5% (+3.2 to +17.6), 4 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | WebSocket | 5.90 (5.68–6.30) | 5.82 (5.56–6.40) | -1.2% (-6.0 to +1.1), 12 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | GET | 4.93 (4.71–5.29) | 5.17 (4.69–5.72) | +4.0% (-7.3 to +10.2), 8 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | GET | 5.33 (4.95–6.29) | 5.27 (4.82–5.70) | -3.3% (-10.2 to +2.3), 14 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | GET | 14.15 (13.18–15.82) | 13.87 (12.88–16.19) | -0.2% (-5.6 to +3.2), 11 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | WebSocket | 15.74 (14.71–17.02) | 15.26 (14.37–17.56) | -3.5% (-8.0 to +8.9), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+No p50 or p99 change was clear. "POST JSON and two more" is `POST /deserialization`, `POST /user` and `GET /serialization`. Each training run was 12 seconds on 16 connections with no pacing.
+
+**Instructions agree, and point the same way for the POST.** They were counted afterwards with callgrind, in user space only, once for each build, so they have no spread:
+
+| workload | no profile | trained on it | trained on the other |
+| --- | ---: | ---: | ---: |
+| GET `/user/:id` | 11,270 | 9,867 (-12.4%) | 10,324 (-8.4%) |
+| POST JSON | 342,486 | 303,610 (-11.3%) | 412,150 (+20.3%) |
+| GET | 10,071 | 8,791 (-12.7%) | 9,418 (-6.5%) |
+| WebSocket 125 B | 3,860 | 3,030 (-21.5%) | 3,374 (-12.6%) |
+| WebSocket 1 KiB | 4,910 | 4,064 (-17.2%) | 4,425 (-9.9%) |
+
+**Size.** `.text` is 21.9% to 29.5% smaller with a profile: 745,781 bytes became 544,768 and 582,628, and 637,008 became 468,785 and 449,009.
+
+**Why the POST is slower is not proven.** In the build with no profile, two functions hold 78% of the POST's instructions. In the build trained on the GET they are spread over more than a dozen smaller functions, which looks like calls that were no longer inlined.
+
+**To see it again.** Build the first program from `main` with `--pgo-generate`, send it only `GET /user/12345678`, stop it with SIGTERM, merge, and link with `--pgo-use` ([the steps](guide/using-nish/cli.md#optimizing-a-build-with-a-profile)). Then compare `POST /deserialization` with a build that has no profile. The load client and the second program are not in the repository, so the other rows cannot be rerun from `main` as they stand.
+<!-- http-pgo-narrow:end -->
+
 <!-- http-conn-soa:begin -->
 ## Http1Server with a slot-indexed struct-of-arrays hot block
 
