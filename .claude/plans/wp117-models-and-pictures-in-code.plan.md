@@ -149,7 +149,7 @@ flowchart LR
 
 **Owns:** `std/gfx/shapes.ts`, `std/gfx/solids.ts` (new), `std/gfx/merge.ts` (new), `tests/link/gfx_solids*/**` (new), `tests/link/gfx_merge*/**` (new), `tests/gfx/checks/solids.js` (new), `tests/gfx/solids*.ts` (new), `tests/gfx/grids/solids.txt` (new), `bench/std-gfx-models.*` (new), `docs/guide/using-nish/gfx-models.md` (new)
 
-Starts at once. It edits `std/gfx/shapes.ts` only to mark the helpers it shares `@internal` and export them. The sentence there about the room meshes share belongs to WP114 S1 (#4147); whichever lands second keeps it.
+Starts at once. It edits `std/gfx/shapes.ts` only to mark the helpers it shares `@internal` and export them. WP114 S1 (#4147) has landed, so the sentence there about the room meshes share stays as `main` has it.
 
 ### The shapes
 
@@ -183,7 +183,7 @@ IDS[1] = gfxMesh(wall.vertices(), wall.indices())
 - A vertex is 11 floats: place, normal, picture coordinates, then the colour as three floats of linear light. The blend by height is made in linear light too. `mergeAttributes(desc)` sets the stride of 44 and the four attributes, as `shapeAttributes` sets three.
 - Normals go through the inverse transpose of the 3 by 3 part, so an uneven scale keeps them right. A place that mirrors turns the triangles round, so the outside stays outside.
 - It answers `false` and adds nothing for an empty shape, a place that is not 16 finite numbers or has no inverse, or when the mesh would pass 65,536 vertices, the most one mesh can index. The program then sends the mesh it has, calls `clear()` and goes on. `vertexCount()` says how full it is.
-- `gfxMesh` has limits of its own. Until WP114 S1 (#4147) lands, all meshes together hold 49,152 floats and 32,768 indices, so a check here folds a mesh that fits them, and the guide links the page that states the limits and does not repeat the numbers.
+- `gfxMesh` has limits of its own. WP114 S1 (#4147) has landed: all meshes together hold 128 MiB of floats and 64 MiB of 16-bit indices. Read the limits in `std/gfx/mesh.ts` before sizing the fold check, and have the guide link the page that states them and not repeat the numbers.
 - `vertices(): Float32Array` and `indices(): Int32Array`, the types `gfxMesh` takes, make new arrays of exactly the right length. Room inside grows by doubling and is kept by `clear()`.
 
 ### Checks
@@ -334,7 +334,7 @@ A 768 by 352 scoreboard with four lines of text is cleared, painted and handed t
 
 **Owns:** `examples/gfx/demos/ballpark*.ts` (new), `examples/gfx/demos/web/ballpark.ts` (new), `examples/gfx/demos/web/shots/ballpark.jpg` (new), `examples/gfx/demos/web/_headers`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/gallery-list.mjs`, `tests/gfx-demos/**`, `tests/gfx/checks/ballpark.js` (new), `tests/gfx/grids/ballpark.txt` (new), `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/wp89-gfx.md`, `THIRD_PARTY_NOTICES.md`
 
-**Starts after** S2, S4, WP113 S8 (#4130), which owns the gallery files until it lands, and WP114 S1 (#4147) and S2 (#4148), whose mesh room and guide page it uses.
+**Starts after** S2, S4, and WP114 S2 (#4148), whose guide page it uses. WP113 S8 (#4130) and WP114 S1 (#4147) have landed.
 
 ### The scene
 
