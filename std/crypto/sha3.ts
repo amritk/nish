@@ -419,7 +419,7 @@ const sha3Absorb = (s: Sha3Sponge, data: u8[], off: i32, len: i32): boolean => {
  * Absorbs all of `data` into a sponge that is still absorbing. An array of
  * up to 2^31 - 1 bytes goes through `sha3Absorb`. A longer one (possible
  * under `--number-mode f64`, where `toI32` of its length would saturate and
- * leave a prefix) is walked with a `number` offset instead, a byte at a time
+ * leave a prefix) is walked with `for...of` instead, a byte at a time
  * through `block`, so it is absorbed whole.
  */
 const sha3AbsorbWhole = (s: Sha3Sponge, data: u8[]): void => {
@@ -437,21 +437,18 @@ const sha3AbsorbWhole = (s: Sha3Sponge, data: u8[]): void => {
   // see that bound, so `size - rate` and `rate - 1` cannot overflow.
   const rate: i32 = s.rate & 0xff
   let fill: i32 = s.fill
-  let off: number = 0
-  while (true) {
-    while (fill >= 0 && fill < rate && fill < room && off >= 0 && off < n) {
-      block[fill] = data[off]
+  for (const byte of data) {
+    if (fill >= 0 && fill < rate && fill < room) {
+      block[fill] = byte
       fill += 1
-      off += 1
     }
-    if (fill < rate) {
-      s.fill = fill
-      return
+    if (fill === rate) {
+      sha3XorBlock(lanes, block, 0, rate)
+      sha3Permute(lanes)
+      fill = 0
     }
-    sha3XorBlock(lanes, block, 0, rate)
-    sha3Permute(lanes)
-    fill = 0
   }
+  s.fill = fill
 }
 
 /**
