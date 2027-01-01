@@ -177,6 +177,54 @@ const stoppedMarks = (t: Suite): void => {
   t.ok("a STOP_SENDING gives the send buffer back with its bitmap zeroed", marked && stream.sendAcked !== bits && bitsSet(bits) === n32(0));
 };
 
+/** Where `farMarks` starts a stream: 500 bytes before 2^32, so its gaps lie across it. */
+const FAR: i64 = 4294967296 - 500;
+
+/**
+ * Both bitmaps on a stream that has carried almost 2^32 bytes, where an offset
+ * no longer fits 32 bits. It is put there by its own fields, as that many bytes
+ * in order leave it.
+ */
+const farMarks = (t: Suite): void => {
+  const s = marksTable();
+  const data: u8[] = bytesOf(nqText(n32(3000)));
+  s.prime(n32(1200));
+  s.onStream(n64(0), n64(0), data, n32(0), n32(0), false);
+  const stream: QuicStream = marksStream(s);
+  s.recvTotal = FAR;
+  s.recvMaxData = FAR + n64(65536);
+  stream.recvRead = FAR;
+  stream.recvContiguous = FAR;
+  stream.recvHighest = FAR;
+  stream.recvLimit = FAR + n64(1024);
+  s.onStream(n64(0), FAR + n64(600), data, n32(600), n32(300), false);
+  const held: boolean = stream.recvContiguous === FAR && bitsSet(stream.recvHave) === n32(300);
+  s.onStream(n64(0), FAR, data, n32(0), n32(600), false);
+  t.ok("a gap across offset 2^32 holds the contiguous end, and filling it moves the end over both", held && stream.recvContiguous === FAR + n64(900) && bitsSet(stream.recvHave) === n32(0));
+  t.ok("the 900 bytes read back there are the ones sent", readsNext(s, data, n32(0), n32(900)));
+
+  s.onMaxData(FAR + n64(65536));
+  s.onMaxStreamData(n64(0), FAR + n64(65536));
+  stream.sendBase = FAR;
+  stream.sendNext = FAR;
+  stream.sendEnd = FAR;
+  const wrote: boolean = sendOut(s, data, n32(0), n32(900));
+  s.chunkAcked(n64(0), FAR + n64(300), n32(300), false);
+  const owed: boolean = wrote && stream.sendBase === FAR && bitsSet(stream.sendAcked) === n32(300);
+  s.chunkLost(n64(0), FAR + n64(300), n32(600), false);
+  const packet: u8[] = new Array<u8>(1200);
+  s.beginPacket();
+  const end: i32 = s.putNextChunk(packet, n32(0), n32(1200));
+  let same: boolean = end > 300 && s.lastOffset === FAR + n64(600) && s.lastLength === n32(300);
+  for (let k: i32 = 0; same && k < 300; k++) {
+    same = packet[end - 300 + k] === data[600 + k];
+  }
+  t.ok("a chunk acknowledged across 2^32 past one still owed is not sent again with the lost bytes after it", owed && same);
+  s.chunkAcked(n64(0), FAR + n64(600), n32(300), false);
+  s.chunkAcked(n64(0), FAR, n32(300), false);
+  t.ok("the owed chunk moves the send base over all three", stream.sendBase === FAR + n64(900) && bitsSet(stream.sendAcked) === n32(0));
+};
+
 /** Every check of this file. */
 export const marksChecks = (t: Suite): void => {
   receiveMarks(t);
@@ -184,4 +232,5 @@ export const marksChecks = (t: Suite): void => {
   resentMarks(t);
   stoppedMarks(t);
   reopenedMarks(t);
+  farMarks(t);
 };

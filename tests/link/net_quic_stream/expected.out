@@ -154,6 +154,10 @@ PASS  the buffers it borrows carry no bit of the stream before
 PASS  so a gap filled up to those marks makes no byte readable that never came
 PASS  nor does the send base pass a byte nobody acknowledged
 PASS  nor does it look for marks as far as the stream before had them
+PASS  a gap across offset 2^32 holds the contiguous end, and filling it moves the end over both
+PASS  the 900 bytes read back there are the ones sent
+PASS  a chunk acknowledged across 2^32 past one still owed is not sent again with the lost bytes after it
+PASS  the owed chunk moves the send base over all three
 PASS  a stream's 100 bytes and its FIN go out in one frame
 PASS  lost, with every byte written sent, the send buffer is still lent
 PASS  the frame sent again is the frame sent first, byte for byte, read from the kept buffer
@@ -219,6 +223,6 @@ PASS  the send base stops at the first unacknowledged byte through out-of-order,
 PASS  once every byte and the FIN are acknowledged nothing is left to send
 PASS  the far half then the near half of a flight are acknowledged
 PASS  the next lap of the ring owes the bytes that lie where the far half was
-PASS  300 generated runs read and send exactly what the model does
-PASS  and each reached what it is for: gaps, rewritten bytes, refusals, resets, ends, losses, late acknowledgements
-quic streams: 223 passed, 0 failed, 0 skipped
+PASS  300 generated runs read and send exactly what the model does, and end with every byte delivered
+PASS  and each reached what it is for: gaps, rewritten bytes, refusals, resets, ends, losses, late acknowledgements, streams delivered whole
+quic streams: 227 passed, 0 failed, 0 skipped

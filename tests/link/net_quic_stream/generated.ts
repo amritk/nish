@@ -2,7 +2,9 @@
 // orderly traffic with the hostile kind: gaps, duplicates, overlapping
 // retransmissions with the same and with other bytes, FIN and RESET_STREAM at
 // any point, frames at and past the flow-control limits, and chunks
-// acknowledged in any order, lost, and acknowledged after they were lost. Every
+// acknowledged in any order, lost, and acknowledged after they were lost. A run
+// ends by delivering what it still owes, where what was lost arrives only if it
+// is sent again. Every
 // byte read or sent, and how far each side has come, is checked against a model
 // that keeps a whole stream in a plain array, with no ring, no window and no
 // bitmap, so a byte that never arrived, one freed before the peer had it, or one
@@ -28,6 +30,8 @@ const GEN_RING: i32 = 256;
 const GEN_STREAM: i32 = 4096;
 /** The stream IDs a run uses: 0 to 63. */
 const GEN_IDS: i32 = 64;
+/** The most packets the end of a run takes to deliver what is owed: far more than it needs. */
+const GEN_ROUNDS: i32 = 5000;
 /** The modulus of the generator and of the trace: 2^31 - 1. */
 const GEN_PRIME: i64 = 2147483647;
 
@@ -130,6 +134,8 @@ export class GenRun {
   ends: i32 = 0;
   resent: i32 = 0;
   ackGaps: i32 = 0;
+  /** The streams the end of the run delivered whole. */
+  drained: i32 = 0;
   private orderly: i32;
 
   constructor(seed: i64) {
@@ -437,6 +443,34 @@ export class GenRun {
     }
   }
 
+  /** Reports `sent` lost. */
+  private lost(side: GenSide, sent: GenSent): void {
+    sent.lost = true;
+    this.resent = this.resent + 1;
+    if (sent.control) {
+      side.streams.controlLost(sent.kind, sent.id);
+    } else {
+      side.streams.chunkLost(sent.id, sent.offset, sent.length, sent.fin);
+    }
+  }
+
+  /** Reports `sent` acknowledged, to the streams and to the model. */
+  private arrived(side: GenSide, sent: GenSent): void {
+    if (sent.control) {
+      side.streams.controlAcked(sent.kind, sent.id);
+      return;
+    }
+    const stream: QuicStream | null = side.streams.find(sent.id);
+    if (stream !== null && sent.offset > stream.sendBase && sent.length > 0) {
+      this.ackGaps = this.ackGaps + 1;
+    }
+    const owed: boolean = stream !== null && stream.sendState < QUIC_SEND_DATA_RECVD;
+    side.streams.chunkAcked(sent.id, sent.offset, sent.length, sent.fin);
+    if (owed) {
+      this.acknowledge(side, sent);
+    }
+  }
+
   /** What a sent frame came to: acknowledged, or lost and perhaps acknowledged later. */
   private settle(side: GenSide): void {
     const count: i32 = toI32(side.flying.length);
@@ -448,27 +482,9 @@ export class GenRun {
     const sent: GenSent = side.flying[at];
     const lose: boolean = !sent.lost && this.pick(n32(14)) > this.orderly + 3;
     if (lose) {
-      sent.lost = true;
-      this.resent = this.resent + 1;
-      if (sent.control) {
-        side.streams.controlLost(sent.kind, sent.id);
-      } else {
-        side.streams.chunkLost(sent.id, sent.offset, sent.length, sent.fin);
-      }
+      this.lost(side, sent);
     } else {
-      if (sent.control) {
-        side.streams.controlAcked(sent.kind, sent.id);
-      } else {
-        const stream: QuicStream | null = side.streams.find(sent.id);
-        if (stream !== null && sent.offset > stream.sendBase && sent.length > 0) {
-          this.ackGaps = this.ackGaps + 1;
-        }
-        const owed: boolean = stream !== null && stream.sendState < QUIC_SEND_DATA_RECVD;
-        side.streams.chunkAcked(sent.id, sent.offset, sent.length, sent.fin);
-        if (owed) {
-          this.acknowledge(side, sent);
-        }
-      }
+      this.arrived(side, sent);
       side.flying[at] = side.flying[count - 1];
       side.flying.pop();
     }
@@ -544,6 +560,51 @@ export class GenRun {
     }
   }
 
+  /**
+   * The end of a run: every stream that still sends is finished and given all
+   * the credit it needs, and frames go out until none is owed. One reported
+   * lost is never acknowledged after all, so its bytes count only if they are
+   * sent again. Each of those streams must then have every byte it was given
+   * acknowledged, and be in Data Recvd or gone.
+   */
+  private drain(side: GenSide): void {
+    const s: QuicStreams = side.streams;
+    const owed: i64[] = [];
+    s.onMaxData(s.sendMaxData + toI64(GEN_IDS * GEN_STREAM));
+    for (let k: i32 = 0; k < GEN_IDS; k++) {
+      const id: i64 = toI64(k);
+      const stream: QuicStream | null = s.find(id);
+      if (stream !== null && stream.sendState < QUIC_SEND_DATA_RECVD && stream.stopCode < n64(0)) {
+        owed.push(id);
+        s.write(id, this.frame, n32(0), n32(0), true);
+        s.onMaxStreamData(id, toI64(GEN_STREAM));
+      }
+    }
+    for (let round: i32 = 0; round < GEN_ROUNDS && (round === 0 || side.flying.length > 0); round++) {
+      while (side.flying.length > 0) {
+        const sent: GenSent = side.flying[side.flying.length - 1];
+        side.flying.pop();
+        if (!sent.lost && this.pick(n32(3)) === 0) {
+          this.lost(side, sent);
+        } else if (!sent.lost) {
+          this.arrived(side, sent);
+        }
+      }
+      this.send(side);
+    }
+    for (const id of owed) {
+      const model: GenModel = side.models[toI32(id)];
+      const stream: QuicStream | null = s.find(id);
+      this.noteStream(side, id);
+      if (model.ackedTo !== model.written) {
+        this.differs(`stream ${id} delivered ${model.ackedTo} of ${model.written} bytes`);
+      } else if (stream !== null && stream.sendState !== QUIC_SEND_DATA_RECVD) {
+        this.differs(`stream ${id} delivered every byte and is in state ${stream.sendState}`);
+      }
+      this.drained = this.drained + 1;
+    }
+  }
+
   /** `steps` steps over two connections that lend each other their buffers; one that fails is started again. */
   run(steps: i32): void {
     const pools = new QuicStreamPools(GEN_RING, n32(10), n32(2));
@@ -555,6 +616,10 @@ export class GenRun {
       if (side.closed || this.pick(n32(400)) === 0) {
         side.again();
       }
+    }
+    if (this.wrong.length === 0) {
+      this.drain(one);
+      this.drain(two);
     }
     one.streams.reset();
     two.streams.reset();
@@ -574,6 +639,7 @@ export const generatedChecks = (t: Suite): void => {
   let ends: i32 = 0;
   let resent: i32 = 0;
   let ackGaps: i32 = 0;
+  let drained: i32 = 0;
   for (let seed: i32 = 1; seed <= 300 && wrong.length === 0; seed++) {
     const run = new GenRun(toI64(seed));
     run.run(n32(1500));
@@ -587,10 +653,11 @@ export const generatedChecks = (t: Suite): void => {
     ends = ends + run.ends;
     resent = resent + run.resent;
     ackGaps = ackGaps + run.ackGaps;
+    drained = drained + run.drained;
   }
-  t.eqStr("300 generated runs read and send exactly what the model does", wrong, "");
+  t.eqStr("300 generated runs read and send exactly what the model does, and end with every byte delivered", wrong, "");
   t.ok(
-    "and each reached what it is for: gaps, rewritten bytes, refusals, resets, ends, losses, late acknowledgements",
-    gaps > 1000 && rewrites > 1000 && refused > 100 && resets > 100 && ends > 100 && resent > 1000 && ackGaps > 1000
+    "and each reached what it is for: gaps, rewritten bytes, refusals, resets, ends, losses, late acknowledgements, streams delivered whole",
+    gaps > 1000 && rewrites > 1000 && refused > 100 && resets > 100 && ends > 100 && resent > 1000 && ackGaps > 1000 && drained > 1000
   );
 };
