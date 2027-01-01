@@ -166,10 +166,12 @@ int32_t nish_stat_mtime_into(const nish_str *path, double *out) {
    lookup, so the file it opens is at exactly the path it was given. Nothing
    else is decided here: a kernel without the call, and every host that is not
    Linux, answers -38 (`ENOSYS`), a seccomp filter may answer -1 (`EPERM`),
-   and the caller takes its other way. The three constants are the kernel's
-   interface and are spelled here because a libc's headers may predate them. */
+   and the caller takes its other way. Android never makes the call: an app's
+   filter may kill the process for one it does not list. The three constants
+   are the kernel's interface and are spelled here because a libc's headers may
+   predate them. */
 int32_t nish_file_open_no_links(const nish_str *path) {
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
   const char *p = nish_cpath(path);
   if (p != path->data || path->len == 0) return -ENOENT;
   /* struct open_how: flags, mode, and resolve, which is

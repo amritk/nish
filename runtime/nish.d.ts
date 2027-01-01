@@ -1422,15 +1422,16 @@ declare function fileOpen(path: string): Result<i32, i32>;
 /**
  * `fileOpen` for a path with no symbolic link in any part of it: one call to
  * the kernel opens the file or refuses, so no link can be swapped in between a
- * check and the open. It needs Linux 5.6 or later. Every other system, and
- * Node, answers `Err(38)`, and a container's filter may answer `Err(1)`: check
- * the path with `realpathSync` and call `fileOpen` then. A result the program
- * drops is refused. Not for a `wasm` target. Capability: fs.read.
+ * check and the open. Nish makes the call on Linux 5.6 and later. Every other
+ * system, Android and Node answer `Err(38)`, and a container's filter may
+ * answer `Err(1)`: check the path with `realpathSync` and call `fileOpen` then.
+ * A filter that kills the process for an unknown call gives no answer. A result
+ * the program drops is refused. Not for a `wasm` target. Capability: fs.read.
  *
  * @param path the file to open; a NUL in it is refused as a missing path is.
  * @returns `Ok` of a descriptor (`>= 0`), or `Err` of the kernel's positive
  *   errno: `40` ELOOP for a link anywhere in the path, `38` ENOSYS where the
- *   call does not exist, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
+ *   call is not made, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
  *   device, and `2` ENOENT, `13` EACCES and `20` ENOTDIR as `fileOpen` has them.
  */
 declare function fileOpenNoLinks(path: string): Result<i32, i32>;
@@ -3212,15 +3213,16 @@ declare module "nish:fs" {
   /**
    * `fileOpen` for a path with no symbolic link in any part of it: one call to
    * the kernel opens the file or refuses, so no link can be swapped in between a
-   * check and the open. It needs Linux 5.6 or later. Every other system, and
-   * Node, answers `Err(38)`, and a container's filter may answer `Err(1)`: check
-   * the path with `realpathSync` and call `fileOpen` then. A result the program
-   * drops is refused. Not for a `wasm` target. Capability: fs.read.
+   * check and the open. Nish makes the call on Linux 5.6 and later. Every other
+   * system, Android and Node answer `Err(38)`, and a container's filter may
+   * answer `Err(1)`: check the path with `realpathSync` and call `fileOpen` then.
+   * A filter that kills the process for an unknown call gives no answer. A result
+   * the program drops is refused. Not for a `wasm` target. Capability: fs.read.
    *
    * @param path the file to open; a NUL in it is refused as a missing path is.
    * @returns `Ok` of a descriptor (`>= 0`), or `Err` of the kernel's positive
    *   errno: `40` ELOOP for a link anywhere in the path, `38` ENOSYS where the
-   *   call does not exist, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
+   *   call is not made, `21` EISDIR for a directory, `22` EINVAL for a FIFO or
    *   device, and `2` ENOENT, `13` EACCES and `20` ENOTDIR as `fileOpen` has them.
    */
   export function fileOpenNoLinks(path: string): Result<i32, i32>;

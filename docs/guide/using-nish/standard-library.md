@@ -246,12 +246,18 @@ const size = (path: string): Result<i64, i32> => {
 When someone else can write where your program reads, open with
 `fileOpenNoLinks(path)`. It answers `Err(40)` if any part of the path is a
 symbolic link, and the check and the open are one call to the kernel, so
-nobody can swap a link in between. Only Linux 5.6 and later can do this.
-macOS, Windows, older Linux and Node answer `Err(38)` for every file, and some
-containers answer `Err(1)`. Both mean "not checked", not "no links": check the
-path with `realpathSync` yourself and call `fileOpen`. `fileMtime(fd)` answers
-when the open file last changed, as `statMtimeSync` does for a path, and needs
-`clock`. Neither builds for `wasm32`.
+nobody can swap a link in between. Nish makes this check on Linux 5.6 and later
+only. macOS, Windows, Android, older Linux and Node answer `Err(38)` for every
+file, and some containers answer `Err(1)`. Both mean "not checked", not "no
+links": check the path with `realpathSync` yourself and call `fileOpen`.
+
+The `nish/net/static` file server does both for you. If you run a server under
+your own system-call filter, the filter must allow `openat2` or refuse it with
+ENOSYS or EPERM. A filter that kills the process for a call it does not know
+stops the server at its first file.
+
+`fileMtime(fd)` answers when the open file last changed, as `statMtimeSync`
+does for a path, and needs `clock`. Neither builds for `wasm32`.
 
 <!-- nish:ok -->
 ```ts

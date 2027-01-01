@@ -14189,16 +14189,25 @@ with **no symbolic link in any part of it**. One call to the kernel,
 `openat2(2)` with `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_MAGICLINKS`, opens the
 file or refuses, so no link can be swapped in between a check and the open. A
 link anywhere in the path, the last name or a directory on the way, is
-`Err(40)` ELOOP. Every other answer is `fileOpen`'s: a regular file only,
-`O_CLOEXEC`, `O_NONBLOCK`, and `Err(2)` for an empty path or one holding a NUL.
-It says nothing about `..` or about a mount, which the program must refuse
+`Err(40)` ELOOP. As with `fileOpen`, only a regular file is opened, with
+`O_CLOEXEC` and `O_NONBLOCK`, a directory is `Err(21)`, a FIFO or device is
+`Err(22)`, and an empty path or one holding a NUL is `Err(2)`.
+
+Any other failure is the kernel's own errno: an errno that `fileOpen` does not
+list is 5 there and itself here, so `EPERM` is 1. The call says nothing about `..` or about a mount, which the program must refuse
 itself when they matter.
 
-**Only Linux 5.6 and later has the call.** macOS, Windows, an older Linux and
-Node answer `Err(38)` ENOSYS for every path, and a container
+**Nish makes this check on Linux 5.6 and later only.** macOS, Windows, Android,
+an older Linux and Node answer `Err(38)` ENOSYS for every path, and a container
 whose system-call filter does not know the call may answer `Err(1)` EPERM.
 Neither says that the path has no link: treat both as "not checked", and check
 the path with `realpathSync` before `fileOpen`, as `std/net/static.ts` does.
+
+A filter must answer one of the two for that to work. One that **kills** the
+process for a call it does not list, as an old allow-list of a hardened service
+may, ends the program at the first `fileOpenNoLinks`, and nothing can be caught:
+add `openat2` to such a list. Android's filter for apps may do so, which is why
+a program built for Android never makes the call.
 
 **`fileMtime(fd: i32): Result<f64, i32>`** answers `Ok` of the open file's
 modification time, the number [`statMtimeSync`](#the-host-the-wall-clock-entropy-file-times-and-signals)

@@ -34,11 +34,36 @@ const link = (dir, name, to) => {
 }
 
 /**
+ * Gives every directory at and under `at` back to its owner. The tree holds one
+ * nobody may list, which only root can remove as it is. A link is never
+ * followed, so nothing outside the tree changes.
+ */
+const openDirectories = (at) => {
+  if (fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    return
+  }
+  fs.chmodSync(at, 0o700)
+  for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      openDirectories(path.join(at, entry.name))
+    }
+  }
+}
+
+/** Removes the tree at `dir` and what the changes moved out of it, whole or left by a run that was stopped. */
+export const clearTree = (dir) => {
+  for (const at of [`${dir}-moved`, dir]) {
+    openDirectories(at)
+    fs.rmSync(at, { recursive: true, force: true })
+  }
+}
+
+/**
  * Builds the tree afresh at `dir`: `www` is served, `out` is beside it, and
  * `via/site` leads to `www` through a linked parent.
  */
 const buildTree = (dir) => {
-  fs.rmSync(dir, { recursive: true, force: true })
+  clearTree(dir)
   const www = path.join(dir, "www")
   const out = path.join(dir, "out")
   put(out, "secret.txt", `${OUTSIDE} secret\n`)
@@ -293,13 +318,6 @@ const serve = async (command, files, cwd) => {
   }
 }
 
-/** Removes the tree at `dir` and what the changes moved out of it. */
-const clear = (dir) => {
-  for (const at of [`${dir}-moved`, dir]) {
-    fs.rmSync(at, { recursive: true, force: true })
-  }
-}
-
 /**
  * Asks a server everything there is to ask of the tree, changing it between
  * rounds, and then leaves clients half way through a file.
@@ -310,7 +328,6 @@ const clear = (dir) => {
  *   after, and how the server ended.
  */
 export const askTree = async (command, dir, cwd, root = "plain") => {
-  clear(dir)
   const tree = buildTree(dir)
   const served = { plain: tree.www, via: tree.via, slash: "/" }[root]
   const prefix = root === "slash" ? `${tree.www.slice(1)}/` : ""
@@ -357,7 +374,7 @@ export const askTree = async (command, dir, cwd, root = "plain") => {
     after = server.fds()
   }
   const ended = await server.stop()
-  clear(dir)
+  clearTree(dir)
   return { answers, before, after, ended }
 }
 
@@ -387,7 +404,7 @@ const SWAP =
  *   neither, and how the server ended; null when the swapper does not build.
  */
 export const raceSwap = async (command, dir, cwd, ms) => {
-  clear(dir)
+  clearTree(dir)
   const www = path.join(dir, "www")
   const out = path.join(dir, "out")
   put(www, "swap/file.txt", "inside\n")
@@ -457,6 +474,6 @@ export const raceSwap = async (command, dir, cwd, ms) => {
   swap.kill("SIGKILL")
   await swapped
   seen.ended = await server.stop()
-  clear(dir)
+  clearTree(dir)
   return seen
 }

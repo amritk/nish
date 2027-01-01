@@ -55,7 +55,7 @@ import {
   wasmHostTools,
   picks,
 } from "./harness.js"
-import { askTree, OUTSIDE, raceSwap, treeDifferences } from "../static-tree.js"
+import { askTree, clearTree, OUTSIDE, raceSwap, treeDifferences } from "../static-tree.js"
 
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
@@ -7892,7 +7892,7 @@ export const netStaticSections = async () => {
       return
     }
     const dir = path.join(buildDir, "net-static-tree")
-    fs.rmSync(dir, { recursive: true, force: true })
+    clearTree(dir)
     fs.mkdirSync(dir, { recursive: true })
     const link = (name, entry) => {
       const exe = path.join(dir, name)
@@ -7901,6 +7901,26 @@ export const netStaticSections = async () => {
         { cwd: root, encoding: "utf8" }
       )
       return check(`net_static tree: ${entry.join("/")} links`, built.status === 0, shown(built)) ? exe : null
+    }
+    // Android's filter for an app may kill a process for a call it does not
+    // list, so the runtime built for it must answer ENOSYS without the call.
+    for (const [system, flags, calls] of [
+      ["Linux", [], true],
+      ["Android", ["-D__ANDROID__"], false],
+    ]) {
+      const host = path.join(root, "runtime", "runtime-host.c")
+      const ir = spawnSync("clang", ["-O2", ...flags, "-S", "-emit-llvm", host, "-o", "-"], {
+        encoding: "utf8",
+      })
+      const body = /^define [^\n]*@nish_file_open_no_links\([\s\S]*?^\}/m.exec(ir.stdout)?.[0] ?? ""
+      const right = calls
+        ? /@syscall\(i64[^,]*\b437\b/.test(body)
+        : body.includes("ret i32 -38") && !body.includes("call ")
+      check(
+        `net_static tree: fileOpenNoLinks ${calls ? "makes" : "never makes"} the openat2 call on ${system}`,
+        right,
+        shown(ir).slice(0, 2000) + body
+      )
     }
     const exe = link("http-app", ["examples", "http-app", "main.ts"])
     const unit = link("net_static", ["tests", "link", "net_static", "main.ts"])
