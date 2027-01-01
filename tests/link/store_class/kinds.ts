@@ -3,12 +3,15 @@
 // (kinds.drive.mjs). `Shelf` also has each member the page does not see.
 import { ListSignal, Ref, Rt, Signal, signal, Store } from "nish/signals"
 
+type Percent = integer<0, 100>
+
 class Reading {
   readonly at: f64
   readonly count: u32
   readonly total: i64
   readonly label: string
   readonly ok: boolean
+  readonly fill: Percent
   private readonly hidden: i32
   constructor(at: f64, count: u32, total: i64, label: string, ok: boolean) {
     this.at = at
@@ -16,6 +19,7 @@ class Reading {
     this.total = total
     this.label = label
     this.ok = ok
+    this.fill = count > 100 ? 100 : 7
     this.hidden = 1
   }
   weight(): i32 {
@@ -108,6 +112,11 @@ export class Counter {
   readonly count: Signal<i32>
   constructor(rt: Rt) {
     this.count = signal(rt, toI32(0))
+  }
+  /** The count, held to 100. */
+  percent(): Percent {
+    const now = this.count.get()
+    return now >= 0 && now <= 100 ? now : 100
   }
   add(by: i32): i32 {
     const now = this.count.get()

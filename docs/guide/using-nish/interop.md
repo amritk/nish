@@ -823,25 +823,36 @@ page calls afterwards.
 - Each method is one batch: a method that writes three signals calls each
   listener once, after it returns.
 - If a listener throws, the other listeners still run. The action then throws
-  the first error.
+  its error, or an `AggregateError` of them when several threw.
 - A list also has `stamps()`, `epoch()` and `item(i)`. While `epoch()` stays
   the same, two equal stamps are the same item, unchanged, so a page can skip
   reading it again.
 - A public field of `Item` is `readonly` (NL4030). To change an item,
   replace it: `items.set(i, new Item(…))`.
 - Call `dispose()` when the page is done with a store: the module keeps a
-  store until then. Any later call on it throws an `Error`.
+  store until then. After it, reading a signal, watching one or calling an
+  action throws an `Error`. A second `dispose()` does nothing.
 - A panic ends the module, so every store it made throws from then on.
 - `nish_reset_arena()` disposes every store, so an old one throws and its
   listeners are not called again. Create new ones after it.
 
 Anything the page cannot be given is refused where you wrote it, with the
 rewrite in the message. The one that surprises people is NL4026: a `Map`, a
-`Set` or an interface cannot be a field even when it is `private`, because the
-runtime moves a store's objects between calls. Keep an array of a class
-instead.
+`Set` or an interface that a class implements cannot be a field even when it is
+`private`, because the runtime moves a store's objects between calls. Keep an
+array of a class instead.
 
-A store needs the loader, so build with `--emit-dts`. `-o` names a directory,
+Three more limits:
+
+- An enum does not cross. Keep it `private`, and give the page a `string` or an
+  `i32` that stands for it.
+- An `integer<lo, hi>` can be a signal's value, an item's field or a method's
+  result, but not a method's parameter (NL4036): take an `i32` and check it. A
+  `Signal` of one needs `--allow-panics`, because `set` checks the range.
+- A program that loads `nish:region` or `nish/threads` cannot export a store
+  class (NL4034).
+
+`--emit-dts` writes the loader the page calls. `-o` names a directory,
 because the compiler writes `counter.store.ll` beside `counter.ll`, and the
 link takes every `.ll` there. A native build, or one with
 `--no-strict-exports`, has no page to give a store to, so it refuses the export

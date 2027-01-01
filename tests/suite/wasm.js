@@ -2860,6 +2860,18 @@ export const wasiLinksSections = async () => {
       // An array of a class is the rewrite the messages name, so it is taken.
       const taken = refusal("taken", store("private boxes: Box[]", "this.boxes = [new Box()]", box))
       check("store_class: a private array of a class is taken", taken.status === 0, shown(taken))
+
+      // The reader never sees the module Nish writes, so no warning is about it. The
+      // flag has to say something of the program's own for the silence to mean it.
+      const warned = compile(path.join(sources, "kinds.ts"), "1", `${path.join(dir, "warned")}/`, [
+        ...wasm,
+        "--warn-portability",
+      ])
+      check(
+        "store_class: --warn-portability reports the program's own lines and none of the module Nish writes",
+        warned.status === 0 && warned.stderr.includes("portability:") && !warned.stderr.includes("kinds.store:"),
+        shown(warned)
+      )
     }
 
     // ---- wasm-memories: a host import's strings and windows cross memory 1 (WP59 S2) -----

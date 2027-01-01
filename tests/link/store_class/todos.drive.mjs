@@ -4,6 +4,18 @@
 import { readFileSync } from "node:fs"
 import { loadSync } from "./todos.mjs"
 
+// The loader keeps the instance to itself. With two memories its `memory` is the
+// page's, and the store heap's size is an export of the instance.
+let raw
+const Instance = WebAssembly.Instance
+WebAssembly.Instance = class extends Instance {
+  constructor(...args) {
+    super(...args)
+    raw = this.exports
+  }
+}
+const heapBytes = () => Number(raw.nish_memory_bytes?.() ?? raw.memory.buffer.byteLength)
+
 const m = loadSync(readFileSync(new URL("./todos.wasm", import.meta.url)), { onPanic: () => {} })
 const show = (value) => JSON.stringify(value)
 const thrown = (run) => {
@@ -76,8 +88,19 @@ const offThrow = a.signals.left.watch(() => {
 const offNext = a.signals.left.watch(() => heard.push("next"))
 heard.length = 0
 console.log(`${thrown(() => a.actions.add("throws"))} then ${heard.join(" ")}`)
-offThrow()
 offNext()
+
+// When two of them throw, the page gets both errors.
+const offAlsoThrow = a.signals.items.watch(() => {
+  throw new Error("from a second")
+})
+try {
+  a.actions.add("throws twice")
+} catch (error) {
+  console.log(`${error.constructor.name}: ${error.errors?.map((e) => e.message).join(", ")}`)
+}
+offAlsoThrow()
+offThrow()
 
 // A disposed store refuses every call, and its slot's next store is its own.
 const items = a.signals.items
@@ -107,9 +130,9 @@ const churn = (times) => {
   }
 }
 churn(300)
-const size = m.memory.buffer.byteLength
+const size = heapBytes()
 churn(3000)
-console.log(`3000 stores, memory flat ${m.memory.buffer.byteLength === size}`)
+console.log(`3000 stores, memory flat ${heapBytes() === size}`)
 console.log(`b ${show(b.signals.items.read())} c ${show(c.signals.items.read())}`)
 step("b after the churn", () => b.actions.toggle(1))
 

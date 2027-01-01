@@ -2663,10 +2663,10 @@ define void @nish_root_keep(i64 %mark) {
 
 ### Store classes: a class of signals the page holds
 
-A class exported from the entry of a `--target wasm32 --emit-dts` build whose
+A class exported from the entry of a `--target wasm32` build whose
 constructor's first parameter is `Rt` from `nish/signals` is a **store class**.
-The page creates instances of it, calls their public methods and watches their
-public signals:
+Through the loader `--emit-dts` writes, the page creates instances of it, calls
+their public methods and watches their public signals:
 
 ```ts
 import { Ref, Rt, Signal, Store, signal } from "nish/signals"
@@ -2698,22 +2698,38 @@ refuses any program of two modules.
 | --- | --- |
 | `Signal<T>` or `Ref<T>` of a number, a `boolean` or a `string` | a signal of that value; `bigint` for `i64` and `u64` |
 | `ListSignal<string>` | a signal of an array of strings |
-| `ListSignal<Item>`, `Item` a class or record whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
+| `ListSignal<Item>`, `Item` a class whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
 | a method over numbers, booleans and strings | a function; its writes are one batch |
 | a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
 
+- **An enum does not cross, and a ranged integer only goes out.** An enum is
+  refused wherever a number is taken, as it is
+  [anywhere at the JavaScript boundary](#enum-ordinals) (`tests/wordings/nl4027_store_enum`,
+  `nl4029_store_item_enum`, `nl4032_store_enum`). An `integer<lo, hi>` is a
+  number the page reads, as a signal's value, an item's field or a method's
+  result. As a method's parameter it is NL4036
+  (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
+  a number outside the range: take an `i32` and check it in the method.
 - **The constructor takes stores and nothing else.** After the `Rt` come
   `Store<X>` parameters, where `X` is a type the bridge can write. Any other
   is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
   (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
-  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`).
+  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`). A
+  `private` or `protected` constructor is NL4035
+  (`tests/wordings/nl4035_store_private_constructor`), because the page could
+  create no store.
+- **No regions and no threads.** The bridge uses root storage, which a program
+  that loads `nish:region` or `nish/threads` cannot have, so a store class in
+  one is NL4034 (`tests/wordings/nl4034_store_region`,
+  `nl4034_store_threads`).
 - **A root keeps every field, private ones too.** The runtime moves what a
   store reaches between calls, so a field that reaches a `Map`, a `Set`, an
   interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle
   is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
   (NL4026, `tests/wordings/nl4026_store_map`).
 - **A public member crosses or is refused.** A public field of any other type
-  is NL4027 (`tests/wordings/nl4027_store_member`), a public generic method
+  is NL4027 (`tests/wordings/nl4027_store_member`), and so is a `ListSignal` of
+  a record (`tests/wordings/nl4027_store_record_item`). A public generic method
   is NL4031 (`tests/wordings/nl4031_store_generic`), and a public method with
   a parameter or a result that does not cross is NL4032
   (`tests/wordings/nl4032_store_method`).
@@ -2730,7 +2746,10 @@ refuses any program of two modules.
   (`tests/wordings/nl4033_store_loader_name`).
 - **An arena reset disposes every store.** `nish_reset_arena` and
   `nish_free_arena` empty the root the instances are in, so each call on a store
-  made before one throws, as it does after `dispose`.
+  made before one throws, as it does after `dispose`. What does not throw is a
+  second `dispose()` and the function `watch` answered: both do nothing.
+- **A module holds at most 65,536 stores at once**, of all its classes
+  together. The next `create` throws.
 - **Only that class, in that build.** On another target, with
   `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
   module that is not the entry, nothing is generated, and the export is refused

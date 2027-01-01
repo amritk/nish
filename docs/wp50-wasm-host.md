@@ -678,6 +678,9 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
   `Scope`, in one object behind a root slot.
   A handle is a slot number in its low 16 bits and the slot's generation
   above them, so a call on a disposed store never reaches the slot's next one.
+  Every class takes its slots from one set of numbers, so a handle names a
+  store of one class and no other class's functions answer to it. That set is
+  65,536 stores at once for a module.
   `src/interop/store-loader.ts` writes the loader's half: a descriptor for
   each class, whose `create()` gives `{ signals, actions, dispose }`. After
   each action the loader reads the list of dirty signals in one call and runs

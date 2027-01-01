@@ -195,6 +195,9 @@ const freePrefix = (sources: SourceFile[]): string => {
 /** Whether a value of `type` crosses to the page on its own. */
 const crossesToPage = (type: i32): boolean => isNumeric(type) || type === T_BOOL || type === T_STRING
 
+/** What the page reads for a value the store gives it: a ranged integer is a number once it has left. */
+const readByPage = (table: TypeTable, type: i32): i32 => (table.isRanged(type) ? table.baseOf(type) : type)
+
 /** The class or interface `type` is, whichever module names it, or `null`. */
 const structOfType = (programs: CheckedProgram[], type: i32): StructInfo | null => {
   for (const program of programs) {
@@ -440,6 +443,17 @@ export class StoreRecogniser {
     )
   }
 
+  /**
+   * Refuse the class `info` in a program with arenas of its own, where
+   * `rejectRootWithArenas` would refuse the root of the generated module.
+   */
+  reportArenas(info: StructInfo): void {
+    this.report(
+      info.decl.children[0],
+      `The store class \`${info.name}\` cannot be exported from a program that loads \`nish/threads\` or \`nish:region\`: the page's stores are kept in root storage, which could be left pointing into an arena a thread or a region frees — keep that work in a program of its own`
+    )
+  }
+
   /** Read one store class into the plan. */
   read(info: StructInfo): void {
     this.className = info.name
@@ -474,6 +488,13 @@ export class StoreRecogniser {
   readConstructor(store: StoreClass, settled: boolean): void {
     const ctor = store.info.ctor
     if (ctor === null || ctor.decl.children.length === 0) {
+      return
+    }
+    if (!settled && isHiddenMember(this.source, ctor.decl)) {
+      this.report(
+        ctor.decl,
+        `The constructor of the store class \`${this.className}\` is \`private\` or \`protected\`, and the page creates a store by calling it: make it public, or do not export the class`
+      )
       return
     }
     const params = ctor.decl.children[0].children
@@ -549,15 +570,15 @@ export class StoreRecogniser {
       return
     }
     const kind = this.signalsClass(type)
-    const held = this.typeArgument(type)
+    const held = readByPage(this.table, this.typeArgument(type))
     const value = (kind === "Signal" || kind === "Ref") && held >= 0 && crossesToPage(held)
     const list = kind === "ListSignal" && held >= 0
     const item = structOfType(this.programs, held)
-    const items = list && item !== null && item.instance === null
+    const items = list && item !== null && item.instance === null && item.kind !== STRUCT_INTERFACE
     if (!value && !items && !(list && held === T_STRING)) {
       this.report(
         member,
-        `\`${field.name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`, which does not reach the page: a public field is a \`Signal\` or a \`Ref\` of a number, a boolean or a string, or a \`ListSignal\` of strings or of a class without type parameters — make it \`private\`, or give a signal of a type that crosses`
+        `\`${field.name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`, which does not reach the page: a public field is a \`Signal\` or a \`Ref\` of a number, a boolean or a string, or a \`ListSignal\` of strings or of a class, not an interface, without type parameters${this.enumNote(held)} — make it \`private\`, or give a signal of a type that crosses`
       )
       return
     }
@@ -602,10 +623,11 @@ export class StoreRecogniser {
     if (field.type < 0 || (decl !== null && isHiddenMember(struct.origin, decl))) {
       return
     }
-    if (!crossesToPage(field.type)) {
+    const type = readByPage(this.table, field.type)
+    if (!crossesToPage(type)) {
       this.report(
         member,
-        `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is \`${this.table.typeName(field.type)}\`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it \`private\`, or give the item a field of a type that crosses`
+        `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is \`${this.table.typeName(field.type)}\`, which does not reach the page: a public field of an item is a number, a boolean or a string${this.enumNote(field.type)} — make it \`private\`, or give the item a field of a type that crosses`
       )
     } else if (!field.readonly) {
       this.report(
@@ -613,7 +635,7 @@ export class StoreRecogniser {
         `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is not \`readonly\`: the page keeps an item until the list replaces it, and would not see the field change — mark it \`readonly\` and replace the item with \`set(i, new ${struct.name}(…))\``
       )
     } else {
-      fields.push(new StoreItemField(field.name, field.type))
+      fields.push(new StoreItemField(field.name, type))
     }
   }
 
@@ -634,19 +656,42 @@ export class StoreRecogniser {
     }
     const sig = sigs[index]
     for (let i = 1; i < sig.paramTypes.length && i < sig.paramNames.length; i++) {
-      this.checkCrossing(member, name, `parameter \`${sig.paramNames[i]}\``, sig.paramTypes[i])
+      this.checkParameter(member, name, sig.paramNames[i], sig.paramTypes[i])
     }
     if (sig.returnType !== T_VOID) {
-      this.checkCrossing(member, name, "result", sig.returnType)
+      this.checkCrossing(member, name, "result", readByPage(this.table, sig.returnType))
     }
     store.methods.push(sig)
+  }
+
+  /** What to add to a refusal of `type` when it is an enum, whose values are numbers to a reader. */
+  enumNote(type: i32): string {
+    return this.table.isEnum(type) || this.table.isEnumMemberType(type)
+      ? ", and no enum crosses to JavaScript"
+      : ""
+  }
+
+  /**
+   * One parameter of a public method. A ranged one is refused where a ranged
+   * result is not: the page can pass any number, and the check on entry would
+   * be a panic, which this target's exports do not carry.
+   */
+  checkParameter(member: Node, name: string, param: string, type: i32): void {
+    if (this.table.isRanged(type)) {
+      this.report(
+        member,
+        `Method \`${name}\` of the store class \`${this.className}\` takes \`${param}\` as \`${this.table.typeName(type)}\`, and the page can pass a number outside that range: take an \`i32\` and enter the range in the body, behind a guard`
+      )
+      return
+    }
+    this.checkCrossing(member, name, `parameter \`${param}\``, type)
   }
 
   checkCrossing(member: Node, name: string, what: string, type: i32): void {
     if (type >= 0 && !crossesToPage(type)) {
       this.report(
         member,
-        `Method \`${name}\` of the store class \`${this.className}\` does not reach the page: its ${what} is \`${this.table.typeName(type)}\`, and a public method takes and gives numbers, booleans and strings — make it \`private\`, or pass the parts that cross`
+        `Method \`${name}\` of the store class \`${this.className}\` does not reach the page: its ${what} is \`${this.table.typeName(type)}\`, and a public method takes and gives numbers, booleans and strings${this.enumNote(type)} — make it \`private\`, or pass the parts that cross`
       )
     }
   }
@@ -657,7 +702,7 @@ export class StoreRecogniser {
     if (type < 0) {
       return ""
     }
-    if (crossesToPage(type)) {
+    if (crossesToPage(type) || table.isRanged(type)) {
       return table.typeName(type)
     }
     if (table.isNullable(type)) {
@@ -784,7 +829,9 @@ export const storeModuleText = (reader: StoreRecogniser): string => {
   }
   out.push(`class ${p}App {
   readonly rt: ${rt}
-  dirty: i32[]`)
+  dirty: i32[]
+  readonly g: i32[]
+  readonly f: i32[]`)
   const fill: string[] = []
   const updaters: string[] = []
   for (let i = 0; i < plan.contexts.length; i++) {
@@ -795,18 +842,16 @@ export const storeModuleText = (reader: StoreRecogniser): string => {
   for (let k = 0; k < plan.classes.length; k++) {
     const q = plan.classes[k].prefix
     out.push(`  readonly w${k}: ${store}<${q}Watch>
-  readonly t${k}: (${q}Slot | null)[]
-  readonly g${k}: i32[]
-  readonly f${k}: i32[]`)
+  readonly t${k}: (${q}Slot | null)[]`)
     fill.push(`    this.w${k} = new ${store}<${q}Watch>(rt, rt.addStore(${p}w${k}))
-    this.t${k} = []
-    this.g${k} = []
-    this.f${k} = []`)
+    this.t${k} = []`)
   }
   out.push(`  constructor() {
     const rt = new ${rt}()
     this.rt = rt
     this.dirty = []
+    this.g = []
+    this.f = []
 ${fill.join("\n")}
   }
 }
@@ -823,6 +868,25 @@ export const ${p}dirty = (): i32[] => {
   const dirty = app.dirty
   if (dirty.length > 0) app.dirty = []
   return dirty
+}
+const ${p}slot = (): i32 => {
+  const app = ${p}app()
+  const free = app.f
+  if (free.length > 0) return free.pop()
+  const i: i32 = toI32(app.g.length)
+  if (i > 65535) return -1
+  app.g.push(0)
+  return i
+}
+const ${p}drop = (i: i32): void => {
+  const app = ${p}app()
+  const g = app.g
+  if (i < 0 || i >= toI32(g.length)) return
+  const made = g[i]
+  if (made >= 0 && made < 32767) {
+    g[i] = made + 1
+    app.f.push(i)
+  } else g[i] = -1
 }`)
   pushAll(out, updaters)
   for (let k = 0; k < plan.classes.length && k < classes.length; k++) {
@@ -884,7 +948,9 @@ const updaterText = (
  * The exports of one store class. A handle is a slot in its low 16 bits and
  * that slot's generation above them, so a handle kept past `dispose` finds no
  * store, never the next one the slot holds; a slot whose generations are used
- * up is not given out again.
+ * up is not given out again. Every class takes its slots from the one list, and
+ * keeps its stores in a table of its own, so the handle of another class's
+ * store finds an empty place here.
  */
 const classText = (
   reader: StoreRecogniser,
@@ -906,7 +972,7 @@ const classText = (
   const app = ${p}app()
   const i = h & 65535
   const t = app.t${k}
-  const g = app.g${k}
+  const g = app.g
   if (h < 0 || i >= toI32(t.length) || i >= toI32(g.length) || g[i] !== h >> 16) return null
   return t[i]
 }
@@ -924,22 +990,16 @@ const ${q}close = (s: ${q}Slot): void => {
 export const ${q}new = (): i32 => {
   const app = ${p}app()
   const t = app.t${k}
-  const g = app.g${k}
-  const free = app.f${k}
-  let i: i32 = toI32(t.length)
-  if (free.length > 0) i = free.pop()
-  if (i < 0 || i > 65535) return -1
-  if (i >= toI32(t.length)) {
-    i = toI32(t.length)
-    t.push(null)
-    g.push(0)
-  }
+  const g = app.g
+  const i = ${p}slot()
+  if (i < 0) return -1
   const scope = new ${scope}(app.rt)
   const entered = scope.enter()
   app.rt.begin()
   const store = new ${type}(${args.join(", ")})
   app.rt.end()
   if (entered) scope.leave()
+  while (toI32(t.length) <= i) t.push(null)
   if (i >= toI32(t.length) || i >= toI32(g.length)) return -1
   t[i] = new ${q}Slot(store, scope)
   return (g[i] << 16) | i
@@ -947,18 +1007,11 @@ export const ${q}new = (): i32 => {
 export const ${q}free = (h: i32): void => {
   const s = ${q}at(h)
   if (s === null) return
-  const app = ${p}app()
-  const t = app.t${k}
-  const g = app.g${k}
+  const t = ${p}app().t${k}
   const i = h & 65535
   s.scope.dispose()
-  if (i >= toI32(t.length) || i >= toI32(g.length)) return
-  t[i] = null
-  const made = g[i]
-  if (made >= 0 && made < 32767) {
-    g[i] = made + 1
-    app.f${k}.push(i)
-  } else g[i] = -1
+  if (i < toI32(t.length)) t[i] = null
+  ${p}drop(i)
 }`)
   if (made.signals.length > 0) {
     out.push(watchText(plan, made, k))
@@ -1034,7 +1087,7 @@ const methodText = (table: TypeTable, q: string, i: i32, sig: FunctionSig): stri
   ${q}close(s)
 }`
   }
-  return `${head}${table.typeName(sig.returnType)} => {
+  return `${head}${table.typeName(readByPage(table, sig.returnType))} => {
   const s = ${q}open(h)
   if (s === null) return ${emptyValue(sig.returnType)}
   const r = ${call}

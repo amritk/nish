@@ -116,7 +116,8 @@ const STORE_HELPERS: string = `  // A signal of one store is the number handle *
       }
     }
     draining = false;
-    if (errors.length > 0) throw errors[0];
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, "several listeners threw");
   };
   /** One store: its handle, closed to every call once it is disposed. Its signals are the \`count\` from \`first\`. */
   const storeOf = (name, h, free, watch, first, count) => {

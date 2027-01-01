@@ -1207,7 +1207,7 @@ export class Compilation {
     return loaded && this.addStoreBridge()
   }
 
-  /** Is `unit` the module `addStoreBridge` wrote? Nothing a reader sees names it or its exports. */
+  /** Is `unit` the module `addStoreBridge` wrote? No diagnostic points into it. */
   isStoreBridge(unit: ModuleUnit): boolean {
     const bridge = this.storeBridge
     return bridge !== null && unit === bridge
@@ -1247,6 +1247,10 @@ export class Compilation {
     const before = this.sink.count()
     for (const info of program.structList) {
       if (info.origin === entry.source && reader.isStoreClass(info)) {
+        if (this.loadsArenas()) {
+          reader.reportArenas(info)
+          continue
+        }
         reader.read(info)
         this.refuseLoaderName(reader, info)
       }
@@ -2799,6 +2803,7 @@ export class Compilation {
     this.reportArenaLoops()
     this.reportContractBreaks()
     this.reportUnboundedPasses()
+    this.dropBridgeWarnings()
     this.denyRetention()
     this.checkParallel()
     this.keyEnumsBySymbol()
@@ -2834,7 +2839,25 @@ export class Compilation {
     if (this.opts.warnPortability) {
       this.reportPortability()
     }
+    this.dropBridgeWarnings()
     return true
+  }
+
+  /**
+   * Forget every warning about the module `addStoreBridge` wrote: the reader
+   * never sees that text and cannot change it. Asked before `denyRetention`,
+   * which would make errors of some, and again once the last rule has run.
+   */
+  dropBridgeWarnings(): void {
+    const bridge = this.storeBridge
+    if (bridge === null) {
+      return
+    }
+    const source = bridge.source
+    const sink = this.sink
+    sink.warnings = sink.warnings.filter((warning) => warning.source !== source)
+    sink.portability = sink.portability.filter((warning) => warning.source !== source)
+    sink.deprecations = sink.deprecations.filter((warning) => warning.source !== source)
   }
 
   /**
@@ -5081,19 +5104,20 @@ export class Compilation {
     return this.entry()
   }
 
+  /** Whether a module of the program allocates from arenas of its own: `nish/threads` or `nish:region`. */
+  loadsArenas(): boolean {
+    return this.modules.some(
+      (unit) => unit.checker.program.regionLibrary || isThreadsModule(unit.checker.program)
+    )
+  }
+
   /**
    * WP55 §4.2: root storage in a program that also loads `nish/threads` or
    * `nish:region`, each of which allocates from an arena of its own that a
    * root could be left pointing into once it is freed.
    */
   rejectRootWithArenas(): void {
-    let arenas = false
-    for (const unit of this.modules) {
-      if (unit.checker.program.regionLibrary || isThreadsModule(unit.checker.program)) {
-        arenas = true
-      }
-    }
-    if (!arenas) {
+    if (!this.loadsArenas()) {
       return
     }
     for (const unit of this.modules) {

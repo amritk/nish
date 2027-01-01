@@ -1,0 +1,1 @@
+`hue` of `Lamp`, the item of `all`, is `Hue`, which does not reach the page: a public field of an item is a number, a boolean or a string, and no enum crosses to JavaScript — make it `private`, or give the item a field of a type that crosses

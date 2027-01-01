@@ -17943,7 +17943,7 @@ count. The cost is the keep's, after the call. Golden:
 
 An exported class whose constructor takes an `Rt` first
 ([LANGUAGE.md → Store classes](LANGUAGE.md#store-classes-a-class-of-signals-the-page-holds))
-adds one module to a `--target wasm32 --emit-dts` build, `<entry>.store.ll`.
+adds one module to a `--target wasm32` build, `<entry>.store.ll`.
 It is Nish source the compiler writes and then checks, proves and emits as it
 does any other, so nothing in it is a new construct. One root slot, the
 storage above, holds an `NbApp`: the `Rt`, each `Store<X>`, the table of

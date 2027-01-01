@@ -925,7 +925,7 @@ reference never crosses the boundary in either direction:
   every package.
 
   **A store class is not in the refusal's scope** (WP97 S12). A class exported
-  from a wasm32 entry with `--emit-dts` whose constructor takes `Rt` first
+  from a wasm32 entry whose constructor takes `Rt` first
   reaches `Rt`'s updaters, which are function references. Its methods and
   constructor are called by the generated bridge alone, whose exports take and
   give numbers, booleans, strings and an array of numbers, so no host holds

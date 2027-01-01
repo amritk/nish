@@ -67,6 +67,7 @@ console.log(`still ${show(signals.name.read())} ${signals.readings.stamps().leng
 const counter = m.Counter.create()
 counter.signals.count.watch(() => heard.push("count"))
 step("counter", () => console.log(`add ${counter.actions.add(5)} ${counter.actions.add(0)}`))
+console.log(`percent ${counter.actions.percent()}`)
 step("shelf beside it", () => actions.setSmall(1))
 for (const stop of off) stop()
 step("unwatched", () => actions.both())
@@ -100,9 +101,9 @@ for (const { module, name } of WebAssembly.Module.imports(compiled)) {
 const raw = new WebAssembly.Instance(compiled, imports).exports
 raw._initialize?.()
 const live = raw.Nb1new()
-raw.Nb1m0(live, 5)
+raw.Nb1m1(live, 5)
 const forged = [-1, 1, 1023, 65535, live + 65536, live - 65536, 0x7fffffff, -0x80000000]
-console.log(`forged adds ${forged.map((h) => raw.Nb1m0(h, 1)).join(" ")}`)
+console.log(`forged adds ${forged.map((h) => raw.Nb1m1(h, 1)).join(" ")}`)
 console.log(`forged reads ${forged.map((h) => raw.Nb1g0(h)).join(" ")}`)
 for (const h of forged) {
   raw.Nb1watch(h, 0, 1)
@@ -110,3 +111,37 @@ for (const h of forged) {
 }
 for (const j of [-1, 1, 0x7fffffff]) raw.Nb1watch(live, j, 1)
 console.log(`live reads ${raw.Nb1g0(live)}`)
+
+// A slot is one store's, whatever its class: the handle of a live `Shelf` does
+// nothing in an export of `Counter`, and the handle of a `Counter` nothing in
+// an export of `Shelf`.
+const rack = raw.Nb0new()
+console.log(`crossed adds ${raw.Nb1m1(rack, 1)} reads ${raw.Nb1g0(rack)}`)
+raw.Nb1free(rack)
+raw.Nb0free(live)
+raw.Nb0m4(rack, 9)
+console.log(`both live ${raw.Nb0g3(rack)} ${raw.Nb1g0(live)}`)
+
+// The next store takes the slot a freed one left, and the old handle, one
+// generation behind, reaches nothing in it.
+raw.Nb1free(live)
+const next = raw.Nb1new()
+raw.Nb1m1(next, 3)
+raw.Nb1watch(live, 0, 1)
+console.log(`same slot ${(next & 0xffff) === (live & 0xffff)} same handle ${next === live}`)
+console.log(`stale adds ${raw.Nb1m1(live, 1)} reads ${raw.Nb1g0(live)}`)
+raw.Nb1free(live)
+console.log(`next reads ${raw.Nb1g0(next)}`)
+
+// A slot whose generations are spent is left out for good: every store of more
+// than one slot can make has a handle no store before it had, and answers.
+raw.Nb1free(next)
+const seen = new Set()
+let wrong = 0
+for (let i = 0; i < 40000; i++) {
+  const h = raw.Nb1new()
+  if (h < 0 || seen.has(h) || raw.Nb1m1(h, 2) !== 2) wrong++
+  seen.add(h)
+  raw.Nb1free(h)
+}
+console.log(`40000 in turn, wrong ${wrong}, slots ${new Set([...seen].map((h) => h & 0xffff)).size}`)
