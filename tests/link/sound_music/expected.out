@@ -1,3 +1,20 @@
+PASS  kick: the samples of before
+PASS  snare: the samples of before
+PASS  clap: the samples of before
+PASS  hat: the samples of before
+PASS  open hat: the samples of before
+PASS  low tom: the samples of before
+PASS  high tom: the samples of before
+PASS  ride: the samples of before
+PASS  crash: the samples of before
+PASS  a bass note: the samples of before
+PASS  a plucked string note: the samples of before
+PASS  a pad note: the samples of before
+PASS  a lead note: the samples of before
+PASS  an electric piano note: the samples of before
+PASS  a bell note: the samples of before
+PASS  a kit in a world: the samples of before
+PASS  an instrument in a world: the samples of before
 PASS  bass: every note is within 3 cents of its pitch
 PASS  bass: every note starts and ends on 0
 PASS  bass: four octaves are within 6 dB of one loudness
@@ -163,4 +180,4 @@ PASS  layers past the last are held to the last
 PASS  and the world still plays
 PASS  a track and a stinger are as loud, and where, as they are written
 PASS  a quiet note is heard among 64 louder effects
-nish/sound/music: 165 passed, 0 failed, 0 skipped
+nish/sound/music: 182 passed, 0 failed, 0 skipped

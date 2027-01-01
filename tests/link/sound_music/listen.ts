@@ -1,5 +1,6 @@
-// What a world plays, kept to be measured.
+// What a world plays, kept to be measured, and a sound held to its sum.
 import { SoundWorld } from "nish/sound/mixer"
+import { Suite } from "nish/testing"
 import { sampleAt } from "../sound_measure"
 
 /** The samples `world` gives the left ear in the next `frames`, or a few more: it mixes 128 at a time. */
@@ -31,4 +32,32 @@ export const loudest = (xs: f32[], from: i32, to: i32): f64 => {
     most = Math.max(most, Math.abs(sampleAt(xs, i)))
   }
   return most
+}
+
+/**
+ * The sum of the samples, each times a weight that climbs from 1 to 2 and
+ * starts again, so a sample that moved changes it as well as one that grew.
+ */
+const sumOf = (xs: readonly f32[]): f64 => {
+  let sum: f64 = 0.0
+  let weight: f64 = 1.0
+  for (const x of xs) {
+    sum += toF64(x) * weight
+    weight = weight < 2.0 ? weight + 0.001953125 : 1.0
+  }
+  return sum
+}
+
+/**
+ * Hold a sound to its length and its sum. The sum may be a hundred-thousandth
+ * off, because two C libraries round the last bit of `exp` and `sin`
+ * differently. Another seed, pitch, time or level moves it far more.
+ */
+export const pinned = (t: Suite, name: string, xs: readonly f32[], length: i32, sum: f64): void => {
+  const got = sumOf(xs)
+  if (toI32(xs.length) === length && Math.abs(got - sum) <= 0.00001) {
+    t.pass(`${name}: the samples of before`)
+  } else {
+    t.fail(`${name}: the samples of before`, `got ${toI32(xs.length)}, ${got}`)
+  }
 }

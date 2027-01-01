@@ -16,7 +16,7 @@ import {
 import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { apart, heard } from "./listen"
+import { apart, heard, pinned } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -203,7 +203,36 @@ const rendering = (t: Suite): void => {
   )
 }
 
+/**
+ * Every drum, a note of every instrument and what an instrument renders, as they
+ * were before `drumHit` took a seed and a tuning.
+ */
+const pins = (t: Suite): void => {
+  pinned(t, "kick", drumHit(Drum.Kick), 21600, 26.617022632522723)
+  pinned(t, "snare", drumHit(Drum.Snare), 15360, -0.26639171171561177)
+  pinned(t, "clap", drumHit(Drum.Clap), 12000, 5.8230626357589035)
+  pinned(t, "hat", drumHit(Drum.Hat), 4800, -0.20703885163948604)
+  pinned(t, "open hat", drumHit(Drum.OpenHat), 24000, -1.6071391312780776)
+  pinned(t, "low tom", drumHit(Drum.LowTom), 24000, 60.26500871033791)
+  pinned(t, "high tom", drumHit(Drum.HighTom), 19200, 113.2033281163799)
+  pinned(t, "ride", drumHit(Drum.Ride), 67200, -0.7365054546962733)
+  pinned(t, "crash", drumHit(Drum.Crash), 86400, -1.4338701094334176)
+  pinned(t, "a bass note", noteSound(Timbre.Bass, 57, 0.5), 24000, -86.33372101543408)
+  pinned(t, "a plucked string note", noteSound(Timbre.Pluck, 57, 0.5), 24000, -1.6303231957462356)
+  pinned(t, "a pad note", noteSound(Timbre.Pad, 57, 0.5), 24000, -1.485248021102372)
+  pinned(t, "a lead note", noteSound(Timbre.Lead, 57, 0.5), 24000, 1.5374916007059323)
+  pinned(t, "an electric piano note", noteSound(Timbre.ElectricPiano, 57, 0.5), 24000, -0.3346216650092867)
+  pinned(t, "a bell note", noteSound(Timbre.Bells, 57, 0.5), 24000, 6.439219802232774)
+  pinned(t, "a kit in a world", played(480000), 24064, 14.291791370065596)
+  const world = new SoundWorld(960000)
+  const lead = new Instrument(Timbre.Lead, 57, 69, 0.5)
+  lead.renderAll(world)
+  world.playNote(lead.soundOf(60), 0, SOUND_NOW, lead.rateOf(60), 0.5, 0.0)
+  pinned(t, "an instrument in a world", heard(world, 24000), 24064, 3.4099336945848884)
+}
+
 export const instruments = (t: Suite): void => {
+  pins(t)
   pitches(t)
   zones(t)
   kit(t)

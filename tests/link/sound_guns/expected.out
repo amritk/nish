@@ -1,3 +1,33 @@
+PASS  dry fire: the samples of before
+PASS  magazine out: the samples of before
+PASS  magazine in: the samples of before
+PASS  bolt: the samples of before
+PASS  slide: the samples of before
+PASS  pump: the samples of before
+PASS  draw: the samples of before
+PASS  casing: the samples of before
+PASS  shell: the samples of before
+PASS  grenade: the samples of before
+PASS  flash: the samples of before
+PASS  ringing: the samples of before
+PASS  smoke: the samples of before
+PASS  beep: the samples of before
+PASS  plant: the samples of before
+PASS  defuse: the samples of before
+PASS  bomb: the samples of before
+PASS  crack: the samples of before
+PASS  whiz: the samples of before
+PASS  ricochet: the samples of before
+PASS  dry fire at 8000: the samples of before
+PASS  ricochet at 8000: the samples of before
+PASS  shotgun: the samples of before
+PASS  sniper: the samples of before
+PASS  machine gun: the samples of before
+PASS  rifle: the samples of before
+PASS  smg: the samples of before
+PASS  pistol: the samples of before
+PASS  a sniper's shot past the ear: the samples of before
+PASS  a rifle's shot past the ear: the samples of before
 PASS  shotgun: clean samples, quiet at both ends
 PASS  shotgun: peaks within a millisecond
 PASS  shotgun: takes match in loudness within 1 dB
@@ -312,4 +342,4 @@ PASS  the crack and the whiz are two more
 PASS  no two of the four takes are one sound
 PASS  the fifth shot is the first take
 PASS  a world with no room
-sound_guns: 314 passed, 0 failed, 0 skipped
+sound_guns: 344 passed, 0 failed, 0 skipped

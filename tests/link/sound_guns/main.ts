@@ -29,6 +29,7 @@ import {
 import { SOUND_NO_VOICE, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, clickSize, decaySeconds, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
+import { pinned } from "../sound_music/listen"
 
 const RATE: i32 = 48000
 const ZERO: f64 = 0.0
@@ -1026,8 +1027,56 @@ const testTakes = (t: Suite): void => {
   t.eqI32("a world with no room", voice, SOUND_NO_VOICE)
 }
 
+/** What the left ear hears of one shot that passes it, crack and whiz and blast. */
+const passing = (gun: Gun): f32[] => {
+  const world = new SoundWorld(960000)
+  const shooter = new WorldGun(world, new GunSound(gun), 7)
+  shotInWorld(world, shooter, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 500.0, 2.0, 0.0, -200.0, SOUND_NOW)
+  return heard(world, 1.0).left
+}
+
+/**
+ * The sounds as they were before `Tuning`, each held to a sum of its samples. A
+ * call without a tuning has to give these for ever: a game that is already out
+ * was mixed around them.
+ */
+const pins = (t: Suite): void => {
+  pinned(t, "dry fire", gunHandling(RATE, Handling.DryFire, 7), 5760, 0.8984715543357997)
+  pinned(t, "magazine out", gunHandling(RATE, Handling.MagazineOut, 7), 16800, 2.5149017280719783)
+  pinned(t, "magazine in", gunHandling(RATE, Handling.MagazineIn, 7), 19200, 16.14962797547662)
+  pinned(t, "bolt", gunHandling(RATE, Handling.Bolt, 7), 38400, 6.878404576659957)
+  pinned(t, "slide", gunHandling(RATE, Handling.Slide, 7), 19200, 10.186813097076229)
+  pinned(t, "pump", gunHandling(RATE, Handling.Pump, 7), 24000, 28.410309864223315)
+  pinned(t, "draw", gunHandling(RATE, Handling.Draw, 7), 24000, 1.5452953772339215)
+  pinned(t, "casing", gunHandling(RATE, Handling.Casing, 7), 33600, 1.1923520409987691)
+  pinned(t, "shell", gunHandling(RATE, Handling.Shell, 7), 24000, 4.543806808606932)
+  pinned(t, "grenade", grenade(RATE, Grenade.Explosive, 7), 120000, -134.5304408618802)
+  pinned(t, "flash", grenade(RATE, Grenade.Flash, 7), 72000, -20.75943497680238)
+  pinned(t, "ringing", grenade(RATE, Grenade.Ringing, 7), 240000, 0.04959507988520882)
+  pinned(t, "smoke", grenade(RATE, Grenade.Smoke, 7), 288000, -18.996204466695982)
+  pinned(t, "beep", bomb(RATE, Bomb.Beep, 7), 5760, 0.7326004132238557)
+  pinned(t, "plant", bomb(RATE, Bomb.Plant, 7), 72000, 20.488926172404373)
+  pinned(t, "defuse", bomb(RATE, Bomb.Defuse, 7), 72000, 8.423898143240002)
+  pinned(t, "bomb", bomb(RATE, Bomb.Blast, 7), 192000, -202.6258748134354)
+  pinned(t, "crack", bulletCrack(RATE, 7), 7200, -0.058631571234019284)
+  pinned(t, "whiz", bulletWhiz(RATE, 7), 14400, 0.019501567922000695)
+  pinned(t, "ricochet", ricochet(RATE, 7), 38400, 0.6029167950640029)
+  // At the lowest rate the high rings are left out and the filters are held.
+  pinned(t, "dry fire at 8000", gunHandling(8000, Handling.DryFire, 7), 960, 0.11329174622532179)
+  pinned(t, "ricochet at 8000", ricochet(8000, 7), 6400, 0.13759287210859555)
+  pinned(t, "shotgun", gunShot(RATE, new GunSound(Gun.Shotgun), 7), 65280, -58.53331530934625)
+  pinned(t, "sniper", gunShot(RATE, new GunSound(Gun.Sniper), 7), 98880, -50.71775120862211)
+  pinned(t, "machine gun", gunShot(RATE, new GunSound(Gun.MachineGun), 7), 55680, -34.65889526595125)
+  pinned(t, "rifle", gunShot(RATE, new GunSound(Gun.Rifle), 7), 60480, -35.29237118044361)
+  pinned(t, "smg", gunShot(RATE, new GunSound(Gun.Smg), 7), 41280, -24.938939633739395)
+  pinned(t, "pistol", gunShot(RATE, new GunSound(Gun.Pistol), 7), 41280, -13.584972387772739)
+  pinned(t, "a sniper's shot past the ear", passing(Gun.Sniper), 48128, -1342.2845297410854)
+  pinned(t, "a rifle's shot past the ear", passing(Gun.Rifle), 48128, -803.4639645387713)
+}
+
 export const main = (): i32 => {
   const t = new Suite("sound_guns")
+  pins(t)
   testShots(t)
   testForms(t)
   testLayers(t)
