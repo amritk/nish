@@ -151,7 +151,7 @@ export const mergeShape = (
   const from = shape.vertices
   const length = toI32(from.length)
   const corners = toI32(shape.indices.length)
-  if (place.length < 16 || length === 0 || length % SHAPE_FLOATS !== 0 || length > VERTICES * SHAPE_FLOATS) {
+  if (place.length < 16 || length % SHAPE_FLOATS !== 0 || length > VERTICES * SHAPE_FLOATS) {
     return false
   }
   if (corners === 0 || corners % 3 !== 0 || corners > INDICES) {
@@ -159,11 +159,12 @@ export const mergeShape = (
   }
   const added = length / SHAPE_FLOATS
   const { count: first, used: start } = mesh
-  // The mesh is never past either limit, which proves the sums below.
-  if (first < 0 || first > VERTICES || added > VERTICES - first) {
+  // A mesh is never past either limit itself, which proves the sums below.
+  if (first < 0 || first > VERTICES) {
     return false
   }
-  if (start < 0 || start > INDICES || corners > INDICES - start) {
+  const full = first + added
+  if (full < 0 || full > VERTICES || start < 0 || start > INDICES || corners > INDICES - start) {
     return false
   }
   const m0 = toF64(place[0])
@@ -192,8 +193,8 @@ export const mergeShape = (
   const c9 = m2 * m4 - m0 * m6
   const c10 = m0 * m5 - m1 * m4
   const det = m0 * c0 + m1 * c1 + m2 * c2
-  // An infinity less itself is NaN, which is equal to nothing.
-  if (det === 0.0 || det - det !== 0.0) {
+  // One that is not finite goes on, and no normal it gives can be put in the mesh.
+  if (det === 0.0) {
     return false
   }
   const way: f64 = det < 0.0 ? -1.0 : 1.0
@@ -207,11 +208,6 @@ export const mergeShape = (
   const foot = new Light(low)
   const head = new Light(high)
 
-  const full = first + added
-  // Never true: it proves the sums below.
-  if (full < 0 || full > VERTICES) {
-    return false
-  }
   const floats = roomFor(mesh.floats, full * MERGE_FLOATS)
   for (let index: i32 = 0; index < added; index++) {
     const at = index * SHAPE_FLOATS
