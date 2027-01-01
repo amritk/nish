@@ -22,19 +22,19 @@ stages:
         status: completed
       - id: s0-old-idioms
         content: Add scripts/old-idioms.mjs with one rule per idiom and a per-rule, per-file baseline scripts/old-idioms.txt that only shrinks, wired into npm run lint with a self-test — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-same-ir
         content: Add scripts/same-ir.mjs, which compiles the corpus at the merge-base source and at HEAD with one build/nish (native and wasm32) and reports each function as identical, renamed-only or changed — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-self-compile-row
         content: Add a self-compile row to bench/instructions.json (build/nish compiling src/compile.ts to IR under cachegrind) so a src/ rewrite has a speed gate — see WP95 S0
         status: completed
       - id: s0-no-regress
         content: Add scripts/no-regress.mjs --base <ref>, the owner's before/after gate - for every bench/instructions.json row and the self-compile row it builds base and head in one container and compares instructions (cachegrind), .text bytes (llvm-size; .wasm bytes for wasm32 rows) and memory (valgrind dhat peak heap and total bytes allocated), and for a src/ change also build/nish's own .text and the self-compile peak heap; any rise in any metric exits 1 - see WP95 S0
-        status: pending
+        status: completed
       - id: s0-coverage
         content: List each std module the later stages touch that no bench/instructions.json row reaches, and add a bench/std-*.ts row for each — see WP95 S0
-        status: pending
+        status: completed
   - id: s1-zero-cost-audit
     title: WP95 S1 — the zero-cost audit — which new spellings compile to the same or better code
     goal: Each candidate rewrite has a measured verdict (identical, better, or worse) from an old/new pair of test cases. The later stages apply the identical and better ones, and each worse one is filed as a compiler issue.
@@ -43,56 +43,62 @@ stages:
     todos:
       - id: s1-pairs
         content: Add a tests/cases/wp95_<idiom>_old.ts and _new.ts pair per rewrite in S0's feature table, at least covering ternary to ??, guarded field read to ?., field and index loads to destructuring, index loop to for-of, i32 kind constants to enum, prefixed to module-scoped private names, and loop-push to map, filter, some and findIndex — see WP95 S1
-        status: pending
+        status: completed
       - id: s1-verdicts
         content: Compare each pair's .ll (native and wasm32, --profile speed), write the verdict table in docs/wp95-adoption.md, and file an issue for each worse verdict instead of adopting it — see WP95 S1
-        status: pending
+        status: completed
   - id: s2-nullish
     title: WP95 S2 — `??` and `?.` in place of null-test ternaries
     goal: Every null-test ternary that picks a value or a default, and every null-guarded field read, in src/, std/, examples/ and bench/ whose shape S1 rules identical or better is written with the nullish operators `??` or `?.`.
-    verification: scripts/old-idioms.txt holds no nullish row and the rule allows none; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; node bench/run.mjs --instructions raises no row and bench/instructions.json raises gains no entry; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, node tests/run.js wasi, node tests/run.js performance, node tests/run.js selfhost pass. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: scripts/old-idioms.txt holds no nullish row and the rule allows none; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; node bench/run.mjs --instructions raises no row and bench/instructions.json raises gains no entry; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, node tests/run.js wasi, node tests/run.js performance, node tests/run.js selfhost pass. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2479
     todos:
       - id: s2-rewrite-src
         content: Rewrite the null-test ternaries in src/ as `??` or `?.` — see WP95 S2
-        status: pending
+        status: completed
       - id: s2-rewrite-rest
         content: Rewrite the null-test ternaries in std/, examples/ and bench/, regenerating the std line pins and the goldens — see WP95 S2
-        status: pending
+        status: completed
       - id: s2-ratchet
         content: Make the nullish rule of scripts/old-idioms.mjs allow no site — see WP95 S2
-        status: pending
+        status: completed
   - id: s3-for-of
     title: WP95 S3 — for-of in place of index loops that only read the element
     goal: Every `for (let i = 0; i < xs.length; i++)` loop whose index is used only to read `xs[i]` is a for-of, where S1 rules it identical or better.
-    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or better functions, each changed one backed by a row whose figures fell or held, at least one fell; no instruction row rises; node tests/run.js wasi and node tests/run.js selfhost pass with no new NL9007 warning. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or better functions, each changed one backed by a row whose figures fell or held, at least one fell; no instruction row rises; node tests/run.js wasi and node tests/run.js selfhost pass with no new NL9007 warning. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2480
     todos:
       - id: s3-rewrite
         content: Rewrite the element-only index loops in src/, std/, examples/ and bench/ as for-of, leaving loops that write through the index or read a neighbour — see WP95 S3
-        status: pending
+        status: completed
       - id: s3-ratchet
         content: Make the index-loop rule allow no site and lower each instruction row that fell — see WP95 S3
-        status: pending
+        status: completed
   - id: s4-enums
     title: WP95 S4 — numeric enums for closed families of kind constants
     goal: Each closed family of i32 kind constants that is only compared and switched on (not a bit flag, not a wire or byte value) is a numeric enum, in src/ and std/.
-    verification: docs/wp95-adoption.md lists every constant family with its verdict (enum, or kept with the reason — flag, wire code, arithmetic); every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; node tests/run.js self passes and the goldens are regenerated. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: docs/wp95-adoption.md lists every constant family with its verdict (enum, or kept with the reason — flag, wire code, arithmetic); every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; node tests/run.js self passes and the goldens are regenerated. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2481
     todos:
+      - id: s4-features
+        content: Extend the feature table in docs/wp95-adoption.md with every construct, builtin and nish module released since S0 (0.74 on, such as withCapacity and grow on arrays, builder from nish:string, field initializers that are not literals, and a class renamed on import), each with the old spelling it replaces and the stage that applies it, or the reason it replaces none — see WP95 S4
+        status: completed
+      - id: s4-kept-list
+        content: Add the kept-sites list scripts/old-idioms.mjs reads from docs/wp95-adoption.md, move S2's and S3's kept sites into it, and take their rows out of scripts/old-idioms.txt — see WP95 S4
+        status: completed
       - id: s4-inventory
         content: Classify every same-prefix i32 constant family in src/ and std/ as closed kind, bit flag or wire value, in docs/wp95-adoption.md — see WP95 S4
-        status: pending
+        status: completed
       - id: s4-src
         content: Convert the closed kind families in src/ to enums — see WP95 S4
-        status: pending
+        status: completed
       - id: s4-std
-        content: Convert the closed kind families in std/ to enums, keeping every exported constant a caller reads — see WP95 S4
-        status: pending
+        content: Convert the closed kind families in std/ to enums, keeping every exported constant exported and spelled as it is — see WP95 S4
+        status: completed
   - id: s5-destructuring
     title: WP95 S5 — destructuring declarations in place of consecutive field and index loads
     goal: Runs of `const a = o.a; const b = o.b` and `const a = xs[0]; const b = xs[1]` are destructuring declarations in src/, std/, examples/ and bench/, where S1 rules them identical or better.
-    verification: scripts/old-idioms.txt holds no destructuring row for the directories this stage covers; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; the std line pins in tests/link/*/expected.caps.json, tests/wordings/*.err and docs/reference/diagnostics/ are regenerated. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: scripts/old-idioms.txt holds no destructuring row for the directories this stage covers; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; the std line pins in tests/link/*/expected.caps.json, tests/wordings/*.err and docs/reference/diagnostics/ are regenerated. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2482
     todos:
       - id: s5-std
@@ -104,7 +110,7 @@ stages:
   - id: s6-private-names
     title: WP95 S6 — module-scoped names in place of file-stem prefixes on std/ private functions
     goal: A private std/ function no longer carries its file's stem as a prefix (tlsPutU8, yamlRoom, p256Fiat...) now that private names are module-scoped; exported names do not change.
-    verification: every function scripts/same-ir.mjs reports changed beyond a rename is reached by a row whose count fell or held; nish-cmp's DECLARED entries cover every program whose IR symbols move; no instruction row rises; node scripts/gen-reference.mjs --check passes (no public name changed). node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: every function scripts/same-ir.mjs reports changed beyond a rename is reached by a row whose count fell or held; nish-cmp's DECLARED entries cover every program whose IR symbols move; no instruction row rises; node scripts/gen-reference.mjs --check passes (no public name changed). node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2483
     todos:
       - id: s6-rename
@@ -116,7 +122,7 @@ stages:
   - id: s7-array-methods
     title: WP95 S7 — array methods in place of loop-push and linear-search loops
     goal: A loop that builds an array by push or finds an index by linear search becomes map, filter, some, every or findIndex only where S1's verdict for that shape is identical or better.
-    verification: each rewritten site's function is identical in scripts/same-ir.mjs, or changed and better by its row's figures (at least one fell, none rose); shapes S1 ruled worse are left as loops and listed as kept in docs/wp95-adoption.md. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: each rewritten site's function is identical in scripts/same-ir.mjs, or changed and better by its row's figures (at least one fell, none rose); shapes S1 ruled worse are left as loops and listed as kept in docs/wp95-adoption.md. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2484
     todos:
       - id: s7-rewrite
@@ -125,7 +131,7 @@ stages:
   - id: s8-nish0-widening
     title: WP95 S8 — Map, generics and function values in the compiler's own source
     goal: src/'s StringMap and StringSet, its hand-rolled list classes and its int-code dispatch switches are the global Map and Set, generic classes and function references, each only where the self-compile row falls or holds.
-    verification: the self-compile row did not rise in any S8 PR and bench/instructions.json raises gains no entry; where the compiler's output moves, the moved programs' rows fell or held, the goldens are regenerated and nish-cmp has DECLARED entries for them; scripts/bootstrap.sh --verify reaches the fixed point; CI's bootstrap job passes; node tests/run.js self, wasi and performance pass. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: the self-compile row did not rise in any S8 PR and bench/instructions.json raises gains no entry; where the compiler's output moves, the moved programs' rows fell or held, the goldens are regenerated and nish-cmp has DECLARED entries for them; scripts/bootstrap.sh --verify reaches the fixed point; CI's bootstrap job passes; node tests/run.js self, wasi and performance pass. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2485
     todos:
       - id: s8-map-audit
@@ -143,19 +149,23 @@ stages:
   - id: s10-builtins
     title: WP95 S10 — builtins replace hand-rolled helpers
     goal: The std helpers that hand-roll a 64-bit bit count or a decimal digit loop call the builtin that replaced them (Math.clz64, Math.ctz64, putDecimalI32, putDecimalI64), with each caller's failure answer kept.
-    verification: node scripts/old-idioms.mjs reports hand-builtin 0; node scripts/no-regress.mjs --base origin/main exits 0; node tests/run.js for each touched std module passes.
+    verification: node scripts/old-idioms.mjs reports hand-builtin 0; node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0; node tests/run.js for each touched std module passes.
+    issue: 3589
     todos:
       - id: s10-rewrite
-        content: Replace the six hand-builtin sites docs/wp95-adoption.md lists with their builtins, keeping each caller's failure answer, and lower the baseline - see WP95 S10
+        content: Replace the hand-builtin sites the rule still counts (four on 2026-12-27) with their builtins, keeping each caller's failure answer, and lower the baseline - see WP95 S10
         status: pending
   - id: s9-close
     title: WP95 S9 — close-out
     goal: Every rule in scripts/old-idioms.mjs allows no site, the guide and docs/AI.md teach only the new spellings, and the measured gains are recorded.
-    verification: scripts/old-idioms.txt is empty and the script refuses a new baseline line; docs/wp95-adoption.md has the before and after table, against S0's base, of instructions, .text bytes and peak heap for every row, none of them higher; node docs/check-links.mjs passes.
+    verification: scripts/old-idioms.txt is empty and the script refuses a new baseline line; docs/wp95-adoption.md has the before and after table, of instructions, .text bytes, peak heap and bytes allocated from every stage, each measured against that stage's own merge-base, none of them higher; no old-idiom site is left in a code block of docs/AI.md or docs/guide/**; node docs/check-links.mjs passes.
     issue: 2486
     todos:
       - id: s9-ratchet
         content: Empty scripts/old-idioms.txt and make the script refuse any baseline — see WP95 S9
+        status: pending
+      - id: s9-markdown
+        content: Teach scripts/old-idioms.mjs to scan the Nish code blocks of docs/AI.md and docs/guide/**, with a planted Markdown site in its self-test — see WP95 S9
         status: pending
       - id: s9-docs
         content: Update docs/AI.md and the docs/guide pages whose examples still spell an old idiom, and write the measured-gains table — see WP95 S9
@@ -193,7 +203,13 @@ The performance machinery already exists for std/ and bench/: [`bench/instructio
 
 **Shared (append-only):** `tests/nish-cmp/` (a file of the PR's own), `docs/wp95-adoption.md` (one section per stage).
 
-Stages run one at a time, in order S0 → S8, then S10, then S9: each one touches the whole corpus, so no two can share a tree.
+Stages run one at a time, in order S0 → S8, then S10, then S9: each one touches the whole corpus, so no two can share a tree. S0–S4 have merged. S5 is held until the pull requests that edit its files have merged: #4447 first, then the other runs its ledger names.
+
+**In every sweep stage** (S4–S7 and S10):
+
+- `docs/security/**` is owned only so that a record quoting a function name or a `file:line` the sweep moved stays true. No finding, scope or count changes.
+- The checks live in `tests/suite/*.js`; `tests/run.js` is only their entry point.
+- **A kept site is recorded, not counted.** A site whose rewrite raised a figure keeps its old form and gets a row in the kept-sites list of `docs/wp95-adoption.md`, with the figure that rose. A shape S1 ruled worse is one row for the shape, and its rule stops counting that shape. The stage then leaves no row of its rule in `scripts/old-idioms.txt`.
 
 ## WP95 S0 — the gates
 
@@ -250,15 +266,17 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 ## WP95 S4 — enums
 
-**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `bench/instructions.json`, `tests/self/goldens/**`
+**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
+- **The kept-sites list comes first.** `scripts/old-idioms.mjs` reads it from `docs/wp95-adoption.md` between `kept-sites` markers, as it reads `kind-consts`: `rule | file | function | sites | figure that rose`. The script fails on a row with no figure, a row naming no site, and a site above its row's count. S2's and S3's kept sites move into it, so `nullish` and `index-loop` leave `scripts/old-idioms.txt`.
+- **New constructs since S0.** The feature table gets a row for each. One that replaces an old spelling is applied by the stage that already rewrites those lines (`withCapacity` by S7, where the final length is known before the loop), under the same speed rule and after its own S1-style pair. One that fits no stage is a follow-up issue named in the PR body, not a new stage.
 - Classify every family first. Enum operators are `===`, `!==` and `switch` only (`reject_enum_bitwise`, `reject_enum_arith`), so flags, wire codes, byte values and constants used in arithmetic stay `i32`. The classification goes in `docs/wp95-adoption.md` and drives the `kind-consts` rule.
-- In std/, an exported constant a caller reads stays exported: an exported family becomes an exported enum only where every caller in the repo moves in the same PR and the guide page that shows it is updated.
+- In std/, an exported constant keeps its name, type and value: no exported `std/` name is removed or renamed. Only private families convert.
 - src/ families of the `NodeKind` kind (for example `kind: i32` fields such as `src/features/parallel/parallel.ts:5994` and `src/checker/program.ts:844` and `:1388`) convert. `TOK_` and `CH_` are checked individually: `CH_` are character codes and stay.
 
 ## WP95 S5 — destructuring
 
-**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `bench/instructions.json`, `tests/self/goldens/**`
+**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
 - Applies to src/, std/, examples/ and bench/. The src/ PR is gated by the `self-compile` row.
 - A run collapses lines, so each std/ file's line pins move. Regenerate them from the compiler's output in the same PR, never by hand.
@@ -266,7 +284,7 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 ## WP95 S6 — module-scoped private names
 
-**Owns:** `std/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/link/**`, `tests/run.js`, `bench/instructions.json`, `tests/self/goldens/**`
+**Owns:** `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
 **Model:** sonnet
 
@@ -276,14 +294,14 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 ## WP95 S7 — array methods
 
-**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `bench/instructions.json`, `tests/self/goldens/**`
+**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
 - Apply only the shapes S1 ruled identical or better. Each callee is its own instantiation, so a shape S1 did not measure is not rewritten.
 - Hot loops a bench row reaches need that row's count to fall or stay put. Everything kept is listed in `docs/wp95-adoption.md` with its S1 verdict.
 
 ## WP95 S8 — Map, generics and function values in src/
 
-**Owns:** `src/**`, `bench/*.ts`, `bench/instructions.json`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/goldens/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
+**Owns:** `src/**`, `bench/**`, `scripts/arrowify.mjs`, `docs/wp95-adoption.md`, `docs/wp14-selfhost.md`, `docs/wp48-layout-survey.txt`, `THIRD_PARTY_NOTICES.md`, `tests/run.js`, `tests/suite/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `tests/wordings/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
 
 The owner decided on 2026-11-28 that `src/` may use any modern construct, provided performance only improves. This stage takes the larger rewrites that the earlier per-idiom stages do not cover:
 
@@ -300,7 +318,7 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 
 ## WP95 S10 — builtins replace hand-rolled helpers
 
-**Owns:** `std/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `docs/reference/**`, `scalar.config.json`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `bench/instructions.json`, `tests/self/goldens/**`
+**Owns:** `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
 Added by S0's feature table (`docs/wp95-adoption.md` → "S10"). The `hand-builtin` rule counts six `std/` helpers that a builtin shipped since 0.55 replaces: three 64-bit bit counts built from two `Math.clz32` halves (`Math.clz64`, `Math.ctz64`, 0.61, #2907) and three `% 10` digit writers (`putDecimalI32`, `putDecimalI64` in `nish/bytes`, 0.55, #2686).
 
@@ -310,9 +328,28 @@ Added by S0's feature table (`docs/wp95-adoption.md` → "S10"). The `hand-built
 
 ## WP95 S9 — close-out
 
-**Owns:** `scripts/old-idioms.mjs`, `scripts/old-idioms.txt`, `docs/wp95-adoption.md`, `docs/AI.md`, `docs/guide/**`, `scalar.config.json`, `tests/run.js`
+**Owns:** `scripts/old-idioms.mjs`, `scripts/old-idioms.txt`, `docs/wp95-adoption.md`, `docs/AI.md`, `docs/guide/**`, `scalar.config.json`, `tests/run.js`, `tests/suite/**`
 
-Check `CHANGELOG.md` one last time for constructs released since S0, and add any that replace an old spelling as above before closing. Empty `scripts/old-idioms.txt`. Make the script refuse any baseline line, as `wrap-casts.mjs` does now. Update [`docs/AI.md`](../../docs/AI.md) and the `docs/guide/` pages whose examples spell an old idiom. Record in `docs/wp95-adoption.md` the before and after count for each instruction row that fell.
+Check `CHANGELOG.md` one last time for constructs released since S0, and add any that replace an old spelling as above before closing. Empty `scripts/old-idioms.txt`. Make the script refuse any baseline line, as `wrap-casts.mjs` does now. Give it a Markdown mode that reads the Nish code blocks of `docs/AI.md` and `docs/guide/**`, on in `npm run lint`. There is no exemption: a page that names an old spelling does it in prose. Update [`docs/AI.md`](../../docs/AI.md) and the `docs/guide/` pages whose examples spell an old idiom. Gather each stage's full `no-regress` table into `docs/wp95-adoption.md`, each measured against that stage's own merge-base.
+
+## Acceptance criteria
+
+1. Each stage PR's `scripts/no-regress.mjs` table, measured against that PR's own merge-base, shows no figure higher.
+2. No commit of this package adds a `raises` entry to `bench/instructions.json`.
+3. `npm run lint` fails on a planted site of every rule in `scripts/old-idioms.mjs`, planted in a folder that rule scans (`stem-prefix` scans `std/` only, `hand-builtin` skips `bench/`), and `kind-consts` lists at least one family.
+4. `scripts/old-idioms.txt` is empty, and adding a line to it fails `npm run lint`.
+5. `scripts/bootstrap.sh --verify` reaches the fixed point on `main`, and CI's `bootstrap` job is green.
+6. All nine CI `test` shards pass with no more skips than before the run, and no exported `std/` name was removed or renamed.
+7. No code block in `docs/AI.md` or `docs/guide/**` spells an old idiom, and `npm run lint` fails on a planted one.
+8. `docs/wp95-adoption.md` holds a verdict for every shape, every kept site with the figure that rose, and each stage's full before-and-after table.
+
+## Decisions
+
+- **Approved:** by the owner on 2026-12-21 ([the approval](https://github.com/amritk/nish/issues/2476)); the parent issue is `ready`.
+- **Each PR is measured against its own start** (owner, 2026-12-22, [#3731](https://github.com/amritk/nish/issues/3731)). A rise from an unrelated merge is out of scope, only `raises` entries this package adds count, and the closing table gathers the stages' results.
+- **The enum stage fills the `kind-consts` list**, and `stem-prefix` and `hand-builtin` keep their folders (owner, 2026-12-22, [#3733](https://github.com/amritk/nish/issues/3733)).
+- **The list is emptied, lint refuses new entries, and the docs are checked and rewritten too** (owner, 2026-12-22, [#3734](https://github.com/amritk/nish/issues/3734)).
+- **A site that would get worse keeps its old form** and is recorded with its figure (owner, 2026-12-21). The kept-sites list is how the script tells it from a missed one.
 
 ## Out of scope
 
@@ -336,9 +373,9 @@ Per stage, before pushing:
 ```bash
 npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
 node scripts/old-idioms.mjs                      # the stage's rule at zero
-node scripts/same-ir.mjs --base origin/main      # paste the summary in the PR
+node scripts/same-ir.mjs --base $(git merge-base origin/main HEAD)   # paste the summary in the PR
 node bench/run.mjs --instructions                # no row rises; raises gains no entry
-node scripts/no-regress.mjs --base origin/main   # exits 0; paste the table (speed, size, memory)
+node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD)   # exits 0; paste the table (speed, size, memory)
 node tests/run.js <sections touched>             # plus wasi and performance for src/
 node tests/self/goldens.js --update && git diff --stat tests/self/goldens
 node tests/nish-cmp.js                           # DECLARED entries for any IR move (S6)
