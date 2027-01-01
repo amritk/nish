@@ -3924,11 +3924,12 @@ byte-identical IR under every set, so they are not timed: the integer, string,
 
 **The regressions, by name:**
 
-- **nbody under F, both samples and both levels.** `nsz` causes it: under
-  cachegrind the baseline build runs the same instructions under R, and under R
+- **nbody under F, both samples and both levels.** At the baseline `nsz` causes
+  it; the flag was not isolated at `x86-64-v3`. Under cachegrind the baseline
+  build runs the same instructions under R, and under R
   with `arcp` and `afn`, as it does strictly (93.9M at 200,000 steps), and 90.5M once `nsz`
-  is added. So it runs 3.6% fewer instructions in more time. It is not
-  placement: with 16 to 2064 bytes of padding ahead of the code, F is 4% to 5%
+  is added. So it runs 3.6% fewer instructions in more time. At the
+  baseline it is not placement: with 16 to 2064 bytes of padding ahead of the code, F is 4% to 5%
   slower at all six addresses. The likely mechanism is a longer dependency
   chain. The unrolled loop falls from 467 to 450 instructions, its stack loads
   rise from 11 to 21, and `llvm-mca` gives its Ice Lake model 27% more cycles
@@ -3965,8 +3966,9 @@ recording, so "moved away" is a count out of 20. The one program is
 `corpus/f64_arith`. Under F, `0.20000000000000004` prints as `0.2`. Under R,
 `7.485470860550343` prints as `7.4854708605503415` at the baseline and as
 `7.485470860550345` at `x86-64-v3`: one source gives two answers by CPU level,
-which is what §9 declines. Under X, `Math.round` also loses `NaN` and the sign of
-an infinity (`math_round_negzero`). Two programs built with `--deterministic`
+which is what §9 declines. Under X, `math_round_negzero` prints `Infinity 0 0`
+where it printed `Infinity NaN -Infinity`: `Math.round` loses `NaN` and the
+negative infinity. Two programs built with `--deterministic`
 are set aside, and `ffi_handle_positions` did not compile here and is not counted.
 
 S17's recipe above was written for a build that S16 would change. It will not,
