@@ -1,17 +1,17 @@
-%struct.main$.Log = type { %struct.nish_array* }
+%struct.Heard = type { %struct.nish_array* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Text = type { %struct.Ref$$TextBuf*, i32 }
 %struct.TermEvent = type { i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i8*, i32, i32, i32, i32, %struct.nish_array*, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.UiApp = type { %struct.Ui*, %struct.Paint*, %struct.CpuPainter*, %struct.Input*, i32, i32, i32, i32, i1, i1, %struct.nish_array*, %struct.nish_array* }
 %struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, i1, %struct.UiEvent*, %struct.Routing*, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Scope*, %struct.Signal$i32*, %struct.Signal$$Theme*, %struct.Ui* }
-%struct.TextInput = type { %struct.UiNode*, %struct.UiNode*, %struct.Signal$i32*, %struct.Signal$i32*, %struct.Signal$f64*, %struct.Ui*, %struct.Desk*, %struct.Text*, %struct.Signal$i32*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.Draft*, %struct.nish.__________________std_ui_text_input$.Log*, %struct.TextBuf*, double, double, double, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
+%struct.TextInput = type { %struct.UiNode*, %struct.UiNode*, %struct.Signal$i32*, %struct.Signal$i32*, %struct.Signal$f64*, %struct.Ui*, %struct.Desk*, %struct.Text*, %struct.Signal$i32*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.Draft*, %struct.Log*, %struct.TextBuf*, double, double, double, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, %struct.NodeInput*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, %struct.Face*, %struct.Picture*, i32, i32, i32, i32, i32, i32, i32, i32, i32, double, double, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1 }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Signal$f64 = type { %struct.Ref$f64* }
 %struct.Desk = type { %struct.Ui*, %struct.Desk*, %struct.TextInput*, %struct.GfxWritten*, %struct.TextBuf*, %struct.TextBuf*, i32, i1, i1, %struct.TextInput* }
 %struct.Draft = type { %struct.TextBuf*, i32, i1 }
-%struct.nish.__________________std_ui_text_input$.Log = type { %struct.TextBuf*, %struct.nish_array*, i32, i32, i32, i32, i32 }
+%struct.Log = type { %struct.TextBuf*, %struct.nish_array*, i32, i32, i32, i32, i32 }
 %struct.TextBuf = type { %struct.nish_array*, i32, i1 }
 %struct.GfxWritten = type { i32, i32, i32, i32 }
 %struct.Ref$f64 = type { %struct.Rt*, i32, i32, double }
@@ -92,8 +92,8 @@
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
-@nish_storage_0_LOGS.data = global [1 x %struct.main$.Log*] zeroinitializer, align 16
-@nish_storage_0_LOGS = internal global %struct.nish_array { i64 1, i64 1, i8* bitcast ([1 x %struct.main$.Log*]* @nish_storage_0_LOGS.data to i8*) }, align 8
+@nish_storage_0_LOGS.data = global [1 x %struct.Heard*] zeroinitializer, align 16
+@nish_storage_0_LOGS = internal global %struct.nish_array { i64 1, i64 1, i8* bitcast ([1 x %struct.Heard*]* @nish_storage_0_LOGS.data to i8*) }, align 8
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c":\00" }, align 8
 @nish_storage_7_GFX_TEXT = external global %struct.nish_array, align 8
 @.str.1 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
@@ -508,18 +508,18 @@ declare noundef i32 @nish.Desk.boxAt(%struct.Desk* noundef nonnull readonly alig
 declare void @nish.Draft.open(%struct.Draft* noundef nonnull align 8 dereferenceable(16) nocapture) #1
 declare void @nish.Draft.put(%struct.Draft* noundef nonnull align 8 dereferenceable(16) nocapture, i8 noundef) #0
 declare void @nish.Draft.close(%struct.Draft* noundef nonnull align 8 dereferenceable(16) nocapture) #1
-declare void @nish.__________________std_ui_text_input$.Log.constructor(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #1
-declare void @nish.__________________std_ui_text_input$.Log.clear(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #1
-declare noundef i32 @nish.__________________std_ui_text_input$.Log.place(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #4
-declare noundef i32 @nish.__________________std_ui_text_input$.Log.word(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.__________________std_ui_text_input$.Log.write(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.__________________std_ui_text_input$.Log.size(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
-declare noundef zeroext i1 @nish.__________________std_ui_text_input$.Log.isJoined(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
-declare noundef zeroext i1 @nish.__________________std_ui_text_input$.Log.goesOn(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
-declare void @nish.__________________std_ui_text_input$.Log.note(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare void @nish.__________________std_ui_text_input$.Log.forget(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #0
-declare noundef i32 @nish.__________________std_ui_text_input$.Log.lastCost(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #3
-declare void @nish.__________________std_ui_text_input$.Log.trim(%struct.nish.__________________std_ui_text_input$.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #0
+declare void @nish.Log.constructor(%struct.Log* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #1
+declare void @nish.Log.clear(%struct.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #1
+declare noundef i32 @nish.Log.place(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #4
+declare noundef i32 @nish.Log.word(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.Log.write(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
+declare noundef i32 @nish.Log.size(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
+declare noundef zeroext i1 @nish.Log.isJoined(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
+declare noundef zeroext i1 @nish.Log.goesOn(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef) #2
+declare void @nish.Log.note(%struct.Log* noundef nonnull align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
+declare void @nish.Log.forget(%struct.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #0
+declare noundef i32 @nish.Log.lastCost(%struct.Log* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #3
+declare void @nish.Log.trim(%struct.Log* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare void @nish.TextBuf.constructor(%struct.TextBuf* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #1
 declare void @nish.TextBuf.clear(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #1
 declare noundef zeroext i1 @nish.TextBuf.take(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -1121,20 +1121,20 @@ slow:
 
 define hidden void @tell(%struct.TermEvent* noundef nonnull readonly align 8 dereferenceable(80) nocapture %e) #0 {
 entry:
-  %log.addr = alloca %struct.main$.Log*, align 8
+  %log.addr = alloca %struct.Heard*, align 8
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_LOGS, i64 0, i32 2
   %1 = load i8*, i8** %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %2 = bitcast i8* %1 to %struct.main$.Log**
-  %3 = getelementptr inbounds %struct.main$.Log*, %struct.main$.Log** %2, i64 0
-  %4 = load %struct.main$.Log*, %struct.main$.Log** %3, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  store %struct.main$.Log* %4, %struct.main$.Log** %log.addr, align 8
-  %5 = load %struct.main$.Log*, %struct.main$.Log** %log.addr, align 8
-  %6 = icmp ne %struct.main$.Log* %5, null
+  %2 = bitcast i8* %1 to %struct.Heard**
+  %3 = getelementptr inbounds %struct.Heard*, %struct.Heard** %2, i64 0
+  %4 = load %struct.Heard*, %struct.Heard** %3, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  store %struct.Heard* %4, %struct.Heard** %log.addr, align 8
+  %5 = load %struct.Heard*, %struct.Heard** %log.addr, align 8
+  %6 = icmp ne %struct.Heard* %5, null
   br i1 %6, label %if.then, label %if.end
 
 if.then:
-  %7 = load %struct.main$.Log*, %struct.main$.Log** %log.addr, align 8
-  %8 = getelementptr inbounds %struct.main$.Log, %struct.main$.Log* %7, i32 0, i32 0
+  %7 = load %struct.Heard*, %struct.Heard** %log.addr, align 8
+  %8 = getelementptr inbounds %struct.Heard, %struct.Heard* %7, i32 0, i32 0
   %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !15
   %10 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %e, i32 0, i32 0
   %11 = load i32, i32* %10, align 4, !tbaa !19
@@ -1295,7 +1295,7 @@ entry:
   %ui.addr = alloca %struct.Ui*, align 8
   %app.addr = alloca %struct.UiApp*, align 8
   %UiApp.obj = alloca %struct.UiApp, align 8
-  %log.addr = alloca %struct.main$.Log*, align 8
+  %log.addr = alloca %struct.Heard*, align 8
   %value.addr = alloca %struct.Text*, align 8
   %field.addr = alloca %struct.TextInput*, align 8
   %before.addr = alloca i8*, align 8
@@ -1320,7 +1320,7 @@ entry:
   call void @nish.UiApp.constructor(%struct.UiApp* %UiApp.obj, %struct.Ui* %4)
   store %struct.UiApp* %UiApp.obj, %struct.UiApp** %app.addr, align 8
   %5 = call i8* @nish_alloc_struct(i64 8)
-  %6 = bitcast i8* %5 to %struct.main$.Log*
+  %6 = bitcast i8* %5 to %struct.Heard*
   %7 = call i8* @nish_alloc_struct(i64 24)
   %8 = bitcast i8* %7 to %struct.nish_array*
   %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 0
@@ -1329,15 +1329,15 @@ entry:
   store i64 0, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !22
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 2
   store i8* null, i8** %11, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %12 = getelementptr inbounds %struct.main$.Log, %struct.main$.Log* %6, i32 0, i32 0
+  %12 = getelementptr inbounds %struct.Heard, %struct.Heard* %6, i32 0, i32 0
   store %struct.nish_array* %8, %struct.nish_array** %12, align 8, !tbaa !15
-  store %struct.main$.Log* %6, %struct.main$.Log** %log.addr, align 8
-  %13 = load %struct.main$.Log*, %struct.main$.Log** %log.addr, align 8
+  store %struct.Heard* %6, %struct.Heard** %log.addr, align 8
+  %13 = load %struct.Heard*, %struct.Heard** %log.addr, align 8
   %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_LOGS, i64 0, i32 2
   %15 = load i8*, i8** %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %16 = bitcast i8* %15 to %struct.main$.Log**
-  %17 = getelementptr inbounds %struct.main$.Log*, %struct.main$.Log** %16, i64 0
-  store %struct.main$.Log* %13, %struct.main$.Log** %17, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %16 = bitcast i8* %15 to %struct.Heard**
+  %17 = getelementptr inbounds %struct.Heard*, %struct.Heard** %16, i64 0
+  store %struct.Heard* %13, %struct.Heard** %17, align 8, !alias.scope !4, !noalias !3, !tbaa !12
   %18 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
   %19 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %18, i32 0, i32 5
   store i32 1, i32* %19, align 4, !tbaa !28
@@ -1389,7 +1389,7 @@ entry:
   %62 = call i8* @area()
   %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
   store i8* %63, i8** %before.addr, align 8
-  %64 = load %struct.main$.Log*, %struct.main$.Log** %log.addr, align 8
+  %64 = load %struct.Heard*, %struct.Heard** %log.addr, align 8
   %65 = call i8* @nish_alloc_struct(i64 24)
   %66 = bitcast i8* %65 to %struct.nish_array*
   %67 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %66, i64 0, i32 0
@@ -1398,7 +1398,7 @@ entry:
   store i64 0, i64* %68, align 8, !alias.scope !3, !noalias !4, !tbaa !22
   %69 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %66, i64 0, i32 2
   store i8* null, i8** %69, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %70 = getelementptr inbounds %struct.main$.Log, %struct.main$.Log* %64, i32 0, i32 0
+  %70 = getelementptr inbounds %struct.Heard, %struct.Heard* %64, i32 0, i32 0
   store %struct.nish_array* %66, %struct.nish_array** %70, align 8, !tbaa !15
   %71 = call i1 @nish.gfxTakeRedraw()
   call void @press(i32 1)
@@ -1427,8 +1427,8 @@ entry:
   %85 = call i32 @nish.Signal$i32.peek(%struct.Signal$i32* %84)
   %86 = call i1 @nish.Suite.eqI32(%struct.Suite* %81, i8* bitcast ({ i64, [47 x i8] }* @.str.13 to i8*), i32 %85, i32 2)
   %87 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %88 = load %struct.main$.Log*, %struct.main$.Log** %log.addr, align 8
-  %89 = getelementptr inbounds %struct.main$.Log, %struct.main$.Log* %88, i32 0, i32 0
+  %88 = load %struct.Heard*, %struct.Heard** %log.addr, align 8
+  %89 = getelementptr inbounds %struct.Heard, %struct.Heard* %88, i32 0, i32 0
   %90 = load %struct.nish_array*, %struct.nish_array** %89, align 8, !tbaa !15
   %91 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %90, i64 0, i32 0
   %92 = load i64, i64* %91, align 8, !alias.scope !3, !noalias !4, !tbaa !21
@@ -1821,7 +1821,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !11 = !{!"element ptr", !6, i64 0}
 !12 = !{!11, !11, i64 0}
 !13 = !{!"ptr", !6, i64 0}
-!14 = !{!"main$.Log", !13, i64 0}
+!14 = !{!"Heard", !13, i64 0}
 !15 = !{!14, !13, i64 0}
 !16 = !{!"i32", !6, i64 0}
 !17 = !{!"i1", !6, i64 0}

@@ -30,11 +30,11 @@ import { UiApp } from 'nish/ui/app'
 import { makeUi } from 'nish/ui/node'
 import { textInput } from 'nish/ui/text-input'
 
-class Log {
+class Heard {
   told: string[] = []
 }
 
-const LOGS = new Array<Log | null>(1)
+const LOGS = new Array<Heard | null>(1)
 
 const tell = (e: TermEvent): void => {
   const log = LOGS[0]
@@ -63,7 +63,7 @@ export const main = (): i32 => {
   const rt = new Rt()
   const ui = makeUi(rt)
   const app = new UiApp(ui)
-  const log = new Log()
+  const log = new Heard()
   LOGS[0] = log
   app.onEvent = tell
   const value = new Text(rt, '')
