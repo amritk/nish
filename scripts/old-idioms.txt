@@ -380,7 +380,7 @@ stem-prefix std/net/grpc.ts 8
 stem-prefix std/net/handler.ts 21
 stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
-stem-prefix std/net/http-fields.ts 19
+stem-prefix std/net/http-fields.ts 18
 stem-prefix std/net/http-server.ts 19
 stem-prefix std/net/http1-client-codec.ts 39
 stem-prefix std/net/http1-codec.ts 51

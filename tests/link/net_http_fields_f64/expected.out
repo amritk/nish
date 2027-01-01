@@ -6,6 +6,8 @@ PASS  a value may be empty, hold inner spaces, tabs and obs-text
 PASS  but not a NUL, a CR or an LF anywhere
 PASS  nor a space or a tab at either end
 PASS  httpFieldIs compares octets, length first
+PASS  a name takes exactly the token octets, at every position of every length to 50
+PASS  and a value refuses exactly a NUL, a CR, an LF and an edge space or tab, at every position of every length to 50
 PASS  connection, proxy-connection, keep-alive, transfer-encoding and upgrade are connection-specific
 PASS  te is, unless its value is trailers
 PASS  an ordinary field is not
@@ -71,4 +73,4 @@ PASS  even when they agree
 PASS  a second in another case is refused too, as an uppercase name
 PASS  and two lists of different lengths
 PASS  clear empties every field
-http fields: 73 passed, 0 failed, 0 skipped
+http fields: 75 passed, 0 failed, 0 skipped

@@ -72,6 +72,67 @@ const octet = (prefix: string, c: i32, suffix: string): u8[] => {
   return out;
 };
 
+/** The characters of a field name outside the letters (RFC 9110 section 5.6.2), spelled out. */
+const NAME_MARKS: string = "!#$%&'*+-.^_`|~0123456789";
+
+/** The lowercase letters. */
+const NAME_LETTERS: string = "abcdefghijklmnopqrstuvwxyz";
+
+/** Whether `text` holds the character of code `c`. */
+const holds = (text: string, c: i32): boolean => {
+  for (const b of httpFieldBytes(text)) {
+    if (toI32(b) === c) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/** `n` letters, with the octet `c` in place of the one at `at`. */
+const filled = (n: i32, at: i32, c: i32): u8[] => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < n; i++) {
+    out.push(i === at ? toU8(c) : 97);
+  }
+  return out;
+};
+
+/** The names and values the validators answer wrongly about, when one octet of an otherwise plain one is each octet in turn. */
+class Wrong {
+  names: i32;
+  values: i32;
+
+  constructor() {
+    this.names = 0;
+    this.values = 0;
+  }
+
+  /**
+   * Every octet at every position of every length from 1 to `longest`. The
+   * value check reads sixteen octets at a time, so `longest` is past two
+   * blocks and every length of the last, partial one is met.
+   */
+  count(longest: i32): void {
+    for (let c: i32 = 0; c < 256; c++) {
+      const inName: boolean = holds(NAME_MARKS, c) || holds(NAME_LETTERS, c);
+      const ends: boolean = c === 0 || c === 10 || c === 13;
+      const space: boolean = c === 9 || c === 32;
+      for (let n: i32 = 1; n <= longest; n++) {
+        for (let at: i32 = 0; at < n; at++) {
+          const bytes = filled(n, at, c);
+          const edge: boolean = at === 0 || at === n - 1;
+          if (httpFieldNameValid(bytes) !== inName) {
+            this.names += 1;
+          }
+          if (httpFieldValueValid(bytes) !== !(ends || (space && edge))) {
+            this.values += 1;
+          }
+        }
+      }
+    }
+  }
+}
+
 /** Runs every check and answers the exit code. */
 export const fieldsChecks = (): i32 => {
   const t = new Suite("http fields");
@@ -86,6 +147,11 @@ export const fieldsChecks = (): i32 => {
   t.ok("but not a NUL, a CR or an LF anywhere", !httpFieldValueValid(octet("a", 0, "b")) && !httpFieldValueValid(octet("a", 13, "b")) && !httpFieldValueValid(octet("a", 10, "b")));
   t.ok("nor a space or a tab at either end", !httpFieldValueValid(httpFieldBytes(" a")) && !httpFieldValueValid(httpFieldBytes("a ")) && !httpFieldValueValid(httpFieldBytes("\ta")) && !httpFieldValueValid(httpFieldBytes("a\t")));
   t.ok("httpFieldIs compares octets, length first", httpFieldIs(httpFieldBytes("te"), "te") && !httpFieldIs(httpFieldBytes("te"), "tE") && !httpFieldIs(httpFieldBytes("t"), "te"));
+
+  const wrong = new Wrong();
+  wrong.count(50);
+  t.ok("a name takes exactly the token octets, at every position of every length to 50", wrong.names === 0);
+  t.ok("and a value refuses exactly a NUL, a CR, an LF and an edge space or tab, at every position of every length to 50", wrong.values === 0);
 
   // --- connection-specific fields -------------------------------------------------
   const specific: string[] = ["connection", "proxy-connection", "keep-alive", "transfer-encoding", "upgrade"];

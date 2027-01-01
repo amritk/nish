@@ -82,6 +82,8 @@
  * submission algorithm, not ported from another implementation.
  */
 
+import { bitmask, eq, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
+
 /** A field section that has the shape asked for. */
 export const HTTP_FIELDS_OK: i32 = 0
 
@@ -138,45 +140,36 @@ const HTTP_FIELDS_MAX_LENGTH_DIGITS: i32 = 18
 /** A typed zero, so that a bare literal does not become an `f64` under `--number-mode f64`. */
 const HTTP_FIELDS_ZERO: i32 = 0
 
-/** Whether `c` is a `tchar` of RFC 9110 §5.6.2, uppercase letters left out. */
-const httpFieldsLowerTchar = (c: i32): boolean => {
-  if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
-    return true
+/** The bit of each `tchar` below 64 (RFC 9110 §5.6.2): `!#$%&'*+-.` and the digits. */
+const HTTP_FIELDS_TCHAR_LOW: u64 = 0x03ff6cfa00000000
+
+/** The bit, less 64, of each `tchar` from 64 to 127 that is no uppercase letter: `^_\`|~` and the lowercase letters. */
+const HTTP_FIELDS_TCHAR_HIGH: u64 = 0x57ffffffc0000000
+
+/** The bit, less 64, of each uppercase letter. */
+const HTTP_FIELDS_TCHAR_UPPER: u64 = 0x0000000007fffffe
+
+/**
+ * 1 when `b` is a `tchar` and 0 when it is not, with `high` the bits of the
+ * octets from 64 to 127 that count: with `HTTP_FIELDS_TCHAR_UPPER` in it or not.
+ */
+const tcharBit = (b: u8, high: u64): u64 => {
+  if (b > 127) {
+    return 0
   }
-  switch (c) {
-    case 33: // !
-    case 35: // #
-    case 36: // $
-    case 37: // %
-    case 38: // &
-    case 39: // '
-    case 42: // *
-    case 43: // +
-    case 45: // -
-    case 46: // .
-    case 94: // ^
-    case 95: // _
-    case 96: // `
-    case 124: // |
-    case 126: // ~
-      return true
-    default:
-      return false
-  }
+  return ((b < 64 ? HTTP_FIELDS_TCHAR_LOW : high) >> toU64(b & 63)) & 1
 }
 
 /** Whether `bytes` is a non-empty token, with uppercase letters in it only when `upper`. */
 const httpFieldsAllTchar = (bytes: u8[], upper: boolean): boolean => {
-  if (toI32(bytes.length) === 0) {
-    return false
-  }
+  const high: u64 = upper ? HTTP_FIELDS_TCHAR_HIGH | HTTP_FIELDS_TCHAR_UPPER : HTTP_FIELDS_TCHAR_HIGH
   for (const b of bytes) {
-    const c: i32 = toI32(b)
-    if (!httpFieldsLowerTchar(c) && !(upper && c >= 65 && c <= 90)) {
+    // Most octets of a name are lowercase letters, so they are asked first.
+    if ((b < 97 || b > 122) && tcharBit(b, high) === 0) {
       return false
     }
   }
-  return true
+  return toI32(bytes.length) > 0
 }
 
 /**
@@ -190,6 +183,10 @@ const httpFieldsAllTchar = (bytes: u8[], upper: boolean): boolean => {
  */
 export const httpFieldNameValid = (name: u8[]): boolean => httpFieldsAllTchar(name, false)
 
+/** Whether one of the sixteen octets of `v` is a NUL, an LF or a CR, which no field value holds. */
+const lanesRefused = (v: u8x16): boolean =>
+  bitmask(or(eq(v, splatU8x16(0)), or(eq(v, splatU8x16(10)), eq(v, splatU8x16(13))))) !== 0
+
 /**
  * Whether `value` may be sent as a field value: no NUL, CR or LF, and no
  * space or tab as its first or last octet (RFC 9113 §8.2.1, RFC 9114 §4.2).
@@ -201,10 +198,25 @@ export const httpFieldNameValid = (name: u8[]): boolean => httpFieldsAllTchar(na
  */
 export const httpFieldValueValid = (value: u8[]): boolean => {
   const n: i32 = toI32(value.length)
-  for (const b of value) {
-    const c: i32 = toI32(b)
-    if (c === 0 || c === 10 || c === 13) {
+  if (n >= 16) {
+    // Sixteen octets at a time, then the last sixteen, which may read some
+    // octets twice: each test is what proves its load inside `value`.
+    let i: i32 = 0
+    while (i >= 0 && i <= toI32(value.length) - 16) {
+      if (lanesRefused(loadU8x16(value, i))) {
+        return false
+      }
+      i += 16
+    }
+    const last: i32 = toI32(value.length) - 16
+    if (last < 0 || last > toI32(value.length) - 16 || lanesRefused(loadU8x16(value, last))) {
       return false
+    }
+  } else {
+    for (const b of value) {
+      if (b < 14 && (b === 0 || b === 10 || b === 13)) {
+        return false
+      }
     }
   }
   // `n` is the length, so only an empty value, which has no edges to hold
@@ -873,8 +885,9 @@ export class MediaType {
 /** The most parameters a media type or disposition may carry; one more is refused. */
 const HTTP_FIELDS_MAX_PARAMS: i32 = 16
 
-/** Whether `c` is a `tchar` (RFC 9110 §5.6.2), in either case. */
-const httpFieldsTchar = (c: i32): boolean => httpFieldsLowerTchar(c) || (c >= 65 && c <= 90)
+/** Whether `b` is a `tchar` (RFC 9110 §5.6.2), in either case. */
+const httpFieldsTchar = (b: u8): boolean =>
+  tcharBit(b, HTTP_FIELDS_TCHAR_HIGH | HTTP_FIELDS_TCHAR_UPPER) === 1
 
 /** Whether `c` is optional whitespace (RFC 9110 §5.6.3): a space or a tab. */
 const httpFieldsOws = (c: i32): boolean => c === 32 || c === 9
@@ -909,7 +922,7 @@ const httpFieldsString = (bytes: readonly u8[], from: i32, to: i32, lower: boole
 const httpFieldsTokenEnd = (bytes: readonly u8[], from: i32, to: i32): i32 => {
   const n: i32 = toI32(bytes.length)
   let i: i32 = from
-  while (i >= 0 && i < to && i < n && httpFieldsTchar(toI32(bytes[i]))) {
+  while (i >= 0 && i < to && i < n && httpFieldsTchar(bytes[i])) {
     i = i + 1
   }
   return i
